@@ -2429,9 +2429,13 @@ fi
     }
   }
 
+  bool _aapt2CheckedInSession = false;
+
   /// Extracts the pre-bundled native ARM64 static aapt2 binary to the system
   /// and Android SDK build-tools to ensure AGP 8+ builds never fail with '--source-path'.
   Future<void> _ensureBundledAapt2() async {
+    if (_aapt2CheckedInSession) return;
+    _aapt2CheckedInSession = true;
     try {
       final primaryAapt2 = File(_aapt2Targets.first);
       if (await _isValidElfBinary(primaryAapt2)) {

@@ -524,7 +524,26 @@ class LspService {
     });
   }
 
+  Future<int> _dartLspHeapMb() async {
+    try {
+      final meminfo = File('/proc/meminfo');
+      if (await meminfo.exists()) {
+        for (final line in await meminfo.readAsLines()) {
+          if (line.startsWith('MemTotal:')) {
+            final kb = int.tryParse(line.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+            final mb = kb ~/ 1024;
+            if (mb > 0 && mb < 3500) return 256;
+            if (mb < 6000) return 384;
+            return 512;
+          }
+        }
+      }
+    } catch (_) {}
+    return 384;
+  }
+
   Future<List<String>> _resolveDartLspCommand() async {
+    final heapMb = await _dartLspHeapMb();
     if (Platform.isAndroid || Platform.isIOS) {
       final hostDartSdkBin = p.join(
         filesDirPath,
@@ -548,7 +567,7 @@ class LspService {
       if (await hostAot.exists() && await hostSnapshot.exists()) {
         return [
           '/root/flutter/bin/cache/dart-sdk/bin/dartaotruntime',
-          '--old_gen_heap_size=512',
+          '--old_gen_heap_size=$heapMb',
           '/root/flutter/bin/cache/dart-sdk/bin/snapshots/analysis_server_aot.dart.snapshot',
           '--lsp',
         ];
@@ -556,7 +575,7 @@ class LspService {
     }
     return [
       'dart',
-      '--old_gen_heap_size=512',
+      '--old_gen_heap_size=$heapMb',
       'language-server',
       '--protocol=lsp',
     ];
