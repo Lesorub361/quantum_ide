@@ -603,7 +603,9 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
                   await hasRootfsEntity(p.join('usr', 'lib', 'jvm', 'java-21-openjdk-arm64')) ||
                   await hasRootfsEntity(p.join('root', 'jdk-17'));
               final hasSdkManager = await File(p.join(sdkPath, 'cmdline-tools', 'latest', 'bin', 'sdkmanager')).exists() ||
+                  await File(p.join(sdkPath, 'cmdline-tools', 'bin', 'sdkmanager')).exists() ||
                   await hasRootfsEntity(p.join('root', 'android-sdk', 'cmdline-tools', 'latest', 'bin', 'sdkmanager')) ||
+                  await hasRootfsEntity(p.join('root', 'android-sdk', 'platform-tools', 'adb')) ||
                   await hasRootfsBin('sdkmanager');
               exists = hasJava && hasSdkManager;
               break;
@@ -619,7 +621,17 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
               exists = await hasRootfsBin('apksigner') && await hasRootfsBin('zipalign');
               break;
             case 'android-sdk-tools-arm64':
-              exists = await hasRootfsBin('aapt2') && await hasRootfsBin('zipalign');
+              var hasTools = await hasRootfsBin('aapt2') && await hasRootfsBin('zipalign');
+              if (!hasTools) {
+                for (final ver in ['36.0.0', '35.0.1', '35.0.0', '34.0.0']) {
+                  if (await File(p.join(sdkPath, 'build-tools', ver, 'aapt2')).exists() &&
+                      await File(p.join(sdkPath, 'build-tools', ver, 'zipalign')).exists()) {
+                    hasTools = true;
+                    break;
+                  }
+                }
+              }
+              exists = hasTools;
               break;
             case 'mold-linker':
               exists = await hasRootfsBin('mold');
@@ -643,8 +655,10 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
             case 'flutter-release-engine':
               final marker = File(p.join(rootfsPath, 'root', '.quantum_flutter_release_engine_installed'));
               final hasQemu = await hasRootfsBin('qemu-x86_64-static') ||
+                  await hasRootfsBin('box64') ||
                   await hasRootfsEntity(p.join('usr', 'bin', 'qemu-x86_64-static')) ||
-                  await hasRootfsEntity(p.join('usr', 'local', 'bin', 'qemu-x86_64-static'));
+                  await hasRootfsEntity(p.join('usr', 'local', 'bin', 'qemu-x86_64-static')) ||
+                  await hasRootfsEntity(p.join('usr', 'local', 'bin', 'box64'));
               final hasLd = await hasRootfsEntity(p.join('lib64', 'ld-linux-x86-64.so.2')) ||
                   await hasRootfsEntity(p.join('lib', 'x86_64-linux-gnu', 'ld-linux-x86-64.so.2')) ||
                   await hasRootfsEntity(p.join('lib', 'x86_64-linux-gnu', 'libc.so.6'));
