@@ -11,19 +11,10 @@ import 'package:quantum_ide/core/services/cli_installer_service.dart';
 class PackageService extends StateNotifier<List<OptionalPackage>> {
   final Ref _ref;
   static const _key = 'installed_packages';
-  Timer? _syncTimer;
   bool _isChecking = false;
 
   PackageService(this._ref) : super(defaultPackages) {
     _init();
-    _startPeriodicCheck();
-  }
-
-  void _startPeriodicCheck() {
-    // Poll every 120s instead of 30s to save CPU and battery
-    _syncTimer = Timer.periodic(const Duration(seconds: 120), (_) {
-      _checkActualInstallation();
-    });
   }
 
   Future<void> checkActualInstallation() => _checkActualInstallation();
@@ -822,12 +813,6 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
     await Future.delayed(const Duration(seconds: 3));
     state = [for (final p in state) if (p.id == package.id) p..isInstalling = false else p];
     await checkActualInstallation();
-  }
-
-  @override
-  void dispose() {
-    _syncTimer?.cancel();
-    super.dispose();
   }
 }
 

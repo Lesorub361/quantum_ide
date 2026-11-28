@@ -662,7 +662,14 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
   void updateDiagnostics(String path, List<CodeDiagnostic> diagnostics) {
     // Only accept diagnostics for files that are within the current workspace path
     final workspacePath = ref.read(workspaceProvider).currentPath;
-    if (workspacePath == null || !path.startsWith(workspacePath)) {
+    if (workspacePath == null) return;
+    final normPath = p.normalize(path);
+    final normWorkspace = p.normalize(workspacePath);
+    final isInWorkspace = normPath.startsWith(normWorkspace) ||
+        (Platform.isAndroid &&
+            normPath.replaceFirst('/data/data/', '/data/user/0/')
+                .startsWith(normWorkspace.replaceFirst('/data/data/', '/data/user/0/')));
+    if (!isInWorkspace) {
       return;
     }
 
@@ -841,13 +848,7 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
 
       // Handle LSP open and diagnostics in background safely
       ref.read(collaborationProvider.notifier).initializeFileSync(path, content);
-      _lspService.onFileOpened(path, content).then((_) {
-        _lspService.getDiagnostics(path).then((diagnostics) {
-          updateDiagnostics(path, diagnostics);
-        }).catchError((e) {
-          debugPrint('LSP error getting diagnostics: $e');
-        });
-      }).catchError((e) {
+      _lspService.onFileOpened(path, content).catchError((e) {
         debugPrint('LSP error opening file: $e');
       });
 

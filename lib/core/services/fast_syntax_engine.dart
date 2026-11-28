@@ -234,6 +234,22 @@ class FastSyntaxEngine {
           message: 'Синтаксическая ошибка: незакрытая кавычка $q в конце строки',
           severity: CodeDiagnosticSeverity.error,
         ));
+      } else if (isDart && !inMultiLineComment && !inTripleSingle && !inTripleDouble) {
+        final trimmed = line.split('//').first.trim();
+        // Catch obvious dangling member access / incomplete literal like "5565." or "foo."
+        if (trimmed.isNotEmpty &&
+            RegExp(r'^[A-Za-z0-9_]+\.$').hasMatch(trimmed)) {
+          final startCol = line.indexOf(trimmed);
+          diagnostics.add(CodeDiagnostic(
+            range: CodeLineRange(
+              index: lineIdx,
+              start: startCol >= 0 ? startCol : 0,
+              end: (startCol >= 0 ? startCol : 0) + trimmed.length,
+            ),
+            message: 'Ожидается идентификатор после точки «.»',
+            severity: CodeDiagnosticSeverity.error,
+          ));
+        }
       }
     }
 

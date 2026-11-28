@@ -58,8 +58,8 @@ class SystemMonitorService extends ChangeNotifier {
   SystemMonitorService() {
     _initStaticInfo();
     _updateMetrics();
-    // 15-second interval instead of 3s to minimize battery usage and CPU wakeups
-    _timer = Timer.periodic(const Duration(seconds: 15), (_) => _updateMetrics());
+    // 30-second interval with autoDispose to minimize battery usage and CPU wakeups
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) => _updateMetrics());
   }
 
   @override
@@ -210,6 +210,6 @@ class SystemMonitorService extends ChangeNotifier {
   }
 }
 
-final systemMonitorProvider = ChangeNotifierProvider<SystemMonitorService>((ref) {
+final systemMonitorProvider = ChangeNotifierProvider.autoDispose<SystemMonitorService>((ref) {
   return SystemMonitorService();
 });

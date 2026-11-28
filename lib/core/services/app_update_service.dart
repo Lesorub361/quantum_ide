@@ -376,55 +376,60 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
       final targetFile = File(p.join(updatesDir.path, 'quantum-ide-${info.versionName}.apk'));
       final partFile = File('${targetFile.path}.part');
 
-      if (await partFile.exists()) {
-        await partFile.delete();
-      }
+      final alreadyDownloaded = await targetFile.exists() &&
+          (info.sizeBytes <= 0 ? await targetFile.length() > 0 : await targetFile.length() == info.sizeBytes);
 
-      int lastSampleTime = DateTime.now().millisecondsSinceEpoch;
-      int lastSampleBytes = 0;
-
-      await _dio.download(
-        info.apkUrl,
-        partFile.path,
-        onReceiveProgress: (received, total) {
-          final effectiveTotal = total > 0 ? total : info.sizeBytes;
-          final fraction = effectiveTotal > 0 ? (received / effectiveTotal).clamp(0.0, 1.0) : 0.0;
-          final now = DateTime.now().millisecondsSinceEpoch;
-          final elapsed = now - lastSampleTime;
-
-          int speed = state.speedBytesPerSec;
-          if (elapsed >= 500) {
-            final bytesDelta = received - lastSampleBytes;
-            speed = (bytesDelta * 1000 ~/ elapsed.clamp(1, 100000));
-            lastSampleTime = now;
-            lastSampleBytes = received;
-          }
-
-          state = state.copyWith(
-            downloadProgress: fraction,
-            downloadedBytes: received,
-            totalBytes: effectiveTotal,
-            speedBytesPerSec: speed,
-            statusMessage: 'Загрузка: ${(fraction * 100).toStringAsFixed(1)}% (${(received / 1024 / 1024).toStringAsFixed(1)} MB)',
-          );
-        },
-      );
-
-      // Verify SHA256 if provided
-      if (info.sha256.isNotEmpty) {
-        state = state.copyWith(statusMessage: 'Проверка целостности SHA-256...');
-        final bytes = await partFile.readAsBytes();
-        final actualSha = sha256.convert(bytes).toString().toLowerCase();
-        if (actualSha != info.sha256.toLowerCase()) {
+      if (!alreadyDownloaded) {
+        if (await partFile.exists()) {
           await partFile.delete();
-          throw Exception('Ошибка проверки SHA-256 (ожидалось: ${info.sha256}, получено: $actualSha)');
         }
-      }
 
-      if (await targetFile.exists()) {
-        await targetFile.delete();
+        int lastSampleTime = DateTime.now().millisecondsSinceEpoch;
+        int lastSampleBytes = 0;
+
+        await _dio.download(
+          info.apkUrl,
+          partFile.path,
+          onReceiveProgress: (received, total) {
+            final effectiveTotal = total > 0 ? total : info.sizeBytes;
+            final fraction = effectiveTotal > 0 ? (received / effectiveTotal).clamp(0.0, 1.0) : 0.0;
+            final now = DateTime.now().millisecondsSinceEpoch;
+            final elapsed = now - lastSampleTime;
+
+            int speed = state.speedBytesPerSec;
+            if (elapsed >= 500) {
+              final bytesDelta = received - lastSampleBytes;
+              speed = (bytesDelta * 1000 ~/ elapsed.clamp(1, 100000));
+              lastSampleTime = now;
+              lastSampleBytes = received;
+            }
+
+            state = state.copyWith(
+              downloadProgress: fraction,
+              downloadedBytes: received,
+              totalBytes: effectiveTotal,
+              speedBytesPerSec: speed,
+              statusMessage: 'Загрузка: ${(fraction * 100).toStringAsFixed(1)}% (${(received / 1024 / 1024).toStringAsFixed(1)} MB)',
+            );
+          },
+        );
+
+        // Verify SHA256 if provided
+        if (info.sha256.isNotEmpty) {
+          state = state.copyWith(statusMessage: 'Проверка целостности SHA-256...');
+          final bytes = await partFile.readAsBytes();
+          final actualSha = sha256.convert(bytes).toString().toLowerCase();
+          if (actualSha != info.sha256.toLowerCase()) {
+            await partFile.delete();
+            throw Exception('Ошибка проверки SHA-256 (ожидалось: ${info.sha256}, получено: $actualSha)');
+          }
+        }
+
+        if (await targetFile.exists()) {
+          await targetFile.delete();
+        }
+        await partFile.rename(targetFile.path);
       }
-      await partFile.rename(targetFile.path);
 
       state = state.copyWith(
         isDownloading: false,
@@ -440,7 +445,14 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
           launchAfterInstall: true,
         );
         if (!installResult.success) {
-          await OpenFilex.open(targetFile.path);
+          if (installResult.message?.contains('Разрешите установку') == true) {
+            state = state.copyWith(
+              errorMessage: installResult.message,
+              statusMessage: installResult.message,
+            );
+          } else {
+            await OpenFilex.open(targetFile.path);
+          }
         }
       } else {
         await OpenFilex.open(targetFile.path);

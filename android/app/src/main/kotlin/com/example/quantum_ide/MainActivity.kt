@@ -16,6 +16,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.provider.Settings
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -420,25 +421,48 @@ class MainActivity : FlutterActivity() {
         }
 
         try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+                val permIntent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:$packageName")
+                ).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                startActivity(permIntent)
+                runOnUiThread {
+                    result.error(
+                        "INSTALL_PERMISSION_REQUIRED",
+                        "Разрешите установку приложений из QuantumIDE в открывшихся настройках и повторите.",
+                        null
+                    )
+                }
+                return
+            }
+
             // Check MIUI or older Android: use FileProvider
             if (isMiui() || Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
-                val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", apk)
-                val intent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
-                    setDataAndType(uri, "application/vnd.android.package-archive")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                startActivity(intent)
+                launchFileProviderInstaller(apk)
                 runOnUiThread {
                     result.success(mapOf("status" to "intent_launched", "method" to "file_provider"))
                 }
                 return
             }
 
-            // Modern PackageInstaller API: Direct stream, no ADB needed, silent updates on Android 12+
+            // Modern PackageInstaller API: Direct stream, silent updates when installer matches
             val packageInstaller = packageManager.packageInstaller
             val archiveInfo = packageManager.getPackageArchiveInfo(apk.absolutePath, 0)
             val apkPackageName = archiveInfo?.packageName
             val isUpdate = apkPackageName?.let { isPackageInstalled(it) } == true
+            val canSilentUpdate = isUpdate && try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    packageManager.getInstallSourceInfo(apkPackageName!!).installingPackageName == packageName
+                } else {
+                    @Suppress("DEPRECATION")
+                    packageManager.getInstallerPackageName(apkPackageName!!) == packageName
+                }
+            } catch (_: Exception) {
+                false
+            }
 
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                 setSize(apk.length())
@@ -447,7 +471,7 @@ class MainActivity : FlutterActivity() {
                 setOriginatingUid(Process.myUid())
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     setRequireUserAction(
-                        if (isUpdate) PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED
+                        if (canSilentUpdate) PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED
                         else PackageInstaller.SessionParams.USER_ACTION_REQUIRED
                     )
                 }
@@ -468,6 +492,7 @@ class MainActivity : FlutterActivity() {
                 val intent = Intent(this, MainActivity::class.java).apply {
                     action = "com.example.quantum_ide.INSTALL_COMPLETE"
                     putExtra("package_name", apkPackageName)
+                    putExtra("apk_path", apk.absolutePath)
                     putExtra("launch_after", launchAfterInstall)
                 }
                 val mutability = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
@@ -487,6 +512,62 @@ class MainActivity : FlutterActivity() {
         } catch (e: Exception) {
             runOnUiThread {
                 result.error("INSTALL_ERROR", e.message ?: e.toString(), null)
+            }
+        }
+    }
+
+    private fun launchFileProviderInstaller(apk: File) {
+        val uri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", apk)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleInstallIntent(intent)
+    }
+
+    private fun handleInstallIntent(intent: Intent?) {
+        if (intent?.action != "com.example.quantum_ide.INSTALL_COMPLETE") return
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)
+        when (status) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                val confirmIntent: Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(Intent.EXTRA_INTENT)
+                }
+                if (confirmIntent != null) {
+                    confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(confirmIntent)
+                } else {
+                    val apkPath = intent.getStringExtra("apk_path")
+                    if (apkPath != null) {
+                        try { launchFileProviderInstaller(File(apkPath)) } catch (_: Exception) {}
+                    }
+                }
+            }
+            PackageInstaller.STATUS_SUCCESS -> {
+                val pkg = intent.getStringExtra("package_name")
+                val launchAfter = intent.getBooleanExtra("launch_after", false)
+                if (launchAfter && !pkg.isNullOrEmpty()) {
+                    packageManager.getLaunchIntentForPackage(pkg)?.let {
+                        it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(it)
+                    }
+                }
+            }
+            else -> {
+                val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "PackageInstaller status=$status"
+                val apkPath = intent.getStringExtra("apk_path")
+                if (apkPath != null) {
+                    try { launchFileProviderInstaller(File(apkPath)) } catch (_: Exception) {}
+                }
+                android.util.Log.e("QuantumIDE", "Install failed: $msg")
             }
         }
     }

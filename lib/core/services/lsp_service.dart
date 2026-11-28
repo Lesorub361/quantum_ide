@@ -18,18 +18,12 @@ import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/services/runtime_service.dart';
 
 final lspServiceProvider = Provider<LspService>((ref) {
-  final runtimeService = ref.watch(runtimeServiceProvider);
-  final lsp = LspService(
-    ref,
-    p.join(runtimeService.appDirectory, 'projects'),
-    runtimeService.prootCommand,
-    runtimeService.appDirectory,
-  );
+  final lsp = LspService(ref);
   // Start the server
   lsp.start();
 
   ref.onDispose(() {
-    lsp.stop();
+    lsp.dispose();
   });
 
   return lsp;
@@ -43,9 +37,6 @@ class FileDiagnostics {
 
 class LspService {
   final Ref ref;
-  final String fallbackProjectPath;
-  final String initHostPath;
-  final String filesDirPath;
   final Map<String, Process?> _processes = {};
   final Map<String, Future<bool>?> _startingServers = {};
   final Map<String, String> _runningProjectPaths = {};
@@ -60,12 +51,11 @@ class LspService {
   final Map<String, int> _serverVersions = {};
   final Map<String, Timer> _didChangeTimers = {};
 
-  LspService(
-    this.ref,
-    this.fallbackProjectPath,
-    this.initHostPath,
-    this.filesDirPath,
-  );
+  LspService(this.ref);
+
+  String get filesDirPath => ref.read(runtimeServiceProvider).appDirectory;
+  String get initHostPath => ref.read(runtimeServiceProvider).prootCommand;
+  String get fallbackProjectPath => p.join(filesDirPath, 'projects');
 
   Stream<FileDiagnostics> get diagnosticsStream => _diagnosticController.stream;
 
@@ -996,6 +986,8 @@ class LspService {
     return [];
   }
 
+  /// Stops all running LSP server processes (e.g., on workspace switch)
+  /// without closing [diagnosticsStream] so listeners remain active.
   void stop() {
     for (final entry in _processes.entries) {
       _killServerProcess(entry.key, entry.value);
@@ -1014,6 +1006,11 @@ class LspService {
       timer.cancel();
     }
     _didChangeTimers.clear();
+  }
+
+  /// Permanently shuts down the service and closes the diagnostic stream.
+  void dispose() {
+    stop();
     if (!_diagnosticController.isClosed) _diagnosticController.close();
   }
 }

@@ -59,15 +59,23 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
   Timer? _pollingTimer;
   bool _isRefreshing = false;
   bool _hasInitialServerStarted = false;
+  bool _adbPrepared = false;
 
-  AdbDeviceService(this._ref) : super(const AdbDeviceState()) {
-    init();
-  }
+  // Lazy: do not spawn PRoot/adb start-server until devices panel or run flow requests it.
+  AdbDeviceService(this._ref) : super(const AdbDeviceState());
 
   Future<void> init() async {
+    await _ensureAdbPrepared();
+    await checkUsbHostSupport();
+    await refreshDevices();
+  }
+
+  Future<void> _ensureAdbPrepared() async {
+    if (_adbPrepared) return;
+    _adbPrepared = true;
     final runtime = _ref.read(runtimeServiceProvider);
     try {
-      runtime.runCommand(
+      await runtime.runCommand(
         'if [ -f /usr/bin/adb ]; then '
         'mkdir -p /root/android-sdk/platform-tools && '
         'cp -f /usr/bin/adb /root/android-sdk/platform-tools/adb && '
@@ -75,8 +83,6 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
         'fi 2>/dev/null || true'
       );
     } catch (_) {}
-    await checkUsbHostSupport();
-    await refreshDevices();
   }
 
   void startPolling({Duration interval = const Duration(seconds: 10)}) {
@@ -176,6 +182,7 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
 
     final runtime = _ref.read(runtimeServiceProvider);
     try {
+      await _ensureAdbPrepared();
       await checkUsbHostSupport(autoRequestPermission: !silent);
 
       // Start ADB server once on initial run or manual explicit refresh
