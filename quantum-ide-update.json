@@ -1,16 +1,16 @@
 {
-  "versionCode": 341,
-  "versionName": "1.3.10",
-  "notes": "## 🚀 QuantumIDE v1.3.10\n- Убрано скачивание 150-МБ архива на старте при проверке `aapt2` и добавлена валидация ELF-бинарника.\n- Лимит памяти Dart LSP увеличен до 512 МБ для стабильной работы с крупными проектами.\n- Исправлен стриминг ответов чат-агента, подключение MCP на первом запросе, retry при 429 OpenRouter и сжатие контекста.",
+  "versionCode": 342,
+  "versionName": "1.3.11",
+  "notes": "## 🚀 QuantumIDE v1.3.11\n- Встроен статический ARM64 `aapt2-arm64.gz` в APK (офлайн распаковка без ошибок `PK: not found`).\n- Исправлен терминал: обрезка скролла при выходе из split-screen/повороте и убран двойной debounce `pty.resize`.\n- Адаптивный лимит памяти Dart LSP (256/384/512 МБ по ОЗУ устройства).\n- Почищена вкладка «Пакеты и SDK» под ARM64 (убраны устаревшие NDK/CMake/API 30–33, обновлены Build-Tools до 36.0.0).",
   "artifacts": {
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.3.10/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.3.11/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "1.3.10",
-  "buildNumber": 341,
-  "tag_name": "v1.3.10",
-  "releaseNotes": "Фикс старта без лишней загрузки aapt2, увеличение памяти Dart LSP, исправления чат-агента, MCP и OpenRouter."
+  "version": "1.3.11",
+  "buildNumber": 342,
+  "tag_name": "v1.3.11",
+  "releaseNotes": "Встроенный ARM64 aapt2, фикс ресайза/пропажи текста в терминале, адаптивный Dart LSP и очищенная вкладка пакетов."
 }

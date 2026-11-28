@@ -153,8 +153,8 @@ String _sdkToolsArm64Command() {
       'echo "Downloading Android SDK Build-Tools (ARM64 static)..." && '
       '(curl -k -fL --retry 3 -o /tmp/sdk-tools.zip "https://github.com/Lesorub361/quantum_ide/releases/download/v1.2.32/android-sdk-tools-static-aarch64.zip" || '
       'wget --no-check-certificate -qO /tmp/sdk-tools.zip "https://github.com/Lesorub361/quantum_ide/releases/download/v1.2.32/android-sdk-tools-static-aarch64.zip" || '
-      'curl -k -fL --retry 3 -o /tmp/sdk-tools.zip "https://github.com/lzhiyong/android-sdk-tools/releases/download/35.0.2/android-sdk-tools-static-aarch64.zip" || '
-      'wget --no-check-certificate -qO /tmp/sdk-tools.zip "https://github.com/lzhiyong/android-sdk-tools/releases/download/35.0.2/android-sdk-tools-static-aarch64.zip") && '
+      'curl -k -fL --retry 3 -o /tmp/sdk-tools.zip "https://github.com/lzhiyong/android-sdk-tools/releases/download/36.0.0/android-sdk-tools-static-aarch64.zip" || '
+      'wget --no-check-certificate -qO /tmp/sdk-tools.zip "https://github.com/lzhiyong/android-sdk-tools/releases/download/36.0.0/android-sdk-tools-static-aarch64.zip") && '
       'unzip -qo /tmp/sdk-tools.zip -d /tmp/sdk_tools && '
       'cp -rf /tmp/sdk_tools/build-tools/* /root/android-sdk/build-tools/36.0.0/ 2>/dev/null || true && '
       'cp -rf /tmp/sdk_tools/build-tools/* /root/android-sdk/build-tools/35.0.1/ 2>/dev/null || true && '
@@ -370,29 +370,11 @@ final defaultPackages = [
     category: 'Build Tools',
   ),
   OptionalPackage(
-    id: 'flutter-release-fix',
-    name: 'Flutter Release APK Fix (x86_64 GLIBC)',
-    version: 'v2.0 ARM64',
-    description: 'Installs QEMU x86_64 emulator, x86_64 glibc, and dynamic linker (/lib64/ld-linux-x86-64.so.2) required to execute Flutter release gen_snapshot',
-    command: _releaseEngineArm64Command(),
-    icon: LucideIcons.hammer,
-    category: 'Build Tools',
-  ),
-  OptionalPackage(
     id: 'cmake-3.31',
     name: 'CMake 3.31.0 & Ninja (ARM64 Native)',
     version: '3.31.0',
     description: 'Native ARM64 build tool for modern C++ and Android NDK',
     command: _cmakeArm64Command('3.31.0', '3.31.0'),
-    icon: LucideIcons.package_open,
-    category: 'Build Tools',
-  ),
-  OptionalPackage(
-    id: 'cmake-3.22',
-    name: 'CMake 3.22.1 LTS & Ninja (ARM64 Native)',
-    version: '3.22.1 LTS',
-    description: 'Native ARM64 build tool with Ninja for C++ and Android NDK LTS compatibility',
-    command: _cmakeArm64Command('3.22.1', '3.22.1'),
     icon: LucideIcons.package_open,
     category: 'Build Tools',
   ),
@@ -425,34 +407,6 @@ final defaultPackages = [
     category: 'Build Tools',
   ),
   OptionalPackage(
-    id: 'ndk-r28',
-    name: 'NDK r28 (ARM64 16KB Pages)',
-    version: '28.0.12433547',
-    description: 'Android Native Development Kit r28 with full Android 15/16 16KB page alignment support',
-    command: _ndkArm64Command(
-      versionDir: '28.0.12433547',
-      aliasName: 'r28',
-      primaryUrl: 'https://github.com/HomuHomu833/android-ndk-custom/releases/download/r28/android-ndk-r28-aarch64-linux-android.tar.xz',
-      fallbackUrl: 'https://github.com/HomuHomu833/android-ndk-custom/releases/download/r28/android-ndk-r28-aarch64-linux-gnu.tar.xz',
-    ),
-    icon: LucideIcons.cpu,
-    category: 'Build Tools',
-  ),
-  OptionalPackage(
-    id: 'ndk-r25c',
-    name: 'NDK r25c (ARM64 Classic LTS)',
-    version: '25.1.8937393',
-    description: 'Android Native Development Kit with ARM64 Clang/LLVM and ndk-build (Classic LTS)',
-    command: _ndkArm64Command(
-      versionDir: '25.1.8937393',
-      aliasName: 'r25c',
-      primaryUrl: 'https://github.com/Lesorub361/quantum_ide/releases/download/v1.2.32/android-ndk-r25c-aarch64-linux-android.tar.xz',
-      fallbackUrl: 'https://github.com/HomuHomu833/android-ndk-custom/releases/download/r25/android-ndk-r25c-aarch64-linux-android.tar.xz',
-    ),
-    icon: LucideIcons.cpu,
-    category: 'Build Tools',
-  ),
-  OptionalPackage(
     id: 'mold-linker',
     name: 'Mold High-Speed Linker',
     version: '2.x ARM64',
@@ -467,14 +421,6 @@ final defaultPackages = [
     description: 'Essential C++ libraries and tools (clang, cmake, ninja, GTK 3, libsecret) required to compile Flutter Desktop apps',
     command: '${_aptPrefix}apt update && apt install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev liblzma-dev libepoxy-dev libjsoncpp-dev && (flutter config --enable-linux-desktop 2>/dev/null || true) && echo "Linux Desktop build tools installed and desktop enabled in Flutter"',
     icon: LucideIcons.monitor,
-    category: 'Build Tools',
-  ),
-  OptionalPackage(
-    id: 'flutter-distributor',
-    name: 'Flutter Distributor',
-    description: 'All-in-one packaging and publishing tool for Flutter apps across Android, Linux desktop, and Web',
-    command: 'if which dart >/dev/null 2>&1; then dart pub global activate flutter_distributor && (ln -sf /root/.pub-cache/bin/flutter_distributor /usr/local/bin/flutter_distributor 2>/dev/null || true); else echo "Flutter/Dart SDK required first"; fi',
-    icon: LucideIcons.share_2,
     category: 'Build Tools',
   ),
 
@@ -502,30 +448,6 @@ final defaultPackages = [
     name: 'Android SDK Platform 34',
     description: 'Android 14.0 API Level 34 (Recommended)',
     command: '$_sdkPrefix "platforms;android-34"',
-    icon: LucideIcons.layers,
-    category: 'SDK Platforms',
-  ),
-  OptionalPackage(
-    id: 'platform-android-33',
-    name: 'Android SDK Platform 33',
-    description: 'Android 13.0 API Level 33',
-    command: '$_sdkPrefix "platforms;android-33"',
-    icon: LucideIcons.layers,
-    category: 'SDK Platforms',
-  ),
-  OptionalPackage(
-    id: 'platform-android-31',
-    name: 'Android SDK Platform 31',
-    description: 'Android 12.0 API Level 31',
-    command: '$_sdkPrefix "platforms;android-31"',
-    icon: LucideIcons.layers,
-    category: 'SDK Platforms',
-  ),
-  OptionalPackage(
-    id: 'platform-android-30',
-    name: 'Android SDK Platform 30',
-    description: 'Android 11.0 API Level 30',
-    command: '$_sdkPrefix "platforms;android-30"',
     icon: LucideIcons.layers,
     category: 'SDK Platforms',
   ),

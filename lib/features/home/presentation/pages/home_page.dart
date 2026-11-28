@@ -1490,7 +1490,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (hasDismissed) return;
 
     final allPackages = ref.read(packageServiceProvider);
-    const essentialIds = ['vulkan-graphics', 'box64-emulator', 'build-fix', 'apk-signing-tools'];
+    const essentialIds = ['android-sdk', 'android-sdk-tools-arm64', 'flutter-release-engine', 'box64-emulator'];
     final uninstalled = allPackages.where((p) => essentialIds.contains(p.id) && !p.isInstalled).toList();
 
     if (uninstalled.isEmpty) return;
@@ -1696,7 +1696,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
 
     final allPackages = ref.watch(packageServiceProvider);
-    const essentialIds = ['vulkan-graphics', 'box64-emulator', 'build-fix', 'apk-signing-tools'];
+    const essentialIds = ['android-sdk', 'android-sdk-tools-arm64', 'flutter-release-engine', 'box64-emulator'];
     final uninstalled = allPackages.where((p) => essentialIds.contains(p.id) && !p.isInstalled).toList();
 
     if (uninstalled.isEmpty) return const SizedBox.shrink();
