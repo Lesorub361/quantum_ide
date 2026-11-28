@@ -524,7 +524,8 @@ class LspService {
             final mb = kb ~/ 1024;
             if (mb > 0 && mb < 3500) return 256;
             if (mb < 6000) return 384;
-            return 512;
+            if (mb < 7000) return 768;
+            return 1024;
           }
         }
       }

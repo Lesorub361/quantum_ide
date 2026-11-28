@@ -704,6 +704,42 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
     });
   }
 
+  /// Updates diagnostics for multiple files in a single state transition
+  /// to avoid rebuilding the UI tree and choking IME animations during full project analysis.
+  void updateDiagnosticsBatch(
+    Map<String, List<CodeDiagnostic>> updates, {
+    bool clearMissing = false,
+  }) {
+    final workspacePath = ref.read(workspaceProvider).currentPath;
+    if (workspacePath == null) return;
+    final normWorkspace = p.normalize(workspacePath).replaceFirst('/data/data/', '/data/user/0/');
+
+    bool inWorkspace(String path) {
+      final normPath = p.normalize(path).replaceFirst('/data/data/', '/data/user/0/');
+      return normPath.startsWith(normWorkspace);
+    }
+
+    final newAllDiagnostics = clearMissing
+        ? <String, List<CodeDiagnostic>>{}
+        : Map<String, List<CodeDiagnostic>>.from(state.allDiagnostics);
+
+    for (final entry in updates.entries) {
+      if (inWorkspace(entry.key)) {
+        newAllDiagnostics[entry.key] = entry.value;
+      }
+    }
+
+    final newOpenFiles = state.openFiles.map((file) {
+      final diags = newAllDiagnostics[file.path] ?? const <CodeDiagnostic>[];
+      return file.copyWith(diagnostics: diags);
+    }).toList();
+
+    state = state.copyWith(
+      allDiagnostics: newAllDiagnostics,
+      openFiles: newOpenFiles,
+    );
+  }
+
   void clearDiagnostics() {
     final newOpenFiles = state.openFiles
         .map((file) => file.copyWith(diagnostics: const []))

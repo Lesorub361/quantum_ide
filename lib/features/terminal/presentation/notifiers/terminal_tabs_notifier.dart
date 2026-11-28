@@ -48,6 +48,7 @@ class TerminalSession {
 class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
   final Ref _ref;
   int _currentIndex = 0;
+  final Set<String> _pendingSessionDirs = {};
 
   TerminalTabsNotifier(this._ref) : super([]) {
     // We don't create a session immediately in constructor because
@@ -55,8 +56,8 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
 
     _ref.listen<RuntimeService>(runtimeServiceProvider, (previous, next) {
       if (next.isInitialized && (previous == null || !previous.isInitialized)) {
-        if (state.isEmpty) {
-          createNewSession();
+        if (state.isEmpty && _pendingSessionDirs.isEmpty) {
+          createNewSession(deduplicate: true);
         }
       }
     }, fireImmediately: true);
@@ -81,9 +82,9 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
           if (index != -1) {
             _currentIndex = index;
             state = [...state];
-          } else {
+          } else if (!_pendingSessionDirs.contains(guestDir)) {
             // Create a new session in this directory
-            createNewSession(workingDir: nextPath);
+            createNewSession(workingDir: nextPath, deduplicate: true);
           }
         } else {
           // User closed the workspace (environment).
@@ -106,9 +107,22 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
     String? title,
     String? workingDir,
     List<String>? initialArgs,
+    bool deduplicate = false,
   }) async {
     final runtime = _ref.read(runtimeServiceProvider);
     final workspace = _ref.read(workspaceProvider);
+
+    String resolvedDir =
+        workingDir ?? workspace.currentPath ?? runtime.workingDirectory;
+    resolvedDir = PathMapper.mapToGuest(resolvedDir, runtime.appDirectory);
+
+    if (deduplicate) {
+      if (_pendingSessionDirs.contains(resolvedDir) ||
+          state.any((s) => s.workingDir == resolvedDir && !s.isExited)) {
+        return;
+      }
+    }
+    _pendingSessionDirs.add(resolvedDir);
 
     final id = const Uuid().v4();
 
@@ -295,6 +309,8 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
       _initializeUbuntuSession(session);
     } catch (e) {
       debugPrint('Failed to start terminal: $e');
+    } finally {
+      _pendingSessionDirs.remove(resolvedDir);
     }
   }
 

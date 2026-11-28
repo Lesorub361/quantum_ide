@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:re_editor/re_editor.dart';
@@ -75,63 +76,56 @@ class AnalysisService {
       debugPrint('AnalysisService: Starting full project analysis in PRoot...');
       
       final output = await runtime.runCommand(
-        'cd "$guestPath" && dart analyze --format=machine . 2>/dev/null || true',
+        'cd "$guestPath" && nice -n 10 dart analyze --format=machine . 2>/dev/null || true',
       );
 
-      final diagnosticsMap = <String, List<CodeDiagnostic>>{};
-
-      if (output.isNotEmpty) {
-        final lines = output.split('\n');
-        for (var line in lines) {
+      final appDir = runtime.appDirectory;
+      final parsedEntries = await Isolate.run(() {
+        final entries = <({String fullPath, int line, int col, int length, String severity, String message})>[];
+        if (output.isEmpty) return entries;
+        for (final line in output.split('\n')) {
           if (line.isEmpty) continue;
           final parts = line.split('|');
           if (parts.length < 8) continue;
-
-          // Format: SEVERITY|TYPE|ERROR_CODE|FILE_PATH|LINE|COLUMN|LENGTH|MESSAGE
           final severityStr = parts[0];
           final relativePath = parts[3];
           final lineNum = int.tryParse(parts[4]) ?? 1;
           final colNum = int.tryParse(parts[5]) ?? 1;
           final length = int.tryParse(parts[6]) ?? 0;
           final message = parts.sublist(7).join('|');
-
-          final severity = _parseSeverity(severityStr);
-          // The path from dart analyze inside proot is relative to guestPath
           final guestFullPath = p.isAbsolute(relativePath) ? relativePath : p.join(guestPath, relativePath);
-          final fullPath = PathMapper.mapToHost(guestFullPath, runtime.appDirectory, activeWorkspacePath: hostPath);
-          
-          final diagnostic = CodeDiagnostic(
-            range: CodeLineRange(
-              index: lineNum - 1,
-              start: colNum - 1,
-              end: colNum - 1 + length,
-            ),
+          final fullPath = PathMapper.mapToHost(guestFullPath, appDir, activeWorkspacePath: hostPath);
+          entries.add((
+            fullPath: fullPath,
+            line: lineNum,
+            col: colNum,
+            length: length,
+            severity: severityStr,
             message: message,
-            severity: severity,
-          );
-
-          if (!diagnosticsMap.containsKey(fullPath)) {
-            diagnosticsMap[fullPath] = [];
-          }
-          diagnosticsMap[fullPath]!.add(diagnostic);
+          ));
         }
+        return entries;
+      });
+
+      final diagnosticsMap = <String, List<CodeDiagnostic>>{};
+      for (final e in parsedEntries) {
+        final diagnostic = CodeDiagnostic(
+          range: CodeLineRange(
+            index: (e.line - 1).clamp(0, 1000000),
+            start: (e.col - 1).clamp(0, 1000000),
+            end: ((e.col - 1) + e.length).clamp(0, 1000000),
+          ),
+          message: e.message,
+          severity: _parseSeverity(e.severity),
+        );
+        diagnosticsMap.putIfAbsent(e.fullPath, () => []).add(diagnostic);
       }
 
-      // Update the editor notifier with new diagnostics
-      final editorNotifier = ref.read(editorProvider.notifier);
-      
-      // Update files with new diagnostics
-      for (final path in diagnosticsMap.keys) {
-        editorNotifier.updateDiagnostics(path, diagnosticsMap[path]!);
-      }
-      
-      // Clear diagnostics for files that were previously analyzed but now have none
-      final previousDiagnostics = ref.read(editorProvider).allDiagnostics;
-      for (final oldPath in previousDiagnostics.keys) {
-        if (!diagnosticsMap.containsKey(oldPath)) {
-          editorNotifier.updateDiagnostics(oldPath, []);
-        }
-      }
+      // Single batched state update to prevent UI jank and keyboard lag
+      ref.read(editorProvider.notifier).updateDiagnosticsBatch(
+        diagnosticsMap,
+        clearMissing: true,
+      );
 
     } catch (e) {
       debugPrint('Analysis failed: $e');
