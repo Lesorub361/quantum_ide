@@ -1630,8 +1630,14 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
     Key? key,
     bool isActive = true,
   }) {
-    if (sessions.isEmpty)
+    if (sessions.isEmpty) {
+      if (isActive && ref.read(runtimeServiceProvider).isInitialized) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) notifier.createNewSession(deduplicate: true);
+        });
+      }
       return const Center(child: CircularProgressIndicator());
+    }
     final currentSession = sessions[notifier.currentIndex];
 
     return LayoutBuilder(

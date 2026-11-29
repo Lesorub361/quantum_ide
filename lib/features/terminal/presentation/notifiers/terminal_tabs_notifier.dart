@@ -51,45 +51,15 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
   final Set<String> _pendingSessionDirs = {};
 
   TerminalTabsNotifier(this._ref) : super([]) {
-    // We don't create a session immediately in constructor because
-    // RuntimeService might not be initialized yet.
-
-    _ref.listen<RuntimeService>(runtimeServiceProvider, (previous, next) {
-      if (next.isInitialized && (previous == null || !previous.isInitialized)) {
-        if (state.isEmpty && _pendingSessionDirs.isEmpty) {
-          createNewSession(deduplicate: true);
-        }
-      }
-    }, fireImmediately: true);
-
+    // Fully lazy: do NOT spawn libproot.so + bash until the user opens the
+    // terminal tab or a command is explicitly sent via sendCommand().
     _ref.listen<WorkspaceState>(workspaceProvider, (previous, next) {
       final prevPath = previous?.currentPath;
       final nextPath = next.currentPath;
 
-      if (prevPath != nextPath) {
-        if (nextPath != null) {
-          // Defer tab creation if runtime is not ready yet
-          if (!_ref.read(runtimeServiceProvider).isInitialized) {
-            return;
-          }
-          // User entered a project/workspace.
-          // Let's check if we already have a session in this directory.
-          final guestDir = PathMapper.mapToGuest(
-            nextPath,
-            _ref.read(runtimeServiceProvider).appDirectory,
-          );
-          final index = state.indexWhere((s) => s.workingDir == guestDir);
-          if (index != -1) {
-            _currentIndex = index;
-            state = [...state];
-          } else if (!_pendingSessionDirs.contains(guestDir)) {
-            // Create a new session in this directory
-            createNewSession(workingDir: nextPath, deduplicate: true);
-          }
-        } else {
-          // User closed the workspace (environment).
-          closeAllSessions();
-        }
+      if (prevPath != nextPath && nextPath == null) {
+        // User closed the workspace (environment).
+        closeAllSessions();
       }
     });
   }

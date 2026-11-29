@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'package:code_forge/code_forge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
+import 'package:quantum_ide/core/models/code_diagnostic.dart';
+import 'package:quantum_ide/core/services/lsp_service.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:re_highlight/languages/cpp.dart';
@@ -33,6 +36,7 @@ class _CodeForgeEditorWidgetState
     extends ConsumerState<CodeForgeEditorWidget> {
   late final CodeForgeController _forgeController;
   late final UndoRedoController _undoController;
+  StreamSubscription<FileDiagnostics>? _diagSubscription;
   bool _isSyncing = false;
 
   @override
@@ -43,6 +47,30 @@ class _CodeForgeEditorWidgetState
     _forgeController.text = widget.file.controller.text;
     _forgeController.addListener(_onForgeChanged);
     widget.file.controller.addListener(_onParentChanged);
+    _pushDiagnostics(widget.file.diagnostics);
+    _diagSubscription = ref.read(lspServiceProvider).diagnosticsStream.listen((fileDiags) {
+      if (fileDiags.path == widget.file.path) {
+        _pushDiagnostics(fileDiags.diagnostics);
+      }
+    });
+  }
+
+  void _pushDiagnostics(List<CodeDiagnostic> diagnostics) {
+    _forgeController.diagnosticsNotifier.value = diagnostics.map((d) {
+      final severity = switch (d.severity) {
+        CodeDiagnosticSeverity.error => 1,
+        CodeDiagnosticSeverity.warning => 2,
+        CodeDiagnosticSeverity.hint => 4,
+      };
+      return LspErrors(
+        severity: severity,
+        range: {
+          'start': {'line': d.range.index, 'character': d.range.start},
+          'end': {'line': d.range.index, 'character': d.range.end},
+        },
+        message: d.message,
+      );
+    }).toList();
   }
 
   void _onForgeChanged() {
@@ -81,11 +109,15 @@ class _CodeForgeEditorWidgetState
       } finally {
         _isSyncing = false;
       }
+      _pushDiagnostics(widget.file.diagnostics);
+    } else if (oldWidget.file.diagnostics != widget.file.diagnostics) {
+      _pushDiagnostics(widget.file.diagnostics);
     }
   }
 
   @override
   void dispose() {
+    _diagSubscription?.cancel();
     _forgeController.removeListener(_onForgeChanged);
     widget.file.controller.removeListener(_onParentChanged);
     _forgeController.dispose();
@@ -140,16 +172,25 @@ class _CodeForgeEditorWidgetState
     final fontSize = ref.watch(settingsProvider.select((s) => s.fontSize));
     final fontFamily =
         ref.watch(settingsProvider.select((s) => s.editorFontFamily));
+    final wordWrap = ref.watch(settingsProvider.select((s) => s.wordWrap));
 
-    return CodeForge(
-      controller: _forgeController,
-      undoController: _undoController,
-      language: _resolveLanguage(widget.file.path),
-      editorTheme: atomOneDarkTheme,
-      textStyle: TextStyle(
-        fontFamily: fontFamily,
-        fontSize: fontSize,
-        height: 1.45,
+    return RepaintBoundary(
+      child: CodeForge(
+        controller: _forgeController,
+        undoController: _undoController,
+        filePath: widget.file.path,
+        language: _resolveLanguage(widget.file.path),
+        enableMinimap: false,
+        enableFolding: true,
+        enableGuideLines: true,
+        lineWrap: wordWrap,
+        tabSize: 2,
+        editorTheme: atomOneDarkTheme,
+        textStyle: TextStyle(
+          fontFamily: fontFamily,
+          fontSize: fontSize,
+          height: 1.45,
+        ),
       ),
     );
   }
