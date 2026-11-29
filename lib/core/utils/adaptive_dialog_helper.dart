@@ -12,7 +12,7 @@ class AdaptiveDialogHelper {
     BorderRadius borderRadius = const BorderRadius.all(Radius.circular(20)),
     bool isScrollControlled = true,
   }) {
-    final isDesktop = MediaQuery.of(context).size.width > 800;
+    final isDesktop = MediaQuery.sizeOf(context).width > 800;
 
     if (isDesktop) {
       return showDialog<T>(
@@ -61,7 +61,7 @@ class AdaptiveDialogHelper {
         builder: (context) {
           return Container(
             constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(context).size.height * 0.85,
+              maxHeight: MediaQuery.sizeOf(context).height * 0.85,
             ),
             decoration: BoxDecoration(
               color: backgroundColor,

@@ -53,7 +53,7 @@ class _MobileExplorerDrawerState extends ConsumerState<MobileExplorerDrawer>
 
   @override
   Widget build(BuildContext context) {
-    final screenHeight = MediaQuery.of(context).size.height;
+    final screenHeight = MediaQuery.sizeOf(context).height;
     final workspacePath = ref.watch(workspaceProvider).currentPath ?? '';
     final settings = ref.watch(settingsProvider);
     final palette = settings.syncAppWithTerminalPalette

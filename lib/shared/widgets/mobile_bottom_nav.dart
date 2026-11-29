@@ -31,8 +31,7 @@ class MobileBottomNav extends ConsumerWidget {
     }
     final disabled = navLayout?.disabledButtons ?? const [];
 
-    final editorState = ref.watch(editorProvider);
-    final openFilesCount = editorState.openFiles.length;
+    final openFilesCount = ref.watch(editorProvider.select((s) => s.openFiles.length));
     final hasOpenFiles = openFilesCount > 0;
     final panelState = ref.watch(panelProvider);
     final isTerminalOpen = panelState.isOpened && panelState.selectedTab == PanelTab.terminal;

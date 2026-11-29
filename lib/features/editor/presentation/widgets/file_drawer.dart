@@ -553,7 +553,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
       (s.status?.conflictedFiles.length ?? 0)
     ));
 
-    final screenWidth = MediaQuery.of(context).size.width;
+    final screenWidth = MediaQuery.sizeOf(context).width;
     final isTouchLayout = screenWidth < 768;
     final pluginState = ref.watch(quantumPluginServiceProvider);
     final disabledTabs = pluginState.disabledTabIds;

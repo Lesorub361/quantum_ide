@@ -58,6 +58,7 @@ import 'package:quantum_ide/features/terminal/conduit/conduit_appearance_sheet.d
 
 import 'package:quantum_ide/core/utils/double_extensions.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/editor_dialogs.dart';
+import 'package:quantum_ide/shared/widgets/settled_keyboard_inset.dart';
 
 export 'package:quantum_ide/core/utils/double_extensions.dart';
 export 'package:quantum_ide/features/editor/presentation/widgets/editor_dialogs.dart';
@@ -617,10 +618,8 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     final mainBody = LayoutBuilder(
       builder: (context, constraints) {
         final double maxH = constraints.maxHeight;
-        return Builder(
-          builder: (insetContext) {
-            final double keyboardInset = MediaQuery.viewInsetsOf(insetContext)
-                .bottom;
+        return SettledKeyboardInset(
+          builder: (insetContext, keyboardInset, settledInset) {
             final isKeyboardOpen = keyboardInset > 0;
             final double availableHeight = (maxH - keyboardInset).safeClamp(
               120.0,
@@ -644,11 +643,16 @@ class _EditorPageState extends ConsumerState<EditorPage> {
               }
             }
 
+            // Пока клавиатура анимируется (raw != settled) или открыта —
+            // viewport редактора не анимируем и не пересчитываем на каждом кадре.
+            final bool freezeEditorResize =
+                _isDragging || keyboardInset > 0 || settledInset > 0;
+
             return Stack(
               children: [
                 // ── Редактор (динамически уменьшает высоту при открытии панели) ────
                 AnimatedPositioned(
-                  duration: (_isDragging || isKeyboardOpen)
+                  duration: freezeEditorResize
                       ? Duration.zero
                       : const Duration(milliseconds: 220),
                   curve: Curves.easeOutCubic,
@@ -657,8 +661,8 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                   right: 0,
                   bottom: (panelState.isOpened && isMobileTerminalWithKeyboard)
                       ? 0.0
-                      : activePanelHeight + keyboardInset,
-                  child: editorChild,
+                      : activePanelHeight + settledInset,
+                  child: RepaintBoundary(child: editorChild),
                 ),
 
                 // ── Панель (overlay, выезжает снизу поверх редактора над клавиатурой) ────

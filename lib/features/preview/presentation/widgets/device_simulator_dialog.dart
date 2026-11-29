@@ -176,8 +176,8 @@ class _DeviceSimulatorDialogState extends State<DeviceSimulatorDialog> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
         child: SizedBox(
-          width: MediaQuery.of(context).size.width,
-          height: MediaQuery.of(context).size.height * 0.95,
+          width: MediaQuery.sizeOf(context).width,
+          height: MediaQuery.sizeOf(context).height * 0.95,
           child: Column(
             children: [
               _buildTopBar(),

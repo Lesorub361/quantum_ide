@@ -19,7 +19,7 @@ class _LocalModelsPageState extends ConsumerState<LocalModelsPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(localInferenceProvider);
     final l10n = AppLocalizations.of(context)!;
-    final isMobile = MediaQuery.of(context).size.width < 800;
+    final isMobile = MediaQuery.sizeOf(context).width < 800;
 
     return Scaffold(
       backgroundColor: const Color(0xFF080A10),

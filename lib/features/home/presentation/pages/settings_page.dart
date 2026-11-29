@@ -30,7 +30,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final sn = ref.read(settingsProvider.notifier);
     final theme = Theme.of(context);
     final isRu = Localizations.localeOf(context).languageCode == 'ru';
-    final width = MediaQuery.of(context).size.width;
+    final width = MediaQuery.sizeOf(context).width;
     final isWide = width >= 760;
 
     final categories = [

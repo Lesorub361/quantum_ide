@@ -152,11 +152,11 @@ class _TerminalTextSelectionModalState extends ConsumerState<TerminalTextSelecti
 
   @override
   Widget build(BuildContext context) {
-    final mediaQuery = MediaQuery.of(context);
-    final isDesktop = mediaQuery.size.width > 800;
+    final mediaQuery = MediaQuery.sizeOf(context);
+    final isDesktop = mediaQuery.width > 800;
 
     return Container(
-      height: mediaQuery.size.height * 0.88,
+      height: mediaQuery.height * 0.88,
       decoration: const BoxDecoration(
         color: Color(0xFF0F1219),
         borderRadius: BorderRadius.only(

@@ -72,9 +72,9 @@ class Responsive {
   static const double tabletBreakpoint = 600;
   
   static bool isDesktop(BuildContext context) => 
-      MediaQuery.of(context).size.width > desktopBreakpoint;
+      MediaQuery.sizeOf(context).width > desktopBreakpoint;
   
   static bool isTablet(BuildContext context) => 
-      MediaQuery.of(context).size.width > tabletBreakpoint &&
-      MediaQuery.of(context).size.width <= desktopBreakpoint;
+      MediaQuery.sizeOf(context).width > tabletBreakpoint &&
+      MediaQuery.sizeOf(context).width <= desktopBreakpoint;
 }

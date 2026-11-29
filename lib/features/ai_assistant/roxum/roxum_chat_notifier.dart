@@ -1070,6 +1070,15 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final cancelToken = CancelToken();
       _activeCancelToken = cancelToken;
 
+      var lastTextFlush = DateTime.fromMillisecondsSinceEpoch(0);
+      var textDirty = false;
+      void flushText() {
+        if (!textDirty) return;
+        textDirty = false;
+        lastTextFlush = DateTime.now();
+        handleAssistantText(stepTextBuffer.toString());
+      }
+
       await for (final event in AgentEngine(maxSteps: 48).run(
         provider: provider,
         history: turnMessages,
@@ -1080,6 +1089,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         cancelToken: cancelToken,
         requestConfirmation: (tool, call) async => ConfirmResult.allow,
       )) {
+        // Любое не-текстовое событие сначала сбрасывает накопленный текст,
+        // чтобы порядок на таймлайне не нарушался.
+        if (event is! AgentTextDeltaEvent) flushText();
         switch (event) {
           case AgentStatusEvent(:final status):
             if (status.startsWith('Thinking') && stepTextBuffer.isNotEmpty) {
@@ -1091,7 +1103,11 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           case AgentTextDeltaEvent(:final text):
             answerBuffer.write(text);
             stepTextBuffer.write(text);
-            handleAssistantText(stepTextBuffer.toString());
+            textDirty = true;
+            // Не чаще ~16 раз/с: иначе каждый токен перестраивает чат и markdown.
+            if (DateTime.now().difference(lastTextFlush).inMilliseconds >= 60) {
+              flushText();
+            }
           case AgentToolCallStartedEvent(:final call):
             final recordId = callRecordIds.putIfAbsent(
               call.id,
@@ -1177,6 +1193,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             break;
         }
       }
+      flushText();
       _activeCancelToken = null;
       finalAnswer = answerBuffer.toString();
 

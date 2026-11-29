@@ -64,7 +64,7 @@ class ConfirmActionSheet extends StatelessWidget {
         20,
         16,
         20,
-        16 + MediaQuery.of(context).viewPadding.bottom,
+        16 + MediaQuery.viewPaddingOf(context).bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

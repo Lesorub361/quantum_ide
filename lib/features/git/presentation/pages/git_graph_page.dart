@@ -212,7 +212,7 @@ class _GitGraphPageState extends ConsumerState<GitGraphPage> {
                 left: 16,
                 right: 16,
                 top: 16,
-                bottom: MediaQuery.of(modalCtx).viewInsets.bottom + 20,
+                bottom: MediaQuery.viewInsetsOf(modalCtx).bottom + 20,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,

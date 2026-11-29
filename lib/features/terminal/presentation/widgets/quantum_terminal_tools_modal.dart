@@ -230,7 +230,7 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: MediaQuery.of(context).size.height * 0.75,
+      height: MediaQuery.sizeOf(context).height * 0.75,
       decoration: BoxDecoration(
         color: const Color(0xFF0D1117),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),

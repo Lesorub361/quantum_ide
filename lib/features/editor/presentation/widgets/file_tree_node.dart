@@ -1556,7 +1556,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
 
   Widget _buildNode(Color gitColor, bool isSelected, bool isExpanded, bool isActiveFile) {
     final searchQuery = ref.watch(fileSearchQueryProvider);
-    final isTouchLayout = MediaQuery.of(context).size.width < 768;
+    final isTouchLayout = MediaQuery.sizeOf(context).width < 768;
     final settings = ref.watch(settingsProvider);
     final palette = settings.syncAppWithTerminalPalette
         ? resolveConduitPalette(settings.terminalTheme)

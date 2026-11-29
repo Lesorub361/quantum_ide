@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/painting.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/core/services/build_progress_tracker.dart';
 import 'package:quantum_ide/core/services/live_telemetry_service.dart';
@@ -255,6 +256,10 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
     var tick = 0;
     _timer = Timer.periodic(const Duration(seconds: 2), (timer) {
       tick++;
+      // Не обновляем метрики, пока открыта экранная клавиатура (идёт набор):
+      // каждое обновление state перестраивает UI и мешает плавности ввода.
+      final views = WidgetsBinding.instance.platformDispatcher.views;
+      if (views.isNotEmpty && views.first.viewInsets.bottom > 0) return;
       if (LiveTelemetryService.instance.isBuilding || tick % 5 == 0) {
         _updateStats(fetchProcesses: false);
       }

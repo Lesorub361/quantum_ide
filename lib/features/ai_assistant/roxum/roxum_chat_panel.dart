@@ -26,6 +26,7 @@ import 'package:quantum_ide/features/terminal/conduit/conduit_appearance_sheet.d
 import 'package:quantum_ide/features/terminal/presentation/notifiers/terminal_tabs_notifier.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:quantum_ide/shared/providers/panel_provider.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/incremental_markdown.dart';
 
 class RoxumChatPanel extends ConsumerStatefulWidget {
   final VoidCallback? onClose;
@@ -306,7 +307,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
   Widget build(BuildContext context) {
     final chatState = ref.watch(roxumChatProvider);
     final settings = ref.watch(settingsProvider);
-    final editorState = ref.watch(editorProvider);
+    final activeFilePathForChat = ref.watch(editorProvider.select((s) => s.activeFilePath));
     final models = ref.read(roxumChatProvider.notifier).availableModels(settings);
     final session = chatState.currentSession;
 
@@ -339,7 +340,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         ? chatState.selectedModelId
         : (models.isNotEmpty ? models.first.id : null);
 
-    final activeFilePath = editorState.activeFilePath;
+    final activeFilePath = activeFilePathForChat;
     if (activeFilePath != _dismissedActiveFilePath &&
         _dismissedActiveFilePath != null &&
         activeFilePath != null) {
@@ -2702,8 +2703,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     final isDark =
         ThemeData.estimateBrightnessForColor(surfaceColor) == Brightness.dark;
     final inlineAccent = accentColor;
-    final markdown = GptMarkdown(
-      text,
+    Widget buildMarkdown(String chunk) => GptMarkdown(
+      chunk,
       style: TextStyle(
         color: isError ? Colors.redAccent : textColor,
         fontSize: 13.5,
@@ -2779,6 +2780,12 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               : null,
         );
       },
+    );
+
+    final markdown = IncrementalMarkdown(
+      text: text,
+      styleKey: Object.hash(textColor, accentColor, isError, isDark),
+      builder: buildMarkdown,
     );
 
     if (isError) {

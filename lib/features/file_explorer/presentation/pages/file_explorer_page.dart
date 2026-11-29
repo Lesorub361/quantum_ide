@@ -1021,7 +1021,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
           } else {
             if (node.isDirectory) {
               ref.read(fileExplorerProvider.notifier).navigateTo(node.path);
-            } else if (MediaQuery.of(context).size.width >= 768) {
+            } else if (MediaQuery.sizeOf(context).width >= 768) {
               setState(() => _selectedPreviewPath = node.path);
             } else if (node.name.toLowerCase().endsWith('.apk')) {
                try {

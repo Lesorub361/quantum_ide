@@ -537,10 +537,10 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         backgroundColor: Colors.transparent,
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 48),
         child: Container(
-          width: MediaQuery.of(context).size.width * 0.9,
+          width: MediaQuery.sizeOf(context).width * 0.9,
           constraints: BoxConstraints(
             maxWidth: 500,
-            maxHeight: MediaQuery.of(context).size.height * 0.6,
+            maxHeight: MediaQuery.sizeOf(context).height * 0.6,
           ),
           decoration: BoxDecoration(
             color: const Color(0xFF1E2230).withValues(alpha: 0.92),

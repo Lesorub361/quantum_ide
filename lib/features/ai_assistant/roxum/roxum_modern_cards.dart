@@ -150,112 +150,356 @@ class RoxumAgentTimeline extends StatefulWidget {
 }
 
 class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
+  /// Подписи для групп однотипных завершённых шагов: verb -> (глагол, существительное).
+  static const Map<String, (String, String)> _groupLabels = {
+    'Analyzed': ('Проанализировано', 'файлов'),
+    'Searched': ('Выполнено', 'поисков'),
+    'Explored': ('Изучено', 'путей'),
+  };
+
   final Set<String> _expandedIds = {};
-  bool _chainExpanded = false;
+  final Set<String> _expandedGroups = {};
+  final Map<String, DateTime> _startedAt = {};
+  final Map<String, Duration> _durations = {};
+  final Map<String, _StepDescriptor> _descCache = {};
+
+  /// null — авто (развёрнуто пока идёт выполнение), иначе выбор пользователя.
+  bool? _userExpanded;
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _trackTimings();
+  }
+
+  @override
+  void didUpdateWidget(RoxumAgentTimeline oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _trackTimings();
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  /// Замеряет время каждого шага, который мы увидели в состоянии "выполняется",
+  /// и включает секундный тикер (только локально для этого виджета), пока
+  /// хотя бы один шаг ещё идёт.
+  void _trackTimings() {
+    final now = DateTime.now();
+    var anyRunning = false;
+    for (final tc in widget.toolCalls) {
+      if (tc.isRunning) {
+        anyRunning = true;
+        _startedAt.putIfAbsent(tc.id, () => now);
+      } else if (_startedAt.containsKey(tc.id) &&
+          !_durations.containsKey(tc.id)) {
+        _durations[tc.id] = now.difference(_startedAt[tc.id]!);
+      }
+    }
+    if (anyRunning && _ticker == null) {
+      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    } else if (!anyRunning) {
+      _ticker?.cancel();
+      _ticker = null;
+    }
+  }
+
+  _StepDescriptor _desc(RoxumToolCallRecord tc) {
+    return _descCache.putIfAbsent(
+      '${tc.id}:${tc.isRunning}',
+      () => _describeStep(tc),
+    );
+  }
+
+  String _fmt(Duration d) {
+    final ms = d.inMilliseconds;
+    if (ms < 1000) return '${ms}мс';
+    if (ms < 60000) return '${(ms / 1000).toStringAsFixed(1)}с';
+    return '${d.inMinutes}м ${d.inSeconds % 60}с';
+  }
+
+  String _stepsWord(int n) {
+    final m10 = n % 10;
+    final m100 = n % 100;
+    if (m10 == 1 && m100 != 11) return 'шаг';
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'шага';
+    return 'шагов';
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.toolCalls.isEmpty) return const SizedBox.shrink();
+    final calls = widget.toolCalls;
+    if (calls.isEmpty) return const SizedBox.shrink();
 
-    final allFinished = widget.toolCalls.every((tc) => !tc.isRunning);
-    final shouldUseSummary = allFinished && widget.toolCalls.length > 4;
-    final failedCount =
-        widget.toolCalls.where((tc) => !tc.isRunning && !tc.success).length;
-    final muted = widget.textColor.withValues(alpha: 0.65);
+    final total = calls.length;
+    final done = calls.where((c) => !c.isRunning).length;
+    final running = done < total;
+    final failed = calls.where((c) => !c.isRunning && !c.success).length;
+    final expanded = _userExpanded ?? (running || total <= 3);
+    final text = widget.textColor;
+    final muted = text.withValues(alpha: 0.65);
+    final accent = failed > 0 ? Colors.redAccent : const Color(0xFF22C55E);
+    const runningColor = Color(0xFF38BDF8);
 
-    if (shouldUseSummary) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            InkWell(
-              borderRadius: BorderRadius.circular(7),
-              onTap: () => setState(() => _chainExpanded = !_chainExpanded),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 34),
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                  child: Row(
-                    children: [
-                      Icon(
-                        failedCount > 0
-                            ? Icons.error_outline
-                            : LucideIcons.circle_check,
-                        size: 14,
-                        color: failedCount > 0
-                            ? Colors.redAccent
-                            : const Color(0xFF22C55E),
-                      ),
-                      const SizedBox(width: 7),
-                      Flexible(
-                        child: Text(
-                          failedCount > 0
-                              ? 'Выполнено ${widget.toolCalls.length} шагов ($failedCount с ошибкой)'
-                              : 'Выполнено ${widget.toolCalls.length} шагов',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                            color: muted,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        _chainExpanded
-                            ? Icons.keyboard_arrow_down
-                            : Icons.chevron_right,
-                        size: 16,
-                        color: muted,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            if (_chainExpanded)
-              Container(
-                margin: const EdgeInsets.only(left: 7, top: 2),
-                padding: const EdgeInsets.only(left: 8),
-                decoration: BoxDecoration(
-                  border: Border(
-                    left: BorderSide(
-                      color: widget.textColor.withValues(alpha: 0.14),
-                      width: 1.5,
-                    ),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final tc in widget.toolCalls) _buildInlineStepRow(tc),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      );
+    RoxumToolCallRecord? current;
+    for (final c in calls.reversed) {
+      if (c.isRunning) {
+        current = c;
+        break;
+      }
+    }
+
+    var elapsed = Duration.zero;
+    for (final d in _durations.values) {
+      elapsed += d;
+    }
+
+    final String title;
+    if (running && current != null) {
+      final info = _desc(current);
+      title = '${info.verb} ${info.primaryTarget}'.trim();
+    } else {
+      final base = failed > 0
+          ? 'Выполнено $total ${_stepsWord(total)} · $failed с ошибкой'
+          : 'Выполнено $total ${_stepsWord(total)}';
+      title = elapsed.inMilliseconds >= 300 ? '$base · ${_fmt(elapsed)}' : base;
     }
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: 6),
+      child: RepaintBoundary(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: widget.surfaceColor.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: text.withValues(alpha: 0.09)),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                InkWell(
+                  onTap: () => setState(() => _userExpanded = !expanded),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 38),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        children: [
+                          if (running)
+                            const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: runningColor,
+                              ),
+                            )
+                          else
+                            Icon(
+                              failed > 0
+                                  ? Icons.error_outline
+                                  : LucideIcons.circle_check,
+                              size: 16,
+                              color: accent,
+                            ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: text.withValues(alpha: 0.85),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '$done/$total',
+                            style: GoogleFonts.jetBrainsMono(
+                              fontSize: 11,
+                              color: muted,
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          AnimatedRotation(
+                            turns: expanded ? 0.25 : 0,
+                            duration: const Duration(milliseconds: 180),
+                            child: Icon(
+                              Icons.chevron_right,
+                              size: 18,
+                              color: muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (running)
+                  TweenAnimationBuilder<double>(
+                    tween: Tween<double>(begin: 0, end: done / total),
+                    duration: const Duration(milliseconds: 300),
+                    builder: (context, value, child) => LinearProgressIndicator(
+                      value: value,
+                      minHeight: 2,
+                      backgroundColor: text.withValues(alpha: 0.06),
+                      color: runningColor,
+                    ),
+                  ),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: expanded
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(6, 2, 6, 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: _buildRows(calls),
+                          ),
+                        )
+                      : const SizedBox(width: double.infinity),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  bool _isSettled(RoxumToolCallRecord tc) => !tc.isRunning && tc.success;
+
+  List<Widget> _buildRows(List<RoxumToolCallRecord> calls) {
+    final rows = <Widget>[];
+    var i = 0;
+    while (i < calls.length) {
+      final tc = calls[i];
+      final verb = _desc(tc).verb;
+      if (_groupLabels.containsKey(verb) && _isSettled(tc)) {
+        var j = i + 1;
+        while (j < calls.length &&
+            _isSettled(calls[j]) &&
+            _desc(calls[j]).verb == verb) {
+          j++;
+        }
+        if (j - i >= 3) {
+          rows.add(_buildGroup(calls.sublist(i, j), verb));
+          i = j;
+          continue;
+        }
+      }
+      rows.add(_buildStepRow(tc));
+      i++;
+    }
+    return rows;
+  }
+
+  Widget _leadingTile(Color color, Widget child) {
+    return Container(
+      width: 22,
+      height: 22,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _buildGroup(List<RoxumToolCallRecord> items, String verb) {
+    final key = items.first.id;
+    final open = _expandedGroups.contains(key);
+    final label = _groupLabels[verb]!;
+    final first = _desc(items.first);
+    final muted = widget.textColor.withValues(alpha: 0.62);
+
+    return KeyedSubtree(
+      key: ValueKey('group_$key'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final tc in widget.toolCalls) _buildInlineStepRow(tc),
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => setState(() {
+              if (open) {
+                _expandedGroups.remove(key);
+              } else {
+                _expandedGroups.add(key);
+              }
+            }),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 34),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                child: Row(
+                  children: [
+                    _leadingTile(
+                      first.iconColor,
+                      Icon(first.icon, size: 13, color: first.iconColor),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${label.$1} ${items.length} ${label.$2}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12.5, color: muted),
+                      ),
+                    ),
+                    AnimatedRotation(
+                      turns: open ? 0.25 : 0,
+                      duration: const Duration(milliseconds: 180),
+                      child: Icon(Icons.chevron_right, size: 16, color: muted),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: open
+                ? Padding(
+                    padding: const EdgeInsets.only(left: 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [for (final tc in items) _buildStepRow(tc)],
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildInlineStepRow(RoxumToolCallRecord tc) {
+  Widget _buildStepRow(RoxumToolCallRecord tc) {
     final isExpanded = _expandedIds.contains(tc.id);
-    final info = _describeStep(tc);
-    final muted = widget.textColor.withValues(alpha: 0.62);
-    final hasExpandableOutput = tc.output.isNotEmpty;
+    final info = _desc(tc);
+    final text = widget.textColor;
+    final muted = text.withValues(alpha: 0.62);
+    final failed = !tc.isRunning && !tc.success;
+    final isCmd = tc.name == 'runCommand';
+    final hasOutput = tc.output.isNotEmpty;
+    final expandable = hasOutput || isCmd;
     final canOpenFile = info.filePath != null &&
         info.filePath!.isNotEmpty &&
         widget.onOpenFile != null &&
@@ -265,125 +509,185 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
             tc.name == 'editFile' ||
             tc.name == 'insertAtLine' ||
             tc.name == 'replaceAllInFile');
+    final dur = _durations[tc.id];
+    final tileColor = failed ? Colors.redAccent : info.iconColor;
 
-    final targetTextStyle = info.isMono
+    final targetStyle = info.isMono
         ? GoogleFonts.jetBrainsMono(
             fontSize: 12,
             fontWeight: FontWeight.w500,
-            color: widget.textColor.withValues(alpha: 0.9),
+            color: text.withValues(alpha: 0.9),
             decoration: canOpenFile ? TextDecoration.underline : null,
-            decorationColor: widget.textColor.withValues(alpha: 0.35),
+            decorationColor: text.withValues(alpha: 0.35),
           )
         : TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w500,
-            color: widget.textColor.withValues(alpha: 0.9),
+            color: text.withValues(alpha: 0.9),
             decoration: canOpenFile ? TextDecoration.underline : null,
-            decorationColor: widget.textColor.withValues(alpha: 0.35),
+            decorationColor: text.withValues(alpha: 0.35),
           );
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1.5),
+    Widget outputCard() {
+      final out = tc.output;
+      String shown;
+      if (out.length <= 1600) {
+        shown = out;
+      } else if (isCmd) {
+        // Для команд важнее хвост вывода (итог/ошибка), а не начало.
+        shown = '[… обрезано …]\n${out.substring(out.length - 1600)}';
+      } else {
+        shown = '${out.substring(0, 1600)}\n... [truncated]';
+      }
+      return Container(
+        margin: const EdgeInsets.only(top: 4, bottom: 4, left: 6),
+        padding: const EdgeInsets.all(9),
+        decoration: BoxDecoration(
+          color: failed
+              ? Colors.redAccent.withValues(alpha: 0.08)
+              : (isCmd
+                  ? Colors.black.withValues(alpha: 0.35)
+                  : widget.surfaceColor.withValues(alpha: 0.8)),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: failed
+                ? Colors.redAccent.withValues(alpha: 0.35)
+                : text.withValues(alpha: 0.09),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (isCmd)
+              SelectableText(
+                '\$ ${info.primaryTarget}',
+                style: GoogleFonts.jetBrainsMono(
+                  fontSize: 10.5,
+                  height: 1.38,
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF22C55E),
+                ),
+              ),
+            if (hasOutput)
+              SelectableText(
+                shown,
+                style: GoogleFonts.jetBrainsMono(
+                  fontSize: 10.5,
+                  height: 1.38,
+                  color: failed
+                      ? Colors.redAccent
+                      : text.withValues(alpha: 0.8),
+                ),
+              )
+            else if (tc.isRunning)
+              Text(
+                'выполняется…',
+                style: GoogleFonts.jetBrainsMono(
+                  fontSize: 10.5,
+                  color: text.withValues(alpha: 0.5),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
-            borderRadius: BorderRadius.circular(6),
-            onTap: hasExpandableOutput
-                ? () {
-                    setState(() {
+            borderRadius: BorderRadius.circular(8),
+            onTap: expandable
+                ? () => setState(() {
                       if (isExpanded) {
                         _expandedIds.remove(tc.id);
                       } else {
                         _expandedIds.add(tc.id);
                       }
-                    });
-                  }
-                : null,
+                    })
+                : (canOpenFile ? () => widget.onOpenFile!(info.filePath!) : null),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 34),
               child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                 child: Row(
                   children: [
-                    if (tc.isRunning) ...[
-                      SizedBox(
-                        width: 12,
-                        height: 12,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 1.8,
-                          color: info.iconColor,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                    ],
+                    _leadingTile(
+                      tileColor,
+                      tc.isRunning
+                          ? SizedBox(
+                              width: 12,
+                              height: 12,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 1.8,
+                                color: info.iconColor,
+                              ),
+                            )
+                          : Icon(
+                              failed ? Icons.error_outline : info.icon,
+                              size: 13,
+                              color: tileColor,
+                            ),
+                    ),
+                    const SizedBox(width: 8),
                     Text(
                       info.verb,
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w400,
                         color: muted,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    _buildFileOrToolBadge(info),
                     const SizedBox(width: 6),
-                    Flexible(
-                      child: canOpenFile
-                          ? InkWell(
-                              borderRadius: BorderRadius.circular(4),
-                              onTap: () => widget.onOpenFile!(info.filePath!),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 2,
-                                  vertical: 2,
-                                ),
-                                child: Text(
-                                  info.primaryTarget,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: targetTextStyle,
-                                ),
-                              ),
-                            )
-                          : Text(
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
                               info.primaryTarget,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: targetTextStyle,
+                              style: targetStyle,
                             ),
+                          ),
+                          if (info.lineRange != null &&
+                              info.lineRange!.isNotEmpty) ...[
+                            const SizedBox(width: 6),
+                            Text(
+                              info.lineRange!,
+                              style: GoogleFonts.jetBrainsMono(
+                                fontSize: 11,
+                                color: text.withValues(alpha: 0.5),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
-                    if (info.lineRange != null &&
-                        info.lineRange!.isNotEmpty) ...[
+                    if (dur != null && dur.inMilliseconds >= 300) ...[
                       const SizedBox(width: 6),
                       Text(
-                        info.lineRange!,
+                        _fmt(dur),
                         style: GoogleFonts.jetBrainsMono(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w400,
-                          color: widget.textColor.withValues(alpha: 0.55),
+                          fontSize: 10.5,
+                          color: text.withValues(alpha: 0.45),
                         ),
                       ),
                     ],
-                    if (!tc.isRunning && !tc.success) ...[
-                      const SizedBox(width: 6),
-                      const Icon(
-                        Icons.error_outline,
-                        size: 14,
-                        color: Colors.redAccent,
-                      ),
-                    ],
-                    if (hasExpandableOutput) ...[
-                      const SizedBox(width: 4),
-                      Icon(
-                        isExpanded
-                            ? Icons.keyboard_arrow_down
-                            : Icons.chevron_right,
-                        size: 16,
-                        color: (!tc.isRunning && !tc.success)
-                            ? Colors.redAccent.withValues(alpha: 0.85)
-                            : widget.textColor.withValues(alpha: 0.45),
+                    if (expandable) ...[
+                      const SizedBox(width: 2),
+                      AnimatedRotation(
+                        turns: isExpanded ? 0.25 : 0,
+                        duration: const Duration(milliseconds: 180),
+                        child: Icon(
+                          Icons.chevron_right,
+                          size: 16,
+                          color: failed
+                              ? Colors.redAccent.withValues(alpha: 0.85)
+                              : text.withValues(alpha: 0.45),
+                        ),
                       ),
                     ],
                   ],
@@ -391,61 +695,24 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
               ),
             ),
           ),
-          if (isExpanded && tc.output.isNotEmpty)
-            Container(
-              margin: const EdgeInsets.only(top: 4, bottom: 4, left: 6),
-              padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(
-                color: (!tc.isRunning && !tc.success)
-                    ? Colors.redAccent.withValues(alpha: 0.08)
-                    : widget.surfaceColor.withValues(alpha: 0.8),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: (!tc.isRunning && !tc.success)
-                      ? Colors.redAccent.withValues(alpha: 0.35)
-                      : widget.textColor.withValues(alpha: 0.09),
-                ),
-              ),
-              child: SelectableText(
-                tc.output.length > 1600
-                    ? '${tc.output.substring(0, 1600)}\n... [truncated]'
-                    : tc.output,
-                style: GoogleFonts.jetBrainsMono(
-                  fontSize: 10.5,
-                  height: 1.38,
-                  color: (!tc.isRunning && !tc.success)
-                      ? Colors.redAccent
-                      : widget.textColor.withValues(alpha: 0.8),
-                ),
-              ),
-            ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: (isExpanded && expandable)
+                ? outputCard()
+                : const SizedBox(width: double.infinity),
+          ),
         ],
       ),
     );
-  }
 
-  Widget _buildFileOrToolBadge(_StepDescriptor info) {
-    if (info.badgeText != null) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 1),
-        decoration: BoxDecoration(
-          color: info.iconColor.withValues(alpha: 0.16),
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Text(
-          info.badgeText!,
-          style: GoogleFonts.jetBrainsMono(
-            fontSize: 9.5,
-            fontWeight: FontWeight.w700,
-            color: info.iconColor,
-          ),
-        ),
-      );
-    }
-    return Icon(
-      info.icon,
-      size: 14.5,
-      color: info.iconColor,
+    return KeyedSubtree(
+      key: ValueKey('row_${tc.id}'),
+      child: row
+          .animate()
+          .fadeIn(duration: 200.ms)
+          .slideY(begin: 0.1, end: 0, duration: 200.ms, curve: Curves.easeOutCubic),
     );
   }
 

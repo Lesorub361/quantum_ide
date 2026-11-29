@@ -176,7 +176,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         ? projects.where((p) => p.id != lastProject.id).toList()
         : projects;
 
-    final width = MediaQuery.of(context).size.width;
+    final width = MediaQuery.sizeOf(context).width;
 
     if (width >= 1024) {
       return _buildDesktopHome(context, allProjects, projects, lastProject, otherProjects);
@@ -480,7 +480,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     List<Project> otherProjects,
   ) {
     final theme = Theme.of(context);
-    final isLandscapeMobile = MediaQuery.of(context).orientation == Orientation.landscape;
+    final isLandscapeMobile = MediaQuery.orientationOf(context) == Orientation.landscape;
     final showResume = lastProject != null && _searchQuery.isEmpty && _selectedStackFilter == 'all';
     final displayedProjects = showResume ? otherProjects : projects;
 
@@ -3797,7 +3797,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       );
     }
 
-    final isWide = MediaQuery.of(context).size.width >= 720;
+    final isWide = MediaQuery.sizeOf(context).width >= 720;
     final theme = Theme.of(context);
     if (isWide) {
       await showDialog(
@@ -3826,7 +3826,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         ),
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, setState) => Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
               child: buildForm(ctx, setState, isWide: false),

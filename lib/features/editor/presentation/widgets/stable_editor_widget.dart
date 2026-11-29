@@ -555,14 +555,20 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget>
     _lastBottomInset = _readLogicalBottomInset();
   }
 
+  Timer? _keyboardSettleTimer;
+
   @override
   void didChangeMetrics() {
     final bottomInset = _readLogicalBottomInset();
-    if (bottomInset > 0 && _lastBottomInset == 0) {
-      // Клавиатура только что открылась: центрируем активную строку над клавиатурой
-      _ensureCursorVisible(center: true);
-    }
+    final changed = bottomInset != _lastBottomInset;
     _lastBottomInset = bottomInset;
+    if (!changed || bottomInset <= 0) return;
+    // Viewport редактора пересчитывается один раз после окончания анимации
+    // клавиатуры (SettledKeyboardInset), поэтому центрируем курсор после неё.
+    _keyboardSettleTimer?.cancel();
+    _keyboardSettleTimer = Timer(const Duration(milliseconds: 180), () {
+      if (mounted && _lastBottomInset > 0) _ensureCursorVisible(center: true);
+    });
   }
 
   void _ensureCursorVisible({bool center = true}) {
@@ -583,6 +589,7 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _aiCompletionTimer?.cancel();
+    _keyboardSettleTimer?.cancel();
     QuantumSelectionToolbarController.dismissAll();
     _removeControllerListener();
     final findNotifier = _activeFindNotifier;

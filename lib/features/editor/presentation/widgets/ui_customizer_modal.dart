@@ -442,7 +442,7 @@ $jsonStr
   Widget build(BuildContext context) {
     ref.watch(settingsProvider);
     return Container(
-      height: MediaQuery.of(context).size.height * 0.92,
+      height: MediaQuery.sizeOf(context).height * 0.92,
       padding: const EdgeInsets.only(top: 8),
       decoration: BoxDecoration(
         color: _panelBg,

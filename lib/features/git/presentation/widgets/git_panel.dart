@@ -5199,7 +5199,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
             left: 16,
             right: 16,
             top: 16,
-            bottom: MediaQuery.of(modalCtx).viewInsets.bottom + 16,
+            bottom: MediaQuery.viewInsetsOf(modalCtx).bottom + 16,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

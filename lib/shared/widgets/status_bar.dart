@@ -422,7 +422,7 @@ class _SystemStatsChip extends ConsumerWidget {
       backgroundColor: const Color(0xFF12141B),
       constraints: BoxConstraints(
         maxWidth: 680,
-        maxHeight: MediaQuery.of(context).size.height * 0.85,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
       ),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),

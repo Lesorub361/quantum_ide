@@ -58,7 +58,7 @@ class _MobileFileExplorerState extends ConsumerState<MobileFileExplorer> {
   Widget build(BuildContext context) {
     final workspacePath = ref.watch(workspaceProvider).currentPath ?? '';
     final l10n = AppLocalizations.of(context)!;
-    final screenSize = MediaQuery.of(context).size;
+    final screenSize = MediaQuery.sizeOf(context);
     final settings = ref.watch(settingsProvider);
     final palette = settings.syncAppWithTerminalPalette
         ? resolveConduitPalette(settings.terminalTheme)

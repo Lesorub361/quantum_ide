@@ -404,7 +404,7 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final size = MediaQuery.of(context).size;
+    final size = MediaQuery.sizeOf(context);
     final isDesktop = size.width >= 720;
     final maxHeight = (size.height * 0.88).clamp(320.0, 680.0);
 
