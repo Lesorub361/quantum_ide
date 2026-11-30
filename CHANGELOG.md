@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.4.0
+- **Слияние PocketStrike AI workstation (feat/pocketstrike-full-merge)**:
+  - Встроен PocketStrike — офлайн-ИИ рабочая станция на нативном GGUF инференсе (llama.cpp, ARM NEON) внутри QuantumIDE, доступна по роуту `/pocketstrike` со своим навигатором (без коллизий с основными путями IDE).
+  - Локальные quantized модели SmolLM2 135M/360M, Llama 3.2 1B/3B, Qwen 2.5 0.5B, DeepSeek-R1-Distill 1.5B с 1-тап загрузкой из HuggingFace и загрузкой в RAM.
+  - Многошаговый ReAct-агент с встроенными инструментами (файловая система, устройство, Android автоматизация, cron-задачи).
+  - Model Context Protocol (MCP) клиент с маркетплейсом серверов (Brave Search, GitHub, Puppeteer, PostgreSQL и др.).
+  - Генерация изображений по команде `/image ...` (Pollinations / FLUX-совместимый движок) и галерея с預росмотром.
+  - Система自我развивающейся памяти Hermes (`USER.md`, `MEMORY.md`, `SOUL.md`) между сессиями.
+  - Фоновый 24/7 Telegram-релей и автономный ассистент на телефоне.
+  - Добавлены зависимости: `llama_flutter_android`, `flutter_background_service`, `image`, `flutter_markdown`, `markdown`, `flutter_local_notifications`.
+  - Кнопка «Pocket» в нижней навигации Android для быстрого перехода в работустанцию.
+  - Веб-заглушки для Android-only нативного рантайма (web-сборка сохранена).
+- **Версия поднята до 1.4.0 (build 350)**.
+
 ## 1.2.267
 - **Стабильность сборки APK / AAB и защита от вылетов (OOM / Android LMK)**:
   - Унифицированы лимиты памяти (`jvmHeap`, `dartHeap`, `workers`) в `BuildResourceOptimizer` и `_quantum_tune_gradle()` для устройств с ограниченной свободной RAM (исключены вылеты приложения на финальной стадии R8 / упаковки).
