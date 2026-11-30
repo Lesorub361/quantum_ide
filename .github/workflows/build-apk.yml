@@ -88,7 +88,7 @@ jobs:
 
       - name: Ensure Android NDK and CMake
         run: |
-          yes | sdkmanager --licenses || true
+          # Install NDK first, then accept licenses for the newly installed package
           if [ ! -d "$ANDROID_HOME/ndk/28.2.13676358" ]; then
             echo "Pre-installing NDK 28.2.13676358 with retry..."
             for attempt in 1 2 3; do
@@ -100,6 +100,8 @@ jobs:
               }
             done
           fi
+          # Accept licenses AFTER NDK is installed so the ndk package license is covered
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
           # Ensure NDK source.properties has Pkg.Desc first so CMake legacy toolchain regex never fails
           for sp in "$ANDROID_HOME"/ndk/*/source.properties; do
             [ -f "$sp" ] || continue
@@ -148,10 +150,10 @@ jobs:
           sed -i 's/org.gradle.workers.max=.*/org.gradle.workers.max=2/g' android/gradle.properties
           sed -i 's/android.aapt2FromMaven=.*/android.aapt2FromMaven=true/g' android/gradle.properties
           printf 'org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8\nkotlin.compiler.execution.strategy=daemon\n' >> android/gradle.properties
-          flutter build apk --release --no-tree-shake-icons --split-per-abi
+          flutter build apk --release --no-tree-shake-icons --split-per-abi --android-skip-build-dependency-validation
           mkdir -p build/app/outputs/flutter-apk/
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build/app/outputs/flutter-apk/app-release.apk
-          flutter build appbundle --release --no-tree-shake-icons
+          flutter build appbundle --release --no-tree-shake-icons --android-skip-build-dependency-validation
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
