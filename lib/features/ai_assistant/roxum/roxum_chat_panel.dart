@@ -369,7 +369,10 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     final showActiveFileChip =
         activeFilePath != null && activeFilePath != _dismissedActiveFilePath;
 
-    final enabledMcpCount = 0;
+    final mcpConnections = ref.watch(mcpConnectionsProvider);
+    final enabledMcpCount = mcpConnections.values
+        .where((c) => c.status.name == 'connected')
+        .length;
     final hasOpenRouterKey = settings.openrouterApiKey.trim().isNotEmpty;
 
     final panelTheme = Theme.of(context).copyWith(
@@ -3742,20 +3745,110 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
   }
 
 
+  Map<String, String> _parseMcpHeadersOrEnv(String raw) {
+    final map = <String, String>{};
+    for (final rawLine in raw.split('\n')) {
+      final line = rawLine.trim();
+      if (line.isEmpty || line.startsWith('#')) continue;
+      final eqIdx = line.indexOf('=');
+      final colonIdx = line.indexOf(':');
+      int sepIdx;
+      if (eqIdx > 0 && (colonIdx < 0 || eqIdx < colonIdx)) {
+        sepIdx = eqIdx;
+      } else if (colonIdx > 0) {
+        sepIdx = colonIdx;
+      } else {
+        continue;
+      }
+      final key = line.substring(0, sepIdx).trim();
+      final value = line.substring(sepIdx + 1).trim();
+      if (key.isNotEmpty && value.isNotEmpty) {
+        map[key] = value;
+      }
+    }
+    return map;
+  }
+
   Future<void> _showMcpServersDialog(
     BuildContext context,
     Color accentColor,
   ) async {
     final urlCtrl = TextEditingController();
     final nameCtrl = TextEditingController(text: 'my-mcp');
+    final headersCtrl = TextEditingController();
     var transport = 'streamableHttp';
 
-    const codingPresets = <({
+    const localPresets = <({
       String id,
       String name,
       String description,
       String url,
       String transport,
+      String? authKey,
+    })>[
+      (
+        id: 'preset_dart_flutter_mcp',
+        name: 'Dart & Flutter MCP (Официальный)',
+        description:
+            'Анализ кода, тесты, pub.dev, символы и форматирование (Linux PRoot / Desktop).',
+        url: 'dart mcp-server',
+        transport: 'stdio',
+        authKey: null,
+      ),
+      (
+        id: 'preset_local_thinking',
+        name: 'Sequential Thinking (Локальный)',
+        description:
+            'Пошаговое планирование и декомпозиция сложных архитектурных задач (Node.js).',
+        url: 'npx -y @modelcontextprotocol/server-sequential-thinking',
+        transport: 'stdio',
+        authKey: null,
+      ),
+      (
+        id: 'preset_local_memory',
+        name: 'Memory Graph (Локальный)',
+        description:
+            'Граф знаний для сохранения фактов и решений между сессиями.',
+        url: 'npx -y @modelcontextprotocol/server-memory',
+        transport: 'stdio',
+        authKey: null,
+      ),
+      (
+        id: 'preset_local_filesystem',
+        name: 'Filesystem (Локальный)',
+        description:
+            'Стандартный MCP-доступ к файлам проектов в /root/projects.',
+        url: 'npx -y @modelcontextprotocol/server-filesystem /root/projects',
+        transport: 'stdio',
+        authKey: null,
+      ),
+      (
+        id: 'preset_local_firebase',
+        name: 'Firebase MCP (Локальный)',
+        description:
+            'Firestore, Auth, Remote Config, Hosting и Crashlytics через Firebase CLI.',
+        url: 'npx -y firebase-tools@latest mcp',
+        transport: 'stdio',
+        authKey: null,
+      ),
+      (
+        id: 'preset_local_github',
+        name: 'GitHub MCP (Локальный, нужен токен)',
+        description:
+            'PR, issues, ветки и поиск кода (требуется GITHUB_PERSONAL_ACCESS_TOKEN).',
+        url: 'npx -y @modelcontextprotocol/server-github',
+        transport: 'stdio',
+        authKey: 'GITHUB_PERSONAL_ACCESS_TOKEN',
+      ),
+    ];
+
+    const remotePresets = <({
+      String id,
+      String name,
+      String description,
+      String url,
+      String transport,
+      String? authKey,
     })>[
       (
         id: 'preset_context7',
@@ -3763,43 +3856,104 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         description: 'Актуальная документация Flutter, Dart, JS, Python и др.',
         url: 'https://mcp.context7.com/mcp',
         transport: 'streamableHttp',
+        authKey: null,
       ),
       (
         id: 'preset_deepwiki',
         name: 'DeepWiki (GitHub)',
-        description: 'Изучение архитектуры и документации любых GitHub-репозиториев.',
+        description:
+            'Изучение архитектуры и документации любых GitHub-репозиториев.',
         url: 'https://mcp.deepwiki.com/mcp',
         transport: 'streamableHttp',
+        authKey: null,
       ),
       (
-        id: 'preset_fetch',
-        name: 'Fetch Web Scraper',
-        description: 'Извлечение Markdown и текста с веб-страниц и доков.',
-        url: 'https://api.smithery.ai/mcp/v1/fetch',
+        id: 'preset_exa',
+        name: 'Exa Web & Code Search',
+        description: 'Живой поиск по сети и коду, примеры использования API.',
+        url: 'https://mcp.exa.ai/mcp',
         transport: 'streamableHttp',
+        authKey: null,
       ),
       (
-        id: 'preset_github',
-        name: 'GitHub Code & Repos',
-        description: 'Поиск по коду, issues, PR и файлам на GitHub.',
-        url: 'https://api.smithery.ai/mcp/v1/github',
+        id: 'preset_gitmcp_flutter',
+        name: 'Flutter SDK (GitMCP)',
+        description:
+            'Документация и исходники flutter/flutter: виджеты, API, issues.',
+        url: 'https://gitmcp.io/flutter/flutter',
         transport: 'streamableHttp',
+        authKey: null,
       ),
       (
-        id: 'preset_brave',
-        name: 'Brave Web Search',
-        description: 'Живой поиск по сети и технической документации.',
-        url: 'https://api.smithery.ai/mcp/v1/brave-search',
+        id: 'preset_gitmcp_dart',
+        name: 'Dart SDK (GitMCP)',
+        description:
+            'Документация и исходники dart-lang/sdk: язык, core-библиотеки.',
+        url: 'https://gitmcp.io/dart-lang/sdk',
         transport: 'streamableHttp',
+        authKey: null,
       ),
       (
-        id: 'preset_thinking',
-        name: 'Sequential Thinking',
-        description: 'Пошаговое планирование для сложных архитектурных задач.',
-        url: 'https://api.smithery.ai/mcp/v1/sequential-thinking',
+        id: 'preset_gitmcp_packages',
+        name: 'Flutter Packages (GitMCP)',
+        description:
+            'Официальные пакеты flutter/packages: go_router, camera, webview и др.',
+        url: 'https://gitmcp.io/flutter/packages',
         transport: 'streamableHttp',
+        authKey: null,
+      ),
+      (
+        id: 'preset_gitmcp_riverpod',
+        name: 'Riverpod (GitMCP)',
+        description:
+            'Документация и код Riverpod — менеджер состояния QuantumIDE.',
+        url: 'https://gitmcp.io/rrousselGit/riverpod',
+        transport: 'streamableHttp',
+        authKey: null,
+      ),
+      (
+        id: 'preset_gitmcp_any',
+        name: 'GitMCP: любой GitHub-репозиторий',
+        description:
+            'Динамический доступ к доке и коду любого репо по запросу.',
+        url: 'https://gitmcp.io/docs',
+        transport: 'streamableHttp',
+        authKey: null,
+      ),
+      (
+        id: 'preset_mslearn',
+        name: 'Microsoft Learn Docs',
+        description:
+            'Официальная документация Microsoft: Azure, .NET, TypeScript, Windows.',
+        url: 'https://learn.microsoft.com/api/mcp',
+        transport: 'streamableHttp',
+        authKey: null,
+      ),
+      (
+        id: 'preset_cloudflare_docs',
+        name: 'Cloudflare Docs',
+        description:
+            'Документация Workers, Pages, R2, D1 для деплоя веб-проектов.',
+        url: 'https://docs.mcp.cloudflare.com/mcp',
+        transport: 'streamableHttp',
+        authKey: null,
+      ),
+      (
+        id: 'preset_stitch',
+        name: 'Stitch UI MCP (нужен API-ключ)',
+        description:
+            'Генерация UI-экранов и дизайн-макетов (требуется заголовок X-Goog-Api-Key).',
+        url: 'https://stitch.googleapis.com/mcp',
+        transport: 'streamableHttp',
+        authKey: 'X-Goog-Api-Key',
       ),
     ];
+
+    String transportTag(String t) => switch (t) {
+          'stdio' => 'STDIO',
+          'sse' => 'SSE',
+          _ => 'HTTP',
+        };
 
     await showDialog<void>(
       context: context,
@@ -3809,202 +3963,284 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
           final connections = dialogRef.watch(mcpConnectionsProvider);
           final configuredUrls = {for (final s in servers) s.url.trim()};
 
-          return AlertDialog(
-            title: const Text('MCP серверы'),
-            content: SizedBox(
-              width: 440,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (servers.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.only(bottom: 8),
-                        child: Text(
-                          'Нет подключённых MCP серверов. Выберите готовый из списка ниже или добавьте свой URL.',
-                          style: TextStyle(fontSize: 12.5, color: Colors.grey),
-                        ),
-                      )
-                    else ...[
-                      const Text(
-                        'ПОДКЛЮЧЁННЫЕ',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.6,
-                          color: Colors.grey,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      for (final server in servers)
-                        Builder(
-                          builder: (_) {
-                            final conn = connections[server.id];
-                            final statusName = conn?.status.name ?? 'idle';
-                            final isConnected = statusName == 'connected';
-                            final isError = statusName == 'error';
-                            final toolCount = conn?.tools.length ?? 0;
-                            return ListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                isConnected
-                                    ? Icons.check_circle
-                                    : (isError
-                                        ? Icons.error_outline
-                                        : Icons.circle_outlined),
-                                color: isConnected
-                                    ? Colors.green
-                                    : (isError ? Colors.redAccent : Colors.grey),
-                              ),
-                              title: Text(server.name),
-                              subtitle: Text(
-                                isConnected
-                                    ? '${server.url} • $toolCount инстр.'
-                                    : (conn?.errorMessage != null
-                                        ? '${server.url} • ${conn!.errorMessage}'
-                                        : '${server.url} ($statusName)'),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    tooltip: 'Переподключить',
-                                    icon: const Icon(Icons.refresh, size: 18),
-                                    onPressed: () => dialogRef
-                                        .read(mcpConnectionsProvider.notifier)
-                                        .reconnect(server),
-                                  ),
-                                  IconButton(
-                                    tooltip: 'Удалить',
-                                    icon: const Icon(Icons.delete_outline, size: 18),
-                                    onPressed: () => dialogRef
-                                        .read(mcpActionsProvider)
-                                        .deleteServer(server.id),
-                                  ),
-                                ],
-                              ),
-                            );
+          return StatefulBuilder(
+            builder: (ctx, setDialogState) {
+              Widget buildPresetTile(
+                ({
+                  String id,
+                  String name,
+                  String description,
+                  String url,
+                  String transport,
+                  String? authKey,
+                }) preset,
+              ) {
+                final isAdded = configuredUrls.contains(preset.url);
+                return ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    preset.name,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: Text(
+                    preset.description,
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  trailing: isAdded
+                      ? const Text(
+                          'Добавлен ✓',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: Colors.green,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        )
+                      : TextButton(
+                          onPressed: () {
+                            if (preset.authKey != null) {
+                              setDialogState(() {
+                                nameCtrl.text = preset.name;
+                                urlCtrl.text = preset.url;
+                                transport = preset.transport;
+                                headersCtrl.text = preset.transport == 'stdio'
+                                    ? '${preset.authKey}='
+                                    : '${preset.authKey}: ';
+                              });
+                              return;
+                            }
+                            dialogRef.read(mcpActionsProvider).saveServer(
+                                  id: preset.id,
+                                  name: preset.name,
+                                  url: preset.url,
+                                  transport: preset.transport,
+                                  connectNow: true,
+                                );
                           },
+                          child: Text(
+                            preset.authKey != null ? 'Настроить' : 'Добавить',
+                          ),
                         ),
-                    ],
-                    const SizedBox(height: 12),
-                    const Text(
-                      'ГОТОВЫЕ MCP ДЛЯ КОДИНГА',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.6,
-                        color: Colors.grey,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    for (final preset in codingPresets)
-                      ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          preset.name,
-                          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
-                        ),
-                        subtitle: Text(
-                          preset.description,
-                          style: const TextStyle(fontSize: 11.5),
-                        ),
-                        trailing: configuredUrls.contains(preset.url)
-                            ? const Text(
-                                'Добавлен ✓',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: Colors.green,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              )
-                            : TextButton(
-                                onPressed: () => dialogRef
-                                    .read(mcpActionsProvider)
-                                    .saveServer(
-                                      id: preset.id,
-                                      name: preset.name,
-                                      url: preset.url,
-                                      transport: preset.transport,
-                                      connectNow: true,
-                                    ),
-                                child: const Text('Добавить'),
-                              ),
-                      ),
-                    const Divider(height: 20),
-                    const Text(
-                      'ДОБАВИТЬ СВОЙ URL',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.6,
-                        color: Colors.grey,
-                      ),
-                    ),
-                    TextField(
-                      controller: nameCtrl,
-                      decoration: const InputDecoration(labelText: 'Название'),
-                    ),
-                    TextField(
-                      controller: urlCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'URL (Streamable HTTP / SSE)',
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    StatefulBuilder(
-                      builder: (ctx, setState) => Row(
-                        children: [
-                          for (final t in ['streamableHttp', 'sse'])
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text(t == 'streamableHttp' ? 'http' : 'sse'),
-                                selected: transport == t,
-                                onSelected: (_) => setState(() => transport = t),
+                );
+              }
+
+              return AlertDialog(
+                title: const Text('MCP серверы'),
+                content: SizedBox(
+                  width: 460,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (servers.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 8),
+                            child: Text(
+                              'Нет подключённых MCP серверов. Выберите готовый из списка ниже или добавьте свой URL / команду.',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: Colors.grey,
                               ),
                             ),
+                          )
+                        else ...[
+                          const Text(
+                            'ПОДКЛЮЧЁННЫЕ',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.6,
+                              color: Colors.grey,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          for (final server in servers)
+                            Builder(
+                              builder: (_) {
+                                final conn = connections[server.id];
+                                final statusName = conn?.status.name ?? 'idle';
+                                final isConnected = statusName == 'connected';
+                                final isError = statusName == 'error';
+                                final toolCount = conn?.tools.length ?? 0;
+                                return ListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: Icon(
+                                    isConnected
+                                        ? Icons.check_circle
+                                        : (isError
+                                            ? Icons.error_outline
+                                            : Icons.circle_outlined),
+                                    color: isConnected
+                                        ? Colors.green
+                                        : (isError
+                                            ? Colors.redAccent
+                                            : Colors.grey),
+                                  ),
+                                  title: Text(
+                                    '${server.name} [${transportTag(server.transport)}]',
+                                  ),
+                                  subtitle: Text(
+                                    isConnected
+                                        ? '${server.url} • $toolCount инстр.'
+                                        : (conn?.errorMessage != null
+                                            ? '${server.url} • ${conn!.errorMessage}'
+                                            : '${server.url} ($statusName)'),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        tooltip: 'Переподключить',
+                                        icon:
+                                            const Icon(Icons.refresh, size: 18),
+                                        onPressed: () => dialogRef
+                                            .read(
+                                              mcpConnectionsProvider.notifier,
+                                            )
+                                            .reconnect(server),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Удалить',
+                                        icon: const Icon(
+                                          Icons.delete_outline,
+                                          size: 18,
+                                        ),
+                                        onPressed: () => dialogRef
+                                            .read(mcpActionsProvider)
+                                            .deleteServer(server.id),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
                         ],
-                      ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'ЛОКАЛЬНЫЕ MCP (STDIO / PROOT / DESKTOP)',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
+                            color: Colors.grey,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        for (final preset in localPresets)
+                          buildPresetTile(preset),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'ОБЛАЧНЫЕ MCP ДЛЯ FLUTTER И КОДИНГА',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
+                            color: Colors.grey,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        for (final preset in remotePresets)
+                          buildPresetTile(preset),
+                        const Divider(height: 20),
+                        const Text(
+                          'ДОБАВИТЬ СВОЙ СЕРВЕР (URL ИЛИ STDIO)',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
+                            color: Colors.grey,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            for (final t in ['streamableHttp', 'sse', 'stdio'])
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: ChoiceChip(
+                                  label: Text(
+                                    t == 'streamableHttp' ? 'http' : t,
+                                  ),
+                                  selected: transport == t,
+                                  onSelected: (_) =>
+                                      setDialogState(() => transport = t),
+                                ),
+                              ),
+                          ],
+                        ),
+                        TextField(
+                          controller: nameCtrl,
+                          decoration:
+                              const InputDecoration(labelText: 'Название'),
+                        ),
+                        TextField(
+                          controller: urlCtrl,
+                          decoration: InputDecoration(
+                            labelText: transport == 'stdio'
+                                ? 'Команда (напр. dart mcp-server или npx -y ...)'
+                                : 'URL (Streamable HTTP / SSE)',
+                          ),
+                        ),
+                        TextField(
+                          controller: headersCtrl,
+                          minLines: 1,
+                          maxLines: 3,
+                          decoration: InputDecoration(
+                            labelText: transport == 'stdio'
+                                ? 'Переменные окружения (KEY=VALUE, по одной на строку)'
+                                : 'Заголовки авторизации (Header: Value, опционально)',
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('Закрыть'),
-              ),
-              ElevatedButton(
-                onPressed: () async {
-                  final url = urlCtrl.text.trim();
-                  if (url.isEmpty) return;
-                  await dialogRef.read(mcpActionsProvider).saveServer(
-                        id: DateTime.now().microsecondsSinceEpoch.toString(),
-                        name: nameCtrl.text.trim().isEmpty
-                            ? 'mcp'
-                            : nameCtrl.text.trim(),
-                        url: url,
-                        transport: transport,
-                        connectNow: true,
-                      );
-                  urlCtrl.clear();
-                },
-                child: const Text('Добавить URL'),
-              ),
-            ],
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('Закрыть'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () async {
+                      final target = urlCtrl.text.trim();
+                      if (target.isEmpty) return;
+                      final parsedHeaders =
+                          _parseMcpHeadersOrEnv(headersCtrl.text);
+                      await dialogRef.read(mcpActionsProvider).saveServer(
+                            id: DateTime.now().microsecondsSinceEpoch.toString(),
+                            name: nameCtrl.text.trim().isEmpty
+                                ? 'mcp'
+                                : nameCtrl.text.trim(),
+                            url: target,
+                            transport: transport,
+                            headers:
+                                parsedHeaders.isNotEmpty ? parsedHeaders : null,
+                            connectNow: true,
+                          );
+                      urlCtrl.clear();
+                      headersCtrl.clear();
+                    },
+                    child: Text(
+                      transport == 'stdio' ? 'Добавить команду' : 'Добавить URL',
+                    ),
+                  ),
+                ],
+              );
+            },
           );
         },
       ),
     );
     urlCtrl.dispose();
     nameCtrl.dispose();
+    headersCtrl.dispose();
   }
 
   Future<void> _showAddCustomMcpDialog(

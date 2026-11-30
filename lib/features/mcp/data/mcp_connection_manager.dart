@@ -9,6 +9,8 @@ import 'package:mcp_dart/mcp_dart.dart'
         SseClientTransport,
         // ignore: deprecated_member_use
         SseClientTransportOptions,
+        StdioClientTransport,
+        StdioServerParameters,
         StreamableHttpClientTransport,
         StreamableHttpClientTransportOptions,
         TextContent,
@@ -54,6 +56,7 @@ class McpConnectionManager {
     required this.onStatusChanged,
     required this.persistStatus,
     this.getHeaders,
+    this.resolveStdio,
   });
 
   /// Called whenever a server's status/tools change (drives UI dots).
@@ -62,8 +65,14 @@ class McpConnectionManager {
   /// Persists status text into the McpServers table.
   final Future<void> Function(String serverId, String status) persistStatus;
 
-  /// Optional async loader for encrypted auth headers/tokens.
+  /// Optional async loader for encrypted auth headers (HTTP/SSE) or env vars (stdio).
   final Future<Map<String, String>> Function(String serverId)? getHeaders;
+
+  /// Optional platform-aware resolver for stdio MCP servers (e.g. Android PRoot vs Desktop).
+  final Future<StdioServerParameters> Function(
+    String commandLine,
+    Map<String, String> env,
+  )? resolveStdio;
 
   final Map<String, McpConnection> _connections = {};
   final Map<String, McpClient> _clients = {};
@@ -79,11 +88,77 @@ class McpConnectionManager {
             ...conn.tools,
       ];
 
-  Transport _buildTransport(
+  /// Splits a shell-style command string into executable + arguments,
+  /// respecting single and double quotes.
+  static List<String> splitCommandLine(String commandLine) {
+    final result = <String>[];
+    final current = StringBuffer();
+    String? quote;
+    var escaped = false;
+
+    for (var i = 0; i < commandLine.length; i++) {
+      final ch = commandLine[i];
+      if (escaped) {
+        current.write(ch);
+        escaped = false;
+        continue;
+      }
+      if (ch == r'\' && quote != "'") {
+        escaped = true;
+        continue;
+      }
+      if (quote != null) {
+        if (ch == quote) {
+          quote = null;
+        } else {
+          current.write(ch);
+        }
+        continue;
+      }
+      if (ch == '"' || ch == "'") {
+        quote = ch;
+        continue;
+      }
+      if (ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r') {
+        if (current.isNotEmpty) {
+          result.add(current.toString());
+          current.clear();
+        }
+        continue;
+      }
+      current.write(ch);
+    }
+    if (current.isNotEmpty) {
+      result.add(current.toString());
+    }
+    return result;
+  }
+
+  Future<Transport> _buildTransport(
     McpServer server, {
     Map<String, String> headers = const {},
-  }) {
-    final uri = Uri.parse(server.url.trim());
+  }) async {
+    final rawTarget = server.url.trim();
+    if (server.transport == 'stdio') {
+      if (resolveStdio != null) {
+        final params = await resolveStdio!(rawTarget, headers);
+        return StdioClientTransport(params);
+      }
+      final parts = splitCommandLine(rawTarget);
+      if (parts.isEmpty) {
+        throw ArgumentError('MCP stdio command is empty.');
+      }
+      return StdioClientTransport(
+        StdioServerParameters(
+          command: parts.first,
+          args: parts.sublist(1),
+          environment: headers.isNotEmpty ? headers : null,
+          restartOnUnexpectedExit: false,
+        ),
+      );
+    }
+
+    final uri = Uri.parse(rawTarget);
     return switch (server.transport) {
       // ignore: deprecated_member_use — legacy SSE kept per brief for old servers
       'sse' => SseClientTransport(
@@ -112,7 +187,9 @@ class McpConnectionManager {
         nameLower.contains('shutdown') ||
         nameLower.contains('restart') ||
         nameLower.contains('sleep') ||
-        nameLower.contains('format') ||
+        (nameLower.contains('format') &&
+            !nameLower.contains('dart') &&
+            !nameLower.contains('code')) ||
         nameLower.contains('clear') ||
         nameLower.contains('drop') ||
         descLower.contains('irreversible') ||
@@ -139,7 +216,16 @@ class McpConnectionManager {
         nameLower.contains('show') ||
         nameLower.contains('find') ||
         nameLower.contains('number') ||
-        nameLower.contains('random')) {
+        nameLower.contains('random') ||
+        nameLower.contains('analyze') ||
+        nameLower.contains('resolve') ||
+        nameLower.contains('docs') ||
+        nameLower.contains('wiki') ||
+        nameLower.contains('think') ||
+        nameLower.contains('sequential') ||
+        nameLower.contains('hover') ||
+        nameLower.contains('signature') ||
+        nameLower.contains('pub_dev')) {
       return ToolRisk.safe;
     }
 
@@ -152,14 +238,17 @@ class McpConnectionManager {
     _setConnecting(server);
 
     final client = McpClient(
-      const Implementation(name: 'PocketStrike', version: '1.0.0'),
+      const Implementation(name: 'QuantumIDE', version: '1.3.17'),
     );
 
     try {
-      final headers = await getHeaders?.call(server.id) ?? const <String, String>{};
-      await client
-          .connect(_buildTransport(server, headers: headers))
-          .timeout(const Duration(seconds: 20));
+      final headers =
+          await getHeaders?.call(server.id) ?? const <String, String>{};
+      final transport = await _buildTransport(server, headers: headers);
+      final connectTimeout = server.transport == 'stdio'
+          ? const Duration(seconds: 45)
+          : const Duration(seconds: 20);
+      await client.connect(transport).timeout(connectTimeout);
       _clients[server.id] = client;
 
       final result = await client.listTools();
@@ -256,12 +345,15 @@ class McpConnectionManager {
       createdAt: DateTime.now(),
     );
     final client = McpClient(
-      const Implementation(name: 'PocketStrike', version: '1.0.0'),
+      const Implementation(name: 'QuantumIDE', version: '1.3.17'),
     );
     try {
-      await client
-          .connect(_buildTransport(probeServer, headers: headers))
-          .timeout(const Duration(seconds: 20));
+      final transportObj =
+          await _buildTransport(probeServer, headers: headers);
+      final connectTimeout = transport == 'stdio'
+          ? const Duration(seconds: 45)
+          : const Duration(seconds: 20);
+      await client.connect(transportObj).timeout(connectTimeout);
       final result = await client.listTools();
       return result.tools;
     } finally {

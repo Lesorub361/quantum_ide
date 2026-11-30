@@ -1,12 +1,14 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mcp_dart/mcp_dart.dart' show Tool;
+import 'package:mcp_dart/mcp_dart.dart' show StdioServerParameters, Tool;
 import 'package:uuid/uuid.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/db/daos.dart';
+import '../../../core/services/runtime_service.dart';
 import '../../../core/storage/secure_keys.dart';
 import '../data/mcp_connection_manager.dart';
 
@@ -42,6 +44,55 @@ class McpConnectionsNotifier extends Notifier<Map<String, McpConnection>> {
           }
         } catch (_) {}
         return const <String, String>{};
+      },
+      resolveStdio: (commandLine, env) async {
+        final parts = McpConnectionManager.splitCommandLine(commandLine);
+        if (parts.isEmpty) {
+          throw ArgumentError('MCP stdio command is empty.');
+        }
+        final runtime = ref.read(runtimeServiceProvider);
+        if (Platform.isAndroid || Platform.isIOS) {
+          final initHostPath = runtime.prootCommand;
+          final filesDir = runtime.appDirectory;
+          if (!runtime.useNativeRootMode &&
+              initHostPath.isNotEmpty &&
+              await File(initHostPath).exists()) {
+            final envPrefix = env.isNotEmpty
+                ? <String>[
+                    'env',
+                    for (final entry in env.entries)
+                      '${entry.key}=${entry.value}',
+                  ]
+                : const <String>[];
+            return StdioServerParameters(
+              command: 'sh',
+              args: <String>[
+                initHostPath,
+                filesDir,
+                '/root/projects',
+                ...envPrefix,
+                ...parts,
+              ],
+              restartOnUnexpectedExit: false,
+            );
+          }
+          return StdioServerParameters(
+            command: parts.first,
+            args: parts.sublist(1),
+            environment: env.isNotEmpty ? env : null,
+            restartOnUnexpectedExit: false,
+          );
+        }
+        final mergedEnv = <String, String>{
+          ...runtime.desktopEnv,
+          ...env,
+        };
+        return StdioServerParameters(
+          command: parts.first,
+          args: parts.sublist(1),
+          environment: mergedEnv,
+          restartOnUnexpectedExit: false,
+        );
       },
     );
     ref.onDispose(manager.disposeAll);

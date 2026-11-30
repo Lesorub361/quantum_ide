@@ -1,16 +1,16 @@
 {
-  "versionCode": 347,
-  "versionName": "1.3.16",
-  "notes": "## 🚀 QuantumIDE v1.3.16\n- AI-агент: кэш чтения файлов за прогон (повторный `readFile` не дублирует контекст), окно чтения до 1200 строк.\n- Защита от удаления используемых символов: после правки агент получает предупреждение, если удалённое объявление ещё используется.\n- Очистка вывода инструментов от шума (`Woah! You appear to be trying to run flutter as root` и дубли).\n- Проверенный итог от IDE: реальный список изменённых файлов и счётчики последней диагностики.\n- Новые правила промпта: объём работ по запросу, без обходных `dynamic`, параллельные независимые вызовы.\n- Экспорт чата: обрезка длинных выводов и нумерованные шаги вместо «Executing N tool calls…».",
+  "versionCode": 348,
+  "versionName": "1.3.17",
+  "notes": "## 🚀 QuantumIDE v1.3.17\n- **Поддержка локальных MCP-серверов (`stdio`)**: запуск `dart mcp-server`, `npx` и других CLI MCP-серверов через Ubuntu PRoot (`init-host`) на Android и напрямую на Desktop.\n- **Авторизация MCP (Headers / ENV)**: добавлено поле заголовков и переменных окружения с шифрованным хранением (`Authorization`, `X-Goog-Api-Key`, `GITHUB_PERSONAL_ACCESS_TOKEN` и др.).\n- **Новый каталог MCP для Flutter и кодинга (17 пресетов)**: убраны неработающие пресеты `api.smithery.ai` (404), добавлены официальный **Dart & Flutter MCP**, **Sequential Thinking**, **Memory Graph**, **Filesystem**, **Firebase MCP**, **GitHub MCP**, **Stitch UI MCP**, **Exa Search**, **GitMCP** (Flutter SDK, Dart SDK, Flutter Packages, Riverpod, любой GitHub-репозиторий), **Microsoft Learn** и **Cloudflare Docs**.\n- **Индикатор подключённых MCP**: исправлен счётчик активных MCP-серверов в панели Roxum и классификация безопасных инструментов Flutter/Dart.",
   "artifacts": {
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.3.16/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.3.17/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "1.3.16",
-  "buildNumber": 347,
-  "tag_name": "v1.3.16",
-  "releaseNotes": "Плавный ввод и клавиатура в больших файлах, быстрый стриминг ответов агента и новый современный вывод действий агента."
+  "version": "1.3.17",
+  "buildNumber": 348,
+  "tag_name": "v1.3.17",
+  "releaseNotes": "Поддержка локальных MCP-серверов (stdio через PRoot/Desktop), заголовков/ENV авторизации и 17 готовых пресетов MCP для Flutter, Dart и кодинга."
 }
