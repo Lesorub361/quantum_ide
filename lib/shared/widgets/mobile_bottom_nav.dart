@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:go_router/go_router.dart';
 import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/core/theme/conduit_palette.dart';
@@ -102,6 +103,17 @@ class MobileBottomNav extends ConsumerWidget {
                       panelNotifier.selectTab(PanelTab.terminal);
                       panelNotifier.openPanel();
                     }
+                  },
+                ),
+              if (!disabled.contains('pocketstrike'))
+                _NavButton(
+                  icon: LucideIcons.sparkles,
+                  label: 'Pocket',
+                  isActive: false,
+                  activeColor: const Color(0xFFA855F7),
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    context.go('/pocketstrike');
                   },
                 ),
             ],

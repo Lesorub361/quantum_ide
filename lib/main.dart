@@ -15,6 +15,9 @@ import 'package:quantum_ide/core/services/keyboard_sound_service.dart';
 import 'package:quantum_ide/core/services/network_inspector_service.dart';
 import 'package:quantum_ide/core/services/live_telemetry_service.dart';
 import 'package:quantum_ide/core/services/shizuku_bridge.dart';
+import 'package:quantum_ide/core/storage/prefs_provider.dart';
+import 'package:quantum_ide/features/telegram/background_relay_bridge.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 
@@ -22,6 +25,10 @@ void main() async {
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
+
+      // One SharedPreferences instance for QuantumIDE and the embedded
+      // PocketStrike workstation (both read it through sharedPreferencesProvider).
+      final prefs = await SharedPreferences.getInstance();
 
       // Global error handlers
       FlutterError.onError = (FlutterErrorDetails details) {
@@ -63,7 +70,12 @@ void main() async {
       }
 
       // Mount and launch UI immediately to ensure the user never gets a black/frozen screen
-      runApp(const ProviderScope(child: QuantumApp()));
+      runApp(
+        ProviderScope(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+          child: const QuantumApp(),
+        ),
+      );
 
       // Defer secondary services until after first frame renders
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -156,5 +168,14 @@ Future<void> _initializeSecondaryServices() async {
     await LiveTelemetryService.instance.init();
   } catch (e) {
     LogService.log('[ERR] LiveTelemetryService init error: $e');
+  }
+
+  // Embedded PocketStrike 24/7 Telegram relay (Android only, opt-in start).
+  if (!kIsWeb && Platform.isAndroid) {
+    try {
+      await initializeBackgroundRelayService();
+    } catch (e) {
+      LogService.log('[ERR] PocketStrike relay init error: $e');
+    }
   }
 }
