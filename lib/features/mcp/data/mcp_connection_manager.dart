@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:mcp_dart/mcp_dart.dart'
     show
@@ -254,14 +255,21 @@ class McpConnectionManager {
       final result = await client.listTools();
       final tools = [
         for (final tool in result.tools)
-          AgentTool(
-            name: 'mcp__${server.id}__${tool.name}',
-            description: tool.description ?? tool.title ?? tool.name,
-            inputSchema: _schemaToMap(tool),
-            risk: _classifyToolRisk(tool.name, tool.description),
-            mcpServerId: server.id,
-            run: (args) => _callTool(server.id, tool.name, args),
-          ),
+          (() {
+            final schema = _schemaToMap(tool);
+            return AgentTool(
+              name: 'mcp__${server.id}__${tool.name}',
+              description: tool.description ?? tool.title ?? tool.name,
+              inputSchema: schema,
+              risk: _classifyToolRisk(tool.name, tool.description),
+              mcpServerId: server.id,
+              run: (args) => _callTool(
+                server.id,
+                tool.name,
+                _normalizeMcpArgs(args, schema),
+              ),
+            );
+          })(),
       ];
 
       _retryCounts.remove(server.id);
@@ -298,6 +306,52 @@ class McpConnectionManager {
     } catch (_) {
       return const {'type': 'object', 'properties': <String, dynamic>{}};
     }
+  }
+
+  /// Normalizes legacy/weak-model stringified JSON arguments (e.g. JSON-encoded
+  /// arrays/objects or string booleans/numbers) according to [schema].
+  Map<String, dynamic> _normalizeMcpArgs(
+    Map<String, dynamic> args,
+    Map<String, dynamic> schema,
+  ) {
+    final props = schema['properties'];
+    if (props is! Map || args.isEmpty) return args;
+    final out = <String, dynamic>{};
+    for (final entry in args.entries) {
+      final key = entry.key;
+      final value = entry.value;
+      final propSchema = props[key];
+      if (value is String && propSchema is Map) {
+        final expectedType = propSchema['type']?.toString();
+        final trimmed = value.trim();
+        if ((expectedType == 'object' && trimmed.startsWith('{')) ||
+            (expectedType == 'array' && trimmed.startsWith('['))) {
+          try {
+            out[key] = jsonDecode(trimmed);
+            continue;
+          } catch (_) {}
+        } else if (expectedType == 'integer') {
+          final parsed = int.tryParse(trimmed);
+          if (parsed != null) {
+            out[key] = parsed;
+            continue;
+          }
+        } else if (expectedType == 'number') {
+          final parsed = num.tryParse(trimmed);
+          if (parsed != null) {
+            out[key] = parsed;
+            continue;
+          }
+        } else if (expectedType == 'boolean') {
+          if (trimmed == 'true' || trimmed == 'false') {
+            out[key] = trimmed == 'true';
+            continue;
+          }
+        }
+      }
+      out[key] = value;
+    }
+    return out;
   }
 
   Future<String> _callTool(

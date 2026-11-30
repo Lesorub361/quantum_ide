@@ -969,6 +969,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final agentTools = state.chatMode == RoxumChatMode.agent
           ? await _buildPocketStrikeTools(
               workspace: workspace,
+              model: model,
               pendingCopy: pendingCopy,
               onPendingEditsChanged: handlePendingEditsChanged,
             )
@@ -1382,6 +1383,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
 
   Future<List<ps.AgentTool>> _buildPocketStrikeTools({
     required String workspace,
+    required RoxumModelOption model,
     required Map<String, RoxumPendingEdit> pendingCopy,
     required void Function(Map<String, RoxumPendingEdit>) onPendingEditsChanged,
   }) async {
@@ -1423,6 +1425,110 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               return 'Error: ${res.output}';
             }
             return res.output;
+          },
+        ),
+      );
+    }
+
+    // Isolated read-only subagent tool (research / reviewer) so large codebase
+    // exploration does not pollute the main agent's context window.
+    if (seenNames.add('delegateSubagent')) {
+      const readOnlyNames = {
+        'readFile',
+        'readFilesBatch',
+        'listFiles',
+        'globSearchFiles',
+        'grepInFiles',
+        'codeOutline',
+        'getLspDiagnostics',
+        'gitStatus',
+        'gitDiff',
+      };
+      final readOnlyTools = tools
+          .where((t) => readOnlyNames.contains(t.name))
+          .toList(growable: false);
+      tools.add(
+        ps.AgentTool(
+          name: 'delegateSubagent',
+          description:
+              'Runs an isolated read-only subagent ("research" or "reviewer") '
+              'in a separate context window to explore files, grep symbols, or '
+              'audit code/diffs and return a concise structured report.',
+          inputSchema: const {
+            'type': 'object',
+            'properties': {
+              'role': {
+                'type': 'string',
+                'enum': ['research', 'reviewer'],
+                'description':
+                    'Subagent role: "research" for codebase exploration or "reviewer" for code/diff review.',
+              },
+              'task': {
+                'type': 'string',
+                'description':
+                    'Specific task and what exact findings/file paths/lines to return.',
+              },
+            },
+            'required': ['task'],
+          },
+          risk: ps.ToolRisk.safe,
+          run: (args) async {
+            final role = args['role']?.toString().trim().isNotEmpty == true
+                ? args['role'].toString().trim()
+                : 'research';
+            final task = args['task']?.toString().trim() ?? '';
+            if (task.isEmpty) {
+              return 'Error: delegateSubagent requires a non-empty `task`.';
+            }
+            final subPrompt = role == 'reviewer'
+                ? 'You are a focused read-only Code Reviewer subagent inside '
+                    'QuantumIDE (workspace: $workspace). Inspect diffs, code, '
+                    'and diagnostics using read-only tools. Report concrete '
+                    'bugs, edge cases, and exact file:line references concisely.'
+                : 'You are a focused read-only Codebase Research subagent '
+                    'inside QuantumIDE (workspace: $workspace). Use parallel '
+                    'read-only tools to explore files and symbols, then return '
+                    'a concise structured report with exact file paths and line numbers.';
+            final subProvider = _buildPocketStrikeProvider(model);
+            final subBuffer = StringBuffer();
+            String? subError;
+            await for (final ev in AgentEngine(maxSteps: 12).run(
+              provider: subProvider,
+              history: [
+                ChatMessage(
+                  id: 'sub_sys',
+                  role: MessageRole.system,
+                  content: subPrompt,
+                ),
+                ChatMessage(
+                  id: 'sub_usr',
+                  role: MessageRole.user,
+                  content: task,
+                ),
+              ],
+              model: model.model,
+              params: GenerationParams(systemPrompt: subPrompt),
+              tools: readOnlyTools,
+              policy: ps.ConfirmationPolicy.autonomous,
+              cancelToken: _activeCancelToken,
+              requestConfirmation: (tool, call) async => ConfirmResult.allow,
+            )) {
+              if (ev is AgentAssistantMessageEvent &&
+                  ev.message.content.trim().isNotEmpty) {
+                subBuffer
+                  ..clear()
+                  ..write(ev.message.content.trim());
+              } else if (ev is AgentRunErrorEvent) {
+                subError = ev.message;
+              }
+            }
+            if (subBuffer.isNotEmpty) {
+              return '[Subagent:$role report]\n$subBuffer';
+            }
+            if (subError != null) {
+              return 'Error: subagent "$role" failed: $subError';
+            }
+            return '[Subagent:$role] Completed with no output.';
           },
         ),
       );

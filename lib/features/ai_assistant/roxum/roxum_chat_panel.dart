@@ -3777,6 +3777,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     final nameCtrl = TextEditingController(text: 'my-mcp');
     final headersCtrl = TextEditingController();
     var transport = 'streamableHttp';
+    var isInstallingMcpStack = false;
+    String? mcpStackStatus;
 
     const localPresets = <({
       String id,
@@ -4123,15 +4125,92 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                             ),
                         ],
                         const SizedBox(height: 12),
-                        const Text(
-                          'ЛОКАЛЬНЫЕ MCP (STDIO / PROOT / DESKTOP)',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.6,
-                            color: Colors.grey,
-                          ),
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'ЛОКАЛЬНЫЕ MCP (STDIO / PROOT / DESKTOP)',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.6,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                            ),
+                            TextButton.icon(
+                              onPressed: isInstallingMcpStack
+                                  ? null
+                                  : () async {
+                                      setDialogState(() {
+                                        isInstallingMcpStack = true;
+                                        mcpStackStatus =
+                                            'Установка npm-пакетов MCP…';
+                                      });
+                                      try {
+                                        final runtime = dialogRef
+                                            .read(runtimeServiceProvider);
+                                        final res =
+                                            await runtime.runCommandDetailed(
+                                          'npm install -g '
+                                          '@modelcontextprotocol/server-sequential-thinking '
+                                          '@modelcontextprotocol/server-memory '
+                                          '@modelcontextprotocol/server-filesystem '
+                                          '@modelcontextprotocol/server-github',
+                                          timeout: const Duration(seconds: 180),
+                                        );
+                                        if (!ctx.mounted) return;
+                                        setDialogState(() {
+                                          isInstallingMcpStack = false;
+                                          mcpStackStatus = res.exitCode == 0
+                                              ? 'MCP-стек установлен ✓'
+                                              : 'Ошибка установки (код ${res.exitCode}): ${res.stderr.trim().isNotEmpty ? res.stderr.trim() : res.stdout.trim()}';
+                                        });
+                                      } catch (e) {
+                                        if (!ctx.mounted) return;
+                                        setDialogState(() {
+                                          isInstallingMcpStack = false;
+                                          mcpStackStatus =
+                                              'Ошибка установки: $e';
+                                        });
+                                      }
+                                    },
+                              icon: isInstallingMcpStack
+                                  ? const SizedBox(
+                                      width: 12,
+                                      height: 12,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.download_outlined,
+                                      size: 16,
+                                    ),
+                              label: const Text(
+                                'Установить стек',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                          ],
                         ),
+                        if (mcpStackStatus != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(
+                              mcpStackStatus!,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: mcpStackStatus!.contains('✓')
+                                    ? Colors.green
+                                    : (isInstallingMcpStack
+                                        ? Colors.grey
+                                        : Colors.redAccent),
+                              ),
+                            ),
+                          ),
                         const SizedBox(height: 4),
                         for (final preset in localPresets)
                           buildPresetTile(preset),

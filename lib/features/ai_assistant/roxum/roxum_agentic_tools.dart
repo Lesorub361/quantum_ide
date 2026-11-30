@@ -476,6 +476,10 @@ class RoxumAgenticTools {
   /// absolute path. Entries are valid only while the file stamp is unchanged.
   final Map<String, _ReadCacheEntry> _readCache = {};
 
+  /// Tracks files where we already returned a one-time ALREADY READ hint so a
+  /// model whose earlier context was compacted is never deadlocked on re-read.
+  final Set<String> _readCacheWarned = {};
+
   static final RegExp _noiseLine = RegExp(
     r'^\s*(Woah! You appear to be trying to run flutter as root\.?|We strongly recommend running the flutter tool without superuser privileges\.?|/|\u{1F4CE}|Building flutter tool\.\.\.|Running pub upgrade\.\.\.)\s*$',
     unicode: true,
@@ -937,15 +941,24 @@ class RoxumAgenticTools {
     final e = (endLine ?? defaultEnd).clamp(s, lines.length);
     final stamp = _fileStamp(path);
     final cached = _readCache[path];
-    if (cached != null && cached.stamp == stamp && cached.covers(s, e)) {
+    final isExplicitSlice = startLine != null || endLine != null;
+    final warnKey = '$path:$stamp';
+    if (!isExplicitSlice &&
+        cached != null &&
+        cached.stamp == stamp &&
+        cached.covers(s, e) &&
+        !_readCacheWarned.contains(warnKey)) {
+      _readCacheWarned.add(warnKey);
       return RoxumToolExecutionResult(
         success: true,
         output:
             '[File: ${_relativePath(path)} #L$s-$e of ${lines.length} lines - '
             'ALREADY READ in this run and unchanged since. Reuse the earlier '
-            'output instead of re-reading.]',
+            'output instead of re-reading, or pass startLine/endLine (or call '
+            'again) if the earlier output was compacted.]',
       );
     }
+    _readCacheWarned.remove(warnKey);
     if (cached == null || cached.stamp != stamp) {
       _readCache[path] = _ReadCacheEntry(stamp)..add(s, e);
     } else {
@@ -1309,21 +1322,48 @@ class RoxumAgenticTools {
 
   List<dynamic> _parseMultiEditsArg(Object? rawEdits) {
     if (rawEdits is List) return rawEdits;
-    if (rawEdits is Map) return [rawEdits];
+    if (rawEdits is Map) {
+      final nested = rawEdits['edits'];
+      if (nested is List) return nested;
+      return [rawEdits];
+    }
     if (rawEdits is String) {
-      final t = rawEdits.trim();
+      var t = rawEdits.trim();
       if (t.isEmpty) return const [];
-      for (final candidate in <String>[
+      // Strip optional markdown code fences (```json ... ```)
+      if (t.startsWith('```')) {
+        t = t.replaceFirst(RegExp(r'^```[a-zA-Z]*\s*'), '');
+        t = t.replaceFirst(RegExp(r'\s*```$'), '').trim();
+      }
+      // Clean trailing commas before ] or }
+      final cleaned = t.replaceAll(RegExp(r',\s*([\]}])'), r'$1');
+      final candidates = <String>[
         t,
-        if (t.startsWith('[') && t.endsWith(')}'))
-          '${t.substring(0, t.length - 2)}]',
-        if (t.startsWith('[') && t.endsWith('}') && !t.endsWith('}]')) '$t]',
-        if (t.startsWith('{') && t.endsWith('}')) '[$t]',
-      ]) {
+        if (cleaned != t) cleaned,
+        if (cleaned.startsWith('[') && cleaned.endsWith(')}'))
+          '${cleaned.substring(0, cleaned.length - 2)}]',
+        if (cleaned.startsWith('[') &&
+            cleaned.endsWith('}') &&
+            !cleaned.endsWith('}]'))
+          '$cleaned]',
+        if (cleaned.startsWith('{') && cleaned.endsWith('}')) '[$cleaned]',
+      ];
+      for (final candidate in candidates) {
         try {
-          final decoded = jsonDecode(candidate);
+          var decoded = jsonDecode(candidate);
+          // Handle double-encoded JSON strings (e.g. "\"[{...}]\"")
+          if (decoded is String) {
+            final inner = decoded.trim();
+            if (inner.startsWith('[') || inner.startsWith('{')) {
+              decoded = jsonDecode(inner);
+            }
+          }
           if (decoded is List) return decoded;
-          if (decoded is Map) return [decoded];
+          if (decoded is Map) {
+            final nested = decoded['edits'];
+            if (nested is List) return nested;
+            return [decoded];
+          }
         } catch (_) {}
       }
     }

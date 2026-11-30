@@ -43,6 +43,8 @@ class AgentEngine {
     final approved = Set<String>.from(sessionApproved);
     final recentSignatures = <String>[];
     var cancelled = false;
+    var emergencyCompactionLevel = 0;
+    var stepRetriedOverflow = false;
 
     for (var step = 0; step < maxSteps; step++) {
       if (cancelToken?.isCancelled ?? false) {
@@ -59,7 +61,10 @@ class AgentEngine {
       String? streamError;
 
       await for (final event in provider.streamMessage(ChatRequest(
-        messages: _compactMessagesForModel(messages),
+        messages: _compactMessagesForModel(
+          messages,
+          level: emergencyCompactionLevel,
+        ),
         model: model,
         params: params,
         tools: tools.map((t) => t.toSpec()).toList(),
@@ -89,9 +94,22 @@ class AgentEngine {
       if (cancelled) break;
 
       if (streamError != null) {
+        // Single-shot context overflow recovery (halves window & truncates old tool output).
+        if (!stepRetriedOverflow &&
+            emergencyCompactionLevel < 2 &&
+            _isContextOverflowError(streamError)) {
+          emergencyCompactionLevel++;
+          stepRetriedOverflow = true;
+          yield const AgentStatusEvent(
+            'Контекст переполнен — сжимаю историю и повторяю шаг…',
+          );
+          step--;
+          continue;
+        }
         yield AgentRunErrorEvent(streamError);
         break;
       }
+      stepRetriedOverflow = false;
 
       final assistantMessage = ChatMessage(
         id: _uuid.v4(),
@@ -108,22 +126,103 @@ class AgentEngine {
         break;
       }
 
+      // Fast path: execute batched read-only (safe) tool calls in parallel when
+      // none require confirmation and none are looping.
+      final resolvedTools = <AgentTool?>[
+        for (final call in toolCalls)
+          tools
+              .where((t) =>
+                  t.name == call.name ||
+                  t.name.endsWith('__${call.name}') ||
+                  call.name.endsWith('__${t.name}'))
+              .firstOrNull,
+      ];
+
+      bool needsConfirmationFor(AgentTool tool) {
+        if (approved.contains(tool.name)) return false;
+        if (forceConfirm.contains(tool.name)) return true;
+        return switch (policy) {
+          ConfirmationPolicy.alwaysAsk => true,
+          ConfirmationPolicy.destructiveOnly => tool.risk != ToolRisk.safe,
+          ConfirmationPolicy.autonomous => false,
+        };
+      }
+
+      final canRunParallel = toolCalls.length > 1 &&
+          resolvedTools.every(
+            (t) =>
+                t != null &&
+                t.risk == ToolRisk.safe &&
+                !needsConfirmationFor(t),
+          );
+
+      if (canRunParallel) {
+        yield AgentStatusEvent(
+          'Executing ${toolCalls.length} read-only tool calls in parallel…',
+        );
+        for (final call in toolCalls) {
+          yield AgentToolCallStartedEvent(call);
+        }
+        final results = await Future.wait(
+          List.generate(toolCalls.length, (i) async {
+            final call = toolCalls[i];
+            final tool = resolvedTools[i]!;
+            final decoded = _decodeArgsStrict(call.argumentsJson);
+            if (decoded.error != null) {
+              return (
+                observation:
+                    'Error: invalid JSON arguments for "${tool.name}": '
+                    '${decoded.error}',
+                isError: true,
+              );
+            }
+            try {
+              final output = await tool.run(decoded.args);
+              return (observation: output, isError: false);
+            } catch (e) {
+              return (
+                observation: 'Error running ${tool.name}: $e',
+                isError: true,
+              );
+            }
+          }),
+        );
+        for (var i = 0; i < toolCalls.length; i++) {
+          final call = toolCalls[i];
+          final res = results[i];
+          recentSignatures.add('${call.name}::${call.argumentsJson.trim()}');
+          if (recentSignatures.length > 3) {
+            recentSignatures.removeAt(0);
+          }
+          yield AgentToolCallCompletedEvent(call, res.observation, res.isError);
+          messages.add(ChatMessage(
+            id: _uuid.v4(),
+            role: MessageRole.tool,
+            content: res.observation,
+            toolCallId: call.id,
+            toolName: call.name,
+            createdAt: DateTime.now(),
+          ));
+        }
+        if (cancelToken?.isCancelled ?? false) {
+          cancelled = true;
+          break;
+        }
+        continue;
+      }
+
       yield AgentStatusEvent('Executing ${toolCalls.length} tool '
           'call${toolCalls.length > 1 ? 's' : ''}…');
 
-      for (final call in toolCalls) {
+      for (var i = 0; i < toolCalls.length; i++) {
+        final call = toolCalls[i];
         if (cancelToken?.isCancelled ?? false) {
           cancelled = true;
           break;
         }
 
         yield AgentToolCallStartedEvent(call);
-        final tool = tools
-            .where((t) =>
-                t.name == call.name ||
-                t.name.endsWith('__${call.name}') ||
-                call.name.endsWith('__${t.name}'))
-            .firstOrNull;
+        final tool = resolvedTools[i];
 
         String observation;
         var isError = false;
@@ -133,16 +232,7 @@ class AgentEngine {
           isError = true;
         } else {
           // --- Confirmation gate ---
-          final needsConfirm = !approved.contains(tool.name) &&
-              (forceConfirm.contains(tool.name) ||
-                  switch (policy) {
-                    ConfirmationPolicy.alwaysAsk => true,
-                    ConfirmationPolicy.destructiveOnly =>
-                      tool.risk != ToolRisk.safe,
-                    ConfirmationPolicy.autonomous => false,
-                  });
-
-          if (needsConfirm) {
+          if (needsConfirmationFor(tool)) {
             final decision = await requestConfirmation(tool, call);
             switch (decision) {
               case ConfirmResult.allowAlways:
@@ -222,7 +312,10 @@ class AgentEngine {
       final finalBuffer = StringBuffer();
       try {
         await for (final event in provider.streamMessage(ChatRequest(
-          messages: _compactMessagesForModel(messages),
+          messages: _compactMessagesForModel(
+            messages,
+            level: emergencyCompactionLevel,
+          ),
           model: model,
           params: params,
           tools: const [],
@@ -250,18 +343,61 @@ class AgentEngine {
     yield AgentRunFinishedEvent(cancelled);
   }
 
+  /// Detects provider context-window / token-limit overflow errors across
+  /// OpenAI, OpenRouter, Anthropic, Gemini, and local servers.
+  static bool _isContextOverflowError(String error) {
+    final lower = error.toLowerCase();
+    return lower.contains('context_length_exceeded') ||
+        lower.contains('maximum context length') ||
+        lower.contains('context window') ||
+        lower.contains('too many tokens') ||
+        lower.contains('prompt is too long') ||
+        lower.contains('input is too long') ||
+        lower.contains('token limit') ||
+        lower.contains('exceeds the model') ||
+        lower.contains('request too large') ||
+        lower.contains('http 413') ||
+        lower.contains('status code 413');
+  }
+
   /// Compacts older long tool observations and trims middle history if total
   /// context grows too large, while keeping system/user anchor and valid
   /// assistant(tool_calls)->tool pairing intact.
+  ///
+  /// [level] controls emergency aggressiveness: 0 = normal, 1 = half window,
+  /// 2 = minimal window for context-overflow recovery.
   static List<ChatMessage> _compactMessagesForModel(
-    List<ChatMessage> messages,
-  ) {
-    if (messages.length <= 6) return messages;
-    final cutoff = messages.length - 6;
-    const maxOldToolChars = 1200;
-    const keepHead = 500;
-    const keepTail = 300;
-    const maxTotalChars = 64000;
+    List<ChatMessage> messages, {
+    int level = 0,
+  }) {
+    final keepRecent = switch (level) {
+      >= 2 => 2,
+      1 => 4,
+      _ => 6,
+    };
+    final maxOldToolChars = switch (level) {
+      >= 2 => 350,
+      1 => 600,
+      _ => 1200,
+    };
+    final keepHead = switch (level) {
+      >= 2 => 180,
+      1 => 300,
+      _ => 500,
+    };
+    final keepTail = switch (level) {
+      >= 2 => 120,
+      1 => 200,
+      _ => 300,
+    };
+    final maxTotalChars = switch (level) {
+      >= 2 => 14000,
+      1 => 28000,
+      _ => 64000,
+    };
+
+    if (messages.length <= keepRecent) return messages;
+    final cutoff = messages.length - keepRecent;
 
     final compacted = <ChatMessage>[
       for (var i = 0; i < messages.length; i++)
@@ -287,18 +423,18 @@ class AgentEngine {
     for (final m in compacted) {
       totalChars += m.content.length;
     }
-    if (totalChars <= maxTotalChars || compacted.length <= 8) {
+    if (totalChars <= maxTotalChars || compacted.length <= keepRecent + 2) {
       return compacted;
     }
 
-    // Preserve system prompt (if any) + earliest user message, and recent 6 messages.
+    // Preserve system prompt (if any) + earliest user message, and recent messages.
     var startTrim = 0;
     while (startTrim < compacted.length &&
         (compacted[startTrim].role == MessageRole.system ||
             (startTrim <= 1 && compacted[startTrim].role == MessageRole.user))) {
       startTrim++;
     }
-    final keepTailStart = compacted.length - 6;
+    final keepTailStart = compacted.length - keepRecent;
     var dropEnd = startTrim;
     while (totalChars > maxTotalChars && dropEnd < keepTailStart) {
       // Never orphan a tool message from its preceding assistant tool_calls message.
