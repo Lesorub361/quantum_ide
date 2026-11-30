@@ -40,6 +40,24 @@ class RoxumToolExecutionResult {
   String toJsonString() => jsonEncode({'success': success, 'output': output});
 }
 
+class _ReadCacheEntry {
+  final String stamp;
+  final List<(int, int)> ranges = [];
+  _ReadCacheEntry(this.stamp);
+
+  void add(int s, int e) => ranges.add((s, e));
+
+  bool covers(int s, int e) {
+    var cur = s;
+    final sorted = [...ranges]..sort((a, b) => a.$1.compareTo(b.$1));
+    for (final r in sorted) {
+      if (r.$1 <= cur && r.$2 >= cur) cur = r.$2 + 1;
+      if (cur > e) return true;
+    }
+    return cur > e;
+  }
+}
+
 class RoxumAgenticTools {
   final Ref _ref;
   final Map<String, RoxumPendingEdit> pendingEdits;
@@ -454,7 +472,135 @@ class RoxumAgenticTools {
     return jsonEncode(res);
   }
 
+  /// Per-run cache of line ranges already served by [_readFile], keyed by
+  /// absolute path. Entries are valid only while the file stamp is unchanged.
+  final Map<String, _ReadCacheEntry> _readCache = {};
+
+  static final RegExp _noiseLine = RegExp(
+    r'^\s*(Woah! You appear to be trying to run flutter as root\.?|We strongly recommend running the flutter tool without superuser privileges\.?|/|\u{1F4CE}|Building flutter tool\.\.\.|Running pub upgrade\.\.\.)\s*$',
+    unicode: true,
+  );
+
+  /// Removes tool-runner noise (flutter-as-root banner etc.) and collapses
+  /// consecutive duplicate lines so the model does not waste context on them.
+  static String sanitizeToolOutput(String raw) {
+    final out = <String>[];
+    String? prev;
+    for (final line in raw.split('\n')) {
+      final t = line.trimRight();
+      if (_noiseLine.hasMatch(t)) continue;
+      if (t.isNotEmpty && t == prev) continue;
+      out.add(t);
+      prev = t;
+    }
+    return out.join('\n').trim();
+  }
+
+  String _fileStamp(String path) {
+    try {
+      final st = File(path).statSync();
+      return '${st.modified.microsecondsSinceEpoch}:${st.size}';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  static final RegExp _declRe = RegExp(
+    r'^\s*(?:static\s+|final\s+|late\s+|const\s+|external\s+|abstract\s+)*(?:[A-Za-z_][\w<>?,\[\]]*\s+)+(_?[A-Za-z]\w*)\s*(?:=|;|\(|\{)',
+  );
+
+  static const Set<String> _declNoise = {
+    'if',
+    'for',
+    'while',
+    'switch',
+    'return',
+    'else',
+    'catch',
+    'class',
+    'import',
+    'new',
+    'await',
+    'case',
+    'default',
+    'super',
+    'this',
+    'build',
+  };
+
+  /// Detects declarations removed by an edit whose identifier is still used in
+  /// the resulting file, and returns a warning block (or empty string).
+  String _removedSymbolWarning(String before, String after) {
+    final afterLines = after.split('\n').toSet();
+    final removed = before
+        .split('\n')
+        .where((l) => l.trim().isNotEmpty && !afterLines.contains(l));
+    final names = <String>{};
+    for (final l in removed) {
+      final n = _declRe.firstMatch(l)?.group(1);
+      if (n != null && n.length > 1 && !_declNoise.contains(n)) names.add(n);
+    }
+    if (names.isEmpty) return '';
+    final lines = after.split('\n');
+    final buf = StringBuffer();
+    for (final n in names) {
+      final re = RegExp('\\b${RegExp.escape(n)}\\b');
+      final stillDeclared = lines.any((l) => _declRe.firstMatch(l)?.group(1) == n);
+      if (stillDeclared) continue;
+      final hits = <int>[];
+      for (var i = 0; i < lines.length; i++) {
+        if (re.hasMatch(lines[i])) hits.add(i + 1);
+      }
+      if (hits.isNotEmpty) {
+        buf.writeln(
+          '  - `$n` was removed but is still referenced at lines '
+          '${hits.take(8).join(', ')}${hits.length > 8 ? ', ...' : ''}',
+        );
+      }
+    }
+    if (buf.isEmpty) return '';
+    return '\n[WARNING: edit removed declaration(s) that are still used - '
+        'this will cause undefined_identifier errors. Restore them or update '
+        'the usages:\n$buf]';
+  }
+
   Future<RoxumToolExecutionResult> execute(
+    String name,
+    Map<String, dynamic> args,
+  ) async {
+    const editTools = {
+      'editFile',
+      'edit',
+      'edit_file',
+      'multiEditFile',
+      'multiEdit',
+      'multiedit',
+      'replaceAllInFile',
+    };
+    String? beforeText;
+    String? editPath;
+    if (editTools.contains(name)) {
+      try {
+        final raw = (args['filePath'] ?? args['path'])?.toString() ?? '';
+        if (raw.isNotEmpty) {
+          editPath = _resolvePath(raw);
+          final f = File(editPath);
+          if (await f.exists()) beforeText = await f.readAsString();
+        }
+      } catch (_) {}
+    }
+    final res = await _executeRaw(name, args);
+    var output = sanitizeToolOutput(res.output);
+    if (res.success && beforeText != null && editPath != null) {
+      try {
+        final afterText = await File(editPath).readAsString();
+        output += _removedSymbolWarning(beforeText, afterText);
+      } catch (_) {}
+    }
+    return RoxumToolExecutionResult(success: res.success, output: output);
+  }
+
+  Future<RoxumToolExecutionResult> _executeRaw(
     String name,
     Map<String, dynamic> args,
   ) async {
@@ -783,12 +929,28 @@ class RoxumAgenticTools {
     // conversation burns the context window and makes the model think for
     // minutes. The agent should first read diagnostics, then request the exact
     // line range it needs.
-    const maxWindow = 200;
+    const maxWindow = 1200;
     final defaultEnd =
         (startLine == null && endLine == null && lines.length > maxWindow)
         ? maxWindow
         : lines.length;
     final e = (endLine ?? defaultEnd).clamp(s, lines.length);
+    final stamp = _fileStamp(path);
+    final cached = _readCache[path];
+    if (cached != null && cached.stamp == stamp && cached.covers(s, e)) {
+      return RoxumToolExecutionResult(
+        success: true,
+        output:
+            '[File: ${_relativePath(path)} #L$s-$e of ${lines.length} lines - '
+            'ALREADY READ in this run and unchanged since. Reuse the earlier '
+            'output instead of re-reading.]',
+      );
+    }
+    if (cached == null || cached.stamp != stamp) {
+      _readCache[path] = _ReadCacheEntry(stamp)..add(s, e);
+    } else {
+      cached.add(s, e);
+    }
     final buf = StringBuffer();
     buf.writeln(
       '[File: ${_relativePath(path)} #L$s-$e of ${lines.length} lines]',

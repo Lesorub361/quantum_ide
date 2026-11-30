@@ -154,23 +154,38 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
       if (t.reasoningText.trim().isNotEmpty) {
         buf.writeln();
         buf.writeln('### Thinking (${t.thinkingDurationMs} ms)');
-        buf.writeln(t.reasoningText.trim());
+        final noise = RegExp(r'^(Executing \d+ tool calls?…|Thinking \(step \d+\)…)$');
+        final reasoning = t.reasoningText
+            .split('\n')
+            .where((l) => !noise.hasMatch(l.trim()))
+            .join('\n')
+            .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+            .trim();
+        if (reasoning.isNotEmpty) buf.writeln(reasoning);
       }
       if (t.toolCalls.isNotEmpty) {
         buf.writeln();
         buf.writeln('### Tool Calls (${t.toolCalls.length})');
+        var stepNo = 0;
         for (final tc in t.toolCalls) {
+          stepNo++;
           final status = tc.isRunning
               ? 'RUNNING'
               : (tc.success ? 'OK' : 'ERROR');
-          buf.writeln('- `${tc.name}` [$status]');
+          buf.writeln('$stepNo. `${tc.name}` [$status]');
           if (tc.arguments.isNotEmpty) {
             buf.writeln('  Args: `${jsonEncode(tc.arguments)}`');
           }
           if (tc.output.trim().isNotEmpty) {
             buf.writeln('  Output:');
             buf.writeln('  ```');
-            buf.writeln(tc.output.trim());
+            final out = tc.output.trim();
+            const maxOut = 600;
+            buf.writeln(
+              out.length > maxOut
+                  ? '${out.substring(0, maxOut)}\n… [обрезано ${out.length - maxOut} симв.]'
+                  : out,
+            );
             buf.writeln('  ```');
           }
         }

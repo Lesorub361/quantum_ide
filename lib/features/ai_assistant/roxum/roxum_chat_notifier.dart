@@ -990,12 +990,16 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                 '2) ZERO WASTED STEPS: Do NOT call `checkEnvironment` unless a shell command failed with `command not found`. `readFile` reads up to 1200 lines in ONE call — read full files directly instead of making many tiny 15-line reads. Always use workspace-relative paths (e.g. `lib/main.dart`).\n'
                 '3) CREATING NEW GAMES & APPS (MODULAR + MOBILE-PLAYABLE): When the user asks to CREATE a game or app (e.g. "создай игру...", "сделай приложение..."), NEVER cram 500-1000 lines into a single `lib/main.dart`, and NEVER stop after merely patching 1-2 lint errors in an old/broken/desktop-only `lib/main.dart` stub! Split cleanly into focused modules of 120-260 lines each (`lib/models/...`, `lib/game/...` or `lib/controllers/...`, `lib/widgets/...`) wired from a clean `lib/main.dart`. For Flutter games on Android/mobile, ALWAYS include working on-screen touch controls (virtual D-pad/joystick + Attack/Mine/Place/Jump buttons) alongside optional keyboard support.\n'
                 '4) SURGICAL EDITS & MULTIEDIT: When fixing bugs or modifying existing features, NEVER rewrite whole files with `writeFile` and NEVER use placeholders like `// ... existing code`. Pass a native JSON array (NOT a string) to `multiEditFile` to apply multiple fixes in ONE call, and include 2-3 surrounding lines in `oldText` so it uniquely matches.\n'
-                '5) INLINE DIAGNOSTICS & ZERO-ERROR STOP RULE: `writeFile`, `editFile`, and `multiEditFile` automatically run static analysis and append `[Diagnostics for ...]`. Fix every `error •` immediately until `0 error(s)`. Once `0 error(s)` is reached, STOP chasing `info`/`warning` lints (`deprecated_member_use`, `prefer_final_fields`, `unused_field`) and focus on completing the user\'s actual feature or delivering your concise final summary!\n'
+                '5) FOLLOW THE USER\'S SCOPE: `writeFile`, `editFile`, and `multiEditFile` append `[Diagnostics for ...]`. ALWAYS fix every `error •` until `0 error(s)`. If the user asked to fix warnings/errors/lints, fix ALL `warning`s too (unused_field, unused_local_variable, unused_element, ...). Fix `info`/`deprecated_member_use` ONLY if the user explicitly asked for them. NEVER silence a lint with a workaround (e.g. `dynamic` for `strict_top_level_inference` — use the real type such as `DragDownDetails`, or an explicit `// ignore:` only when the user agreed).\\n'
+                '   - BEFORE deleting a field/method/class/variable, `grepInFiles` for its usages (or read the whole file once). If it is still used, remove the usage first or keep the symbol. Tool results containing `[WARNING: edit removed declaration(s) that are still used` MUST be fixed immediately.\\n'
+                '   - Never claim a problem is fixed unless the latest `getLspDiagnostics` output confirms it. Run `getLspDiagnostics` once at the end.\\n'
+                '   - Reads are cached per run: a repeated `readFile` of an unchanged range returns `ALREADY READ` — reuse the earlier output instead of re-reading.\\n'
+                '   - PARALLEL CALLS: when several tool calls are independent (reading several files, several greps), issue them ALL in ONE step instead of one by one.\\n'
                 '6) MODERN FLUTTER / DART RULES:\n'
                 '   - Keyboard events: NEVER use `RawKeyEvent`, `RawKeyDownEvent`, `RawKeyboardListener`, `Focus(onKey: ...)`, or `KeyboardListener`! Use ONLY `Focus(autofocus: true, onKeyEvent: (node, event) { if (event is KeyDownEvent) { ... } return KeyEventResult.handled; })` with `import \'package:flutter/services.dart\';`.\n'
                 '   - Colors & Const: `Color` has NO `*` operator — use `Color.lerp(...)` or `.withValues(alpha: ...)`. Never put `\${...}` string interpolation or runtime getters inside `const` widgets (`const Text(...)`).\n'
                 '   - Packages: Add packages via `runCommand` (`flutter pub add <pkg>`). If `pubspec.yaml` has broken/non-existent dependencies or SDK constraints causing analyzer errors, fix `pubspec.yaml` and run `flutter pub get`.\n'
-                '7) HONEST SUMMARY: In your final answer, concisely report ONLY the files actually created/modified and verification status. NEVER call a tool named `finish` or `done` — to finish, simply reply with plain text and no tool calls.'
+                '7) FINAL ANSWER: The IDE appends an automatic, verified list of changed files and diagnostics counts. Your final text must be a SHORT explanation (what/why, 1-5 lines) — do NOT list files or error counts yourself. NEVER call a tool named `finish` or `done` — to finish, simply reply with plain text and no tool calls.'
                 '$projectBlocks'
                 '$matchedSkillsBlock\n'
                 'Always respond in the user\'s language.'
@@ -1070,6 +1074,25 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final cancelToken = CancelToken();
       _activeCancelToken = cancelToken;
 
+      // Verified facts for the programmatic final summary.
+      final editedPaths = <String>{};
+      final callArgs = <String, Map<String, dynamic>>{};
+      String? lastDiagnostics;
+      const editToolNames = {
+        'writeFile',
+        'createFile',
+        'write',
+        'write_file',
+        'editFile',
+        'edit',
+        'edit_file',
+        'multiEditFile',
+        'multiEdit',
+        'multiedit',
+        'insertAtLine',
+        'replaceAllInFile',
+      };
+
       var lastTextFlush = DateTime.fromMillisecondsSinceEpoch(0);
       var textDirty = false;
       void flushText() {
@@ -1109,6 +1132,13 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               flushText();
             }
           case AgentToolCallStartedEvent(:final call):
+            try {
+              if (call.argumentsJson.isNotEmpty) {
+                callArgs[call.id] = Map<String, dynamic>.from(
+                  jsonDecode(call.argumentsJson) as Map,
+                );
+              }
+            } catch (_) {}
             final recordId = callRecordIds.putIfAbsent(
               call.id,
               () => DateTime.now().microsecondsSinceEpoch.toString(),
@@ -1135,6 +1165,14 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               :final result,
               :final isError
             ):
+            if (!isError && editToolNames.contains(call.name)) {
+              final a = callArgs[call.id];
+              final p = (a?['filePath'] ?? a?['path'])?.toString();
+              if (p != null && p.isNotEmpty) editedPaths.add(p);
+            }
+            if (call.name == 'getLspDiagnostics' || call.name == 'diagnostics') {
+              lastDiagnostics = result;
+            }
             final recordId = callRecordIds.putIfAbsent(
               call.id,
               () => DateTime.now().microsecondsSinceEpoch.toString(),
@@ -1203,9 +1241,11 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
 
       if (!_cancelled) {
         final cleanedAnswer = _stripFakeToolMarkers(finalAnswer);
-        final effectiveAnswer = cleanedAnswer.trim().isNotEmpty
+        final baseAnswer = cleanedAnswer.trim().isNotEmpty
             ? cleanedAnswer
             : 'Модель вернула пустой ответ. Попробуйте повторить запрос или сменить модель.';
+        final effectiveAnswer =
+            baseAnswer + _buildVerifiedSummary(editedPaths, lastDiagnostics);
         _updateTurn(
           turnId,
           (turn) => turn.copyWith(
@@ -1235,6 +1275,33 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       }
       _persistSessions();
     }
+  }
+
+  /// Programmatic, verified footer: real edited files + counts from the last
+  /// diagnostics call (never taken from the model's own claims).
+  String _buildVerifiedSummary(Set<String> edited, String? diagnostics) {
+    if (edited.isEmpty && diagnostics == null) return '';
+    final b = StringBuffer('\n\n---\n**Проверено IDE**');
+    if (edited.isNotEmpty) {
+      b.write('\n- Изменено файлов: ${edited.length} — ');
+      b.write(edited.take(8).map((e) => '`$e`').join(', '));
+      if (edited.length > 8) b.write(', …');
+    }
+    if (diagnostics != null) {
+      int count(RegExp re) => int.tryParse(re.firstMatch(diagnostics)?.group(1) ?? '') ?? -1;
+      var errors = count(RegExp(r'(\d+)\s+error\(s\)'));
+      var warnings = count(RegExp(r'(\d+)\s+warning\(s\)'));
+      if (errors < 0) {
+        errors = RegExp(r'^\s*error\b', multiLine: true).allMatches(diagnostics).length;
+      }
+      if (warnings < 0) {
+        warnings = RegExp(r'^\s*warning\b', multiLine: true).allMatches(diagnostics).length;
+      }
+      b.write('\n- Последняя диагностика: $errors ошибок, $warnings предупреждений');
+    } else if (edited.isNotEmpty) {
+      b.write('\n- Диагностика после правок не запускалась');
+    }
+    return b.toString();
   }
 
   void _appendErrorTurn(String request, String errorText) {
