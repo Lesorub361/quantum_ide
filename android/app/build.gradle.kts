@@ -47,12 +47,6 @@ android {
         versionName = flutter.versionName
         multiDexEnabled = true
 
-        // llama_flutter_android поставляет нативные lib только для arm64-v8a;
-        // ограничиваем ABI, иначе --split-per-abi падает на отсутствующих архитектурах.
-        ndk {
-            abiFilters.addAll(listOf("arm64-v8a"))
-        }
-
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

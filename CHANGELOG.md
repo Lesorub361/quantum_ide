@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.1
+- **Исправление CI-сборки APK после слияния PocketStrike**:
+  - Лицензии NDK принимаются после установки пакета `ndk;28.2.13676358` (ранее принимались до установки, из-за чего сборка падала).
+  - Патч `proguard-android.txt` → `proguard-android-optimize.txt` применяется после `flutter pub get`.
+  - Удалён конфликтующий `ndk abiFilters = arm64-v8a` (конфликтовал с `--split-per-abi`).
+  - Добавлен `--android-skip-build-dependency-validation` для обхода предупреждений Gradle/AGP/Kotlin.
+
 ## 1.4.0
 - **Слияние PocketStrike AI workstation (feat/pocketstrike-full-merge)**:
   - Встроен PocketStrike — офлайн-ИИ рабочая станция на нативном GGUF инференсе (llama.cpp, ARM NEON) внутри QuantumIDE, доступна по роуту `/pocketstrike` со своим навигатором (без коллизий с основными путями IDE).
