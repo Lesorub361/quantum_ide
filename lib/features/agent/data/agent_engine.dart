@@ -21,6 +21,22 @@ class AgentEngine {
   /// Safety bound so a runaway model can't loop forever.
   final int maxSteps;
 
+  /// Canonical identity of a tool call for loop detection. Read-like tools are
+  /// identified by file path only, so different line windows still count as a
+  /// repetition.
+  static String _loopSignature(String name, String argsJson) {
+    if (name == 'readFile' ||
+        name == 'read_file' ||
+        name == 'readFilesBatch') {
+      try {
+        final args = jsonDecode(argsJson) as Map;
+        final path = (args['filePath'] ?? args['path'])?.toString().trim();
+        if (path != null && path.isNotEmpty) return '$name::$path';
+      } catch (_) {}
+    }
+    return '$name::${argsJson.trim()}';
+  }
+
   Stream<AgentEvent> run({
     required AIProvider provider,
     required List<ChatMessage> history,
@@ -257,8 +273,12 @@ class AgentEngine {
             }
           }
 
-          // --- Loop guard (3 identical consecutive calls) ---
-          final signature = '${call.name}::${call.argumentsJson.trim()}';
+          // --- Loop guard (3 consecutive calls to the same target) ---
+          // Normalise read-like calls by file path: `readFile(path, L1-60)`,
+          // `readFile(path, L100-200)` and `readFile(path)` are the SAME
+          // operation for loop-detection purposes. Weak models otherwise
+          // re-read one file a dozen times with slightly different ranges.
+          final signature = _loopSignature(call.name, call.argumentsJson);
           recentSignatures.add(signature);
           if (recentSignatures.length > 3) {
             recentSignatures.removeAt(0);
@@ -268,9 +288,10 @@ class AgentEngine {
 
           if (isLooping) {
             observation =
-                'Loop detected: "${tool.name}" was called 3 times in a row '
-                'with identical arguments. Stop repeating this call, analyze '
-                'the previous output, and try a different approach or respond.';
+                'Loop detected: "${tool.name}" was called 3 times in a row for '
+                'the same file. DO NOT read it again — you already have its '
+                'content in the conversation. Use getLspDiagnostics for the '
+                'exact issues and apply editFile/multiEditFile, then respond.';
             isError = true;
           } else {
             // --- Execute ---

@@ -476,10 +476,6 @@ class RoxumAgenticTools {
   /// absolute path. Entries are valid only while the file stamp is unchanged.
   final Map<String, _ReadCacheEntry> _readCache = {};
 
-  /// Tracks files where we already returned a one-time ALREADY READ hint so a
-  /// model whose earlier context was compacted is never deadlocked on re-read.
-  final Set<String> _readCacheWarned = {};
-
   static final RegExp _noiseLine = RegExp(
     r'^\s*(Woah! You appear to be trying to run flutter as root\.?|We strongly recommend running the flutter tool without superuser privileges\.?|/|\u{1F4CE}|Building flutter tool\.\.\.|Running pub upgrade\.\.\.)\s*$',
     unicode: true,
@@ -498,6 +494,28 @@ class RoxumAgenticTools {
       prev = t;
     }
     return out.join('\n').trim();
+  }
+
+  /// Compact declaration outline (imports, classes, top-level functions).
+  /// Lets a model whose history was compacted keep editing without asking for
+  /// the full file again.
+  static String _fileOutline(List<String> lines) {
+    final out = <String>[];
+    final decl = RegExp(
+      r'^(class |abstract class |enum |mixin |extension |typedef |import |export )',
+    );
+    for (var i = 0; i < lines.length && out.length < 80; i++) {
+      final line = lines[i];
+      if (decl.hasMatch(line.trimLeft()) ||
+          (line.isNotEmpty &&
+              !line.startsWith(' ') &&
+              !line.startsWith('\t') &&
+              line.contains('(') &&
+              line.trimRight().endsWith('{'))) {
+        out.add('${i + 1}: ${line.trimRight()}');
+      }
+    }
+    return out.isEmpty ? '(no declarations detected)' : out.join('\n');
   }
 
   String _fileStamp(String path) {
@@ -942,23 +960,24 @@ class RoxumAgenticTools {
     final stamp = _fileStamp(path);
     final cached = _readCache[path];
     final isExplicitSlice = startLine != null || endLine != null;
-    final warnKey = '$path:$stamp';
     if (!isExplicitSlice &&
         cached != null &&
         cached.stamp == stamp &&
-        cached.covers(s, e) &&
-        !_readCacheWarned.contains(warnKey)) {
-      _readCacheWarned.add(warnKey);
+        cached.covers(s, e)) {
+      // ALWAYS short-circuit repeated full reads. Returning the whole file a
+      // second time burned tens of thousands of tokens and made weak models
+      // re-read the same file indefinitely. A compact declaration outline
+      // keeps enough context to make surgical edits without another dump.
       return RoxumToolExecutionResult(
         success: true,
         output:
             '[File: ${_relativePath(path)} #L$s-$e of ${lines.length} lines - '
-            'ALREADY READ in this run and unchanged since. Reuse the earlier '
-            'output instead of re-reading, or pass startLine/endLine (or call '
-            'again) if the earlier output was compacted.]',
+            'ALREADY READ in this run and unchanged since. DO NOT re-read this '
+            'file again: reuse the earlier output or pass startLine/endLine for '
+            'a specific range. Use editFile/multiEditFile with 2-3 surrounding '
+            'lines from diagnostics.\n${_fileOutline(lines)}]',
       );
     }
-    _readCacheWarned.remove(warnKey);
     if (cached == null || cached.stamp != stamp) {
       _readCache[path] = _ReadCacheEntry(stamp)..add(s, e);
     } else {

@@ -994,7 +994,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                 '5) FOLLOW THE USER\'S SCOPE: `writeFile`, `editFile`, and `multiEditFile` append `[Diagnostics for ...]`. ALWAYS fix every `error •` until `0 error(s)`. If the user asked to fix warnings/errors/lints, fix ALL `warning`s too (unused_field, unused_local_variable, unused_element, ...). Fix `info`/`deprecated_member_use` ONLY if the user explicitly asked for them. NEVER silence a lint with a workaround (e.g. `dynamic` for `strict_top_level_inference` — use the real type such as `DragDownDetails`, or an explicit `// ignore:` only when the user agreed).\\n'
                 '   - BEFORE deleting a field/method/class/variable, `grepInFiles` for its usages (or read the whole file once). If it is still used, remove the usage first or keep the symbol. Tool results containing `[WARNING: edit removed declaration(s) that are still used` MUST be fixed immediately.\\n'
                 '   - Never claim a problem is fixed unless the latest `getLspDiagnostics` output confirms it. Run `getLspDiagnostics` once at the end.\\n'
-                '   - Reads are cached per run: a repeated `readFile` of an unchanged range returns `ALREADY READ` — reuse the earlier output instead of re-reading.\\n'
+                '   - Reads are cached per run: a repeated `readFile` of an unchanged file returns `ALREADY READ` plus a compact outline. NEVER re-read a file already read in this turn — it wastes tokens and adds no information. Edit surgically using the earlier output, the outline and diagnostics. Pass explicit startLine/endLine only for lines truly not shown.\\n'
                 '   - PARALLEL CALLS: when several tool calls are independent (reading several files, several greps), issue them ALL in ONE step instead of one by one.\\n'
                 '6) MODERN FLUTTER / DART RULES:\n'
                 '   - Keyboard events: NEVER use `RawKeyEvent`, `RawKeyDownEvent`, `RawKeyboardListener`, `Focus(onKey: ...)`, or `KeyboardListener`! Use ONLY `Focus(autofocus: true, onKeyEvent: (node, event) { if (event is KeyDownEvent) { ... } return KeyEventResult.handled; })` with `import \'package:flutter/services.dart\';`.\n'
@@ -1103,7 +1103,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         handleAssistantText(stepTextBuffer.toString());
       }
 
-      await for (final event in AgentEngine(maxSteps: 48).run(
+      // 24 tool rounds is enough for a focused fix; higher caps let weak
+      // models burn hundreds of thousands of tokens re-reading the same files.
+      await for (final event in AgentEngine(maxSteps: 24).run(
         provider: provider,
         history: turnMessages,
         model: model.model,
@@ -1244,7 +1246,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         final cleanedAnswer = _stripFakeToolMarkers(finalAnswer);
         final baseAnswer = cleanedAnswer.trim().isNotEmpty
             ? cleanedAnswer
-            : 'Модель вернула пустой ответ. Попробуйте повторить запрос или сменить модель.';
+            : (editedPaths.isNotEmpty || lastDiagnostics != null
+                ? 'Готово. Ниже — проверенные изменения и диагностика.'
+                : 'Модель вернула пустой ответ. Попробуйте повторить запрос или сменить модель.');
         final effectiveAnswer =
             baseAnswer + _buildVerifiedSummary(editedPaths, lastDiagnostics);
         _updateTurn(
