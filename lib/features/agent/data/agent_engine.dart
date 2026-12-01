@@ -61,6 +61,8 @@ class AgentEngine {
     var cancelled = false;
     var emergencyCompactionLevel = 0;
     var stepRetriedOverflow = false;
+    var lastStepHadToolError = false;
+    var emptyAfterErrorRetries = 0;
 
     for (var step = 0; step < maxSteps; step++) {
       if (cancelToken?.isCancelled ?? false) {
@@ -136,11 +138,40 @@ class AgentEngine {
       );
       messages.add(assistantMessage);
 
-      // No tool calls → final answer.
+      // No tool calls → final answer, unless the model stopped silently right
+      // after executing tools (common with free/open models).
       if (toolCalls.isEmpty) {
+        final hasExecutedTool =
+            messages.any((m) => m.role == MessageRole.tool);
+        if (textBuffer.toString().trim().isEmpty &&
+            (lastStepHadToolError || hasExecutedTool) &&
+            emptyAfterErrorRetries < 1) {
+          emptyAfterErrorRetries++;
+          final hadError = lastStepHadToolError;
+          lastStepHadToolError = false;
+          messages.add(ChatMessage(
+            id: _uuid.v4(),
+            role: MessageRole.user,
+            content: hadError
+                ? 'The previous tool call returned an error and you stopped without '
+                    'replying. Continue the task using valid workspace-relative paths, '
+                    'apply the required fixes, or explain the result concisely.'
+                : 'You stopped with an empty response right after inspecting tool '
+                    'outputs. Complete the user\'s request now (apply fixes if needed) '
+                    'and reply concisely.',
+            createdAt: DateTime.now(),
+          ));
+          yield AgentStatusEvent(
+            hadError
+                ? 'Продолжаю после ошибки инструмента…'
+                : 'Продолжаю выполнение задачи…',
+          );
+          continue;
+        }
         yield AgentAssistantMessageEvent(assistantMessage);
         break;
       }
+      lastStepHadToolError = false;
 
       // Fast path: execute batched read-only (safe) tool calls in parallel when
       // none require confirmation and none are looping.
@@ -209,6 +240,9 @@ class AgentEngine {
           recentSignatures.add('${call.name}::${call.argumentsJson.trim()}');
           if (recentSignatures.length > 3) {
             recentSignatures.removeAt(0);
+          }
+          if (res.isError || res.observation.trimLeft().startsWith('Error:')) {
+            lastStepHadToolError = true;
           }
           yield AgentToolCallCompletedEvent(call, res.observation, res.isError);
           messages.add(ChatMessage(
@@ -312,6 +346,9 @@ class AgentEngine {
           }
         }
 
+        if (isError || observation.trimLeft().startsWith('Error:')) {
+          lastStepHadToolError = true;
+        }
         yield AgentToolCallCompletedEvent(call, observation, isError);
         messages.add(ChatMessage(
           id: _uuid.v4(),

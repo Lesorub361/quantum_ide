@@ -999,7 +999,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                 '6) MODERN FLUTTER / DART RULES:\n'
                 '   - Keyboard events: NEVER use `RawKeyEvent`, `RawKeyDownEvent`, `RawKeyboardListener`, `Focus(onKey: ...)`, or `KeyboardListener`! Use ONLY `Focus(autofocus: true, onKeyEvent: (node, event) { if (event is KeyDownEvent) { ... } return KeyEventResult.handled; })` with `import \'package:flutter/services.dart\';`.\n'
                 '   - Colors & Const: `Color` has NO `*` operator — use `Color.lerp(...)` or `.withValues(alpha: ...)`. Never put `\${...}` string interpolation or runtime getters inside `const` widgets (`const Text(...)`).\n'
-                '   - Packages: Add packages via `runCommand` (`flutter pub add <pkg>`). If `pubspec.yaml` has broken/non-existent dependencies or SDK constraints causing analyzer errors, fix `pubspec.yaml` and run `flutter pub get`.\n'
+                '   - Packages & SDK lints: Add packages via `runCommand` (`flutter pub add <pkg>`). If `pubspec.yaml` has broken/non-existent dependencies or SDK constraints causing analyzer errors, fix `pubspec.yaml` and run `flutter pub get`. IGNORE the Flutter 3.50.0 `info` lint about `package:flutter/material.dart` / `package:material_ui/material_ui.dart` — NEVER search `/root/flutter` or try to replace `package:flutter/material.dart`. NEVER pass paths outside the workspace to `grepInFiles`/`globSearchFiles`/`readFile`.\n'
                 '7) FINAL ANSWER: The IDE appends an automatic, verified list of changed files and diagnostics counts. Your final text must be a SHORT explanation (what/why, 1-5 lines) — do NOT list files or error counts yourself. NEVER call a tool named `finish` or `done` — to finish, simply reply with plain text and no tool calls.'
                 '$projectBlocks'
                 '$matchedSkillsBlock\n'
@@ -1243,27 +1243,56 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       }
 
       if (!_cancelled) {
-        final cleanedAnswer = _stripFakeToolMarkers(finalAnswer);
-        final baseAnswer = cleanedAnswer.trim().isNotEmpty
+        final cleanedAnswer = _stripFakeToolMarkers(finalAnswer).trim();
+        final cleanedStepText =
+            _stripFakeToolMarkers(stepTextBuffer.toString()).trim();
+        final verifiedFooter =
+            _buildVerifiedSummary(editedPaths, lastDiagnostics);
+        final baseAnswer = cleanedAnswer.isNotEmpty
             ? cleanedAnswer
             : (editedPaths.isNotEmpty || lastDiagnostics != null
                 ? 'Готово. Ниже — проверенные изменения и диагностика.'
                 : 'Модель вернула пустой ответ. Попробуйте повторить запрос или сменить модель.');
-        final effectiveAnswer =
-            baseAnswer + _buildVerifiedSummary(editedPaths, lastDiagnostics);
+        final effectiveAnswer = baseAnswer + verifiedFooter;
         _updateTurn(
           turnId,
-          (turn) => turn.copyWith(
-            aiResponse: effectiveAnswer,
-            timeline: upsertTimeline(
-              turn.timeline,
-              RoxumTimelineItem(
-                id: 'step_${currentStep}_text',
-                kind: RoxumTimelineKind.text,
-                text: effectiveAnswer,
-              ),
-            ),
-          ),
+          (turn) {
+            var nextTimeline = turn.timeline;
+            if (cleanedStepText.isNotEmpty) {
+              nextTimeline = upsertTimeline(
+                nextTimeline,
+                RoxumTimelineItem(
+                  id: 'step_${currentStep}_text',
+                  kind: RoxumTimelineKind.text,
+                  text: cleanedStepText + verifiedFooter,
+                ),
+              );
+            } else if (cleanedAnswer.isNotEmpty) {
+              if (verifiedFooter.trim().isNotEmpty) {
+                nextTimeline = upsertTimeline(
+                  nextTimeline,
+                  RoxumTimelineItem(
+                    id: 'verified_summary',
+                    kind: RoxumTimelineKind.text,
+                    text: verifiedFooter.trimLeft(),
+                  ),
+                );
+              }
+            } else {
+              nextTimeline = upsertTimeline(
+                nextTimeline,
+                RoxumTimelineItem(
+                  id: 'step_${currentStep}_text',
+                  kind: RoxumTimelineKind.text,
+                  text: effectiveAnswer,
+                ),
+              );
+            }
+            return turn.copyWith(
+              aiResponse: effectiveAnswer,
+              timeline: nextTimeline,
+            );
+          },
         );
       }
     } catch (e) {
