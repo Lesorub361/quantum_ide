@@ -58,15 +58,6 @@ class _DiagnosticPainter extends CustomPainter {
           final width = endX - startX;
           if (width <= 0) continue;
 
-          // Draw glow
-          _drawWavyLine(
-            canvas,
-            Offset(startX, paragraph.offset.dy + rect.bottom - 2),
-            width,
-            baseColor.withValues(alpha: 0.3),
-            isGlow: true,
-          );
-
           // Draw main line
           _drawWavyLine(
             canvas,

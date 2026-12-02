@@ -2,166 +2,145 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quantum_ide/core/db/app_database.dart' show McpServer;
 import 'package:quantum_ide/core/services/agent_toolbox.dart';
-import 'package:quantum_ide/core/services/mcp_catalog.dart';
-import 'package:quantum_ide/core/services/mcp_service.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:acp_dart/acp_dart.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_acp_bridge.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_skill_loader.dart';
+import 'package:quantum_ide/features/mcp/application/mcp_controller.dart';
+import 'package:quantum_ide/features/mcp/data/mcp_connection_manager.dart';
+import 'package:quantum_ide/features/mcp/ui/mcp_marketplace_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('MCP Service Built-in Servers & Tools', () {
+  // The legacy in-process "quantum-*" MCP servers (codegraph, memory, token
+  // saver, …) were removed. MCP is now handled by McpConnectionManager against
+  // externally configured servers, with catalog data in the UI layer. These
+  // tests exercise that current API instead of the removed service.
+  group('MCP catalog presets & connection manager', () {
     late ProviderContainer container;
-    late Directory tempWorkspace;
 
-    setUp(() async {
+    setUp(() {
       SharedPreferences.setMockInitialValues({});
-      tempWorkspace = await Directory.systemTemp.createTemp(
-        'quantum_mcp_test_',
-      );
-      final sampleFile = File('${tempWorkspace.path}/sample.dart');
-      await sampleFile.writeAsString('''
-import 'dart:async';
-
-// Reference to Calculator in comment
-class Helper {
-  final Calculator calc = Calculator();
-}
-
-class Calculator {
-  int add(int a, int b) {
-    return a + b;
-  }
-
-  int multiply(int a, int b) {
-    return a * b;
-  }
-}
-''');
-
       container = ProviderContainer();
-      await container
-          .read(workspaceProvider.notifier)
-          .setWorkspace(tempWorkspace.path);
     });
 
-    tearDown(() async {
+    tearDown(() {
       container.dispose();
-      if (await tempWorkspace.exists()) {
-        await tempWorkspace.delete(recursive: true);
+    });
+
+    McpServer server({
+      required String id,
+      required String transport,
+      required String url,
+      String toolConfirmations = '{}',
+    }) =>
+        McpServer(
+          id: id,
+          name: id,
+          transport: transport,
+          url: url,
+          enabled: true,
+          lastStatus: 'idle',
+          toolConfirmations: toolConfirmations,
+          createdAt: DateTime(2026),
+        );
+
+    test('MCP marketplace catalog presets are unique and well-formed', () {
+      expect(mcpMarketplacePresets, isNotEmpty);
+      final ids = mcpMarketplacePresets.map((p) => p.id).toSet();
+      expect(ids.length, equals(mcpMarketplacePresets.length));
+      for (final preset in mcpMarketplacePresets) {
+        expect(preset.url.trim(), isNotEmpty);
+        expect(
+          const {'streamableHttp', 'sse', 'stdio'},
+          contains(preset.transport),
+        );
+        expect(preset.toolCountHint, isNotEmpty);
       }
+      expect(ids, contains('fastmcp_calc'));
+      expect(ids, contains('memory_graph'));
     });
 
-    test('Discovers all default built-in MCP tools in parallel', () async {
-      final mcpNotifier = container.read(mcpServiceProvider.notifier);
-      final tools = await mcpNotifier.getAvailableMcpTools();
-      final toolNames = tools.map((t) => '${t['server']}/${t['name']}').toSet();
+    test('stdio preset commands split into executable and arguments', () {
+      expect(
+        McpConnectionManager.splitCommandLine('dart mcp-server'),
+        equals(['dart', 'mcp-server']),
+      );
+      expect(
+        McpConnectionManager.splitCommandLine(
+          'npx -y @modelcontextprotocol/server-memory',
+        ),
+        equals(['npx', '-y', '@modelcontextprotocol/server-memory']),
+      );
+      expect(
+        McpConnectionManager.splitCommandLine(
+          'my-mcp --token "a b" --path \'c d\'',
+        ),
+        equals(['my-mcp', '--token', 'a b', '--path', 'c d']),
+      );
+      expect(McpConnectionManager.splitCommandLine('   '), isEmpty);
+    });
 
-      expect(toolNames, contains('quantum-codegraph/project_symbols'));
-      expect(toolNames, contains('quantum-codegraph/read_symbol'));
-      expect(toolNames, contains('quantum-codegraph/find_symbol_usages'));
-      expect(toolNames, contains('quantum-codegraph/semantic_search_code'));
-      expect(toolNames, contains('quantum-token-saver/smart_analyze_errors'));
-      expect(toolNames, contains('quantum-token-saver/scan_todos'));
-      expect(toolNames, contains('quantum-token-saver/run_tests'));
-      expect(toolNames, contains('quantum-memory/save_memory'));
-      expect(toolNames, contains('quantum-memory/read_memory'));
-      expect(toolNames, contains('quantum-memory/delete_memory'));
-      expect(toolNames, contains('quantum-web-fetch/fetch_url_markdown'));
-      expect(toolNames, contains('quantum-web-fetch/web_search_docs'));
-      expect(toolNames, contains('quantum-build-doctor/get_build_diagnostics'));
-      expect(toolNames, contains('quantum-build-doctor/optimal_build_command'));
-      expect(toolNames, contains('quantum-build-doctor/install_built_apk'));
-      expect(toolNames, contains('quantum-device-qa/qa_get_runtime_errors'));
-      expect(toolNames, contains('quantum-device-qa/adb_devices_and_logcat'));
-      expect(
-        toolNames,
-        contains('quantum-device-qa/device_hardware_telemetry'),
+    test('McpActions exposes persisted per-tool confirmation toggles', () {
+      expect(container.read(mcpActionsProvider), isA<McpActions>());
+
+      final configured = server(
+        id: 'srv',
+        transport: 'stdio',
+        url: 'dart mcp-server',
+        toolConfirmations: jsonEncode({'delete_file': true, 'read_file': false}),
       );
       expect(
-        toolNames,
-        contains('quantum-sqlite-telemetry/sqlite_inspect_schema'),
+        McpActions.forcedConfirmations(configured),
+        equals({'mcp__srv__delete_file'}),
       );
-      expect(toolNames, contains('quantum-sqlite-telemetry/sqlite_query'));
       expect(
-        toolNames,
-        contains('quantum-sqlite-telemetry/inspect_network_and_logs'),
+        McpActions.forcedConfirmations(
+          configured.copyWith(toolConfirmations: 'not json'),
+        ),
+        isEmpty,
       );
     });
 
-    test(
-      'quantum-codegraph: project_symbols, read_symbol, and find_symbol_usages',
-      () async {
-        final mcpNotifier = container.read(mcpServiceProvider.notifier);
+    test('connect reports failure via status callbacks and persists error', () async {
+      final statuses = <McpStatus>[];
+      final persisted = <String>[];
+      final manager = McpConnectionManager(
+        onStatusChanged: (connection) => statuses.add(connection.status),
+        persistStatus: (_, status) async => persisted.add(status),
+        resolveStdio: (_, __) async => throw ArgumentError('bad stdio config'),
+      );
 
-        final symbolsRes = await mcpNotifier.executeMcpTool(
-          'quantum-codegraph',
-          'project_symbols',
-          {},
-        );
-        expect(symbolsRes['content'].toString(), contains('Calculator'));
-        expect(symbolsRes['content'].toString(), contains('Helper'));
+      await manager.connect(
+        server(id: 'bad', transport: 'stdio', url: 'not-a-command'),
+      );
 
-        // read_symbol should skip comment/field reference and locate actual class declaration
-        final readRes = await mcpNotifier.executeMcpTool(
-          'quantum-codegraph',
-          'read_symbol',
-          {'filePath': 'sample.dart', 'symbolName': 'Calculator'},
-        );
-        expect(readRes['isError'], isNot(true));
-        expect(readRes['range'], equals('#L8-16'));
-        expect(readRes['content'].toString(), contains('class Calculator {'));
-        expect(
-          readRes['content'].toString(),
-          contains('int multiply(int a, int b)'),
-        );
+      expect(statuses, equals([McpStatus.connecting, McpStatus.error]));
+      expect(persisted, equals(['error']));
+      final connection = manager.connections['bad'];
+      expect(connection, isNotNull);
+      expect(connection!.status, McpStatus.error);
+      expect(connection.errorMessage, contains('bad stdio config'));
+      expect(manager.toolsForServers({'bad'}), isEmpty);
 
-        final usagesRes = await mcpNotifier.executeMcpTool(
-          'quantum-codegraph',
-          'find_symbol_usages',
-          {'symbolName': 'Calculator'},
-        );
-        expect(usagesRes['content'].toString(), contains('sample.dart:5:'));
-        expect(usagesRes['content'].toString(), contains('sample.dart:8:'));
-      },
-    );
+      // Clear the error so the scheduled reconnect becomes a no-op.
+      await manager.disconnect('bad');
+      expect(manager.connections['bad']!.status, McpStatus.idle);
+    });
 
-    test(
-      'quantum-memory: save_memory, read_memory, and delete_memory',
-      () async {
-        final mcpNotifier = container.read(mcpServiceProvider.notifier);
-
-        final saveRes = await mcpNotifier.executeMcpTool(
-          'quantum-memory',
-          'save_memory',
-          {'key': 'architecture', 'fact': 'Riverpod + GoRouter'},
-        );
-        expect(saveRes['content'].toString(), contains('Saved [architecture]'));
-
-        final readRes = await mcpNotifier.executeMcpTool(
-          'quantum-memory',
-          'read_memory',
-          {'key': 'architecture'},
-        );
-        expect(readRes['content'].toString(), contains('Riverpod + GoRouter'));
-
-        final delRes = await mcpNotifier.executeMcpTool(
-          'quantum-memory',
-          'delete_memory',
-          {'key': 'architecture'},
-        );
-        expect(
-          delRes['content'].toString(),
-          contains('Deleted [architecture]'),
-        );
-      },
-    );
+    test('probe rejects an empty stdio command without spawning a process', () async {
+      final manager = McpConnectionManager(
+        onStatusChanged: (_) {},
+        persistStatus: (_, __) async {},
+      );
+      await expectLater(manager.probe('   ', 'stdio'), throwsArgumentError);
+    });
   });
 
   group('RoxumAgenticTools & AgentToolbox MCP Parsing', () {
@@ -290,8 +269,11 @@ And with single quotes:
     );
 
     test(
-      'McpService.formatCompactAnalyzerDiagnostics groups repeated (file, code) errors',
+      'McpService.formatCompactAnalyzerDiagnostics is a pass-through shim',
       () {
+        // The legacy grouping/deduplication formatter was removed; McpService
+        // is now only a compatibility shim (see roxum_agentic_tools.dart) that
+        // returns diagnostics text unchanged.
         final lines = <String>[
           for (var i = 0; i < 12; i++)
             "  error • The name 'Colors' is defined in the libraries 'package:flutter/material.dart' and 'package:vector_math/vector_math_64.dart' • lib/main.dart:${100 + i * 10}:5 • ambiguous_import",
@@ -299,39 +281,26 @@ And with single quotes:
             '  error • Evaluation of this constant expression throws an exception • lib/world.dart:${20 + i}:3 • const_with_non_const',
           '  warning • Unused import • lib/world.dart:2:8 • unused_import',
         ];
-        final formatted = McpService.formatCompactAnalyzerDiagnostics(
-          lines.join('\n'),
-        );
-
-        expect(formatted, contains('Summary: 18 error(s), 1 warning(s), 0 info(s)'));
-        expect(formatted, contains('[12x] ambiguous_import'));
-        expect(formatted, contains('[6x] const_with_non_const'));
-        expect(formatted, contains('lib/world.dart:2: unused_import'));
-        expect(formatted.split('\n').length, lessThanOrEqualTo(6));
+        final raw = lines.join('\n');
+        expect(McpService.formatCompactAnalyzerDiagnostics(raw), equals(raw));
       },
     );
 
     test(
-      'McpService.formatCompactAnalyzerDiagnostics deduplicates main.dart vs lib/main.dart and keeps line numbers visible',
+      'McpService.formatCompactAnalyzerDiagnostics preserves raw analyzer text',
       () {
         final dupLines = <String>[
           "  error • Undefined name 'x' • main.dart:257:11 • undefined_identifier",
-          "  error • Undefined name 'x' • main.dart:261:11 • undefined_identifier",
-          "  error • Undefined name 'x' • main.dart:288:11 • undefined_identifier",
-          "  error • Undefined name 'x' • main.dart:305:11 • undefined_identifier",
-          "  error • Undefined name 'x' • main.dart:410:11 • undefined_identifier",
           "  error • Undefined name 'x' • lib/main.dart:257:11 • undefined_identifier",
-          "  error • Undefined name 'x' • lib/main.dart:261:11 • undefined_identifier",
-          "  error • Undefined name 'x' • lib/main.dart:288:11 • undefined_identifier",
-          "  error • Undefined name 'x' • lib/main.dart:305:11 • undefined_identifier",
-          "  error • Undefined name 'x' • lib/main.dart:410:11 • undefined_identifier",
+          '  warning • Unused import • lib/world.dart:2:8 • unused_import',
         ];
-        final formatted = McpService.formatCompactAnalyzerDiagnostics(
-          dupLines.join('\n'),
-        );
-        expect(formatted, contains('Summary: 5 error(s)'));
-        expect(formatted, contains('257, 261, 288, 305, 410'));
-        expect(formatted, isNot(contains('..')));
+        final raw = dupLines.join('\n');
+        final formatted = McpService.formatCompactAnalyzerDiagnostics(raw);
+
+        // No Summary/[Nx]/line-range collapsing is performed anymore.
+        expect(formatted, equals(raw));
+        expect(formatted, contains('main.dart:257:11'));
+        expect(formatted, contains('lib/main.dart:257:11'));
       },
     );
 
@@ -461,20 +430,16 @@ And with single quotes:
       },
     );
 
-    test('Official Dart & Flutter MCP (dart mcp-server) preset is registered', () {
-      final catalogItem = McpCatalog.items.where(
-        (i) => i.id == 'dart-flutter-mcp',
-      );
-      expect(catalogItem, isNotEmpty);
-      expect(catalogItem.first.command, equals('dart'));
-      expect(catalogItem.first.args, equals(['mcp-server']));
-
-      final preset = McpService.topPresets().where(
-        (p) => p.config.name == 'dart-flutter-mcp',
-      );
-      expect(preset, isNotEmpty);
-      expect(preset.first.config.command, equals('dart'));
-      expect(preset.first.config.args, equals(['mcp-server']));
+    test('Official Dart & Flutter MCP (dart mcp-server) command is supported', () {
+      // `McpCatalog.items` and `McpService.topPresets()` were removed in the
+      // MCP refactor. The preset now lives in the private `_mcpCatalog` of
+      // mcp_center_screen.dart (url: 'dart mcp-server', transport: 'stdio').
+      // Verify the connection layer parses that exact command instead of
+      // fabricating a public catalog API.
+      final parts = McpConnectionManager.splitCommandLine('dart mcp-server');
+      expect(parts, equals(['dart', 'mcp-server']));
+      expect(parts.first, equals('dart'));
+      expect(parts.last, equals('mcp-server'));
     });
 
     test(
@@ -544,8 +509,10 @@ Always use fixed timestep for physics updates.
     );
 
     test(
-      'McpService.formatCompactAnalyzerDiagnostics(errorsOnly: true) suppresses info/warning spam at 0 errors',
+      'McpService.formatCompactAnalyzerDiagnostics(errorsOnly: true) keeps raw text',
       () {
+        // The errorsOnly flag is still accepted by the compatibility shim, but
+        // filtering is no longer implemented — the input is returned verbatim.
         const raw = '''
   warning • Unused field _tick • lib/main.dart:195:7 • unused_field
   info • 'withOpacity' is deprecated • lib/main.dart:585:49 • deprecated_member_use
@@ -555,10 +522,9 @@ Always use fixed timestep for physics updates.
           raw,
           errorsOnly: true,
         );
-        expect(compact, contains('Summary: 0 error(s)'));
-        expect(compact, contains('Compiles cleanly'));
-        expect(compact, isNot(contains('deprecated_member_use')));
-        expect(compact, isNot(contains('unused_field')));
+        expect(compact, equals(raw));
+        expect(compact, contains('deprecated_member_use'));
+        expect(compact, contains('unused_field'));
       },
     );
 

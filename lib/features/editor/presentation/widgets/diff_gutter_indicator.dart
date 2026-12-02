@@ -35,16 +35,15 @@ class _DiffPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final val = notifier?.value;
-    if (val == null) return;
+    if (val == null || markers.isEmpty) return;
+
+    final byLine = <int, DiffMarker>{
+      for (final m in markers) m.line: m,
+    };
 
     for (final paragraph in val.paragraphs) {
-      final lineIndex = paragraph.index;
-      final marker = markers.firstWhere(
-        (m) => m.line == lineIndex,
-        orElse: () => DiffMarker(line: -1, type: DiffType.added), // Dummy
-      );
-
-      if (marker.line != -1) {
+      final marker = byLine[paragraph.index];
+      if (marker != null) {
         final paint = Paint();
         switch (marker.type) {
           case DiffType.added:

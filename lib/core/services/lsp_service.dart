@@ -286,6 +286,13 @@ class LspService {
           'processId': pid,
           'rootUri': Uri.file(guestActivePath).toString(),
           'capabilities': {},
+          if (key == 'dart')
+            'initializationOptions': {
+              'onlyAnalyzeProjectsWithOpenFiles': true,
+              'closingLabels': false,
+              'outline': false,
+              'flutterOutline': false,
+            },
         }).timeout(const Duration(seconds: 45));
 
         _sendNotificationForServer(key, 'initialized', {});
@@ -360,8 +367,10 @@ class LspService {
     );
 
     final diagnosticsJson = params['diagnostics'] as List;
+    final cappedJson =
+        diagnosticsJson.length > 100 ? diagnosticsJson.take(100) : diagnosticsJson;
 
-    final diagnostics = diagnosticsJson.map((d) {
+    final diagnostics = cappedJson.map((d) {
       final start = d['range']['start'];
       final end = d['range']['end'];
       final severity = d['severity'] as int;

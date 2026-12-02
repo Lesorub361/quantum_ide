@@ -1077,22 +1077,24 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
         ? (screenWidth * 0.85).clamp(280.0, 380.0).clamp(0.0, screenWidth)
         : 340.0;
 
-    return GlassContainer(
-      blur: 30,
-      opacity: 0.92,
-      color: drawerPalette?.panel ?? const Color(0xFF0F1117),
-      borderRadius: BorderRadius.zero,
-      border: Border(
-        right: BorderSide(
-          color: drawerPalette?.border ?? Colors.white.withValues(alpha: 0.1),
-          width: 0.5,
+    return Drawer(
+      width: drawerWidth,
+      backgroundColor: drawerPalette?.panel ?? const Color(0xFF10131C),
+      surfaceTintColor: Colors.transparent,
+      elevation: 16,
+      child: SafeArea(
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(
+              right: BorderSide(
+                color: drawerPalette?.border ??
+                    Colors.white.withValues(alpha: 0.1),
+                width: 0.5,
+              ),
+            ),
+          ),
+          child: content,
         ),
-      ),
-      child: Drawer(
-        width: drawerWidth,
-        backgroundColor: Colors.transparent,
-        elevation: 16,
-        child: content,
       ),
     );
   }

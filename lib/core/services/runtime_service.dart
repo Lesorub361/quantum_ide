@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:archive/archive.dart' show TarDecoder, XZDecoder;
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
@@ -55,6 +56,8 @@ class RuntimeService extends ChangeNotifier {
   // High-performance pre-built ARM64 Core rootfs (Ubuntu 24.04 + GLIBC 2.39 + Flutter 3.50.0)
   static const String ubuntu2404RootfsUrl =
       'https://github.com/Lesorub361/quantum_ide/releases/download/rootfs-v1/quantum-core-arm64-ubuntu2404.tar.zst';
+  static const String ubuntu2404RootfsSha256Url =
+      'https://github.com/Lesorub361/quantum_ide/releases/download/rootfs-v1/quantum-core-arm64-ubuntu2404.sha256';
 
   static const List<String> _rootfsUrls = [
     ubuntu2404RootfsUrl,
@@ -3157,6 +3160,41 @@ fi
 ''';
   }
 
+  /// Reads the published `<archive>.sha256` sidecar file. Returns '' when the
+  /// mirror does not publish one (third-party mirrors), in which case the
+  /// archive is accepted with a warning rather than silently trusted.
+  Future<String> _fetchRootfsChecksum(String archiveUrl) async {
+    if (archiveUrl == ubuntu2404RootfsUrl) {
+      try {
+        final res = await _dio.get(ubuntu2404RootfsSha256Url);
+        if (res.statusCode == 200) {
+          final firstLine = res.data.toString().trim().split(RegExp(r'\s+')).first;
+          if (RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(firstLine)) {
+            return firstLine.toLowerCase();
+          }
+        }
+      } catch (_) {}
+      return '';
+    }
+    final checksumUrl = archiveUrl.replaceFirst(RegExp(r'\.tar\.(zst|gz|xz)$'), '.sha256');
+    if (checksumUrl == archiveUrl) return '';
+    try {
+      final res = await _dio.get(checksumUrl);
+      if (res.statusCode == 200) {
+        final firstLine = res.data.toString().trim().split(RegExp(r'\s+')).first;
+        if (RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(firstLine)) {
+          return firstLine.toLowerCase();
+        }
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  Future<String> _fileSha256(File file) async {
+    final digest = await sha256.bind(file.openRead()).first;
+    return digest.toString();
+  }
+
   Future<void> _bootstrapRootfs() async {
     _status = 'Downloading Ubuntu Core Runtime (ARM64)...';
     notifyListeners();
@@ -3191,6 +3229,22 @@ fi
             notifyListeners();
           },
         );
+
+        // Authenticate the archive before handing it to the native tar
+        // extractor (also protects against truncated/corrupt downloads).
+        _status = 'Проверка SHA-256 образа Ubuntu...';
+        notifyListeners();
+        final expected = await _fetchRootfsChecksum(url);
+        if (expected.isNotEmpty) {
+          final actual = await _fileSha256(file);
+          if (actual != expected) {
+            await file.delete();
+            throw Exception('SHA-256 rootfs не совпал: ожидалось $expected, получено $actual');
+          }
+        } else {
+          debugPrint('RuntimeService: no published checksum for $url — accepting with warning');
+        }
+
         downloadSuccess = true;
         break;
       } catch (e) {

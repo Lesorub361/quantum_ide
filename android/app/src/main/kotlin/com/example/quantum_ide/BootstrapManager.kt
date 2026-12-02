@@ -135,11 +135,21 @@ class BootstrapManager(
             }
 
             TarArchiveInputStream(compressorStream).use { tar ->
+                val stagingRoot = staging.canonicalPath
                 var entry: TarArchiveEntry? = tar.nextEntry
                 while (entry != null) {
-                    val cleanName = entry.name.removePrefix("./").trimStart('/')
+                    val cleanName = entry.name.removePrefix("./").trimStart('/').replace('\\', '/')
                     if (cleanName.isNotBlank() && !cleanName.startsWith("dev/") && cleanName != "dev") {
                         val target = File(staging, cleanName)
+                        // Zip-slip / tar-slip protection: reject ".." segments and any
+                        // entry (including one resolved through a symlink) that escapes
+                        // the staging directory.
+                        val canonicalTarget = target.canonicalPath
+                        if (cleanName.split('/').any { it == ".." } ||
+                            !(canonicalTarget == stagingRoot || canonicalTarget.startsWith(stagingRoot + File.separator))
+                        ) {
+                            throw SecurityException("Unsafe rootfs archive entry: ${entry.name}")
+                        }
                         when {
                             entry.isDirectory -> target.mkdirs()
                             entry.isSymbolicLink -> {

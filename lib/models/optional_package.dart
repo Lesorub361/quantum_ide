@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:quantum_ide/core/utils/shell_utils.dart';
 
 class OptionalPackage {
   final String id;
@@ -27,55 +28,57 @@ class OptionalPackage {
   });
 }
 
-const String _aptPrefix = 'export HOME=/root ; export USER=root ; export DEBIAN_FRONTEND=noninteractive ; '
-    'kill -9 \$(pgrep -x "apt|apt-get|dpkg|dpkg-deb" 2>/dev/null) 2>/dev/null ; '
+final String _aptPrefix = 'export HOME=/root ; export USER=root ; export DEBIAN_FRONTEND=noninteractive ; '
     'rm -f /var/lib/apt/lists/lock /var/cache/apt/archives/lock /var/lib/dpkg/lock /var/lib/dpkg/lock-frontend 2>/dev/null ; '
-    'dpkg --remove --force-all linux-libc-dev 2>/dev/null || true ; '
-    'dpkg --configure -a 2>/dev/null || true ; '
-    'apt-get install -f -y 2>/dev/null || true ; '
-    '(apt-get update -o Acquire::Retries=1 2>/dev/null || apt update 2>/dev/null || true) ; '
-    'apt-get install -y --no-install-recommends ca-certificates 2>/dev/null || true ; ';
+    'dpkg --remove --force-all linux-libc-dev 2>/dev/null || : ; '
+    'dpkg --configure -a 2>/dev/null || : ; '
+    'apt-get install -f -y 2>/dev/null || : ; '
+    '(apt-get update -o Acquire::Retries=1 2>/dev/null || apt update 2>/dev/null) ; '
+    'apt-get install -y --no-install-recommends ca-certificates 2>/dev/null && ';
 
-const String _ensureCmdlineTools = '(if [ ! -f /root/android-sdk/cmdline-tools/latest/bin/sdkmanager ]; then '
+final String _ensureCmdlineTools = '(if [ ! -f /root/android-sdk/cmdline-tools/latest/bin/sdkmanager ]; then '
     'mkdir -p /root/android-sdk/cmdline-tools /tmp/cmdline-extracted && '
-    'dpkg --remove --force-all linux-libc-dev 2>/dev/null || true ; '
-    'dpkg --configure -a 2>/dev/null || true ; '
-    'apt-get install -f -y 2>/dev/null || true ; '
-    '(which wget >/dev/null 2>&1 && which curl >/dev/null 2>&1 && which unzip >/dev/null 2>&1 || (apt-get update 2>/dev/null && apt-get install -y --no-install-recommends wget curl unzip openjdk-17-jdk-headless ca-certificates 2>/dev/null || true)) && '
-    '(wget --no-check-certificate -qO /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip || curl -k -fL --retry 3 -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip) && '
+    'dpkg --remove --force-all linux-libc-dev 2>/dev/null || : ; '
+    'dpkg --configure -a 2>/dev/null || : ; '
+    'apt-get install -f -y 2>/dev/null || : ; '
+    '(which wget >/dev/null 2>&1 && which curl >/dev/null 2>&1 && which unzip >/dev/null 2>&1 || (apt-get update && apt-get install -y --no-install-recommends wget curl unzip openjdk-17-jdk-headless ca-certificates)) && '
+    '(wget -qO /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip || curl -fL --retry 3 -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip) && '
     'rm -rf /root/android-sdk/cmdline-tools/latest && '
     'unzip -qo /tmp/cmdline-tools.zip -d /tmp/cmdline-extracted && '
     'mkdir -p /root/android-sdk/cmdline-tools/latest && '
     '(if [ -d /tmp/cmdline-extracted/cmdline-tools ]; then cp -r /tmp/cmdline-extracted/cmdline-tools/* /root/android-sdk/cmdline-tools/latest/; else cp -r /tmp/cmdline-extracted/* /root/android-sdk/cmdline-tools/latest/; fi) && '
-    'chmod +x /root/android-sdk/cmdline-tools/latest/bin/* 2>/dev/null || true && '
+    'chmod +x /root/android-sdk/cmdline-tools/latest/bin/* 2>/dev/null || : ; '
     'rm -rf /tmp/cmdline-tools.zip /tmp/cmdline-extracted; fi) && '
     '[ -f /root/android-sdk/cmdline-tools/latest/bin/sdkmanager ]';
 
-const String _sdkPrefix = '$_ensureCmdlineTools && '
+final String _sdkPrefix = '$_ensureCmdlineTools && '
     'export JAVA_HOME=\${JAVA_HOME:-\$(ls -d /usr/lib/jvm/java-17-openjdk-* /usr/lib/jvm/java-21-openjdk-* /usr/lib/jvm/java-*-openjdk-* 2>/dev/null | head -n 1)} && '
     'export PATH=\$JAVA_HOME/bin:/root/android-sdk/cmdline-tools/latest/bin:\$PATH && '
     'mkdir -p /root/android-sdk/licenses && '
-    '(printf "24333f8a63b6825ea9c5514f83c2829b004d1fee\\nd56f5187479451eabf01fb78af6dfcb131a6481e\\n2fa2d150aa0a1204d10e5ed57ab8369e7b50077c\\n" > /root/android-sdk/licenses/android-sdk-license 2>/dev/null || true) && '
-    '(printf "84831b9409646a918e30573bab4c9c91346d8abd\\n" > /root/android-sdk/licenses/android-sdk-preview-license 2>/dev/null || true) && '
-    '(printf "859f317696f67ef3d7f30a50a5560e7834b43903\\n" > /root/android-sdk/licenses/android-sdk-arm-dbt-license 2>/dev/null || true) && '
-    '(yes 2>/dev/null | /root/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/root/android-sdk --licenses >/dev/null 2>&1 || true) && '
+    '(printf "24333f8a63b6825ea9c5514f83c2829b004d1fee\\nd56f5187479451eabf01fb78af6dfcb131a6481e\\n2fa2d150aa0a1204d10e5ed57ab8369e7b50077c\\n" > /root/android-sdk/licenses/android-sdk-license) && '
+    '(printf "84831b9409646a918e30573bab4c9c91346d8abd\\n" > /root/android-sdk/licenses/android-sdk-preview-license) && '
+    '(printf "859f317696f67ef3d7f30a50a5560e7834b43903\\n" > /root/android-sdk/licenses/android-sdk-arm-dbt-license) && '
+    '(yes 2>/dev/null | /root/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/root/android-sdk --licenses >/dev/null 2>&1 || :) && '
     '/root/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/root/android-sdk';
 
 String _cmakeArm64Command(String version, String sdkDirName) {
-  return '${_aptPrefix}apt install -y curl wget tar ninja-build ca-certificates && '
-      'mkdir -p /opt/cmake-$version /root/android-sdk/cmake/$sdkDirName/bin && '
-      '(curl -k -fL --retry 3 -o /tmp/cmake.tar.gz "https://github.com/Kitware/CMake/releases/download/v$version/cmake-$version-linux-aarch64.tar.gz" || '
-      'wget --no-check-certificate -qO /tmp/cmake.tar.gz "https://github.com/Kitware/CMake/releases/download/v$version/cmake-$version-linux-aarch64.tar.gz") && '
-      'tar -xzf /tmp/cmake.tar.gz --strip-components=1 -C /opt/cmake-$version && '
+  final qVersion = shellQuote(version);
+  final qSdkDir = shellQuote(sdkDirName);
+  return '${_aptPrefix}CM_VER=$qVersion && SDK_DIR=$qSdkDir && '
+      'apt install -y curl wget tar ninja-build ca-certificates && '
+      'mkdir -p "/opt/cmake-\$CM_VER" "/root/android-sdk/cmake/\$SDK_DIR/bin" && '
+      '(curl -fL --retry 3 -o /tmp/cmake.tar.gz "https://github.com/Kitware/CMake/releases/download/v\$CM_VER/cmake-\$CM_VER-linux-aarch64.tar.gz" || '
+      'wget -qO /tmp/cmake.tar.gz "https://github.com/Kitware/CMake/releases/download/v\$CM_VER/cmake-\$CM_VER-linux-aarch64.tar.gz") && '
+      'tar -xzf /tmp/cmake.tar.gz --strip-components=1 -C "/opt/cmake-\$CM_VER" && '
       'rm -f /tmp/cmake.tar.gz && '
-      'ln -sf /opt/cmake-$version/bin/cmake /usr/local/bin/cmake && '
-      'ln -sf /opt/cmake-$version/bin/cmake /usr/bin/cmake && '
-      'printf "#!/bin/bash\\n/usr/local/bin/quantum-patch-ndk --fast 2>/dev/null || true\\nexec /opt/cmake-$version/bin/cmake \\"\\\$@\\"\\n" > /root/android-sdk/cmake/$sdkDirName/bin/cmake && '
-      'chmod +x /root/android-sdk/cmake/$sdkDirName/bin/cmake && '
-      'ln -sf /usr/bin/ninja /root/android-sdk/cmake/$sdkDirName/bin/ninja && '
-      'printf "Pkg.Desc = CMake $version\\nPkg.Revision = $version\\n" > /root/android-sdk/cmake/$sdkDirName/source.properties && '
-      '(/usr/local/bin/quantum-patch-ndk 2>/dev/null || true) && '
-      'echo "CMake $version (ARM64 native) successfully configured"';
+      'ln -sf "/opt/cmake-\$CM_VER/bin/cmake" /usr/local/bin/cmake && '
+      'ln -sf "/opt/cmake-\$CM_VER/bin/cmake" /usr/bin/cmake && '
+      'printf "#!/bin/bash\\n/usr/local/bin/quantum-patch-ndk --fast 2>/dev/null || :\\nexec /opt/cmake-\$CM_VER/bin/cmake \\"\\\$@\\"\\n" > "/root/android-sdk/cmake/\$SDK_DIR/bin/cmake" && '
+      'chmod +x "/root/android-sdk/cmake/\$SDK_DIR/bin/cmake" && '
+      'ln -sf /usr/bin/ninja "/root/android-sdk/cmake/\$SDK_DIR/bin/ninja" && '
+      'printf "Pkg.Desc = CMake \$CM_VER\\nPkg.Revision = \$CM_VER\\n" > "/root/android-sdk/cmake/\$SDK_DIR/source.properties" && '
+      '(/usr/local/bin/quantum-patch-ndk 2>/dev/null || :) && '
+      'echo "CMake \$CM_VER (ARM64 native) successfully configured"';
 }
 
 String _ndkArm64Command({
@@ -84,41 +87,46 @@ String _ndkArm64Command({
   required String fallbackUrl,
   required String aliasName,
 }) {
-  return '${_aptPrefix}apt install -y --no-install-recommends curl wget tar xz-utils ca-certificates && '
-      'mkdir -p /root/android-sdk/ndk/$versionDir && '
-      'echo "Downloading Android NDK ($versionDir ARM64 native)..." && '
-      '(curl -k -fL --retry 3 -o /tmp/ndk.tar.xz "$primaryUrl" || '
-      'wget --no-check-certificate -qO /tmp/ndk.tar.xz "$primaryUrl" || '
-      'curl -k -fL --retry 3 -o /tmp/ndk.tar.xz "$fallbackUrl" || '
-      'wget --no-check-certificate -qO /tmp/ndk.tar.xz "$fallbackUrl") && '
-      'echo "Extracting NDK to /root/android-sdk/ndk/$versionDir..." && '
-      'tar -xf /tmp/ndk.tar.xz --strip-components=1 -C /root/android-sdk/ndk/$versionDir/ && '
+  final qVersionDir = shellQuote(versionDir);
+  final qPrimaryUrl = shellQuote(primaryUrl);
+  final qFallbackUrl = shellQuote(fallbackUrl);
+  final qAliasName = shellQuote(aliasName);
+  return '${_aptPrefix}NDK_VER=$qVersionDir && NDK_ALIAS=$qAliasName && NDK_URL1=$qPrimaryUrl && NDK_URL2=$qFallbackUrl && '
+      'apt install -y --no-install-recommends curl wget tar xz-utils ca-certificates && '
+      'mkdir -p "/root/android-sdk/ndk/\$NDK_VER" && '
+      'echo "Downloading Android NDK (\$NDK_VER ARM64 native)..." && '
+      '(curl -fL --retry 3 -o /tmp/ndk.tar.xz "\$NDK_URL1" || '
+      'wget -qO /tmp/ndk.tar.xz "\$NDK_URL1" || '
+      'curl -fL --retry 3 -o /tmp/ndk.tar.xz "\$NDK_URL2" || '
+      'wget -qO /tmp/ndk.tar.xz "\$NDK_URL2") && '
+      'echo "Extracting NDK to /root/android-sdk/ndk/\$NDK_VER..." && '
+      'tar -xf /tmp/ndk.tar.xz --strip-components=1 -C "/root/android-sdk/ndk/\$NDK_VER/" && '
       'rm -f /tmp/ndk.tar.xz && '
-      '(if [ -d "/root/android-sdk/ndk/$versionDir/toolchains/llvm/prebuilt/linux-arm64" ]; then '
-      'ln -sfn linux-arm64 /root/android-sdk/ndk/$versionDir/toolchains/llvm/prebuilt/linux-x86_64 2>/dev/null || true; '
-      'ln -sfn linux-arm64 /root/android-sdk/ndk/$versionDir/toolchains/llvm/prebuilt/linux-aarch64 2>/dev/null || true; '
-      'elif [ -d "/root/android-sdk/ndk/$versionDir/toolchains/llvm/prebuilt/linux-aarch64" ]; then '
-      'ln -sfn linux-aarch64 /root/android-sdk/ndk/$versionDir/toolchains/llvm/prebuilt/linux-x86_64 2>/dev/null || true; '
-      'ln -sfn linux-aarch64 /root/android-sdk/ndk/$versionDir/toolchains/llvm/prebuilt/linux-arm64 2>/dev/null || true; '
+      '(if [ -d "/root/android-sdk/ndk/\$NDK_VER/toolchains/llvm/prebuilt/linux-arm64" ]; then '
+      'ln -sfn linux-arm64 "/root/android-sdk/ndk/\$NDK_VER/toolchains/llvm/prebuilt/linux-x86_64" 2>/dev/null || :; '
+      'ln -sfn linux-arm64 "/root/android-sdk/ndk/\$NDK_VER/toolchains/llvm/prebuilt/linux-aarch64" 2>/dev/null || :; '
+      'elif [ -d "/root/android-sdk/ndk/\$NDK_VER/toolchains/llvm/prebuilt/linux-aarch64" ]; then '
+      'ln -sfn linux-aarch64 "/root/android-sdk/ndk/\$NDK_VER/toolchains/llvm/prebuilt/linux-x86_64" 2>/dev/null || :; '
+      'ln -sfn linux-aarch64 "/root/android-sdk/ndk/\$NDK_VER/toolchains/llvm/prebuilt/linux-arm64" 2>/dev/null || :; '
       'fi) && '
-      'chmod +x /root/android-sdk/ndk/$versionDir/ndk-build /root/android-sdk/ndk/$versionDir/toolchains/llvm/prebuilt/*/bin/* 2>/dev/null || true && '
-      'ln -sfn "$versionDir" "/root/android-sdk/ndk/$aliasName" 2>/dev/null || true && '
-      '(if [ "$aliasName" = "r28" ] || [ "$aliasName" = "r28b" ] || [ "$versionDir" = "28.0.12433547" ] || [ "$versionDir" = "28.2.13676358" ]; then '
-      'ln -sfn "$versionDir" "/root/android-sdk/ndk/28.2.13676358" 2>/dev/null || true; '
-      'ln -sfn "$versionDir" "/root/android-sdk/ndk/28.0.12433547" 2>/dev/null || true; '
-      'ln -sfn "$versionDir" "/root/android-sdk/ndk/r28" 2>/dev/null || true; '
-      'ln -sfn "$versionDir" "/root/android-sdk/ndk/r28b" 2>/dev/null || true; '
+      'chmod +x "/root/android-sdk/ndk/\$NDK_VER/ndk-build" /root/android-sdk/ndk/\$NDK_VER/toolchains/llvm/prebuilt/*/bin/* 2>/dev/null || : ; '
+      'ln -sfn "\$NDK_VER" "/root/android-sdk/ndk/\$NDK_ALIAS" 2>/dev/null || : ; '
+      '(if [ "\$NDK_ALIAS" = "r28" ] || [ "\$NDK_ALIAS" = "r28b" ] || [ "\$NDK_VER" = "28.0.12433547" ] || [ "\$NDK_VER" = "28.2.13676358" ]; then '
+      'ln -sfn "\$NDK_VER" "/root/android-sdk/ndk/28.2.13676358" 2>/dev/null || :; '
+      'ln -sfn "\$NDK_VER" "/root/android-sdk/ndk/28.0.12433547" 2>/dev/null || :; '
+      'ln -sfn "\$NDK_VER" "/root/android-sdk/ndk/r28" 2>/dev/null || :; '
+      'ln -sfn "\$NDK_VER" "/root/android-sdk/ndk/r28b" 2>/dev/null || :; '
       'fi) && '
-      '(if [ ! -f "/root/android-sdk/ndk/$versionDir/source.properties" ]; then '
-      'printf "Pkg.Desc = Android NDK\\nPkg.Revision = $versionDir\\n" > "/root/android-sdk/ndk/$versionDir/source.properties"; '
+      '(if [ ! -f "/root/android-sdk/ndk/\$NDK_VER/source.properties" ]; then '
+      'printf "Pkg.Desc = Android NDK\\nPkg.Revision = \$NDK_VER\\n" > "/root/android-sdk/ndk/\$NDK_VER/source.properties"; '
       'fi) && '
-      'echo "Android NDK ($versionDir ARM64) successfully installed!"';
+      'echo "Android NDK (\$NDK_VER ARM64) successfully installed!"';
 }
 
 String _releaseEngineArm64Command() {
   return '${_aptPrefix}mkdir -p /tmp/qemu_inst /usr/bin /usr/local/bin && '
       'echo "==> [Quantum IDE] Configuring Flutter Release Build Engine (Box64 + QEMU x86_64)..." && '
-      '(which box64 >/dev/null 2>&1 || (apt-get update 2>/dev/null && apt-get install -y box64 2>/dev/null) || true) && '
+      '(which box64 >/dev/null 2>&1 || (apt-get update 2>/dev/null && apt-get install -y box64 2>/dev/null) || :) && '
       '(if [ -f /sdcard/qemu-x86_64-static ]; then '
       'echo "Found /sdcard/qemu-x86_64-static, copying to /usr/bin..." && '
       'cp -f /sdcard/qemu-x86_64-static /usr/bin/qemu-x86_64-static && '
@@ -129,7 +137,7 @@ String _releaseEngineArm64Command() {
       'cp -f /tmp/qemu_inst/usr/bin/qemu-x86_64-static /usr/bin/qemu-x86_64-static 2>/dev/null || true; '
       'chmod +x /usr/bin/qemu-x86_64-static; '
       'else '
-      '(which box64 >/dev/null 2>&1 || which qemu-x86_64-static >/dev/null 2>&1 || apt-get install -y --no-install-recommends qemu-user-static 2>/dev/null || true); '
+      '(which box64 >/dev/null 2>&1 || which qemu-x86_64-static >/dev/null 2>&1 || apt-get install -y --no-install-recommends qemu-user-static 2>/dev/null || :); '
       'fi) && '
       'ln -sf /usr/bin/qemu-x86_64-static /usr/local/bin/qemu-x86_64-static 2>/dev/null || true && '
       'chmod +x /usr/bin/qemu-x86_64-static /usr/local/bin/qemu-x86_64-static 2>/dev/null || true && '
@@ -141,7 +149,9 @@ String _releaseEngineArm64Command() {
       'mkdir -p ~/.gradle /root/.gradle && '
       '(grep -q "android.useAndroidX" ~/.gradle/gradle.properties 2>/dev/null || printf "\\nandroid.useAndroidX=true\\nandroid.enableJetifier=true\\n" >> ~/.gradle/gradle.properties) && '
       '(grep -q "android.useAndroidX" /root/.gradle/gradle.properties 2>/dev/null || printf "\\nandroid.useAndroidX=true\\nandroid.enableJetifier=true\\n" >> /root/.gradle/gradle.properties) && '
-      'touch /root/.quantum_flutter_release_fix_installed ~/.quantum_flutter_release_fix_installed /root/.quantum_flutter_release_engine_installed ~/.quantum_flutter_release_engine_installed 2>/dev/null || true && '
+      'touch /root/.quantum_flutter_release_fix_installed ~/.quantum_flutter_release_fix_installed /root/.quantum_flutter_release_engine_installed ~/.quantum_flutter_release_engine_installed 2>/dev/null || : ; '
+      '(command -v box64 >/dev/null 2>&1 || command -v qemu-x86_64-static >/dev/null 2>&1 || '
+      '[ -x /usr/bin/qemu-x86_64-static ] || [ -x /usr/local/bin/qemu-x86_64-static ]) && '
       'echo "✓ Flutter Release APK Build Engine (Box64/QEMU) successfully configured!"';
 }
 
@@ -149,12 +159,12 @@ String _sdkToolsArm64Command() {
   return '${_aptPrefix}apt install -y --no-install-recommends curl wget unzip ca-certificates && '
       'mkdir -p /root/android-sdk/build-tools/36.0.0 /root/android-sdk/build-tools/35.0.1 /root/android-sdk/build-tools/35.0.0 /root/android-sdk/build-tools/34.0.0 /tmp/sdk_tools && '
       '(if [ ! -f /root/android-sdk/build-tools/34.0.0/core-lambda-stubs.jar ]; then '
-      '($_sdkPrefix "build-tools;34.0.0" "platforms;android-34" || true); fi) && '
+      '($_sdkPrefix "build-tools;34.0.0" "platforms;android-34" || :); fi) && '
       'echo "Downloading Android SDK Build-Tools (ARM64 static)..." && '
-      '(curl -k -fL --retry 3 -o /tmp/sdk-tools.zip "https://github.com/Lesorub361/quantum_ide/releases/download/v1.2.32/android-sdk-tools-static-aarch64.zip" || '
-      'wget --no-check-certificate -qO /tmp/sdk-tools.zip "https://github.com/Lesorub361/quantum_ide/releases/download/v1.2.32/android-sdk-tools-static-aarch64.zip" || '
-      'curl -k -fL --retry 3 -o /tmp/sdk-tools.zip "https://github.com/lzhiyong/android-sdk-tools/releases/download/36.0.0/android-sdk-tools-static-aarch64.zip" || '
-      'wget --no-check-certificate -qO /tmp/sdk-tools.zip "https://github.com/lzhiyong/android-sdk-tools/releases/download/36.0.0/android-sdk-tools-static-aarch64.zip") && '
+      '(curl -fL --retry 3 -o /tmp/sdk-tools.zip "https://github.com/Lesorub361/quantum_ide/releases/download/v1.2.32/android-sdk-tools-static-aarch64.zip" || '
+      'wget -qO /tmp/sdk-tools.zip "https://github.com/Lesorub361/quantum_ide/releases/download/v1.2.32/android-sdk-tools-static-aarch64.zip" || '
+      'curl -fL --retry 3 -o /tmp/sdk-tools.zip "https://github.com/lzhiyong/android-sdk-tools/releases/download/36.0.0/android-sdk-tools-static-aarch64.zip" || '
+      'wget -qO /tmp/sdk-tools.zip "https://github.com/lzhiyong/android-sdk-tools/releases/download/36.0.0/android-sdk-tools-static-aarch64.zip") && '
       'unzip -qo /tmp/sdk-tools.zip -d /tmp/sdk_tools && '
       'cp -rf /tmp/sdk_tools/build-tools/* /root/android-sdk/build-tools/36.0.0/ 2>/dev/null || true && '
       'cp -rf /tmp/sdk_tools/build-tools/* /root/android-sdk/build-tools/35.0.1/ 2>/dev/null || true && '
@@ -173,14 +183,15 @@ String _sdkToolsArm64Command() {
       'sed -i "s/AndroidVersion.ApiLevel=34/AndroidVersion.ApiLevel=\$api/g" "/root/android-sdk/platforms/android-\$api/source.properties" 2>/dev/null || true; '
       'sed -i "s/ro.build.version.sdk=34/ro.build.version.sdk=\$api/g" "/root/android-sdk/platforms/android-\$api/build.prop" 2>/dev/null || true; '
       'fi; done; fi) && '
-      '(cp -f /tmp/sdk_tools/build-tools/aapt2 /usr/bin/aapt2 2>/dev/null || true) && '
+      'cp -f /tmp/sdk_tools/build-tools/aapt2 /usr/bin/aapt2 && '
       '(cp -f /tmp/sdk_tools/build-tools/aapt /usr/bin/aapt 2>/dev/null || true) && '
-      '(cp -f /tmp/sdk_tools/build-tools/zipalign /usr/bin/zipalign 2>/dev/null || true) && '
+      'cp -f /tmp/sdk_tools/build-tools/zipalign /usr/bin/zipalign && '
       '(cp -f /tmp/sdk_tools/build-tools/aidl /usr/bin/aidl 2>/dev/null || true) && '
       '(cp -f /tmp/sdk_tools/platform-tools/adb /usr/bin/adb 2>/dev/null || true) && '
       '(cp -f /tmp/sdk_tools/platform-tools/fastboot /usr/bin/fastboot 2>/dev/null || true) && '
       'chmod +x /usr/bin/aapt2 /usr/bin/aapt /usr/bin/zipalign /usr/bin/aidl /usr/bin/adb /usr/bin/fastboot /root/android-sdk/build-tools/*/* 2>/dev/null || true && '
       'rm -rf /tmp/sdk-tools.zip /tmp/sdk_tools && '
+      '[ -x /usr/bin/aapt2 ] && [ -x /usr/bin/zipalign ] && '
       'echo "Android SDK Build-Tools & Platform-Tools (ARM64 static) successfully installed!"';
 }
 
@@ -301,7 +312,7 @@ final defaultPackages = [
     name: 'Android SDK & Java 17',
     version: 'API 34 + JDK 17',
     description: 'Essential base for Android builds (Java 17, cmdline-tools, platform-tools, Android 34)',
-    command: '$_aptPrefix(apt install -y openjdk-17-jdk-headless wget curl unzip debianutils libstdc++6 zlib1g ca-certificates 2>/dev/null || true) && mkdir -p /root/android-sdk/cmdline-tools /tmp/cmdline-extracted && (wget --no-check-certificate -qO /tmp/sdk.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip || curl -k -fL --retry 3 -o /tmp/sdk.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip) && rm -rf /root/android-sdk/cmdline-tools/latest && unzip -qo /tmp/sdk.zip -d /tmp/cmdline-extracted && mkdir -p /root/android-sdk/cmdline-tools/latest && (if [ -d /tmp/cmdline-extracted/cmdline-tools ]; then cp -r /tmp/cmdline-extracted/cmdline-tools/* /root/android-sdk/cmdline-tools/latest/; else cp -r /tmp/cmdline-extracted/* /root/android-sdk/cmdline-tools/latest/; fi) && rm -rf /tmp/sdk.zip /tmp/cmdline-extracted && chmod +x /root/android-sdk/cmdline-tools/latest/bin/* 2>/dev/null || true && mkdir -p ~/.gradle /root/android-sdk/licenses && echo "systemProp.java.net.preferIPv4Stack=true" >> ~/.gradle/gradle.properties && echo "org.gradle.java.home=/usr/lib/jvm/java-17-openjdk-arm64" >> ~/.gradle/gradle.properties && printf "24333f8a63b6825ea9c5514f83c2829b004d1fee\\nd56f5187479451eabf01fb78af6dfcb131a6481e\\n2fa2d150aa0a1204d10e5ed57ab8369e7b50077c\\n" > /root/android-sdk/licenses/android-sdk-license && printf "84831b9409646a918e30573bab4c9c91346d8abd\\n" > /root/android-sdk/licenses/android-sdk-preview-license && printf "859f317696f67ef3d7f30a50a5560e7834b43903\\n" > /root/android-sdk/licenses/android-sdk-arm-dbt-license && printf "601085b94cd77f0b54ff86406957099ebe79c4d6\\n" > /root/android-sdk/licenses/android-googletv-license && printf "ceff83576aac4f7f37cb98fe189e9fb3c49d3b81\\n" > /root/android-sdk/licenses/android-googlexr-license && printf "33b6a2b64607f11b759f320ef9dff4ae5c47d97a\\n" > /root/android-sdk/licenses/google-gdk-license && printf "3a7848b1d7366ca5cfa0be477627644ca73f47e3\\n" > /root/android-sdk/licenses/microxr-sysimage-license && printf "e9acab5b5fbb560a72cfaecce8946896ff6aab9d\\n" > /root/android-sdk/licenses/mips-android-sysimage-license && export JAVA_HOME=\${JAVA_HOME:-\$(ls -d /usr/lib/jvm/java-17-openjdk-* /usr/lib/jvm/java-21-openjdk-* /usr/lib/jvm/java-*-openjdk-* 2>/dev/null | head -n 1)} && export PATH=\$JAVA_HOME/bin:/root/android-sdk/cmdline-tools/latest/bin:\$PATH && (yes 2>/dev/null | /root/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/root/android-sdk --licenses >/dev/null 2>&1 || true) && /root/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/root/android-sdk "platform-tools" "build-tools;34.0.0" "platforms;android-34" && (${_sdkToolsArm64Command()}) && ln -sf /root/android-sdk/cmdline-tools/latest/bin/sdkmanager /usr/local/bin/sdkmanager 2>/dev/null || true && ln -sf /root/android-sdk/platform-tools/adb /usr/local/bin/adb 2>/dev/null || true && (grep -q "ANDROID_HOME" /root/.bashrc 2>/dev/null || echo "export ANDROID_HOME=/root/android-sdk" >> /root/.bashrc) && (grep -q "ANDROID_HOME" /root/.profile 2>/dev/null || echo "export ANDROID_HOME=/root/android-sdk" >> /root/.profile) && (flutter config --android-sdk /root/android-sdk 2>/dev/null || true) && (flutter config --jdk-dir \$JAVA_HOME 2>/dev/null || true) && echo "Android SDK and Java installed successfully"',
+    command: '$_aptPrefix(apt install -y openjdk-17-jdk-headless wget curl unzip debianutils libstdc++6 zlib1g ca-certificates 2>/dev/null || true) && mkdir -p /root/android-sdk/cmdline-tools /tmp/cmdline-extracted && (wget -qO /tmp/sdk.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip || curl -fL --retry 3 -o /tmp/sdk.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip) && rm -rf /root/android-sdk/cmdline-tools/latest && unzip -qo /tmp/sdk.zip -d /tmp/cmdline-extracted && mkdir -p /root/android-sdk/cmdline-tools/latest && (if [ -d /tmp/cmdline-extracted/cmdline-tools ]; then cp -r /tmp/cmdline-extracted/cmdline-tools/* /root/android-sdk/cmdline-tools/latest/; else cp -r /tmp/cmdline-extracted/* /root/android-sdk/cmdline-tools/latest/; fi) && rm -rf /tmp/sdk.zip /tmp/cmdline-extracted && chmod +x /root/android-sdk/cmdline-tools/latest/bin/* 2>/dev/null || true && mkdir -p ~/.gradle /root/android-sdk/licenses && echo "systemProp.java.net.preferIPv4Stack=true" >> ~/.gradle/gradle.properties && echo "org.gradle.java.home=/usr/lib/jvm/java-17-openjdk-arm64" >> ~/.gradle/gradle.properties && printf "24333f8a63b6825ea9c5514f83c2829b004d1fee\\nd56f5187479451eabf01fb78af6dfcb131a6481e\\n2fa2d150aa0a1204d10e5ed57ab8369e7b50077c\\n" > /root/android-sdk/licenses/android-sdk-license && printf "84831b9409646a918e30573bab4c9c91346d8abd\\n" > /root/android-sdk/licenses/android-sdk-preview-license && printf "859f317696f67ef3d7f30a50a5560e7834b43903\\n" > /root/android-sdk/licenses/android-sdk-arm-dbt-license && printf "601085b94cd77f0b54ff86406957099ebe79c4d6\\n" > /root/android-sdk/licenses/android-googletv-license && printf "ceff83576aac4f7f37cb98fe189e9fb3c49d3b81\\n" > /root/android-sdk/licenses/android-googlexr-license && printf "33b6a2b64607f11b759f320ef9dff4ae5c47d97a\\n" > /root/android-sdk/licenses/google-gdk-license && printf "3a7848b1d7366ca5cfa0be477627644ca73f47e3\\n" > /root/android-sdk/licenses/microxr-sysimage-license && printf "e9acab5b5fbb560a72cfaecce8946896ff6aab9d\\n" > /root/android-sdk/licenses/mips-android-sysimage-license && export JAVA_HOME=\${JAVA_HOME:-\$(ls -d /usr/lib/jvm/java-17-openjdk-* /usr/lib/jvm/java-21-openjdk-* /usr/lib/jvm/java-*-openjdk-* 2>/dev/null | head -n 1)} && export PATH=\$JAVA_HOME/bin:/root/android-sdk/cmdline-tools/latest/bin:\$PATH && (yes 2>/dev/null | /root/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/root/android-sdk --licenses >/dev/null 2>&1 || true) && /root/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/root/android-sdk "platform-tools" "build-tools;34.0.0" "platforms;android-34" && (${_sdkToolsArm64Command()}) && ln -sf /root/android-sdk/cmdline-tools/latest/bin/sdkmanager /usr/local/bin/sdkmanager 2>/dev/null || true && ln -sf /root/android-sdk/platform-tools/adb /usr/local/bin/adb 2>/dev/null || true && (grep -q "ANDROID_HOME" /root/.bashrc 2>/dev/null || echo "export ANDROID_HOME=/root/android-sdk" >> /root/.bashrc) && (grep -q "ANDROID_HOME" /root/.profile 2>/dev/null || echo "export ANDROID_HOME=/root/android-sdk" >> /root/.profile) && (flutter config --android-sdk /root/android-sdk 2>/dev/null || true) && (flutter config --jdk-dir \$JAVA_HOME 2>/dev/null || true) && echo "Android SDK and Java installed successfully"',
     icon: LucideIcons.smartphone,
     category: 'Build Tools',
   ),
@@ -338,7 +349,7 @@ final defaultPackages = [
     name: 'Gradle 8.13 & Build Accelerator',
     version: '8.13',
     description: 'Installs Gradle 8.13 distribution and pre-caches wrapper for fast offline/online APK builds',
-    command: '${_aptPrefix}apt install -y wget curl unzip openjdk-21-jdk-headless && mkdir -p /opt/gradle /root/.gradle/wrapper/dists && (wget --no-check-certificate -qO /tmp/gradle-8.13-bin.zip https://services.gradle.org/distributions/gradle-8.13-bin.zip || curl -k -fL --retry 3 -o /tmp/gradle-8.13-bin.zip https://services.gradle.org/distributions/gradle-8.13-bin.zip) && unzip -qo /tmp/gradle-8.13-bin.zip -d /opt/gradle && ln -sf /opt/gradle/gradle-8.13/bin/gradle /usr/local/bin/gradle && ln -sf /opt/gradle/gradle-8.13/bin/gradle /usr/bin/gradle && rm -f /tmp/gradle-8.13-bin.zip && gradle -v',
+    command: '${_aptPrefix}apt install -y wget curl unzip openjdk-21-jdk-headless && mkdir -p /opt/gradle /root/.gradle/wrapper/dists && (wget -qO /tmp/gradle-8.13-bin.zip https://services.gradle.org/distributions/gradle-8.13-bin.zip || curl -fL --retry 3 -o /tmp/gradle-8.13-bin.zip https://services.gradle.org/distributions/gradle-8.13-bin.zip) && unzip -qo /tmp/gradle-8.13-bin.zip -d /opt/gradle && ln -sf /opt/gradle/gradle-8.13/bin/gradle /usr/local/bin/gradle && ln -sf /opt/gradle/gradle-8.13/bin/gradle /usr/bin/gradle && rm -f /tmp/gradle-8.13-bin.zip && gradle -v',
     icon: LucideIcons.gauge,
     category: 'Build Tools',
   ),
@@ -347,7 +358,7 @@ final defaultPackages = [
     name: 'APK Signer, Zipalign & Bundletool',
     version: '1.17.2',
     description: 'Tools for signing release APKs, aligning binaries, and converting AAB App Bundles to universal APK',
-    command: '${_aptPrefix}apt install -y apksigner zipalign aapt adb openjdk-21-jdk-headless wget curl && (wget --no-check-certificate -qO /usr/local/bin/bundletool.jar https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar || curl -k -fL --retry 3 -o /usr/local/bin/bundletool.jar https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar) && printf \'#!/bin/sh\\nexec java -jar /usr/local/bin/bundletool.jar "\$@"\\n\' > /usr/local/bin/bundletool && chmod +x /usr/local/bin/bundletool && printf \'#!/bin/sh\\nexec java -jar /usr/lib/android-sdk/build-tools/debian/apksigner.jar "\$@"\\n\' > /usr/local/bin/apksigner && chmod +x /usr/local/bin/apksigner && echo "APK Signing & Bundletool ready"',
+    command: '${_aptPrefix}apt install -y apksigner zipalign aapt adb openjdk-21-jdk-headless wget curl && (wget -qO /usr/local/bin/bundletool.jar https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar || curl -fL --retry 3 -o /usr/local/bin/bundletool.jar https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar) && printf \'#!/bin/sh\\nexec java -jar /usr/local/bin/bundletool.jar "\$@"\\n\' > /usr/local/bin/bundletool && chmod +x /usr/local/bin/bundletool && printf \'#!/bin/sh\\nexec java -jar /usr/lib/android-sdk/build-tools/debian/apksigner.jar "\$@"\\n\' > /usr/local/bin/apksigner && chmod +x /usr/local/bin/apksigner && echo "APK Signing & Bundletool ready"',
     icon: LucideIcons.shield_check,
     category: 'Build Tools',
   ),
@@ -356,7 +367,7 @@ final defaultPackages = [
     name: 'Build Environment Fix',
     version: 'v2.7 ARM64',
     description: 'Fixes AAPT2 daemon errors, repairs AAPT/zipalign binaries, cleans legacy VM flags, enables AndroidX/Jetifier, and applies NDK & IPv4 Gradle patches',
-    command: '$_aptPrefix( if ! ( /usr/bin/aapt2 compile --help 2>&1 | grep -q -- \'--source-path\' ); then echo "Upgrading aapt2 to modern ARM64 binary with --source-path support..." && mkdir -p /tmp/aapt2_download && ( curl -k -fsSL --retry 3 "https://github.com/lzhiyong/android-sdk-tools/releases/download/35.0.2/android-sdk-tools-static-aarch64.zip" -o /tmp/aapt2_download/tools.zip || wget --no-check-certificate -qO /tmp/aapt2_download/tools.zip "https://github.com/lzhiyong/android-sdk-tools/releases/download/35.0.2/android-sdk-tools-static-aarch64.zip" || curl -k -fsSL --retry 3 "https://github.com/Lesorub361/quantum_ide/releases/download/v1.2.32/android-sdk-tools-static-aarch64.zip" -o /tmp/aapt2_download/tools.zip ) && unzip -qo /tmp/aapt2_download/tools.zip build-tools/aapt2 -d /tmp/aapt2_download && chmod +x /tmp/aapt2_download/build-tools/aapt2 && mv /tmp/aapt2_download/build-tools/aapt2 /usr/bin/aapt2 && rm -rf /tmp/aapt2_download && echo "aapt2 successfully upgraded."; fi ) && ( if (/usr/bin/aapt2 compile --help 2>&1 | grep -q -- \'--source-path\'); then find /root/android-sdk -name "aapt2" -exec cp -f /usr/bin/aapt2 {} \\; 2>/dev/null || true; find /root/.gradle -name "aapt2" -exec cp -f /usr/bin/aapt2 {} \\; 2>/dev/null || true; for bt in /root/android-sdk/build-tools/*; do if [ -d "\$bt" ]; then ln -sf /usr/bin/aapt2 "\$bt/aapt2" 2>/dev/null || true; fi; done; fi ) && mkdir -p ~/.gradle /root/.gradle && sed -i \'/extra-gen-snapshot-options/d\' ~/.gradle/gradle.properties /root/.gradle/gradle.properties 2>/dev/null || true && printf "systemProp.java.net.preferIPv4Stack=true\\nandroid.aapt2.daemon=false\\norg.gradle.daemon=false\\norg.gradle.parallel=false\\norg.gradle.workers.max=1\\nandroid.aapt2FromMaven=false\\nandroid.aapt2FromMavenOverride=/usr/bin/aapt2\\nandroid.useAndroidX=true\\nandroid.enableJetifier=true\\n" > ~/.gradle/gradle.properties && cp -f ~/.gradle/gradle.properties /root/.gradle/gradle.properties 2>/dev/null || true && chown -R root:root /root/projects 2>/dev/null || true && chmod -R 755 /root/projects 2>/dev/null || true && git config --global --add safe.directory \'*\' 2>/dev/null || true && (/usr/local/bin/quantum-heal-x64 2>/dev/null || true) && (/usr/local/bin/quantum-patch-ndk 2>/dev/null || true) && (apt-get update -o Acquire::Retries=1 >/dev/null 2>&1 || true) && (apt-get install -y --no-install-recommends zipalign adb apksigner clang lld cmake ninja-build pkg-config libstdc++6 zlib1g zlib1g-dev libncurses6 libtinfo6 libc++1 python3 python3-minimal libpython3-stdlib 2>/dev/null || true) && ([ -x /usr/lib/jvm/java-17-openjdk-arm64/bin/javac ] || [ -x /usr/lib/jvm/java-21-openjdk-arm64/bin/javac ] || apt-get install -y --no-install-recommends openjdk-17-jdk-headless 2>/dev/null || apt-get install -y --no-install-recommends openjdk-21-jdk-headless 2>/dev/null || true) && touch /root/.quantum_build_fix_installed ~/.quantum_build_fix_installed /root/.quantum_flutter_release_fix_installed ~/.quantum_flutter_release_fix_installed 2>/dev/null || true && echo "Fixed global build environment, C++ dependencies, Git directories, disabled AAPT2 daemon, upgraded aapt2 binary, and cleared Gradle cache"',
+    command: '$_aptPrefix( if ! ( /usr/bin/aapt2 compile --help 2>&1 | grep -q -- \'--source-path\' ); then echo "Upgrading aapt2 to modern ARM64 binary with --source-path support..." && mkdir -p /tmp/aapt2_download && ( curl -fsSL --retry 3 "https://github.com/lzhiyong/android-sdk-tools/releases/download/35.0.2/android-sdk-tools-static-aarch64.zip" -o /tmp/aapt2_download/tools.zip || wget -qO /tmp/aapt2_download/tools.zip "https://github.com/lzhiyong/android-sdk-tools/releases/download/35.0.2/android-sdk-tools-static-aarch64.zip" || curl -fsSL --retry 3 "https://github.com/Lesorub361/quantum_ide/releases/download/v1.2.32/android-sdk-tools-static-aarch64.zip" -o /tmp/aapt2_download/tools.zip ) && unzip -qo /tmp/aapt2_download/tools.zip build-tools/aapt2 -d /tmp/aapt2_download && chmod +x /tmp/aapt2_download/build-tools/aapt2 && mv /tmp/aapt2_download/build-tools/aapt2 /usr/bin/aapt2 && rm -rf /tmp/aapt2_download && echo "aapt2 successfully upgraded."; fi ) && ( if (/usr/bin/aapt2 compile --help 2>&1 | grep -q -- \'--source-path\'); then find /root/android-sdk -name "aapt2" -exec cp -f /usr/bin/aapt2 {} \\; 2>/dev/null || true; find /root/.gradle -name "aapt2" -exec cp -f /usr/bin/aapt2 {} \\; 2>/dev/null || true; for bt in /root/android-sdk/build-tools/*; do if [ -d "\$bt" ]; then ln -sf /usr/bin/aapt2 "\$bt/aapt2" 2>/dev/null || true; fi; done; fi ) && mkdir -p ~/.gradle /root/.gradle && sed -i \'/extra-gen-snapshot-options/d\' ~/.gradle/gradle.properties /root/.gradle/gradle.properties 2>/dev/null || true && printf "systemProp.java.net.preferIPv4Stack=true\\nandroid.aapt2.daemon=false\\norg.gradle.daemon=false\\norg.gradle.parallel=false\\norg.gradle.workers.max=1\\nandroid.aapt2FromMaven=false\\nandroid.aapt2FromMavenOverride=/usr/bin/aapt2\\nandroid.useAndroidX=true\\nandroid.enableJetifier=true\\n" > ~/.gradle/gradle.properties && cp -f ~/.gradle/gradle.properties /root/.gradle/gradle.properties 2>/dev/null || true && chown -R root:root /root/projects 2>/dev/null || true && chmod -R 755 /root/projects 2>/dev/null || true && git config --global --add safe.directory \'*\' 2>/dev/null || true && (/usr/local/bin/quantum-heal-x64 2>/dev/null || true) && (/usr/local/bin/quantum-patch-ndk 2>/dev/null || true) && (apt-get update -o Acquire::Retries=1 >/dev/null 2>&1 || true) && (apt-get install -y --no-install-recommends zipalign adb apksigner clang lld cmake ninja-build pkg-config libstdc++6 zlib1g zlib1g-dev libncurses6 libtinfo6 libc++1 python3 python3-minimal libpython3-stdlib 2>/dev/null || true) && ([ -x /usr/lib/jvm/java-17-openjdk-arm64/bin/javac ] || [ -x /usr/lib/jvm/java-21-openjdk-arm64/bin/javac ] || apt-get install -y --no-install-recommends openjdk-17-jdk-headless 2>/dev/null || apt-get install -y --no-install-recommends openjdk-21-jdk-headless 2>/dev/null || true) && touch /root/.quantum_build_fix_installed ~/.quantum_build_fix_installed /root/.quantum_flutter_release_fix_installed ~/.quantum_flutter_release_fix_installed 2>/dev/null || true && echo "Fixed global build environment, C++ dependencies, Git directories, disabled AAPT2 daemon, upgraded aapt2 binary, and cleared Gradle cache"',
     icon: LucideIcons.wrench,
     category: 'Build Tools',
   ),
@@ -483,7 +494,7 @@ final defaultPackages = [
     id: 'markdown-lsp',
     name: 'Markdown IDE Plugin (Marksman)',
     description: 'Provides smart autocomplete, link tracking, wiki-link support, and formatting for Markdown documents',
-    command: _aptPrefix + r'apt install -y curl wget ca-certificates && ARCH=$(uname -m) && if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then M_ARCH="arm64"; else M_ARCH="x64"; fi && ( wget --no-check-certificate -qO /usr/local/bin/marksman-bin "https://github.com/artempyanykh/marksman/releases/latest/download/marksman-linux-${M_ARCH}" || curl -k -fL --retry 3 -o /usr/local/bin/marksman-bin "https://github.com/artempyanykh/marksman/releases/latest/download/marksman-linux-${M_ARCH}" ) && chmod +x /usr/local/bin/marksman-bin && printf "#!/bin/sh\nexport DOTNET_GCHeapHardLimit=0x10000000\nexec /usr/local/bin/marksman-bin \"\$@\"\n" > /usr/local/bin/marksman && chmod +x /usr/local/bin/marksman && ln -sf /usr/local/bin/marksman /usr/bin/marksman 2>/dev/null || true',
+    command: _aptPrefix + r'apt install -y curl wget ca-certificates && ARCH=$(uname -m) && if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then M_ARCH="arm64"; else M_ARCH="x64"; fi && ( wget -qO /usr/local/bin/marksman-bin "https://github.com/artempyanykh/marksman/releases/latest/download/marksman-linux-${M_ARCH}" || curl -fL --retry 3 -o /usr/local/bin/marksman-bin "https://github.com/artempyanykh/marksman/releases/latest/download/marksman-linux-${M_ARCH}" ) && chmod +x /usr/local/bin/marksman-bin && printf "#!/bin/sh\nexport DOTNET_GCHeapHardLimit=0x10000000\nexec /usr/local/bin/marksman-bin \"\$@\"\n" > /usr/local/bin/marksman && chmod +x /usr/local/bin/marksman && ln -sf /usr/local/bin/marksman /usr/bin/marksman 2>/dev/null || true',
     icon: LucideIcons.file_text,
     category: 'IDE Plugins',
   ),
@@ -523,7 +534,7 @@ final defaultPackages = [
     id: 'java-lsp',
     name: 'Java Language Server (JDTLS)',
     description: 'Eclipse JDT Language Server for Java code completion, errors, and analysis',
-    command: _aptPrefix + r'apt install -y openjdk-21-jdk-headless wget curl unzip tar ca-certificates && mkdir -p /usr/share/jdtls && (curl -k -fL --retry 3 -o /tmp/jdtls.tar.gz https://download.eclipse.org/jdtls/snapshots/jdt-language-server-latest.tar.gz || wget --no-check-certificate -qO /tmp/jdtls.tar.gz https://download.eclipse.org/jdtls/snapshots/jdt-language-server-latest.tar.gz) && tar -xzf /tmp/jdtls.tar.gz -C /usr/share/jdtls && rm -f /tmp/jdtls.tar.gz && printf "#!/bin/sh\nLAUNCHER_JAR=\$(ls /usr/share/jdtls/plugins/org.eclipse.equinox.launcher_*.jar | head -n 1)\nexec java -jar \$LAUNCHER_JAR -configuration /usr/share/jdtls/config_linux -data /root/.jdtls-workspace \"\$@\"\n" > /usr/local/bin/jdtls && chmod +x /usr/local/bin/jdtls && ln -sf /usr/local/bin/jdtls /usr/bin/jdtls 2>/dev/null || true',
+    command: _aptPrefix + r'apt install -y openjdk-21-jdk-headless wget curl unzip tar ca-certificates && mkdir -p /usr/share/jdtls && (curl -fL --retry 3 -o /tmp/jdtls.tar.gz https://download.eclipse.org/jdtls/snapshots/jdt-language-server-latest.tar.gz || wget -qO /tmp/jdtls.tar.gz https://download.eclipse.org/jdtls/snapshots/jdt-language-server-latest.tar.gz) && tar -xzf /tmp/jdtls.tar.gz -C /usr/share/jdtls && rm -f /tmp/jdtls.tar.gz && printf "#!/bin/sh\nLAUNCHER_JAR=\$(ls /usr/share/jdtls/plugins/org.eclipse.equinox.launcher_*.jar | head -n 1)\nexec java -jar \$LAUNCHER_JAR -configuration /usr/share/jdtls/config_linux -data /root/.jdtls-workspace \"\$@\"\n" > /usr/local/bin/jdtls && chmod +x /usr/local/bin/jdtls && ln -sf /usr/local/bin/jdtls /usr/bin/jdtls 2>/dev/null || true',
     icon: LucideIcons.coffee,
     category: 'IDE Plugins',
   ),
@@ -531,7 +542,7 @@ final defaultPackages = [
     id: 'kotlin-lsp',
     name: 'Kotlin Language Server',
     description: 'Kotlin Language Server for code autocompletion, diagnostics, and hover information',
-    command: _aptPrefix + r'apt install -y openjdk-21-jdk-headless wget curl unzip ca-certificates && mkdir -p /usr/share/kotlin-language-server && (wget --no-check-certificate -qO /tmp/ktls.zip https://github.com/fwcd/kotlin-language-server/releases/latest/download/server.zip || curl -k -fL --retry 3 -o /tmp/ktls.zip https://github.com/fwcd/kotlin-language-server/releases/latest/download/server.zip) && unzip -qo /tmp/ktls.zip -d /usr/share/kotlin-language-server && rm -f /tmp/ktls.zip && chmod +x /usr/share/kotlin-language-server/server/bin/kotlin-language-server 2>/dev/null || true && ln -sf /usr/share/kotlin-language-server/server/bin/kotlin-language-server /usr/local/bin/kotlin-language-server 2>/dev/null || true && ln -sf /usr/local/bin/kotlin-language-server /usr/bin/kotlin-language-server 2>/dev/null || true',
+    command: _aptPrefix + r'apt install -y openjdk-21-jdk-headless wget curl unzip ca-certificates && mkdir -p /usr/share/kotlin-language-server && (wget -qO /tmp/ktls.zip https://github.com/fwcd/kotlin-language-server/releases/latest/download/server.zip || curl -fL --retry 3 -o /tmp/ktls.zip https://github.com/fwcd/kotlin-language-server/releases/latest/download/server.zip) && unzip -qo /tmp/ktls.zip -d /usr/share/kotlin-language-server && rm -f /tmp/ktls.zip && chmod +x /usr/share/kotlin-language-server/server/bin/kotlin-language-server 2>/dev/null || true && ln -sf /usr/share/kotlin-language-server/server/bin/kotlin-language-server /usr/local/bin/kotlin-language-server 2>/dev/null || true && ln -sf /usr/local/bin/kotlin-language-server /usr/bin/kotlin-language-server 2>/dev/null || true',
     icon: LucideIcons.file_code,
     category: 'IDE Plugins',
   ),
@@ -620,7 +631,7 @@ final defaultPackages = [
     name: 'Box64 (x86_64 Emulator)',
     version: '0.4.5',
     description: 'Enables running x86_64 Linux executables with full Vulkan 1.4 and OpenGL hardware acceleration on ARM64 Android',
-    command: 'which box64 >/dev/null 2>&1 || (echo "Configuring Box64 ARM64..." && mkdir -p /tmp/box64_dl && (curl -k -fsSL --retry 3 "https://github.com/ryanfortner/box64-debs/releases/download/v0.3.2/box64_0.3.2-1_arm64.deb" -o /tmp/box64_dl/box64.deb || wget --no-check-certificate -qO /tmp/box64_dl/box64.deb "https://github.com/ryanfortner/box64-debs/releases/download/v0.3.2/box64_0.3.2-1_arm64.deb") && (dpkg -i /tmp/box64_dl/box64.deb 2>/dev/null || (dpkg -x /tmp/box64_dl/box64.deb /tmp/box64_dl/pkg && cp -f /tmp/box64_dl/pkg/usr/local/bin/box64 /usr/local/bin/box64 2>/dev/null || cp -f /tmp/box64_dl/pkg/usr/bin/box64 /usr/bin/box64 2>/dev/null)) && chmod +x /usr/local/bin/box64 /usr/bin/box64 2>/dev/null; rm -rf /tmp/box64_dl) || which box64 >/dev/null 2>&1 || (apt-get update -o Acquire::Retries=1 >/dev/null 2>&1 && apt-get install -y --no-install-recommends python3 python3-minimal libpython3-stdlib git cmake ninja-build clang libvulkan-dev libvulkan1 2>/dev/null && rm -rf /tmp/box64 && git clone --depth 1 https://github.com/ptitSeb/box64.git /tmp/box64 && cd /tmp/box64 && mkdir build && cd build && cmake .. -DARM_DYNAREC=ON -DCMAKE_BUILD_TYPE=Release -GNinja && ninja -j2 && ninja install && rm -rf /tmp/box64) || (apt-get install -y --no-install-recommends qemu-user-static 2>/dev/null && ln -sf /usr/bin/qemu-x86_64-static /usr/local/bin/box64 2>/dev/null || true); box64 -v 2>/dev/null || which qemu-x86_64-static 2>/dev/null || echo "Emulator installed"',
+    command: 'which box64 >/dev/null 2>&1 || (echo "Configuring Box64 ARM64..." && mkdir -p /tmp/box64_dl && (curl -fsSL --retry 3 "https://github.com/ryanfortner/box64-debs/releases/download/v0.3.2/box64_0.3.2-1_arm64.deb" -o /tmp/box64_dl/box64.deb || wget -qO /tmp/box64_dl/box64.deb "https://github.com/ryanfortner/box64-debs/releases/download/v0.3.2/box64_0.3.2-1_arm64.deb") && (dpkg -i /tmp/box64_dl/box64.deb 2>/dev/null || (dpkg -x /tmp/box64_dl/box64.deb /tmp/box64_dl/pkg && cp -f /tmp/box64_dl/pkg/usr/local/bin/box64 /usr/local/bin/box64 2>/dev/null || cp -f /tmp/box64_dl/pkg/usr/bin/box64 /usr/bin/box64 2>/dev/null)) && chmod +x /usr/local/bin/box64 /usr/bin/box64 2>/dev/null; rm -rf /tmp/box64_dl) || which box64 >/dev/null 2>&1 || (apt-get update -o Acquire::Retries=1 >/dev/null 2>&1 && apt-get install -y --no-install-recommends python3 python3-minimal libpython3-stdlib git cmake ninja-build clang libvulkan-dev libvulkan1 2>/dev/null && rm -rf /tmp/box64 && git clone --depth 1 https://github.com/ptitSeb/box64.git /tmp/box64 && cd /tmp/box64 && mkdir build && cd build && cmake .. -DARM_DYNAREC=ON -DCMAKE_BUILD_TYPE=Release -GNinja && ninja -j2 && ninja install && rm -rf /tmp/box64) || (apt-get install -y --no-install-recommends qemu-user-static 2>/dev/null && ln -sf /usr/bin/qemu-x86_64-static /usr/local/bin/box64 2>/dev/null || true); box64 -v 2>/dev/null || which qemu-x86_64-static 2>/dev/null || echo "Emulator installed"',
     icon: LucideIcons.cpu,
     category: 'Tools',
   ),

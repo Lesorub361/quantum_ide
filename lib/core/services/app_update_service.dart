@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -154,6 +155,34 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
   static final _nonVersionRe = RegExp(r'[^0-9.]');
   static final _vPrefixRe = RegExp(r'^[vV]');
 
+  static const MethodChannel _platform = MethodChannel('com.example.quantum_ide/native');
+
+  /// The ABI-specific APK published in GitHub releases (arm64-v8a,
+  /// armeabi-v7a, x86_64). Never offer an arm64 APK to a 32-bit/x86 device.
+  Future<String> _deviceAbi() async {
+    if (!Platform.isAndroid) return 'universal';
+    try {
+      final abi = await _platform.invokeMethod<String>('getAbi');
+      if (abi != null && abi.isNotEmpty) return abi;
+    } catch (_) {}
+    return 'arm64-v8a';
+  }
+
+  Future<String> _apkNameForAbi() async {
+    final abi = await _deviceAbi();
+    return abi == 'universal' ? 'app-release.apk' : 'app-$abi-release.apk';
+  }
+
+  /// Extracts a verified SHA-256 from the GitHub release asset `digest`
+  /// field (`sha256:<hex>`). Returns an empty string when unavailable.
+  String _digestFromAsset(Map<String, dynamic> asset) {
+    final digest = asset['digest']?.toString() ?? '';
+    if (digest.toLowerCase().startsWith('sha256:')) {
+      return digest.substring(7).trim().toLowerCase();
+    }
+    return '';
+  }
+
   static bool isNewerVersion(String latest, String current) {
     try {
       final cleanLatest = latest.replaceAll(_nonVersionRe, '');
@@ -206,13 +235,16 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
           final tag = targetUrl.split('/releases/tag/').last.trim();
           final cleanVersion = tag.replaceFirst(_vPrefixRe, '');
           if (isNewerVersion(cleanVersion, currentVersion)) {
-            final apkUrl =
-                'https://github.com/Lesorub361/quantum_ide/releases/download/$tag/app-arm64-v8a-release.apk';
+            final apkName = await _apkNameForAbi();
+            var apkUrl =
+                'https://github.com/Lesorub361/quantum_ide/releases/download/$tag/$apkName';
 
             String detailedNotes = '';
             int sizeBytes = 30 * 1024 * 1024;
+            String sha256 = '';
+            int manifestCode = 0;
 
-            // Try to load detailed release notes from raw manifest (never rate-limited)
+            // Raw manifest: notes, real versionCode and its own checksum.
             try {
               final manifestRes = await _dio.get(defaultManifestUrl);
               if (manifestRes.statusCode == 200 && manifestRes.data != null) {
@@ -227,21 +259,45 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
                 if (mSize is int && mSize > 0) {
                   sizeBytes = mSize;
                 }
+                final mSha = mData['artifacts']?['online']?['sha256']?.toString() ?? '';
+                if (mSha.length == 64) sha256 = mSha.toLowerCase();
+                final mCode = mData['versionCode'];
+                if (mCode is int) manifestCode = mCode;
               }
             } catch (_) {}
 
-            // Fallback: try GitHub release API body
-            if (detailedNotes.isEmpty) {
-              try {
-                final ghRes = await _dio.get(githubApiLatestRelease);
-                if (ghRes.statusCode == 200 && ghRes.data is Map<String, dynamic>) {
-                  final body = ghRes.data['body']?.toString() ?? '';
-                  if (body.isNotEmpty) {
-                    detailedNotes = body;
+            // GitHub API carries the authoritative per-asset digest (sha256:...)
+            // and exact sizes. Use it for both integrity and ABI selection.
+            try {
+              final ghRes = await _dio.get(githubApiLatestRelease);
+              if (ghRes.statusCode == 200 && ghRes.data is Map<String, dynamic>) {
+                final data = ghRes.data as Map<String, dynamic>;
+                final body = data['body']?.toString() ?? '';
+                if (body.isNotEmpty && detailedNotes.isEmpty) detailedNotes = body;
+                final assets = (data['assets'] as List<dynamic>?) ?? <dynamic>[];
+                Map<String, dynamic>? matched;
+                for (final a in assets) {
+                  if (a is Map<String, dynamic> &&
+                      a['name']?.toString() == apkName &&
+                      a['state'] == 'uploaded') {
+                    matched = a;
+                    break;
                   }
                 }
-              } catch (_) {}
-            }
+                matched ??= assets.whereType<Map<String, dynamic>>().firstWhere(
+                      (a) => a['name']?.toString().endsWith('.apk') == true,
+                      orElse: () => <String, dynamic>{},
+                    );
+                if (matched != null && matched.isNotEmpty) {
+                  final url = matched['browser_download_url']?.toString();
+                  if (url != null && url.isNotEmpty) apkUrl = url;
+                  final digest = _digestFromAsset(matched);
+                  if (digest.isNotEmpty) sha256 = digest;
+                  final size = matched['size'];
+                  if (size is int && size > 0) sizeBytes = size;
+                }
+              }
+            } catch (_) {}
 
             final finalNotes = detailedNotes.isNotEmpty
                 ? detailedNotes
@@ -249,10 +305,10 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
                     'Нажмите «Скачать и установить» для обновления в 1 клик.';
 
             final info = AppUpdateInfo(
-              versionCode: currentCode + 1,
+              versionCode: manifestCode > 0 ? manifestCode : currentCode,
               versionName: cleanVersion,
               apkUrl: apkUrl,
-              sha256: '',
+              sha256: sha256,
               sizeBytes: sizeBytes,
               notes: finalNotes,
             );
@@ -278,29 +334,34 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
           final notes = data['body']?.toString() ?? '';
           final assets = (data['assets'] as List<dynamic>?) ?? [];
 
-          // Look for APK in assets - prioritize arm64-v8a
+          // Select the APK matching THIS device's ABI (never force arm64).
+          final wantedName = await _apkNameForAbi();
           String apkUrl = '';
           int sizeBytes = 0;
+          String sha256 = '';
+          Map<String, dynamic>? selected;
           for (final a in assets) {
-            if (a is Map<String, dynamic>) {
-              final name = a['name']?.toString() ?? '';
-              if (name.contains('arm64-v8a') && name.endsWith('.apk')) {
-                apkUrl = a['browser_download_url']?.toString() ?? '';
-                sizeBytes = (a['size'] is int) ? a['size'] as int : 0;
-                break;
-              } else if (apkUrl.isEmpty && name.endsWith('.apk') && !name.contains('x86')) {
-                apkUrl = a['browser_download_url']?.toString() ?? '';
-                sizeBytes = (a['size'] is int) ? a['size'] as int : 0;
-              }
+            if (a is Map<String, dynamic> && a['name']?.toString() == wantedName) {
+              selected = a;
+              break;
             }
+          }
+          selected ??= assets.whereType<Map<String, dynamic>>().firstWhere(
+                (a) => a['name']?.toString() == 'app-release.apk',
+                orElse: () => <String, dynamic>{},
+              );
+          if (selected != null && selected.isNotEmpty) {
+            apkUrl = selected['browser_download_url']?.toString() ?? '';
+            sizeBytes = (selected['size'] is int) ? selected['size'] as int : 0;
+            sha256 = _digestFromAsset(selected);
           }
 
           if (isNewerVersion(cleanVersion, currentVersion) && apkUrl.isNotEmpty) {
             final info = AppUpdateInfo(
-              versionCode: currentCode + 1,
+              versionCode: currentCode,
               versionName: cleanVersion,
               apkUrl: apkUrl,
-              sha256: '',
+              sha256: sha256,
               sizeBytes: sizeBytes,
               notes: notes,
             );

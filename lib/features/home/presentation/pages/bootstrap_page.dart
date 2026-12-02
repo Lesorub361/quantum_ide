@@ -8,6 +8,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
+import 'package:quantum_ide/core/utils/shell_utils.dart';
 
 enum DevStack {
   web(
@@ -177,7 +178,7 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
     });
 
     _addLog(
-      'Checking device architecture: ${Platform.operatingSystem} ${Platform.version.split(' ').first}',
+      'Checking device architecture: ${Platform.operatingSystem} ${await _detectCpuArch()}',
     );
     _addLog(
       'Selected dev stacks: ${_selectedStacks.map((s) => s.name).join(', ')}',
@@ -220,7 +221,7 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
         _addLog('Checking packages already present in rootfs image...');
         for (final pkg in candidateAptPackages) {
           final checkRes = await runtime.runCommand(
-            'dpkg -s $pkg >/dev/null 2>&1 && echo INSTALLED || echo MISSING',
+            'dpkg -s ${shellQuote(pkg)} >/dev/null 2>&1 && echo INSTALLED || echo MISSING',
           );
           if (checkRes.contains('INSTALLED')) {
             _addLog('✓ $pkg already pre-installed in image — skipped');
@@ -235,7 +236,7 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
           'Installing missing toolchain packages: ${aptPackages.join(' ')}...',
         );
         final cmd =
-            'export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y --no-install-recommends ${aptPackages.join(' ')}';
+            'export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y --no-install-recommends ${shellQuoteAll(aptPackages)}';
         _addLog('\$ $cmd');
         final job = runtime.runCommandStream(
           cmd,
@@ -268,6 +269,23 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
         setState(() {});
       }
     }
+  }
+
+  /// Returns the machine hardware name (e.g. aarch64, x86_64).
+  ///
+  /// `Platform.version` describes the OS build, not the CPU, so it must not be
+  /// used to report or infer architecture.
+  Future<String> _detectCpuArch() async {
+    final procArch = Platform.environment['PROCESSOR_ARCHITECTURE'];
+    if (procArch != null && procArch.isNotEmpty) return procArch;
+    try {
+      final result = await Process.run('uname', ['-m']);
+      if (result.exitCode == 0) {
+        final arch = result.stdout.toString().trim();
+        if (arch.isNotEmpty) return arch;
+      }
+    } catch (_) {}
+    return Platform.isAndroid ? 'aarch64' : 'unknown';
   }
 
   void _addLog(String line, {bool replace = false}) {

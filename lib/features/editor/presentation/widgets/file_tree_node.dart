@@ -1528,8 +1528,9 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
       return const SizedBox.shrink();
     }
 
-    final expandedFolders = ref.watch(expandedFoldersProvider);
-    final isExpanded = expandedFolders.contains(widget.path);
+    final isExpanded = ref.watch(
+      expandedFoldersProvider.select((s) => s.contains(widget.path)),
+    );
 
     if (widget.isDirectory) {
       if (isExpanded) {
@@ -1546,7 +1547,9 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
       return const SizedBox.shrink();
     }
 
-    final isSelected = ref.watch(selectedPathsProvider).contains(widget.path);
+    final isSelected = ref.watch(
+      selectedPathsProvider.select((s) => s.contains(widget.path)),
+    );
     final isActiveFile = !widget.isDirectory &&
         ref.watch(editorProvider.select((s) => s.activeFilePath == widget.path));
     final gitColor = _getGitStatusColor(ref);
@@ -1557,9 +1560,13 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
   Widget _buildNode(Color gitColor, bool isSelected, bool isExpanded, bool isActiveFile) {
     final searchQuery = ref.watch(fileSearchQueryProvider);
     final isTouchLayout = MediaQuery.sizeOf(context).width < 768;
-    final settings = ref.watch(settingsProvider);
-    final palette = settings.syncAppWithTerminalPalette
-        ? resolveConduitPalette(settings.terminalTheme)
+    final (syncPalette, terminalTheme) = ref.watch(
+      settingsProvider.select(
+        (s) => (s.syncAppWithTerminalPalette, s.terminalTheme),
+      ),
+    );
+    final palette = syncPalette
+        ? resolveConduitPalette(terminalTheme)
         : null;
     final accentColor = palette?.accent ?? Theme.of(context).colorScheme.primary;
 

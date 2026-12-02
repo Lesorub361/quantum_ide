@@ -136,6 +136,7 @@ class MainActivity : FlutterActivity() {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "getArch" -> result.success(ArchUtils.getArch())
+                "getAbi" -> result.success(ArchUtils.getAbiDir())
                 "getFilesDir" -> result.success(filesDir)
                 "getNativeLibDir" -> result.success(nativeLibDir)
                 "isBootstrapComplete" -> result.success(bootstrapManager.isBootstrapComplete())

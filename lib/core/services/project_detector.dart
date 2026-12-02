@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:path/path.dart' as p;
 import '../../models/project_model.dart';
+import '../utils/shell_utils.dart';
 
 /// Определяет тип проекта по содержимому директории.
 class ProjectDetector {
@@ -75,80 +76,83 @@ class ProjectDetector {
 
   /// Возвращает конфигурацию запуска для типа проекта.
   static RunConfig runConfig(ProjectType type, String guestPath) {
+    // Quote the guest path once as a single POSIX shell word: double quotes
+    // alone do not neutralize command substitution ($(...) or backticks).
+    final dir = shellQuote(guestPath);
     switch (type) {
       case ProjectType.flutter:
         return RunConfig(
           label: 'Flutter Run (web)',
-          command: 'cd "$guestPath" && flutter run -d web-server --web-port 8080',
+          command: 'cd $dir && flutter run -d web-server --web-port 8080',
           port: 8080,
           supportsPreview: true,
           icon: '🐦',
           color: 0xFF027DFD,
           extraCommands: [
-            RunCommand('Build Debug APK', 'cd "$guestPath" && flutter build apk --debug'),
-            RunCommand('Build Release APK', 'cd "$guestPath" && flutter build apk --release'),
-            RunCommand('Flutter Test', 'cd "$guestPath" && flutter test'),
-            RunCommand('Pub Get', 'cd "$guestPath" && flutter pub get'),
+            RunCommand('Build Debug APK', 'cd $dir && flutter build apk --debug'),
+            RunCommand('Build Release APK', 'cd $dir && flutter build apk --release'),
+            RunCommand('Flutter Test', 'cd $dir && flutter test'),
+            RunCommand('Pub Get', 'cd $dir && flutter pub get'),
           ],
         );
       case ProjectType.dart:
         return RunConfig(
           label: 'Dart Run',
-          command: 'cd "$guestPath" && dart bin/main.dart',
+          command: 'cd $dir && dart bin/main.dart',
           port: null,
           supportsPreview: false,
           icon: '🎯',
           color: 0xFF00B4AB,
           extraCommands: [
-            RunCommand('Dart Compile', 'cd "$guestPath" && dart compile exe bin/main.dart'),
-            RunCommand('Dart Test', 'cd "$guestPath" && dart test'),
+            RunCommand('Dart Compile', 'cd $dir && dart compile exe bin/main.dart'),
+            RunCommand('Dart Test', 'cd $dir && dart test'),
           ],
         );
       case ProjectType.python:
         return RunConfig(
           label: 'Python Run',
-          command: 'cd "$guestPath" && python3 main.py',
+          command: 'cd $dir && python3 main.py',
           port: null,
           supportsPreview: false,
           icon: '🐍',
           color: 0xFF3776AB,
           extraCommands: [
-            RunCommand('Flask Dev Server', 'cd "$guestPath" && python3 -m flask run --port 5000'),
-            RunCommand('Django Dev Server', 'cd "$guestPath" && python3 manage.py runserver 8000'),
-            RunCommand('HTTP Server', 'cd "$guestPath" && python3 -m http.server 8080'),
-            RunCommand('Install deps', 'cd "$guestPath" && pip3 install -r requirements.txt'),
+            RunCommand('Flask Dev Server', 'cd $dir && python3 -m flask run --port 5000'),
+            RunCommand('Django Dev Server', 'cd $dir && python3 manage.py runserver 8000'),
+            RunCommand('HTTP Server', 'cd $dir && python3 -m http.server 8080'),
+            RunCommand('Install deps', 'cd $dir && pip3 install -r requirements.txt'),
           ],
         );
       case ProjectType.nodejs:
         return RunConfig(
           label: 'Node.js Run',
-          command: 'cd "$guestPath" && node index.js',
+          command: 'cd $dir && node index.js',
           port: 3000,
           supportsPreview: false,
           icon: '🟩',
           color: 0xFF339933,
           extraCommands: [
-            RunCommand('npm start', 'cd "$guestPath" && npm start'),
-            RunCommand('npm install', 'cd "$guestPath" && npm install'),
-            RunCommand('npm run dev', 'cd "$guestPath" && npm run dev'),
+            RunCommand('npm start', 'cd $dir && npm start'),
+            RunCommand('npm install', 'cd $dir && npm install'),
+            RunCommand('npm run dev', 'cd $dir && npm run dev'),
           ],
         );
       case ProjectType.web:
         return RunConfig(
           label: 'Web Server',
-          command: 'cd "$guestPath" && python3 -m http.server 8080',
+          command: 'cd $dir && python3 -m http.server 8080',
           port: 8080,
           supportsPreview: true,
           icon: '🌐',
           color: 0xFFE34F26,
           extraCommands: [
-            RunCommand('Live Reload (npx)', 'cd "$guestPath" && npx live-server --port=8080'),
+            RunCommand('Live Reload (npx)', 'cd $dir && npx live-server --port=8080'),
           ],
         );
       case ProjectType.shell:
         return RunConfig(
           label: 'Shell Script',
-          command: 'cd "$guestPath" && chmod +x main.sh && ./main.sh',
+          command: 'cd $dir && chmod +x main.sh && ./main.sh',
           port: null,
           supportsPreview: false,
           icon: '🔧',
@@ -158,51 +162,51 @@ class ProjectDetector {
       case ProjectType.androidKotlin:
         return RunConfig(
           label: 'Gradle Build (Debug APK - Kotlin)',
-          command: 'cd "$guestPath" && chmod +x ./gradlew 2>/dev/null; bash ./gradlew assembleDebug',
+          command: 'cd $dir && chmod +x ./gradlew 2>/dev/null; bash ./gradlew assembleDebug',
           port: null,
           supportsPreview: false,
           icon: '🤖',
           color: 0xFF7F52FF,
           extraCommands: [
-            RunCommand('Build Debug APK (KT)', 'cd "$guestPath" && chmod +x ./gradlew 2>/dev/null; bash ./gradlew assembleDebug'),
-            RunCommand('Build Release APK (KT)', 'cd "$guestPath" && chmod +x ./gradlew 2>/dev/null; bash ./gradlew assembleRelease'),
-            RunCommand('Install Debug APK (KT)', 'cd "$guestPath" && chmod +x ./gradlew 2>/dev/null; bash ./gradlew installDebug'),
-            RunCommand('Clean Project (KT)', 'cd "$guestPath" && chmod +x ./gradlew 2>/dev/null; bash ./gradlew clean'),
+            RunCommand('Build Debug APK (KT)', 'cd $dir && chmod +x ./gradlew 2>/dev/null; bash ./gradlew assembleDebug'),
+            RunCommand('Build Release APK (KT)', 'cd $dir && chmod +x ./gradlew 2>/dev/null; bash ./gradlew assembleRelease'),
+            RunCommand('Install Debug APK (KT)', 'cd $dir && chmod +x ./gradlew 2>/dev/null; bash ./gradlew installDebug'),
+            RunCommand('Clean Project (KT)', 'cd $dir && chmod +x ./gradlew 2>/dev/null; bash ./gradlew clean'),
           ],
         );
       case ProjectType.androidJava:
         return RunConfig(
           label: 'Gradle Build (Debug APK - Java)',
-          command: 'cd "$guestPath" && chmod +x ./gradlew 2>/dev/null; bash ./gradlew assembleDebug',
+          command: 'cd $dir && chmod +x ./gradlew 2>/dev/null; bash ./gradlew assembleDebug',
           port: null,
           supportsPreview: false,
           icon: '☕',
           color: 0xFFF89820,
           extraCommands: [
-            RunCommand('Build Debug APK (Java)', 'cd "$guestPath" && chmod +x ./gradlew 2>/dev/null; bash ./gradlew assembleDebug'),
-            RunCommand('Build Release APK (Java)', 'cd "$guestPath" && chmod +x ./gradlew 2>/dev/null; bash ./gradlew assembleRelease'),
-            RunCommand('Install Debug APK (Java)', 'cd "$guestPath" && chmod +x ./gradlew 2>/dev/null; bash ./gradlew installDebug'),
-            RunCommand('Clean Project (Java)', 'cd "$guestPath" && chmod +x ./gradlew 2>/dev/null; bash ./gradlew clean'),
+            RunCommand('Build Debug APK (Java)', 'cd $dir && chmod +x ./gradlew 2>/dev/null; bash ./gradlew assembleDebug'),
+            RunCommand('Build Release APK (Java)', 'cd $dir && chmod +x ./gradlew 2>/dev/null; bash ./gradlew assembleRelease'),
+            RunCommand('Install Debug APK (Java)', 'cd $dir && chmod +x ./gradlew 2>/dev/null; bash ./gradlew installDebug'),
+            RunCommand('Clean Project (Java)', 'cd $dir && chmod +x ./gradlew 2>/dev/null; bash ./gradlew clean'),
           ],
         );
       case ProjectType.rust:
         return RunConfig(
           label: 'Cargo Run',
-          command: 'cd "$guestPath" && cargo run',
+          command: 'cd $dir && cargo run',
           port: null,
           supportsPreview: false,
           icon: '🦀',
           color: 0xFFDEA584,
           extraCommands: [
-            RunCommand('Cargo Build', 'cd "$guestPath" && cargo build'),
-            RunCommand('Cargo Check', 'cd "$guestPath" && cargo check'),
-            RunCommand('Cargo Test', 'cd "$guestPath" && cargo test'),
+            RunCommand('Cargo Build', 'cd $dir && cargo build'),
+            RunCommand('Cargo Check', 'cd $dir && cargo check'),
+            RunCommand('Cargo Test', 'cd $dir && cargo test'),
           ],
         );
       default:
         return RunConfig(
           label: 'List Files',
-          command: 'cd "$guestPath" && ls -la',
+          command: 'cd $dir && ls -la',
           port: null,
           supportsPreview: false,
           icon: '📁',

@@ -640,74 +640,6 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     return cleaned.replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
   }
 
-  /// Keeps the LLM tool schema lean (OpenCode-style ~14-16 tools instead of 45+)
-  /// by filtering built-in MCP tools based on user intent while preserving all
-  /// custom external MCP servers.
-  List<Map<String, dynamic>> _selectRelevantMcpTools({
-    required List<Map<String, dynamic>> rawMcp,
-    required String prompt,
-    required bool hasNativeFs,
-  }) {
-    final q = prompt.toLowerCase();
-    final wantsWeb = RegExp(
-      r'(http|https|url|docs|документ|найди в инете|поиск|интернет|pub\.dev|npm|mdn|stackoverflow)',
-    ).hasMatch(q);
-    final wantsBuildOrDevice = RegExp(
-      r'(apk|aab|gradle|build|сборк|собери|установи|adb|logcat|shizuku|устройств|телефон|девайс|crash|вылет)',
-    ).hasMatch(q);
-    final wantsDbOrNet = RegExp(
-      r'(sqlite|sql|\.db|database|баз[аыуе]|таблиц|network|трафик|talker|лог)',
-    ).hasMatch(q);
-    final wantsTests = RegExp(r'(test|тест|todo|fixme)').hasMatch(q);
-    final wantsMemory = RegExp(
-      r'(запомни|память|memory|сохрани правило)',
-    ).hasMatch(q);
-
-    final out = <Map<String, dynamic>>[];
-    for (final t in rawMcp) {
-      final server = (t['server']?.toString() ?? '').trim();
-      final serverLower = server.toLowerCase();
-      final name = (t['name']?.toString() ?? '').trim();
-      if (hasNativeFs &&
-          (serverLower == 'local filesystem access' ||
-              serverLower == 'quantum-filesystem' ||
-              serverLower == 'quantum-shell')) {
-        continue;
-      }
-      if (!serverLower.startsWith('quantum-')) {
-        // User-configured external MCP server (e.g. dart mcp-server, github, etc.)
-        out.add(t);
-        continue;
-      }
-      switch (serverLower) {
-        case 'quantum-codegraph':
-          if (name == 'read_symbol' || name == 'find_symbol_usages') {
-            out.add(t);
-          }
-          break;
-        case 'quantum-token-saver':
-          if (wantsTests && (name == 'run_tests' || name == 'scan_todos')) {
-            out.add(t);
-          }
-          break;
-        case 'quantum-web-fetch':
-          if (wantsWeb) out.add(t);
-          break;
-        case 'quantum-build-doctor':
-        case 'quantum-device-qa':
-          if (wantsBuildOrDevice) out.add(t);
-          break;
-        case 'quantum-sqlite-telemetry':
-          if (wantsDbOrNet) out.add(t);
-          break;
-        case 'quantum-memory':
-          if (wantsMemory) out.add(t);
-          break;
-      }
-    }
-    return out;
-  }
-
   String _buildTurnHistorySummary(RoxumConversationTurn turn, String workspace) {
     final cleanText = _stripFakeToolMarkers(turn.aiResponse);
     if (turn.fileEdits.isEmpty) return cleanText;
@@ -1219,10 +1151,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               );
             }
           case AgentRunErrorEvent(:final message):
-            handleReasoningText('Error: $message');
+            final errText = '❌ $message';
+            handleAssistantText(errText);
             if (answerBuffer.isEmpty) {
-              answerBuffer.write('Error: $message');
+              answerBuffer.write(errText);
             }
+            _updateTurn(turnId, (turn) => turn.copyWith(isError: true));
           case AgentAssistantMessageEvent(:final message):
             // AgentEngine streams the final answer as deltas AND emits the
             // assembled message. Do not append it twice.

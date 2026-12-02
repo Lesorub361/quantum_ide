@@ -247,7 +247,7 @@ class McpConnectionManager {
           await getHeaders?.call(server.id) ?? const <String, String>{};
       final transport = await _buildTransport(server, headers: headers);
       final connectTimeout = server.transport == 'stdio'
-          ? const Duration(seconds: 45)
+          ? const Duration(seconds: 90)
           : const Duration(seconds: 20);
       await client.connect(transport).timeout(connectTimeout);
       _clients[server.id] = client;

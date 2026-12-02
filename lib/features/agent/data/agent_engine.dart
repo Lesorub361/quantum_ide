@@ -14,7 +14,7 @@ import '../domain/agent_tool.dart';
 /// The engine is UI-agnostic: confirmations are requested through the
 /// [requestConfirmation] callback and surfaced by the chat layer.
 class AgentEngine {
-  AgentEngine({this.maxSteps = 50});
+  AgentEngine({this.maxSteps = 20});
 
   static const _uuid = Uuid();
 
@@ -430,28 +430,28 @@ class AgentEngine {
   }) {
     final keepRecent = switch (level) {
       >= 2 => 2,
-      1 => 4,
-      _ => 6,
+      1 => 3,
+      _ => 4,
     };
     final maxOldToolChars = switch (level) {
-      >= 2 => 350,
-      1 => 600,
-      _ => 1200,
-    };
-    final keepHead = switch (level) {
-      >= 2 => 180,
-      1 => 300,
+      >= 2 => 250,
+      1 => 400,
       _ => 500,
     };
-    final keepTail = switch (level) {
-      >= 2 => 120,
+    final keepHead = switch (level) {
+      >= 2 => 140,
       1 => 200,
-      _ => 300,
+      _ => 250,
+    };
+    final keepTail = switch (level) {
+      >= 2 => 80,
+      1 => 120,
+      _ => 150,
     };
     final maxTotalChars = switch (level) {
-      >= 2 => 14000,
-      1 => 28000,
-      _ => 64000,
+      >= 2 => 10000,
+      1 => 16000,
+      _ => 24000,
     };
 
     if (messages.length <= keepRecent) return messages;

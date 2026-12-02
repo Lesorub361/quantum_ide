@@ -76,7 +76,7 @@ Future<String> readDioErrorMessage(DioException e) async {
   } else if (data is Map) {
     final error = data['error'];
     if (error is Map && error['message'] != null) {
-      return error['message'].toString();
+      return _formatProviderErrorMap(error, res.statusCode);
     }
     if (data['message'] != null) return data['message'].toString();
   }
@@ -87,7 +87,7 @@ Future<String> readDioErrorMessage(DioException e) async {
       if (decoded is Map) {
         final error = decoded['error'];
         if (error is Map && error['message'] != null) {
-          return error['message'].toString();
+          return _formatProviderErrorMap(error, res.statusCode);
         }
         if (decoded['message'] != null) return decoded['message'].toString();
       }
@@ -98,6 +98,19 @@ Future<String> readDioErrorMessage(DioException e) async {
   final code = res.statusCode;
   final msg = res.statusMessage;
   return 'HTTP ${code ?? 400}: ${msg ?? "Request failed"}';
+}
+
+String _formatProviderErrorMap(Map error, int? statusCode) {
+  final msg = error['message']?.toString() ?? 'Provider error';
+  final code = error['code'] ?? statusCode;
+  final meta = error['metadata'];
+  final raw = meta is Map ? meta['raw']?.toString() : null;
+  final prefix = code != null ? '[$code] ' : '';
+  if (raw != null && raw.isNotEmpty && raw != msg) {
+    final shortRaw = raw.length > 180 ? '${raw.substring(0, 180)}...' : raw;
+    return '$prefix$msg ($shortRaw)';
+  }
+  return '$prefix$msg';
 }
 
 /// Synchronous fallback for legacy callers.

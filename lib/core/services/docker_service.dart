@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
+import 'package:quantum_ide/core/utils/shell_utils.dart';
 
 class DockerContainer {
   final String id;
@@ -100,6 +101,15 @@ class DockerService extends ChangeNotifier {
 
   String get _cmd => _engine ?? 'docker';
 
+  /// Validates an image reference (registry/name:tag@digest) so a hostile
+  /// value cannot inject additional arguments or shell operators.
+  static String _validateImageReference(String image) {
+    if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9_./:@+-]*$').hasMatch(image)) {
+      throw ArgumentError('Invalid container image reference: $image');
+    }
+    return image;
+  }
+
   Future<void> listContainers({bool all = true}) async {
     _isLoading = true;
     _error = null;
@@ -146,21 +156,22 @@ class DockerService extends ChangeNotifier {
     notifyListeners();
 
     final runtime = ref.read(runtimeServiceProvider);
-    final args = StringBuffer('$_cmd create --name "$name"');
+    final imageRef = _validateImageReference(image);
+    final args = StringBuffer('$_cmd create --name ${shellQuote(name)}');
 
     if (autoRemove) args.write(' --rm');
     if (volumes != null) {
       for (final v in volumes) {
-        args.write(' -v "$v"');
+        args.write(' -v ${shellQuote(v)}');
       }
     }
     if (environment != null) {
       for (final entry in environment.entries) {
-        args.write(' -e "${entry.key}=${entry.value}"');
+        args.write(' -e ${shellQuote('${entry.key}=${entry.value}')}');
       }
     }
 
-    args.write(' "$image"');
+    args.write(' ${shellQuote(imageRef)}');
 
     try {
       final output = await runtime.runCommand(args.toString().trim());
@@ -178,7 +189,7 @@ class DockerService extends ChangeNotifier {
     _error = null;
     final runtime = ref.read(runtimeServiceProvider);
     try {
-      await runtime.runCommand('$_cmd start "$containerIdOrName"');
+      await runtime.runCommand('$_cmd start ${shellQuote(containerIdOrName)}');
       await listContainers();
     } catch (e) {
       _error = 'Failed to start container: $e';
@@ -190,7 +201,7 @@ class DockerService extends ChangeNotifier {
     _error = null;
     final runtime = ref.read(runtimeServiceProvider);
     try {
-      await runtime.runCommand('$_cmd stop "$containerIdOrName"');
+      await runtime.runCommand('$_cmd stop ${shellQuote(containerIdOrName)}');
       await listContainers();
     } catch (e) {
       _error = 'Failed to stop container: $e';
@@ -203,7 +214,7 @@ class DockerService extends ChangeNotifier {
     final runtime = ref.read(runtimeServiceProvider);
     try {
       final flags = force ? '-f' : '';
-      await runtime.runCommand('$_cmd rm $flags "$containerIdOrName"');
+      await runtime.runCommand('$_cmd rm $flags ${shellQuote(containerIdOrName)}');
       await listContainers();
     } catch (e) {
       _error = 'Failed to remove container: $e';
@@ -216,7 +227,7 @@ class DockerService extends ChangeNotifier {
     final runtime = ref.read(runtimeServiceProvider);
     try {
       final output = await runtime.runCommand(
-        '$_cmd exec "$containerIdOrName" bash -c "${command.replaceAll('"', '\\"')}"',
+        '$_cmd exec ${shellQuote(containerIdOrName)} bash -c ${shellQuote(command)}',
       );
       return output;
     } catch (e) {

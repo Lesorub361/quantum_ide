@@ -18,6 +18,7 @@ import 'package:quantum_ide/features/editor/presentation/handlers/autocomplete_h
     hide CodeKeywordPrompt;
 import 'package:quantum_ide/features/editor/presentation/handlers/snippet_prompt.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/diff_gutter_indicator.dart';
+import 'package:quantum_ide/core/services/collaboration_service.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/diagnostic_indicator.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/code_find_panel.dart';
@@ -1042,17 +1043,18 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget>
           ),
           child: Stack(
             children: [
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: DiffBackgroundPainter(
-                      notifier: notifier,
-                      markers: _diffMarkers,
+              if (_diffMarkers.isNotEmpty)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: DiffBackgroundPainter(
+                        notifier: notifier,
+                        markers: _diffMarkers,
+                      ),
+                      size: Size.zero,
                     ),
-                    size: Size.zero,
                   ),
                 ),
-              ),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1091,39 +1093,42 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget>
                   ),
                 ],
               ),
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: DiagnosticIndicator(
-                    diagnostics: _diagnostics,
-                    notifier: notifier,
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: 4,
-                child: IgnorePointer(
-                  child: DiffGutterIndicator(
-                    controller: controller,
-                    markers: _diffMarkers,
-                    notifier: notifier,
-                  ),
-                ),
-              ),
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: CollaborationPainter(
+              if (_diagnostics.isNotEmpty)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DiagnosticIndicator(
+                      diagnostics: _diagnostics,
                       notifier: notifier,
-                      filePath: file.path,
-                      ref: ref,
                     ),
-                    size: Size.zero,
                   ),
                 ),
-              ),
+              if (_diffMarkers.isNotEmpty)
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: 4,
+                  child: IgnorePointer(
+                    child: DiffGutterIndicator(
+                      controller: controller,
+                      markers: _diffMarkers,
+                      notifier: notifier,
+                    ),
+                  ),
+                ),
+              if (ref.read(collaborationProvider).isConnected)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: CollaborationPainter(
+                        notifier: notifier,
+                        filePath: file.path,
+                        ref: ref,
+                      ),
+                      size: Size.zero,
+                    ),
+                  ),
+                ),
             ],
           ),
         );

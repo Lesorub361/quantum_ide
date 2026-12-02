@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
+import 'package:quantum_ide/core/utils/shell_utils.dart';
 
 enum AgentKind {
   native(
@@ -159,6 +160,31 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
     final d = Directory(dir);
     if (!d.existsSync()) d.createSync(recursive: true);
     return dir;
+  }
+
+  /// Detects the CPU architecture at runtime.
+  ///
+  /// `Platform.version` is the OS build string, not the CPU architecture, so
+  /// it must never be used for this decision. On Windows the standardized
+  /// PROCESSOR_ARCHITECTURE variable is checked first, then `uname -m` on
+  /// Unix-like systems, with a conservative PRoot-on-Android fallback.
+  Future<bool> _detectArm64() async {
+    final procArch = Platform.environment['PROCESSOR_ARCHITECTURE'];
+    if (procArch != null && procArch.isNotEmpty) {
+      final arch = procArch.toLowerCase();
+      if (arch == 'aarch64' || arch == 'arm64') return true;
+      if (arch == 'amd64' || arch == 'x86_64' || arch == 'x86') return false;
+    }
+    try {
+      final result = await Process.run('uname', ['-m']);
+      if (result.exitCode == 0) {
+        final arch = result.stdout.toString().trim().toLowerCase();
+        if (arch == 'aarch64' || arch == 'arm64') return true;
+        if (arch.isNotEmpty) return false;
+      }
+    } catch (_) {}
+    // PRoot on Android is effectively always arm64; keep the legacy fallback.
+    return Platform.isAndroid;
   }
 
   /// Scans system and markers to detect installed versions of agents
@@ -539,10 +565,8 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
       statusMessage: 'Загрузка официального архива Antigravity CLI...',
     );
 
-    // Detect CPU architecture
-    final isArm64 = Platform.version.contains('aarch64') ||
-        Platform.version.contains('arm64') ||
-        Platform.isAndroid;
+    // Detect CPU architecture (Platform.version is the OS version, not the arch)
+    final isArm64 = await _detectArm64();
     final downloadUrl = isArm64 ? agyArm64Url : agyX64Url;
 
     final tempDir = Directory(p.join(_homeDir, '.gemini', 'tmp'));
@@ -610,7 +634,7 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
     // Also copy to guest PRoot on Android if available
     if (Platform.isAndroid) {
       try {
-        await _runtime.runCommand('mkdir -p /root/.local/bin && cp "${destBinary.path}" /root/.local/bin/agy && chmod +x /root/.local/bin/agy');
+        await _runtime.runCommand('mkdir -p /root/.local/bin && cp ${shellQuote(destBinary.path)} /root/.local/bin/agy && chmod +x /root/.local/bin/agy');
       } catch (_) {}
     }
 

@@ -138,9 +138,10 @@ class RoxumModelOption {
     }
     if (settings.openrouterApiKey.trim().isNotEmpty) {
       for (final m in [
-        ('qwen/qwen3-coder:free', true),
-        ('deepseek/deepseek-chat-v3-0324:free', true),
-        ('meta-llama/llama-3.3-70b-instruct:free', true),
+        ('nvidia/nemotron-3.5-super-vl:free', true),
+        ('nvidia/nemotron-3.5-lightning:free', true),
+        ('google/gemma-4-31b-it:free', true),
+        ('openrouter/free', true),
         ('qwen/qwen-2.5-coder-32b-instruct', false),
         ('anthropic/claude-3.5-sonnet', false),
         ('google/gemini-2.5-flash', false),
