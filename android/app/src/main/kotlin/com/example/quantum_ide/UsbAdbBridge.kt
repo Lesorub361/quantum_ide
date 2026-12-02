@@ -411,7 +411,9 @@ class UsbAdbBridge(
         Thread {
             try {
                 processManager.runInProotSync("adb disconnect 127.0.0.1:$port >/dev/null 2>&1 || true", timeoutSeconds = 10)
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                Log.w(TAG, "adb disconnect warning for port $port: ${e.message}")
+            }
         }.start()
     }
 

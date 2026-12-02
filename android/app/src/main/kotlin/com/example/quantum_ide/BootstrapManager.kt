@@ -319,7 +319,8 @@ class BootstrapManager(
     private fun deleteRecursively(file: File) {
         val isSymlink = try {
             android.system.OsConstants.S_ISLNK(Os.lstat(file.path).st_mode)
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Log.w(TAG, "lstat failed for ${file.path}: ${e.message}")
             false
         }
         if (isSymlink) {
@@ -329,7 +330,8 @@ class BootstrapManager(
         if (file.isDirectory) {
             try {
                 Os.chmod(file.path, 0x1C0) // u+rwx
-            } catch (_: Throwable) {
+            } catch (e: Throwable) {
+                Log.w(TAG, "chmod u+rwx failed for ${file.path}: ${e.message}")
                 file.setWritable(true, true)
                 file.setExecutable(true, true)
             }
@@ -337,10 +339,13 @@ class BootstrapManager(
         } else {
             try {
                 Os.chmod(file.path, 0x180) // u+rw
-            } catch (_: Throwable) {
+            } catch (e: Throwable) {
+                Log.w(TAG, "chmod u+rw failed for ${file.path}: ${e.message}")
                 file.setWritable(true, true)
             }
         }
-        file.delete()
+        if (!file.delete() && file.exists()) {
+            Log.w(TAG, "Could not delete ${file.path}")
+        }
     }
 }

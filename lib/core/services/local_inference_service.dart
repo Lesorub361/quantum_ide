@@ -444,13 +444,14 @@ class LocalInferenceNotifier extends StateNotifier<LocalInferenceState> {
             'filename': model.filename,
             'modelsDir': modelsPath,
           });
-          
+
           if (result != null) {
             final downloadId = result['downloadId'] as int;
+            final destPath = result['destPath'] as String?;
             _nativeDownloadIds[model.filename] = downloadId;
-            
+
             // Poll download status
-            _pollNativeDownload(model.filename, progress);
+            _pollNativeDownload(model.filename, progress, destPath: destPath);
             return;
           }
         } catch (e) {
@@ -472,7 +473,7 @@ class LocalInferenceNotifier extends StateNotifier<LocalInferenceState> {
           progress.totalBytes = total;
           progress.progress = total > 0 ? received / total : 0.0;
           progress.bytesPerSecond = speed;
-          
+
           state = state.copyWith(
             activeDownloads: {...state.activeDownloads},
           );
@@ -481,12 +482,12 @@ class LocalInferenceNotifier extends StateNotifier<LocalInferenceState> {
 
       final newDownloads = {...state.activeDownloads};
       newDownloads.remove(model.filename);
-      
+
       state = state.copyWith(
         activeDownloads: newDownloads,
         downloadedFiles: [...state.downloadedFiles, model.filename],
       );
-      
+
       await _saveDownloadedList();
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) {
@@ -512,9 +513,24 @@ class LocalInferenceNotifier extends StateNotifier<LocalInferenceState> {
   }
 
   /// Polls native Android DownloadManager or listens to EventChannel progress updates
-  void _pollNativeDownload(String filename, DownloadProgress progress) {
+  void _pollNativeDownload(
+    String filename,
+    DownloadProgress progress, {
+    String? destPath,
+  }) {
     StreamSubscription? sub;
-    
+    const statusSuccessful = 8; // DownloadManager.STATUS_SUCCESSFUL
+    const statusFailed = 16; // DownloadManager.STATUS_FAILED
+
+    void handleNativeFailure(int? reason) {
+      final newDownloads = {...state.activeDownloads}..remove(filename);
+      _nativeDownloadIds.remove(filename);
+      state = state.copyWith(
+        activeDownloads: newDownloads,
+        error: 'Download failed${reason != null && reason != 0 ? ' (reason: $reason)' : ''}',
+      );
+    }
+
     void fallbackToPolling() {
       Timer.periodic(const Duration(milliseconds: 500), (timer) async {
         if (!state.activeDownloads.containsKey(filename)) {
@@ -527,25 +543,29 @@ class LocalInferenceNotifier extends StateNotifier<LocalInferenceState> {
           });
           if (result == null) {
             timer.cancel();
-            _onNativeDownloadComplete(filename);
+            await _onNativeDownloadComplete(filename, destPath: destPath);
             return;
           }
           final status = result['status'] as int;
           final downloaded = result['downloaded'] as int;
           final total = result['total'] as int;
-          
+          final reason = result['reason'] as int?;
+
           progress.downloadedBytes = downloaded;
           progress.totalBytes = total;
           progress.progress = total > 0 ? downloaded / total : 0.0;
-          
+
           final elapsed = DateTime.now().difference(progress.startedAt).inMilliseconds;
           if (elapsed > 0) {
             progress.bytesPerSecond = downloaded / (elapsed / 1000.0);
           }
           state = state.copyWith(activeDownloads: {...state.activeDownloads});
-          if (status == 16) {
+          if (status == statusSuccessful) {
             timer.cancel();
-            _onNativeDownloadComplete(filename);
+            await _onNativeDownloadComplete(filename, destPath: destPath);
+          } else if (status == statusFailed) {
+            timer.cancel();
+            handleNativeFailure(reason);
           }
         } catch (_) {
           timer.cancel();
@@ -554,26 +574,30 @@ class LocalInferenceNotifier extends StateNotifier<LocalInferenceState> {
     }
 
     try {
-      sub = _downloadEventChannel.receiveBroadcastStream({'filename': filename}).listen((event) {
+      sub = _downloadEventChannel.receiveBroadcastStream({'filename': filename}).listen((event) async {
         if (event is Map) {
           final String? eventFilename = event['filename'] as String?;
           if (eventFilename != filename) return;
           final status = event['status'] as int;
           final downloaded = event['downloaded'] as int;
           final total = event['total'] as int;
-          
+          final reason = event['reason'] as int?;
+
           progress.downloadedBytes = downloaded;
           progress.totalBytes = total;
           progress.progress = total > 0 ? downloaded / total : 0.0;
-          
+
           final elapsed = DateTime.now().difference(progress.startedAt).inMilliseconds;
           if (elapsed > 0) {
             progress.bytesPerSecond = downloaded / (elapsed / 1000.0);
           }
           state = state.copyWith(activeDownloads: {...state.activeDownloads});
-          if (status == 16) {
-            sub?.cancel();
-            _onNativeDownloadComplete(filename);
+          if (status == statusSuccessful) {
+            await sub?.cancel();
+            await _onNativeDownloadComplete(filename, destPath: destPath);
+          } else if (status == statusFailed) {
+            await sub?.cancel();
+            handleNativeFailure(reason);
           }
         }
       }, onError: (_) {
@@ -587,23 +611,49 @@ class LocalInferenceNotifier extends StateNotifier<LocalInferenceState> {
     }
   }
 
-  void _onNativeDownloadComplete(String filename) {
+  Future<void> _onNativeDownloadComplete(String filename, {String? destPath}) async {
+    if (destPath != null && destPath.isNotEmpty) {
+      try {
+        final modelsPath = await _getModelsDir();
+        final canonicalPath = p.join(modelsPath, filename);
+        if (destPath != canonicalPath) {
+          final srcFile = File(destPath);
+          if (await srcFile.exists()) {
+            try {
+              await srcFile.rename(canonicalPath);
+            } catch (_) {
+              await srcFile.copy(canonicalPath);
+              await srcFile.delete();
+            }
+          }
+        }
+      } catch (e) {
+        debugPrint('[LocalInference] Failed to move downloaded model to canonical dir: $e');
+      }
+    }
+
     final newDownloads = {...state.activeDownloads};
     newDownloads.remove(filename);
     _nativeDownloadIds.remove(filename);
-    
+
     state = state.copyWith(
       activeDownloads: newDownloads,
-      downloadedFiles: [...state.downloadedFiles, filename],
+      downloadedFiles: state.downloadedFiles.contains(filename)
+          ? state.downloadedFiles
+          : [...state.downloadedFiles, filename],
     );
-    
+
     _saveDownloadedList();
   }
 
   void cancelDownload(String filename) {
     _cancelTokens[filename]?.cancel('paused');
     _cancelTokens.remove(filename);
-    
+    if (Platform.isAndroid && _nativeDownloadIds.containsKey(filename)) {
+      _nativeDownloadIds.remove(filename);
+      _downloadChannel.invokeMethod('cancelDownload', {'filename': filename}).catchError((_) {});
+    }
+
     final progress = state.activeDownloads[filename];
     if (progress != null) {
       progress.isPaused = true;
