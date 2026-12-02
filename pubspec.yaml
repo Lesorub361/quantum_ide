@@ -4,7 +4,7 @@ publish_to: 'none'
 version: 1.4.3+353
 
 environment:
-  sdk: ^3.11.4
+  sdk: ^3.14.0
 
 dependencies:
   flutter:
@@ -78,10 +78,8 @@ dependencies:
 
   # Next-gen UI
   flutter_animate: ^4.5.2
-  multi_split_view: ^3.6.2
 
   # Workspace & AI Utilities
-  watcher: ^1.2.1
   langchain_tiktoken: ^1.0.1
   acp_dart: ^0.5.0
 

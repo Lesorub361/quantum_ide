@@ -68,6 +68,9 @@ android/gradle-wrapper.zip
 /android/.metadata
 /android/Task
 
+# Generated native binary (built in CI from RuriOSS/ruri)
+assets/bin/ruri-arm64
+
 # Local plugins vendored C++ engine and gradle caches
 local_plugins/**/.gradle/
 .local/
