@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,73 +7,73 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 enum DevStack {
   web(
     'Web (JavaScript / TypeScript)',
     'Websites and web apps with HTML, CSS, and JS frameworks.',
-    'Уже в образе: Node.js, npm, Git',
     ['node', 'npm', 'git'],
     isPreinstalled: true,
   ),
-  python(
-    'Python',
-    'Scripts, automation, data work, and Python backends.',
-    'Python 3 в образе; доустанавливается: pip, venv',
-    ['python3', 'python3-pip', 'python3-venv'],
-    isPreinstalled: true,
-  ),
+  python('Python', 'Scripts, automation, data work, and Python backends.', [
+    'python3',
+    'python3-pip',
+    'python3-venv',
+  ], isPreinstalled: true),
   android(
     'Android / Flutter (JDK 17)',
     'Build Android APK/AAB and Flutter projects directly on device.',
-    'JDK 17 и Flutter в образе; доустанавливается при необходимости',
     ['openjdk-17-jdk-headless', 'gradle', 'flutter'],
     isPreinstalled: true,
   ),
   java21(
     'Java 21 (OpenJDK 21 LTS)',
     'Modern Java 21 for AGP 8.5+, Gradle 8.10+, and Spring Boot.',
-    'Доустанавливается: openjdk-21-jdk-headless',
     ['openjdk-21-jdk-headless'],
   ),
-  cpp(
-    'C / C++',
-    'Fast compiled programs, algorithms, and systems code.',
-    'Clang/CMake в образе; доустанавливается: gcc, g++, make, gdb',
-    ['gcc', 'g++', 'make', 'cmake', 'gdb'],
-  ),
-  go(
-    'Go (Golang)',
-    'Fast CLI tools, microservices, and backend APIs.',
-    'Доустанавливается: golang-go',
-    ['golang-go'],
-  ),
-  rust(
-    'Rust (rustc + cargo)',
-    'Systems programming, CLI, and WebAssembly.',
-    'Доустанавливается: rustc, cargo',
-    ['rustc', 'cargo'],
-  ),
+  cpp('C / C++', 'Fast compiled programs, algorithms, and systems code.', [
+    'gcc',
+    'g++',
+    'make',
+    'cmake',
+    'gdb',
+  ]),
+  go('Go (Golang)', 'Fast CLI tools, microservices, and backend APIs.', [
+    'golang-go',
+  ]),
+  rust('Rust (rustc + cargo)', 'Systems programming, CLI, and WebAssembly.', [
+    'rustc',
+    'cargo',
+  ]),
   php(
     'PHP',
     'Websites and apps with PHP — classic sites and Laravel projects.',
-    'Доустанавливается: php-cli, composer',
     ['php-cli', 'composer'],
   );
 
   final String label;
   final String description;
-  final String installsSummary;
   final List<String> packages;
   final bool isPreinstalled;
 
   const DevStack(
     this.label,
     this.description,
-    this.installsSummary,
     this.packages, {
     this.isPreinstalled = false,
   });
+
+  String localizedSummary(AppLocalizations l10n) => switch (this) {
+    DevStack.web => l10n.stackWebSummary,
+    DevStack.python => l10n.stackPythonSummary,
+    DevStack.android => l10n.stackAndroidSummary,
+    DevStack.java21 => l10n.stackJava21Summary,
+    DevStack.cpp => l10n.stackCppSummary,
+    DevStack.go => l10n.stackGoSummary,
+    DevStack.rust => l10n.stackRustSummary,
+    DevStack.php => l10n.stackPhpSummary,
+  };
 }
 
 class BootstrapPage extends ConsumerStatefulWidget {
@@ -83,7 +84,8 @@ class BootstrapPage extends ConsumerStatefulWidget {
 }
 
 class _BootstrapPageState extends ConsumerState<BootstrapPage> {
-  int _currentStep = 0; // 0: welcome & stacks, 1: installing, 2: Ubuntu 24.04 upgrade
+  int _currentStep =
+      0; // 0: welcome & stacks, 1: installing, 2: Ubuntu 24.04 upgrade
   final Set<DevStack> _selectedStacks = {DevStack.web, DevStack.python};
   bool _isChecking = true;
   bool _isMigrating = false;
@@ -110,7 +112,7 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
 
   Future<void> _checkInitialState() async {
     final runtime = ref.read(runtimeServiceProvider);
-    
+
     // Check if runtime is already configured and ready
     if (runtime.isInitialized) {
       _finishBootstrap();
@@ -125,7 +127,8 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
     final isComplete = await runtime.isBootstrapComplete();
     if (isComplete) {
       await runtime.init();
-      if ((Platform.isAndroid || Platform.isIOS) && !runtime.useNativeRootMode) {
+      if ((Platform.isAndroid || Platform.isIOS) &&
+          !runtime.useNativeRootMode) {
         final env = await runtime.inspectEnvironment();
         if (env['needsUpgrade'] == 'true' && mounted) {
           setState(() {
@@ -154,13 +157,14 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
     final runtime = ref.read(runtimeServiceProvider);
 
     if (_useNativeRootKernel && Platform.isAndroid) {
+      final l10n = AppLocalizations.of(context)!;
       setState(() {
         _currentStep = 1;
       });
-      _addLog('Включение режима прямого запуска на ядре устройства (Root Mode)...');
+      _addLog(l10n.enablingNativeRootLog);
       await runtime.setUseNativeRootMode(true);
       await runtime.init();
-      _addLog('✓ Среда нативного ядра готова без скачивания Ubuntu.');
+      _addLog(l10n.nativeRootReadyLog);
       await Future.delayed(const Duration(milliseconds: 300));
       if (mounted) {
         _finishBootstrap();
@@ -172,8 +176,12 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
       _currentStep = 1;
     });
 
-    _addLog('Checking device architecture: ${Platform.operatingSystem} ${Platform.version.split(' ').first}');
-    _addLog('Selected dev stacks: ${_selectedStacks.map((s) => s.name).join(', ')}');
+    _addLog(
+      'Checking device architecture: ${Platform.operatingSystem} ${Platform.version.split(' ').first}',
+    );
+    _addLog(
+      'Selected dev stacks: ${_selectedStacks.map((s) => s.name).join(', ')}',
+    );
 
     try {
       _addLog('Initializing QuantumIDE runtime environment...');
@@ -181,7 +189,11 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
       await runtime.init();
 
       if (!runtime.isInitialized) {
-        throw Exception(runtime.status.startsWith('Error:') ? runtime.status : 'Runtime initialization failed: ${runtime.status}');
+        throw Exception(
+          runtime.status.startsWith('Error:')
+              ? runtime.status
+              : 'Runtime initialization failed: ${runtime.status}',
+        );
       }
 
       _addLog('Runtime core prepared successfully.');
@@ -189,9 +201,15 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
 
       final candidateAptPackages = <String>{};
       for (final stack in _selectedStacks) {
-        _addLog('Configuring stack: ${stack.label} (${stack.packages.join(', ')})');
+        _addLog(
+          'Configuring stack: ${stack.label} (${stack.packages.join(', ')})',
+        );
         for (final pkg in stack.packages) {
-          if (pkg != 'node' && pkg != 'npm' && pkg != 'git' && pkg != 'flutter' && pkg != 'gradle') {
+          if (pkg != 'node' &&
+              pkg != 'npm' &&
+              pkg != 'git' &&
+              pkg != 'flutter' &&
+              pkg != 'gradle') {
             candidateAptPackages.add(pkg);
           }
         }
@@ -201,7 +219,9 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
       if (candidateAptPackages.isNotEmpty) {
         _addLog('Checking packages already present in rootfs image...');
         for (final pkg in candidateAptPackages) {
-          final checkRes = await runtime.runCommand('dpkg -s $pkg >/dev/null 2>&1 && echo INSTALLED || echo MISSING');
+          final checkRes = await runtime.runCommand(
+            'dpkg -s $pkg >/dev/null 2>&1 && echo INSTALLED || echo MISSING',
+          );
           if (checkRes.contains('INSTALLED')) {
             _addLog('✓ $pkg already pre-installed in image — skipped');
           } else {
@@ -211,8 +231,11 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
       }
 
       if (aptPackages.isNotEmpty) {
-        _addLog('Installing missing toolchain packages: ${aptPackages.join(' ')}...');
-        final cmd = 'export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y --no-install-recommends ${aptPackages.join(' ')}';
+        _addLog(
+          'Installing missing toolchain packages: ${aptPackages.join(' ')}...',
+        );
+        final cmd =
+            'export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y --no-install-recommends ${aptPackages.join(' ')}';
         _addLog('\$ $cmd');
         final job = runtime.runCommandStream(
           cmd,
@@ -225,7 +248,9 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
         if (code == 0) {
           _addLog('✓ Toolchain packages installed successfully.');
         } else {
-          _addLog('⚠ apt exited with code $code (packages can be installed later from Packages)');
+          _addLog(
+            '⚠ apt exited with code $code (packages can be installed later from Packages)',
+          );
         }
       } else {
         _addLog('✓ All selected packages are already present in the image.');
@@ -285,7 +310,14 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5, color: theme.colorScheme.primary)),
+              SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
               const SizedBox(height: 16),
               Text(
                 'Checking environment…',
@@ -316,14 +348,22 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
     );
   }
 
-  Widget _buildStepContent(BuildContext context, ThemeData theme, RuntimeService runtime) =>
-      switch (_currentStep) {
-        0 => _buildStackSelectionStep(context, theme),
-        2 => _buildUpgradeStep(context, theme, runtime),
-        _ => _buildInstallingStep(context, theme, runtime),
-      };
+  Widget _buildStepContent(
+    BuildContext context,
+    ThemeData theme,
+    RuntimeService runtime,
+  ) => switch (_currentStep) {
+    0 => _buildStackSelectionStep(context, theme),
+    2 => _buildUpgradeStep(context, theme, runtime),
+    _ => _buildInstallingStep(context, theme, runtime),
+  };
 
-  Widget _buildUpgradeStep(BuildContext context, ThemeData theme, RuntimeService runtime) {
+  Widget _buildUpgradeStep(
+    BuildContext context,
+    ThemeData theme,
+    RuntimeService runtime,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
     final currentOs = _upgradeEnv?['os'] ?? 'Ubuntu 20.04';
     final currentGlibc = _upgradeEnv?['glibc'] ?? '2.31';
     final currentFlutter = _upgradeEnv?['flutter'] ?? '3.47.8';
@@ -341,7 +381,11 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
                   color: Colors.amberAccent.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(LucideIcons.sparkles, color: Colors.amberAccent, size: 28),
+                child: const Icon(
+                  LucideIcons.sparkles,
+                  color: Colors.amberAccent,
+                  size: 28,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -349,7 +393,7 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Доступно обновление Linux-среды',
+                      l10n.linuxEnvUpdateAvailable,
                       style: GoogleFonts.outfit(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
@@ -358,8 +402,11 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Новый образ Ubuntu 24.04 LTS + Flutter 3.50.0',
-                      style: GoogleFonts.inter(fontSize: 13, color: Colors.amberAccent),
+                      l10n.ubuntu2404UpdateSubtitle,
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        color: Colors.amberAccent,
+                      ),
                     ),
                   ],
                 ),
@@ -370,27 +417,51 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+              color: theme.colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.35,
+              ),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35)),
+              border: Border.all(
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.35),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Текущая среда: $currentOs · GLIBC $currentGlibc · Flutter $currentFlutter',
-                  style: GoogleFonts.jetBrainsMono(fontSize: 11.5, color: theme.colorScheme.onSurfaceVariant),
+                  l10n.currentEnvSummary(
+                    currentOs,
+                    currentGlibc,
+                    currentFlutter,
+                  ),
+                  style: GoogleFonts.jetBrainsMono(
+                    fontSize: 11.5,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 12),
-                const Text('• Ubuntu 20.04 → Ubuntu 24.04 LTS (Noble)', style: TextStyle(fontSize: 13)),
+                const Text(
+                  '• Ubuntu 20.04 → Ubuntu 24.04 LTS (Noble)',
+                  style: TextStyle(fontSize: 13),
+                ),
                 const SizedBox(height: 4),
-                const Text('• GLIBC 2.31 → GLIBC 2.39 (нужно для Dart 3.14 / Flutter 3.50+)', style: TextStyle(fontSize: 13)),
+                Text(
+                  l10n.glibcUpgradeNote,
+                  style: const TextStyle(fontSize: 13),
+                ),
                 const SizedBox(height: 4),
-                const Text('• Включены: Git, Node.js, Python 3, Clang/CMake, JDK 17, Flutter 3.50', style: TextStyle(fontSize: 13)),
+                Text(
+                  l10n.includedToolsNote,
+                  style: const TextStyle(fontSize: 13),
+                ),
                 const SizedBox(height: 12),
                 Text(
-                  'Ваши проекты (/root/projects), .ssh, .gitconfig, .gemini и настройки сохранятся автоматически.',
-                  style: GoogleFonts.inter(fontSize: 12.5, color: Colors.greenAccent, fontWeight: FontWeight.w500),
+                  l10n.projectsPreservedNote,
+                  style: GoogleFonts.inter(
+                    fontSize: 12.5,
+                    color: Colors.greenAccent,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ],
             ),
@@ -404,7 +475,10 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
             const SizedBox(height: 10),
             Text(
               runtime.status,
-              style: GoogleFonts.jetBrainsMono(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+              style: GoogleFonts.jetBrainsMono(
+                fontSize: 12,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
             if (_migrationError != null) ...[
               const SizedBox(height: 10),
@@ -423,9 +497,11 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
                     onPressed: _finishBootstrap,
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    child: const Text('Позже'),
+                    child: Text(l10n.laterAction),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -438,7 +514,9 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
                         _migrationError = null;
                       });
                       try {
-                        await ref.read(runtimeServiceProvider).migrateToUbuntu2404();
+                        await ref
+                            .read(runtimeServiceProvider)
+                            .migrateToUbuntu2404();
                         if (mounted) {
                           _finishBootstrap();
                         }
@@ -451,12 +529,14 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
                       }
                     },
                     icon: const Icon(LucideIcons.download, size: 18),
-                    label: const Text('Обновить до Ubuntu 24.04'),
+                    label: Text(l10n.updateToUbuntu2404Btn),
                     style: FilledButton.styleFrom(
                       backgroundColor: Colors.amberAccent,
                       foregroundColor: Colors.black,
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
@@ -469,6 +549,7 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
 
   /// Step 1: Hardware overview & Toolchain selection (Mobile-Harness style)
   Widget _buildStackSelectionStep(BuildContext context, ThemeData theme) {
+    final l10n = AppLocalizations.of(context)!;
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -483,7 +564,11 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
                   color: theme.colorScheme.primary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(LucideIcons.terminal, color: theme.colorScheme.primary, size: 28),
+                child: Icon(
+                  LucideIcons.terminal,
+                  color: theme.colorScheme.primary,
+                  size: 28,
+                ),
               ),
               const SizedBox(width: 14),
               Column(
@@ -514,18 +599,26 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
+              color: theme.colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.25,
+              ),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.2)),
+              border: Border.all(
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.2),
+              ),
             ),
             child: Row(
               children: [
-                Icon(LucideIcons.cpu, size: 16, color: theme.colorScheme.primary),
+                Icon(
+                  LucideIcons.cpu,
+                  size: 16,
+                  color: theme.colorScheme.primary,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     _useNativeRootKernel
-                        ? 'Режим: Прямой запуск на ядре устройства (Root / Без Ubuntu)'
+                        ? l10n.nativeRootModeStatus
                         : 'Environment: ${Platform.operatingSystem.toUpperCase()} · Rootfs Ubuntu 24.04 ready',
                     style: GoogleFonts.inter(
                       fontSize: 12,
@@ -534,7 +627,11 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
                     ),
                   ),
                 ),
-                Icon(LucideIcons.badge_check, size: 16, color: Colors.greenAccent.shade400),
+                Icon(
+                  LucideIcons.badge_check,
+                  size: 16,
+                  color: Colors.greenAccent.shade400,
+                ),
               ],
             ),
           ),
@@ -542,7 +639,7 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
 
           if (Platform.isAndroid) ...[
             Text(
-              'Режим работы ядра (Execution Mode)',
+              l10n.executionModeHeader,
               style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
@@ -561,12 +658,15 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
                       decoration: BoxDecoration(
                         color: !_useNativeRootKernel
                             ? theme.colorScheme.primary.withValues(alpha: 0.12)
-                            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.15),
+                            : theme.colorScheme.surfaceContainerHighest
+                                  .withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: !_useNativeRootKernel
                               ? theme.colorScheme.primary
-                              : theme.colorScheme.outlineVariant.withValues(alpha: 0.2),
+                              : theme.colorScheme.outlineVariant.withValues(
+                                  alpha: 0.2,
+                                ),
                           width: !_useNativeRootKernel ? 1.5 : 1,
                         ),
                       ),
@@ -597,7 +697,7 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Скачивание контейнера Ubuntu (не требует Root)',
+                            l10n.ubuntuProotSubtitle,
                             style: GoogleFonts.inter(
                               fontSize: 11,
                               color: theme.colorScheme.onSurfaceVariant,
@@ -627,12 +727,15 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
                       decoration: BoxDecoration(
                         color: _useNativeRootKernel
                             ? const Color(0xFF22C55E).withValues(alpha: 0.14)
-                            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.15),
+                            : theme.colorScheme.surfaceContainerHighest
+                                  .withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: _useNativeRootKernel
                               ? const Color(0xFF22C55E)
-                              : theme.colorScheme.outlineVariant.withValues(alpha: 0.2),
+                              : theme.colorScheme.outlineVariant.withValues(
+                                  alpha: 0.2,
+                                ),
                           width: _useNativeRootKernel ? 1.5 : 1,
                         ),
                       ),
@@ -651,7 +754,7 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
-                                  'Своё ядро (Root)',
+                                  l10n.nativeKernelRootTitle,
                                   style: GoogleFonts.inter(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
@@ -664,8 +767,8 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
                           const SizedBox(height: 4),
                           Text(
                             _hasRootAccess
-                                ? '✓ Root активен: запуск без скачивания Ubuntu'
-                                : 'Напрямую на ядре устройства без скачивания Ubuntu',
+                                ? l10n.nativeKernelRootActive
+                                : l10n.nativeKernelRootSubtitle,
                             style: GoogleFonts.inter(
                               fontSize: 11,
                               color: _hasRootAccess
@@ -694,7 +797,7 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
             ),
             const SizedBox(height: 6),
             Text(
-              'В образ уже вшиты: Git, Node.js, Python 3, Clang/CMake, JDK 17 и Flutter. Выберите, что нужно доустановить (уже установленное пропустится автоматически):',
+              l10n.preinstalledStacksNote,
               style: GoogleFonts.inter(
                 fontSize: 12,
                 color: theme.colorScheme.onSurfaceVariant,
@@ -721,16 +824,21 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
                   ? Colors.black
                   : theme.colorScheme.onPrimary,
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
                   _useNativeRootKernel
-                      ? 'Запустить на своём ядре (Без скачивания Ubuntu)'
+                      ? l10n.launchOnNativeKernelBtn
                       : 'Install & Launch Runtime',
-                  style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 const Icon(LucideIcons.arrow_right, size: 16),
@@ -755,6 +863,7 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
   }
 
   Widget _buildStackCard(ThemeData theme, DevStack stack) {
+    final l10n = AppLocalizations.of(context)!;
     final isSelected = _selectedStacks.contains(stack);
 
     return InkWell(
@@ -765,7 +874,9 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
         decoration: BoxDecoration(
           color: isSelected
               ? theme.colorScheme.primary.withValues(alpha: 0.08)
-              : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.15),
+              : theme.colorScheme.surfaceContainerHighest.withValues(
+                  alpha: 0.15,
+                ),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isSelected
@@ -799,14 +910,19 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
                       ),
                       if (stack.isPreinstalled)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.greenAccent.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: Colors.greenAccent.withValues(alpha: 0.35)),
+                            border: Border.all(
+                              color: Colors.greenAccent.withValues(alpha: 0.35),
+                            ),
                           ),
                           child: Text(
-                            'В образе',
+                            l10n.inImageBadge,
                             style: GoogleFonts.inter(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
@@ -826,7 +942,7 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    stack.installsSummary,
+                    stack.localizedSummary(l10n),
                     style: GoogleFonts.inter(
                       fontSize: 10.5,
                       color: stack.isPreinstalled
@@ -844,14 +960,25 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
   }
 
   /// Step 3: Installing & Live Terminal Log
-  Widget _buildInstallingStep(BuildContext context, ThemeData theme, RuntimeService runtime) {
+  Widget _buildInstallingStep(
+    BuildContext context,
+    ThemeData theme,
+    RuntimeService runtime,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 20),
         Row(
           children: [
-            SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: theme.colorScheme.primary)),
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: theme.colorScheme.primary,
+              ),
+            ),
             const SizedBox(width: 12),
             Text(
               'Configuring Runtime Environment',

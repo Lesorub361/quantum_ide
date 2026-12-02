@@ -29,17 +29,30 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final s = ref.watch(settingsProvider);
     final sn = ref.read(settingsProvider.notifier);
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
     final isRu = Localizations.localeOf(context).languageCode == 'ru';
     final width = MediaQuery.sizeOf(context).width;
     final isWide = width >= 760;
 
     final categories = [
-      (id: 'all', icon: LucideIcons.layout_grid, label: isRu ? 'Все настройки' : 'All Settings'),
-      (id: 'editor', icon: LucideIcons.code, label: AppLocalizations.of(context)!.codeEditor),
-      (id: 'appearance', icon: LucideIcons.palette, label: AppLocalizations.of(context)!.interfaceAndLocalization),
-      (id: 'terminal', icon: LucideIcons.terminal, label: isRu ? 'Терминал и Сборка' : 'Terminal & Build'),
+      (
+        id: 'all',
+        icon: LucideIcons.layout_grid,
+        label: l10n.allSettingsCategory,
+      ),
+      (id: 'editor', icon: LucideIcons.code, label: l10n.codeEditor),
+      (
+        id: 'appearance',
+        icon: LucideIcons.palette,
+        label: l10n.interfaceAndLocalization,
+      ),
+      (
+        id: 'terminal',
+        icon: LucideIcons.terminal,
+        label: l10n.terminalAndBuildCategory,
+      ),
       (id: 'dsh', icon: LucideIcons.bot, label: 'DeepSeek Harness'),
-      (id: 'system', icon: LucideIcons.cpu, label: AppLocalizations.of(context)!.system),
+      (id: 'system', icon: LucideIcons.cpu, label: l10n.system),
     ];
 
     return Scaffold(
@@ -48,7 +61,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(LucideIcons.arrow_left, color: theme.colorScheme.onSurface),
+          icon: Icon(
+            LucideIcons.arrow_left,
+            color: theme.colorScheme.onSurface,
+          ),
           onPressed: () {
             if (context.canPop()) {
               context.pop();
@@ -78,16 +94,25 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 builder: (context, ref, _) {
                   final stats = ref.watch(systemStatsProvider);
                   return Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.cyanAccent.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.25)),
+                      border: Border.all(
+                        color: Colors.cyanAccent.withValues(alpha: 0.25),
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(LucideIcons.memory_stick, size: 13, color: Colors.cyanAccent),
+                        const Icon(
+                          LucideIcons.memory_stick,
+                          size: 13,
+                          color: Colors.cyanAccent,
+                        ),
                         const SizedBox(width: 6),
                         Text(
                           'App RAM: ${stats.appRamFormatted}',
@@ -115,7 +140,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   padding: const EdgeInsets.fromLTRB(14, 12, 14, 24),
                   decoration: BoxDecoration(
                     border: Border(
-                      right: BorderSide(color: theme.colorScheme.onSurface.withValues(alpha: 0.06)),
+                      right: BorderSide(
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.06,
+                        ),
+                      ),
                     ),
                   ),
                   child: Column(
@@ -126,18 +155,26 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 6),
                           child: InkWell(
-                            onTap: () => setState(() => _selectedCategory = cat.id),
+                            onTap: () =>
+                                setState(() => _selectedCategory = cat.id),
                             borderRadius: BorderRadius.circular(12),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 11,
+                              ),
                               decoration: BoxDecoration(
                                 color: selected
-                                    ? theme.colorScheme.primary.withValues(alpha: 0.14)
+                                    ? theme.colorScheme.primary.withValues(
+                                        alpha: 0.14,
+                                      )
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: selected
-                                      ? theme.colorScheme.primary.withValues(alpha: 0.45)
+                                      ? theme.colorScheme.primary.withValues(
+                                          alpha: 0.45,
+                                        )
                                       : Colors.transparent,
                                 ),
                               ),
@@ -156,10 +193,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                                       cat.label,
                                       style: GoogleFonts.inter(
                                         fontSize: 13,
-                                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                                        fontWeight: selected
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
                                         color: selected
                                             ? theme.colorScheme.onSurface
-                                            : theme.colorScheme.onSurfaceVariant,
+                                            : theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
                                       ),
                                     ),
                                   ),
@@ -188,7 +229,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
                     itemCount: categories.length,
                     separatorBuilder: (_, _) => const SizedBox(width: 8),
                     itemBuilder: (context, index) {
@@ -198,16 +242,25 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         onTap: () => setState(() => _selectedCategory = cat.id),
                         borderRadius: BorderRadius.circular(10),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
                             color: selected
-                                ? theme.colorScheme.primary.withValues(alpha: 0.15)
+                                ? theme.colorScheme.primary.withValues(
+                                    alpha: 0.15,
+                                  )
                                 : theme.colorScheme.surfaceContainerLow,
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: selected
-                                  ? theme.colorScheme.primary.withValues(alpha: 0.5)
-                                  : theme.colorScheme.onSurface.withValues(alpha: 0.07),
+                                  ? theme.colorScheme.primary.withValues(
+                                      alpha: 0.5,
+                                    )
+                                  : theme.colorScheme.onSurface.withValues(
+                                      alpha: 0.07,
+                                    ),
                             ),
                           ),
                           child: Row(
@@ -225,7 +278,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                                 cat.label,
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
-                                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                                  fontWeight: selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
                                   color: selected
                                       ? theme.colorScheme.onSurface
                                       : theme.colorScheme.onSurfaceVariant,
@@ -257,23 +312,24 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     SettingsService sn,
     bool isRu,
   ) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final showAll = _selectedCategory == 'all';
     final widgets = <Widget>[];
 
-    // ─── 1. Редактор кода ────────────────────────────────────────────────────
+    // ─── 1. Editor ───────────────────────────────────────────────────────────
     if (showAll || _selectedCategory == 'editor') {
       widgets.addAll([
-        _sectionHeader(context, AppLocalizations.of(context)!.codeEditor),
+        _sectionHeader(context, l10n.codeEditor),
         _settingsGroup(context, [
           _tile(
             context,
             icon: LucideIcons.type,
-            title: AppLocalizations.of(context)!.editorFontSize,
+            title: l10n.editorFontSize,
             subtitle: '${s.fontSize.toInt()} px',
             onTap: () => _showSliderDialog(
               context,
-              AppLocalizations.of(context)!.editorFontSize,
+              l10n.editorFontSize,
               s.fontSize,
               8,
               32,
@@ -283,75 +339,79 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           _tile(
             context,
             icon: LucideIcons.code,
-            title: AppLocalizations.of(context)!.editorFontFamily,
+            title: l10n.editorFontFamily,
             subtitle: s.editorFontFamily,
-            onTap: () => _showFontFamilyDialog(context, s.editorFontFamily, sn.setEditorFontFamily),
+            onTap: () => _showFontFamilyDialog(
+              context,
+              s.editorFontFamily,
+              sn.setEditorFontFamily,
+            ),
           ),
           _tile(
             context,
             icon: LucideIcons.palette,
-            title: isRu ? 'Тема синтаксиса редактора' : 'Editor Syntax Theme',
+            title: l10n.editorSyntaxThemeTitle,
             subtitle: _editorThemeName(context, s.editorTheme),
-            onTap: () => _showEditorThemeDialog(context, s.editorTheme, sn.setEditorTheme),
+            onTap: () => _showEditorThemeDialog(
+              context,
+              s.editorTheme,
+              sn.setEditorTheme,
+            ),
           ),
           _switchTile(
             context,
-            title: AppLocalizations.of(context)!.fontLigatures,
-            subtitle: AppLocalizations.of(context)!.fontLigaturesDescription,
+            title: l10n.fontLigatures,
+            subtitle: l10n.fontLigaturesDescription,
             value: s.editorFontLigatures,
             onChanged: sn.setEditorFontLigatures,
           ),
           _switchTile(
             context,
-            title: AppLocalizations.of(context)!.autoCompletion,
-            subtitle: AppLocalizations.of(context)!.showCodeHints,
+            title: l10n.autoCompletion,
+            subtitle: l10n.showCodeHints,
             value: s.autoCompletion,
             onChanged: sn.setAutoCompletion,
           ),
           _switchTile(
             context,
-            title: AppLocalizations.of(context)!.wordWrap,
-            subtitle: AppLocalizations.of(context)!.wordWrapDescription,
+            title: l10n.wordWrap,
+            subtitle: l10n.wordWrapDescription,
             value: s.wordWrap,
             onChanged: sn.setWordWrap,
           ),
           _switchTile(
             context,
-            title: AppLocalizations.of(context)!.lineNumbers,
-            subtitle: AppLocalizations.of(context)!.showLineNumbers,
+            title: l10n.lineNumbers,
+            subtitle: l10n.showLineNumbers,
             value: s.lineNumbers,
             onChanged: sn.setLineNumbers,
           ),
           _switchTile(
             context,
-            title: AppLocalizations.of(context)!.minimap,
-            subtitle: AppLocalizations.of(context)!.showMinimap,
+            title: l10n.minimap,
+            subtitle: l10n.showMinimap,
             value: s.minimap,
             onChanged: sn.setMinimap,
           ),
           _switchTile(
             context,
-            title: AppLocalizations.of(context)!.autoSave,
-            subtitle: AppLocalizations.of(context)!.autoSaveDescription,
+            title: l10n.autoSave,
+            subtitle: l10n.autoSaveDescription,
             value: s.autoSave,
             onChanged: sn.setAutoSave,
           ),
           _switchTile(
             context,
-            title: isRu ? 'Форматировать при сохранении' : 'Format on Save',
-            subtitle: isRu
-                ? 'Автоматически форматировать код с помощью LSP при сохранении файла'
-                : 'Automatically format code using LSP when saving the file',
+            title: l10n.formatOnSaveTitle,
+            subtitle: l10n.formatOnSaveSubtitle,
             value: s.formatOnSave,
             onChanged: sn.setFormatOnSave,
           ),
           _tile(
             context,
             icon: LucideIcons.keyboard,
-            title: isRu ? 'Звук клавиатуры (ASMR Switches)' : 'Keyboard Sound (ASMR Switches)',
-            subtitle: isRu
-                ? 'Выбор механических свитчей (Cherry Blue, Holy Panda) и отклика'
-                : 'Select mechanical switches and tactile sound',
+            title: l10n.keyboardSoundTitle,
+            subtitle: l10n.keyboardSoundSubtitle,
             onTap: () => KeyboardSoundService.showSwitchSelectorDialog(context),
           ),
         ]),
@@ -362,13 +422,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     // ─── 2. Внешний вид и Локализация ────────────────────────────────────────
     if (showAll || _selectedCategory == 'appearance') {
       widgets.addAll([
-        _sectionHeader(context, AppLocalizations.of(context)!.interfaceAndLocalization),
+        _sectionHeader(
+          context,
+          AppLocalizations.of(context)!.interfaceAndLocalization,
+        ),
         _settingsGroup(context, [
           _tile(
             context,
             icon: LucideIcons.languages,
             title: AppLocalizations.of(context)!.language,
-            subtitle: _getLanguageName(Localizations.localeOf(context).languageCode),
+            subtitle: _getLanguageName(
+              Localizations.localeOf(context).languageCode,
+            ),
             trailing: _badge(
               context,
               Localizations.localeOf(context).languageCode.toUpperCase(),
@@ -384,7 +449,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ? AppLocalizations.of(context)!.darkTheme
                 : AppLocalizations.of(context)!.lightTheme,
             trailing: Icon(
-              s.themeMode == ThemeMode.dark ? LucideIcons.moon : LucideIcons.sun,
+              s.themeMode == ThemeMode.dark
+                  ? LucideIcons.moon
+                  : LucideIcons.sun,
               size: 18,
               color: theme.colorScheme.primary,
             ),
@@ -399,7 +466,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             subtitle: s.customPrimaryColor != null
                 ? AppLocalizations.of(context)!.customColor
                 : s.flexScheme,
-            onTap: () => _showSchemeDialog(context, s.flexScheme, sn.setFlexScheme),
+            onTap: () =>
+                _showSchemeDialog(context, s.flexScheme, sn.setFlexScheme),
           ),
           _tile(
             context,
@@ -420,7 +488,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
             onTap: () => _showColorPickerDialog(
               context,
-              s.customPrimaryColor != null ? Color(s.customPrimaryColor!) : null,
+              s.customPrimaryColor != null
+                  ? Color(s.customPrimaryColor!)
+                  : null,
               sn.setCustomPrimaryColor,
             ),
           ),
@@ -456,29 +526,26 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ]);
     }
 
-
-    // ─── 4. Терминал, Сборка и SDK ───────────────────────────────────────────
+    // ─── 4. Terminal, Build & SDK ────────────────────────────────────────────
     if (showAll || _selectedCategory == 'terminal') {
       widgets.addAll([
-        _sectionHeader(context, isRu ? 'Терминал, Сборка APK и SDK' : 'Terminal, APK Build & SDK'),
+        _sectionHeader(context, l10n.terminalApkSdkHeader),
         _settingsGroup(context, [
           _tile(
             context,
             icon: LucideIcons.sliders_horizontal,
-            title: isRu ? 'Кастомизация UI и кнопок терминала' : 'Customize UI & Virtual Keys',
-            subtitle: isRu
-                ? 'Настройка высоты кнопок, шрифта, порядка и вкладок'
-                : 'Adjust button height, font size, tabs and layout',
+            title: l10n.customizeUiVirtualKeysTitle,
+            subtitle: l10n.customizeUiVirtualKeysSubtitle,
             onTap: () => UiCustomizerModal.show(context, isRu: isRu),
           ),
           _tile(
             context,
             icon: LucideIcons.terminal,
-            title: AppLocalizations.of(context)!.terminalFontSize,
+            title: l10n.terminalFontSize,
             subtitle: '${s.terminalFontSize.toInt()} px',
             onTap: () => _showSliderDialog(
               context,
-              AppLocalizations.of(context)!.terminalFontSize,
+              l10n.terminalFontSize,
               s.terminalFontSize,
               8,
               24,
@@ -488,31 +555,33 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           _tile(
             context,
             icon: LucideIcons.type,
-            title: isRu ? 'Шрифт терминала' : 'Terminal Font Family',
+            title: l10n.terminalFontFamilyTitle,
             subtitle: s.terminalFontFamily,
-            onTap: () => _showFontFamilyDialog(context, s.terminalFontFamily, sn.setTerminalFontFamily),
+            onTap: () => _showFontFamilyDialog(
+              context,
+              s.terminalFontFamily,
+              sn.setTerminalFontFamily,
+            ),
           ),
           _tile(
             context,
             icon: LucideIcons.palette,
-            title: AppLocalizations.of(context)!.terminalTheme,
+            title: l10n.terminalTheme,
             subtitle: resolveConduitPalette(s.terminalTheme).label,
             onTap: () => showConduitAppearanceSheet(context, ref),
           ),
           _tile(
             context,
             icon: LucideIcons.package,
-            title: AppLocalizations.of(context)!.ubuntuPackages,
-            subtitle: AppLocalizations.of(context)!.manageCliTools,
+            title: l10n.ubuntuPackages,
+            subtitle: l10n.manageCliTools,
             onTap: () => context.push('/packages'),
           ),
           _tile(
             context,
             icon: LucideIcons.smartphone,
-            title: isRu ? 'Мульти-симулятор экранов' : 'Device Screen Simulator',
-            subtitle: isRu
-                ? 'Предпросмотр интерфейса под размеры телефонов и планшетов'
-                : 'Simulate phone and tablet viewports',
+            title: l10n.deviceScreenSimulatorTitle,
+            subtitle: l10n.deviceScreenSimulatorSubtitle,
             onTap: () => DeviceSimulatorDialog.show(context),
           ),
         ]),
@@ -523,13 +592,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     // ─── 4.5. DeepSeek Harness (AI Agent) ────────────────────────────────────
     if (showAll || _selectedCategory == 'dsh') {
       widgets.addAll([
-        _sectionHeader(context, isRu ? 'AI-агент и API-ключи' : 'AI Agent & API Keys'),
+        _sectionHeader(context, l10n.aiAgentApiKeysHeader),
         _settingsGroup(context, [
           _tile(
             context,
             icon: LucideIcons.key,
             title: 'DeepSeek API Key',
-            subtitle: s.deepseekApiKey.isNotEmpty ? '••••••••' : (isRu ? 'Не указан' : 'Not set'),
+            subtitle: s.deepseekApiKey.isNotEmpty
+                ? '••••••••'
+                : l10n.apiKeyNotSet,
             onTap: () => _showTextInputDialog(
               context,
               'DeepSeek API Key',
@@ -542,7 +613,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             context,
             icon: LucideIcons.network,
             title: 'OpenRouter API Key',
-            subtitle: s.openrouterApiKey.isNotEmpty ? '••••••••' : (isRu ? 'Не указан (доступ ко всем моделям)' : 'Not set (all models access)'),
+            subtitle: s.openrouterApiKey.isNotEmpty
+                ? '••••••••'
+                : l10n.apiKeyNotSetAllModels,
             onTap: () => _showTextInputDialog(
               context,
               'OpenRouter API Key',
@@ -555,7 +628,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             context,
             icon: LucideIcons.bot,
             title: 'OpenAI API Key',
-            subtitle: s.openaiApiKey.isNotEmpty ? '••••••••' : (isRu ? 'Не указан' : 'Not set'),
+            subtitle: s.openaiApiKey.isNotEmpty
+                ? '••••••••'
+                : l10n.apiKeyNotSet,
             onTap: () => _showTextInputDialog(
               context,
               'OpenAI API Key',
@@ -568,7 +643,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             context,
             icon: LucideIcons.sparkles,
             title: 'Anthropic Claude Key',
-            subtitle: s.anthropicApiKey.isNotEmpty ? '••••••••' : (isRu ? 'Не указан' : 'Not set'),
+            subtitle: s.anthropicApiKey.isNotEmpty
+                ? '••••••••'
+                : l10n.apiKeyNotSet,
             onTap: () => _showTextInputDialog(
               context,
               'Anthropic API Key',
@@ -582,10 +659,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ]);
     }
 
-    // ─── 5. Система и Оптимизация ОЗУ ────────────────────────────────────────
+    // ─── 5. System & RAM Optimization ────────────────────────────────────────
     if (showAll || _selectedCategory == 'system') {
       widgets.addAll([
-        _sectionHeader(context, AppLocalizations.of(context)!.system),
+        _sectionHeader(context, l10n.system),
         _settingsGroup(context, [
           Consumer(
             builder: (context, ref, _) {
@@ -593,22 +670,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               return _tile(
                 context,
                 icon: LucideIcons.memory_stick,
-                title: isRu ? 'Очистить фоновую память (Gradle / LSP)' : 'Free Background RAM (Gradle / LSP)',
-                subtitle: isRu
-                    ? 'Quantum IDE использует ${stats.appRamFormatted} • Свободно на устройстве: ${stats.deviceRamAvailableGB.toStringAsFixed(1)} из ${stats.ramTotalGB.toStringAsFixed(1)} GB'
-                    : 'Quantum IDE uses ${stats.appRamFormatted} • Device free: ${stats.deviceRamAvailableGB.toStringAsFixed(1)} GB',
-                trailing: _badge(context, isRu ? 'ОЧИСТИТЬ' : 'FREE RAM', Colors.cyanAccent),
+                title: l10n.freeBackgroundRamTitle,
+                subtitle: l10n.freeBackgroundRamSubtitle(
+                  stats.appRamFormatted,
+                  stats.deviceRamAvailableGB.toStringAsFixed(1),
+                  stats.ramTotalGB.toStringAsFixed(1),
+                ),
+                trailing: _badge(context, l10n.freeRamBadge, Colors.cyanAccent),
                 onTap: () async {
-                  await ref.read(systemStatsProvider.notifier).freeBackgroundMemory(force: true);
+                  await ref
+                      .read(systemStatsProvider.notifier)
+                      .freeBackgroundMemory(force: true);
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          isRu
-                              ? 'Фоновые демоны Gradle/Kotlin остановлены, память освобождена'
-                              : 'Background daemons stopped, memory freed',
-                        ),
-                      ),
+                      SnackBar(content: Text(l10n.backgroundDaemonsStoppedMsg)),
                     );
                   }
                 },
@@ -617,15 +692,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           _switchTile(
             context,
-            title: AppLocalizations.of(context)!.showHiddenFiles,
-            subtitle: AppLocalizations.of(context)!.showHiddenFilesDescription,
+            title: l10n.showHiddenFiles,
+            subtitle: l10n.showHiddenFilesDescription,
             value: s.showHiddenFiles,
             onChanged: sn.setShowHiddenFiles,
           ),
           _switchTile(
             context,
-            title: AppLocalizations.of(context)!.vibration,
-            subtitle: AppLocalizations.of(context)!.hapticFeedback,
+            title: l10n.vibration,
+            subtitle: l10n.hapticFeedback,
             value: s.hapticFeedback,
             onChanged: sn.setHapticFeedback,
           ),
@@ -633,23 +708,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             context,
             icon: LucideIcons.network,
             title: 'Network Inspector & cURL',
-            subtitle: isRu
-                ? 'Инспектор HTTP/REST запросов и экспорт в cURL'
-                : 'Inspect HTTP/REST requests and export cURL',
+            subtitle: l10n.networkInspectorSubtitle,
             onTap: () => NetworkInspectorService.showInspector(context),
           ),
           _tile(
             context,
             icon: LucideIcons.activity,
-            title: isRu ? 'Системные логи (Talker)' : 'System Logs (Talker)',
-            subtitle: isRu ? 'Журнал работы IDE и диагностика' : 'IDE diagnostics and runtime logs',
+            title: l10n.systemLogsTitle,
+            subtitle: l10n.systemLogsSubtitle,
             onTap: () => context.push('/logs'),
           ),
           _tile(
             context,
             icon: LucideIcons.info,
-            title: AppLocalizations.of(context)!.aboutApp,
-            subtitle: AppLocalizations.of(context)!.aboutAppSubtitle,
+            title: l10n.aboutApp,
+            subtitle: l10n.aboutAppSubtitle,
             onTap: () => _showAbout(context),
           ),
         ]),
@@ -680,7 +753,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: theme.colorScheme.onSurface.withValues(alpha: 0.05)),
+        border: Border.all(
+          color: theme.colorScheme.onSurface.withValues(alpha: 0.05),
+        ),
       ),
       child: Column(
         children: children.asMap().entries.map((e) {
@@ -691,7 +766,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               if (!isLast)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Divider(color: theme.colorScheme.onSurface.withValues(alpha: 0.05), height: 1),
+                  child: Divider(
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.05),
+                    height: 1,
+                  ),
                 ),
             ],
           );
@@ -709,7 +787,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ),
       child: Text(
         text,
-        style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 10),
+        style: TextStyle(
+          color: color,
+          fontWeight: FontWeight.bold,
+          fontSize: 10,
+        ),
       ),
     );
   }
@@ -726,7 +808,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return ListTile(
       onTap: onTap,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: Icon(icon, color: theme.colorScheme.primary.withValues(alpha: 0.75), size: 20),
+      leading: Icon(
+        icon,
+        color: theme.colorScheme.primary.withValues(alpha: 0.75),
+        size: 20,
+      ),
       title: Text(
         title,
         style: GoogleFonts.inter(
@@ -737,9 +823,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ),
       subtitle: Text(
         subtitle,
-        style: GoogleFonts.inter(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
+        style: GoogleFonts.inter(
+          color: theme.colorScheme.onSurfaceVariant,
+          fontSize: 12,
+        ),
       ),
-      trailing: trailing ??
+      trailing:
+          trailing ??
           Icon(
             LucideIcons.chevron_right,
             size: 16,
@@ -768,7 +858,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ),
       subtitle: Text(
         subtitle,
-        style: GoogleFonts.inter(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
+        style: GoogleFonts.inter(
+          color: theme.colorScheme.onSurfaceVariant,
+          fontSize: 12,
+        ),
       ),
       trailing: Switch(
         value: value,
@@ -787,10 +880,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       context: context,
       applicationName: 'Quantum IDE',
       applicationVersion: '1.0.0',
-      applicationIcon: Icon(LucideIcons.zap, color: theme.colorScheme.primary, size: 48),
-      children: [
-        Text(AppLocalizations.of(context)!.aboutDialogContent),
-      ],
+      applicationIcon: Icon(
+        LucideIcons.zap,
+        color: theme.colorScheme.primary,
+        size: 48,
+      ),
+      children: [Text(AppLocalizations.of(context)!.aboutDialogContent)],
     );
   }
 
@@ -833,21 +928,33 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         context: context,
         builder: (ctx) => AlertDialog(
           backgroundColor: theme.colorScheme.surfaceContainerHigh,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: Text(
             title,
-            style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontWeight: FontWeight.bold, fontSize: 16),
+            style: GoogleFonts.inter(
+              color: theme.colorScheme.onSurface,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
           ),
           content: TextField(
             controller: ctrl,
             obscureText: obscure,
             autofocus: true,
-            style: GoogleFonts.jetBrainsMono(color: theme.colorScheme.onSurface, fontSize: 13),
+            style: GoogleFonts.jetBrainsMono(
+              color: theme.colorScheme.onSurface,
+              fontSize: 13,
+            ),
             decoration: InputDecoration(
               hintText: '...',
               filled: true,
               fillColor: theme.colorScheme.surfaceContainerLow,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide.none,
+              ),
             ),
           ),
           actions: [
@@ -856,12 +963,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               child: Text(AppLocalizations.of(context)!.cancel),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: theme.colorScheme.primary),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: theme.colorScheme.primary,
+              ),
               onPressed: () {
                 onSaved(ctrl.text.trim());
                 Navigator.pop(ctx);
               },
-              child: Text(AppLocalizations.of(context)!.saveTooltip, style: TextStyle(color: theme.colorScheme.onPrimary)),
+              child: Text(
+                AppLocalizations.of(context)!.saveTooltip,
+                style: TextStyle(color: theme.colorScheme.onPrimary),
+              ),
             ),
           ],
         ),
@@ -895,42 +1007,54 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             fontWeight: FontWeight.bold,
           ),
         ),
-        content: StatefulBuilder(builder: (ctx, setState) {
-          return Column(mainAxisSize: MainAxisSize.min, children: [
-            ShaderMask(
-              shaderCallback: (b) => LinearGradient(
-                colors: [theme.colorScheme.primary, theme.colorScheme.secondary],
-              ).createShader(b),
-              child: Text(
-                isPercentage ? '${(v * 100).toInt()}%' : '${v.toInt()} px',
-                style: GoogleFonts.inter(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
+        content: StatefulBuilder(
+          builder: (ctx, setState) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ShaderMask(
+                  shaderCallback: (b) => LinearGradient(
+                    colors: [
+                      theme.colorScheme.primary,
+                      theme.colorScheme.secondary,
+                    ],
+                  ).createShader(b),
+                  child: Text(
+                    isPercentage ? '${(v * 100).toInt()}%' : '${v.toInt()} px',
+                    style: GoogleFonts.inter(
+                      fontSize: 32,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SliderTheme(
-              data: SliderTheme.of(ctx).copyWith(
-                activeTrackColor: theme.colorScheme.primary,
-                thumbColor: theme.colorScheme.primary,
-                inactiveTrackColor: theme.colorScheme.onSurface.withValues(alpha: 0.12),
-                overlayColor: theme.colorScheme.primary.withValues(alpha: 0.2),
-              ),
-              child: Slider(
-                value: v,
-                min: min,
-                max: max,
-                divisions: divisions ?? (max - min).toInt(),
-                onChanged: (nv) {
-                  setState(() => v = nv);
-                  onChanged(nv);
-                },
-              ),
-            ),
-          ]);
-        }),
+                const SizedBox(height: 8),
+                SliderTheme(
+                  data: SliderTheme.of(ctx).copyWith(
+                    activeTrackColor: theme.colorScheme.primary,
+                    thumbColor: theme.colorScheme.primary,
+                    inactiveTrackColor: theme.colorScheme.onSurface.withValues(
+                      alpha: 0.12,
+                    ),
+                    overlayColor: theme.colorScheme.primary.withValues(
+                      alpha: 0.2,
+                    ),
+                  ),
+                  child: Slider(
+                    value: v,
+                    min: min,
+                    max: max,
+                    divisions: divisions ?? (max - min).toInt(),
+                    onChanged: (nv) {
+                      setState(() => v = nv);
+                      onChanged(nv);
+                    },
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -953,7 +1077,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: isSelected ? theme.colorScheme.primary.withValues(alpha: 0.1) : Colors.transparent,
+        color: isSelected
+            ? theme.colorScheme.primary.withValues(alpha: 0.1)
+            : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isSelected
@@ -965,14 +1091,22 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         dense: true,
         title: title,
         trailing: isSelected
-            ? Icon(LucideIcons.check, color: theme.colorScheme.primary, size: 16)
+            ? Icon(
+                LucideIcons.check,
+                color: theme.colorScheme.primary,
+                size: 16,
+              )
             : null,
         onTap: onTap,
       ),
     );
   }
 
-  void _showFontFamilyDialog(BuildContext context, String current, ValueChanged<String> onChanged) {
+  void _showFontFamilyDialog(
+    BuildContext context,
+    String current,
+    ValueChanged<String> onChanged,
+  ) {
     final theme = Theme.of(context);
     const fonts = [
       'JetBrains Mono',
@@ -996,7 +1130,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           AppLocalizations.of(context)!.selectFontFamily,
-          style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontWeight: FontWeight.bold),
+          style: GoogleFonts.inter(
+            color: theme.colorScheme.onSurface,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         content: SizedBox(
           width: double.maxFinite,
@@ -1006,7 +1143,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             itemBuilder: (ctx, i) {
               final font = fonts[i];
               final isSel =
-                  current.toLowerCase().replaceAll(' ', '') == font.toLowerCase().replaceAll(' ', '');
+                  current.toLowerCase().replaceAll(' ', '') ==
+                  font.toLowerCase().replaceAll(' ', '');
               TextStyle textStyle;
               try {
                 textStyle = font == 'Monospace'
@@ -1020,7 +1158,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 isSelected: isSel,
                 title: Text(
                   font,
-                  style: textStyle.copyWith(color: theme.colorScheme.onSurface, fontSize: 14),
+                  style: textStyle.copyWith(
+                    color: theme.colorScheme.onSurface,
+                    fontSize: 14,
+                  ),
                 ),
                 onTap: () {
                   onChanged(font);
@@ -1052,18 +1193,24 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   String _editorThemeName(BuildContext context, String theme) =>
       _editorThemes[theme] ?? 'VS Code Dark+';
 
-  void _showEditorThemeDialog(BuildContext context, String current, ValueChanged<String> onChanged) {
+  void _showEditorThemeDialog(
+    BuildContext context,
+    String current,
+    ValueChanged<String> onChanged,
+  ) {
     final theme = Theme.of(context);
     final entries = _editorThemes.entries.toList();
-    final isRu = Localizations.localeOf(context).languageCode == 'ru';
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: theme.colorScheme.surfaceContainerHigh,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
-          isRu ? 'Тема синтаксиса редактора' : 'Editor Syntax Theme',
-          style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontWeight: FontWeight.bold),
+          AppLocalizations.of(context)!.editorSyntaxThemeTitle,
+          style: GoogleFonts.inter(
+            color: theme.colorScheme.onSurface,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         content: SizedBox(
           width: double.maxFinite,
@@ -1105,7 +1252,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
-  void _showSchemeDialog(BuildContext context, String current, ValueChanged<String> onChanged) {
+  void _showSchemeDialog(
+    BuildContext context,
+    String current,
+    ValueChanged<String> onChanged,
+  ) {
     final theme = Theme.of(context);
     const schemes = [
       ['mandyRed', 'Mandy Red'],
@@ -1125,7 +1276,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           AppLocalizations.of(context)!.selectPalette,
-          style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontWeight: FontWeight.bold),
+          style: GoogleFonts.inter(
+            color: theme.colorScheme.onSurface,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         content: SizedBox(
           width: double.maxFinite,
@@ -1139,10 +1293,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               return ListTile(
                 title: Text(
                   name,
-                  style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontSize: 14),
+                  style: GoogleFonts.inter(
+                    color: theme.colorScheme.onSurface,
+                    fontSize: 14,
+                  ),
                 ),
                 trailing: isSel
-                    ? Icon(LucideIcons.check, color: theme.colorScheme.primary, size: 16)
+                    ? Icon(
+                        LucideIcons.check,
+                        color: theme.colorScheme.primary,
+                        size: 16,
+                      )
                     : null,
                 onTap: () {
                   onChanged(id);
@@ -1156,7 +1317,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
-  void _showColorPickerDialog(BuildContext context, Color? current, ValueChanged<Color?> onChanged) {
+  void _showColorPickerDialog(
+    BuildContext context,
+    Color? current,
+    ValueChanged<Color?> onChanged,
+  ) {
     final theme = Theme.of(context);
     const colors = [
       Colors.blueAccent,
@@ -1177,7 +1342,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           AppLocalizations.of(context)!.accentColor,
-          style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontWeight: FontWeight.bold),
+          style: GoogleFonts.inter(
+            color: theme.colorScheme.onSurface,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1186,26 +1354,28 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               spacing: 12,
               runSpacing: 12,
               children: colors
-                  .map((c) => GestureDetector(
-                        onTap: () {
-                          onChanged(c);
-                          Navigator.pop(ctx);
-                        },
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: c,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: current?.toARGB32() == c.toARGB32()
-                                  ? theme.colorScheme.onSurface
-                                  : Colors.transparent,
-                              width: 3,
-                            ),
+                  .map(
+                    (c) => GestureDetector(
+                      onTap: () {
+                        onChanged(c);
+                        Navigator.pop(ctx);
+                      },
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: c,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: current?.toARGB32() == c.toARGB32()
+                                ? theme.colorScheme.onSurface
+                                : Colors.transparent,
+                            width: 3,
                           ),
                         ),
-                      ))
+                      ),
+                    ),
+                  )
                   .toList(),
             ),
             const SizedBox(height: 20),
@@ -1217,7 +1387,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               child: Text(
                 AppLocalizations.of(context)!.resetToDefault,
                 style: TextStyle(
-                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                  color: theme.colorScheme.onSurfaceVariant.withValues(
+                    alpha: 0.5,
+                  ),
                   fontSize: 10,
                 ),
               ),
@@ -1250,7 +1422,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           AppLocalizations.of(context)!.selectLanguage,
-          style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontWeight: FontWeight.bold),
+          style: GoogleFonts.inter(
+            color: theme.colorScheme.onSurface,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         content: SizedBox(
           width: double.maxFinite,
@@ -1264,7 +1439,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 isSelected: currentLocale.languageCode == item.key,
                 title: Text(
                   item.value,
-                  style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontSize: 14),
+                  style: GoogleFonts.inter(
+                    color: theme.colorScheme.onSurface,
+                    fontSize: 14,
+                  ),
                 ),
                 onTap: () {
                   ref.read(localeProvider.notifier).setLocale(Locale(item.key));

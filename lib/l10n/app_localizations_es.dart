@@ -5420,4 +5420,181 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get roxumCopiedCheck => 'Copiado ✓';
+
+  @override
+  String cpuLoadWithBuild(String total, String build, String ide) => 'CPU $total% · compilación $build% · IDE $ide%';
+
+  @override
+  String cpuLoadIdle(String total, String ide) => 'CPU $total% · IDE $ide%';
+
+  @override
+  String buildCoresAndRam(String cores, int totalCores, String ram) => 'Compilación usando $cores de $totalCores núcleos · RAM $ram';
+
+  @override
+  String get requiredComponentsTitle => 'Componentes necesarios';
+
+  @override
+  String projectNameTypeLabel(String name, String type) => 'Proyecto: $name ($type)';
+
+  @override
+  String missingComponentsDesc(int count) => 'Faltan componentes para el funcionamiento completo y la compilación de este proyecto ($count):';
+
+  @override
+  String get notInstalledLabel => 'No instalado';
+
+  @override
+  String get installAllOneClick => 'Instalar todo en 1 clic';
+
+  @override
+  String installingComponentsTerminal(int count) => 'Instalación de componentes iniciada en la terminal ($count)';
+
+  @override
+  String get laterAction => 'Más tarde';
+
+  @override
+  String get allSettingsCategory => 'Todos los ajustes';
+
+  @override
+  String get terminalAndBuildCategory => 'Terminal y Compilación';
+
+  @override
+  String get editorSyntaxThemeTitle => 'Tema de sintaxis del editor';
+
+  @override
+  String get formatOnSaveTitle => 'Formatear al guardar';
+
+  @override
+  String get formatOnSaveSubtitle => 'Formatear código automáticamente con LSP al guardar un archivo';
+
+  @override
+  String get keyboardSoundTitle => 'Sonido de teclado (Switches ASMR)';
+
+  @override
+  String get keyboardSoundSubtitle => 'Elige switches mecánicos (Cherry Blue, Holy Panda) y respuesta';
+
+  @override
+  String get terminalApkSdkHeader => 'Terminal, Compilación APK y SDK';
+
+  @override
+  String get customizeUiVirtualKeysTitle => 'Personalizar UI y teclas virtuales';
+
+  @override
+  String get customizeUiVirtualKeysSubtitle => 'Configurar altura de botones, fuente, orden y pestañas';
+
+  @override
+  String get terminalFontFamilyTitle => 'Fuente de la terminal';
+
+  @override
+  String get deviceScreenSimulatorTitle => 'Simulador de pantallas';
+
+  @override
+  String get deviceScreenSimulatorSubtitle => 'Previsualizar UI en tamaños de teléfono y tableta';
+
+  @override
+  String get aiAgentApiKeysHeader => 'Agente IA y claves API';
+
+  @override
+  String get apiKeyNotSet => 'No configurado';
+
+  @override
+  String get apiKeyNotSetAllModels => 'No configurado (acceso a todos los modelos)';
+
+  @override
+  String get freeBackgroundRamTitle => 'Liberar RAM en segundo plano (Gradle / LSP)';
+
+  @override
+  String freeBackgroundRamSubtitle(String appRam, String freeGb, String totalGb) => 'Quantum IDE usa $appRam • Libre en dispositivo: $freeGb de $totalGb GB';
+
+  @override
+  String get freeRamBadge => 'LIBERAR';
+
+  @override
+  String get backgroundDaemonsStoppedMsg => 'Demonios de Gradle/Kotlin detenidos, memoria liberada';
+
+  @override
+  String get networkInspectorSubtitle => 'Inspeccionar peticiones HTTP/REST y exportar cURL';
+
+  @override
+  String get systemLogsTitle => 'Registros del sistema (Talker)';
+
+  @override
+  String get systemLogsSubtitle => 'Diagnóstico del IDE y registros de ejecución';
+
+  @override
+  String get stackWebSummary => 'Preinstalado: Node.js, npm, Git';
+
+  @override
+  String get stackPythonSummary => 'Python 3 preinstalado; instala: pip, venv';
+
+  @override
+  String get stackAndroidSummary => 'JDK 17 y Flutter preinstalados; instala si es necesario';
+
+  @override
+  String get stackJava21Summary => 'Instala: openjdk-21-jdk-headless';
+
+  @override
+  String get stackCppSummary => 'Clang/CMake preinstalado; instala: gcc, g++, make, gdb';
+
+  @override
+  String get stackGoSummary => 'Instala: golang-go';
+
+  @override
+  String get stackRustSummary => 'Instala: rustc, cargo';
+
+  @override
+  String get stackPhpSummary => 'Instala: php-cli, composer';
+
+  @override
+  String get enablingNativeRootLog => 'Activando ejecución directa en el kernel del dispositivo (Modo Root)...';
+
+  @override
+  String get nativeRootReadyLog => '✓ Entorno de kernel nativo listo sin descargar Ubuntu.';
+
+  @override
+  String get linuxEnvUpdateAvailable => 'Actualización del entorno Linux disponible';
+
+  @override
+  String get ubuntu2404UpdateSubtitle => 'Nueva imagen Ubuntu 24.04 LTS + Flutter 3.50.0';
+
+  @override
+  String currentEnvSummary(String os, String glibc, String flutter) => 'Entorno actual: $os · GLIBC $glibc · Flutter $flutter';
+
+  @override
+  String get glibcUpgradeNote => '• GLIBC 2.31 → GLIBC 2.39 (requerido para Dart 3.14 / Flutter 3.50+)';
+
+  @override
+  String get includedToolsNote => '• Incluye: Git, Node.js, Python 3, Clang/CMake, JDK 17, Flutter 3.50';
+
+  @override
+  String get projectsPreservedNote => 'Tus proyectos (/root/projects), .ssh, .gitconfig, .gemini y ajustes se conservarán automáticamente.';
+
+  @override
+  String get updateToUbuntu2404Btn => 'Actualizar a Ubuntu 24.04';
+
+  @override
+  String get nativeRootModeStatus => 'Modo: Ejecución directa en el kernel del dispositivo (Root / Sin Ubuntu)';
+
+  @override
+  String get executionModeHeader => 'Modo de ejecución';
+
+  @override
+  String get ubuntuProotSubtitle => 'Descargar contenedor Ubuntu (sin Root)';
+
+  @override
+  String get nativeKernelRootTitle => 'Kernel propio (Root)';
+
+  @override
+  String get nativeKernelRootActive => '✓ Root activo: ejecutar sin descargar Ubuntu';
+
+  @override
+  String get nativeKernelRootSubtitle => 'Directamente en el kernel del dispositivo sin descargar Ubuntu';
+
+  @override
+  String get preinstalledStacksNote => 'Ya incluido en la imagen: Git, Node.js, Python 3, Clang/CMake, JDK 17 y Flutter. Selecciona qué más instalar (lo ya instalado se omitirá):';
+
+  @override
+  String get launchOnNativeKernelBtn => 'Iniciar en kernel del dispositivo (Sin Ubuntu)';
+
+  @override
+  String get inImageBadge => 'Incluido';
 }

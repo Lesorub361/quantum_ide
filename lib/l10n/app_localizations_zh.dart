@@ -5236,4 +5236,181 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get roxumCopiedCheck => '已复制 ✓';
+
+  @override
+  String cpuLoadWithBuild(String total, String build, String ide) => 'CPU $total% · 构建 $build% · IDE $ide%';
+
+  @override
+  String cpuLoadIdle(String total, String ide) => 'CPU $total% · IDE $ide%';
+
+  @override
+  String buildCoresAndRam(String cores, int totalCores, String ram) => '构建占用 $cores/$totalCores 核心 · 内存 $ram';
+
+  @override
+  String get requiredComponentsTitle => '所需组件';
+
+  @override
+  String projectNameTypeLabel(String name, String type) => '项目：$name ($type)';
+
+  @override
+  String missingComponentsDesc(int count) => '检测到该项目完整运行与构建缺少以下组件（$count 个）：';
+
+  @override
+  String get notInstalledLabel => '未安装';
+
+  @override
+  String get installAllOneClick => '一键全部安装';
+
+  @override
+  String installingComponentsTerminal(int count) => '已在终端开始安装组件（$count 个）';
+
+  @override
+  String get laterAction => '稍后';
+
+  @override
+  String get allSettingsCategory => '全部设置';
+
+  @override
+  String get terminalAndBuildCategory => '终端与构建';
+
+  @override
+  String get editorSyntaxThemeTitle => '编辑器语法主题';
+
+  @override
+  String get formatOnSaveTitle => '保存时格式化';
+
+  @override
+  String get formatOnSaveSubtitle => '保存文件时自动使用 LSP 格式化代码';
+
+  @override
+  String get keyboardSoundTitle => '键盘音效（机械轴 ASMR）';
+
+  @override
+  String get keyboardSoundSubtitle => '选择机械轴体（Cherry Blue、Holy Panda）与反馈音效';
+
+  @override
+  String get terminalApkSdkHeader => '终端、APK 构建与 SDK';
+
+  @override
+  String get customizeUiVirtualKeysTitle => '自定义界面与虚拟按键';
+
+  @override
+  String get customizeUiVirtualKeysSubtitle => '配置按键高度、字体、排列顺序与标签页';
+
+  @override
+  String get terminalFontFamilyTitle => '终端字体';
+
+  @override
+  String get deviceScreenSimulatorTitle => '设备屏幕模拟器';
+
+  @override
+  String get deviceScreenSimulatorSubtitle => '在手机和平板屏幕尺寸下预览界面';
+
+  @override
+  String get aiAgentApiKeysHeader => 'AI 助手与 API 密钥';
+
+  @override
+  String get apiKeyNotSet => '未设置';
+
+  @override
+  String get apiKeyNotSetAllModels => '未设置（可访问所有模型）';
+
+  @override
+  String get freeBackgroundRamTitle => '释放后台内存（Gradle / LSP）';
+
+  @override
+  String freeBackgroundRamSubtitle(String appRam, String freeGb, String totalGb) => 'Quantum IDE 占用 $appRam • 设备可用：$freeGb / $totalGb GB';
+
+  @override
+  String get freeRamBadge => '清理内存';
+
+  @override
+  String get backgroundDaemonsStoppedMsg => '已停止 Gradle/Kotlin 后台守护进程，内存已释放';
+
+  @override
+  String get networkInspectorSubtitle => '检查 HTTP/REST 请求并导出为 cURL';
+
+  @override
+  String get systemLogsTitle => '系统日志（Talker）';
+
+  @override
+  String get systemLogsSubtitle => 'IDE 诊断与运行时日志';
+
+  @override
+  String get stackWebSummary => '镜像已内置：Node.js、npm、Git';
+
+  @override
+  String get stackPythonSummary => '已内置 Python 3；额外安装：pip、venv';
+
+  @override
+  String get stackAndroidSummary => '已内置 JDK 17 与 Flutter；按需补充安装';
+
+  @override
+  String get stackJava21Summary => '将安装：openjdk-21-jdk-headless';
+
+  @override
+  String get stackCppSummary => '已内置 Clang/CMake；额外安装：gcc、g++、make、gdb';
+
+  @override
+  String get stackGoSummary => '将安装：golang-go';
+
+  @override
+  String get stackRustSummary => '将安装：rustc、cargo';
+
+  @override
+  String get stackPhpSummary => '将安装：php-cli、composer';
+
+  @override
+  String get enablingNativeRootLog => '正在启用设备内核直接运行模式（Root 模式）...';
+
+  @override
+  String get nativeRootReadyLog => '✓ 原生内核环境已就绪（无需下载 Ubuntu）。';
+
+  @override
+  String get linuxEnvUpdateAvailable => '有可用的 Linux 环境更新';
+
+  @override
+  String get ubuntu2404UpdateSubtitle => '新版 Ubuntu 24.04 LTS + Flutter 3.50.0 镜像';
+
+  @override
+  String currentEnvSummary(String os, String glibc, String flutter) => '当前环境：$os · GLIBC $glibc · Flutter $flutter';
+
+  @override
+  String get glibcUpgradeNote => '• GLIBC 2.31 → GLIBC 2.39（Dart 3.14 / Flutter 3.50+ 所需）';
+
+  @override
+  String get includedToolsNote => '• 已包含：Git、Node.js、Python 3、Clang/CMake、JDK 17、Flutter 3.50';
+
+  @override
+  String get projectsPreservedNote => '您的项目（/root/projects）、.ssh、.gitconfig、.gemini 及设置将自动保留。';
+
+  @override
+  String get updateToUbuntu2404Btn => '更新到 Ubuntu 24.04';
+
+  @override
+  String get nativeRootModeStatus => '模式：直接在设备内核运行（Root / 无需 Ubuntu）';
+
+  @override
+  String get executionModeHeader => '运行模式（Execution Mode）';
+
+  @override
+  String get ubuntuProotSubtitle => '下载 Ubuntu 容器（无需 Root）';
+
+  @override
+  String get nativeKernelRootTitle => '设备内核（Root）';
+
+  @override
+  String get nativeKernelRootActive => '✓ Root 已激活：无需下载 Ubuntu 即可运行';
+
+  @override
+  String get nativeKernelRootSubtitle => '直接在设备内核运行，无需下载 Ubuntu';
+
+  @override
+  String get preinstalledStacksNote => '镜像已内置：Git、Node.js、Python 3、Clang/CMake、JDK 17 与 Flutter。请选择需要额外安装的工具（已安装的将自动跳过）：';
+
+  @override
+  String get launchOnNativeKernelBtn => '在设备内核上启动（无需 Ubuntu）';
+
+  @override
+  String get inImageBadge => '已内置';
 }

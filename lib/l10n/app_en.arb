@@ -231,7 +231,7 @@
   "modelLabel": "MODEL",
   "searching": "Searching...",
   "findModels": "Find Models",
-  "searchModelHint": "Search by model name...",
+  "searchModelHint": "Search model (qwen, gemini, free...)",
   "customModelHint": "Or enter model name manually...",
   "modelInstalled": "Model set to {name}",
   "@modelInstalled": {
@@ -1070,7 +1070,7 @@
   "archiveExtracted": "Archive successfully extracted!",
   "archiveCreated": "Archive successfully created!",
   "compressToZip": "Compress to ZIP",
-  "folderLabel": "Folder: {name}",
+  "folderLabel": "Folder",
   "@folderLabel": {
     "placeholders": {
       "name": {
@@ -1225,16 +1225,10 @@
       }
     }
   },
-  "filesChangedCount": "Files changed: {count} (+{additions} -{deletions})",
+  "filesChangedCount": "{count} file(s)",
   "@filesChangedCount": {
     "placeholders": {
       "count": {
-        "type": "int"
-      },
-      "additions": {
-        "type": "int"
-      },
-      "deletions": {
         "type": "int"
       }
     }
@@ -1996,40 +1990,52 @@
   "adbUsbOtgError": "USB OTG error: {error}",
   "@adbUsbOtgError": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adbProtocolFault": "ADB protocol fault:\n1. Disable VPN on your phone (VPN intercepts local Wi-Fi traffic).\n2. For Android 11+, run '2. Pair by code' first (6-digit code).\n3. ADB server was restarted automatically.",
   "adbConnectFailedDetail": "Failed to connect to {target}:\n1. Disable VPN.\n2. Ensure both phones are on the same Wi-Fi network.\n3. Ensure Wireless Debugging is active and the screen is on.",
   "@adbConnectFailedDetail": {
     "placeholders": {
-      "target": { "type": "String" }
+      "target": {
+        "type": "String"
+      }
     }
   },
   "adbOutdatedNoPair": "Outdated ADB installed (lacks 'pair' command for Android 11+). Update ADB using the button below.",
   "adbUpgradeSuccess": "✅ ADB updated to modern version:\n{version}",
   "@adbUpgradeSuccess": {
     "placeholders": {
-      "version": { "type": "String" }
+      "version": {
+        "type": "String"
+      }
     }
   },
   "adbUpgradeError": "ADB update error: {error}",
   "@adbUpgradeError": {
     "placeholders": {
-      "error": { "type": "String" }
+      "error": {
+        "type": "String"
+      }
     }
   },
   "adbEnterIpPort": "Enter IP and port (e.g. 192.168.1.15:5555)",
   "adbWifiTimeout": "Connection timeout to {target}. Check IP, main Wi-Fi debugging port, and AP Isolation.",
   "@adbWifiTimeout": {
     "placeholders": {
-      "target": { "type": "String" }
+      "target": {
+        "type": "String"
+      }
     }
   },
   "adbResponsePrefix": "ADB response: {res}",
   "@adbResponsePrefix": {
     "placeholders": {
-      "res": { "type": "String" }
+      "res": {
+        "type": "String"
+      }
     }
   },
   "adbEnterIpPortAndCode": "Enter IP:port and 6-digit pairing code",
@@ -2037,13 +2043,17 @@
   "adbPairTimeout": "No response from {target} while pairing. Keep the 6-digit code dialog open and disable AP Isolation.",
   "@adbPairTimeout": {
     "placeholders": {
-      "target": { "type": "String" }
+      "target": {
+        "type": "String"
+      }
     }
   },
   "adbReconnectDone": "Reset and reconnected {id}",
   "@adbReconnectDone": {
     "placeholders": {
-      "id": { "type": "String" }
+      "id": {
+        "type": "String"
+      }
     }
   },
   "adbServerRestarted": "ADB server restarted successfully",
@@ -2053,18 +2063,26 @@
   "adbHostInstallLaunched": "Android system installer launched for {path}",
   "@adbHostInstallLaunched": {
     "placeholders": {
-      "path": { "type": "String" }
+      "path": {
+        "type": "String"
+      }
     }
   },
   "adbEnvChecked": "✅ ADB verified and ready:\n{version}",
   "@adbEnvChecked": {
     "placeholders": {
-      "version": { "type": "String" }
+      "version": {
+        "type": "String"
+      }
     }
   },
   "devtoolsMatchesCount": "{count} matches",
   "@devtoolsMatchesCount": {
-    "placeholders": { "count": { "type": "int" } }
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "devtoolsMatchesFound": "Matches found:",
   "devtoolsCopied": "Copied!",
@@ -2072,32 +2090,56 @@
   "devtoolsJsonMinified": "⚡ JSON minified to a single line",
   "devtoolsJsonSyntaxError": "❌ JSON syntax error: {error}",
   "@devtoolsJsonSyntaxError": {
-    "placeholders": { "error": { "type": "String" } }
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
   },
   "devtoolsJwtInvalidFormat": "Invalid JWT format (expected 3 dot-separated parts).",
   "devtoolsJwtDecodeError": "Token decode error: {error}",
   "@devtoolsJwtDecodeError": {
-    "placeholders": { "error": { "type": "String" } }
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
   },
   "devtoolsJwtPasteHint": "Paste JWT Token",
   "devtoolsJwtExpired": "Token EXPIRED: {date}",
   "@devtoolsJwtExpired": {
-    "placeholders": { "date": { "type": "String" } }
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   },
   "devtoolsJwtActiveUntil": "Token ACTIVE until: {date}",
   "@devtoolsJwtActiveUntil": {
-    "placeholders": { "date": { "type": "String" } }
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   },
   "devtoolsSourceText": "Source text",
   "serversAndRun": "Servers & Run",
   "sftpEnterHost": "Enter server address (Host / IP)",
   "sftpConnectError": "SSH/SFTP connection error: {error}",
   "@sftpConnectError": {
-    "placeholders": { "error": { "type": "String" } }
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
   },
   "sftpNavigateError": "Navigation error: {error}",
   "@sftpNavigateError": {
-    "placeholders": { "error": { "type": "String" } }
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
   },
   "sftpDisconnect": "Disconnect",
   "sftpConnectTitle": "SFTP Connection",
@@ -2108,8 +2150,12 @@
   "sftpFileInfo": "File: {name} ({size})",
   "@sftpFileInfo": {
     "placeholders": {
-      "name": { "type": "String" },
-      "size": { "type": "String" }
+      "name": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
     }
   },
   "commandPalette": "Command Palette",
@@ -2127,14 +2173,38 @@
   "noRecentProjects": "No recent projects",
   "gitStatusHeader": "GIT STATUS",
   "branchLabel": "Branch: {branch}",
-  "@branchLabel": { "placeholders": { "branch": { "type": "String" } } },
+  "@branchLabel": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
   "changedFilesCount": "Changed files: {count}",
-  "@changedFilesCount": { "placeholders": { "count": { "type": "int" } } },
+  "@changedFilesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "pathCopied": "Path copied: {name}",
-  "@pathCopied": { "placeholders": { "name": { "type": "String" } } },
+  "@pathCopied": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "quickSnippets": "Quick Code Snippets",
   "goToLineRange": "Go to line (1–{total})",
-  "@goToLineRange": { "placeholders": { "total": { "type": "int" } } },
+  "@goToLineRange": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "lineNumberHint": "Line number...",
   "goToAction": "Go",
   "cursorLeft": "Cursor left",
@@ -2146,9 +2216,21 @@
   "buildCacheAlreadyEmpty": "Build cache is already empty",
   "cleanBuildCacheTitle": "Clean build cache?",
   "cleanBuildCacheConfirm": "Only temporary folders (build, .dart_tool, android/.gradle, android/app/build) will be deleted.\n\nSpace to free: {size}\nProject source code will not be affected.",
-  "@cleanBuildCacheConfirm": { "placeholders": { "size": { "type": "String" } } },
+  "@cleanBuildCacheConfirm": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "cleanBuildCacheDone": "Build cache cleaned ({size})",
-  "@cleanBuildCacheDone": { "placeholders": { "size": { "type": "String" } } },
+  "@cleanBuildCacheDone": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "downloadFromGitMenu": "Download from Git (file/folder)",
   "insertAction": "Insert",
   "minimizeWindow": "Minimize",
@@ -2164,7 +2246,13 @@
   "terminalAppearanceTooltip": "Background, palette and font",
   "terminalHubTooltip": "Quantum Terminal Hub (AI, Paths, Processes)",
   "selectedCharsCount": "Selected chars: {count}",
-  "@selectedCharsCount": { "placeholders": { "count": { "type": "int" } } },
+  "@selectedCharsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "selectTextHint": "Select text directly in terminal (long press or drag)",
   "emptyTerminalOutput": "(Empty terminal output)",
   "filterAll": "All",
@@ -2178,14 +2266,41 @@
   "apkNotBuiltYet": "APK is not built yet. Click Build APK first.",
   "apkOutdatedTitle": "APK Outdated",
   "apkOutdatedMessage": "Project files were modified since the last APK build ({fileName}).\n\nRebuilding is recommended. Install existing APK anyway?",
-  "@apkOutdatedMessage": { "placeholders": { "fileName": { "type": "String" } } },
+  "@apkOutdatedMessage": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
   "installAnyway": "Install anyway",
   "installingApkWithoutAdb": "Installing {fileName} ({size})...",
-  "@installingApkWithoutAdb": { "placeholders": { "fileName": { "type": "String" }, "size": { "type": "String" } } },
+  "@installingApkWithoutAdb": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "installStartedNatively": "Installation started natively ({method})",
-  "@installStartedNatively": { "placeholders": { "method": { "type": "String" } } },
+  "@installStartedNatively": {
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
   "installErrorMsg": "Installation error: {message}",
-  "@installErrorMsg": { "placeholders": { "message": { "type": "String" } } },
+  "@installErrorMsg": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
   "buildDoctorLabel": "Build Doctor",
   "acceleratorsLabel": "Accelerators",
   "selectBuildLabel": "Build Commands ▾",
@@ -2197,9 +2312,21 @@
   "buildProfileSafeDesc": "Safe (Anti-Crash)",
   "buildWebToApk": "Build APK (Web→APK)",
   "errorDiagnosticsCount": "Error diagnostics ({count})",
-  "@errorDiagnosticsCount": { "placeholders": { "count": { "type": "int" } } },
+  "@errorDiagnosticsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "tipPrefix": "💡 Tip: {tip}",
-  "@tipPrefix": { "placeholders": { "tip": { "type": "String" } } },
+  "@tipPrefix": {
+    "placeholders": {
+      "tip": {
+        "type": "String"
+      }
+    }
+  },
   "sendTextToPhoneTitle": "Send text to phone",
   "enterTextToSendHint": "Enter text to send...",
   "sendAction": "Send",
@@ -2207,11 +2334,32 @@
   "installApkOnPhoneTitle": "Install APK on phone",
   "selectApkToInstallViaAdb": "Select a file to install via USB/ADB:",
   "installingApkOnDevice": "Installing {name} on {device}...",
-  "@installingApkOnDevice": { "placeholders": { "name": { "type": "String" }, "device": { "type": "String" } } },
+  "@installingApkOnDevice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "device": {
+        "type": "String"
+      }
+    }
+  },
   "noLogcatEntriesForFilter": "No logcat entries for filter {level}",
-  "@noLogcatEntriesForFilter": { "placeholders": { "level": { "type": "String" } } },
+  "@noLogcatEntriesForFilter": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
   "logcatFetchError": "Error fetching logcat: {error}",
-  "@logcatFetchError": { "placeholders": { "error": { "type": "String" } } },
+  "@logcatFetchError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "wifiAdbConnectTitle": "ADB Wi-Fi Connection",
   "directConnection": "Direct connection",
   "pairingAndroid11": "Pairing (Android 11+)",
@@ -2223,9 +2371,21 @@
   "enterIpPortError": "Enter IP address and port",
   "pairingInProgress": "Pairing...",
   "connectingToTarget": "Connecting to {target}...",
-  "@connectingToTarget": { "placeholders": { "target": { "type": "String" } } },
+  "@connectingToTarget": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
   "pairingNextStepHint": "{result}\nNow enter the main Wi-Fi debugging port and tap \"Connect\".",
-  "@pairingNextStepHint": { "placeholders": { "result": { "type": "String" } } },
+  "@pairingNextStepHint": {
+    "placeholders": {
+      "result": {
+        "type": "String"
+      }
+    }
+  },
   "pairAction": "Pair",
   "connectAction": "Connect",
   "noDevicesConnected": "No devices connected",
@@ -2243,18 +2403,42 @@
   "rsaConfirmationInstructions": "Unlock the second phone's screen.\nIn the Android prompt, check \"Always allow from this computer\" and tap OK.",
   "checkStatusAction": "Check status",
   "deviceOfflineTitle": "Phone is Offline ({id})",
-  "@deviceOfflineTitle": { "placeholders": { "id": { "type": "String" } } },
+  "@deviceOfflineTitle": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
   "deviceOfflineInstructions": "Reconnect the Type-C cable or tap Reconnect USB.",
   "reconnectUsbAction": "Reconnect USB",
   "capturingScreen": "Capturing screen {title}...",
-  "@capturingScreen": { "placeholders": { "title": { "type": "String" } } },
+  "@capturingScreen": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "pauseStreamTooltip": "Pause stream",
   "resumeStreamTooltip": "Resume stream",
   "takeScreenshotTooltip": "Save screenshot to project",
   "screenshotSaved": "Screenshot saved:\n{path}",
-  "@screenshotSaved": { "placeholders": { "path": { "type": "String" } } },
+  "@screenshotSaved": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "screenshotError": "Screenshot error: {error}",
-  "@screenshotError": { "placeholders": { "error": { "type": "String" } } },
+  "@screenshotError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "refreshRateTooltip": "Refresh rate",
   "fpsFast": "5 FPS (fast)",
   "fpsStandard": "2 FPS (standard)",
@@ -2283,36 +2467,99 @@
   "buildSucceededTitle": "Build ready",
   "buildInProgressTitle": "Building…",
   "gradleQuietHeartbeat": "Gradle is working, no output for {seconds}s — normal for long stages",
-  "@gradleQuietHeartbeat": { "placeholders": { "seconds": { "type": "int" } } },
+  "@gradleQuietHeartbeat": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "sizeInspectorLabel": "Size Inspector",
   "workspaceDirNotSelected": "Workspace directory not selected",
   "selectValidKeystoreFile": "Select a valid keystore file (.jks)",
   "keyCopiedToAndroid": "✓ Key {fileName} copied to android/ and android/app/",
-  "@keyCopiedToAndroid": { "placeholders": { "fileName": { "type": "String" } } },
+  "@keyCopiedToAndroid": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
   "keyPropertiesCreated": "✓ Created android/key.properties with your passwords",
   "projectReadyForReleaseApk": "✓ Project is ready for automatic Release APK builds!",
   "keyConfiguredInProject": "✓ Key {fileName} configured in project!",
-  "@keyConfiguredInProject": { "placeholders": { "fileName": { "type": "String" } } },
+  "@keyConfiguredInProject": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
   "keyConfigError": "Key configuration error: {error}",
-  "@keyConfigError": { "placeholders": { "error": { "type": "String" } } },
+  "@keyConfigError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "applyKeyToProjectButton": "Apply key to project (Configure key.properties)",
   "buildTargetDialogTitle": "Build Target & Resources",
   "projectLabel": "Project: {name}",
-  "@projectLabel": { "placeholders": { "name": { "type": "String" } } },
+  "@projectLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "buildTargetDialogSubtitle": "Configure target architecture and core optimization",
   "deviceHardwareResources": "Device Hardware Resources",
   "cpuCoresCount": "{count} CPU cores",
-  "@cpuCoresCount": { "placeholders": { "count": { "type": "int" } } },
+  "@cpuCoresCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "memoryLabel": "Memory",
   "memoryFreeOfTotal": "{free} MB free / {total} MB",
-  "@memoryFreeOfTotal": { "placeholders": { "free": { "type": "int" }, "total": { "type": "int" } } },
+  "@memoryFreeOfTotal": {
+    "placeholders": {
+      "free": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "gradleWorkersLabel": "Gradle Workers",
   "workersOfCoresJvm": "{workers} of {cores} cores (JVM {heapMb}M)",
-  "@workersOfCoresJvm": { "placeholders": { "workers": { "type": "int" }, "cores": { "type": "int" }, "heapMb": { "type": "int" } } },
+  "@workersOfCoresJvm": {
+    "placeholders": {
+      "workers": {
+        "type": "int"
+      },
+      "cores": {
+        "type": "int"
+      },
+      "heapMb": {
+        "type": "int"
+      }
+    }
+  },
   "performanceProfileLabel": "Performance profile:",
   "build4xFaster": "4x faster build",
   "workersCountLabel": "{count} workers",
-  "@workersCountLabel": { "placeholders": { "count": { "type": "int" } } },
+  "@workersCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "modeTurboMax": "Turbo (Max)",
   "modeAutoBalanced": "Auto (Balanced)",
   "modeEco2Cores": "Eco (2 cores)",
@@ -2349,7 +2596,6 @@
   "cmdGenHint": "e.g.: build apk for all architectures or clean cache...",
   "quickSmartScenarios": "Quick smart scenarios:",
   "searchProjectFilesHint": "Search project files...",
-  "noFilesFound": "No files found",
   "insertIntoTerminal": "Insert into terminal",
   "editInMicro": "Edit in Micro",
   "searchCmdHistoryHint": "Search command history...",
@@ -2379,17 +2625,47 @@
   "installingApkEllipsis": "Installing APK...",
   "installedSuccessCheck": "✓ Installed successfully",
   "installErrorWithMsg": "Installation error: {message}",
-  "@installErrorWithMsg": { "placeholders": { "message": { "type": "String" } } },
+  "@installErrorWithMsg": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
   "shareBuildText": "QuantumIDE Build: {fileName}",
-  "@shareBuildText": { "placeholders": { "fileName": { "type": "String" } } },
+  "@shareBuildText": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
   "shareFileError": "Failed to share file: {error}",
-  "@shareFileError": { "placeholders": { "error": { "type": "String" } } },
+  "@shareFileError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "appBundleReadyTitle": "Google Play AppBundle Ready",
   "apkBuildFinishedTitle": "APK Build Finished",
   "sizeStatLabel": "Size: {size}",
-  "@sizeStatLabel": { "placeholders": { "size": { "type": "String" } } },
+  "@sizeStatLabel": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "timeStatLabel": "Time: {duration}",
-  "@timeStatLabel": { "placeholders": { "duration": { "type": "String" } } },
+  "@timeStatLabel": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
   "pathCopiedToClipboard": "Path copied to clipboard",
   "installingEllipsis": "Installing...",
   "shareAction": "Share",
@@ -2411,20 +2687,71 @@
   "pathIsFileNotFolder": "The specified path is a file, not a folder",
   "failedToLoadRepoContents": "Failed to load repository contents",
   "downloadingFileProgress": "Downloading {fileName}...",
-  "@downloadingFileProgress": { "placeholders": { "fileName": { "type": "String" } } },
+  "@downloadingFileProgress": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
   "fileSavedInSubdir": "✓ File {fileName} saved to {subDir}/!",
-  "@fileSavedInSubdir": { "placeholders": { "fileName": { "type": "String" }, "subDir": { "type": "String" } } },
+  "@fileSavedInSubdir": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      },
+      "subDir": {
+        "type": "String"
+      }
+    }
+  },
   "downloadErrorMsg": "Download error: {error}",
-  "@downloadErrorMsg": { "placeholders": { "error": { "type": "String" } } },
+  "@downloadErrorMsg": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "couldNotDownload": "Could not download",
   "downloadingFolderProgress": "Downloading folder {folderName}...",
-  "@downloadingFolderProgress": { "placeholders": { "folderName": { "type": "String" } } },
+  "@downloadingFolderProgress": {
+    "placeholders": {
+      "folderName": {
+        "type": "String"
+      }
+    }
+  },
   "downloadedFilesProgress": "Downloaded {count} files ({current})...",
-  "@downloadedFilesProgress": { "placeholders": { "count": { "type": "int" }, "current": { "type": "String" } } },
+  "@downloadedFilesProgress": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "current": {
+        "type": "String"
+      }
+    }
+  },
   "folderSavedSuccess": "✓ Folder {folderName} ({count} files) saved successfully!",
-  "@folderSavedSuccess": { "placeholders": { "folderName": { "type": "String" }, "count": { "type": "int" } } },
+  "@folderSavedSuccess": {
+    "placeholders": {
+      "folderName": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "folderDownloadError": "Folder download error: {error}",
-  "@folderDownloadError": { "placeholders": { "error": { "type": "String" } } },
+  "@folderDownloadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "folderEmptyOrNetworkError": "Folder is empty or network error",
   "downloadFromGitTitle": "Download from Git (file or folder)",
   "repoOwnerRepoLabel": "Repository (owner/repo):",
@@ -2438,12 +2765,17 @@
   "loadingGithubFiles": "Loading files from GitHub...",
   "enterRepoAndTapOpen": "Enter a repository and tap «Open»",
   "folderEmptyOrNotLoaded": "Folder is empty or files not loaded yet",
-  "folderLabel": "Folder",
   "downloadFolderBtn": "Folder",
   "downloadFileBtn": "File",
   "chatExportedCopied": "Full chat, reasoning, and tool logs copied",
   "attachFileFailed": "Failed to attach file: {error}",
-  "@attachFileFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@attachFileFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "scrollToBottomLabel": "Bottom",
   "newChatTooltip": "New chat",
   "chatHistoryTitle": "Chat History",
@@ -2472,21 +2804,54 @@
   "totalSessionTokensLabel": "Session total",
   "sessionCostLabel": "Session cost",
   "spentTotalAndToday": "Spent total: ${total} • Today: ${daily}",
-  "@spentTotalAndToday": { "placeholders": { "total": { "type": "String" }, "daily": { "type": "String" } } },
+  "@spentTotalAndToday": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "daily": {
+        "type": "String"
+      }
+    }
+  },
   "remainingLimitLabel": "Remaining limit: ${remaining}",
-  "@remainingLimitLabel": { "placeholders": { "remaining": { "type": "String" } } },
+  "@remainingLimitLabel": {
+    "placeholders": {
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
   "freeRequestsTodayLabel": "Free requests today: {remaining} / {limit}",
-  "@freeRequestsTodayLabel": { "placeholders": { "remaining": { "type": "int" }, "limit": { "type": "int" } } },
+  "@freeRequestsTodayLabel": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "selectModelTitle": "Select Model",
   "refreshModelsTooltip": "Refresh models list",
-  "searchModelHint": "Search model (qwen, gemini, free...)",
   "allModelsCount": "All ({count})",
-  "@allModelsCount": { "placeholders": { "count": { "type": "int" } } },
+  "@allModelsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "freeModelsCount": "Free ({count})",
-  "@freeModelsCount": { "placeholders": { "count": { "type": "int" } } },
+  "@freeModelsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "configureApiButton": "Configure API",
-  "filesChangedCount": "{count} file(s)",
-  "@filesChangedCount": { "placeholders": { "count": { "type": "int" } } },
   "undoAction": "Undo",
   "acceptAction": "Accept",
   "undoFileTooltip": "Undo file",
@@ -2496,12 +2861,17 @@
   "configureApiOpenRouterBtn": "Configure API / OpenRouter",
   "roxumAgentEmptyDesc": "Reads files, edits code with diff preview, checks diagnostics, and runs commands.",
   "roxumAskEmptyDesc": "Answers questions about code and architecture without modifying files.",
-  "actionsTooltip": "Actions",
   "copyAction": "Copy",
   "editAction": "Edit",
   "retryAction": "Retry",
   "appliedToFile": "Applied to {fileName}",
-  "@appliedToFile": { "placeholders": { "fileName": { "type": "String" } } },
+  "@appliedToFile": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
   "continueExecutionPrompt": "Continue executing the task from where you left off and finish it.",
   "continueExecutionBtn": "Continue execution",
   "retryResponseTooltip": "Retry response",
@@ -2517,12 +2887,24 @@
   "coreIdeToolsHeader": "CORE IDE TOOLS",
   "extraToolsHeader": "EXTRA TOOLS",
   "messagesCountSubtitle": "{count} messages",
-  "@messagesCountSubtitle": { "placeholders": { "count": { "type": "int" } } },
+  "@messagesCountSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "deleteChatTooltip": "Delete chat",
   "providersAndApiTitle": "Providers & API",
   "checkLimitsBtn": "Check limits",
   "keyLabel": "Key: {label}",
-  "@keyLabel": { "placeholders": { "label": { "type": "String" } } },
+  "@keyLabel": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "localAiCustomOpenAiTitle": "Local AI / Custom OpenAI",
   "serverUrlHintLabel": "Server URL (e.g. http://10.61.156.225:8080/v1)",
   "bearerTokenLabel": "Bearer Token / API Key (if needed)",
@@ -2550,43 +2932,108 @@
   "gitTabBranches": "Branches",
   "gitTabReleases": "Releases",
   "commitMsgStagedHint": "Commit message ({count} staged)...",
-  "@commitMsgStagedHint": { "placeholders": { "count": { "type": "int" } } },
+  "@commitMsgStagedHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "commitMsgAutoHint": "Commit message (or leave for auto-message)...",
   "generateCommitMsgTooltip": "Generate commit message from changes",
   "commitStagedBtn": "Commit ({count})",
-  "@commitStagedBtn": { "placeholders": { "count": { "type": "int" } } },
+  "@commitStagedBtn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "commitAllBtn": "Commit all ({count})",
-  "@commitAllBtn": { "placeholders": { "count": { "type": "int" } } },
+  "@commitAllBtn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "commitAndPushBtn": "Commit + Push",
   "filterChangedFilesHint": "Filter changed files...",
   "mergeConflictsHeader": "MERGE CONFLICTS ({count})",
-  "@mergeConflictsHeader": { "placeholders": { "count": { "type": "int" } } },
-  "resolveConflictTooltip": "Resolve conflict",
+  "@mergeConflictsHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "markResolvedTooltip": "Mark resolved (git add)",
   "stagedHeader": "STAGED ({count})",
-  "@stagedHeader": { "placeholders": { "count": { "type": "int" } } },
+  "@stagedHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "unstageAllBtn": "Unstage all",
   "stagedEmptyHint": "Stage is empty — tap «+» below or tap «Commit all».",
   "openFileInEditorTooltip": "Open file in editor",
   "unstageTooltip": "Unstage",
   "workingChangesHeader": "CHANGES ({count})",
-  "@workingChangesHeader": { "placeholders": { "count": { "type": "int" } } },
+  "@workingChangesHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "discardAllTooltip": "Discard all changes",
   "stageAllBtn": "Stage all",
   "addToGitignoreTooltip": "Add to .gitignore",
   "discardFileTooltip": "Discard file changes",
   "stageFileTooltip": "Stage file",
   "showing150OfFiles": "Showing 150 of {count} files. Add build/ and .dart_tool/ to .gitignore",
-  "@showing150OfFiles": { "placeholders": { "count": { "type": "int" } } },
+  "@showing150OfFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "workingTreeCleanTitle": "Working tree clean",
   "noUncommittedChangesOnBranch": "No uncommitted changes on branch «{branch}».",
-  "@noUncommittedChangesOnBranch": { "placeholders": { "branch": { "type": "String" } } },
+  "@noUncommittedChangesOnBranch": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
   "pushCommitsCount": "Push {count} commit(s)",
-  "@pushCommitsCount": { "placeholders": { "count": { "type": "int" } } },
+  "@pushCommitsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "pullCommitsCount": "Pull {count} commit(s)",
-  "@pullCommitsCount": { "placeholders": { "count": { "type": "int" } } },
+  "@pullCommitsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "popStashCount": "Pop Stash ({count})",
-  "@popStashCount": { "placeholders": { "count": { "type": "int" } } },
+  "@popStashCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "newBranchBtn": "New branch",
   "viewDiffAction": "View diff",
   "openInCodeEditorAction": "Open in code editor",
@@ -2594,7 +3041,13 @@
   "resetFileToLastCommitSubtitle": "Reset file to last commit state",
   "copyRelativePathAction": "Copy relative path",
   "pathCopiedValue": "Path copied: {path}",
-  "@pathCopiedValue": { "placeholders": { "path": { "type": "String" } } },
+  "@pathCopiedValue": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "searchCommitsHint": "Search commits, SHA, author, tags...",
   "graphBtnLabel": "Graph",
   "commitsNotFound": "No commits found",
@@ -2605,7 +3058,13 @@
   "tagCommitLabel": "Tag commit",
   "resetToCommitLabel": "Reset to commit...",
   "affectedFilesHeader": "AFFECTED FILES ({count})",
-  "@affectedFilesHeader": { "placeholders": { "count": { "type": "int" } } },
+  "@affectedFilesHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "fullCommitDiffHeader": "FULL COMMIT DIFF",
   "loadingDiffEllipsis": "Loading diff...",
   "searchBranchesHint": "Search branches...",
@@ -2613,33 +3072,93 @@
   "remoteRepoNotConnected": "Remote repository not connected",
   "renameCurrentBranchTooltip": "Rename current branch",
   "pushCountBtn": "Push ({count})",
-  "@pushCountBtn": { "placeholders": { "count": { "type": "int" } } },
+  "@pushCountBtn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "pushBranchBtn": "Push branch",
   "branchTreeBtn": "Branch tree",
   "localBranchesHeader": "LOCAL BRANCHES ({count})",
-  "@localBranchesHeader": { "placeholders": { "count": { "type": "int" } } },
+  "@localBranchesHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "branchesNotFound": "No branches found",
   "currentBranchHeadSubtitle": "Current branch (HEAD)",
   "tapToSwitchSubtitle": "Tap to switch",
   "switchBranchBtn": "Switch",
   "mergeIntoCurrentTooltip": "Merge {branch} into current branch ({current})",
-  "@mergeIntoCurrentTooltip": { "placeholders": { "branch": { "type": "String" }, "current": { "type": "String" } } },
+  "@mergeIntoCurrentTooltip": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      },
+      "current": {
+        "type": "String"
+      }
+    }
+  },
   "deleteBranchTooltip": "Delete branch {branch}",
-  "@deleteBranchTooltip": { "placeholders": { "branch": { "type": "String" } } },
+  "@deleteBranchTooltip": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
   "remoteBranchesHeader": "REMOTE BRANCHES ({count})",
-  "@remoteBranchesHeader": { "placeholders": { "count": { "type": "int" } } },
+  "@remoteBranchesHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "stashStorageHeader": "STASH ({count})",
-  "@stashStorageHeader": { "placeholders": { "count": { "type": "int" } } },
+  "@stashStorageHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "stashEmptyDesc": "Stash is empty. Temporary storage lets you shelve edits before switching branches.",
   "onBranchLabel": "on {branch}",
-  "@onBranchLabel": { "placeholders": { "branch": { "type": "String" } } },
+  "@onBranchLabel": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
   "remoteOriginTitle": "Remote Repository (Origin)",
   "changeActionBtn": "Edit",
   "remoteOriginNotSet": "Remote origin not set. Tap «Edit» to connect GitHub.",
   "authorLabel": "Author: {name} <{email}>",
-  "@authorLabel": { "placeholders": { "name": { "type": "String" }, "email": { "type": "String" } } },
+  "@authorLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "email": {
+        "type": "String"
+      }
+    }
+  },
   "githubConnectedUser": "GitHub connected{user}",
-  "@githubConnectedUser": { "placeholders": { "user": { "type": "String" } } },
+  "@githubConnectedUser": {
+    "placeholders": {
+      "user": {
+        "type": "String"
+      }
+    }
+  },
   "githubTokenNotConnected": "GitHub token not connected",
   "signInBtn": "Sign in",
   "releaseAndCloudBuildTitle": "Release & Cloud APK Build",
@@ -2647,26 +3166,56 @@
   "releaseAndApkBtn": "Release + APK",
   "addTagBtn": "+ Tag",
   "versionTagsHeader": "VERSION TAGS ({count})",
-  "@versionTagsHeader": { "placeholders": { "count": { "type": "int" } } },
+  "@versionTagsHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "noTagsCreatedYet": "No tags created yet",
   "deleteTagTooltip": "Delete tag {tag}",
-  "@deleteTagTooltip": { "placeholders": { "tag": { "type": "String" } } },
+  "@deleteTagTooltip": {
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
   "switchAndMergeBranchesTitle": "Switch & Merge Branches",
   "createBranchBtn": "Create branch",
   "mergeIntoCurrentBtn": "Merge into current",
   "newBranchFromRefTitle": "New branch from {ref}",
-  "@newBranchFromRefTitle": { "placeholders": { "ref": { "type": "String" } } },
+  "@newBranchFromRefTitle": {
+    "placeholders": {
+      "ref": {
+        "type": "String"
+      }
+    }
+  },
   "createNewBranchTitle": "Create new branch",
   "branchNameExampleHint": "e.g. feat/new-ui or fix/auth",
   "createAndSwitchBtn": "Create & switch",
   "renameBranchTitle": "Rename branch",
   "renameBtn": "Rename",
   "deleteBranchQuestion": "Delete branch {branch}?",
-  "@deleteBranchQuestion": { "placeholders": { "branch": { "type": "String" } } },
+  "@deleteBranchQuestion": {
+    "placeholders": {
+      "branch": {
+        "type": "String"
+      }
+    }
+  },
   "localBranchWillBeDeleted": "The local branch will be deleted.",
   "deleteBtn": "Delete",
   "resetToCommitTitle": "Reset to commit {hash}",
-  "@resetToCommitTitle": { "placeholders": { "hash": { "type": "String" } } },
+  "@resetToCommitTitle": {
+    "placeholders": {
+      "hash": {
+        "type": "String"
+      }
+    }
+  },
   "resetSoftSubtitle": "Move HEAD, keeping all changes in Staged",
   "resetMixedSubtitle": "Move HEAD, keeping modified files in Working Tree",
   "resetHardSubtitle": "Completely reset code to this commit (unsaved edits will be lost!)",
@@ -2681,7 +3230,13 @@
   "githubPatDesc": "Required to push code and create repositories (repo & workflow scopes).",
   "pasteFromClipboardTooltip": "Paste from clipboard",
   "tokenValidMsg": "✓ Token valid (@{login})",
-  "@tokenValidMsg": { "placeholders": { "login": { "type": "String" } } },
+  "@tokenValidMsg": {
+    "placeholders": {
+      "login": {
+        "type": "String"
+      }
+    }
+  },
   "tokenCheckWarning": "⚠ Token verification failed",
   "checkTokenBtn": "Verify token",
   "newGithubRepoNameLabel": "New GitHub repository name:",
@@ -2699,18 +3254,39 @@
   "enterValidPatForRepo": "Enter and verify a GitHub token (PAT) to create a repository",
   "enterRepoNameError": "Enter repository name",
   "repoCreatedAndPushed": "✓ Repository «{name}» ({visibility}) created and pushed to GitHub!",
-  "@repoCreatedAndPushed": { "placeholders": { "name": { "type": "String" }, "visibility": { "type": "String" } } },
+  "@repoCreatedAndPushed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "visibility": {
+        "type": "String"
+      }
+    }
+  },
   "failedToCreateGithubRepo": "Failed to create repository on GitHub",
   "creatingEllipsis": "Creating...",
   "createAndPushBtn": "Create & Push ({visibility})",
-  "@createAndPushBtn": { "placeholders": { "visibility": { "type": "String" } } },
+  "@createAndPushBtn": {
+    "placeholders": {
+      "visibility": {
+        "type": "String"
+      }
+    }
+  },
   "saveBtn": "Save",
   "saveAndPushBtn": "Save & Push",
   "forcePushQuestion": "Run Force Push?",
   "forcePushDesc": "Runs safe git push --force-with-lease (useful after Amend or Reset).",
   "discardFileQuestion": "Discard file changes?",
   "discardFileDesc": "All unsaved edits in «{file}» will be reverted to the last commit.",
-  "@discardFileDesc": { "placeholders": { "file": { "type": "String" } } },
+  "@discardFileDesc": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
   "discardBtn": "Discard",
   "discardAllQuestion": "Discard ALL changes?",
   "discardAllDesc": "Runs git reset --hard HEAD && git clean -fd. All uncommitted edits will be deleted.",
@@ -2759,27 +3335,99 @@
   "mcpDescCloudflare": "Cloudflare Workers, Pages, R2, and D1 documentation for deploying web apps and APIs.",
   "mcpDartBuiltInPkg": "dart mcp-server (built into Flutter SDK)",
   "mcpCheckComponentsFailed": "Failed to check components: {error}",
-  "@mcpCheckComponentsFailed": { "placeholders": { "error": { "type": "String" } } },
+  "@mcpCheckComponentsFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "mcpInstallingStack": "Installing MCP stack via npm (may take 1-2 min)…",
   "mcpStackInstalled": "MCP stack installed successfully ✓",
   "mcpInstallErrorCode": "Install error (code {code}): {output}",
-  "@mcpInstallErrorCode": { "placeholders": { "code": { "type": "int" }, "output": { "type": "String" } } },
+  "@mcpInstallErrorCode": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      },
+      "output": {
+        "type": "String"
+      }
+    }
+  },
   "mcpInstallError": "Install error: {error}",
-  "@mcpInstallError": { "placeholders": { "error": { "type": "String" } } },
+  "@mcpInstallError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "mcpInstallingSingle": "Installing {name}…",
-  "@mcpInstallingSingle": { "placeholders": { "name": { "type": "String" } } },
+  "@mcpInstallingSingle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "mcpSingleInstalled": "{name} installed ✓",
-  "@mcpSingleInstalled": { "placeholders": { "name": { "type": "String" } } },
+  "@mcpSingleInstalled": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "mcpSingleInstallErrorCode": "Error installing {name} (code {code}): {output}",
-  "@mcpSingleInstallErrorCode": { "placeholders": { "name": { "type": "String" }, "code": { "type": "int" }, "output": { "type": "String" } } },
+  "@mcpSingleInstallErrorCode": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "code": {
+        "type": "int"
+      },
+      "output": {
+        "type": "String"
+      }
+    }
+  },
   "mcpSingleInstallError": "Error installing {name}: {error}",
-  "@mcpSingleInstallError": { "placeholders": { "name": { "type": "String" }, "error": { "type": "String" } } },
+  "@mcpSingleInstallError": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "mcpKeyForTitle": "Key for {name}",
-  "@mcpKeyForTitle": { "placeholders": { "name": { "type": "String" } } },
+  "@mcpKeyForTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "mcpSpecifyEnvVar": "Specify environment variable {key}:",
-  "@mcpSpecifyEnvVar": { "placeholders": { "key": { "type": "String" } } },
+  "@mcpSpecifyEnvVar": {
+    "placeholders": {
+      "key": {
+        "type": "String"
+      }
+    }
+  },
   "mcpSpecifyHttpHeader": "Specify HTTP header {key}:",
-  "@mcpSpecifyHttpHeader": { "placeholders": { "key": { "type": "String" } } },
+  "@mcpSpecifyHttpHeader": {
+    "placeholders": {
+      "key": {
+        "type": "String"
+      }
+    }
+  },
   "mcpConnectBtn": "Connect",
   "mcpAddCustomServerTitle": "Add custom MCP server",
   "mcpServerNameLabel": "Server name",
@@ -2790,7 +3438,16 @@
   "mcpAddAndConnectBtn": "Add & connect",
   "mcpCatalogAndServersTitle": "MCP Catalog & Servers",
   "mcpActiveToolsSummary": "{connected} active • {tools} tools",
-  "@mcpActiveToolsSummary": { "placeholders": { "connected": { "type": "int" }, "tools": { "type": "int" } } },
+  "@mcpActiveToolsSummary": {
+    "placeholders": {
+      "connected": {
+        "type": "int"
+      },
+      "tools": {
+        "type": "int"
+      }
+    }
+  },
   "mcpNotConnectedBadge": "Not connected",
   "mcpEcosystemSubtitle": "Manage the Model Context Protocol ecosystem: server catalog for Flutter & dev, local components, and custom connections.",
   "mcpServersTab": "MCP Servers",
@@ -2801,7 +3458,13 @@
   "mcpCustomServersHeader": "CUSTOM SERVERS",
   "mcpStatusDisconnected": "Disconnected",
   "mcpStatusConnectedTools": "Enabled • {count} tools",
-  "@mcpStatusConnectedTools": { "placeholders": { "count": { "type": "int" } } },
+  "@mcpStatusConnectedTools": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "mcpStatusConnecting": "Connecting…",
   "mcpStatusError": "Error",
   "mcpStatusEnabled": "Enabled",
@@ -2815,18 +3478,57 @@
   "mcpInstallBtn": "Install",
   "roxumThinking": "Thinking...",
   "roxumThoughtFor": "Thought for {duration}",
-  "@roxumThoughtFor": { "placeholders": { "duration": { "type": "String" } } },
+  "@roxumThoughtFor": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
   "roxumThought": "Thought",
   "roxumGroupAnalyzed": "Analyzed {count} files",
-  "@roxumGroupAnalyzed": { "placeholders": { "count": { "type": "int" } } },
+  "@roxumGroupAnalyzed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "roxumGroupSearched": "Ran {count} searches",
-  "@roxumGroupSearched": { "placeholders": { "count": { "type": "int" } } },
+  "@roxumGroupSearched": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "roxumGroupExplored": "Explored {count} paths",
-  "@roxumGroupExplored": { "placeholders": { "count": { "type": "int" } } },
+  "@roxumGroupExplored": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "roxumCompletedSteps": "Completed {total} steps",
-  "@roxumCompletedSteps": { "placeholders": { "total": { "type": "int" } } },
+  "@roxumCompletedSteps": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "roxumCompletedStepsFailed": "Completed {total} steps · {failed} failed",
-  "@roxumCompletedStepsFailed": { "placeholders": { "total": { "type": "int" }, "failed": { "type": "int" } } },
+  "@roxumCompletedStepsFailed": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
   "roxumOutputTruncated": "[… truncated …]",
   "roxumRunningEllipsis": "running…",
   "roxumVerbAnalyzed": "Analyzed",
@@ -2842,7 +3544,158 @@
   "roxumFileUpdatedNoDiff": "File updated with no text diff",
   "roxumNewFileCreated": "New file created",
   "roxumShowMoreLines": "Show {count} more lines",
-  "@roxumShowMoreLines": { "placeholders": { "count": { "type": "int" } } },
+  "@roxumShowMoreLines": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "roxumCollapse": "Collapse",
-  "roxumCopiedCheck": "Copied ✓"
+  "roxumCopiedCheck": "Copied ✓",
+  "cpuLoadWithBuild": "CPU {total}% · build {build}% · IDE {ide}%",
+  "@cpuLoadWithBuild": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "build": {
+        "type": "String"
+      },
+      "ide": {
+        "type": "String"
+      }
+    }
+  },
+  "cpuLoadIdle": "CPU {total}% · IDE {ide}%",
+  "@cpuLoadIdle": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "ide": {
+        "type": "String"
+      }
+    }
+  },
+  "buildCoresAndRam": "Build using {cores} of {totalCores} cores · RAM {ram}",
+  "@buildCoresAndRam": {
+    "placeholders": {
+      "cores": {
+        "type": "String"
+      },
+      "totalCores": {
+        "type": "int"
+      },
+      "ram": {
+        "type": "String"
+      }
+    }
+  },
+  "requiredComponentsTitle": "Required Components",
+  "projectNameTypeLabel": "Project: {name} ({type})",
+  "@projectNameTypeLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "missingComponentsDesc": "Missing components detected for full operation and building of this project ({count}):",
+  "@missingComponentsDesc": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notInstalledLabel": "Not installed",
+  "installAllOneClick": "Install All in 1 Click",
+  "installingComponentsTerminal": "Component installation started in terminal ({count})",
+  "@installingComponentsTerminal": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "laterAction": "Later",
+  "allSettingsCategory": "All Settings",
+  "terminalAndBuildCategory": "Terminal & Build",
+  "editorSyntaxThemeTitle": "Editor Syntax Theme",
+  "formatOnSaveTitle": "Format on Save",
+  "formatOnSaveSubtitle": "Automatically format code with LSP when saving a file",
+  "keyboardSoundTitle": "Keyboard Sound (ASMR Switches)",
+  "keyboardSoundSubtitle": "Choose mechanical switches (Cherry Blue, Holy Panda) and feedback",
+  "terminalApkSdkHeader": "Terminal, APK Build & SDK",
+  "customizeUiVirtualKeysTitle": "Customize UI & Virtual Keys",
+  "customizeUiVirtualKeysSubtitle": "Configure button height, font, order, and tabs",
+  "terminalFontFamilyTitle": "Terminal Font Family",
+  "deviceScreenSimulatorTitle": "Device Screen Simulator",
+  "deviceScreenSimulatorSubtitle": "Preview UI across phone and tablet screen sizes",
+  "aiAgentApiKeysHeader": "AI Agent & API Keys",
+  "apiKeyNotSet": "Not set",
+  "apiKeyNotSetAllModels": "Not set (all models access)",
+  "freeBackgroundRamTitle": "Free Background RAM (Gradle / LSP)",
+  "freeBackgroundRamSubtitle": "Quantum IDE uses {appRam} • Device free: {freeGb} of {totalGb} GB",
+  "@freeBackgroundRamSubtitle": {
+    "placeholders": {
+      "appRam": {
+        "type": "String"
+      },
+      "freeGb": {
+        "type": "String"
+      },
+      "totalGb": {
+        "type": "String"
+      }
+    }
+  },
+  "freeRamBadge": "FREE RAM",
+  "backgroundDaemonsStoppedMsg": "Background Gradle/Kotlin daemons stopped, memory freed",
+  "networkInspectorSubtitle": "Inspect HTTP/REST requests and export cURL",
+  "systemLogsTitle": "System Logs (Talker)",
+  "systemLogsSubtitle": "IDE diagnostics and runtime logs",
+  "stackWebSummary": "Preinstalled: Node.js, npm, Git",
+  "stackPythonSummary": "Python 3 preinstalled; installs: pip, venv",
+  "stackAndroidSummary": "JDK 17 and Flutter preinstalled; installs if needed",
+  "stackJava21Summary": "Installs: openjdk-21-jdk-headless",
+  "stackCppSummary": "Clang/CMake preinstalled; installs: gcc, g++, make, gdb",
+  "stackGoSummary": "Installs: golang-go",
+  "stackRustSummary": "Installs: rustc, cargo",
+  "stackPhpSummary": "Installs: php-cli, composer",
+  "enablingNativeRootLog": "Enabling direct device kernel execution (Root Mode)...",
+  "nativeRootReadyLog": "✓ Native kernel environment ready without downloading Ubuntu.",
+  "linuxEnvUpdateAvailable": "Linux environment update available",
+  "ubuntu2404UpdateSubtitle": "New Ubuntu 24.04 LTS + Flutter 3.50.0 image",
+  "currentEnvSummary": "Current environment: {os} · GLIBC {glibc} · Flutter {flutter}",
+  "@currentEnvSummary": {
+    "placeholders": {
+      "os": {
+        "type": "String"
+      },
+      "glibc": {
+        "type": "String"
+      },
+      "flutter": {
+        "type": "String"
+      }
+    }
+  },
+  "glibcUpgradeNote": "• GLIBC 2.31 → GLIBC 2.39 (required for Dart 3.14 / Flutter 3.50+)",
+  "includedToolsNote": "• Included: Git, Node.js, Python 3, Clang/CMake, JDK 17, Flutter 3.50",
+  "projectsPreservedNote": "Your projects (/root/projects), .ssh, .gitconfig, .gemini and settings will be preserved automatically.",
+  "updateToUbuntu2404Btn": "Update to Ubuntu 24.04",
+  "nativeRootModeStatus": "Mode: Direct execution on device kernel (Root / Without Ubuntu)",
+  "executionModeHeader": "Execution Mode",
+  "ubuntuProotSubtitle": "Download Ubuntu container (no Root required)",
+  "nativeKernelRootTitle": "Device Kernel (Root)",
+  "nativeKernelRootActive": "✓ Root active: run without downloading Ubuntu",
+  "nativeKernelRootSubtitle": "Directly on device kernel without downloading Ubuntu",
+  "preinstalledStacksNote": "Already included in image: Git, Node.js, Python 3, Clang/CMake, JDK 17, and Flutter. Select any extras to install (already installed items are skipped automatically):",
+  "launchOnNativeKernelBtn": "Launch on Device Kernel (Without Ubuntu)",
+  "inImageBadge": "Included"
 }

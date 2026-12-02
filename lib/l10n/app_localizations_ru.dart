@@ -5408,4 +5408,181 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get roxumCopiedCheck => 'Скопировано ✓';
+
+  @override
+  String cpuLoadWithBuild(String total, String build, String ide) => 'CPU $total% · сборка $build% · IDE $ide%';
+
+  @override
+  String cpuLoadIdle(String total, String ide) => 'CPU $total% · IDE $ide%';
+
+  @override
+  String buildCoresAndRam(String cores, int totalCores, String ram) => 'Сборка занимает $cores из $totalCores ядер · RAM $ram';
+
+  @override
+  String get requiredComponentsTitle => 'Необходимые компоненты';
+
+  @override
+  String projectNameTypeLabel(String name, String type) => 'Проект: $name ($type)';
+
+  @override
+  String missingComponentsDesc(int count) => 'Для полноценной работы и сборки этого проекта обнаружены недостающие компоненты ($count шт.):';
+
+  @override
+  String get notInstalledLabel => 'Не установлен';
+
+  @override
+  String get installAllOneClick => 'Установить всё в 1 клик';
+
+  @override
+  String installingComponentsTerminal(int count) => 'Установка компонентов запущена в терминале ($count шт.)';
+
+  @override
+  String get laterAction => 'Позже';
+
+  @override
+  String get allSettingsCategory => 'Все настройки';
+
+  @override
+  String get terminalAndBuildCategory => 'Терминал и Сборка';
+
+  @override
+  String get editorSyntaxThemeTitle => 'Тема синтаксиса редактора';
+
+  @override
+  String get formatOnSaveTitle => 'Форматировать при сохранении';
+
+  @override
+  String get formatOnSaveSubtitle => 'Автоматически форматировать код с помощью LSP при сохранении файла';
+
+  @override
+  String get keyboardSoundTitle => 'Звук клавиатуры (ASMR Switches)';
+
+  @override
+  String get keyboardSoundSubtitle => 'Выбор механических свитчей (Cherry Blue, Holy Panda) и отклика';
+
+  @override
+  String get terminalApkSdkHeader => 'Терминал, Сборка APK и SDK';
+
+  @override
+  String get customizeUiVirtualKeysTitle => 'Кастомизация UI и кнопок терминала';
+
+  @override
+  String get customizeUiVirtualKeysSubtitle => 'Настройка высоты кнопок, шрифта, порядка и вкладок';
+
+  @override
+  String get terminalFontFamilyTitle => 'Шрифт терминала';
+
+  @override
+  String get deviceScreenSimulatorTitle => 'Мульти-симулятор экранов';
+
+  @override
+  String get deviceScreenSimulatorSubtitle => 'Предпросмотр интерфейса под размеры телефонов и планшетов';
+
+  @override
+  String get aiAgentApiKeysHeader => 'AI-агент и API-ключи';
+
+  @override
+  String get apiKeyNotSet => 'Не указан';
+
+  @override
+  String get apiKeyNotSetAllModels => 'Не указан (доступ ко всем моделям)';
+
+  @override
+  String get freeBackgroundRamTitle => 'Очистить фоновую память (Gradle / LSP)';
+
+  @override
+  String freeBackgroundRamSubtitle(String appRam, String freeGb, String totalGb) => 'Quantum IDE использует $appRam • Свободно на устройстве: $freeGb из $totalGb GB';
+
+  @override
+  String get freeRamBadge => 'ОЧИСТИТЬ';
+
+  @override
+  String get backgroundDaemonsStoppedMsg => 'Фоновые демоны Gradle/Kotlin остановлены, память освобождена';
+
+  @override
+  String get networkInspectorSubtitle => 'Инспектор HTTP/REST запросов и экспорт в cURL';
+
+  @override
+  String get systemLogsTitle => 'Системные логи (Talker)';
+
+  @override
+  String get systemLogsSubtitle => 'Журнал работы IDE и диагностика';
+
+  @override
+  String get stackWebSummary => 'Уже в образе: Node.js, npm, Git';
+
+  @override
+  String get stackPythonSummary => 'Python 3 в образе; доустанавливается: pip, venv';
+
+  @override
+  String get stackAndroidSummary => 'JDK 17 и Flutter в образе; доустанавливается при необходимости';
+
+  @override
+  String get stackJava21Summary => 'Доустанавливается: openjdk-21-jdk-headless';
+
+  @override
+  String get stackCppSummary => 'Clang/CMake в образе; доустанавливается: gcc, g++, make, gdb';
+
+  @override
+  String get stackGoSummary => 'Доустанавливается: golang-go';
+
+  @override
+  String get stackRustSummary => 'Доустанавливается: rustc, cargo';
+
+  @override
+  String get stackPhpSummary => 'Доустанавливается: php-cli, composer';
+
+  @override
+  String get enablingNativeRootLog => 'Включение режима прямого запуска на ядре устройства (Root Mode)...';
+
+  @override
+  String get nativeRootReadyLog => '✓ Среда нативного ядра готова без скачивания Ubuntu.';
+
+  @override
+  String get linuxEnvUpdateAvailable => 'Доступно обновление Linux-среды';
+
+  @override
+  String get ubuntu2404UpdateSubtitle => 'Новый образ Ubuntu 24.04 LTS + Flutter 3.50.0';
+
+  @override
+  String currentEnvSummary(String os, String glibc, String flutter) => 'Текущая среда: $os · GLIBC $glibc · Flutter $flutter';
+
+  @override
+  String get glibcUpgradeNote => '• GLIBC 2.31 → GLIBC 2.39 (нужно для Dart 3.14 / Flutter 3.50+)';
+
+  @override
+  String get includedToolsNote => '• Включены: Git, Node.js, Python 3, Clang/CMake, JDK 17, Flutter 3.50';
+
+  @override
+  String get projectsPreservedNote => 'Ваши проекты (/root/projects), .ssh, .gitconfig, .gemini и настройки сохранятся автоматически.';
+
+  @override
+  String get updateToUbuntu2404Btn => 'Обновить до Ubuntu 24.04';
+
+  @override
+  String get nativeRootModeStatus => 'Режим: Прямой запуск на ядре устройства (Root / Без Ubuntu)';
+
+  @override
+  String get executionModeHeader => 'Режим работы ядра (Execution Mode)';
+
+  @override
+  String get ubuntuProotSubtitle => 'Скачивание контейнера Ubuntu (не требует Root)';
+
+  @override
+  String get nativeKernelRootTitle => 'Своё ядро (Root)';
+
+  @override
+  String get nativeKernelRootActive => '✓ Root активен: запуск без скачивания Ubuntu';
+
+  @override
+  String get nativeKernelRootSubtitle => 'Напрямую на ядре устройства без скачивания Ubuntu';
+
+  @override
+  String get preinstalledStacksNote => 'В образ уже вшиты: Git, Node.js, Python 3, Clang/CMake, JDK 17 и Flutter. Выберите, что нужно доустановить (уже установленное пропустится автоматически):';
+
+  @override
+  String get launchOnNativeKernelBtn => 'Запустить на своём ядре (Без скачивания Ubuntu)';
+
+  @override
+  String get inImageBadge => 'В образе';
 }

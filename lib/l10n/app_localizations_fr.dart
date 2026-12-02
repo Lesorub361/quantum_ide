@@ -5425,4 +5425,181 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get roxumCopiedCheck => 'Copié ✓';
+
+  @override
+  String cpuLoadWithBuild(String total, String build, String ide) => 'CPU $total% · build $build% · IDE $ide%';
+
+  @override
+  String cpuLoadIdle(String total, String ide) => 'CPU $total% · IDE $ide%';
+
+  @override
+  String buildCoresAndRam(String cores, int totalCores, String ram) => 'Build utilisant $cores sur $totalCores cœurs · RAM $ram';
+
+  @override
+  String get requiredComponentsTitle => 'Composants requis';
+
+  @override
+  String projectNameTypeLabel(String name, String type) => 'Projet : $name ($type)';
+
+  @override
+  String missingComponentsDesc(int count) => 'Des composants manquants ont été détectés pour le bon fonctionnement et la compilation de ce projet ($count) :';
+
+  @override
+  String get notInstalledLabel => 'Non installé';
+
+  @override
+  String get installAllOneClick => 'Tout installer en 1 clic';
+
+  @override
+  String installingComponentsTerminal(int count) => 'Installation des composants lancée dans le terminal ($count)';
+
+  @override
+  String get laterAction => 'Plus tard';
+
+  @override
+  String get allSettingsCategory => 'Tous les paramètres';
+
+  @override
+  String get terminalAndBuildCategory => 'Terminal et Build';
+
+  @override
+  String get editorSyntaxThemeTitle => 'Thème de syntaxe de l\'éditeur';
+
+  @override
+  String get formatOnSaveTitle => 'Formater à l\'enregistrement';
+
+  @override
+  String get formatOnSaveSubtitle => 'Formater automatiquement le code avec LSP lors de l\'enregistrement';
+
+  @override
+  String get keyboardSoundTitle => 'Son du clavier (Switchs ASMR)';
+
+  @override
+  String get keyboardSoundSubtitle => 'Choisissez les switchs mécaniques (Cherry Blue, Holy Panda) et le retour';
+
+  @override
+  String get terminalApkSdkHeader => 'Terminal, Build APK et SDK';
+
+  @override
+  String get customizeUiVirtualKeysTitle => 'Personnaliser l\'UI et les touches virtuelles';
+
+  @override
+  String get customizeUiVirtualKeysSubtitle => 'Configurer la hauteur des boutons, la police, l\'ordre et les onglets';
+
+  @override
+  String get terminalFontFamilyTitle => 'Police du terminal';
+
+  @override
+  String get deviceScreenSimulatorTitle => 'Simulateur d\'écrans';
+
+  @override
+  String get deviceScreenSimulatorSubtitle => 'Prévisualiser l\'UI sur différentes tailles de téléphones et tablettes';
+
+  @override
+  String get aiAgentApiKeysHeader => 'Agent IA et clés API';
+
+  @override
+  String get apiKeyNotSet => 'Non défini';
+
+  @override
+  String get apiKeyNotSetAllModels => 'Non défini (accès à tous les modèles)';
+
+  @override
+  String get freeBackgroundRamTitle => 'Libérer la RAM en arrière-plan (Gradle / LSP)';
+
+  @override
+  String freeBackgroundRamSubtitle(String appRam, String freeGb, String totalGb) => 'Quantum IDE utilise $appRam • Libre sur l\'appareil : $freeGb sur $totalGb Go';
+
+  @override
+  String get freeRamBadge => 'LIBÉRER';
+
+  @override
+  String get backgroundDaemonsStoppedMsg => 'Démons Gradle/Kotlin arrêtés, mémoire libérée';
+
+  @override
+  String get networkInspectorSubtitle => 'Inspecter les requêtes HTTP/REST et exporter en cURL';
+
+  @override
+  String get systemLogsTitle => 'Journaux système (Talker)';
+
+  @override
+  String get systemLogsSubtitle => 'Diagnostics de l\'IDE et journaux d\'exécution';
+
+  @override
+  String get stackWebSummary => 'Préinstallé : Node.js, npm, Git';
+
+  @override
+  String get stackPythonSummary => 'Python 3 préinstallé ; installe : pip, venv';
+
+  @override
+  String get stackAndroidSummary => 'JDK 17 et Flutter préinstallés ; installe si nécessaire';
+
+  @override
+  String get stackJava21Summary => 'Installe : openjdk-21-jdk-headless';
+
+  @override
+  String get stackCppSummary => 'Clang/CMake préinstallé ; installe : gcc, g++, make, gdb';
+
+  @override
+  String get stackGoSummary => 'Installe : golang-go';
+
+  @override
+  String get stackRustSummary => 'Installe : rustc, cargo';
+
+  @override
+  String get stackPhpSummary => 'Installe : php-cli, composer';
+
+  @override
+  String get enablingNativeRootLog => 'Activation de l\'exécution directe sur le noyau (Mode Root)...';
+
+  @override
+  String get nativeRootReadyLog => '✓ Environnement noyau natif prêt sans télécharger Ubuntu.';
+
+  @override
+  String get linuxEnvUpdateAvailable => 'Mise à jour de l\'environnement Linux disponible';
+
+  @override
+  String get ubuntu2404UpdateSubtitle => 'Nouvelle image Ubuntu 24.04 LTS + Flutter 3.50.0';
+
+  @override
+  String currentEnvSummary(String os, String glibc, String flutter) => 'Environnement actuel : $os · GLIBC $glibc · Flutter $flutter';
+
+  @override
+  String get glibcUpgradeNote => '• GLIBC 2.31 → GLIBC 2.39 (requis pour Dart 3.14 / Flutter 3.50+)';
+
+  @override
+  String get includedToolsNote => '• Inclus : Git, Node.js, Python 3, Clang/CMake, JDK 17, Flutter 3.50';
+
+  @override
+  String get projectsPreservedNote => 'Vos projets (/root/projects), .ssh, .gitconfig, .gemini et paramètres seront conservés automatiquement.';
+
+  @override
+  String get updateToUbuntu2404Btn => 'Mettre à jour vers Ubuntu 24.04';
+
+  @override
+  String get nativeRootModeStatus => 'Mode : Exécution directe sur le noyau de l\'appareil (Root / Sans Ubuntu)';
+
+  @override
+  String get executionModeHeader => 'Mode d\'exécution';
+
+  @override
+  String get ubuntuProotSubtitle => 'Télécharger le conteneur Ubuntu (sans Root)';
+
+  @override
+  String get nativeKernelRootTitle => 'Noyau natif (Root)';
+
+  @override
+  String get nativeKernelRootActive => '✓ Root actif : exécuter sans télécharger Ubuntu';
+
+  @override
+  String get nativeKernelRootSubtitle => 'Directement sur le noyau sans télécharger Ubuntu';
+
+  @override
+  String get preinstalledStacksNote => 'Déjà inclus dans l\'image : Git, Node.js, Python 3, Clang/CMake, JDK 17 et Flutter. Sélectionnez les ajouts à installer (déjà installés ignorés) :';
+
+  @override
+  String get launchOnNativeKernelBtn => 'Lancer sur le noyau natif (Sans Ubuntu)';
+
+  @override
+  String get inImageBadge => 'Inclus';
 }

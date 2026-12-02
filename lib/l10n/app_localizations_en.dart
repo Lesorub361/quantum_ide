@@ -5378,4 +5378,181 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get roxumCopiedCheck => 'Copied ✓';
+
+  @override
+  String cpuLoadWithBuild(String total, String build, String ide) => 'CPU $total% · build $build% · IDE $ide%';
+
+  @override
+  String cpuLoadIdle(String total, String ide) => 'CPU $total% · IDE $ide%';
+
+  @override
+  String buildCoresAndRam(String cores, int totalCores, String ram) => 'Build using $cores of $totalCores cores · RAM $ram';
+
+  @override
+  String get requiredComponentsTitle => 'Required Components';
+
+  @override
+  String projectNameTypeLabel(String name, String type) => 'Project: $name ($type)';
+
+  @override
+  String missingComponentsDesc(int count) => 'Missing components detected for full operation and building of this project ($count):';
+
+  @override
+  String get notInstalledLabel => 'Not installed';
+
+  @override
+  String get installAllOneClick => 'Install All in 1 Click';
+
+  @override
+  String installingComponentsTerminal(int count) => 'Component installation started in terminal ($count)';
+
+  @override
+  String get laterAction => 'Later';
+
+  @override
+  String get allSettingsCategory => 'All Settings';
+
+  @override
+  String get terminalAndBuildCategory => 'Terminal & Build';
+
+  @override
+  String get editorSyntaxThemeTitle => 'Editor Syntax Theme';
+
+  @override
+  String get formatOnSaveTitle => 'Format on Save';
+
+  @override
+  String get formatOnSaveSubtitle => 'Automatically format code with LSP when saving a file';
+
+  @override
+  String get keyboardSoundTitle => 'Keyboard Sound (ASMR Switches)';
+
+  @override
+  String get keyboardSoundSubtitle => 'Choose mechanical switches (Cherry Blue, Holy Panda) and feedback';
+
+  @override
+  String get terminalApkSdkHeader => 'Terminal, APK Build & SDK';
+
+  @override
+  String get customizeUiVirtualKeysTitle => 'Customize UI & Virtual Keys';
+
+  @override
+  String get customizeUiVirtualKeysSubtitle => 'Configure button height, font, order, and tabs';
+
+  @override
+  String get terminalFontFamilyTitle => 'Terminal Font Family';
+
+  @override
+  String get deviceScreenSimulatorTitle => 'Device Screen Simulator';
+
+  @override
+  String get deviceScreenSimulatorSubtitle => 'Preview UI across phone and tablet screen sizes';
+
+  @override
+  String get aiAgentApiKeysHeader => 'AI Agent & API Keys';
+
+  @override
+  String get apiKeyNotSet => 'Not set';
+
+  @override
+  String get apiKeyNotSetAllModels => 'Not set (all models access)';
+
+  @override
+  String get freeBackgroundRamTitle => 'Free Background RAM (Gradle / LSP)';
+
+  @override
+  String freeBackgroundRamSubtitle(String appRam, String freeGb, String totalGb) => 'Quantum IDE uses $appRam • Device free: $freeGb of $totalGb GB';
+
+  @override
+  String get freeRamBadge => 'FREE RAM';
+
+  @override
+  String get backgroundDaemonsStoppedMsg => 'Background Gradle/Kotlin daemons stopped, memory freed';
+
+  @override
+  String get networkInspectorSubtitle => 'Inspect HTTP/REST requests and export cURL';
+
+  @override
+  String get systemLogsTitle => 'System Logs (Talker)';
+
+  @override
+  String get systemLogsSubtitle => 'IDE diagnostics and runtime logs';
+
+  @override
+  String get stackWebSummary => 'Preinstalled: Node.js, npm, Git';
+
+  @override
+  String get stackPythonSummary => 'Python 3 preinstalled; installs: pip, venv';
+
+  @override
+  String get stackAndroidSummary => 'JDK 17 and Flutter preinstalled; installs if needed';
+
+  @override
+  String get stackJava21Summary => 'Installs: openjdk-21-jdk-headless';
+
+  @override
+  String get stackCppSummary => 'Clang/CMake preinstalled; installs: gcc, g++, make, gdb';
+
+  @override
+  String get stackGoSummary => 'Installs: golang-go';
+
+  @override
+  String get stackRustSummary => 'Installs: rustc, cargo';
+
+  @override
+  String get stackPhpSummary => 'Installs: php-cli, composer';
+
+  @override
+  String get enablingNativeRootLog => 'Enabling direct device kernel execution (Root Mode)...';
+
+  @override
+  String get nativeRootReadyLog => '✓ Native kernel environment ready without downloading Ubuntu.';
+
+  @override
+  String get linuxEnvUpdateAvailable => 'Linux environment update available';
+
+  @override
+  String get ubuntu2404UpdateSubtitle => 'New Ubuntu 24.04 LTS + Flutter 3.50.0 image';
+
+  @override
+  String currentEnvSummary(String os, String glibc, String flutter) => 'Current environment: $os · GLIBC $glibc · Flutter $flutter';
+
+  @override
+  String get glibcUpgradeNote => '• GLIBC 2.31 → GLIBC 2.39 (required for Dart 3.14 / Flutter 3.50+)';
+
+  @override
+  String get includedToolsNote => '• Included: Git, Node.js, Python 3, Clang/CMake, JDK 17, Flutter 3.50';
+
+  @override
+  String get projectsPreservedNote => 'Your projects (/root/projects), .ssh, .gitconfig, .gemini and settings will be preserved automatically.';
+
+  @override
+  String get updateToUbuntu2404Btn => 'Update to Ubuntu 24.04';
+
+  @override
+  String get nativeRootModeStatus => 'Mode: Direct execution on device kernel (Root / Without Ubuntu)';
+
+  @override
+  String get executionModeHeader => 'Execution Mode';
+
+  @override
+  String get ubuntuProotSubtitle => 'Download Ubuntu container (no Root required)';
+
+  @override
+  String get nativeKernelRootTitle => 'Device Kernel (Root)';
+
+  @override
+  String get nativeKernelRootActive => '✓ Root active: run without downloading Ubuntu';
+
+  @override
+  String get nativeKernelRootSubtitle => 'Directly on device kernel without downloading Ubuntu';
+
+  @override
+  String get preinstalledStacksNote => 'Already included in image: Git, Node.js, Python 3, Clang/CMake, JDK 17, and Flutter. Select any extras to install (already installed items are skipped automatically):';
+
+  @override
+  String get launchOnNativeKernelBtn => 'Launch on Device Kernel (Without Ubuntu)';
+
+  @override
+  String get inImageBadge => 'Included';
 }
