@@ -5555,4 +5555,214 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inImageBadge => 'Included';
+
+  @override
+  String get sdExportError => 'SD card export error';
+
+  @override
+  String sdProjectUpdated(String name, int files, String apkPart, String dest) => 'Project "$name" updated on SD: $files files$apkPart ($dest)';
+
+  @override
+  String sdAllUpdated(int projects, int files, String apkPart, String dest) => 'Updated on SD: $projects projects, $files files$apkPart ($dest)';
+
+  @override
+  String projectOpenedPath(String path) => 'Project opened: $path';
+
+  @override
+  String get gitAndGithubTooltip => 'Git & GitHub (Clone / Repositories)';
+
+  @override
+  String get gitAndGithubLabel => 'Git & GitHub';
+
+  @override
+  String get packagesAndSdkLabel => 'Packages & SDK';
+
+  @override
+  String get devToolsTooltip => 'Developer Tools (SQLite, SFTP, Servers, DevTools)';
+
+  @override
+  String get devToolsTitle => 'Developer Tools';
+
+  @override
+  String get updateOnSdTooltip => 'Update on SD';
+
+  @override
+  String openFolderInManagerWithPath(String path) => 'Open folder in file manager ($path)';
+
+  @override
+  String get openFolderInManagerTooltip => 'Open folder in file manager';
+
+  @override
+  String get showInFileManagerLabel => 'Show in File Manager';
+
+  @override
+  String get checkingUpdatesMsg => 'Checking for QuantumIDE updates...';
+
+  @override
+  String upToDateVersionMsg(String version) => 'QuantumIDE v$version • Up to date';
+
+  @override
+  String get updateAvailableTitle => 'Update available';
+
+  @override
+  String currentVersionOneClick(String version) => 'Current version: v$version • 1-click update';
+
+  @override
+  String get hideTooltip => 'Hide';
+
+  @override
+  String get downloadingEllipsis => 'Downloading...';
+
+  @override
+  String get updateAppBtn => 'Update app';
+
+  @override
+  String get detailsBtn => 'Details';
+
+  @override
+  String get recommendedComponentsTitle => 'Recommended Components';
+
+  @override
+  String get recommendedComponentsSubtitle => 'Vulkan 3D, Box64 & APK Build';
+
+  @override
+  String get recommendedComponentsDesc => 'For maximum speed, hardware Vulkan 3D acceleration, x86_64 emulation, and reliable APK builds, installing these packages is recommended:';
+
+  @override
+  String get requiredBadge => 'Required';
+
+  @override
+  String get doNotShowOnStartup => 'Do not show again on startup';
+
+  @override
+  String get openPackageManagerBtn => 'Open Package Manager';
+
+  @override
+  String get recommendedEnvComponentsTitle => 'Recommended Environment Components';
+
+  @override
+  String availableCountBadge(int count) => '$count available';
+
+  @override
+  String get recommendedEnvComponentsDesc => 'Vulkan 3D, Box64, Build Environment Fix, and APK signing tools for Android.';
+
+  @override
+  String get configurePackagesBtn => 'Configure packages';
+
+  @override
+  String get quantumIdeUpdateTitle => 'QuantumIDE Update';
+
+  @override
+  String versionLabel(String version, String size) => 'Version: v$version$size';
+
+  @override
+  String get whatsNewLabel => 'What\'s new:';
+
+  @override
+  String get downloadAndInstallBtn => 'Download & Install';
+
+  @override
+  String get filterAllProjects => 'All projects';
+
+  @override
+  String get filterRustScripts => 'Rust / Scripts';
+
+  @override
+  String get devToolPackagesTitle => 'Packages & SDK (Market)';
+
+  @override
+  String get devToolPackagesSubtitle => 'Install compilers, libraries, and Linux tools';
+
+  @override
+  String get devToolServersTitle => 'Local Servers';
+
+  @override
+  String get devToolServersSubtitle => 'Manage running web servers and ports';
+
+  @override
+  String get devToolSqliteTitle => 'Database Inspector (SQLite)';
+
+  @override
+  String get devToolSqliteSubtitle => 'Browse tables and run SQL queries';
+
+  @override
+  String get devToolSftpTitle => 'Remote Access (SFTP / SSH)';
+
+  @override
+  String get devToolSftpSubtitle => 'Connect to remote servers and transfer files';
+
+  @override
+  String get devToolUtilsTitle => 'Engineering Utilities (DevTools)';
+
+  @override
+  String get devToolUtilsSubtitle => 'JSON formatter, Regex tester, hash & color generator';
+
+  @override
+  String get devToolRestTitle => 'REST API Client';
+
+  @override
+  String get devToolRestSubtitle => 'Send HTTP requests (GET/POST/PUT/DELETE) and inspect responses';
+
+  @override
+  String get devToolNetworkTitle => 'Network Inspector';
+
+  @override
+  String get devToolNetworkSubtitle => 'Monitor HTTP/API requests, statuses, headers, and latency';
+
+  @override
+  String get devToolFilesTitle => 'File Explorer';
+
+  @override
+  String get devToolFilesSubtitle => 'Browse directories and quick-access device files';
+
+  @override
+  String get devToolsSheetSubtitle => 'Extra utilities are grouped here to keep the workspace clean.';
+
+  @override
+  String get updateProjectsOnSdTooltip => 'Update projects on SD card';
+
+  @override
+  String get sortByNameTooltip => 'Sort: by name';
+
+  @override
+  String get sortByDateTooltip => 'Sort: by date';
+
+  @override
+  String get tplFlutterSubtitle => 'Android, iOS, Web & Desktop with Dart';
+
+  @override
+  String get tplAndroidKotlinSubtitle => 'Native Android app (Kotlin + Gradle)';
+
+  @override
+  String get tplAndroidJavaSubtitle => 'Native Android app (Java + Gradle)';
+
+  @override
+  String get tplNodeSubtitle => 'REST API, Express & npm';
+
+  @override
+  String get tplPythonSubtitle => 'Scripts, FastAPI, automation & AI';
+
+  @override
+  String get tplRustSubtitle => 'Systems code with Cargo / Rust';
+
+  @override
+  String get enterProjectNameError => 'Enter a project name';
+
+  @override
+  String get projectTypeSection => 'PROJECT TYPE';
+
+  @override
+  String get projectNameSection => 'PROJECT NAME';
+
+  @override
+  String get projectLocationSection => 'LOCATION FOLDER';
+
+  @override
+  String get chooseFolderTooltip => 'Choose folder';
+
+  @override
+  String get domainOrgSection => 'DOMAIN (ORG)';
+
+  @override
+  String get targetPlatformsSection => 'TARGET PLATFORMS';
 }

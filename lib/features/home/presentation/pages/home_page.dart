@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -71,43 +72,61 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   void _showSdExportSnackBar(SdCardExportResult result, {String? projectName}) {
+    final l10n = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
     final String text;
     if (!result.isSuccess) {
-      text = result.errorMessage ?? 'Ошибка экспорта на SD-карту';
+      text = result.errorMessage ?? l10n.sdExportError;
     } else if (projectName != null) {
-      final apkPart =
-          result.copiedApks > 0 ? ', APK: ${result.copiedApks}' : '';
-      text =
-          'Проект «$projectName» обновлён на SD: ${result.copiedFiles} файлов$apkPart (${result.destinationPath})';
+      final apkPart = result.copiedApks > 0
+          ? ', APK: ${result.copiedApks}'
+          : '';
+      text = l10n.sdProjectUpdated(
+        projectName,
+        result.copiedFiles,
+        apkPart,
+        result.destinationPath ?? '',
+      );
     } else {
-      final apkPart =
-          result.copiedApks > 0 ? ', APK: ${result.copiedApks}' : '';
-      text =
-          'Обновлено на SD: ${result.projectCount} проектов, ${result.copiedFiles} файлов$apkPart (${result.destinationPath})';
+      final apkPart = result.copiedApks > 0
+          ? ', APK: ${result.copiedApks}'
+          : '';
+      text = l10n.sdAllUpdated(
+        result.projectCount,
+        result.copiedFiles,
+        apkPart,
+        result.destinationPath ?? '',
+      );
     }
     messenger.showSnackBar(
       SnackBar(
         content: Text(text),
-        backgroundColor:
-            result.isSuccess ? const Color(0xFF10B981) : Colors.redAccent,
+        backgroundColor: result.isSuccess
+            ? const Color(0xFF10B981)
+            : Colors.redAccent,
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 3),
       ),
     );
   }
 
-  Future<void> _importAndOpenProject(BuildContext context, WidgetRef ref) async {
+  Future<void> _importAndOpenProject(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
     final dir = await FilePicker.getDirectoryPath();
     if (dir == null || dir.trim().isEmpty) return;
-    final imported =
-        await ref.read(projectServiceProvider.notifier).importProject(dir);
+    final imported = await ref
+        .read(projectServiceProvider.notifier)
+        .importProject(dir);
     await ref.read(workspaceProvider.notifier).setWorkspace(imported.path);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Проект открыт: ${imported.path}'),
+        content: Text(
+          AppLocalizations.of(context)!.projectOpenedPath(imported.path),
+        ),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -115,19 +134,17 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   bool _matchesStackFilter(Project p) => switch (_selectedStackFilter) {
-        'flutter' =>
-          p.type == ProjectType.flutter || p.type == ProjectType.dart,
-        'android' =>
-          p.type == ProjectType.androidKotlin ||
-              p.type == ProjectType.androidJava,
-        'web' => p.type == ProjectType.web || p.type == ProjectType.nodejs,
-        'python' => p.type == ProjectType.python,
-        'other' =>
-          p.type == ProjectType.rust ||
-              p.type == ProjectType.shell ||
-              p.type == ProjectType.other,
-        _ => true,
-      };
+    'flutter' => p.type == ProjectType.flutter || p.type == ProjectType.dart,
+    'android' =>
+      p.type == ProjectType.androidKotlin || p.type == ProjectType.androidJava,
+    'web' => p.type == ProjectType.web || p.type == ProjectType.nodejs,
+    'python' => p.type == ProjectType.python,
+    'other' =>
+      p.type == ProjectType.rust ||
+          p.type == ProjectType.shell ||
+          p.type == ProjectType.other,
+    _ => true,
+  };
 
   @override
   void initState() {
@@ -154,33 +171,60 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget build(BuildContext context) {
     final allProjects = ref.watch(projectServiceProvider);
     final projects = allProjects
-        .where((p) =>
-            p.name.toLowerCase().contains(_searchQuery.toLowerCase()) &&
-            _matchesStackFilter(p))
+        .where(
+          (p) =>
+              p.name.toLowerCase().contains(_searchQuery.toLowerCase()) &&
+              _matchesStackFilter(p),
+        )
         .toList();
 
     if (_sortByName) {
-      projects.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      projects.sort(
+        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      );
     } else {
       projects.sort((a, b) => b.lastOpened.compareTo(a.lastOpened));
     }
 
     final lastProject = allProjects.isNotEmpty
-        ? (List<Project>.from(allProjects)..sort((a, b) => b.lastOpened.compareTo(a.lastOpened))).first
+        ? (List<Project>.from(
+            allProjects,
+          )..sort((a, b) => b.lastOpened.compareTo(a.lastOpened))).first
         : null;
 
-    final otherProjects = lastProject != null && _searchQuery.isEmpty && _selectedStackFilter == 'all'
+    final otherProjects =
+        lastProject != null &&
+            _searchQuery.isEmpty &&
+            _selectedStackFilter == 'all'
         ? projects.where((p) => p.id != lastProject.id).toList()
         : projects;
 
     final width = MediaQuery.sizeOf(context).width;
 
     if (width >= 1024) {
-      return _buildDesktopHome(context, allProjects, projects, lastProject, otherProjects);
+      return _buildDesktopHome(
+        context,
+        allProjects,
+        projects,
+        lastProject,
+        otherProjects,
+      );
     } else if (width >= 600) {
-      return _buildTabletHome(context, allProjects, projects, lastProject, otherProjects);
+      return _buildTabletHome(
+        context,
+        allProjects,
+        projects,
+        lastProject,
+        otherProjects,
+      );
     } else {
-      return _buildMobileHome(context, allProjects, projects, lastProject, otherProjects);
+      return _buildMobileHome(
+        context,
+        allProjects,
+        projects,
+        lastProject,
+        otherProjects,
+      );
     }
   }
 
@@ -191,11 +235,20 @@ class _HomePageState extends ConsumerState<HomePage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(LucideIcons.folder_search, size: 64, color: theme.colorScheme.onSurface.withValues(alpha: 0.12)),
+            Icon(
+              LucideIcons.folder_search,
+              size: 64,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.12),
+            ),
             const SizedBox(height: 16),
             Text(
-              _searchQuery.isEmpty ? AppLocalizations.of(context)!.noProjects : AppLocalizations.of(context)!.nothingFound,
-              style: GoogleFonts.inter(color: theme.colorScheme.onSurfaceVariant, fontSize: 16),
+              _searchQuery.isEmpty
+                  ? AppLocalizations.of(context)!.noProjects
+                  : AppLocalizations.of(context)!.nothingFound,
+              style: GoogleFonts.inter(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontSize: 16,
+              ),
             ),
             if (_searchQuery.isEmpty) ...[
               const SizedBox(height: 24),
@@ -206,8 +259,13 @@ class _HomePageState extends ConsumerState<HomePage> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: theme.colorScheme.primary,
                   foregroundColor: theme.colorScheme.onPrimary,
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 14,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ],
@@ -217,7 +275,12 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  Widget _buildRailItem({required IconData icon, required String tooltip, required Color color, required VoidCallback onTap}) {
+  Widget _buildRailItem({
+    required IconData icon,
+    required String tooltip,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
       child: Tooltip(
@@ -247,7 +310,10 @@ class _HomePageState extends ConsumerState<HomePage> {
     List<Project> otherProjects,
   ) {
     final theme = Theme.of(context);
-    final showResume = lastProject != null && _searchQuery.isEmpty && _selectedStackFilter == 'all';
+    final showResume =
+        lastProject != null &&
+        _searchQuery.isEmpty &&
+        _selectedStackFilter == 'all';
     final displayedProjects = showResume ? otherProjects : projects;
 
     return Scaffold(
@@ -259,7 +325,13 @@ class _HomePageState extends ConsumerState<HomePage> {
             width: 68,
             decoration: BoxDecoration(
               color: theme.colorScheme.surfaceContainerLow,
-              border: Border(right: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4))),
+              border: Border(
+                right: BorderSide(
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.4,
+                  ),
+                ),
+              ),
             ),
             child: Column(
               children: [
@@ -268,14 +340,26 @@ class _HomePageState extends ConsumerState<HomePage> {
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [theme.colorScheme.primary, theme.colorScheme.secondary],
+                      colors: [
+                        theme.colorScheme.primary,
+                        theme.colorScheme.secondary,
+                      ],
                     ),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(LucideIcons.terminal, color: theme.colorScheme.onPrimary, size: 20),
+                  child: Icon(
+                    LucideIcons.terminal,
+                    color: theme.colorScheme.onPrimary,
+                    size: 20,
+                  ),
                 ),
                 const SizedBox(height: 16),
-                Divider(height: 1, color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4)),
+                Divider(
+                  height: 1,
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.4,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Expanded(
                   child: ListView(
@@ -295,7 +379,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                       ),
                       _buildRailItem(
                         icon: LucideIcons.git_branch,
-                        tooltip: 'Git и GitHub (Клонирование / Репозитории)',
+                        tooltip: AppLocalizations.of(context)!
+                            .gitAndGithubTooltip,
                         color: Colors.purpleAccent,
                         onTap: () => context.push('/github'),
                       ),
@@ -307,13 +392,14 @@ class _HomePageState extends ConsumerState<HomePage> {
                       ),
                       _buildRailItem(
                         icon: LucideIcons.package,
-                        tooltip: 'Пакеты и SDK',
+                        tooltip: AppLocalizations.of(context)!
+                            .packagesAndSdkLabel,
                         color: Colors.amberAccent,
                         onTap: () => context.push('/packages'),
                       ),
                       _buildRailItem(
                         icon: LucideIcons.blocks,
-                        tooltip: 'Инструменты разработчика (SQLite, SFTP, Серверы, DevTools)',
+                        tooltip: AppLocalizations.of(context)!.devToolsTooltip,
                         color: const Color(0xFF00E5FF),
                         onTap: () => _showDeveloperToolsSheet(context),
                       ),
@@ -331,7 +417,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                   builder: (context, ref, _) {
                     final stats = ref.watch(systemStatsProvider);
                     return Tooltip(
-                      message: 'CPU: ${(stats.cpuUsage * 100).toStringAsFixed(0)}% • GPU: ${(stats.gpuUsage * 100).toStringAsFixed(0)}% • App RAM: ${stats.appRamFormatted}',
+                      message:
+                          'CPU: ${(stats.cpuUsage * 100).toStringAsFixed(0)}% • GPU: ${(stats.gpuUsage * 100).toStringAsFixed(0)}% • App RAM: ${stats.appRamFormatted}',
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: 16),
                         child: Container(
@@ -340,7 +427,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                           decoration: BoxDecoration(
                             color: theme.colorScheme.surfaceContainerHigh,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45)),
+                            border: Border.all(
+                              color: theme.colorScheme.outlineVariant
+                                  .withValues(alpha: 0.45),
+                            ),
                           ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -348,12 +438,19 @@ class _HomePageState extends ConsumerState<HomePage> {
                               Container(
                                 width: 6,
                                 height: 6,
-                                decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF10B981)),
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Color(0xFF10B981),
+                                ),
                               ),
                               const SizedBox(height: 4),
                               Text(
                                 '${(stats.cpuUsage * 100).toStringAsFixed(0)}%',
-                                style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
+                                style: GoogleFonts.inter(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                  color: theme.colorScheme.primary,
+                                ),
                               ),
                             ],
                           ),
@@ -377,7 +474,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                     delegate: SliverChildListDelegate([
                       LayoutBuilder(
                         builder: (context, constraints) {
-                          final searchWidth = (constraints.maxWidth * 0.38).clamp(200.0, 280.0);
+                          final searchWidth = (constraints.maxWidth * 0.38)
+                              .clamp(200.0, 280.0);
                           return Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -389,13 +487,15 @@ class _HomePageState extends ConsumerState<HomePage> {
                                       children: [
                                         Flexible(
                                           child: Text(
-                                            AppLocalizations.of(context)!.welcomeTitle,
+                                            AppLocalizations.of(context)!
+                                                .welcomeTitle,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: GoogleFonts.inter(
                                               fontSize: 22,
                                               fontWeight: FontWeight.w900,
-                                              color: theme.colorScheme.onSurface,
+                                              color:
+                                                  theme.colorScheme.onSurface,
                                               letterSpacing: -0.5,
                                             ),
                                           ),
@@ -406,10 +506,12 @@ class _HomePageState extends ConsumerState<HomePage> {
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      AppLocalizations.of(context)!.welcomeSubtitle,
+                                      AppLocalizations.of(context)!
+                                          .welcomeSubtitle,
                                       style: GoogleFonts.inter(
                                         fontSize: 13,
-                                        color: theme.colorScheme.onSurfaceVariant,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
                                       ),
                                     ),
                                   ],
@@ -433,7 +535,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                       ],
                       _buildStackFilterChips(context),
                       const SizedBox(height: 14),
-                      if (displayedProjects.isNotEmpty || (Platform.isAndroid && allProjects.isNotEmpty)) ...[
+                      if (displayedProjects.isNotEmpty ||
+                          (Platform.isAndroid && allProjects.isNotEmpty)) ...[
                         _buildProjectsHeader(
                           displayedProjects.length,
                           hasAnyProjects: allProjects.isNotEmpty,
@@ -449,14 +552,19 @@ class _HomePageState extends ConsumerState<HomePage> {
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
                     sliver: SliverGrid(
-                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                        maxCrossAxisExtent: 340,
-                        mainAxisExtent: 184,
-                        mainAxisSpacing: 14,
-                        crossAxisSpacing: 14,
-                      ),
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 340,
+                            mainAxisExtent: 184,
+                            mainAxisSpacing: 14,
+                            crossAxisSpacing: 14,
+                          ),
                       delegate: SliverChildBuilderDelegate(
-                        (context, index) => _buildDesktopProjectCard(context, ref, displayedProjects[index]),
+                        (context, index) => _buildDesktopProjectCard(
+                          context,
+                          ref,
+                          displayedProjects[index],
+                        ),
                         childCount: displayedProjects.length,
                       ),
                     ),
@@ -477,8 +585,12 @@ class _HomePageState extends ConsumerState<HomePage> {
     List<Project> otherProjects,
   ) {
     final theme = Theme.of(context);
-    final isLandscapeMobile = MediaQuery.orientationOf(context) == Orientation.landscape;
-    final showResume = lastProject != null && _searchQuery.isEmpty && _selectedStackFilter == 'all';
+    final isLandscapeMobile =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final showResume =
+        lastProject != null &&
+        _searchQuery.isEmpty &&
+        _selectedStackFilter == 'all';
     final displayedProjects = showResume ? otherProjects : projects;
 
     return Scaffold(
@@ -550,7 +662,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                       const SizedBox(height: 14),
                       _buildStackFilterChips(context),
                       const SizedBox(height: 14),
-                      if (displayedProjects.isNotEmpty || (Platform.isAndroid && allProjects.isNotEmpty)) ...[
+                      if (displayedProjects.isNotEmpty ||
+                          (Platform.isAndroid && allProjects.isNotEmpty)) ...[
                         _buildProjectsHeader(
                           displayedProjects.length,
                           hasAnyProjects: allProjects.isNotEmpty,
@@ -567,14 +680,19 @@ class _HomePageState extends ConsumerState<HomePage> {
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                     sliver: isLandscapeMobile
                         ? SliverGrid(
-                            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: 360,
-                              mainAxisExtent: 116,
-                              crossAxisSpacing: 10,
-                              mainAxisSpacing: 10,
-                            ),
+                            gridDelegate:
+                                const SliverGridDelegateWithMaxCrossAxisExtent(
+                                  maxCrossAxisExtent: 360,
+                                  mainAxisExtent: 116,
+                                  crossAxisSpacing: 10,
+                                  mainAxisSpacing: 10,
+                                ),
                             delegate: SliverChildBuilderDelegate(
-                              (context, index) => _buildProjectCard(context, ref, displayedProjects[index]),
+                              (context, index) => _buildProjectCard(
+                                context,
+                                ref,
+                                displayedProjects[index],
+                              ),
                               childCount: displayedProjects.length,
                             ),
                           )
@@ -582,7 +700,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                             delegate: SliverChildBuilderDelegate(
                               (context, index) => Padding(
                                 padding: const EdgeInsets.only(bottom: 10),
-                                child: _buildProjectCard(context, ref, displayedProjects[index]),
+                                child: _buildProjectCard(
+                                  context,
+                                  ref,
+                                  displayedProjects[index],
+                                ),
                               ),
                               childCount: displayedProjects.length,
                             ),
@@ -604,7 +726,10 @@ class _HomePageState extends ConsumerState<HomePage> {
     List<Project> otherProjects,
   ) {
     final theme = Theme.of(context);
-    final showResume = lastProject != null && _searchQuery.isEmpty && _selectedStackFilter == 'all';
+    final showResume =
+        lastProject != null &&
+        _searchQuery.isEmpty &&
+        _selectedStackFilter == 'all';
     final displayedProjects = showResume ? otherProjects : projects;
 
     return Scaffold(
@@ -616,7 +741,13 @@ class _HomePageState extends ConsumerState<HomePage> {
             width: 260,
             decoration: BoxDecoration(
               color: theme.colorScheme.surfaceContainerLow,
-              border: Border(right: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4))),
+              border: Border(
+                right: BorderSide(
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.4,
+                  ),
+                ),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -630,11 +761,18 @@ class _HomePageState extends ConsumerState<HomePage> {
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
-                            colors: [theme.colorScheme.primary, theme.colorScheme.secondary],
+                            colors: [
+                              theme.colorScheme.primary,
+                              theme.colorScheme.secondary,
+                            ],
                           ),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Icon(LucideIcons.terminal, color: theme.colorScheme.onPrimary, size: 20),
+                        child: Icon(
+                          LucideIcons.terminal,
+                          color: theme.colorScheme.onPrimary,
+                          size: 20,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -654,7 +792,12 @@ class _HomePageState extends ConsumerState<HomePage> {
                     ],
                   ),
                 ),
-                Divider(height: 1, color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4)),
+                Divider(
+                  height: 1,
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.4,
+                  ),
+                ),
                 const SizedBox(height: 16),
 
                 // Navigation items
@@ -676,7 +819,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                       ),
                       _buildSidebarItem(
                         icon: LucideIcons.git_branch,
-                        label: 'Git и GitHub',
+                        label: AppLocalizations.of(context)!.gitAndGithubLabel,
                         color: Colors.purpleAccent,
                         onTap: () => context.push('/github'),
                       ),
@@ -688,13 +831,14 @@ class _HomePageState extends ConsumerState<HomePage> {
                       ),
                       _buildSidebarItem(
                         icon: LucideIcons.package,
-                        label: 'Пакеты и SDK',
+                        label: AppLocalizations.of(context)!
+                            .packagesAndSdkLabel,
                         color: Colors.amberAccent,
                         onTap: () => context.push('/packages'),
                       ),
                       _buildSidebarItem(
                         icon: LucideIcons.blocks,
-                        label: 'Инструменты разработчика',
+                        label: AppLocalizations.of(context)!.devToolsTitle,
                         color: const Color(0xFF00E5FF),
                         onTap: () => _showDeveloperToolsSheet(context),
                       ),
@@ -719,7 +863,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                         decoration: BoxDecoration(
                           color: theme.colorScheme.surfaceContainerHigh,
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45)),
+                          border: Border.all(
+                            color: theme.colorScheme.outlineVariant.withValues(
+                              alpha: 0.45,
+                            ),
+                          ),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -729,7 +877,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                                 Container(
                                   width: 6,
                                   height: 6,
-                                  decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF10B981)),
+                                  decoration: const BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Color(0xFF10B981),
+                                  ),
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
@@ -746,10 +897,20 @@ class _HomePageState extends ConsumerState<HomePage> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text('CPU', style: GoogleFonts.inter(color: theme.colorScheme.onSurfaceVariant, fontSize: 10)),
+                                Text(
+                                  'CPU',
+                                  style: GoogleFonts.inter(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                    fontSize: 10,
+                                  ),
+                                ),
                                 Text(
                                   '${(stats.cpuUsage * 100).toStringAsFixed(0)}%',
-                                  style: GoogleFonts.inter(color: theme.colorScheme.primary, fontSize: 10, fontWeight: FontWeight.bold),
+                                  style: GoogleFonts.inter(
+                                    color: theme.colorScheme.primary,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ],
                             ),
@@ -757,17 +918,30 @@ class _HomePageState extends ConsumerState<HomePage> {
                             LinearProgressIndicator(
                               value: stats.cpuUsage,
                               minHeight: 3,
-                              backgroundColor: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
-                              valueColor: AlwaysStoppedAnimation(theme.colorScheme.primary),
+                              backgroundColor: theme.colorScheme.outlineVariant
+                                  .withValues(alpha: 0.3),
+                              valueColor: AlwaysStoppedAnimation(
+                                theme.colorScheme.primary,
+                              ),
                             ),
                             const SizedBox(height: 10),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text('App RAM', style: GoogleFonts.inter(color: theme.colorScheme.onSurfaceVariant, fontSize: 10)),
+                                Text(
+                                  'App RAM',
+                                  style: GoogleFonts.inter(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                    fontSize: 10,
+                                  ),
+                                ),
                                 Text(
                                   stats.appRamFormatted,
-                                  style: GoogleFonts.inter(color: theme.colorScheme.secondary, fontSize: 10, fontWeight: FontWeight.bold),
+                                  style: GoogleFonts.inter(
+                                    color: theme.colorScheme.secondary,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ],
                             ),
@@ -775,8 +949,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                             LinearProgressIndicator(
                               value: stats.ramUsage,
                               minHeight: 3,
-                              backgroundColor: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
-                              valueColor: AlwaysStoppedAnimation(theme.colorScheme.secondary),
+                              backgroundColor: theme.colorScheme.outlineVariant
+                                  .withValues(alpha: 0.3),
+                              valueColor: AlwaysStoppedAnimation(
+                                theme.colorScheme.secondary,
+                              ),
                             ),
                           ],
                         ),
@@ -808,7 +985,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      AppLocalizations.of(context)!.welcomeTitle,
+                                      AppLocalizations.of(context)!
+                                          .welcomeTitle,
                                       style: GoogleFonts.inter(
                                         fontSize: 28,
                                         fontWeight: FontWeight.w900,
@@ -818,20 +996,19 @@ class _HomePageState extends ConsumerState<HomePage> {
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      AppLocalizations.of(context)!.welcomeSubtitle,
+                                      AppLocalizations.of(context)!
+                                          .welcomeSubtitle,
                                       style: GoogleFonts.inter(
                                         fontSize: 14,
-                                        color: theme.colorScheme.onSurfaceVariant,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
                               const SizedBox(width: 24),
-                              SizedBox(
-                                width: 320,
-                                child: _buildSearchField(),
-                              ),
+                              SizedBox(width: 320, child: _buildSearchField()),
                             ],
                           ),
                           const SizedBox(height: 20),
@@ -850,7 +1027,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                             Align(
                               alignment: Alignment.centerLeft,
                               child: ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 680),
+                                constraints: const BoxConstraints(
+                                  maxWidth: 680,
+                                ),
                                 child: _buildResumeCard(context, lastProject),
                               ),
                             ),
@@ -858,7 +1037,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                           ],
                           _buildStackFilterChips(context),
                           const SizedBox(height: 16),
-                          if (displayedProjects.isNotEmpty || (Platform.isAndroid && allProjects.isNotEmpty)) ...[
+                          if (displayedProjects.isNotEmpty ||
+                              (Platform.isAndroid &&
+                                  allProjects.isNotEmpty)) ...[
                             _buildProjectsHeader(
                               displayedProjects.length,
                               hasAnyProjects: allProjects.isNotEmpty,
@@ -874,14 +1055,19 @@ class _HomePageState extends ConsumerState<HomePage> {
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(32, 0, 32, 32),
                         sliver: SliverGrid(
-                          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 340,
-                            mainAxisExtent: 184,
-                            mainAxisSpacing: 16,
-                            crossAxisSpacing: 16,
-                          ),
+                          gridDelegate:
+                              const SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 340,
+                                mainAxisExtent: 184,
+                                mainAxisSpacing: 16,
+                                crossAxisSpacing: 16,
+                              ),
                           delegate: SliverChildBuilderDelegate(
-                            (context, index) => _buildDesktopProjectCard(context, ref, displayedProjects[index]),
+                            (context, index) => _buildDesktopProjectCard(
+                              context,
+                              ref,
+                              displayedProjects[index],
+                            ),
                             childCount: displayedProjects.length,
                           ),
                         ),
@@ -896,7 +1082,12 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  Widget _buildSidebarItem({required IconData icon, required String label, required Color color, required VoidCallback onTap}) {
+  Widget _buildSidebarItem({
+    required IconData icon,
+    required String label,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -922,7 +1113,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                   child: Text(
                     label,
                     style: GoogleFonts.inter(
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.85),
+                      color: theme.colorScheme.onSurface.withValues(
+                        alpha: 0.85,
+                      ),
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
@@ -936,9 +1129,14 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  Widget _buildDesktopProjectCard(BuildContext context, WidgetRef ref, Project project) {
+  Widget _buildDesktopProjectCard(
+    BuildContext context,
+    WidgetRef ref,
+    Project project,
+  ) {
     final lastModified = project.lastOpened;
-    final dateStr = '${lastModified.day}.${lastModified.month}.${lastModified.year}';
+    final dateStr =
+        '${lastModified.day}.${lastModified.month}.${lastModified.year}';
     final theme = Theme.of(context);
     final isExporting = _exportingProjectIds.contains(project.id);
 
@@ -948,7 +1146,10 @@ class _HomePageState extends ConsumerState<HomePage> {
         decoration: BoxDecoration(
           color: theme.colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45), width: 1),
+          border: Border.all(
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45),
+            width: 1,
+          ),
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(16),
@@ -956,7 +1157,9 @@ class _HomePageState extends ConsumerState<HomePage> {
             color: Colors.transparent,
             child: InkWell(
               onTap: () async {
-                await ref.read(workspaceProvider.notifier).setWorkspace(project.path);
+                await ref
+                    .read(workspaceProvider.notifier)
+                    .setWorkspace(project.path);
                 if (context.mounted) context.go('/editor');
               },
               onLongPress: () => _showProjectActions(context, ref, project),
@@ -979,7 +1182,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                               ],
                             ),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: project.color.withValues(alpha: 0.3)),
+                            border: Border.all(
+                              color: project.color.withValues(alpha: 0.3),
+                            ),
                           ),
                           child: project.appIconPath != null
                               ? ClipRRect(
@@ -987,11 +1192,19 @@ class _HomePageState extends ConsumerState<HomePage> {
                                   child: Image.file(
                                     File(project.appIconPath!),
                                     fit: BoxFit.cover,
-                                    errorBuilder: (context, error, stackTrace) =>
-                                        Icon(project.icon, color: project.color, size: 20),
+                                    errorBuilder:
+                                        (context, error, stackTrace) => Icon(
+                                          project.icon,
+                                          color: project.color,
+                                          size: 20,
+                                        ),
                                   ),
                                 )
-                              : Icon(project.icon, color: project.color, size: 20),
+                              : Icon(
+                                  project.icon,
+                                  color: project.color,
+                                  size: 20,
+                                ),
                         ),
                         const Spacer(),
                         if (Platform.isAndroid) ...[
@@ -1010,47 +1223,71 @@ class _HomePageState extends ConsumerState<HomePage> {
                                     size: 14,
                                     color: theme.colorScheme.primary,
                                   ),
-                            tooltip: 'Обновить на SD',
+                            tooltip: AppLocalizations.of(context)!
+                                .updateOnSdTooltip,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
-                            onPressed: isExporting ? null : () => _exportSingleProjectToSdCard(project),
+                            onPressed: isExporting
+                                ? null
+                                : () => _exportSingleProjectToSdCard(project),
                           ),
                           const SizedBox(width: 8),
                         ],
                         if (PlatformUtils.isDesktop) ...[
                           IconButton(
-                            icon: const Icon(LucideIcons.folder_open, size: 14, color: Colors.cyanAccent),
-                            tooltip: 'Открыть папку в файловом менеджере (${project.path})',
+                            icon: const Icon(
+                              LucideIcons.folder_open,
+                              size: 14,
+                              color: Colors.cyanAccent,
+                            ),
+                            tooltip: AppLocalizations.of(context)!
+                                .openFolderInManagerWithPath(project.path),
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
-                            onPressed: () => PlatformUtils.openInFileManager(project.path),
+                            onPressed: () =>
+                                PlatformUtils.openInFileManager(project.path),
                           ),
                           const SizedBox(width: 8),
                         ],
                         IconButton(
-                          icon: const Icon(LucideIcons.play, size: 14, color: Color(0xFF10B981)),
+                          icon: const Icon(
+                            LucideIcons.play,
+                            size: 14,
+                            color: Color(0xFF10B981),
+                          ),
                           tooltip: AppLocalizations.of(context)!.runTooltip,
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
                           onPressed: () {
-                            ref.read(projectServiceProvider.notifier).runProject(project);
+                            ref
+                                .read(projectServiceProvider.notifier)
+                                .runProject(project);
                             context.push('/terminal');
                           },
                         ),
                         const SizedBox(width: 8),
                         IconButton(
-                          icon: Icon(LucideIcons.ellipsis_vertical, size: 14, color: theme.colorScheme.onSurfaceVariant),
+                          icon: Icon(
+                            LucideIcons.ellipsis_vertical,
+                            size: 14,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                           tooltip: AppLocalizations.of(context)!.actionsTooltip,
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
-                          onPressed: () => _showProjectActions(context, ref, project),
+                          onPressed: () =>
+                              _showProjectActions(context, ref, project),
                         ),
                       ],
                     ),
                     const Spacer(),
                     Text(
                       project.name,
-                      style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontWeight: FontWeight.bold, fontSize: 14),
+                      style: GoogleFonts.inter(
+                        color: theme.colorScheme.onSurface,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -1062,7 +1299,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.jetBrainsMono(
-                          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                          color: theme.colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.7,
+                          ),
                           fontSize: 9.5,
                         ),
                       ),
@@ -1073,26 +1312,40 @@ class _HomePageState extends ConsumerState<HomePage> {
                       children: [
                         Text(
                           project.type.name.toUpperCase(),
-                          style: GoogleFonts.inter(color: theme.colorScheme.primary, fontSize: 10, fontWeight: FontWeight.bold),
+                          style: GoogleFonts.inter(
+                            color: theme.colorScheme.primary,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         Text(
                           dateStr,
-                          style: GoogleFonts.inter(color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.65), fontSize: 10),
+                          style: GoogleFonts.inter(
+                            color: theme.colorScheme.onSurfaceVariant
+                                .withValues(alpha: 0.65),
+                            fontSize: 10,
+                          ),
                         ),
                       ],
                     ),
-                    if (project.platforms != null && project.platforms!.isNotEmpty) ...[
+                    if (project.platforms != null &&
+                        project.platforms!.isNotEmpty) ...[
                       const SizedBox(height: 6),
                       Wrap(
                         spacing: 4,
                         runSpacing: 4,
                         children: project.platforms!.take(4).map((plat) {
                           return Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: project.color.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: project.color.withValues(alpha: 0.2)),
+                              border: Border.all(
+                                color: project.color.withValues(alpha: 0.2),
+                              ),
                             ),
                             child: Text(
                               plat.toUpperCase(),
@@ -1163,7 +1416,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       actions: [
         _buildAppActionButton(
           icon: LucideIcons.blocks,
-          tooltip: 'Инструменты разработчика',
+          tooltip: AppLocalizations.of(context)!.devToolsTitle,
           onTap: () => _showDeveloperToolsSheet(context),
         ),
         _buildAppActionButton(
@@ -1176,7 +1429,11 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  Widget _buildAppActionButton({required IconData icon, required String tooltip, required VoidCallback onTap}) {
+  Widget _buildAppActionButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
     final theme = Theme.of(context);
     return Container(
       width: 34,
@@ -1185,7 +1442,9 @@ class _HomePageState extends ConsumerState<HomePage> {
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4)),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+        ),
       ),
       child: IconButton(
         icon: Icon(icon, color: theme.colorScheme.onSurfaceVariant, size: 16),
@@ -1200,6 +1459,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget _buildVersionChip(BuildContext context) {
     final updateState = ref.watch(appUpdateServiceProvider);
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
     final hasUpdate = updateState.hasUpdate;
 
     return InkWell(
@@ -1212,24 +1472,29 @@ class _HomePageState extends ConsumerState<HomePage> {
         final messenger = ScaffoldMessenger.of(context);
         messenger.hideCurrentSnackBar();
         messenger.showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Row(
               children: [
-                SizedBox(
+                const SizedBox(
                   width: 14,
                   height: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
                 ),
-                SizedBox(width: 10),
-                Text('Проверка обновлений QuantumIDE...'),
+                const SizedBox(width: 10),
+                Text(l10n.checkingUpdatesMsg),
               ],
             ),
-            duration: Duration(seconds: 4),
+            duration: const Duration(seconds: 4),
             behavior: SnackBarBehavior.floating,
           ),
         );
 
-        final info = await ref.read(appUpdateServiceProvider.notifier).checkForUpdates();
+        final info = await ref
+            .read(appUpdateServiceProvider.notifier)
+            .checkForUpdates();
         if (!context.mounted) return;
         messenger.hideCurrentSnackBar();
 
@@ -1241,9 +1506,11 @@ class _HomePageState extends ConsumerState<HomePage> {
             SnackBar(
               content: Text(
                 latestState.errorMessage ??
-                    'QuantumIDE v${latestState.currentVersion} • Установлена актуальная версия',
+                    l10n.upToDateVersionMsg(latestState.currentVersion),
               ),
-              backgroundColor: latestState.errorMessage != null ? Colors.redAccent : null,
+              backgroundColor: latestState.errorMessage != null
+                  ? Colors.redAccent
+                  : null,
               duration: const Duration(seconds: 3),
               behavior: SnackBarBehavior.floating,
             ),
@@ -1284,7 +1551,9 @@ class _HomePageState extends ConsumerState<HomePage> {
               style: GoogleFonts.firaCode(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: hasUpdate ? Colors.amber : theme.colorScheme.onSurface.withValues(alpha: 0.8),
+                color: hasUpdate
+                    ? Colors.amber
+                    : theme.colorScheme.onSurface.withValues(alpha: 0.8),
               ),
             ),
             if (hasUpdate) ...[
@@ -1342,7 +1611,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                   color: theme.colorScheme.primary.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(LucideIcons.sparkles, color: Colors.amber, size: 20),
+                child: const Icon(
+                  LucideIcons.sparkles,
+                  color: Colors.amber,
+                  size: 20,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1352,7 +1625,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     Row(
                       children: [
                         Text(
-                          'Доступно обновление',
+                          AppLocalizations.of(context)!.updateAvailableTitle,
                           style: GoogleFonts.inter(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
@@ -1361,7 +1634,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                         ),
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.greenAccent.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(6),
@@ -1379,10 +1655,13 @@ class _HomePageState extends ConsumerState<HomePage> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Текущая версия: v${updateState.currentVersion} • Обновление в 1 клик',
+                      AppLocalizations.of(context)!
+                          .currentVersionOneClick(updateState.currentVersion),
                       style: GoogleFonts.inter(
                         fontSize: 12,
-                        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+                        color: theme.colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.8,
+                        ),
                       ),
                     ),
                   ],
@@ -1396,7 +1675,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     _dismissedUpdateTag = info.versionName;
                   });
                 },
-                tooltip: 'Скрыть',
+                tooltip: AppLocalizations.of(context)!.hideTooltip,
               ),
             ],
           ),
@@ -1405,10 +1684,14 @@ class _HomePageState extends ConsumerState<HomePage> {
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
               child: LinearProgressIndicator(
-                value: updateState.downloadProgress > 0 ? updateState.downloadProgress : null,
+                value: updateState.downloadProgress > 0
+                    ? updateState.downloadProgress
+                    : null,
                 minHeight: 8,
                 backgroundColor: Colors.white10,
-                valueColor: AlwaysStoppedAnimation<Color>(theme.colorScheme.primary),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  theme.colorScheme.primary,
+                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -1416,12 +1699,20 @@ class _HomePageState extends ConsumerState<HomePage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  updateState.statusMessage ?? 'Загрузка...',
-                  style: GoogleFonts.inter(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
+                  updateState.statusMessage ??
+                      AppLocalizations.of(context)!.downloadingEllipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 Text(
                   '${(updateState.downloadProgress * 100).toStringAsFixed(0)}%',
-                  style: GoogleFonts.firaCode(fontSize: 11, fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
+                  style: GoogleFonts.firaCode(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: theme.colorScheme.primary,
+                  ),
                 ),
               ],
             ),
@@ -1435,8 +1726,13 @@ class _HomePageState extends ConsumerState<HomePage> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  info.notes.length > 200 ? '${info.notes.substring(0, 200)}...' : info.notes,
-                  style: GoogleFonts.inter(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                  info.notes.length > 200
+                      ? '${info.notes.substring(0, 200)}...'
+                      : info.notes,
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1446,14 +1742,21 @@ class _HomePageState extends ConsumerState<HomePage> {
             Row(
               children: [
                 ElevatedButton.icon(
-                  onPressed: () => ref.read(appUpdateServiceProvider.notifier).downloadAndInstallUpdate(info),
+                  onPressed: () => ref
+                      .read(appUpdateServiceProvider.notifier)
+                      .downloadAndInstallUpdate(info),
                   icon: const Icon(LucideIcons.download, size: 16),
-                  label: const Text('Обновить приложение'),
+                  label: Text(AppLocalizations.of(context)!.updateAppBtn),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: theme.colorScheme.primary,
                     foregroundColor: theme.colorScheme.onPrimary,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1461,11 +1764,18 @@ class _HomePageState extends ConsumerState<HomePage> {
                   onPressed: () => _showUpdateDialog(context, info),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: theme.colorScheme.onSurface,
-                    side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.2),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
-                  child: const Text('Подробнее'),
+                  child: Text(AppLocalizations.of(context)!.detailsBtn),
                 ),
               ],
             ),
@@ -1483,12 +1793,20 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (!mounted) return;
 
     final prefs = await SharedPreferences.getInstance();
-    final hasDismissed = prefs.getBool('essential_packages_prompt_dismissed') ?? false;
+    final hasDismissed =
+        prefs.getBool('essential_packages_prompt_dismissed') ?? false;
     if (hasDismissed) return;
 
     final allPackages = ref.read(packageServiceProvider);
-    const essentialIds = ['android-sdk', 'android-sdk-tools-arm64', 'flutter-release-engine', 'box64-emulator'];
-    final uninstalled = allPackages.where((p) => essentialIds.contains(p.id) && !p.isInstalled).toList();
+    const essentialIds = [
+      'android-sdk',
+      'android-sdk-tools-arm64',
+      'flutter-release-engine',
+      'box64-emulator',
+    ];
+    final uninstalled = allPackages
+        .where((p) => essentialIds.contains(p.id) && !p.isInstalled)
+        .toList();
 
     if (uninstalled.isEmpty) return;
     if (!mounted) return;
@@ -1496,7 +1814,10 @@ class _HomePageState extends ConsumerState<HomePage> {
     _showEssentialPackagesDialog(context, uninstalled);
   }
 
-  void _showEssentialPackagesDialog(BuildContext context, List<OptionalPackage> uninstalled) {
+  void _showEssentialPackagesDialog(
+    BuildContext context,
+    List<OptionalPackage> uninstalled,
+  ) {
     final theme = Theme.of(context);
     bool doNotShowAgain = false;
 
@@ -1521,7 +1842,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                     color: Colors.amber.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(LucideIcons.zap, color: Colors.amber, size: 22),
+                  child: const Icon(
+                    LucideIcons.zap,
+                    color: Colors.amber,
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1529,7 +1854,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Рекомендуемые компоненты',
+                        AppLocalizations.of(context)!
+                            .recommendedComponentsTitle,
                         style: GoogleFonts.inter(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -1537,7 +1863,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                         ),
                       ),
                       Text(
-                        'Vulkan 3D, Box64 & Сборка APK',
+                        AppLocalizations.of(context)!
+                            .recommendedComponentsSubtitle,
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           color: theme.colorScheme.primary,
@@ -1556,7 +1883,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Для максимальной скорости, аппаратного 3D-ускорения Vulkan, эмуляции x86_64 и надежной сборки APK рекомендуется установить следующие пакеты:',
+                    AppLocalizations.of(context)!.recommendedComponentsDesc,
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       height: 1.4,
@@ -1570,21 +1897,28 @@ class _HomePageState extends ConsumerState<HomePage> {
                         children: uninstalled.map((pkg) {
                           return Container(
                             margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
                             decoration: BoxDecoration(
-                              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                              color: theme.colorScheme.surfaceContainerHighest
+                                  .withValues(alpha: 0.4),
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: Colors.white10,
-                              ),
+                              border: Border.all(color: Colors.white10),
                             ),
                             child: Row(
                               children: [
-                                Icon(pkg.icon, color: Colors.cyanAccent, size: 20),
+                                Icon(
+                                  pkg.icon,
+                                  color: Colors.cyanAccent,
+                                  size: 20,
+                                ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         pkg.name,
@@ -1601,7 +1935,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                                         overflow: TextOverflow.ellipsis,
                                         style: GoogleFonts.inter(
                                           fontSize: 11,
-                                          color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                                          color: theme.colorScheme.onSurface
+                                              .withValues(alpha: 0.6),
                                         ),
                                       ),
                                     ],
@@ -1609,13 +1944,18 @@ class _HomePageState extends ConsumerState<HomePage> {
                                 ),
                                 const SizedBox(width: 8),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: Colors.orange.withValues(alpha: 0.15),
+                                    color: Colors.orange.withValues(
+                                      alpha: 0.15,
+                                    ),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
-                                    'Требуется',
+                                    AppLocalizations.of(context)!.requiredBadge,
                                     style: GoogleFonts.inter(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
@@ -1643,8 +1983,13 @@ class _HomePageState extends ConsumerState<HomePage> {
                         },
                       ),
                       Text(
-                        'Больше не показывать при запуске',
-                        style: GoogleFonts.inter(fontSize: 12, color: theme.colorScheme.onSurface.withValues(alpha: 0.7)),
+                        AppLocalizations.of(context)!.doNotShowOnStartup,
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: theme.colorScheme.onSurface.withValues(
+                            alpha: 0.7,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -1656,25 +2001,42 @@ class _HomePageState extends ConsumerState<HomePage> {
                 onPressed: () async {
                   if (doNotShowAgain) {
                     final prefs = await SharedPreferences.getInstance();
-                    await prefs.setBool('essential_packages_prompt_dismissed', true);
+                    await prefs.setBool(
+                      'essential_packages_prompt_dismissed',
+                      true,
+                    );
                   }
                   if (ctx.mounted) Navigator.of(ctx).pop();
                 },
-                child: Text('Позже', style: GoogleFonts.inter(color: Colors.white54)),
+                child: Text(
+                  AppLocalizations.of(context)!.laterAction,
+                  style: GoogleFonts.inter(color: Colors.white54),
+                ),
               ),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: theme.colorScheme.primary,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 10,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                 ),
                 icon: const Icon(LucideIcons.package, size: 16),
-                label: Text('Открыть Менеджер пакетов', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+                label: Text(
+                  AppLocalizations.of(context)!.openPackageManagerBtn,
+                  style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+                ),
                 onPressed: () async {
                   if (doNotShowAgain) {
                     final prefs = await SharedPreferences.getInstance();
-                    await prefs.setBool('essential_packages_prompt_dismissed', true);
+                    await prefs.setBool(
+                      'essential_packages_prompt_dismissed',
+                      true,
+                    );
                   }
                   if (ctx.mounted) Navigator.of(ctx).pop();
                   if (context.mounted) context.push('/packages');
@@ -1693,8 +2055,15 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
 
     final allPackages = ref.watch(packageServiceProvider);
-    const essentialIds = ['android-sdk', 'android-sdk-tools-arm64', 'flutter-release-engine', 'box64-emulator'];
-    final uninstalled = allPackages.where((p) => essentialIds.contains(p.id) && !p.isInstalled).toList();
+    const essentialIds = [
+      'android-sdk',
+      'android-sdk-tools-arm64',
+      'flutter-release-engine',
+      'box64-emulator',
+    ];
+    final uninstalled = allPackages
+        .where((p) => essentialIds.contains(p.id) && !p.isInstalled)
+        .toList();
 
     if (uninstalled.isEmpty) return const SizedBox.shrink();
 
@@ -1736,7 +2105,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                   color: Colors.cyanAccent.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(LucideIcons.zap, color: Colors.cyanAccent, size: 20),
+                child: const Icon(
+                  LucideIcons.zap,
+                  color: Colors.cyanAccent,
+                  size: 20,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1749,7 +2122,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                       runSpacing: 4,
                       children: [
                         Text(
-                          'Рекомендуемые компоненты окружения',
+                          AppLocalizations.of(context)!
+                              .recommendedEnvComponentsTitle,
                           style: GoogleFonts.inter(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
@@ -1757,13 +2131,17 @@ class _HomePageState extends ConsumerState<HomePage> {
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.cyanAccent.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            '${uninstalled.length} доступно',
+                            AppLocalizations.of(context)!
+                                .availableCountBadge(uninstalled.length),
                             style: GoogleFonts.firaCode(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
@@ -1775,7 +2153,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Vulkan 3D, Box64, Build Environment Fix и инструменты подписи APK для работы на Android.',
+                      AppLocalizations.of(context)!
+                          .recommendedEnvComponentsDesc,
                       style: GoogleFonts.inter(
                         fontSize: 12,
                         color: theme.colorScheme.onSurfaceVariant,
@@ -1785,13 +2164,17 @@ class _HomePageState extends ConsumerState<HomePage> {
                 ),
               ),
               IconButton(
-                icon: Icon(LucideIcons.x, size: 18, color: theme.colorScheme.onSurfaceVariant),
+                icon: Icon(
+                  LucideIcons.x,
+                  size: 18,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
                 onPressed: () {
                   setState(() {
                     _dismissedPackagesBanner = true;
                   });
                 },
-                tooltip: 'Скрыть',
+                tooltip: AppLocalizations.of(context)!.hideTooltip,
               ),
             ],
           ),
@@ -1809,21 +2192,32 @@ class _HomePageState extends ConsumerState<HomePage> {
                   });
                 },
                 child: Text(
-                  'Позже',
-                  style: GoogleFonts.inter(color: theme.colorScheme.onSurfaceVariant, fontSize: 13),
+                  AppLocalizations.of(context)!.laterAction,
+                  style: GoogleFonts.inter(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontSize: 13,
+                  ),
                 ),
               ),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.cyanAccent,
                   foregroundColor: Colors.black,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 9,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                 ),
                 icon: const Icon(LucideIcons.package, size: 16),
                 label: Text(
-                  'Настроить пакеты',
-                  style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold),
+                  AppLocalizations.of(context)!.configurePackagesBtn,
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 onPressed: () {
                   context.push('/packages');
@@ -1838,7 +2232,10 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   void _showUpdateDialog(BuildContext context, AppUpdateInfo info) {
     final theme = Theme.of(context);
-    final sizeMb = info.sizeBytes > 0 ? ' • ${(info.sizeBytes / 1024 / 1024).toStringAsFixed(1)} MB' : '';
+    final l10n = AppLocalizations.of(context)!;
+    final sizeMb = info.sizeBytes > 0
+        ? ' • ${(info.sizeBytes / 1024 / 1024).toStringAsFixed(1)} MB'
+        : '';
 
     showDialog(
       context: context,
@@ -1847,15 +2244,20 @@ class _HomePageState extends ConsumerState<HomePage> {
           final state = ref.watch(appUpdateServiceProvider);
           return AlertDialog(
             backgroundColor: theme.colorScheme.surface,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
             title: Row(
               children: [
                 const Icon(LucideIcons.sparkles, color: Colors.amber, size: 24),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Обновление QuantumIDE',
-                    style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.bold),
+                    l10n.quantumIdeUpdateTitle,
+                    style: GoogleFonts.inter(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
@@ -1868,21 +2270,33 @@ class _HomePageState extends ConsumerState<HomePage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.15),
+                        color: theme.colorScheme.primary.withValues(
+                          alpha: 0.15,
+                        ),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        'Версия: v${info.versionName}$sizeMb',
-                        style: GoogleFonts.firaCode(fontSize: 12, fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
+                        l10n.versionLabel(info.versionName, sizeMb),
+                        style: GoogleFonts.firaCode(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: theme.colorScheme.primary,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 12),
                     if (info.notes.isNotEmpty) ...[
                       Text(
-                        'Что нового:',
-                        style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold),
+                        l10n.whatsNewLabel,
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const SizedBox(height: 6),
                       Container(
@@ -1890,11 +2304,17 @@ class _HomePageState extends ConsumerState<HomePage> {
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.04),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.08),
+                          ),
                         ),
                         child: Text(
                           info.notes,
-                          style: GoogleFonts.inter(fontSize: 12, height: 1.4, color: theme.colorScheme.onSurfaceVariant),
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            height: 1.4,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -1903,16 +2323,23 @@ class _HomePageState extends ConsumerState<HomePage> {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(6),
                         child: LinearProgressIndicator(
-                          value: state.downloadProgress > 0 ? state.downloadProgress : null,
+                          value: state.downloadProgress > 0
+                              ? state.downloadProgress
+                              : null,
                           minHeight: 8,
                           backgroundColor: Colors.white10,
-                          valueColor: AlwaysStoppedAnimation<Color>(theme.colorScheme.primary),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            theme.colorScheme.primary,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        state.statusMessage ?? 'Загрузка...',
-                        style: GoogleFonts.inter(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                        state.statusMessage ?? l10n.downloadingEllipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ],
@@ -1922,15 +2349,17 @@ class _HomePageState extends ConsumerState<HomePage> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('Закрыть'),
+                child: Text(l10n.close),
               ),
               if (!state.isDownloading)
                 ElevatedButton.icon(
                   onPressed: () {
-                    ref.read(appUpdateServiceProvider.notifier).downloadAndInstallUpdate(info);
+                    ref
+                        .read(appUpdateServiceProvider.notifier)
+                        .downloadAndInstallUpdate(info);
                   },
                   icon: const Icon(LucideIcons.download, size: 16),
-                  label: const Text('Скачать и установить'),
+                  label: Text(l10n.downloadAndInstallBtn),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: theme.colorScheme.primary,
                     foregroundColor: theme.colorScheme.onPrimary,
@@ -1945,7 +2374,8 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Widget _buildResumeCard(BuildContext context, Project project) {
     final lastModified = project.lastOpened;
-    final dateStr = '${lastModified.day}.${lastModified.month}.${lastModified.year}';
+    final dateStr =
+        '${lastModified.day}.${lastModified.month}.${lastModified.year}';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
@@ -1968,7 +2398,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             color: project.color.withValues(alpha: 0.05),
             blurRadius: 16,
             spreadRadius: 1,
-          )
+          ),
         ],
       ),
       child: ClipRRect(
@@ -1977,7 +2407,9 @@ class _HomePageState extends ConsumerState<HomePage> {
           color: Colors.transparent,
           child: InkWell(
             onTap: () async {
-              await ref.read(workspaceProvider.notifier).setWorkspace(project.path);
+              await ref
+                  .read(workspaceProvider.notifier)
+                  .setWorkspace(project.path);
               if (context.mounted) context.go('/editor');
             },
             child: Padding(
@@ -1989,7 +2421,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: project.color.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(6),
@@ -2056,19 +2491,38 @@ class _HomePageState extends ConsumerState<HomePage> {
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.02),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.06), width: 0.8),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.06),
+          width: 0.8,
+        ),
       ),
       child: TextField(
         controller: _searchController,
         onChanged: (v) => setState(() => _searchQuery = v),
-        style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontSize: 13),
+        style: GoogleFonts.inter(
+          color: theme.colorScheme.onSurface,
+          fontSize: 13,
+        ),
         decoration: InputDecoration(
           hintText: AppLocalizations.of(context)!.searchProjects,
-          hintStyle: GoogleFonts.inter(color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5), fontSize: 13),
-          prefixIcon: Icon(LucideIcons.search, color: theme.colorScheme.primary.withValues(alpha: 0.7), size: 16),
-          suffixIcon: _searchQuery.isNotEmpty 
+          hintStyle: GoogleFonts.inter(
+            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+            fontSize: 13,
+          ),
+          prefixIcon: Icon(
+            LucideIcons.search,
+            color: theme.colorScheme.primary.withValues(alpha: 0.7),
+            size: 16,
+          ),
+          suffixIcon: _searchQuery.isNotEmpty
               ? IconButton(
-                  icon: Icon(LucideIcons.x, color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7), size: 14),
+                  icon: Icon(
+                    LucideIcons.x,
+                    color: theme.colorScheme.onSurfaceVariant.withValues(
+                      alpha: 0.7,
+                    ),
+                    size: 14,
+                  ),
                   onPressed: () {
                     _searchController.clear();
                     setState(() => _searchQuery = '');
@@ -2083,13 +2537,14 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   Widget _buildStackFilterChips(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final filters = [
-      (id: 'all', label: 'Все проекты', icon: LucideIcons.layers),
+      (id: 'all', label: l10n.filterAllProjects, icon: LucideIcons.layers),
       (id: 'flutter', label: 'Flutter / Dart', icon: LucideIcons.smartphone),
       (id: 'android', label: 'Android (Kotlin/Java)', icon: LucideIcons.cpu),
       (id: 'web', label: 'Web / Node.js', icon: LucideIcons.globe),
       (id: 'python', label: 'Python', icon: LucideIcons.terminal),
-      (id: 'other', label: 'Rust / Скрипты', icon: LucideIcons.code),
+      (id: 'other', label: l10n.filterRustScripts, icon: LucideIcons.code),
     ];
 
     return SizedBox(
@@ -2132,7 +2587,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                     f.label,
                     style: GoogleFonts.inter(
                       fontSize: 11.5,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                      fontWeight: isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
                       color: isSelected ? Colors.cyanAccent : Colors.white70,
                     ),
                   ),
@@ -2147,11 +2604,12 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   void _showDeveloperToolsSheet(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
     final tools = [
       (
         icon: LucideIcons.package,
-        title: 'Пакеты и SDK (Market)',
-        subtitle: 'Установка компиляторов, библиотек и инструментов Linux',
+        title: l10n.devToolPackagesTitle,
+        subtitle: l10n.devToolPackagesSubtitle,
         color: Colors.pinkAccent,
         onTap: () {
           Navigator.pop(context);
@@ -2160,8 +2618,8 @@ class _HomePageState extends ConsumerState<HomePage> {
       ),
       (
         icon: LucideIcons.server,
-        title: 'Локальные серверы',
-        subtitle: 'Управление запущенными веб-серверами и портами',
+        title: l10n.devToolServersTitle,
+        subtitle: l10n.devToolServersSubtitle,
         color: theme.colorScheme.error,
         onTap: () {
           Navigator.pop(context);
@@ -2170,8 +2628,8 @@ class _HomePageState extends ConsumerState<HomePage> {
       ),
       (
         icon: LucideIcons.database,
-        title: 'Инспектор баз данных (SQLite)',
-        subtitle: 'Просмотр таблиц и выполнение SQL-запросов',
+        title: l10n.devToolSqliteTitle,
+        subtitle: l10n.devToolSqliteSubtitle,
         color: const Color(0xFF10B981),
         onTap: () {
           Navigator.pop(context);
@@ -2180,8 +2638,8 @@ class _HomePageState extends ConsumerState<HomePage> {
       ),
       (
         icon: LucideIcons.globe,
-        title: 'Удалённый доступ (SFTP / SSH)',
-        subtitle: 'Подключение к внешним серверам и передача файлов',
+        title: l10n.devToolSftpTitle,
+        subtitle: l10n.devToolSftpSubtitle,
         color: const Color(0xFFFF9100),
         onTap: () {
           Navigator.pop(context);
@@ -2190,8 +2648,8 @@ class _HomePageState extends ConsumerState<HomePage> {
       ),
       (
         icon: LucideIcons.wrench,
-        title: 'Инженерные утилиты (DevTools)',
-        subtitle: 'Форматирование JSON, проверка Regex, генератор хэшей и цветов',
+        title: l10n.devToolUtilsTitle,
+        subtitle: l10n.devToolUtilsSubtitle,
         color: const Color(0xFF00E5FF),
         onTap: () {
           Navigator.pop(context);
@@ -2200,8 +2658,8 @@ class _HomePageState extends ConsumerState<HomePage> {
       ),
       (
         icon: LucideIcons.send,
-        title: 'REST API Клиент',
-        subtitle: 'Отправка HTTP-запросов (GET/POST/PUT/DELETE) и просмотр ответов',
+        title: l10n.devToolRestTitle,
+        subtitle: l10n.devToolRestSubtitle,
         color: const Color(0xFF818CF8),
         onTap: () {
           Navigator.pop(context);
@@ -2210,8 +2668,8 @@ class _HomePageState extends ConsumerState<HomePage> {
       ),
       (
         icon: LucideIcons.activity,
-        title: 'Сетевой инспектор (Network)',
-        subtitle: 'Мониторинг HTTP/API-запросов, статусов, заголовков и задержек',
+        title: l10n.devToolNetworkTitle,
+        subtitle: l10n.devToolNetworkSubtitle,
         color: const Color(0xFF34D399),
         onTap: () {
           Navigator.pop(context);
@@ -2220,8 +2678,8 @@ class _HomePageState extends ConsumerState<HomePage> {
       ),
       (
         icon: LucideIcons.folder_search,
-        title: 'Проводник файлов',
-        subtitle: 'Обзор директорий и быстрый доступ к файлам устройства',
+        title: l10n.devToolFilesTitle,
+        subtitle: l10n.devToolFilesSubtitle,
         color: const Color(0xFFFBBF24),
         onTap: () {
           Navigator.pop(context);
@@ -2258,10 +2716,14 @@ class _HomePageState extends ConsumerState<HomePage> {
               const SizedBox(height: 16),
               Row(
                 children: [
-                  const Icon(LucideIcons.blocks, size: 18, color: Colors.cyanAccent),
+                  const Icon(
+                    LucideIcons.blocks,
+                    size: 18,
+                    color: Colors.cyanAccent,
+                  ),
                   const SizedBox(width: 10),
                   Text(
-                    'Инструменты разработчика',
+                    l10n.devToolsTitle,
                     style: GoogleFonts.inter(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -2272,7 +2734,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Дополнительные утилиты вынесены сюда, чтобы рабочий стол оставался чистым и удобным.',
+                l10n.devToolsSheetSubtitle,
                 style: GoogleFonts.inter(fontSize: 12, color: Colors.white54),
               ),
               const SizedBox(height: 14),
@@ -2283,11 +2745,16 @@ class _HomePageState extends ConsumerState<HomePage> {
                     onTap: t.onTap,
                     borderRadius: BorderRadius.circular(12),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.03),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.06),
+                        ),
                       ),
                       child: Row(
                         children: [
@@ -2324,7 +2791,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                               ],
                             ),
                           ),
-                          const Icon(LucideIcons.chevron_right, size: 15, color: Colors.white38),
+                          const Icon(
+                            LucideIcons.chevron_right,
+                            size: 15,
+                            color: Colors.white38,
+                          ),
                         ],
                       ),
                     ),
@@ -2366,13 +2837,20 @@ class _HomePageState extends ConsumerState<HomePage> {
                   ),
                 )
               : IconButton(
-                  tooltip: 'Обновить проекты на SD-карте',
+                  tooltip: AppLocalizations.of(context)!
+                      .updateProjectsOnSdTooltip,
                   visualDensity: VisualDensity.compact,
-                  icon: Icon(LucideIcons.hard_drive_upload, size: 18, color: muted),
+                  icon: Icon(
+                    LucideIcons.hard_drive_upload,
+                    size: 18,
+                    color: muted,
+                  ),
                   onPressed: _exportAllToSdCard,
                 ),
         IconButton(
-          tooltip: _sortByName ? 'Сортировка: по имени' : 'Сортировка: по дате',
+          tooltip: _sortByName
+              ? AppLocalizations.of(context)!.sortByNameTooltip
+              : AppLocalizations.of(context)!.sortByDateTooltip,
           visualDensity: VisualDensity.compact,
           icon: Icon(
             _sortByName ? LucideIcons.arrow_down_a_z : LucideIcons.list_filter,
@@ -2388,38 +2866,39 @@ class _HomePageState extends ConsumerState<HomePage> {
   Widget _buildMobileQuickActionsBar(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
-    final actions = <({IconData icon, String label, Color color, VoidCallback onTap})>[
-      (
-        icon: LucideIcons.plus,
-        label: l10n.createProject,
-        color: theme.colorScheme.primary,
-        onTap: () => _showProjectDialog(context, ref),
-      ),
-      (
-        icon: LucideIcons.folder_open,
-        label: l10n.open,
-        color: Colors.cyanAccent,
-        onTap: () => _importAndOpenProject(context, ref),
-      ),
-      (
-        icon: LucideIcons.git_branch,
-        label: 'Git',
-        color: Colors.purpleAccent,
-        onTap: () => context.push('/github'),
-      ),
-      (
-        icon: LucideIcons.terminal,
-        label: l10n.terminal,
-        color: const Color(0xFF10B981),
-        onTap: () => context.push('/terminal'),
-      ),
-      (
-        icon: LucideIcons.blocks,
-        label: 'Ещё',
-        color: theme.colorScheme.onSurfaceVariant,
-        onTap: () => _showDeveloperToolsSheet(context),
-      ),
-    ];
+    final actions =
+        <({IconData icon, String label, Color color, VoidCallback onTap})>[
+          (
+            icon: LucideIcons.plus,
+            label: l10n.createProject,
+            color: theme.colorScheme.primary,
+            onTap: () => _showProjectDialog(context, ref),
+          ),
+          (
+            icon: LucideIcons.folder_open,
+            label: l10n.open,
+            color: Colors.cyanAccent,
+            onTap: () => _importAndOpenProject(context, ref),
+          ),
+          (
+            icon: LucideIcons.git_branch,
+            label: 'Git',
+            color: Colors.purpleAccent,
+            onTap: () => context.push('/github'),
+          ),
+          (
+            icon: LucideIcons.terminal,
+            label: l10n.terminal,
+            color: const Color(0xFF10B981),
+            onTap: () => context.push('/terminal'),
+          ),
+          (
+            icon: LucideIcons.blocks,
+            label: l10n.moreTooltip,
+            color: theme.colorScheme.onSurfaceVariant,
+            onTap: () => _showDeveloperToolsSheet(context),
+          ),
+        ];
     return Row(
       children: [
         for (final a in actions)
@@ -2474,7 +2953,11 @@ class _HomePageState extends ConsumerState<HomePage> {
           ),
           child: Row(
             children: [
-              const Icon(LucideIcons.activity, size: 14, color: Color(0xFF10B981)),
+              const Icon(
+                LucideIcons.activity,
+                size: 14,
+                color: Color(0xFF10B981),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -2495,9 +2978,14 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  Widget _buildProjectCard(BuildContext context, WidgetRef ref, Project project) {
+  Widget _buildProjectCard(
+    BuildContext context,
+    WidgetRef ref,
+    Project project,
+  ) {
     final lastModified = project.lastOpened;
-    final dateStr = '${lastModified.day}.${lastModified.month}.${lastModified.year}';
+    final dateStr =
+        '${lastModified.day}.${lastModified.month}.${lastModified.year}';
     final theme = Theme.of(context);
 
     return Dismissible(
@@ -2519,7 +3007,10 @@ class _HomePageState extends ConsumerState<HomePage> {
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.02),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.06), width: 0.8),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.06),
+            width: 0.8,
+          ),
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(12),
@@ -2527,12 +3018,17 @@ class _HomePageState extends ConsumerState<HomePage> {
             color: Colors.transparent,
             child: InkWell(
               onTap: () async {
-                await ref.read(workspaceProvider.notifier).setWorkspace(project.path);
+                await ref
+                    .read(workspaceProvider.notifier)
+                    .setWorkspace(project.path);
                 if (context.mounted) context.go('/editor');
               },
               onLongPress: () => _showProjectActions(context, ref, project),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
                 child: Row(
                   children: [
                     Container(
@@ -2546,7 +3042,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                           ],
                         ),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: project.color.withValues(alpha: 0.3)),
+                        border: Border.all(
+                          color: project.color.withValues(alpha: 0.3),
+                        ),
                       ),
                       child: project.appIconPath != null
                           ? ClipRRect(
@@ -2555,7 +3053,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                                 File(project.appIconPath!),
                                 fit: BoxFit.cover,
                                 errorBuilder: (context, error, stackTrace) =>
-                                    Icon(project.icon, color: project.color, size: 18),
+                                    Icon(
+                                      project.icon,
+                                      color: project.color,
+                                      size: 18,
+                                    ),
                               ),
                             )
                           : Icon(project.icon, color: project.color, size: 18),
@@ -2567,12 +3069,20 @@ class _HomePageState extends ConsumerState<HomePage> {
                         children: [
                           Text(
                             project.name,
-                            style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontWeight: FontWeight.bold, fontSize: 14),
+                            style: GoogleFonts.inter(
+                              color: theme.colorScheme.onSurface,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             '${project.type.name.toUpperCase()} • $dateStr',
-                            style: GoogleFonts.inter(color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6), fontSize: 11),
+                            style: GoogleFonts.inter(
+                              color: theme.colorScheme.onSurfaceVariant
+                                  .withValues(alpha: 0.6),
+                              fontSize: 11,
+                            ),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -2580,22 +3090,33 @@ class _HomePageState extends ConsumerState<HomePage> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.jetBrainsMono(
-                              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.45),
+                              color: theme.colorScheme.onSurfaceVariant
+                                  .withValues(alpha: 0.45),
                               fontSize: 9.5,
                             ),
                           ),
-                          if (project.platforms != null && project.platforms!.isNotEmpty) ...[
+                          if (project.platforms != null &&
+                              project.platforms!.isNotEmpty) ...[
                             const SizedBox(height: 4),
                             Wrap(
                               spacing: 3,
                               runSpacing: 3,
                               children: project.platforms!.map((plat) {
                                 return Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 1.5,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: project.color.withValues(alpha: 0.08),
+                                    color: project.color.withValues(
+                                      alpha: 0.08,
+                                    ),
                                     borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(color: project.color.withValues(alpha: 0.15)),
+                                    border: Border.all(
+                                      color: project.color.withValues(
+                                        alpha: 0.15,
+                                      ),
+                                    ),
                                   ),
                                   child: Text(
                                     plat.toUpperCase(),
@@ -2608,21 +3129,31 @@ class _HomePageState extends ConsumerState<HomePage> {
                                 );
                               }).toList(),
                             ),
-                          ]
+                          ],
                         ],
                       ),
                     ),
                     if (PlatformUtils.isDesktop)
                       IconButton(
-                        tooltip: 'Открыть папку в файловом менеджере',
+                        tooltip: AppLocalizations.of(context)!
+                            .openFolderInManagerTooltip,
                         icon: Icon(
                           LucideIcons.folder_open,
                           size: 15,
-                          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
+                          color: theme.colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.65,
+                          ),
                         ),
-                        onPressed: () => PlatformUtils.openInFileManager(project.path),
+                        onPressed: () =>
+                            PlatformUtils.openInFileManager(project.path),
                       ),
-                    Icon(LucideIcons.chevron_right, color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5), size: 14),
+                    Icon(
+                      LucideIcons.chevron_right,
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.5,
+                      ),
+                      size: 14,
+                    ),
                   ],
                 ),
               ),
@@ -2634,7 +3165,11 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   /// Показывает меню действий для проекта (долгое нажатие).
-  void _showProjectActions(BuildContext context, WidgetRef ref, Project project) {
+  void _showProjectActions(
+    BuildContext context,
+    WidgetRef ref,
+    Project project,
+  ) {
     final theme = Theme.of(context);
     showModalBottomSheet(
       context: context,
@@ -2646,174 +3181,225 @@ class _HomePageState extends ConsumerState<HomePage> {
           child: Container(
             decoration: BoxDecoration(
               color: theme.colorScheme.surfaceContainerHigh,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(28),
+              ),
             ),
             padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Handle bar
-            Container(
-              width: 32, height: 4,
-              decoration: BoxDecoration(color: theme.colorScheme.onSurface.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(2)),
-            ),
-            const SizedBox(height: 20),
-            // Project title
-            Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
+                // Handle bar
                 Container(
-                  width: 44, height: 44,
+                  width: 32,
+                  height: 4,
                   decoration: BoxDecoration(
-                    color: project.color.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: project.color.withValues(alpha: 0.3)),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(2),
                   ),
-                  child: project.appIconPath != null
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(14),
-                          child: Image.file(
-                            File(project.appIconPath!),
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                Icon(project.icon, color: project.color, size: 22),
-                          ),
-                        )
-                      : Icon(project.icon, color: project.color, size: 22),
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(project.name,
-                        style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontWeight: FontWeight.bold, fontSize: 16)),
-                      Row(
-                        children: [
-                          Text(project.type.name.toUpperCase(),
-                            style: GoogleFonts.inter(color: theme.colorScheme.onSurfaceVariant, fontSize: 11)),
-                          if (project.platforms != null && project.platforms!.isNotEmpty) ...[
-                            const SizedBox(width: 6),
-                            Text('•', style: GoogleFonts.inter(color: theme.colorScheme.onSurfaceVariant, fontSize: 11)),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                project.platforms!.join(', ').toUpperCase(),
-                                style: GoogleFonts.inter(color: theme.colorScheme.onSurfaceVariant, fontSize: 11, fontWeight: FontWeight.bold),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        project.path,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.jetBrainsMono(
-                          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.55),
-                          fontSize: 10,
+                const SizedBox(height: 20),
+                // Project title
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: project.color.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: project.color.withValues(alpha: 0.3),
                         ),
                       ),
-                    ],
+                      child: project.appIconPath != null
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: Image.file(
+                                File(project.appIconPath!),
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    Icon(
+                                      project.icon,
+                                      color: project.color,
+                                      size: 22,
+                                    ),
+                              ),
+                            )
+                          : Icon(project.icon, color: project.color, size: 22),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            project.name,
+                            style: GoogleFonts.inter(
+                              color: theme.colorScheme.onSurface,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                          Row(
+                            children: [
+                              Text(
+                                project.type.name.toUpperCase(),
+                                style: GoogleFonts.inter(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                  fontSize: 11,
+                                ),
+                              ),
+                              if (project.platforms != null &&
+                                  project.platforms!.isNotEmpty) ...[
+                                const SizedBox(width: 6),
+                                Text(
+                                  '•',
+                                  style: GoogleFonts.inter(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    project.platforms!.join(', ').toUpperCase(),
+                                    style: GoogleFonts.inter(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            project.path,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.jetBrainsMono(
+                              color: theme.colorScheme.onSurfaceVariant
+                                  .withValues(alpha: 0.55),
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                Divider(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.1),
+                  height: 1,
+                ),
+                const SizedBox(height: 12),
+
+                // Action: Open
+                _buildActionTile(
+                  icon: LucideIcons.folder_open,
+                  label: AppLocalizations.of(context)!.open,
+                  color: theme.colorScheme.primary,
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await ref
+                        .read(workspaceProvider.notifier)
+                        .setWorkspace(project.path);
+                    if (context.mounted) context.go('/editor');
+                  },
+                ),
+
+                if (PlatformUtils.isDesktop)
+                  _buildActionTile(
+                    icon: LucideIcons.external_link,
+                    label: AppLocalizations.of(context)!.showInFileManagerLabel,
+                    sublabel: project.path,
+                    color: Colors.cyanAccent,
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      PlatformUtils.openInFileManager(project.path);
+                    },
                   ),
+
+                // Action: Fix Android Build (only for Flutter)
+                if (project.type == ProjectType.flutter) ...[
+                  _buildActionTile(
+                    icon: LucideIcons.wrench,
+                    label: AppLocalizations.of(context)!.fixAndroidBuild,
+                    sublabel: AppLocalizations.of(context)!
+                        .patchAndroidBuildDescription,
+                    color: Colors.orangeAccent,
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      // Patch build files via Dart
+                      await ref
+                          .read(projectServiceProvider.notifier)
+                          .patchExistingProject(project);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              AppLocalizations.of(context)!
+                                  .apkBuildFixed(project.name),
+                              style: GoogleFonts.inter(),
+                            ),
+                            backgroundColor: const Color(0xFF10B981),
+                            behavior: SnackBarBehavior.floating,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+
+                  // Action: Build APK
+                  _buildActionTile(
+                    icon: LucideIcons.package,
+                    label: AppLocalizations.of(context)!.buildApk,
+                    sublabel: AppLocalizations.of(context)!.buildApkDescription,
+                    color: Colors.tealAccent,
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      ref
+                          .read(projectServiceProvider.notifier)
+                          .buildProject(project);
+                      context.push('/terminal');
+                    },
+                  ),
+                ],
+
+                // Action: Settings/Rename
+                _buildActionTile(
+                  icon: LucideIcons.settings_2,
+                  label: AppLocalizations.of(context)!.settings,
+                  color: theme.colorScheme.onSurfaceVariant,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _showProjectDialog(context, ref, project: project);
+                  },
+                ),
+
+                // Action: Delete
+                _buildActionTile(
+                  icon: LucideIcons.trash_2,
+                  label: AppLocalizations.of(context)!.delete,
+                  color: Colors.redAccent,
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await _confirmDelete(context, ref, project);
+                  },
                 ),
               ],
             ),
-            const SizedBox(height: 20),
-            Divider(color: theme.colorScheme.onSurface.withValues(alpha: 0.1), height: 1),
-            const SizedBox(height: 12),
-
-            // Action: Open
-            _buildActionTile(
-              icon: LucideIcons.folder_open,
-              label: AppLocalizations.of(context)!.open,
-              color: theme.colorScheme.primary,
-              onTap: () async {
-                Navigator.pop(ctx);
-                await ref.read(workspaceProvider.notifier).setWorkspace(project.path);
-                if (context.mounted) context.go('/editor');
-              },
-            ),
-
-            if (PlatformUtils.isDesktop)
-              _buildActionTile(
-                icon: LucideIcons.external_link,
-                label: 'Показать в файловом менеджере',
-                sublabel: project.path,
-                color: Colors.cyanAccent,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  PlatformUtils.openInFileManager(project.path);
-                },
-              ),
-
-            // Action: Fix Android Build (only for Flutter)
-            if (project.type == ProjectType.flutter) ...[
-              _buildActionTile(
-                icon: LucideIcons.wrench,
-                label: AppLocalizations.of(context)!.fixAndroidBuild,
-                sublabel: AppLocalizations.of(context)!.patchAndroidBuildDescription,
-                color: Colors.orangeAccent,
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  // Patch build files via Dart
-                  await ref.read(projectServiceProvider.notifier).patchExistingProject(project);
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(AppLocalizations.of(context)!.apkBuildFixed(project.name),
-                          style: GoogleFonts.inter()),
-                        backgroundColor: const Color(0xFF10B981),
-                        behavior: SnackBarBehavior.floating,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                    );
-                  }
-                },
-              ),
-
-              // Action: Build APK
-              _buildActionTile(
-                icon: LucideIcons.package,
-                label: AppLocalizations.of(context)!.buildApk,
-                sublabel: AppLocalizations.of(context)!.buildApkDescription,
-                color: Colors.tealAccent,
-                onTap: () {
-                  Navigator.pop(ctx);
-                  ref.read(projectServiceProvider.notifier).buildProject(project);
-                  context.push('/terminal');
-                },
-              ),
-            ],
-
-            // Action: Settings/Rename
-            _buildActionTile(
-              icon: LucideIcons.settings_2,
-              label: AppLocalizations.of(context)!.settings,
-              color: theme.colorScheme.onSurfaceVariant,
-              onTap: () {
-                Navigator.pop(ctx);
-                _showProjectDialog(context, ref, project: project);
-              },
-            ),
-
-            // Action: Delete
-            _buildActionTile(
-              icon: LucideIcons.trash_2,
-              label: AppLocalizations.of(context)!.delete,
-              color: Colors.redAccent,
-              onTap: () async {
-                Navigator.pop(ctx);
-                await _confirmDelete(context, ref, project);
-              },
-            ),
-          ],
+          ),
         ),
       ),
-    ),
-  ),
-);
+    );
   }
 
   Widget _buildActionTile({
@@ -2832,7 +3418,8 @@ class _HomePageState extends ConsumerState<HomePage> {
         child: Row(
           children: [
             Container(
-              width: 40, height: 40,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
                 color: color.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
@@ -2844,9 +3431,22 @@ class _HomePageState extends ConsumerState<HomePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontWeight: FontWeight.w600, fontSize: 14)),
+                  Text(
+                    label,
+                    style: GoogleFonts.inter(
+                      color: theme.colorScheme.onSurface,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+                  ),
                   if (sublabel != null)
-                    Text(sublabel, style: GoogleFonts.inter(color: theme.colorScheme.onSurfaceVariant, fontSize: 11)),
+                    Text(
+                      sublabel,
+                      style: GoogleFonts.inter(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 11,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -2856,23 +3456,49 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  Future<bool?> _confirmDelete(BuildContext context, WidgetRef ref, Project project) {
+  Future<bool?> _confirmDelete(
+    BuildContext context,
+    WidgetRef ref,
+    Project project,
+  ) {
     final theme = Theme.of(context);
     return showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: theme.colorScheme.surfaceContainerHigh,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(AppLocalizations.of(context)!.confirmDeleteTitle(project.name), style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontWeight: FontWeight.bold)),
-        content: Text(AppLocalizations.of(context)!.confirmDeleteMessage, style: GoogleFonts.inter(color: theme.colorScheme.onSurfaceVariant)),
+        title: Text(
+          AppLocalizations.of(context)!.confirmDeleteTitle(project.name),
+          style: GoogleFonts.inter(
+            color: theme.colorScheme.onSurface,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: Text(
+          AppLocalizations.of(context)!.confirmDeleteMessage,
+          style: GoogleFonts.inter(color: theme.colorScheme.onSurfaceVariant),
+        ),
         actions: [
           TextButton(
-            onPressed: () { ref.read(projectServiceProvider.notifier).removeProject(project.id, deleteFiles: false); Navigator.pop(ctx, true); },
+            onPressed: () {
+              ref
+                  .read(projectServiceProvider.notifier)
+                  .removeProject(project.id, deleteFiles: false);
+              Navigator.pop(ctx, true);
+            },
             child: Text(AppLocalizations.of(context)!.deleteFromListOnly),
           ),
           ElevatedButton(
-            onPressed: () { ref.read(projectServiceProvider.notifier).removeProject(project.id, deleteFiles: true); Navigator.pop(ctx, true); },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent.withValues(alpha: 0.2), foregroundColor: Colors.redAccent),
+            onPressed: () {
+              ref
+                  .read(projectServiceProvider.notifier)
+                  .removeProject(project.id, deleteFiles: true);
+              Navigator.pop(ctx, true);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent.withValues(alpha: 0.2),
+              foregroundColor: Colors.redAccent,
+            ),
             child: Text(AppLocalizations.of(context)!.deleteFromDisk),
           ),
         ],
@@ -2899,7 +3525,11 @@ class _HomePageState extends ConsumerState<HomePage> {
     return s;
   }
 
-  void _showProjectDialog(BuildContext context, WidgetRef ref, {Project? project}) async {
+  void _showProjectDialog(
+    BuildContext context,
+    WidgetRef ref, {
+    Project? project,
+  }) async {
     final isEdit = project != null;
     final nameCtrl = TextEditingController(text: project?.name ?? "");
     final orgCtrl = TextEditingController(text: "com.example");
@@ -2908,15 +3538,25 @@ class _HomePageState extends ConsumerState<HomePage> {
         : "com.example.app";
     final packageCtrl = TextEditingController(text: initialPkg);
     final locationCtrl = TextEditingController(
-      text: project != null ? p.dirname(project.path) : PlatformUtils.defaultDesktopProjectsDir,
+      text: project != null
+          ? p.dirname(project.path)
+          : PlatformUtils.defaultDesktopProjectsDir,
     );
     ProjectType selectedType = project?.type ?? ProjectType.flutter;
     String selectedCompileSdk =
-        (project?.sdkVersion != null && int.tryParse(project!.sdkVersion!) != null)
-            ? project.sdkVersion!
-            : "35";
+        (project?.sdkVersion != null &&
+            int.tryParse(project!.sdkVersion!) != null)
+        ? project.sdkVersion!
+        : "35";
     String selectedMinSdk = "24";
-    const availablePlatforms = ["android", "ios", "web", "windows", "macos", "linux"];
+    const availablePlatforms = [
+      "android",
+      "ios",
+      "web",
+      "windows",
+      "macos",
+      "linux",
+    ];
     final List<String> selectedPlatforms = List<String>.from(
       (project?.platforms != null && project!.platforms!.isNotEmpty)
           ? project.platforms!
@@ -2938,11 +3578,12 @@ class _HomePageState extends ConsumerState<HomePage> {
       packageCtrl.text = "$baseOrg.$seg";
     }
 
+    final dialogL10n = AppLocalizations.of(context)!;
     final projectTemplates = [
       (
         type: ProjectType.flutter,
         title: "Flutter App",
-        subtitle: "Android, iOS, Web и Desktop на Dart",
+        subtitle: dialogL10n.tplFlutterSubtitle,
         icon: LucideIcons.smartphone,
         color: const Color(0xFF38BDF8),
         badge: "Flutter",
@@ -2950,7 +3591,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       (
         type: ProjectType.androidKotlin,
         title: "Android (Kotlin)",
-        subtitle: "Нативное Android-приложение (Kotlin + Gradle)",
+        subtitle: dialogL10n.tplAndroidKotlinSubtitle,
         icon: LucideIcons.layers,
         color: const Color(0xFF7F52FF),
         badge: "Kotlin",
@@ -2958,7 +3599,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       (
         type: ProjectType.androidJava,
         title: "Android (Java)",
-        subtitle: "Нативное Android-приложение (Java + Gradle)",
+        subtitle: dialogL10n.tplAndroidJavaSubtitle,
         icon: LucideIcons.coffee,
         color: const Color(0xFFF89820),
         badge: "Java",
@@ -2974,7 +3615,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       (
         type: ProjectType.nodejs,
         title: "Node.js Backend",
-        subtitle: "REST API, Express и npm",
+        subtitle: dialogL10n.tplNodeSubtitle,
         icon: LucideIcons.server,
         color: const Color(0xFF68A063),
         badge: "Node",
@@ -2982,7 +3623,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       (
         type: ProjectType.python,
         title: "Python Project",
-        subtitle: "Скрипты, FastAPI, автоматизация и AI",
+        subtitle: dialogL10n.tplPythonSubtitle,
         icon: LucideIcons.terminal,
         color: const Color(0xFFFFD43B),
         badge: "Python",
@@ -2990,23 +3631,30 @@ class _HomePageState extends ConsumerState<HomePage> {
       (
         type: ProjectType.rust,
         title: "Rust Binary",
-        subtitle: "Системный код на Cargo / Rust",
+        subtitle: dialogL10n.tplRustSubtitle,
         icon: LucideIcons.cpu,
         color: const Color(0xFFDEA584),
         badge: "Rust",
       ),
     ];
 
-    Widget buildForm(BuildContext ctx, StateSetter setState, {required bool isWide}) {
+    Widget buildForm(
+      BuildContext ctx,
+      StateSetter setState, {
+      required bool isWide,
+    }) {
       final theme = Theme.of(ctx);
       final l10n = AppLocalizations.of(ctx)!;
-      final isMobileTemplate = selectedType == ProjectType.flutter ||
+      final isMobileTemplate =
+          selectedType == ProjectType.flutter ||
           selectedType == ProjectType.androidKotlin ||
           selectedType == ProjectType.androidJava;
-      final isNativeAndroid = selectedType == ProjectType.androidKotlin ||
+      final isNativeAndroid =
+          selectedType == ProjectType.androidKotlin ||
           selectedType == ProjectType.androidJava;
 
-      InputDecoration fieldDeco(String hint, {Widget? prefixIcon}) => InputDecoration(
+      InputDecoration fieldDeco(String hint, {Widget? prefixIcon}) =>
+          InputDecoration(
             hintText: hint,
             hintStyle: GoogleFonts.inter(
               color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
@@ -3017,37 +3665,47 @@ class _HomePageState extends ConsumerState<HomePage> {
             fillColor: theme.colorScheme.onSurface.withValues(alpha: 0.045),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4)),
+              borderSide: BorderSide(
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+              ),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3)),
+              borderSide: BorderSide(
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
+              ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
+              borderSide: BorderSide(
+                color: theme.colorScheme.primary,
+                width: 1.5,
+              ),
             ),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
+            ),
             isDense: true,
           );
 
       Widget sectionLabel(String text) => Padding(
-            padding: const EdgeInsets.only(bottom: 7),
-            child: Text(
-              text,
-              style: GoogleFonts.inter(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.9,
-              ),
-            ),
-          );
+        padding: const EdgeInsets.only(bottom: 7),
+        child: Text(
+          text,
+          style: GoogleFonts.inter(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.9,
+          ),
+        ),
+      );
 
       Future<void> handleSubmit() async {
         final rawName = nameCtrl.text.trim();
         if (rawName.isEmpty) {
-          setState(() => creationError = "Введите название проекта");
+          setState(() => creationError = l10n.enterProjectNameError);
           return;
         }
         setState(() {
@@ -3056,7 +3714,9 @@ class _HomePageState extends ConsumerState<HomePage> {
         });
         try {
           if (isEdit) {
-            await ref.read(projectServiceProvider.notifier).saveProject(
+            await ref
+                .read(projectServiceProvider.notifier)
+                .saveProject(
                   Project(
                     id: project.id,
                     name: rawName,
@@ -3069,16 +3729,24 @@ class _HomePageState extends ConsumerState<HomePage> {
                   ),
                 );
           } else {
-            final newProj = await ref.read(projectServiceProvider.notifier).createProject(
+            final newProj = await ref
+                .read(projectServiceProvider.notifier)
+                .createProject(
                   name: rawName,
                   path: PlatformUtils.isDesktop ? locationCtrl.text.trim() : "",
                   type: selectedType,
-                  platforms: selectedType == ProjectType.flutter ? selectedPlatforms : null,
+                  platforms: selectedType == ProjectType.flutter
+                      ? selectedPlatforms
+                      : null,
                   sdkVersion: isMobileTemplate ? selectedCompileSdk : null,
-                  packageName: isMobileTemplate ? packageCtrl.text.trim() : null,
+                  packageName: isMobileTemplate
+                      ? packageCtrl.text.trim()
+                      : null,
                   minSdk: isNativeAndroid ? selectedMinSdk : null,
                 );
-            await ref.read(workspaceProvider.notifier).setWorkspace(newProj.path);
+            await ref
+                .read(workspaceProvider.notifier)
+                .setWorkspace(newProj.path);
             if (ctx.mounted) Navigator.pop(ctx);
             if (context.mounted) context.go("/editor");
             return;
@@ -3095,15 +3763,20 @@ class _HomePageState extends ConsumerState<HomePage> {
       final templateColumn = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          sectionLabel("ТИП ПРОЕКТА"),
+          sectionLabel(l10n.projectTypeSection),
           ...projectTemplates.map((t) {
             final isSel = selectedType == t.type;
             return InkWell(
-              onTap: isEdit ? null : () => setState(() => selectedType = t.type),
+              onTap: isEdit
+                  ? null
+                  : () => setState(() => selectedType = t.type),
               borderRadius: BorderRadius.circular(12),
               child: Container(
                 margin: const EdgeInsets.only(bottom: 7),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: isSel
                       ? theme.colorScheme.primary.withValues(alpha: 0.12)
@@ -3112,7 +3785,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                   border: Border.all(
                     color: isSel
                         ? theme.colorScheme.primary
-                        : theme.colorScheme.outlineVariant.withValues(alpha: 0.25),
+                        : theme.colorScheme.outlineVariant.withValues(
+                            alpha: 0.25,
+                          ),
                     width: isSel ? 1.4 : 1,
                   ),
                 ),
@@ -3146,7 +3821,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                               ),
                               const SizedBox(width: 6),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 1.5,
+                                ),
                                 decoration: BoxDecoration(
                                   color: t.color.withValues(alpha: 0.16),
                                   borderRadius: BorderRadius.circular(5),
@@ -3180,7 +3858,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                       size: 17,
                       color: isSel
                           ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
+                          : theme.colorScheme.onSurfaceVariant.withValues(
+                              alpha: 0.35,
+                            ),
                     ),
                   ],
                 ),
@@ -3193,7 +3873,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       final paramsColumn = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          sectionLabel("НАЗВАНИЕ ПРОЕКТА"),
+          sectionLabel(l10n.projectNameSection),
           TextField(
             controller: nameCtrl,
             autofocus: !isEdit,
@@ -3201,15 +3881,22 @@ class _HomePageState extends ConsumerState<HomePage> {
               syncPackageFromNameAndOrg();
               setState(() => creationError = null);
             },
-            style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontSize: 14.5),
+            style: GoogleFonts.inter(
+              color: theme.colorScheme.onSurface,
+              fontSize: 14.5,
+            ),
             decoration: fieldDeco(
               l10n.projectName,
-              prefixIcon: Icon(LucideIcons.folder_plus, size: 17, color: theme.colorScheme.primary),
+              prefixIcon: Icon(
+                LucideIcons.folder_plus,
+                size: 17,
+                color: theme.colorScheme.primary,
+              ),
             ),
           ),
           if (!isEdit && PlatformUtils.isDesktop) ...[
             const SizedBox(height: 14),
-            sectionLabel("ПАПКА РАСПОЛОЖЕНИЯ"),
+            sectionLabel(l10n.projectLocationSection),
             Row(
               children: [
                 Expanded(
@@ -3220,12 +3907,14 @@ class _HomePageState extends ConsumerState<HomePage> {
                       color: theme.colorScheme.onSurface,
                       fontSize: 12,
                     ),
-                    decoration: fieldDeco(PlatformUtils.defaultDesktopProjectsDir),
+                    decoration: fieldDeco(
+                      PlatformUtils.defaultDesktopProjectsDir,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 IconButton.filledTonal(
-                  tooltip: "Выбрать папку",
+                  tooltip: l10n.chooseFolderTooltip,
                   onPressed: () async {
                     final picked = await FilePicker.getDirectoryPath(
                       initialDirectory: locationCtrl.text.trim(),
@@ -3248,7 +3937,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      sectionLabel("ДОМЕН (ORG)"),
+                      sectionLabel(l10n.domainOrgSection),
                       TextField(
                         controller: orgCtrl,
                         onChanged: (_) {
@@ -3302,9 +3991,13 @@ class _HomePageState extends ConsumerState<HomePage> {
                         children: ["34", "35", "36"].map((sdk) {
                           final sel = selectedCompileSdk == sdk;
                           return ChoiceChip(
-                            label: Text("API $sdk", style: const TextStyle(fontSize: 11.5)),
+                            label: Text(
+                              "API $sdk",
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
                             selected: sel,
-                            onSelected: (_) => setState(() => selectedCompileSdk = sdk),
+                            onSelected: (_) =>
+                                setState(() => selectedCompileSdk = sdk),
                           );
                         }).toList(),
                       ),
@@ -3324,9 +4017,13 @@ class _HomePageState extends ConsumerState<HomePage> {
                           children: ["21", "24", "26"].map((sdk) {
                             final sel = selectedMinSdk == sdk;
                             return ChoiceChip(
-                              label: Text("API $sdk", style: const TextStyle(fontSize: 11.5)),
+                              label: Text(
+                                "API $sdk",
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
                               selected: sel,
-                              onSelected: (_) => setState(() => selectedMinSdk = sdk),
+                              onSelected: (_) =>
+                                  setState(() => selectedMinSdk = sdk),
                             );
                           }).toList(),
                         ),
@@ -3339,19 +4036,23 @@ class _HomePageState extends ConsumerState<HomePage> {
           ],
           if (!isEdit && selectedType == ProjectType.flutter) ...[
             const SizedBox(height: 14),
-            sectionLabel("ЦЕЛЕВЫЕ ПЛАТФОРМЫ"),
+            sectionLabel(l10n.targetPlatformsSection),
             Wrap(
               spacing: 6,
               runSpacing: 6,
               children: availablePlatforms.map((plat) {
                 final isSel = selectedPlatforms.contains(plat);
                 return FilterChip(
-                  label: Text(plat.toUpperCase(), style: const TextStyle(fontSize: 11)),
+                  label: Text(
+                    plat.toUpperCase(),
+                    style: const TextStyle(fontSize: 11),
+                  ),
                   selected: isSel,
                   onSelected: (val) {
                     setState(() {
                       if (val) {
-                        if (!selectedPlatforms.contains(plat)) selectedPlatforms.add(plat);
+                        if (!selectedPlatforms.contains(plat))
+                          selectedPlatforms.add(plat);
                       } else if (selectedPlatforms.length > 1) {
                         selectedPlatforms.remove(plat);
                       }
@@ -3368,7 +4069,9 @@ class _HomePageState extends ConsumerState<HomePage> {
               decoration: BoxDecoration(
                 color: Colors.redAccent.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.redAccent.withValues(alpha: 0.4)),
+                border: Border.all(
+                  color: Colors.redAccent.withValues(alpha: 0.4),
+                ),
               ),
               child: Text(
                 creationError!,
@@ -3413,10 +4116,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             )
           else ...[
             paramsColumn,
-            if (!isEdit) ...[
-              const SizedBox(height: 18),
-              templateColumn,
-            ],
+            if (!isEdit) ...[const SizedBox(height: 18), templateColumn],
           ],
           const SizedBox(height: 20),
           Row(
@@ -3430,14 +4130,22 @@ class _HomePageState extends ConsumerState<HomePage> {
               FilledButton(
                 onPressed: isCreating ? null : handleSubmit,
                 style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 22,
+                    vertical: 13,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: isCreating
                     ? const SizedBox(
                         width: 16,
                         height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
                     : Text(
                         isEdit ? l10n.saveAction : l10n.createProject,
@@ -3459,7 +4167,9 @@ class _HomePageState extends ConsumerState<HomePage> {
           builder: (ctx) => StatefulBuilder(
             builder: (ctx, setState) => Dialog(
               backgroundColor: theme.colorScheme.surfaceContainerHigh,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
               child: Container(
                 constraints: const BoxConstraints(maxWidth: 820),
                 padding: const EdgeInsets.all(24),
@@ -3480,7 +4190,9 @@ class _HomePageState extends ConsumerState<HomePage> {
           ),
           builder: (ctx) => StatefulBuilder(
             builder: (ctx, setState) => Padding(
-              padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(ctx).bottom,
+              ),
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
                 child: buildForm(ctx, setState, isWide: false),

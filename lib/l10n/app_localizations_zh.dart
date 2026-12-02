@@ -5413,4 +5413,214 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get inImageBadge => '已内置';
+
+  @override
+  String get sdExportError => '导出到 SD 卡失败';
+
+  @override
+  String sdProjectUpdated(String name, int files, String apkPart, String dest) => '项目“$name”已更新到 SD 卡：$files 个文件$apkPart（$dest）';
+
+  @override
+  String sdAllUpdated(int projects, int files, String apkPart, String dest) => '已更新到 SD 卡：$projects 个项目，$files 个文件$apkPart（$dest）';
+
+  @override
+  String projectOpenedPath(String path) => '已打开项目：$path';
+
+  @override
+  String get gitAndGithubTooltip => 'Git 与 GitHub（克隆 / 仓库）';
+
+  @override
+  String get gitAndGithubLabel => 'Git 与 GitHub';
+
+  @override
+  String get packagesAndSdkLabel => '软件包与 SDK';
+
+  @override
+  String get devToolsTooltip => '开发者工具（SQLite、SFTP、服务器、DevTools）';
+
+  @override
+  String get devToolsTitle => '开发者工具';
+
+  @override
+  String get updateOnSdTooltip => '更新到 SD 卡';
+
+  @override
+  String openFolderInManagerWithPath(String path) => '在文件管理器中打开文件夹（$path）';
+
+  @override
+  String get openFolderInManagerTooltip => '在文件管理器中打开文件夹';
+
+  @override
+  String get showInFileManagerLabel => '在文件管理器中显示';
+
+  @override
+  String get checkingUpdatesMsg => '正在检查 QuantumIDE 更新...';
+
+  @override
+  String upToDateVersionMsg(String version) => 'QuantumIDE v$version • 已是最新版本';
+
+  @override
+  String get updateAvailableTitle => '有可用更新';
+
+  @override
+  String currentVersionOneClick(String version) => '当前版本：v$version • 一键更新';
+
+  @override
+  String get hideTooltip => '隐藏';
+
+  @override
+  String get downloadingEllipsis => '正在下载...';
+
+  @override
+  String get updateAppBtn => '更新应用';
+
+  @override
+  String get detailsBtn => '详情';
+
+  @override
+  String get recommendedComponentsTitle => '推荐组件';
+
+  @override
+  String get recommendedComponentsSubtitle => 'Vulkan 3D、Box64 与 APK 构建';
+
+  @override
+  String get recommendedComponentsDesc => '为获得最高速度、硬件 Vulkan 3D 加速、x86_64 模拟及稳定的 APK 构建，建议安装以下软件包：';
+
+  @override
+  String get requiredBadge => '必需';
+
+  @override
+  String get doNotShowOnStartup => '启动时不再显示';
+
+  @override
+  String get openPackageManagerBtn => '打开软件包管理器';
+
+  @override
+  String get recommendedEnvComponentsTitle => '推荐环境组件';
+
+  @override
+  String availableCountBadge(int count) => '$count 个可用';
+
+  @override
+  String get recommendedEnvComponentsDesc => '用于 Android 的 Vulkan 3D、Box64、Build Environment Fix 与 APK 签名工具。';
+
+  @override
+  String get configurePackagesBtn => '配置软件包';
+
+  @override
+  String get quantumIdeUpdateTitle => 'QuantumIDE 更新';
+
+  @override
+  String versionLabel(String version, String size) => '版本：v$version$size';
+
+  @override
+  String get whatsNewLabel => '更新内容：';
+
+  @override
+  String get downloadAndInstallBtn => '下载并安装';
+
+  @override
+  String get filterAllProjects => '全部项目';
+
+  @override
+  String get filterRustScripts => 'Rust / 脚本';
+
+  @override
+  String get devToolPackagesTitle => '软件包与 SDK（市场）';
+
+  @override
+  String get devToolPackagesSubtitle => '安装编译器、库与 Linux 工具';
+
+  @override
+  String get devToolServersTitle => '本地服务器';
+
+  @override
+  String get devToolServersSubtitle => '管理正在运行的 Web 服务器与端口';
+
+  @override
+  String get devToolSqliteTitle => '数据库检查器（SQLite）';
+
+  @override
+  String get devToolSqliteSubtitle => '浏览数据表并执行 SQL 查询';
+
+  @override
+  String get devToolSftpTitle => '远程访问（SFTP / SSH）';
+
+  @override
+  String get devToolSftpSubtitle => '连接远程服务器并传输文件';
+
+  @override
+  String get devToolUtilsTitle => '工程实用工具（DevTools）';
+
+  @override
+  String get devToolUtilsSubtitle => 'JSON 格式化、正则测试、哈希与颜色生成器';
+
+  @override
+  String get devToolRestTitle => 'REST API 客户端';
+
+  @override
+  String get devToolRestSubtitle => '发送 HTTP 请求（GET/POST/PUT/DELETE）并查看响应';
+
+  @override
+  String get devToolNetworkTitle => '网络检查器（Network）';
+
+  @override
+  String get devToolNetworkSubtitle => '监控 HTTP/API 请求、状态码、请求头与延迟';
+
+  @override
+  String get devToolFilesTitle => '文件浏览器';
+
+  @override
+  String get devToolFilesSubtitle => '浏览目录并快速访问设备文件';
+
+  @override
+  String get devToolsSheetSubtitle => '附加实用工具集中在此处，以保持工作区整洁。';
+
+  @override
+  String get updateProjectsOnSdTooltip => '更新 SD 卡上的项目';
+
+  @override
+  String get sortByNameTooltip => '排序：按名称';
+
+  @override
+  String get sortByDateTooltip => '排序：按日期';
+
+  @override
+  String get tplFlutterSubtitle => '基于 Dart 的 Android、iOS、Web 与桌面应用';
+
+  @override
+  String get tplAndroidKotlinSubtitle => '原生 Android 应用（Kotlin + Gradle）';
+
+  @override
+  String get tplAndroidJavaSubtitle => '原生 Android 应用（Java + Gradle）';
+
+  @override
+  String get tplNodeSubtitle => 'REST API、Express 与 npm';
+
+  @override
+  String get tplPythonSubtitle => '脚本、FastAPI、自动化与 AI';
+
+  @override
+  String get tplRustSubtitle => '基于 Cargo / Rust 的系统代码';
+
+  @override
+  String get enterProjectNameError => '请输入项目名称';
+
+  @override
+  String get projectTypeSection => '项目类型';
+
+  @override
+  String get projectNameSection => '项目名称';
+
+  @override
+  String get projectLocationSection => '存储文件夹';
+
+  @override
+  String get chooseFolderTooltip => '选择文件夹';
+
+  @override
+  String get domainOrgSection => '域名（ORG）';
+
+  @override
+  String get targetPlatformsSection => '目标平台';
 }

@@ -5585,4 +5585,214 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get inImageBadge => 'В образе';
+
+  @override
+  String get sdExportError => 'Ошибка экспорта на SD-карту';
+
+  @override
+  String sdProjectUpdated(String name, int files, String apkPart, String dest) => 'Проект «$name» обновлён на SD: $files файлов$apkPart ($dest)';
+
+  @override
+  String sdAllUpdated(int projects, int files, String apkPart, String dest) => 'Обновлено на SD: $projects проектов, $files файлов$apkPart ($dest)';
+
+  @override
+  String projectOpenedPath(String path) => 'Проект открыт: $path';
+
+  @override
+  String get gitAndGithubTooltip => 'Git и GitHub (Клонирование / Репозитории)';
+
+  @override
+  String get gitAndGithubLabel => 'Git и GitHub';
+
+  @override
+  String get packagesAndSdkLabel => 'Пакеты и SDK';
+
+  @override
+  String get devToolsTooltip => 'Инструменты разработчика (SQLite, SFTP, Серверы, DevTools)';
+
+  @override
+  String get devToolsTitle => 'Инструменты разработчика';
+
+  @override
+  String get updateOnSdTooltip => 'Обновить на SD';
+
+  @override
+  String openFolderInManagerWithPath(String path) => 'Открыть папку в файловом менеджере ($path)';
+
+  @override
+  String get openFolderInManagerTooltip => 'Открыть папку в файловом менеджере';
+
+  @override
+  String get showInFileManagerLabel => 'Показать в файловом менеджере';
+
+  @override
+  String get checkingUpdatesMsg => 'Проверка обновлений QuantumIDE...';
+
+  @override
+  String upToDateVersionMsg(String version) => 'QuantumIDE v$version • Установлена актуальная версия';
+
+  @override
+  String get updateAvailableTitle => 'Доступно обновление';
+
+  @override
+  String currentVersionOneClick(String version) => 'Текущая версия: v$version • Обновление в 1 клик';
+
+  @override
+  String get hideTooltip => 'Скрыть';
+
+  @override
+  String get downloadingEllipsis => 'Загрузка...';
+
+  @override
+  String get updateAppBtn => 'Обновить приложение';
+
+  @override
+  String get detailsBtn => 'Подробнее';
+
+  @override
+  String get recommendedComponentsTitle => 'Рекомендуемые компоненты';
+
+  @override
+  String get recommendedComponentsSubtitle => 'Vulkan 3D, Box64 & Сборка APK';
+
+  @override
+  String get recommendedComponentsDesc => 'Для максимальной скорости, аппаратного 3D-ускорения Vulkan, эмуляции x86_64 и надежной сборки APK рекомендуется установить следующие пакеты:';
+
+  @override
+  String get requiredBadge => 'Требуется';
+
+  @override
+  String get doNotShowOnStartup => 'Больше не показывать при запуске';
+
+  @override
+  String get openPackageManagerBtn => 'Открыть Менеджер пакетов';
+
+  @override
+  String get recommendedEnvComponentsTitle => 'Рекомендуемые компоненты окружения';
+
+  @override
+  String availableCountBadge(int count) => '$count доступно';
+
+  @override
+  String get recommendedEnvComponentsDesc => 'Vulkan 3D, Box64, Build Environment Fix и инструменты подписи APK для работы на Android.';
+
+  @override
+  String get configurePackagesBtn => 'Настроить пакеты';
+
+  @override
+  String get quantumIdeUpdateTitle => 'Обновление QuantumIDE';
+
+  @override
+  String versionLabel(String version, String size) => 'Версия: v$version$size';
+
+  @override
+  String get whatsNewLabel => 'Что нового:';
+
+  @override
+  String get downloadAndInstallBtn => 'Скачать и установить';
+
+  @override
+  String get filterAllProjects => 'Все проекты';
+
+  @override
+  String get filterRustScripts => 'Rust / Скрипты';
+
+  @override
+  String get devToolPackagesTitle => 'Пакеты и SDK (Market)';
+
+  @override
+  String get devToolPackagesSubtitle => 'Установка компиляторов, библиотек и инструментов Linux';
+
+  @override
+  String get devToolServersTitle => 'Локальные серверы';
+
+  @override
+  String get devToolServersSubtitle => 'Управление запущенными веб-серверами и портами';
+
+  @override
+  String get devToolSqliteTitle => 'Инспектор баз данных (SQLite)';
+
+  @override
+  String get devToolSqliteSubtitle => 'Просмотр таблиц и выполнение SQL-запросов';
+
+  @override
+  String get devToolSftpTitle => 'Удалённый доступ (SFTP / SSH)';
+
+  @override
+  String get devToolSftpSubtitle => 'Подключение к внешним серверам и передача файлов';
+
+  @override
+  String get devToolUtilsTitle => 'Инженерные утилиты (DevTools)';
+
+  @override
+  String get devToolUtilsSubtitle => 'Форматирование JSON, проверка Regex, генератор хэшей и цветов';
+
+  @override
+  String get devToolRestTitle => 'REST API Клиент';
+
+  @override
+  String get devToolRestSubtitle => 'Отправка HTTP-запросов (GET/POST/PUT/DELETE) и просмотр ответов';
+
+  @override
+  String get devToolNetworkTitle => 'Сетевой инспектор (Network)';
+
+  @override
+  String get devToolNetworkSubtitle => 'Мониторинг HTTP/API-запросов, статусов, заголовков и задержек';
+
+  @override
+  String get devToolFilesTitle => 'Проводник файлов';
+
+  @override
+  String get devToolFilesSubtitle => 'Обзор директорий и быстрый доступ к файлам устройства';
+
+  @override
+  String get devToolsSheetSubtitle => 'Дополнительные утилиты вынесены сюда, чтобы рабочий стол оставался чистым и удобным.';
+
+  @override
+  String get updateProjectsOnSdTooltip => 'Обновить проекты на SD-карте';
+
+  @override
+  String get sortByNameTooltip => 'Сортировка: по имени';
+
+  @override
+  String get sortByDateTooltip => 'Сортировка: по дате';
+
+  @override
+  String get tplFlutterSubtitle => 'Android, iOS, Web и Desktop на Dart';
+
+  @override
+  String get tplAndroidKotlinSubtitle => 'Нативное Android-приложение (Kotlin + Gradle)';
+
+  @override
+  String get tplAndroidJavaSubtitle => 'Нативное Android-приложение (Java + Gradle)';
+
+  @override
+  String get tplNodeSubtitle => 'REST API, Express и npm';
+
+  @override
+  String get tplPythonSubtitle => 'Скрипты, FastAPI, автоматизация и AI';
+
+  @override
+  String get tplRustSubtitle => 'Системный код на Cargo / Rust';
+
+  @override
+  String get enterProjectNameError => 'Введите название проекта';
+
+  @override
+  String get projectTypeSection => 'ТИП ПРОЕКТА';
+
+  @override
+  String get projectNameSection => 'НАЗВАНИЕ ПРОЕКТА';
+
+  @override
+  String get projectLocationSection => 'ПАПКА РАСПОЛОЖЕНИЯ';
+
+  @override
+  String get chooseFolderTooltip => 'Выбрать папку';
+
+  @override
+  String get domainOrgSection => 'ДОМЕН (ORG)';
+
+  @override
+  String get targetPlatformsSection => 'ЦЕЛЕВЫЕ ПЛАТФОРМЫ';
 }
