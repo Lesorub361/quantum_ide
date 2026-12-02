@@ -63,6 +63,7 @@ class _GitDiffPageState extends ConsumerState<GitDiffPage> {
   }
 
   Future<void> _loadDiff() async {
+    final dirErr = AppLocalizations.of(context)!.selectedPathIsDirectoryError;
     setState(() {
       _isLoading = true;
       _error = '';
@@ -96,7 +97,7 @@ class _GitDiffPageState extends ConsumerState<GitDiffPage> {
       } else {
         final localFilePath = p.join(workspacePath, widget.relativePath);
         if (await Directory(localFilePath).exists()) {
-          throw Exception('Выбранный путь является папкой. Пожалуйста, выберите файл внутри папки.');
+          throw Exception(dirErr);
         }
         final file = File(localFilePath);
         if (await file.exists()) {

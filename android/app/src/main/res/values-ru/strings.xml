@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_channel_name">Фоновая сессия Quantum IDE</string>
+    <string name="session_channel_desc">Поддерживает работу терминала и фоновых процессов при сворачивании</string>
+    <string name="session_default_content">Терминал и сессия активны в фоне</string>
+    <string name="session_action_stop">Остановить</string>
+    <string name="install_permission_required">Разрешите установку приложений из QuantumIDE в открывшихся настройках и повторите.</string>
+    <string name="download_model_description">Загрузка ИИ-модели…</string>
+    <string name="usb_mode_adb_bridge">ADB (Отладка по USB активна • Мост 127.0.0.1:%1$d)</string>
+    <string name="usb_mode_adb_pending">ADB (Ожидание разрешения USB на экране)</string>
+    <string name="usb_mode_adb_enabled">ADB (Отладка по USB включена)</string>
+    <string name="usb_mode_fastboot">Режим Fastboot</string>
+    <string name="usb_mode_charging_mtp">Зарядка / MTP (Включите «Отладку по USB» на втором телефоне)</string>
+</resources>

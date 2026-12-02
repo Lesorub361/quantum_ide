@@ -35,9 +35,6 @@ import 'package:quantum_ide/features/terminal/conduit/conduit_terminal_surface.d
 import 'package:quantum_ide/features/terminal/engine/quantum_link_detector.dart';
 import 'package:quantum_ide/shared/providers/panel_provider.dart';
 
-// Project-safe: never mutate user's build.gradle.kts or AndroidManifest.xml.
-const String _ktRepairCmd = '';
-
 xt.TerminalTheme _resolveAppTerminalTheme(String themeName) {
   for (final p in AppPalette.values) {
     if (p.name == themeName) {
@@ -45,6 +42,17 @@ xt.TerminalTheme _resolveAppTerminalTheme(String themeName) {
     }
   }
   return resolveConduitPalette(themeName).terminalTheme;
+}
+
+ProjectType _detectPanelProjectType(
+  WidgetRef ref,
+  String? path,
+  ProjectType registeredType,
+) {
+  if (registeredType != ProjectType.other) return registeredType;
+  if (path == null || path.isEmpty) return ProjectType.other;
+  return ref.watch(_cachedProjectTypeProvider(path)).valueOrNull ??
+      ProjectType.other;
 }
 
 final _cachedProjectTypeProvider =
@@ -126,13 +134,6 @@ class SidebarRunPanel extends ConsumerStatefulWidget {
 class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
   bool _showBeautifulLogs = false;
 
-  ProjectType _detectProjectType(String? path, ProjectType registeredType) {
-    if (registeredType != ProjectType.other) return registeredType;
-    if (path == null || path.isEmpty) return ProjectType.other;
-    return ref.watch(_cachedProjectTypeProvider(path)).valueOrNull ??
-        ProjectType.other;
-  }
-
   Future<void> _runDedicatedCommand(String? workspacePath, String cmd, {String? displayCmd}) async {
     ref.read(projectSyncProvider.notifier).cancelSync();
     unawaited(ShizukuBridge.instance.boostForBuild());
@@ -159,7 +160,7 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
   Future<void> _installBuiltApk(String? workspacePath) async {
     if (workspacePath == null) return;
 
-    final isRu = Localizations.localeOf(context).languageCode == 'ru';
+    final l10n = AppLocalizations.of(context)!;
     final diagnostics = ref.read(androidBuildDiagnosticsServiceProvider);
     final apkInfo = diagnostics.findDebugApk(workspacePath);
 
@@ -167,7 +168,7 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(isRu ? 'APK еще не собран. Сначала нажмите Build APK.' : 'APK is not built yet. Click Build APK first.'),
+            content: Text(l10n.apkNotBuiltYet),
             backgroundColor: Colors.orange,
           ),
         );
@@ -184,24 +185,22 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
             children: [
               const Icon(LucideIcons.triangle_alert, color: Colors.amberAccent, size: 20),
               const SizedBox(width: 8),
-              Text(isRu ? 'APK устарел' : 'APK Outdated', style: const TextStyle(color: Colors.white, fontSize: 16)),
+              Text(l10n.apkOutdatedTitle, style: const TextStyle(color: Colors.white, fontSize: 16)),
             ],
           ),
           content: Text(
-            isRu
-                ? 'Исходные файлы проекта были изменены после последней сборки APK (${apkInfo.fileName}).\n\nРекомендуется пересобрать проект. Установить имеющийся файл прямо сейчас?'
-                : 'Project files were modified since the last APK build (${apkInfo.fileName}).\n\nRebuilding is recommended. Install existing APK anyway?',
+            l10n.apkOutdatedMessage(apkInfo.fileName),
             style: const TextStyle(color: Colors.white70, fontSize: 13),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: Text(isRu ? 'Отмена' : 'Cancel', style: const TextStyle(color: Colors.white60)),
+              child: Text(l10n.cancel, style: const TextStyle(color: Colors.white60)),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: Colors.amber.shade800),
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text(isRu ? 'Все равно установить' : 'Install anyway', style: const TextStyle(color: Colors.white)),
+              child: Text(l10n.installAnyway, style: const TextStyle(color: Colors.white)),
             ),
           ],
         ),
@@ -212,7 +211,7 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(isRu ? 'Установка ${apkInfo.fileName} (${apkInfo.formattedSize}) без ADB...' : 'Installing ${apkInfo.fileName} (${apkInfo.formattedSize}) without ADB...'),
+          content: Text(l10n.installingApkWithoutAdb(apkInfo.fileName, apkInfo.formattedSize)),
           backgroundColor: Colors.blueAccent,
         ),
       );
@@ -225,8 +224,8 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(res.success
-              ? (isRu ? 'Установка запущена нативно (${res.method ?? "PackageInstaller"})' : 'Installation started natively (${res.method ?? "PackageInstaller"})')
-              : (isRu ? 'Ошибка установки: ${res.message}' : 'Installation error: ${res.message}')),
+              ? l10n.installStartedNatively(res.method ?? 'PackageInstaller')
+              : l10n.installErrorMsg(res.message)),
           backgroundColor: res.success ? Colors.green : Colors.red,
         ),
       );
@@ -252,7 +251,7 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
       ),
     );
 
-    final projectType = _detectProjectType(workspaceState.currentPath, currentProject.type);
+    final projectType = _detectPanelProjectType(ref, workspaceState.currentPath, currentProject.type);
     final String title;
     final List<Widget> actions = [];
 
@@ -260,7 +259,6 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
       case ProjectType.flutter:
         title = l10n.flutterProject;
         final autoHotReload = ref.watch(flutterAutoHotReloadProvider);
-        final isRu = Localizations.localeOf(context).languageCode == 'ru';
         if (Platform.isAndroid) {
           actions.addAll([
             _buildActionButton(l10n.run, LucideIcons.play, Colors.greenAccent, () {
@@ -275,7 +273,7 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
               );
             }),
             _buildActionButton(
-              isRu ? 'Web (Статик)' : 'Web (Static)',
+              l10n.webStatic,
               LucideIcons.globe,
               Colors.tealAccent,
               () {
@@ -304,13 +302,13 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
               });
             }),
             _buildActionButton(
-              isRu ? 'Авто-Reload' : 'Auto-Reload',
+              l10n.autoReloadLabel,
               autoHotReload ? LucideIcons.sparkles : LucideIcons.circle_pause,
               autoHotReload ? Colors.greenAccent : Colors.white54,
               () => ref.read(flutterAutoHotReloadProvider.notifier).state = !autoHotReload,
             ),
             _buildActionButton(
-              isRu ? 'Браузер' : 'Preview',
+              l10n.browserLabel,
               LucideIcons.monitor,
               Colors.lightBlueAccent,
               () {
@@ -352,13 +350,13 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
               });
             }),
             _buildActionButton(
-              isRu ? 'Авто-Reload' : 'Auto-Reload',
+              l10n.autoReloadLabel,
               autoHotReload ? LucideIcons.sparkles : LucideIcons.circle_pause,
               autoHotReload ? Colors.greenAccent : Colors.white54,
               () => ref.read(flutterAutoHotReloadProvider.notifier).state = !autoHotReload,
             ),
             _buildActionButton(
-              isRu ? 'Браузер' : 'Preview',
+              l10n.browserLabel,
               LucideIcons.monitor,
               Colors.lightBlueAccent,
               () {
@@ -427,7 +425,7 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
             _runDedicatedCommand(workspaceState.currentPath,
                 'python3 -m http.server 8080 || npx http-server -p 8080 || npx serve -p 8080');
           }),
-          _buildActionButton('Браузер', LucideIcons.monitor, Colors.lightBlueAccent, () {
+          _buildActionButton(l10n.browserLabel, LucideIcons.monitor, Colors.lightBlueAccent, () {
             ref.read(floatingPreviewVisibleProvider.notifier).state = true;
             ref.read(floatingPreviewMinimizedProvider.notifier).state = false;
             ref.read(floatingPreviewReloadTokenProvider.notifier).state++;
@@ -441,13 +439,13 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
       case ProjectType.androidKotlin:
         title = 'Android (Kotlin)';
         actions.addAll([
-          _buildActionButton('Build Debug (KT)', LucideIcons.bug, Colors.yellow, 
-              () => _runDedicatedCommand(workspaceState.currentPath, '$_ktRepairCmd(mkdir -p ~/.gradle 2>/dev/null || true) && chmod +x ./gradlew 2>/dev/null; bash ./gradlew --no-daemon --max-workers=1 assembleDebug && (cp app/build/outputs/apk/debug/app-debug.apk ./app-debug.apk 2>/dev/null || true) && echo "✓ Debug APK: ./app-debug.apk"', displayCmd: './gradlew assembleDebug')),
-          _buildActionButton(Platform.isAndroid ? l10n.installApk : l10n.install, LucideIcons.smartphone, Colors.cyanAccent, 
-              () => Platform.isAndroid 
-                  ? _installBuiltApk(workspaceState.currentPath) 
+          _buildActionButton('Build Debug (KT)', LucideIcons.bug, Colors.yellow,
+              () => _runDedicatedCommand(workspaceState.currentPath, '(mkdir -p ~/.gradle 2>/dev/null || true) && chmod +x ./gradlew 2>/dev/null; bash ./gradlew --no-daemon --max-workers=1 assembleDebug && (cp app/build/outputs/apk/debug/app-debug.apk ./app-debug.apk 2>/dev/null || true) && echo "✓ Debug APK: ./app-debug.apk"', displayCmd: './gradlew assembleDebug')),
+          _buildActionButton(Platform.isAndroid ? l10n.installApk : l10n.install, LucideIcons.smartphone, Colors.cyanAccent,
+              () => Platform.isAndroid
+                  ? _installBuiltApk(workspaceState.currentPath)
                   : _runDedicatedCommand(workspaceState.currentPath, 'chmod +x ./gradlew 2>/dev/null; bash ./gradlew --no-daemon --max-workers=1 installDebug', displayCmd: './gradlew installDebug')),
-          _buildActionButton(l10n.stop, LucideIcons.square, Colors.redAccent, 
+          _buildActionButton(l10n.stop, LucideIcons.square, Colors.redAccent,
               () => _stopCommand()),
         ]);
         break;
@@ -841,14 +839,14 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
 
   Future<void> _installBuiltApk(String? workspacePath) async {
     if (workspacePath == null) return;
-    final isRu = Localizations.localeOf(context).languageCode == 'ru';
+    final l10n = AppLocalizations.of(context)!;
     final diagnostics = ref.read(androidBuildDiagnosticsServiceProvider);
     final apkInfo = diagnostics.findDebugApk(workspacePath);
     if (apkInfo == null) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(isRu ? 'APK еще не собран. Сначала нажмите кнопку сборки APK.' : 'APK is not built yet. Click Build APK first.'),
+            content: Text(l10n.apkNotBuiltYet),
             backgroundColor: Colors.orange,
           ),
         );
@@ -859,7 +857,7 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(isRu ? 'Установка ${apkInfo.fileName} (${apkInfo.formattedSize})...' : 'Installing ${apkInfo.fileName} (${apkInfo.formattedSize})...'),
+          content: Text(l10n.installingApkWithoutAdb(apkInfo.fileName, apkInfo.formattedSize)),
           backgroundColor: Colors.blueAccent,
         ),
       );
@@ -872,8 +870,8 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(res.success
-              ? (isRu ? 'Установка запущена (${res.method ?? "PackageInstaller"})' : 'Installation started (${res.method ?? "PackageInstaller"})')
-              : (isRu ? 'Ошибка установки: ${res.message}' : 'Installation error: ${res.message}')),
+              ? l10n.installStartedNatively(res.method ?? 'PackageInstaller')
+              : l10n.installErrorMsg(res.message)),
           backgroundColor: res.success ? Colors.green : Colors.red,
         ),
       );
@@ -911,12 +909,33 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
     );
   }
 
-  ProjectType _detectProjectType(String? path, ProjectType registeredType) {
-    if (registeredType != ProjectType.other) return registeredType;
-    if (path == null || path.isEmpty) return ProjectType.other;
-    return ref.watch(_cachedProjectTypeProvider(path)).valueOrNull ??
-        ProjectType.other;
-  }
+  static const String _flutterBuildPrep =
+      '(pkill -9 -f "flutter_tools.snapshot pub get" 2>/dev/null || true); '
+      '(pkill -9 -f "analysis_server_aot.dart.snapshot" 2>/dev/null || true); '
+      '(pkill -9 -f "/root/setup-arm64.sh" 2>/dev/null || true); '
+      '(if [ -f pubspec.yaml ] && ! (grep -q "3.1[3-9]" /root/flutter/bin/cache/dart-sdk/version 2>/dev/null || grep -q "3.4[7-9]" /root/flutter/version 2>/dev/null); then sed -i -E "s/sdk:.*3\\.1[3-9].*/sdk: \\x27>=3.12.0 <4.0.0\\x27/g" pubspec.yaml 2>/dev/null || true; fi) && '
+      '([ ! -s .dart_tool/package_config.json ] && (flutter pub get || dart pub get || flutter pub get --offline || true) || true) && ';
+
+  List<Widget> _androidGradleActions(String? workspacePath, AppLocalizations l10n, String tag) => [
+    _buildActionButton('Debug APK ($tag)', LucideIcons.bug, Colors.yellow,
+        () => _runDedicatedCommand(workspacePath,
+            '(/usr/local/bin/quantum-patch-ndk 2>/dev/null || true) && chmod +x ./gradlew 2>/dev/null; gradlew assembleDebug && (cp app/build/outputs/apk/debug/app-debug.apk ./app-debug.apk 2>/dev/null || true) && echo "✓ Debug APK: ./app-debug.apk"',
+            displayCmd: './gradlew assembleDebug')),
+    _buildActionButton('Release APK ($tag)', LucideIcons.package, Colors.orange,
+        () => _runDedicatedCommand(workspacePath,
+            '(/usr/local/bin/quantum-patch-ndk 2>/dev/null || true) && chmod +x ./gradlew 2>/dev/null; gradlew assembleRelease && (cp app/build/outputs/apk/release/app-release-unsigned.apk ./app-release.apk 2>/dev/null || cp app/build/outputs/apk/release/app-release.apk ./app-release.apk 2>/dev/null || cp app/build/outputs/apk/release/*.apk ./app-release.apk 2>/dev/null || true) && echo "✓ Release APK: ./app-release.apk"',
+            displayCmd: './gradlew assembleRelease')),
+    _buildActionButton(l10n.installApk, LucideIcons.smartphone, Colors.greenAccent,
+        () => _installBuiltApk(workspacePath)),
+    _buildActionButton('Clean ($tag)', LucideIcons.trash_2, Colors.red,
+        () => _runDedicatedCommand(workspacePath,
+            'chmod +x ./gradlew 2>/dev/null; gradlew clean && rm -f ./app-release.apk ./app-debug.apk',
+            displayCmd: './gradlew clean')),
+    _buildActionButton('Sync ($tag)', LucideIcons.refresh_cw, Colors.blue,
+        () => _runDedicatedCommand(workspacePath,
+            'chmod +x ./gradlew 2>/dev/null; gradlew dependencies',
+            displayCmd: './gradlew dependencies')),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -941,42 +960,40 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
       ),
     );
 
-    final projectType = _detectProjectType(workspaceState.currentPath, currentProject.type);
+    final projectType = _detectPanelProjectType(ref, workspaceState.currentPath, currentProject.type);
 
-    // Build actions depending on project type
-    final isRu = Localizations.localeOf(context).languageCode == 'ru';
     List<Widget> buildActions = [];
     switch (projectType) {
       case ProjectType.flutter:
         buildActions = [
           _buildActionButton('Debug APK', LucideIcons.bug, Colors.yellow,
               () => _runDedicatedCommand(workspaceState.currentPath,
-                  '(pkill -9 -f "flutter_tools.snapshot pub get" 2>/dev/null || true); (pkill -9 -f "analysis_server_aot.dart.snapshot" 2>/dev/null || true); (pkill -9 -f "/root/setup-arm64.sh" 2>/dev/null || true); (if [ -f pubspec.yaml ] && ! (grep -q "3.1[3-9]" /root/flutter/bin/cache/dart-sdk/version 2>/dev/null || grep -q "3.4[7-9]" /root/flutter/version 2>/dev/null); then sed -i -E "s/sdk:.*3\\.1[3-9].*/sdk: \\x27>=3.12.0 <4.0.0\\x27/g" pubspec.yaml 2>/dev/null || true; fi) && ([ ! -s .dart_tool/package_config.json ] && (flutter pub get || dart pub get || flutter pub get --offline || true) || true) && flutter build apk --debug --no-pub --target-platform android-arm64 --no-tree-shake-icons --android-skip-build-dependency-validation && cp build/app/outputs/flutter-apk/app-debug.apk ./app-debug.apk',
+                  '${_flutterBuildPrep}flutter build apk --debug --no-pub --target-platform android-arm64 --no-tree-shake-icons --android-skip-build-dependency-validation && cp build/app/outputs/flutter-apk/app-debug.apk ./app-debug.apk',
                   displayCmd: 'flutter build apk --debug')),
-          _buildActionButton('APK (D8 · без R8)', LucideIcons.zap, const Color(0xFF10B981),
+          _buildActionButton('APK (D8)', LucideIcons.zap, const Color(0xFF10B981),
               () => _runDedicatedCommand(workspaceState.currentPath,
-                  '(pkill -9 -f "flutter_tools.snapshot pub get" 2>/dev/null || true); (pkill -9 -f "analysis_server_aot.dart.snapshot" 2>/dev/null || true); (pkill -9 -f "/root/setup-arm64.sh" 2>/dev/null || true); (if [ -f pubspec.yaml ] && ! (grep -q "3.1[3-9]" /root/flutter/bin/cache/dart-sdk/version 2>/dev/null || grep -q "3.4[7-9]" /root/flutter/version 2>/dev/null); then sed -i -E "s/sdk:.*3\\.1[3-9].*/sdk: \\x27>=3.12.0 <4.0.0\\x27/g" pubspec.yaml 2>/dev/null || true; fi) && ([ ! -s .dart_tool/package_config.json ] && (flutter pub get || dart pub get || flutter pub get --offline || true) || true) && QUANTUM_DISABLE_R8=1 flutter build apk --release --no-pub --target-platform android-arm64 --no-tree-shake-icons --android-skip-build-dependency-validation && (cp build/app/outputs/flutter-apk/app-release.apk ./app-release.apk 2>/dev/null || cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ./app-release.apk 2>/dev/null || true)',
-                  displayCmd: 'flutter build apk --release (D8 · без R8)')),
+                  '${_flutterBuildPrep}QUANTUM_DISABLE_R8=1 flutter build apk --release --no-pub --target-platform android-arm64 --no-tree-shake-icons --android-skip-build-dependency-validation && (cp build/app/outputs/flutter-apk/app-release.apk ./app-release.apk 2>/dev/null || cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ./app-release.apk 2>/dev/null || true)',
+                  displayCmd: 'flutter build apk --release (D8)')),
           _buildActionButton('${l10n.buildAPK} (R8)', LucideIcons.package, Colors.orange,
               () => _runDedicatedCommand(workspaceState.currentPath,
-                  '(pkill -9 -f "flutter_tools.snapshot pub get" 2>/dev/null || true); (pkill -9 -f "analysis_server_aot.dart.snapshot" 2>/dev/null || true); (pkill -9 -f "/root/setup-arm64.sh" 2>/dev/null || true); (if [ -f pubspec.yaml ] && ! (grep -q "3.1[3-9]" /root/flutter/bin/cache/dart-sdk/version 2>/dev/null || grep -q "3.4[7-9]" /root/flutter/version 2>/dev/null); then sed -i -E "s/sdk:.*3\\.1[3-9].*/sdk: \\x27>=3.12.0 <4.0.0\\x27/g" pubspec.yaml 2>/dev/null || true; fi) && ([ ! -s .dart_tool/package_config.json ] && (flutter pub get || dart pub get || flutter pub get --offline || true) || true) && flutter build apk --release --no-pub --target-platform android-arm64 --no-tree-shake-icons --android-skip-build-dependency-validation && (cp build/app/outputs/flutter-apk/app-release.apk ./app-release.apk 2>/dev/null || cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ./app-release.apk 2>/dev/null || true)',
+                  '${_flutterBuildPrep}flutter build apk --release --no-pub --target-platform android-arm64 --no-tree-shake-icons --android-skip-build-dependency-validation && (cp build/app/outputs/flutter-apk/app-release.apk ./app-release.apk 2>/dev/null || cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ./app-release.apk 2>/dev/null || true)',
                   displayCmd: 'flutter build apk --release (R8)')),
-          _buildActionButton('AAB с D8 (без R8)', LucideIcons.zap, Colors.tealAccent,
+          _buildActionButton('AAB (D8)', LucideIcons.zap, Colors.tealAccent,
               () => _runDedicatedCommand(workspaceState.currentPath,
-                  '(pkill -9 -f "flutter_tools.snapshot pub get" 2>/dev/null || true); (pkill -9 -f "analysis_server_aot.dart.snapshot" 2>/dev/null || true); (pkill -9 -f "/root/setup-arm64.sh" 2>/dev/null || true); (if [ -f pubspec.yaml ] && ! (grep -q "3.1[3-9]" /root/flutter/bin/cache/dart-sdk/version 2>/dev/null || grep -q "3.4[7-9]" /root/flutter/version 2>/dev/null); then sed -i -E "s/sdk:.*3\\.1[3-9].*/sdk: \\x27>=3.12.0 <4.0.0\\x27/g" pubspec.yaml 2>/dev/null || true; fi) && ([ ! -s .dart_tool/package_config.json ] && (flutter pub get || dart pub get || flutter pub get --offline || true) || true) && QUANTUM_DISABLE_R8=1 flutter build appbundle --release --no-pub --no-tree-shake-icons --android-skip-build-dependency-validation && (cp -f build/app/outputs/bundle/release/app-release.aab ./app-release.aab 2>/dev/null || true) && echo "✓ Google Play Bundle (AAB · D8 без R8): ./app-release.aab"',
-                  displayCmd: 'flutter build appbundle --release (D8 · без R8)')),
-          _buildActionButton('AAB с R8 (Google Play)', LucideIcons.rocket, Colors.purpleAccent,
+                  '${_flutterBuildPrep}QUANTUM_DISABLE_R8=1 flutter build appbundle --release --no-pub --no-tree-shake-icons --android-skip-build-dependency-validation && (cp -f build/app/outputs/bundle/release/app-release.aab ./app-release.aab 2>/dev/null || true) && echo "✓ Google Play Bundle (AAB · D8): ./app-release.aab"',
+                  displayCmd: 'flutter build appbundle --release (D8)')),
+          _buildActionButton('AAB (R8 · Google Play)', LucideIcons.rocket, Colors.purpleAccent,
               () => _runDedicatedCommand(workspaceState.currentPath,
-                  '(pkill -9 -f "flutter_tools.snapshot pub get" 2>/dev/null || true); (pkill -9 -f "analysis_server_aot.dart.snapshot" 2>/dev/null || true); (pkill -9 -f "/root/setup-arm64.sh" 2>/dev/null || true); (if [ -f pubspec.yaml ] && ! (grep -q "3.1[3-9]" /root/flutter/bin/cache/dart-sdk/version 2>/dev/null || grep -q "3.4[7-9]" /root/flutter/version 2>/dev/null); then sed -i -E "s/sdk:.*3\\.1[3-9].*/sdk: \\x27>=3.12.0 <4.0.0\\x27/g" pubspec.yaml 2>/dev/null || true; fi) && ([ ! -s .dart_tool/package_config.json ] && (flutter pub get || dart pub get || flutter pub get --offline || true) || true) && flutter build appbundle --release --no-pub --no-tree-shake-icons --android-skip-build-dependency-validation && (cp -f build/app/outputs/bundle/release/app-release.aab ./app-release.aab 2>/dev/null || true) && echo "✓ Google Play Bundle (AAB · R8): ./app-release.aab"',
+                  '${_flutterBuildPrep}flutter build appbundle --release --no-pub --no-tree-shake-icons --android-skip-build-dependency-validation && (cp -f build/app/outputs/bundle/release/app-release.aab ./app-release.aab 2>/dev/null || true) && echo "✓ Google Play Bundle (AAB · R8): ./app-release.aab"',
                   displayCmd: 'flutter build appbundle --release (R8)')),
           _buildActionButton('Split APKs', LucideIcons.boxes, Colors.amberAccent,
               () => _runDedicatedCommand(workspaceState.currentPath,
-                  '(pkill -9 -f "flutter_tools.snapshot pub get" 2>/dev/null || true); (pkill -9 -f "analysis_server_aot.dart.snapshot" 2>/dev/null || true); (pkill -9 -f "/root/setup-arm64.sh" 2>/dev/null || true); (if [ -f pubspec.yaml ] && ! (grep -q "3.1[3-9]" /root/flutter/bin/cache/dart-sdk/version 2>/dev/null || grep -q "3.4[7-9]" /root/flutter/version 2>/dev/null); then sed -i -E "s/sdk:.*3\\.1[3-9].*/sdk: \\x27>=3.12.0 <4.0.0\\x27/g" pubspec.yaml 2>/dev/null || true; fi) && ([ ! -s .dart_tool/package_config.json ] && (flutter pub get || dart pub get || flutter pub get --offline || true) || true) && flutter build apk --release --no-pub --split-per-abi --no-tree-shake-icons --android-skip-build-dependency-validation && (for apk in build/app/outputs/flutter-apk/*.apk; do cp -f "\$apk" ./ 2>/dev/null; done) && echo "✓ Split APKs (v7/v8/x64) ready in project root"',
+                  '${_flutterBuildPrep}flutter build apk --release --no-pub --split-per-abi --no-tree-shake-icons --android-skip-build-dependency-validation && (for apk in build/app/outputs/flutter-apk/*.apk; do cp -f "\$apk" ./ 2>/dev/null; done) && echo "✓ Split APKs (v7/v8/x64) ready in project root"',
                   displayCmd: 'flutter build apk --release --split-per-abi')),
-          _buildActionButton('Web-сервер', LucideIcons.globe, const Color(0xFF38BDF8),
+          _buildActionButton('Web Server', LucideIcons.globe, const Color(0xFF38BDF8),
               () => _runDedicatedCommand(workspaceState.currentPath,
                   'flutter run -d web-server --web-port=8080 --web-hostname=0.0.0.0',
-                  displayCmd: 'Web-сервер (localhost:8080)')),
+                  displayCmd: 'Web Server (localhost:8080)')),
           _buildActionButton(l10n.installApk, LucideIcons.smartphone, Colors.greenAccent,
               () => _installBuiltApk(workspaceState.currentPath)),
           _buildActionButton('Pub Get', LucideIcons.download, Colors.blue,
@@ -994,54 +1011,16 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
         break;
 
       case ProjectType.androidKotlin:
-        buildActions = [
-          _buildActionButton('Debug APK (KT)', LucideIcons.bug, Colors.yellow,
-              () => _runDedicatedCommand(workspaceState.currentPath,
-                  '(/usr/local/bin/quantum-patch-ndk 2>/dev/null || true) && chmod +x ./gradlew 2>/dev/null; gradlew assembleDebug && (cp app/build/outputs/apk/debug/app-debug.apk ./app-debug.apk 2>/dev/null || true) && echo "✓ Debug APK: ./app-debug.apk"',
-                  displayCmd: './gradlew assembleDebug')),
-          _buildActionButton('Release APK (KT)', LucideIcons.package, Colors.orange,
-              () => _runDedicatedCommand(workspaceState.currentPath,
-                  '(/usr/local/bin/quantum-patch-ndk 2>/dev/null || true) && chmod +x ./gradlew 2>/dev/null; gradlew assembleRelease && (cp app/build/outputs/apk/release/app-release-unsigned.apk ./app-release.apk 2>/dev/null || cp app/build/outputs/apk/release/app-release.apk ./app-release.apk 2>/dev/null || cp app/build/outputs/apk/release/*.apk ./app-release.apk 2>/dev/null || true) && echo "✓ Release APK: ./app-release.apk"',
-                  displayCmd: './gradlew assembleRelease')),
-          _buildActionButton(l10n.installApk, LucideIcons.smartphone, Colors.greenAccent,
-              () => _installBuiltApk(workspaceState.currentPath)),
-          _buildActionButton('Clean (KT)', LucideIcons.trash_2, Colors.red,
-              () => _runDedicatedCommand(workspaceState.currentPath,
-                  'chmod +x ./gradlew 2>/dev/null; gradlew clean && rm -f ./app-release.apk ./app-debug.apk',
-                  displayCmd: './gradlew clean')),
-          _buildActionButton('Sync (KT)', LucideIcons.refresh_cw, Colors.blue,
-              () => _runDedicatedCommand(workspaceState.currentPath,
-                  'chmod +x ./gradlew 2>/dev/null; gradlew dependencies',
-                  displayCmd: './gradlew dependencies')),
-        ];
+        buildActions = _androidGradleActions(workspaceState.currentPath, l10n, 'KT');
         break;
 
       case ProjectType.androidJava:
-        buildActions = [
-          _buildActionButton('Debug APK (Java)', LucideIcons.bug, Colors.yellow,
-              () => _runDedicatedCommand(workspaceState.currentPath,
-                  '(/usr/local/bin/quantum-patch-ndk 2>/dev/null || true) && chmod +x ./gradlew 2>/dev/null; gradlew assembleDebug && (cp app/build/outputs/apk/debug/app-debug.apk ./app-debug.apk 2>/dev/null || true) && echo "✓ Debug APK: ./app-debug.apk"',
-                  displayCmd: './gradlew assembleDebug')),
-          _buildActionButton('Release APK (Java)', LucideIcons.package, Colors.orange,
-              () => _runDedicatedCommand(workspaceState.currentPath,
-                  '(/usr/local/bin/quantum-patch-ndk 2>/dev/null || true) && chmod +x ./gradlew 2>/dev/null; gradlew assembleRelease && (cp app/build/outputs/apk/release/app-release-unsigned.apk ./app-release.apk 2>/dev/null || cp app/build/outputs/apk/release/app-release.apk ./app-release.apk 2>/dev/null || cp app/build/outputs/apk/release/*.apk ./app-release.apk 2>/dev/null || true) && echo "✓ Release APK: ./app-release.apk"',
-                  displayCmd: './gradlew assembleRelease')),
-          _buildActionButton(l10n.installApk, LucideIcons.smartphone, Colors.greenAccent,
-              () => _installBuiltApk(workspaceState.currentPath)),
-          _buildActionButton('Clean (Java)', LucideIcons.trash_2, Colors.red,
-              () => _runDedicatedCommand(workspaceState.currentPath,
-                  'chmod +x ./gradlew 2>/dev/null; gradlew clean && rm -f ./app-release.apk ./app-debug.apk',
-                  displayCmd: './gradlew clean')),
-          _buildActionButton('Sync (Java)', LucideIcons.refresh_cw, Colors.blue,
-              () => _runDedicatedCommand(workspaceState.currentPath,
-                  'chmod +x ./gradlew 2>/dev/null; gradlew dependencies',
-                  displayCmd: './gradlew dependencies')),
-        ];
+        buildActions = _androidGradleActions(workspaceState.currentPath, l10n, 'Java');
         break;
 
       case ProjectType.web:
         buildActions = [
-          _buildActionButton(isRu ? 'Собрать APK (Web→APK)' : 'Build APK (Web→APK)', LucideIcons.package, Colors.orange,
+          _buildActionButton(l10n.buildWebToApk, LucideIcons.package, Colors.orange,
               () => _buildWebApkInDedicatedTerminal(workspaceState.currentPath, currentProject.name)),
           _buildActionButton(l10n.installApk, LucideIcons.smartphone, Colors.greenAccent,
               () => _installBuiltApk(workspaceState.currentPath)),
@@ -1081,7 +1060,7 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
                   'pip3 install -r requirements.txt 2>/dev/null || pip install -r requirements.txt 2>/dev/null || echo "No requirements.txt found"')),
           _buildActionButton('Build APK (Flet)', LucideIcons.package, Colors.orange,
               () => _runDedicatedCommand(workspaceState.currentPath,
-                  'flet build apk 2>/dev/null || buildozer android debug 2>/dev/null || echo "${isRu ? "Установите flet (pip3 install flet) для сборки Python-приложения в APK" : "Install flet (pip3 install flet) to build Python app to APK"}"')),
+                  'flet build apk 2>/dev/null || buildozer android debug 2>/dev/null || echo "Install flet (pip3 install flet) to build Python app to APK"')),
           _buildActionButton('Freeze', LucideIcons.file_text, Colors.blue,
               () => _runDedicatedCommand(workspaceState.currentPath,
                   'pip3 freeze > requirements.txt && echo "requirements.txt updated"')),
@@ -1090,7 +1069,7 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
 
       case ProjectType.nodejs:
         buildActions = [
-          _buildActionButton(isRu ? 'Собрать APK (Web→APK)' : 'Build APK (Web→APK)', LucideIcons.package, Colors.orange,
+          _buildActionButton(l10n.buildWebToApk, LucideIcons.package, Colors.orange,
               () => _buildWebApkInDedicatedTerminal(workspaceState.currentPath, currentProject.name)),
           _buildActionButton(l10n.installApk, LucideIcons.smartphone, Colors.greenAccent,
               () => _installBuiltApk(workspaceState.currentPath)),
@@ -1107,29 +1086,29 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
 
       default:
         buildActions = [
-          _buildActionButton('⚡ Выбор сборки...', LucideIcons.sliders_horizontal, const Color(0xFF10B981),
+          _buildActionButton(l10n.buildCommandsTitle, LucideIcons.sliders_horizontal, const Color(0xFF10B981),
               () => _openBuildDialog(workspaceState.currentPath)),
-          _buildActionButton('APK 64-бит (D8 · без R8)', LucideIcons.zap, const Color(0xFF10B981),
+          _buildActionButton('APK 64-bit (D8)', LucideIcons.zap, const Color(0xFF10B981),
               () => _runDedicatedCommand(workspaceState.currentPath,
                   BuildResourceOptimizer.generateBuildCommand(target: BuildTargetType.arm64D8),
-                  displayCmd: 'flutter build apk --release (ARM64 · D8 без R8)')),
-          _buildActionButton('APK 64-бит (R8)', LucideIcons.package, Colors.amber,
+                  displayCmd: 'flutter build apk --release (ARM64 · D8)')),
+          _buildActionButton('APK 64-bit (R8)', LucideIcons.package, Colors.amber,
               () => _runDedicatedCommand(workspaceState.currentPath,
                   BuildResourceOptimizer.generateBuildCommand(target: BuildTargetType.arm64),
                   displayCmd: 'flutter build apk --release (ARM64 · R8)')),
-          _buildActionButton('APK 32-бит (arm)', LucideIcons.smartphone, Colors.blueAccent,
+          _buildActionButton('APK 32-bit (arm)', LucideIcons.smartphone, Colors.blueAccent,
               () => _runDedicatedCommand(workspaceState.currentPath,
                   BuildResourceOptimizer.generateBuildCommand(target: BuildTargetType.arm32),
-                  displayCmd: 'flutter build apk --release (ARMv7 32-бит)')),
+                  displayCmd: 'flutter build apk --release (ARMv7)')),
           _buildActionButton('APK x86_64', LucideIcons.monitor, Colors.cyanAccent,
               () => _runDedicatedCommand(workspaceState.currentPath,
                   BuildResourceOptimizer.generateBuildCommand(target: BuildTargetType.x86_64),
                   displayCmd: 'flutter build apk --release (x86_64)')),
-          _buildActionButton('AAB с D8 (без R8)', LucideIcons.zap, Colors.tealAccent,
+          _buildActionButton('AAB (D8)', LucideIcons.zap, Colors.tealAccent,
               () => _runDedicatedCommand(workspaceState.currentPath,
                   BuildResourceOptimizer.generateBuildCommand(target: BuildTargetType.aabD8),
-                  displayCmd: 'flutter build appbundle --release (D8 · без R8)')),
-          _buildActionButton('AAB с R8 (Google Play)', LucideIcons.rocket, Colors.purpleAccent,
+                  displayCmd: 'flutter build appbundle --release (D8)')),
+          _buildActionButton('AAB (R8 · Google Play)', LucideIcons.rocket, Colors.purpleAccent,
               () => _runDedicatedCommand(workspaceState.currentPath,
                   BuildResourceOptimizer.generateBuildCommand(target: BuildTargetType.aab),
                   displayCmd: 'flutter build appbundle --release (R8)')),
@@ -1141,10 +1120,10 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
               () => _runDedicatedCommand(workspaceState.currentPath,
                   BuildResourceOptimizer.generateBuildCommand(target: BuildTargetType.debug),
                   displayCmd: 'flutter build apk --debug')),
-          _buildActionButton('Web-сервер', LucideIcons.globe, const Color(0xFF38BDF8),
+          _buildActionButton('Web Server', LucideIcons.globe, const Color(0xFF38BDF8),
               () => _runDedicatedCommand(workspaceState.currentPath,
                   'flutter run -d web-server --web-port=8080 --web-hostname=0.0.0.0',
-                  displayCmd: 'Web-сервер (localhost:8080)')),
+                  displayCmd: 'Web Server (localhost:8080)')),
           _buildActionButton(l10n.installApk, LucideIcons.smartphone, Colors.greenAccent,
               () => _installBuiltApk(workspaceState.currentPath)),
           _buildActionButton('Pub Get', LucideIcons.download, Colors.blue,
@@ -1159,13 +1138,13 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
 
     buildActions.addAll([
       _buildActionButton(
-        isRu ? 'Доктор SDK' : 'Build Doctor',
+        l10n.buildDoctorLabel,
         LucideIcons.shield_check,
         Colors.tealAccent,
         () => _runBuildDoctor(workspaceState.currentPath),
       ),
       _buildActionButton(
-        isRu ? 'Ускорители' : 'Accelerators',
+        l10n.acceleratorsLabel,
         LucideIcons.zap,
         Colors.cyanAccent,
         () => _installBuildAccelerators(workspaceState.currentPath),
@@ -1174,7 +1153,7 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
 
     return Column(
       children: [
-        // Unified top toolbar: [Консоль | Подпись APK] + [Profile] + [Pipeline | Terminal] + [Copy]
+        // Unified top toolbar: [Console | Sign APK] + [Profile] + [Copy]
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
@@ -1200,7 +1179,7 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
               ),
               const Spacer(),
               if (_buildSubTab == 0) ...[
-                _buildProfileDropdown(isRu),
+                _buildProfileDropdown(l10n),
                 const SizedBox(width: 6),
                 Tooltip(
                   message: l10n.copy,
@@ -1229,10 +1208,10 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
                   children: [
                     _buildActionHeader([
                       _buildActionButton(
-                        isRu ? 'Выбрать сборку ▾' : 'Build Commands ▾',
+                        l10n.selectBuildLabel,
                         LucideIcons.layers,
                         AppColors.accentOrange,
-                        () => _showBuildCommandsSheet(context, buildActions, isRu),
+                        () => _showBuildCommandsSheet(context, buildActions, l10n),
                       ),
                       _buildActionButton(
                         l10n.installApk,
@@ -1303,7 +1282,7 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
     );
   }
 
-  void _showBuildCommandsSheet(BuildContext context, List<Widget> actions, bool isRu) {
+  void _showBuildCommandsSheet(BuildContext context, List<Widget> actions, AppLocalizations l10n) {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Theme.of(context).colorScheme.surface,
@@ -1322,7 +1301,7 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
                   const Icon(LucideIcons.hammer, size: 16, color: AppColors.accentOrange),
                   const SizedBox(width: 8),
                   Text(
-                    isRu ? 'Команды сборки' : 'Build Commands',
+                    l10n.buildCommandsTitle,
                     style: GoogleFonts.inter(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
@@ -1357,14 +1336,14 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
     );
   }
 
-  Widget _buildProfileDropdown(bool isRu) {
+  Widget _buildProfileDropdown(AppLocalizations l10n) {
     final (label, icon, accent) = switch (_buildProfile) {
-      'turbo' => (isRu ? 'Турбо' : 'Turbo', LucideIcons.zap, AppColors.accentOrange),
-      'safe' => (isRu ? 'Безоп.' : 'Safe', LucideIcons.shield, AppColors.accentGreen),
-      _ => (isRu ? 'Авто' : 'Auto', LucideIcons.cpu, AppColors.accentBlue),
+      'turbo' => (l10n.buildProfileTurbo, LucideIcons.zap, AppColors.accentOrange),
+      'safe' => (l10n.buildProfileSafe, LucideIcons.shield, AppColors.accentGreen),
+      _ => (l10n.previewAuto, LucideIcons.cpu, AppColors.accentBlue),
     };
     return PopupMenuButton<String>(
-      tooltip: isRu ? 'Профиль сборки' : 'Build profile',
+      tooltip: l10n.buildProfileTooltip,
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
       onSelected: (val) => setState(() => _buildProfile = val),
       itemBuilder: (_) => [
@@ -1374,7 +1353,7 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
             children: [
               const Icon(LucideIcons.cpu, size: 14, color: AppColors.accentBlue),
               const SizedBox(width: 8),
-              Text(isRu ? 'Авто' : 'Auto', style: GoogleFonts.inter(fontSize: 12, color: Colors.white)),
+              Text(l10n.previewAuto, style: GoogleFonts.inter(fontSize: 12, color: Colors.white)),
             ],
           ),
         ),
@@ -1384,7 +1363,7 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
             children: [
               const Icon(LucideIcons.zap, size: 14, color: AppColors.accentOrange),
               const SizedBox(width: 8),
-              Text(isRu ? 'Турбо (ccache+mold)' : 'Turbo', style: GoogleFonts.inter(fontSize: 12, color: Colors.white)),
+              Text(l10n.buildProfileTurboDesc, style: GoogleFonts.inter(fontSize: 12, color: Colors.white)),
             ],
           ),
         ),
@@ -1394,7 +1373,7 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
             children: [
               const Icon(LucideIcons.shield, size: 14, color: AppColors.accentGreen),
               const SizedBox(width: 8),
-              Text(isRu ? 'Безопасный (Anti-Crash)' : 'Safe', style: GoogleFonts.inter(fontSize: 12, color: Colors.white)),
+              Text(l10n.buildProfileSafeDesc, style: GoogleFonts.inter(fontSize: 12, color: Colors.white)),
             ],
           ),
         ),
@@ -1714,6 +1693,7 @@ class _BeautifulLogsViewerState extends State<BeautifulLogsViewer> {
         ),
         if (errorCount > 0 && issues.isNotEmpty)
           Builder(builder: (context) {
+            final l10n = AppLocalizations.of(context)!;
             return Container(
               margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               padding: const EdgeInsets.all(8),
@@ -1731,7 +1711,7 @@ class _BeautifulLogsViewerState extends State<BeautifulLogsViewer> {
                       const Icon(LucideIcons.circle_alert, size: 14, color: Colors.redAccent),
                       const SizedBox(width: 6),
                       Text(
-                        'Диагностика ошибок (${issues.length})',
+                        l10n.errorDiagnosticsCount(issues.length),
                         style: GoogleFonts.inter(color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.bold),
                       ),
                     ],
@@ -1751,7 +1731,7 @@ class _BeautifulLogsViewerState extends State<BeautifulLogsViewer> {
                       Padding(
                         padding: const EdgeInsets.only(left: 10.0, top: 1.0),
                         child: Text(
-                          '💡 Совет: ${issue.suggestion}',
+                          l10n.tipPrefix(issue.suggestion!),
                           style: GoogleFonts.inter(color: Colors.amberAccent, fontSize: 9.5),
                         ),
                       ),

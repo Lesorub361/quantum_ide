@@ -905,7 +905,7 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
       );
     }
 
-    final isShell = RegExp(r'(^|[\s/])(bash|zsh)(\s|$)|(^|[\s/])(sh|mksh|dash)(\s+[^-]|\s*$)').hasMatch(lower);
+    final isShell = _shellRe.hasMatch(lower);
     if (isShell) {
       if (lower.contains('ps -e') ||
           lower.contains('ps -o') ||
@@ -954,7 +954,7 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
     String rawSoc = '';
     String platform = '';
 
-    if (!Platform.isWindows && !Platform.isMacOS) {
+    if (Platform.isAndroid) {
       try {
         final resSoc = await Process.run('getprop', ['ro.soc.model']);
         rawSoc = resSoc.stdout.toString().trim();
@@ -1189,6 +1189,24 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
     return _cachedGpuName!;
   }
 
+  static final _whitespaceRe = RegExp(r'\s+');
+  static final _shellRe = RegExp(r'(^|[\s/])(bash|zsh)(\s|$)|(^|[\s/])(sh|mksh|dash)(\s+[^-]|\s*$)');
+
+  Future<double> _scaleByKgslClock(double ratio) async {
+    try {
+      final curClkFile = File('/sys/class/kgsl/kgsl-3d0/gpuclk');
+      final maxClkFile = File('/sys/class/kgsl/kgsl-3d0/max_gpuclk');
+      if (await curClkFile.exists() && await maxClkFile.exists()) {
+        final curClk = double.tryParse((await curClkFile.readAsString()).trim());
+        final maxClk = double.tryParse((await maxClkFile.readAsString()).trim());
+        if (curClk != null && maxClk != null && maxClk > 0) {
+          return (ratio * (curClk / maxClk)).clamp(0.0, 1.0);
+        }
+      }
+    } catch (_) {}
+    return ratio;
+  }
+
   Future<double> _parseGpuUsage(double cpuLoad) async {
     if (!_gpuSysfsBlocked) {
       try {
@@ -1198,19 +1216,7 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
           final content = (await kgslPct.readAsString()).trim().replaceAll('%', '').trim();
           final pct = double.tryParse(content);
           if (pct != null) {
-            double ratio = (pct / 100.0).clamp(0.0, 1.0);
-            try {
-              final curClkFile = File('/sys/class/kgsl/kgsl-3d0/gpuclk');
-              final maxClkFile = File('/sys/class/kgsl/kgsl-3d0/max_gpuclk');
-              if (await curClkFile.exists() && await maxClkFile.exists()) {
-                final curClk = double.tryParse((await curClkFile.readAsString()).trim());
-                final maxClk = double.tryParse((await maxClkFile.readAsString()).trim());
-                if (curClk != null && maxClk != null && maxClk > 0) {
-                  ratio = (ratio * (curClk / maxClk)).clamp(0.0, 1.0);
-                }
-              }
-            } catch (_) {}
-            return ratio;
+            return _scaleByKgslClock((pct / 100.0).clamp(0.0, 1.0));
           }
         }
 
@@ -1218,24 +1224,12 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
         final kgslBusy = File('/sys/class/kgsl/kgsl-3d0/gpubusy');
         if (await kgslBusy.exists()) {
           final content = (await kgslBusy.readAsString()).trim();
-          final parts = content.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+          final parts = content.split(_whitespaceRe).where((p) => p.isNotEmpty).toList();
           if (parts.length >= 2) {
             final busy = double.tryParse(parts[0]) ?? 0.0;
             final total = double.tryParse(parts[1]) ?? 0.0;
             if (total > 0) {
-              double ratio = (busy / total).clamp(0.0, 1.0);
-              try {
-                final curClkFile = File('/sys/class/kgsl/kgsl-3d0/gpuclk');
-                final maxClkFile = File('/sys/class/kgsl/kgsl-3d0/max_gpuclk');
-                if (await curClkFile.exists() && await maxClkFile.exists()) {
-                  final curClk = double.tryParse((await curClkFile.readAsString()).trim());
-                  final maxClk = double.tryParse((await maxClkFile.readAsString()).trim());
-                  if (curClk != null && maxClk != null && maxClk > 0) {
-                    ratio = (ratio * (curClk / maxClk)).clamp(0.0, 1.0);
-                  }
-                }
-              } catch (_) {}
-              return ratio;
+              return _scaleByKgslClock((busy / total).clamp(0.0, 1.0));
             }
           }
         }

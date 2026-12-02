@@ -5521,6 +5521,924 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Revert File'**
   String get revertFile;
+
+  /// No description provided for @conduitPreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview: {label}'**
+  String conduitPreviewTitle(String label);
+
+  /// No description provided for @conduitTabTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal'**
+  String get conduitTabTerminal;
+
+  /// No description provided for @conduitTabCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get conduitTabCode;
+
+  /// No description provided for @conduitTabApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App'**
+  String get conduitTabApp;
+
+  /// No description provided for @conduitAppearanceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal Appearance (Conduit)'**
+  String get conduitAppearanceTitle;
+
+  /// No description provided for @conduitAppearanceSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose background palette, font, and text size. Two-finger pinch zoom is also supported.'**
+  String get conduitAppearanceSubtitle;
+
+  /// No description provided for @conduitQuickPresets.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Presets (1 click)'**
+  String get conduitQuickPresets;
+
+  /// No description provided for @conduitFontSizeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Font Size: {size}'**
+  String conduitFontSizeLabel(String size);
+
+  /// No description provided for @conduitFontLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Font'**
+  String get conduitFontLabel;
+
+  /// No description provided for @conduitHardwareKeyboardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware Keyboard (hide on-screen)'**
+  String get conduitHardwareKeyboardTitle;
+
+  /// No description provided for @conduitHardwareKeyboardSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'For USB / Bluetooth keyboards: don\'t raise Android virtual keyboard on tap'**
+  String get conduitHardwareKeyboardSubtitle;
+
+  /// No description provided for @conduitPaletteAndBg.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal Palette & Background ({count})'**
+  String conduitPaletteAndBg(int count);
+
+  /// No description provided for @keyboardSoundAndHaptic.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound & Haptics'**
+  String get keyboardSoundAndHaptic;
+
+  /// No description provided for @keyboardHapticTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Haptic Feedback'**
+  String get keyboardHapticTitle;
+
+  /// No description provided for @keyboardHapticSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Micro-vibration on every key press'**
+  String get keyboardHapticSubtitle;
+
+  /// No description provided for @keyboardSwitchProfileHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'KEYBOARD SWITCH PROFILE'**
+  String get keyboardSwitchProfileHeader;
+
+  /// No description provided for @keyboardSwitchOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get keyboardSwitchOffTitle;
+
+  /// No description provided for @keyboardSwitchOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Silent'**
+  String get keyboardSwitchOffDesc;
+
+  /// No description provided for @keyboardSwitchCherryDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Crisp click and tactile snap'**
+  String get keyboardSwitchCherryDesc;
+
+  /// No description provided for @keyboardSwitchPandaDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Deep tactile thock'**
+  String get keyboardSwitchPandaDesc;
+
+  /// No description provided for @keyboardSwitchLinearDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Soft and quiet keystroke'**
+  String get keyboardSwitchLinearDesc;
+
+  /// No description provided for @keyboardDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get keyboardDone;
+
+  /// No description provided for @networkInspectorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Network Inspector'**
+  String get networkInspectorTitle;
+
+  /// No description provided for @networkClearRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear requests'**
+  String get networkClearRequests;
+
+  /// No description provided for @networkHistoryCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Network history cleared'**
+  String get networkHistoryCleared;
+
+  /// No description provided for @networkSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by URL or path...'**
+  String get networkSearchHint;
+
+  /// No description provided for @networkNoRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'No recorded HTTP requests'**
+  String get networkNoRequests;
+
+  /// No description provided for @networkNoRequestsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests made via the HTTP client will appear here'**
+  String get networkNoRequestsHint;
+
+  /// No description provided for @networkCurlCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'cURL command copied to clipboard'**
+  String get networkCurlCopied;
+
+  /// No description provided for @networkOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get networkOverview;
+
+  /// No description provided for @networkStatusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get networkStatusLabel;
+
+  /// No description provided for @networkDurationLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get networkDurationLabel;
+
+  /// No description provided for @networkTimestampLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Timestamp'**
+  String get networkTimestampLabel;
+
+  /// No description provided for @networkErrorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get networkErrorLabel;
+
+  /// No description provided for @networkRequestHeaders.
+  ///
+  /// In en, this message translates to:
+  /// **'Request Headers'**
+  String get networkRequestHeaders;
+
+  /// No description provided for @networkRequestBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Request Body'**
+  String get networkRequestBody;
+
+  /// No description provided for @networkResponseHeaders.
+  ///
+  /// In en, this message translates to:
+  /// **'Response Headers'**
+  String get networkResponseHeaders;
+
+  /// No description provided for @networkResponseBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Response Body'**
+  String get networkResponseBody;
+
+  /// No description provided for @networkNoBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No body'**
+  String get networkNoBody;
+
+  /// No description provided for @networkEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty'**
+  String get networkEmpty;
+
+  String get adbUsbCheckDone;
+  String get adbNoUsbDevices;
+  String get adbUsbDebuggingDisabled;
+  String get adbUsbConfirmPermission;
+  String get adbUsbOtgActive;
+  String adbUsbOtgError(String error);
+  String get adbProtocolFault;
+  String adbConnectFailedDetail(String target);
+  String get adbOutdatedNoPair;
+  String adbUpgradeSuccess(String version);
+  String adbUpgradeError(String error);
+  String get adbEnterIpPort;
+  String adbWifiTimeout(String target);
+  String adbResponsePrefix(String res);
+  String get adbEnterIpPortAndCode;
+  String get adbPairedSuccess;
+  String adbPairTimeout(String target);
+  String adbReconnectDone(String id);
+  String get adbServerRestarted;
+  String get adbNoTargetDevice;
+  String get adbXiaomiRestricted;
+  String get adbHostInstallAndroidOnly;
+  String adbHostInstallLaunched(String path);
+  String adbEnvChecked(String version);
+  String devtoolsMatchesCount(int count);
+  String get devtoolsMatchesFound;
+  String get devtoolsCopied;
+  String get devtoolsJsonFormatted;
+  String get devtoolsJsonMinified;
+  String devtoolsJsonSyntaxError(String error);
+  String get devtoolsJwtInvalidFormat;
+  String devtoolsJwtDecodeError(String error);
+  String get devtoolsJwtPasteHint;
+  String devtoolsJwtExpired(String date);
+  String devtoolsJwtActiveUntil(String date);
+  String get devtoolsSourceText;
+  String get serversAndRun;
+  String get sftpEnterHost;
+  String sftpConnectError(String error);
+  String sftpNavigateError(String error);
+  String get sftpDisconnect;
+  String get sftpConnectTitle;
+  String get sftpConnectSubtitle;
+  String get sftpConnecting;
+  String get sftpConnectButton;
+  String get sftpFolder;
+  String sftpFileInfo(String name, String size);
+  String get commandPalette;
+  String get formatCode;
+  String get zenMode;
+  String get exitZenMode;
+  String get editorCodeMode;
+  String get markdownPreview;
+  String get aiChatAgent;
+  String get saveCloseGoHome;
+  String get screenAndUsb;
+  String get nextGenIdeSubtitle;
+  String get systemMonitoring;
+  String get recentProjectsHeader;
+  String get noRecentProjects;
+  String get gitStatusHeader;
+  String branchLabel(String branch);
+  String changedFilesCount(int count);
+  String pathCopied(String name);
+  String get quickSnippets;
+  String goToLineRange(int total);
+  String get lineNumberHint;
+  String get goToAction;
+  String get cursorLeft;
+  String get cursorRight;
+  String get findInFileShortcut;
+  String get colorPickerTooltip;
+  String get keyboardSoundTooltip;
+  String get cleanBuildCache;
+  String get buildCacheAlreadyEmpty;
+  String get cleanBuildCacheTitle;
+  String cleanBuildCacheConfirm(String size);
+  String cleanBuildCacheDone(String size);
+  String get downloadFromGitMenu;
+  String get insertAction;
+  String get minimizeWindow;
+  String get restoreWindow;
+  String get fullscreenWindow;
+  String get previewScreenMode;
+  String get previewPhoneMode;
+  String get previewTabletMode;
+  String get previewRotate;
+  String get previewAuto;
+  String get wakelockEnabledMsg;
+  String get wakelockDisabledMsg;
+  String get terminalAppearanceTooltip;
+  String get terminalHubTooltip;
+  String selectedCharsCount(int count);
+  String get selectTextHint;
+  String get emptyTerminalOutput;
+  String get filterAll;
+  String get filterErrors;
+  String get filterWarnings;
+  String get filterInfo;
+  String get errorCopied;
+  String get webStatic;
+  String get autoReloadLabel;
+  String get browserLabel;
+  String get apkNotBuiltYet;
+  String get apkOutdatedTitle;
+  String apkOutdatedMessage(String fileName);
+  String get installAnyway;
+  String installingApkWithoutAdb(String fileName, String size);
+  String installStartedNatively(String method);
+  String installErrorMsg(String message);
+  String get buildDoctorLabel;
+  String get acceleratorsLabel;
+  String get selectBuildLabel;
+  String get buildCommandsTitle;
+  String get buildProfileTooltip;
+  String get buildProfileTurbo;
+  String get buildProfileSafe;
+  String get buildProfileTurboDesc;
+  String get buildProfileSafeDesc;
+  String get buildWebToApk;
+  String errorDiagnosticsCount(int count);
+  String tipPrefix(String tip);
+  String get sendTextToPhoneTitle;
+  String get enterTextToSendHint;
+  String get sendAction;
+  String get noCompiledApksFound;
+  String get installApkOnPhoneTitle;
+  String get selectApkToInstallViaAdb;
+  String installingApkOnDevice(String name, String device);
+  String noLogcatEntriesForFilter(String level);
+  String logcatFetchError(String error);
+  String get wifiAdbConnectTitle;
+  String get directConnection;
+  String get pairingAndroid11;
+  String get ipAddressLabel;
+  String get pairingPortLabel;
+  String get portLabel;
+  String get pairingCode6Digits;
+  String get enterIpPortCodeError;
+  String get enterIpPortError;
+  String get pairingInProgress;
+  String connectingToTarget(String target);
+  String pairingNextStepHint(String result);
+  String get pairAction;
+  String get connectAction;
+  String get noDevicesConnected;
+  String get selectDevice;
+  String get connectUsbOtgTooltip;
+  String get connectWifiTooltip;
+  String get installBuiltApkTooltip;
+  String get fixAdbTooltip;
+  String get refreshDevicesTooltip;
+  String get connectPhoneInstructionsTitle;
+  String get connectPhoneInstructionsBody;
+  String get connectViaUsbOtg;
+  String get viaWifiAction;
+  String get rsaConfirmationRequired;
+  String get rsaConfirmationInstructions;
+  String get checkStatusAction;
+  String deviceOfflineTitle(String id);
+  String get deviceOfflineInstructions;
+  String get reconnectUsbAction;
+  String capturingScreen(String title);
+  String get pauseStreamTooltip;
+  String get resumeStreamTooltip;
+  String get takeScreenshotTooltip;
+  String screenshotSaved(String path);
+  String screenshotError(String error);
+  String get refreshRateTooltip;
+  String get fpsFast;
+  String get fpsStandard;
+  String get fpsEco;
+  String get navBackTooltip;
+  String get navHomeTooltip;
+  String get navRecentsTooltip;
+  String get navTextInputTooltip;
+  String get navVolumeDownTooltip;
+  String get navVolumeUpTooltip;
+  String get navPowerTooltip;
+  String get logcatFilterHint;
+  String get logcatAllLevels;
+  String get logcatErrorsLevel;
+  String get logcatWarningsLevel;
+  String get logcatInfoLevel;
+  String get logcatDebugLevel;
+  String get stopLiveStreamTooltip;
+  String get startLiveStreamTooltip;
+  String get clearDeviceLogsTooltip;
+  String get copyAllLogsTooltip;
+  String get logsCopiedToClipboard;
+  String get waitingForNewLogs;
+  String get logsEmptyTapPlay;
+  String get buildFailedTitle;
+  String get buildSucceededTitle;
+  String get buildInProgressTitle;
+  String gradleQuietHeartbeat(int seconds);
+  String get sizeInspectorLabel;
+  String get workspaceDirNotSelected;
+  String get selectValidKeystoreFile;
+  String keyCopiedToAndroid(String fileName);
+  String get keyPropertiesCreated;
+  String get projectReadyForReleaseApk;
+  String keyConfiguredInProject(String fileName);
+  String keyConfigError(String error);
+  String get applyKeyToProjectButton;
+  String get buildTargetDialogTitle;
+  String projectLabel(String name);
+  String get buildTargetDialogSubtitle;
+  String get deviceHardwareResources;
+  String cpuCoresCount(int count);
+  String get memoryLabel;
+  String memoryFreeOfTotal(int free, int total);
+  String get gradleWorkersLabel;
+  String workersOfCoresJvm(int workers, int cores, int heapMb);
+  String get performanceProfileLabel;
+  String get build4xFaster;
+  String workersCountLabel(int count);
+  String get modeTurboMax;
+  String get modeAutoBalanced;
+  String get modeEco2Cores;
+  String get targetArchAndFormat;
+  String get commandCopiedToClipboard;
+  String get startBuildButton;
+  String get targetArm64D8Title;
+  String get targetArm64D8Desc;
+  String get targetArm64D8Badge;
+  String get targetArm64R8Title;
+  String get targetArm64R8Desc;
+  String get targetArm64R8Badge;
+  String get targetAabD8Title;
+  String get targetAabD8Desc;
+  String get targetAabD8Badge;
+  String get targetAabR8Title;
+  String get targetAabR8Desc;
+  String get targetArm32Title;
+  String get targetArm32Desc;
+  String get targetX8664Desc;
+  String get targetX8664Badge;
+  String get targetSplitTitle;
+  String get targetSplitDesc;
+  String get targetSplitBadge;
+  String get targetDebugDesc;
+  String get targetDebugBadge;
+  String get hubTabAiAssistant;
+  String get hubTabInsertPath;
+  String get hubTabHistory;
+  String get hubTabProcesses;
+  String get terminalErrorDetected;
+  String get analyzeWithAi;
+  String get naturalLangCmdGen;
+  String get cmdGenHint;
+  String get quickSmartScenarios;
+  String get searchProjectFilesHint;
+  String get noFilesFound;
+  String get insertIntoTerminal;
+  String get editInMicro;
+  String get searchCmdHistoryHint;
+  String get executeCmd;
+  String get emergencyKillBgTasks;
+  String get killGradleDaemons;
+  String get killGradleDaemonsDesc;
+  String get killNodeProcesses;
+  String get killNodeProcessesDesc;
+  String get cleanRamAndDiskCache;
+  String get cleanRamAndDiskCacheDesc;
+  String get interactiveTuiTools;
+  String get touchEditor;
+  String get cpuMonitor;
+  String get buildApkArm64Chip;
+  String get buildApkArmv7Chip;
+  String get buildApkX8664Chip;
+  String get buildAabChip;
+  String get buildSplitApksChip;
+  String get visualGitLazygit;
+  String get touchEditorMicro;
+  String get systemDoctorChip;
+  String get openProjectFilesSubtitle;
+  String get addFileToProjectSubtitle;
+  String get phoneControlMirrorSubtitle;
+  String get cliAndBuildSubtitle;
+  String get installingApkEllipsis;
+  String get installedSuccessCheck;
+  String installErrorWithMsg(String message);
+  String shareBuildText(String fileName);
+  String shareFileError(String error);
+  String get appBundleReadyTitle;
+  String get apkBuildFinishedTitle;
+  String sizeStatLabel(String size);
+  String timeStatLabel(String duration);
+  String get pathCopiedToClipboard;
+  String get installingEllipsis;
+  String get shareAction;
+  String get appSizeInspectorTitle;
+  String get analyzingArchive;
+  String get failedToAnalyzePackage;
+  String get nativeLibsSo;
+  String get dexBytecode;
+  String get assetsAndAiModels;
+  String get resourcesUiImages;
+  String get manifestAndSignature;
+  String get largestFilesInArchive;
+  String get tipSplitPerAbi;
+  String get tipR8Minify;
+  String get tipHeavyAssets;
+  String get tipBuildSizeOptimal;
+  String get sizeOptimizationTips;
+  String get enterRepoOwnerRepoError;
+  String get pathIsFileNotFolder;
+  String get failedToLoadRepoContents;
+  String downloadingFileProgress(String fileName);
+  String fileSavedInSubdir(String fileName, String subDir);
+  String downloadErrorMsg(String error);
+  String get couldNotDownload;
+  String downloadingFolderProgress(String folderName);
+  String downloadedFilesProgress(int count, String current);
+  String folderSavedSuccess(String folderName, int count);
+  String folderDownloadError(String error);
+  String get folderEmptyOrNetworkError;
+  String get downloadFromGitTitle;
+  String get repoOwnerRepoLabel;
+  String get repoHintExample;
+  String get branchFieldLabel;
+  String get openAction;
+  String get myReposLabel;
+  String get saveToProjectFolderLabel;
+  String get projectRootSubdirHint;
+  String get backAction;
+  String get loadingGithubFiles;
+  String get enterRepoAndTapOpen;
+  String get folderEmptyOrNotLoaded;
+  String get folderLabel;
+  String get downloadFolderBtn;
+  String get downloadFileBtn;
+  String get chatExportedCopied;
+  String attachFileFailed(String error);
+  String get scrollToBottomLabel;
+  String get newChatTooltip;
+  String get chatHistoryTitle;
+  String get moreTooltip;
+  String get copyFullChatTooltip;
+  String get mcpServersLabel;
+  String get apiProvidersLabel;
+  String get clearChatTooltip;
+  String get collapseTooltip;
+  String get expandTooltip;
+  String get editingMessageBanner;
+  String get hideFileFromContext;
+  String get describeTaskForAgentHint;
+  String get askAboutCodeHint;
+  String get attachFileTooltip;
+  String get attachPhotoTooltip;
+  String get stopGenerationTooltip;
+  String get agentModeTooltip;
+  String get askModeTooltip;
+  String get connectApiLabel;
+  String get tokenUsageAndLimitsTooltip;
+  String get tokenTelemetryTitle;
+  String get refreshOpenRouterLimits;
+  String get promptTokensLabel;
+  String get completionTokensLabel;
+  String get totalSessionTokensLabel;
+  String get sessionCostLabel;
+  String spentTotalAndToday(String total, String daily);
+  String remainingLimitLabel(String remaining);
+  String freeRequestsTodayLabel(int remaining, int limit);
+  String get selectModelTitle;
+  String get refreshModelsTooltip;
+  String get searchModelHint;
+  String allModelsCount(int count);
+  String freeModelsCount(int count);
+  String get configureApiButton;
+  String filesChangedCount(int count);
+  String get undoAction;
+  String get acceptAction;
+  String get undoFileTooltip;
+  String get acceptFileTooltip;
+  String get connectAiProviderTitle;
+  String get connectAiProviderDesc;
+  String get configureApiOpenRouterBtn;
+  String get roxumAgentEmptyDesc;
+  String get roxumAskEmptyDesc;
+  String get actionsTooltip;
+  String get copyAction;
+  String get editAction;
+  String get retryAction;
+  String appliedToFile(String fileName);
+  String get continueExecutionPrompt;
+  String get continueExecutionBtn;
+  String get retryResponseTooltip;
+  String get copyResponseTooltip;
+  String get responseCopied;
+  String get editAndSendAction;
+  String get retryRequestAction;
+  String get roxumToolsAndKernelTitle;
+  String get rootAccessNotFoundWarning;
+  String get customKernelRootTitle;
+  String get customKernelActiveDesc;
+  String get customKernelDisabledDesc;
+  String get coreIdeToolsHeader;
+  String get extraToolsHeader;
+  String messagesCountSubtitle(int count);
+  String get deleteChatTooltip;
+  String get providersAndApiTitle;
+  String get checkLimitsBtn;
+  String keyLabel(String label);
+  String get localAiCustomOpenAiTitle;
+  String get serverUrlHintLabel;
+  String get bearerTokenLabel;
+  String get autoFindModelsBtn;
+  String get otherCloudProvidersTitle;
+  String get noChangedFilesToAnalyze;
+  String get tokenRemoteBtn;
+  String get runningGitOperation;
+  String get connectGithubBtn;
+  String get gitAndVersionControlTitle;
+  String get createNewBranchTooltip;
+  String get openCommitGraphTooltip;
+  String get refreshGitStatusTooltip;
+  String get moreGitCommandsTooltip;
+  String get stashChangesAction;
+  String get downloadFromGithubAction;
+  String get gitSettingsTokenAction;
+  String get gitCheatsheetAction;
+  String get syncActionTooltip;
+  String get fetchActionTooltip;
+  String get pullActionTooltip;
+  String get pushActionTooltip;
+  String get gitTabChanges;
+  String get gitTabHistory;
+  String get gitTabBranches;
+  String get gitTabReleases;
+  String commitMsgStagedHint(int count);
+  String get commitMsgAutoHint;
+  String get generateCommitMsgTooltip;
+  String commitStagedBtn(int count);
+  String commitAllBtn(int count);
+  String get commitAndPushBtn;
+  String get filterChangedFilesHint;
+  String mergeConflictsHeader(int count);
+  String get resolveConflictTooltip;
+  String get markResolvedTooltip;
+  String stagedHeader(int count);
+  String get unstageAllBtn;
+  String get stagedEmptyHint;
+  String get openFileInEditorTooltip;
+  String get unstageTooltip;
+  String workingChangesHeader(int count);
+  String get discardAllTooltip;
+  String get stageAllBtn;
+  String get addToGitignoreTooltip;
+  String get discardFileTooltip;
+  String get stageFileTooltip;
+  String showing150OfFiles(int count);
+  String get workingTreeCleanTitle;
+  String noUncommittedChangesOnBranch(String branch);
+  String pushCommitsCount(int count);
+  String pullCommitsCount(int count);
+  String popStashCount(int count);
+  String get newBranchBtn;
+  String get viewDiffAction;
+  String get openInCodeEditorAction;
+  String get discardChangesAction;
+  String get resetFileToLastCommitSubtitle;
+  String get copyRelativePathAction;
+  String pathCopiedValue(String path);
+  String get searchCommitsHint;
+  String get graphBtnLabel;
+  String get commitsNotFound;
+  String get copyFullShaTooltip;
+  String get shaCopiedToClipboard;
+  String get revertActionLabel;
+  String get branchFromHereLabel;
+  String get tagCommitLabel;
+  String get resetToCommitLabel;
+  String affectedFilesHeader(int count);
+  String get fullCommitDiffHeader;
+  String get loadingDiffEllipsis;
+  String get searchBranchesHint;
+  String get newShortBtn;
+  String get remoteRepoNotConnected;
+  String get renameCurrentBranchTooltip;
+  String pushCountBtn(int count);
+  String get pushBranchBtn;
+  String get branchTreeBtn;
+  String localBranchesHeader(int count);
+  String get branchesNotFound;
+  String get currentBranchHeadSubtitle;
+  String get tapToSwitchSubtitle;
+  String get switchBranchBtn;
+  String mergeIntoCurrentTooltip(String branch, String current);
+  String deleteBranchTooltip(String branch);
+  String remoteBranchesHeader(int count);
+  String stashStorageHeader(int count);
+  String get stashEmptyDesc;
+  String onBranchLabel(String branch);
+  String get remoteOriginTitle;
+  String get changeActionBtn;
+  String get remoteOriginNotSet;
+  String authorLabel(String name, String email);
+  String githubConnectedUser(String user);
+  String get githubTokenNotConnected;
+  String get signInBtn;
+  String get releaseAndCloudBuildTitle;
+  String get releaseAndCloudBuildDesc;
+  String get releaseAndApkBtn;
+  String get addTagBtn;
+  String versionTagsHeader(int count);
+  String get noTagsCreatedYet;
+  String deleteTagTooltip(String tag);
+  String get switchAndMergeBranchesTitle;
+  String get createBranchBtn;
+  String get mergeIntoCurrentBtn;
+  String newBranchFromRefTitle(String ref);
+  String get createNewBranchTitle;
+  String get branchNameExampleHint;
+  String get createAndSwitchBtn;
+  String get renameBranchTitle;
+  String get renameBtn;
+  String deleteBranchQuestion(String branch);
+  String get localBranchWillBeDeleted;
+  String get deleteBtn;
+  String resetToCommitTitle(String hash);
+  String get resetSoftSubtitle;
+  String get resetMixedSubtitle;
+  String get resetHardSubtitle;
+  String get stashChangesDialogTitle;
+  String get stashDescOptionalHint;
+  String get toStashBtn;
+  String get noDiffData;
+  String get gitAndGithubSettingsTitle;
+  String get createOnGithubTab;
+  String get existingUrlTab;
+  String get githubPatLabel;
+  String get githubPatDesc;
+  String get pasteFromClipboardTooltip;
+  String tokenValidMsg(String login);
+  String get tokenCheckWarning;
+  String get checkTokenBtn;
+  String get newGithubRepoNameLabel;
+  String get repoDescOptionalLabel;
+  String get shortProjectDescHint;
+  String get repoPrivacyLabel;
+  String get privateRepoLabel;
+  String get privateRepoDesc;
+  String get publicRepoLabel;
+  String get publicRepoDesc;
+  String get remoteUrlOriginLabel;
+  String get remoteUrlHint;
+  String get commitAuthorNameLabel;
+  String get commitAuthorEmailLabel;
+  String get enterValidPatForRepo;
+  String get enterRepoNameError;
+  String repoCreatedAndPushed(String name, String visibility);
+  String get failedToCreateGithubRepo;
+  String get creatingEllipsis;
+  String createAndPushBtn(String visibility);
+  String get saveBtn;
+  String get saveAndPushBtn;
+  String get forcePushQuestion;
+  String get forcePushDesc;
+  String get discardFileQuestion;
+  String discardFileDesc(String file);
+  String get discardBtn;
+  String get discardAllQuestion;
+  String get discardAllDesc;
+  String get discardAllBtn;
+  String get createVersionTagTitle;
+  String get tagNameExampleLabel;
+  String get descriptionLabel;
+  String get pushTagToGithubLabel;
+  String get createTagBtn;
+  String get releaseAndBuildModalTitle;
+  String get releaseTagLabel;
+  String get releaseNotesLabel;
+  String get pushingToGithubEllipsis;
+  String get commitTagAndBuildBtn;
+  String get gitGuideModalTitle;
+  String get gitGuideModalBody;
+  String get gitRepoNotInitialized;
+  String get gitRepoNotInitializedDesc;
+  String get gitInitBtn;
+  String get selectedPathIsDirectoryError;
+  String get mcpCatAll;
+  String get mcpCatReasoning;
+  String get mcpCatSearchWeb;
+  String get mcpCatDev;
+  String get mcpCatFiles;
+  String get mcpCatCloud;
+  String get mcpDescDartFlutter;
+  String get mcpDescContext7;
+  String get mcpDescFlutterSdk;
+  String get mcpDescDartSdk;
+  String get mcpDescFlutterPackages;
+  String get mcpDescRiverpod;
+  String get mcpDescSeqThinking;
+  String get mcpDescMemoryGraph;
+  String get mcpDescExa;
+  String get mcpDescDeepWiki;
+  String get mcpNameGitMcpAny;
+  String get mcpDescGitMcpAny;
+  String get mcpNameGithubToken;
+  String get mcpDescGithubToken;
+  String get mcpDescFilesystem;
+  String get mcpDescFirebase;
+  String get mcpNameStitchUi;
+  String get mcpDescStitchUi;
+  String get mcpDescMsLearn;
+  String get mcpDescCloudflare;
+  String get mcpDartBuiltInPkg;
+  String mcpCheckComponentsFailed(String error);
+  String get mcpInstallingStack;
+  String get mcpStackInstalled;
+  String mcpInstallErrorCode(int code, String output);
+  String mcpInstallError(String error);
+  String mcpInstallingSingle(String name);
+  String mcpSingleInstalled(String name);
+  String mcpSingleInstallErrorCode(String name, int code, String output);
+  String mcpSingleInstallError(String name, String error);
+  String mcpKeyForTitle(String name);
+  String mcpSpecifyEnvVar(String key);
+  String mcpSpecifyHttpHeader(String key);
+  String get mcpConnectBtn;
+  String get mcpAddCustomServerTitle;
+  String get mcpServerNameLabel;
+  String get mcpStdioCommandLabel;
+  String get mcpHttpUrlLabel;
+  String get mcpEnvVarsLabel;
+  String get mcpAuthHeadersLabel;
+  String get mcpAddAndConnectBtn;
+  String get mcpCatalogAndServersTitle;
+  String mcpActiveToolsSummary(int connected, int tools);
+  String get mcpNotConnectedBadge;
+  String get mcpEcosystemSubtitle;
+  String get mcpServersTab;
+  String get mcpComponentsTab;
+  String get mcpSearchHint;
+  String get mcpAddCustomCardTitle;
+  String get mcpAddCustomCardSubtitle;
+  String get mcpCustomServersHeader;
+  String get mcpStatusDisconnected;
+  String mcpStatusConnectedTools(int count);
+  String get mcpStatusConnecting;
+  String get mcpStatusError;
+  String get mcpStatusEnabled;
+  String get mcpReconnectTooltip;
+  String get mcpInstallAllBtn;
+  String get mcpRefreshStatusBtn;
+  String get mcpCheckingStatus;
+  String get mcpInstalledStatus;
+  String get mcpMissingStatus;
+  String get mcpReadyBtn;
+  String get mcpInstallBtn;
+  String get roxumThinking;
+  String roxumThoughtFor(String duration);
+  String get roxumThought;
+  String roxumGroupAnalyzed(int count);
+  String roxumGroupSearched(int count);
+  String roxumGroupExplored(int count);
+  String roxumCompletedSteps(int total);
+  String roxumCompletedStepsFailed(int total, int failed);
+  String get roxumOutputTruncated;
+  String get roxumRunningEllipsis;
+  String get roxumVerbAnalyzed;
+  String get roxumVerbCreated;
+  String get roxumVerbEdited;
+  String get roxumVerbSearched;
+  String get roxumVerbExplored;
+  String get roxumVerbCheckedDiagnostics;
+  String get roxumVerbCheckedEnvironment;
+  String get roxumVerbInstalled;
+  String get roxumVerbRan;
+  String get roxumVerbExecuted;
+  String get roxumFileUpdatedNoDiff;
+  String get roxumNewFileCreated;
+  String roxumShowMoreLines(int count);
+  String get roxumCollapse;
+  String get roxumCopiedCheck;
 }
 
 class _AppLocalizationsDelegate

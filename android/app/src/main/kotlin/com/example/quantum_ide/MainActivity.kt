@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,7 +18,9 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.StatFs
 import android.provider.Settings
+import android.util.Log
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -26,6 +30,11 @@ import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuProvider
 
 class MainActivity : FlutterActivity() {
+    companion object {
+        private const val TAG = "QuantumIDE"
+        private const val PREFS_DOWNLOADS = "quantum_downloads"
+    }
+
     private val CHANNEL = "com.example.quantum_ide/native"
     private val DOWNLOAD_CHANNEL = "com.example.quantum_ide/download"
     private var nativeChannel: MethodChannel? = null
@@ -35,6 +44,33 @@ class MainActivity : FlutterActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val downloadIds = mutableMapOf<String, Long>()
     private var shizukuListenersRegistered = false
+
+    private fun loadPersistedDownloadIds() {
+        val prefs = getSharedPreferences(PREFS_DOWNLOADS, Context.MODE_PRIVATE)
+        downloadIds.clear()
+        prefs.all.forEach { (key, value) ->
+            if (value is Long) {
+                downloadIds[key] = value
+            }
+        }
+    }
+
+    private fun saveDownloadId(filename: String, downloadId: Long) {
+        downloadIds[filename] = downloadId
+        getSharedPreferences(PREFS_DOWNLOADS, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(filename, downloadId)
+            .apply()
+    }
+
+    private fun removeDownloadId(filename: String): Long? {
+        val id = downloadIds.remove(filename)
+        getSharedPreferences(PREFS_DOWNLOADS, Context.MODE_PRIVATE)
+            .edit()
+            .remove(filename)
+            .apply()
+        return id
+    }
 
     private val shizukuBinderReceivedListener = Shizuku.OnBinderReceivedListener {
         mainHandler.post {
@@ -84,6 +120,7 @@ class MainActivity : FlutterActivity() {
         }
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         nativeChannel = channel
+        loadPersistedDownloadIds()
         if (!shizukuListenersRegistered) {
             try {
                 Shizuku.addBinderReceivedListenerSticky(shizukuBinderReceivedListener)
@@ -163,7 +200,8 @@ class MainActivity : FlutterActivity() {
                 "startForegroundSession" -> {
                     try {
                         val title = call.argument<String>("title") ?: "Quantum IDE"
-                        val content = call.argument<String>("content") ?: "Терминал и сессия активны в фоне"
+                        val content = call.argument<String>("content")
+                            ?: getString(R.string.session_default_content)
                         IdeSessionService.start(applicationContext, title, content)
                         result.success(true)
                     } catch (e: Exception) {
@@ -339,11 +377,20 @@ class MainActivity : FlutterActivity() {
                     val modelsDir = call.argument<String>("modelsDir")
                     if (url != null && filename != null && modelsDir != null) {
                         try {
-                            val downloadId = startDownload(url, filename, modelsDir)
-                            downloadIds[filename] = downloadId
-                            result.success(mapOf("downloadId" to downloadId))
+                            val (downloadId, destPath) = startDownload(url, filename, modelsDir)
+                            saveDownloadId(filename, downloadId)
+                            result.success(mapOf("downloadId" to downloadId, "destPath" to destPath))
+                        } catch (e: IllegalStateException) {
+                            Log.w(TAG, "Download precheck failed: ${e.message}")
+                            val code = when {
+                                e.message?.contains("network", ignoreCase = true) == true -> "NO_NETWORK"
+                                e.message?.contains("space", ignoreCase = true) == true -> "INSUFFICIENT_STORAGE"
+                                else -> "DOWNLOAD_FAILED"
+                            }
+                            result.error(code, e.message, null)
                         } catch (e: Exception) {
-                            result.error("DOWNLOAD_FAILED", e.message, null)
+                            Log.e(TAG, "startDownload failed for $filename", e)
+                            result.error("DOWNLOAD_FAILED", e.message ?: e.toString(), null)
                         }
                     } else {
                         result.error("INVALID_ARGS", "url, filename, modelsDir required", null)
@@ -352,7 +399,7 @@ class MainActivity : FlutterActivity() {
                 "cancelDownload" -> {
                     val filename = call.argument<String>("filename")
                     if (filename != null) {
-                        val downloadId = downloadIds.remove(filename)
+                        val downloadId = removeDownloadId(filename)
                         if (downloadId != null) {
                             val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
                             manager.remove(downloadId)
@@ -374,12 +421,19 @@ class MainActivity : FlutterActivity() {
                                     val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
                                     val downloaded = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
                                     val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                                    val reasonIdx = cursor.getColumnIndex(DownloadManager.COLUMN_REASON)
+                                    val reason = if (reasonIdx >= 0) cursor.getInt(reasonIdx) else 0
+                                    if (status == DownloadManager.STATUS_SUCCESSFUL || status == DownloadManager.STATUS_FAILED) {
+                                        removeDownloadId(filename)
+                                    }
                                     result.success(mapOf(
                                         "status" to status,
                                         "downloaded" to downloaded,
-                                        "total" to total
+                                        "total" to total,
+                                        "reason" to reason
                                     ))
                                 } else {
+                                    removeDownloadId(filename)
                                     result.success(null)
                                 }
                             } ?: result.success(null)
@@ -395,22 +449,67 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun startDownload(url: String, filename: String, modelsDir: String): Long {
-        // Use the modelsDir passed from Dart to ensure same path
+    private fun isNetworkAvailable(): Boolean {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return true
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val network = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(network) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } else {
+            @Suppress("DEPRECATION")
+            cm.activeNetworkInfo?.isConnected == true
+        }
+    }
+
+    private fun startDownload(url: String, filename: String, modelsDir: String): Pair<Long, String> {
+        if (!isNetworkAvailable()) {
+            throw IllegalStateException("No active network connection")
+        }
+
         val modelsDirFile = File(modelsDir)
-        if (!modelsDirFile.exists()) modelsDirFile.mkdirs()
-        val destFile = File(modelsDirFile, filename)
+        val extRoot = getExternalFilesDir(null)
+        val checkDir = if (extRoot != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) extRoot else modelsDirFile
+        if (!checkDir.exists()) checkDir.mkdirs()
+
+        val stat = StatFs(checkDir.absolutePath)
+        val minRequiredBytes = 50L * 1024 * 1024
+        if (stat.availableBytes < minRequiredBytes) {
+            throw IllegalStateException("Insufficient storage space (${stat.availableBytes / (1024 * 1024)}MB available)")
+        }
 
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle(filename)
-            .setDescription("Downloading AI model...")
+            .setDescription(getString(R.string.download_model_description))
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationUri(Uri.fromFile(destFile))
             .setAllowedOverMetered(true)
             .setAllowedOverRoaming(true)
 
+        val resolvedDestPath: String
+        val extCanonical = extRoot?.canonicalPath
+        val modelsCanonical = runCatching { modelsDirFile.canonicalPath }.getOrDefault(modelsDirFile.absolutePath)
+        val internalCanonical = runCatching { applicationContext.filesDir.canonicalPath }.getOrDefault(applicationContext.filesDir.absolutePath)
+
+        if (extCanonical != null && modelsCanonical.startsWith(extCanonical)) {
+            val relSubDir = modelsCanonical.removePrefix(extCanonical).trimStart(File.separatorChar)
+            val relPath = if (relSubDir.isEmpty()) filename else "$relSubDir/$filename"
+            request.setDestinationInExternalFilesDir(this, null, relPath)
+            resolvedDestPath = File(extRoot, relPath).absolutePath
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && modelsCanonical.startsWith(internalCanonical)) {
+            // DownloadManager cannot write directly to internal filesDir via file:// on Android 10+.
+            val extModelsDir = getExternalFilesDir("models")
+            extModelsDir?.mkdirs()
+            request.setDestinationInExternalFilesDir(this, "models", filename)
+            resolvedDestPath = File(extModelsDir ?: modelsDirFile, filename).absolutePath
+        } else {
+            if (!modelsDirFile.exists()) modelsDirFile.mkdirs()
+            val destFile = File(modelsDirFile, filename)
+            request.setDestinationUri(Uri.fromFile(destFile))
+            resolvedDestPath = destFile.absolutePath
+        }
+
         val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        return manager.enqueue(request)
+        val id = manager.enqueue(request)
+        return id to resolvedDestPath
     }
 
     private fun installApk(apkPath: String, launchAfterInstall: Boolean, result: MethodChannel.Result) {
@@ -420,6 +519,8 @@ class MainActivity : FlutterActivity() {
             return
         }
 
+        val packageInstaller = packageManager.packageInstaller
+        var sessionId = -1
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
                 val permIntent = Intent(
@@ -432,14 +533,13 @@ class MainActivity : FlutterActivity() {
                 runOnUiThread {
                     result.error(
                         "INSTALL_PERMISSION_REQUIRED",
-                        "Разрешите установку приложений из QuantumIDE в открывшихся настройках и повторите.",
+                        getString(R.string.install_permission_required),
                         null
                     )
                 }
                 return
             }
 
-            // Check MIUI or older Android: use FileProvider
             if (isMiui() || Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) {
                 launchFileProviderInstaller(apk)
                 runOnUiThread {
@@ -448,10 +548,12 @@ class MainActivity : FlutterActivity() {
                 return
             }
 
-            // Modern PackageInstaller API: Direct stream, silent updates when installer matches
-            val packageInstaller = packageManager.packageInstaller
             val archiveInfo = packageManager.getPackageArchiveInfo(apk.absolutePath, 0)
-            val apkPackageName = archiveInfo?.packageName
+            if (archiveInfo == null) {
+                runOnUiThread { result.error("INVALID_APK", "Unable to parse APK archive: $apkPath", null) }
+                return
+            }
+            val apkPackageName = archiveInfo.packageName
             val isUpdate = apkPackageName?.let { isPackageInstalled(it) } == true
             val canSilentUpdate = isUpdate && try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -460,7 +562,8 @@ class MainActivity : FlutterActivity() {
                     @Suppress("DEPRECATION")
                     packageManager.getInstallerPackageName(apkPackageName!!) == packageName
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not verify install source for $apkPackageName: ${e.message}")
                 false
             }
 
@@ -469,6 +572,7 @@ class MainActivity : FlutterActivity() {
                 setInstallLocation(PackageInfo.INSTALL_LOCATION_AUTO)
                 setInstallReason(PackageManager.INSTALL_REASON_USER)
                 setOriginatingUid(Process.myUid())
+                apkPackageName?.let { setAppPackageName(it) }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     setRequireUserAction(
                         if (canSilentUpdate) PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED
@@ -480,7 +584,7 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
-            val sessionId = packageInstaller.createSession(params)
+            sessionId = packageInstaller.createSession(params)
             packageInstaller.openSession(sessionId).use { session ->
                 apk.inputStream().use { input ->
                     session.openWrite(apk.name, 0, apk.length()).use { output ->
@@ -491,6 +595,7 @@ class MainActivity : FlutterActivity() {
 
                 val intent = Intent(this, MainActivity::class.java).apply {
                     action = "com.example.quantum_ide.INSTALL_COMPLETE"
+                    setPackage(packageName)
                     putExtra("package_name", apkPackageName)
                     putExtra("apk_path", apk.absolutePath)
                     putExtra("launch_after", launchAfterInstall)
@@ -510,6 +615,14 @@ class MainActivity : FlutterActivity() {
                 ))
             }
         } catch (e: Exception) {
+            Log.e(TAG, "PackageInstaller failed (sessionId=$sessionId)", e)
+            if (sessionId >= 0) {
+                try {
+                    packageInstaller.abandonSession(sessionId)
+                } catch (abandonErr: Exception) {
+                    Log.w(TAG, "Failed to abandon session $sessionId: ${abandonErr.message}")
+                }
+            }
             runOnUiThread {
                 result.error("INSTALL_ERROR", e.message ?: e.toString(), null)
             }
@@ -533,6 +646,9 @@ class MainActivity : FlutterActivity() {
     private fun handleInstallIntent(intent: Intent?) {
         if (intent?.action != "com.example.quantum_ide.INSTALL_COMPLETE") return
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, -1)
+        val pkg = intent.getStringExtra("package_name")
+        val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirmIntent: Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -547,12 +663,18 @@ class MainActivity : FlutterActivity() {
                 } else {
                     val apkPath = intent.getStringExtra("apk_path")
                     if (apkPath != null) {
-                        try { launchFileProviderInstaller(File(apkPath)) } catch (_: Exception) {}
+                        try { launchFileProviderInstaller(File(apkPath)) } catch (e: Exception) {
+                            Log.e(TAG, "Fallback FileProvider install failed: ${e.message}")
+                        }
                     }
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> {
-                val pkg = intent.getStringExtra("package_name")
+                Log.i(TAG, "APK installed successfully: $pkg")
+                nativeChannel?.invokeMethod("onInstallResult", mapOf(
+                    "status" to "success",
+                    "packageName" to pkg
+                ))
                 val launchAfter = intent.getBooleanExtra("launch_after", false)
                 if (launchAfter && !pkg.isNullOrEmpty()) {
                     packageManager.getLaunchIntentForPackage(pkg)?.let {
@@ -561,13 +683,30 @@ class MainActivity : FlutterActivity() {
                     }
                 }
             }
+            PackageInstaller.STATUS_FAILURE_ABORTED -> {
+                Log.i(TAG, "APK installation aborted by user: $msg")
+                nativeChannel?.invokeMethod("onInstallResult", mapOf(
+                    "status" to "aborted",
+                    "packageName" to pkg,
+                    "message" to msg
+                ))
+            }
             else -> {
-                val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "PackageInstaller status=$status"
+                Log.e(TAG, "PackageInstaller failed status=$status pkg=$pkg msg=$msg")
+                nativeChannel?.invokeMethod("onInstallResult", mapOf(
+                    "status" to "failed",
+                    "code" to status,
+                    "packageName" to pkg,
+                    "message" to (msg ?: "PackageInstaller status=$status")
+                ))
                 val apkPath = intent.getStringExtra("apk_path")
                 if (apkPath != null) {
-                    try { launchFileProviderInstaller(File(apkPath)) } catch (_: Exception) {}
+                    try {
+                        launchFileProviderInstaller(File(apkPath))
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Fallback FileProvider install failed: ${e.message}")
+                    }
                 }
-                android.util.Log.e("QuantumIDE", "Install failed: $msg")
             }
         }
     }

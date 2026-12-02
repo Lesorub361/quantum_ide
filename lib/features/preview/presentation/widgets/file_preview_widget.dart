@@ -31,6 +31,11 @@ class _FilePreviewWidgetState extends State<FilePreviewWidget> {
   void didUpdateWidget(covariant FilePreviewWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.filePath != widget.filePath) {
+      setState(() {
+        _exists = null;
+        _svgContent = null;
+        _fileSize = null;
+      });
       _load();
     }
   }
@@ -116,20 +121,12 @@ class _FilePreviewWidgetState extends State<FilePreviewWidget> {
     );
   }
 
-  Widget _buildSvgPreview(BuildContext context) {
+  Widget _buildWebView(BuildContext context, String url) {
     if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS && !Platform.isMacOS)) {
       return _buildGenericPreview(context);
     }
-    final content = _svgContent;
-    if (content == null) return const Center(child: CircularProgressIndicator());
-    final encoded = Uri.dataFromString(
-      content,
-      mimeType: 'image/svg+xml',
-      encoding: utf8,
-    ).toString();
-
     return InAppWebView(
-      initialUrlRequest: URLRequest(url: WebUri(encoded)),
+      initialUrlRequest: URLRequest(url: WebUri(url)),
       initialSettings: InAppWebViewSettings(
         transparentBackground: true,
         supportZoom: true,
@@ -137,18 +134,19 @@ class _FilePreviewWidgetState extends State<FilePreviewWidget> {
     );
   }
 
+  Widget _buildSvgPreview(BuildContext context) {
+    final content = _svgContent;
+    if (content == null) return const Center(child: CircularProgressIndicator());
+    final encoded = Uri.dataFromString(
+      content,
+      mimeType: 'image/svg+xml',
+      encoding: utf8,
+    ).toString();
+    return _buildWebView(context, encoded);
+  }
+
   Widget _buildPdfPreview(BuildContext context) {
-    if (kIsWeb || (!Platform.isAndroid && !Platform.isIOS && !Platform.isMacOS)) {
-      return _buildGenericPreview(context);
-    }
-    final file = File(widget.filePath);
-    return InAppWebView(
-      initialUrlRequest: URLRequest(url: WebUri('file://${file.absolute.path}')),
-      initialSettings: InAppWebViewSettings(
-        transparentBackground: true,
-        supportZoom: true,
-      ),
-    );
+    return _buildWebView(context, 'file://${File(widget.filePath).absolute.path}');
   }
 
   Widget _buildGenericPreview(BuildContext context) {

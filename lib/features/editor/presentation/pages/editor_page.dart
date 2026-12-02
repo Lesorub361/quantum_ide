@@ -121,11 +121,6 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     });
   }
 
-  @override
-  void dispose() {
-    super.dispose();
-  }
-
   void _checkProjectRequirements(String workspacePath) {
     Future.microtask(() async {
       if (!mounted) return;
@@ -269,7 +264,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                           context,
                           initialMode: SwitcherMode.commands,
                         ),
-                        tooltip: 'Палитра команд (Command Palette)',
+                        tooltip: AppLocalizations.of(context)!.commandPalette,
                       ),
                       IconButton(
                         icon: const Icon(
@@ -282,7 +277,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                         onPressed: () => ref
                             .read(editorProvider.notifier)
                             .formatActiveFile(),
-                        tooltip: 'Форматировать код',
+                        tooltip: AppLocalizations.of(context)!.formatCode,
                       ),
                       IconButton(
                         icon: const Icon(
@@ -307,7 +302,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                         padding: const EdgeInsets.symmetric(horizontal: 5),
                         constraints: const BoxConstraints(),
                         onPressed: () => _toggleZenMode(ref),
-                        tooltip: 'Режим фокуса (Zen Mode)',
+                        tooltip: AppLocalizations.of(context)!.zenMode,
                       ),
                     ],
                   ),
@@ -335,210 +330,122 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                   },
                   child: CallbackShortcuts(
                     bindings: {
-                      // Save file (Ctrl+S / Cmd+S)
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyS,
-                        control: true,
-                      ): () => ref
-                          .read(editorProvider.notifier)
-                          .saveFile(safeActiveIndex),
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyS,
-                        meta: true,
-                      ): () => ref
-                          .read(editorProvider.notifier)
-                          .saveFile(safeActiveIndex),
-                      // Quick open files (Ctrl+P / Cmd+P)
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyP,
-                        control: true,
-                      ): () => QuickSwitcherDialog.show(
-                        context,
-                        initialMode: SwitcherMode.files,
-                      ),
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyP,
-                        meta: true,
-                      ): () => QuickSwitcherDialog.show(
-                        context,
-                        initialMode: SwitcherMode.files,
-                      ),
-                      // Command palette (Ctrl+Shift+P / Cmd+Shift+P)
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyP,
-                        control: true,
-                        shift: true,
-                      ): () => QuickSwitcherDialog.show(
-                        context,
-                        initialMode: SwitcherMode.commands,
-                      ),
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyP,
-                        meta: true,
-                        shift: true,
-                      ): () => QuickSwitcherDialog.show(
-                        context,
-                        initialMode: SwitcherMode.commands,
-                      ),
-                      // Search files (Ctrl+Shift+F / Cmd+Shift+F)
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyF,
-                        control: true,
-                        shift: true,
-                      ): () => QuickSwitcherDialog.show(
-                        context,
-                        initialMode: SwitcherMode.files,
-                      ),
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyF,
-                        meta: true,
-                        shift: true,
-                      ): () => QuickSwitcherDialog.show(
-                        context,
-                        initialMode: SwitcherMode.files,
-                      ),
-                      // Toggle Sidebar (Ctrl+B / Cmd+B)
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyB,
-                        control: true,
-                      ): () {
-                        if (isDesktop) {
-                          ref
-                              .read(leftPanelOpenProvider.notifier)
-                              .update((v) => !v);
-                        } else {
-                          if (_scaffoldKey.currentState?.isDrawerOpen ??
+                      for (final isMeta in const [false, true]) ...{
+                        // Save file (Ctrl+S / Cmd+S)
+                        SingleActivator(
+                          LogicalKeyboardKey.keyS,
+                          control: !isMeta,
+                          meta: isMeta,
+                        ): () => ref
+                            .read(editorProvider.notifier)
+                            .saveFile(safeActiveIndex),
+                        // Quick open files (Ctrl+P / Cmd+P)
+                        SingleActivator(
+                          LogicalKeyboardKey.keyP,
+                          control: !isMeta,
+                          meta: isMeta,
+                        ): () => QuickSwitcherDialog.show(
+                          context,
+                          initialMode: SwitcherMode.files,
+                        ),
+                        // Command palette (Ctrl+Shift+P / Cmd+Shift+P)
+                        SingleActivator(
+                          LogicalKeyboardKey.keyP,
+                          control: !isMeta,
+                          meta: isMeta,
+                          shift: true,
+                        ): () => QuickSwitcherDialog.show(
+                          context,
+                          initialMode: SwitcherMode.commands,
+                        ),
+                        // Search files (Ctrl+Shift+F / Cmd+Shift+F)
+                        SingleActivator(
+                          LogicalKeyboardKey.keyF,
+                          control: !isMeta,
+                          meta: isMeta,
+                          shift: true,
+                        ): () => QuickSwitcherDialog.show(
+                          context,
+                          initialMode: SwitcherMode.files,
+                        ),
+                        // Toggle Sidebar (Ctrl+B / Cmd+B)
+                        SingleActivator(
+                          LogicalKeyboardKey.keyB,
+                          control: !isMeta,
+                          meta: isMeta,
+                        ): () {
+                          if (isDesktop) {
+                            ref
+                                .read(leftPanelOpenProvider.notifier)
+                                .update((v) => !v);
+                          } else if (_scaffoldKey.currentState?.isDrawerOpen ??
                               false) {
                             _scaffoldKey.currentState?.closeDrawer();
                           } else {
                             _scaffoldKey.currentState?.openDrawer();
                           }
-                        }
+                        },
+                        // Toggle Terminal Panel (Ctrl+` / Cmd+`)
+                        SingleActivator(
+                          LogicalKeyboardKey.backquote,
+                          control: !isMeta,
+                          meta: isMeta,
+                        ): () => panelNotifier.toggle(),
+                        // Quick symbols (Ctrl+T / Cmd+T)
+                        SingleActivator(
+                          LogicalKeyboardKey.keyT,
+                          control: !isMeta,
+                          meta: isMeta,
+                        ): () => QuickSwitcherDialog.show(
+                          context,
+                          initialMode: SwitcherMode.symbols,
+                        ),
+                        // Close active tab (Ctrl+W / Cmd+W)
+                        SingleActivator(
+                          LogicalKeyboardKey.keyW,
+                          control: !isMeta,
+                          meta: isMeta,
+                        ): () => ref
+                            .read(editorProvider.notifier)
+                            .closeTab(safeActiveIndex),
+                        // Find in file (Ctrl+F / Cmd+F)
+                        SingleActivator(
+                          LogicalKeyboardKey.keyF,
+                          control: !isMeta,
+                          meta: isMeta,
+                        ): () => _showFindPanel(context, ref),
+                        // Replace in file (Ctrl+H / Cmd+H)
+                        SingleActivator(
+                          LogicalKeyboardKey.keyH,
+                          control: !isMeta,
+                          meta: isMeta,
+                        ): () => _showFindPanel(context, ref, replace: true),
+                        // Duplicate line (Ctrl+D / Cmd+D)
+                        SingleActivator(
+                          LogicalKeyboardKey.keyD,
+                          control: !isMeta,
+                          meta: isMeta,
+                        ): () => _duplicateLine(ref),
+                        // Zen mode (Ctrl+K / Cmd+K)
+                        SingleActivator(
+                          LogicalKeyboardKey.keyK,
+                          control: !isMeta,
+                          meta: isMeta,
+                        ): () => _toggleZenMode(ref),
+                        // Split editor (Ctrl+\ / Cmd+\)
+                        SingleActivator(
+                          LogicalKeyboardKey.backslash,
+                          control: !isMeta,
+                          meta: isMeta,
+                        ): () => _toggleSplitMode(ref),
+                        // Problems tab
+                        SingleActivator(
+                          LogicalKeyboardKey.bracketLeft,
+                          control: !isMeta,
+                          meta: isMeta,
+                          shift: true,
+                        ): () => panelNotifier.selectTab(PanelTab.problems),
                       },
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyB,
-                        meta: true,
-                      ): () {
-                        if (isDesktop) {
-                          ref
-                              .read(leftPanelOpenProvider.notifier)
-                              .update((v) => !v);
-                        } else {
-                          if (_scaffoldKey.currentState?.isDrawerOpen ??
-                              false) {
-                            _scaffoldKey.currentState?.closeDrawer();
-                          } else {
-                            _scaffoldKey.currentState?.openDrawer();
-                          }
-                        }
-                      },
-                      // Toggle Terminal Panel (Ctrl+` / Cmd+`)
-                      const SingleActivator(
-                        LogicalKeyboardKey.backquote,
-                        control: true,
-                      ): () =>
-                          panelNotifier.toggle(),
-                      const SingleActivator(
-                        LogicalKeyboardKey.backquote,
-                        meta: true,
-                      ): () =>
-                          panelNotifier.toggle(),
-                      // Quick symbols (Ctrl+T / Cmd+T)
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyT,
-                        control: true,
-                      ): () => QuickSwitcherDialog.show(
-                        context,
-                        initialMode: SwitcherMode.symbols,
-                      ),
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyT,
-                        meta: true,
-                      ): () => QuickSwitcherDialog.show(
-                        context,
-                        initialMode: SwitcherMode.symbols,
-                      ),
-                      // Close active tab (Ctrl+W / Cmd+W)
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyW,
-                        control: true,
-                      ): () => ref
-                          .read(editorProvider.notifier)
-                          .closeTab(safeActiveIndex),
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyW,
-                        meta: true,
-                      ): () => ref
-                          .read(editorProvider.notifier)
-                          .closeTab(safeActiveIndex),
-                      // Find in file (Ctrl+F / Cmd+F)
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyF,
-                        control: true,
-                      ): () =>
-                          _showFindPanel(context, ref),
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyF,
-                        meta: true,
-                      ): () =>
-                          _showFindPanel(context, ref),
-                      // Replace in file (Ctrl+H / Cmd+H)
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyH,
-                        control: true,
-                      ): () =>
-                          _showFindPanel(context, ref, replace: true),
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyH,
-                        meta: true,
-                      ): () =>
-                          _showFindPanel(context, ref, replace: true),
-                      // Duplicate line (Ctrl+D / Cmd+D)
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyD,
-                        control: true,
-                      ): () =>
-                          _duplicateLine(ref),
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyD,
-                        meta: true,
-                      ): () =>
-                          _duplicateLine(ref),
-                      // Zen mode (Ctrl+K / Cmd+K)
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyK,
-                        control: true,
-                      ): () =>
-                          _toggleZenMode(ref),
-                      const SingleActivator(
-                        LogicalKeyboardKey.keyK,
-                        meta: true,
-                      ): () =>
-                          _toggleZenMode(ref),
-                      // Split editor (Ctrl+\ / Cmd+\)
-                      const SingleActivator(
-                        LogicalKeyboardKey.backslash,
-                        control: true,
-                      ): () =>
-                          _toggleSplitMode(ref),
-                      const SingleActivator(
-                        LogicalKeyboardKey.backslash,
-                        meta: true,
-                      ): () =>
-                          _toggleSplitMode(ref),
-                      // Problems tab
-                      const SingleActivator(
-                        LogicalKeyboardKey.bracketLeft,
-                        control: true,
-                        shift: true,
-                      ): () =>
-                          panelNotifier.selectTab(PanelTab.problems),
-                      const SingleActivator(
-                        LogicalKeyboardKey.bracketLeft,
-                        meta: true,
-                        shift: true,
-                      ): () =>
-                          panelNotifier.selectTab(PanelTab.problems),
                       // Run project (F5)
                       const SingleActivator(LogicalKeyboardKey.f5): () {
                         if (currentProject != null) {
@@ -600,7 +507,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                       ),
                       const SizedBox(width: 5),
                       Text(
-                        'Выйти из Zen',
+                        AppLocalizations.of(context)!.exitZenMode,
                         style: GoogleFonts.inter(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -860,8 +767,8 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                                                 .withValues(alpha: 0.35)
                                           : null,
                                       tooltip: activeFile.isMarkdownPreview
-                                          ? 'Режим редактора (Код)'
-                                          : 'Предпросмотр Markdown',
+                                          ? l10n.editorCodeMode
+                                          : l10n.markdownPreview,
                                       onTap: () {
                                         ref
                                             .read(editorProvider.notifier)
@@ -1006,7 +913,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                                               .withValues(alpha: 0.14),
                                     borderColor: const Color(0xFF8B5CF6)
                                         .withValues(alpha: 0.38),
-                                    tooltip: 'AI Чат-Агент',
+                                    tooltip: l10n.aiChatAgent,
                                     onTap: () => _toggleAiAgent(
                                       context,
                                       ref,
@@ -1018,7 +925,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                                   ActionIconButton(
                                     icon: LucideIcons.house,
                                     color: const Color(0xFF94A3B8),
-                                    tooltip: 'Сохранить, закрыть проект и выйти домой',
+                                    tooltip: l10n.saveCloseGoHome,
                                     onTap: () async {
                                       final editorNotifier = ref.read(
                                         editorProvider.notifier,
@@ -1221,116 +1128,50 @@ class _EditorPageState extends ConsumerState<EditorPage> {
             width: effectiveLeftWidth,
             child: const FileDrawer(isInline: true),
           ),
-          MouseRegion(
-            cursor: SystemMouseCursors.resizeColumn,
-            onEnter: (_) => setState(() => _isResizingLeft = true),
-            onExit: (_) {
-              if (!_isDragging) setState(() => _isResizingLeft = false);
+          _buildResizeDivider(
+            width: 6,
+            handleHeight: 28,
+            borderAlpha: 0.06,
+            hoverAlpha: 0.25,
+            isResizing: _isResizingLeft,
+            onResizingChanged: (v) => setState(() => _isResizingLeft = v),
+            onDragUpdate: (dx) {
+              setState(() {
+                _leftSidebarWidth = (_leftSidebarWidth + dx).safeClamp(
+                  180.0,
+                  maxLeftWidth,
+                );
+              });
             },
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onHorizontalDragStart: (_) => setState(() => _isDragging = true),
-              onHorizontalDragUpdate: (details) {
-                setState(() {
-                  _leftSidebarWidth = (_leftSidebarWidth + details.delta.dx)
-                      .safeClamp(180.0, maxLeftWidth);
-                });
-              },
-              onHorizontalDragEnd: (_) => setState(() {
-                _isDragging = false;
-                _isResizingLeft = false;
-              }),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 100),
-                width: 6,
-                decoration: BoxDecoration(
-                  color: _isResizingLeft
-                      ? (_palette?.accent ?? const Color(0xFF8B5CF6))
-                            .withValues(alpha: 0.25)
-                      : (_palette?.panel ?? const Color(0xFF0D0F14)),
-                  border: Border(
-                    left: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.06),
-                      width: 0.5,
-                    ),
-                    right: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.06),
-                      width: 0.5,
-                    ),
-                  ),
-                ),
-                child: Center(
-                  child: Container(
-                    width: 2,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: _isResizingLeft
-                          ? const Color(0xFFA78BFA)
-                          : Colors.white24,
-                      borderRadius: BorderRadius.circular(1),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            onDragEnd: () => setState(() {
+              _isDragging = false;
+              _isResizingLeft = false;
+            }),
           ),
         ],
         Expanded(child: mainContent),
         if (rightAiOpen) ...[
           // Вертикальный разделитель для растягивания/уменьшения окна Quantum AI Агента сбоку
-          MouseRegion(
-            cursor: SystemMouseCursors.resizeColumn,
-            onEnter: (_) => setState(() => _isResizingRight = true),
-            onExit: (_) {
-              if (!_isDragging) setState(() => _isResizingRight = false);
+          _buildResizeDivider(
+            width: 7,
+            handleHeight: 32,
+            borderAlpha: 0.07,
+            hoverAlpha: 0.28,
+            isResizing: _isResizingRight,
+            onResizingChanged: (v) => setState(() => _isResizingRight = v),
+            onDragUpdate: (dx) {
+              setState(() {
+                _isAiDockExpanded = false;
+                _rightAiPanelWidth = (_rightAiPanelWidth - dx).safeClamp(
+                  260.0,
+                  maxRightWidth,
+                );
+              });
             },
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onHorizontalDragStart: (_) => setState(() => _isDragging = true),
-              onHorizontalDragUpdate: (details) {
-                setState(() {
-                  _isAiDockExpanded = false;
-                  _rightAiPanelWidth = (_rightAiPanelWidth - details.delta.dx)
-                      .safeClamp(260.0, maxRightWidth);
-                });
-              },
-              onHorizontalDragEnd: (_) => setState(() {
-                _isDragging = false;
-                _isResizingRight = false;
-              }),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 100),
-                width: 7,
-                decoration: BoxDecoration(
-                  color: _isResizingRight
-                      ? (_palette?.accent ?? const Color(0xFF8B5CF6))
-                            .withValues(alpha: 0.28)
-                      : (_palette?.panel ?? const Color(0xFF0D0F14)),
-                  border: Border(
-                    left: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.07),
-                      width: 0.5,
-                    ),
-                    right: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.07),
-                      width: 0.5,
-                    ),
-                  ),
-                ),
-                child: Center(
-                  child: Container(
-                    width: 2,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: _isResizingRight
-                          ? const Color(0xFFA78BFA)
-                          : Colors.white24,
-                      borderRadius: BorderRadius.circular(1),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            onDragEnd: () => setState(() {
+              _isDragging = false;
+              _isResizingRight = false;
+            }),
           ),
           SizedBox(
             width: effectiveRightWidth,
@@ -1348,6 +1189,57 @@ class _EditorPageState extends ConsumerState<EditorPage> {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildResizeDivider({
+    required double width,
+    required double handleHeight,
+    required double borderAlpha,
+    required double hoverAlpha,
+    required bool isResizing,
+    required ValueChanged<bool> onResizingChanged,
+    required ValueChanged<double> onDragUpdate,
+    required VoidCallback onDragEnd,
+  }) {
+    final borderSide = BorderSide(
+      color: Colors.white.withValues(alpha: borderAlpha),
+      width: 0.5,
+    );
+    return MouseRegion(
+      cursor: SystemMouseCursors.resizeColumn,
+      onEnter: (_) => onResizingChanged(true),
+      onExit: (_) {
+        if (!_isDragging) onResizingChanged(false);
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onHorizontalDragStart: (_) => setState(() => _isDragging = true),
+        onHorizontalDragUpdate: (details) => onDragUpdate(details.delta.dx),
+        onHorizontalDragEnd: (_) => onDragEnd(),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 100),
+          width: width,
+          decoration: BoxDecoration(
+            color: isResizing
+                ? (_palette?.accent ?? const Color(0xFF8B5CF6)).withValues(
+                    alpha: hoverAlpha,
+                  )
+                : (_palette?.panel ?? const Color(0xFF0D0F14)),
+            border: Border(left: borderSide, right: borderSide),
+          ),
+          child: Center(
+            child: Container(
+              width: 2,
+              height: handleHeight,
+              decoration: BoxDecoration(
+                color: isResizing ? const Color(0xFFA78BFA) : Colors.white24,
+                borderRadius: BorderRadius.circular(1),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1846,9 +1738,9 @@ class _EditorPageState extends ConsumerState<EditorPage> {
       case PanelTab.debug:
         return l10n.debugger;
       case PanelTab.deviceMirror:
-        return 'Экран и USB';
+        return l10n.screenAndUsb;
       case PanelTab.aiAgent:
-        return 'Quantum AI Агент';
+        return l10n.aiChatAgent;
     }
   }
 
@@ -1898,7 +1790,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
               const SizedBox(height: 8),
               Center(
                 child: Text(
-                  'Среда разработки нового поколения',
+                  AppLocalizations.of(context)!.nextGenIdeSubtitle,
                   style: GoogleFonts.inter(
                     color: Colors.white38,
                     fontSize: 12,
@@ -1925,7 +1817,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'МОНИТОРИНГ СИСТЕМЫ',
+                            AppLocalizations.of(context)!.systemMonitoring,
                             style: GoogleFonts.inter(
                               color: Colors.white38,
                               fontSize: 10,
@@ -1998,8 +1890,8 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                   _buildDashboardActionCard(
                     icon: LucideIcons.folder_open,
                     iconColor: Colors.blueAccent,
-                    title: 'Проводник',
-                    subtitle: 'Открыть файлы проекта',
+                    title: AppLocalizations.of(context)!.explorer,
+                    subtitle: AppLocalizations.of(context)!.openProjectFilesSubtitle,
                     onTap: () {
                       if (!isDesktop) {
                         _scaffoldKey.currentState?.openDrawer();
@@ -2011,8 +1903,8 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                   _buildDashboardActionCard(
                     icon: LucideIcons.file_plus,
                     iconColor: Colors.greenAccent,
-                    title: 'Создать файл',
-                    subtitle: 'Добавить файл в проект',
+                    title: AppLocalizations.of(context)!.newFile,
+                    subtitle: AppLocalizations.of(context)!.addFileToProjectSubtitle,
                     onTap: () {
                       if (workspacePath != null && workspacePath.isNotEmpty) {
                         showCreateDialog(context, ref, workspacePath, false);
@@ -2022,8 +1914,8 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                   _buildDashboardActionCard(
                     icon: LucideIcons.smartphone,
                     iconColor: Colors.cyanAccent,
-                    title: 'Зеркалирование экрана (USB)',
-                    subtitle: 'Управление телефоном и трансляция',
+                    title: AppLocalizations.of(context)!.screenAndUsb,
+                    subtitle: AppLocalizations.of(context)!.phoneControlMirrorSubtitle,
                     onTap: () {
                       ref
                           .read(panelProvider.notifier)
@@ -2034,8 +1926,8 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                   _buildDashboardActionCard(
                     icon: LucideIcons.terminal,
                     iconColor: Colors.orangeAccent,
-                    title: 'Терминал',
-                    subtitle: 'Командная строка и сборка',
+                    title: AppLocalizations.of(context)!.terminal,
+                    subtitle: AppLocalizations.of(context)!.cliAndBuildSubtitle,
                     onTap: () {
                       ref
                           .read(panelProvider.notifier)
@@ -2117,7 +2009,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'НЕДАВНИЕ ПРОЕКТЫ',
+              AppLocalizations.of(context)!.recentProjectsHeader,
               style: GoogleFonts.inter(
                 color: Colors.white38,
                 fontSize: 10,
@@ -2128,7 +2020,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
             const SizedBox(height: 12),
             if (recentProjects.isEmpty)
               Text(
-                'Нет недавних проектов',
+                AppLocalizations.of(context)!.noRecentProjects,
                 style: GoogleFonts.inter(color: Colors.white38, fontSize: 12),
               )
             else
@@ -2184,6 +2076,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
   }
 
   Widget _buildGitStatusCard(BuildContext context, int gitChangesCount) {
+    final l10n = AppLocalizations.of(context)!;
     final gitBranch = ref.watch(
       gitProvider.select((g) => g.status?.currentBranch ?? 'main'),
     );
@@ -2201,7 +2094,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'GIT СТАТУС',
+                  l10n.gitStatusHeader,
                   style: GoogleFonts.inter(
                     color: Colors.white38,
                     fontSize: 10,
@@ -2227,7 +2120,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    'Ветка: $gitBranch${gitChangesCount > 0 ? '*' : ''}',
+                    l10n.branchLabel('$gitBranch${gitChangesCount > 0 ? '*' : ''}'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.jetBrainsMono(
@@ -2241,7 +2134,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Изменено файлов: $gitChangesCount',
+              l10n.changedFilesCount(gitChangesCount),
               style: GoogleFonts.inter(color: Colors.white70, fontSize: 12),
             ),
           ],
@@ -2322,29 +2215,13 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     bool replace = false,
   }) {
     final finder = ref.read(activeFindControllerProvider);
-    if (finder != null) {
-      if (replace) {
-        finder.replaceMode();
-      } else {
-        finder.findMode();
-      }
-      finder.focusOnFindInput();
-      return;
-    }
-
-    final editorState = ref.read(editorProvider);
-    if (editorState.openFiles.isEmpty ||
-        editorState.activeTabIndex >= editorState.openFiles.length) {
-      return;
-    }
-    final controller =
-        editorState.openFiles[editorState.activeTabIndex].controller;
-    final fallbackFinder = CodeFindController(controller);
+    if (finder == null) return;
     if (replace) {
-      fallbackFinder.replaceMode();
+      finder.replaceMode();
     } else {
-      fallbackFinder.findMode();
+      finder.findMode();
     }
+    finder.focusOnFindInput();
   }
 
   void _duplicateLine(WidgetRef ref) {
@@ -2438,6 +2315,12 @@ class _EditorPageState extends ConsumerState<EditorPage> {
       );
     }
 
+    final editorWidget = StableEditorWidget(
+      key: ValueKey(file.path),
+      file: file,
+      settings: settings,
+    );
+
     return settings.autoCompletion
         ? CodeAutocomplete(
             viewBuilder: (context, notifier, onSelected) {
@@ -2447,17 +2330,9 @@ class _EditorPageState extends ConsumerState<EditorPage> {
               );
             },
             promptsBuilder: QuantumAutocompletePromptsBuilder(),
-            child: StableEditorWidget(
-              key: ValueKey(file.path),
-              file: file,
-              settings: settings,
-            ),
+            child: editorWidget,
           )
-        : StableEditorWidget(
-            key: ValueKey(file.path),
-            file: file,
-            settings: settings,
-          );
+        : editorWidget;
   }
 
   Widget _buildSplitEditor(
@@ -2480,7 +2355,3 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     );
   }
 }
-
-// ─── Дерево файлов (изолированный StatefulWidget) ───────────────────────────
-// Отдельный виджет для дерева файлов, чтобы onRefreshParent вызывал setState
-// только на нём, а не на всём EditorPage.

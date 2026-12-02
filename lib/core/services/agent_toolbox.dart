@@ -347,12 +347,23 @@ class AgentToolbox {
     }
   }
 
+  static final _scriptStyleRe = RegExp(r'<(script|style|noscript|svg)[\s\S]*?</\1>', caseSensitive: false);
+  static final _htmlCommentRe = RegExp(r'<!--[\s\S]*?-->');
+  static final _blockTagRe = RegExp(r'<(br|/p|/div|/li|/h[1-6]|/tr)[^>]*>', caseSensitive: false);
+  static final _anyTagRe = RegExp(r'<[^>]+>');
+  static final _hSpaceRe = RegExp(r'[ \t]+');
+  static final _blankLinesRe = RegExp(r'\n\s*\n+');
+  static final _ddgLinkRe = RegExp(r'class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)</a>');
+  static final _ddgSnipRe = RegExp(r'class="result__snippet"[^>]*>([\s\S]*?)</a>');
+  static final _fenceStartRe = RegExp(r'^```(?:json)?\s*', caseSensitive: false);
+  static final _fenceEndRe = RegExp(r'\s*```$');
+
   static String _htmlToText(String html) {
     var t = html
-        .replaceAll(RegExp(r'<(script|style|noscript|svg)[\s\S]*?</\1>', caseSensitive: false), ' ')
-        .replaceAll(RegExp(r'<!--[\s\S]*?-->'), ' ')
-        .replaceAll(RegExp(r'<(br|/p|/div|/li|/h[1-6]|/tr)[^>]*>', caseSensitive: false), '\n')
-        .replaceAll(RegExp(r'<[^>]+>'), ' ');
+        .replaceAll(_scriptStyleRe, ' ')
+        .replaceAll(_htmlCommentRe, ' ')
+        .replaceAll(_blockTagRe, '\n')
+        .replaceAll(_anyTagRe, ' ');
     t = t
         .replaceAll('&nbsp;', ' ')
         .replaceAll('&amp;', '&')
@@ -360,7 +371,7 @@ class AgentToolbox {
         .replaceAll('&gt;', '>')
         .replaceAll('&quot;', '"')
         .replaceAll('&#39;', "'");
-    return t.replaceAll(RegExp(r'[ \t]+'), ' ').replaceAll(RegExp(r'\n\s*\n+'), '\n').trim();
+    return t.replaceAll(_hSpaceRe, ' ').replaceAll(_blankLinesRe, '\n').trim();
   }
 
   Future<ToolResult> _webFetch(String? url) async {
@@ -378,10 +389,8 @@ class AgentToolbox {
     if (query == null || query.trim().isEmpty) return const ToolResult('Пустой запрос', ok: false);
     final html = await _httpGet(Uri.https('html.duckduckgo.com', '/html/', {'q': query}));
     final results = <String>[];
-    final linkRe = RegExp(r'class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)</a>');
-    final snipRe = RegExp(r'class="result__snippet"[^>]*>([\s\S]*?)</a>');
-    final links = linkRe.allMatches(html).toList();
-    final snips = snipRe.allMatches(html).toList();
+    final links = _ddgLinkRe.allMatches(html).toList();
+    final snips = _ddgSnipRe.allMatches(html).toList();
     for (var i = 0; i < links.length && results.length < 8; i++) {
       var href = links[i].group(1)!.replaceAll('&amp;', '&');
       final u = Uri.tryParse(href.startsWith('//') ? 'https:$href' : href);
@@ -413,8 +422,8 @@ class AgentToolbox {
     if (body != null && body.trim().isNotEmpty) {
       final cleanBody = body
           .trim()
-          .replaceAll(RegExp(r'^```(?:json)?\s*', caseSensitive: false), '')
-          .replaceAll(RegExp(r'\s*```$'), '')
+          .replaceAll(_fenceStartRe, '')
+          .replaceAll(_fenceEndRe, '')
           .trim();
       try {
         final d = jsonDecode(cleanBody);

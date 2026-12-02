@@ -12,6 +12,7 @@ import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
 import 'package:quantum_ide/shared/providers/panel_provider.dart';
 import 'package:quantum_ide/features/terminal/presentation/notifiers/terminal_tabs_notifier.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 enum TerminalToolTab {
   aiAssistant,
@@ -229,6 +230,7 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Container(
       height: MediaQuery.sizeOf(context).height * 0.75,
       decoration: BoxDecoration(
@@ -291,11 +293,11 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
             indicatorColor: Colors.cyanAccent,
             indicatorSize: TabBarIndicatorSize.label,
             labelStyle: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold),
-            tabs: const [
-              Tab(icon: Icon(LucideIcons.bot, size: 14), text: 'AI Помощник'),
-              Tab(icon: Icon(LucideIcons.folder, size: 14), text: 'Вставить путь'),
-              Tab(icon: Icon(LucideIcons.history, size: 14), text: 'История'),
-              Tab(icon: Icon(LucideIcons.cpu, size: 14), text: 'Процессы'),
+            tabs: [
+              Tab(icon: const Icon(LucideIcons.bot, size: 14), text: l10n.hubTabAiAssistant),
+              Tab(icon: const Icon(LucideIcons.folder, size: 14), text: l10n.hubTabInsertPath),
+              Tab(icon: const Icon(LucideIcons.history, size: 14), text: l10n.hubTabHistory),
+              Tab(icon: const Icon(LucideIcons.cpu, size: 14), text: l10n.hubTabProcesses),
             ],
           ),
           const Divider(height: 1, color: Colors.white10),
@@ -305,10 +307,10 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
             child: TabBarView(
               controller: _tabController,
               children: [
-                _buildAiTab(),
-                _buildFilePickerTab(),
-                _buildCommandHistoryTab(),
-                _buildProcessManagerTab(),
+                _buildAiTab(l10n),
+                _buildFilePickerTab(l10n),
+                _buildCommandHistoryTab(l10n),
+                _buildProcessManagerTab(l10n),
               ],
             ),
           ),
@@ -318,7 +320,7 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
   }
 
   // ── 1. AI Tab ─────────────────────────────────────────────────────────────
-  Widget _buildAiTab() {
+  Widget _buildAiTab(AppLocalizations l10n) {
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -340,7 +342,7 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
                       const Icon(LucideIcons.triangle_alert, color: Colors.redAccent, size: 16),
                       const SizedBox(width: 8),
                       Text(
-                        'В терминале обнаружена ошибка!',
+                        l10n.terminalErrorDetected,
                         style: GoogleFonts.inter(
                           color: Colors.redAccent,
                           fontWeight: FontWeight.bold,
@@ -356,7 +358,7 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
                           visualDensity: VisualDensity.compact,
                         ),
                         icon: const Icon(LucideIcons.bot, size: 14),
-                        label: const Text('Разобрать с ИИ', style: TextStyle(fontSize: 11)),
+                        label: Text(l10n.analyzeWithAi, style: const TextStyle(fontSize: 11)),
                         onPressed: () => _explainErrorWithAi(_detectedErrorContext),
                       ),
                     ],
@@ -384,7 +386,7 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
           ],
 
           Text(
-            'Генератор команд на естественном языке:',
+            l10n.naturalLangCmdGen,
             style: GoogleFonts.inter(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
@@ -392,7 +394,7 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
             controller: _aiPromptController,
             style: GoogleFonts.inter(color: Colors.white, fontSize: 13),
             decoration: InputDecoration(
-              hintText: 'Например: собери apk для всех архитектур или очисти кэш...',
+              hintText: l10n.cmdGenHint,
               hintStyle: GoogleFonts.inter(color: Colors.white38, fontSize: 11.5),
               filled: true,
               fillColor: Colors.white.withValues(alpha: 0.05),
@@ -412,7 +414,7 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
           const SizedBox(height: 12),
 
           Text(
-            'Быстрые умные сценарии:',
+            l10n.quickSmartScenarios,
             style: GoogleFonts.inter(color: Colors.white60, fontSize: 11),
           ),
           const SizedBox(height: 8),
@@ -421,42 +423,42 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
             runSpacing: 8,
             children: [
               _buildQuickActionChip(
-                'Сборка APK ARM64 ⚡ (64-бит)',
+                l10n.buildApkArm64Chip,
                 LucideIcons.zap,
                 () => _sendToTerminal('flutter build apk --release --target-platform android-arm64', execute: true),
               ),
               _buildQuickActionChip(
-                'Сборка APK ARMv7 (32-бит)',
+                l10n.buildApkArmv7Chip,
                 LucideIcons.smartphone,
                 () => _sendToTerminal('flutter build apk --release --target-platform android-arm', execute: true),
               ),
               _buildQuickActionChip(
-                'Сборка APK x86_64',
+                l10n.buildApkX8664Chip,
                 LucideIcons.monitor,
                 () => _sendToTerminal('flutter build apk --release --target-platform android-x64', execute: true),
               ),
               _buildQuickActionChip(
-                'Сборка AppBundle (AAB Google Play)',
+                l10n.buildAabChip,
                 LucideIcons.rocket,
                 () => _sendToTerminal('flutter build appbundle --release', execute: true),
               ),
               _buildQuickActionChip(
-                'Сборка Split APKs (v7/v8/x64)',
+                l10n.buildSplitApksChip,
                 LucideIcons.boxes,
                 () => _sendToTerminal('flutter build apk --release --split-per-abi', execute: true),
               ),
               _buildQuickActionChip(
-                'Визуальный Git (Lazygit)',
+                l10n.visualGitLazygit,
                 LucideIcons.git_branch,
                 () => _sendToTerminal('lazygit', execute: true),
               ),
               _buildQuickActionChip(
-                'Сенсорный редактор (Micro)',
+                l10n.touchEditorMicro,
                 LucideIcons.file_text,
                 () => _sendToTerminal('micro', execute: true),
               ),
               _buildQuickActionChip(
-                'Диагностика системы (Doctor)',
+                l10n.systemDoctorChip,
                 LucideIcons.stethoscope,
                 () => _sendToTerminal('/tmp/quantum_doctor.sh', execute: true),
               ),
@@ -479,7 +481,7 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
   }
 
   // ── 2. File Picker Tab ────────────────────────────────────────────────────
-  Widget _buildFilePickerTab() {
+  Widget _buildFilePickerTab(AppLocalizations l10n) {
     final query = _fileSearchController.text.toLowerCase();
     final filtered = query.isEmpty
         ? _workspaceFiles
@@ -493,7 +495,7 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
             controller: _fileSearchController,
             style: GoogleFonts.inter(color: Colors.white, fontSize: 13),
             decoration: InputDecoration(
-              hintText: 'Поиск файлов в проекте...',
+              hintText: l10n.searchProjectFilesHint,
               hintStyle: GoogleFonts.inter(color: Colors.white38, fontSize: 12),
               prefixIcon: const Icon(LucideIcons.search, size: 16, color: Colors.white54),
               filled: true,
@@ -509,7 +511,7 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
         else if (filtered.isEmpty)
           Expanded(
             child: Center(
-              child: Text('Файлы не найдены', style: GoogleFonts.inter(color: Colors.white38)),
+              child: Text(l10n.noFilesFound, style: GoogleFonts.inter(color: Colors.white38)),
             ),
           )
         else
@@ -530,12 +532,12 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
                     children: [
                       IconButton(
                         icon: const Icon(LucideIcons.copy, size: 14, color: Colors.white54),
-                        tooltip: 'Вставить в терминал',
+                        tooltip: l10n.insertIntoTerminal,
                         onPressed: () => _sendToTerminal(file, execute: false),
                       ),
                       IconButton(
                         icon: const Icon(LucideIcons.pencil, size: 14, color: Colors.amberAccent),
-                        tooltip: 'Редактировать в Micro',
+                        tooltip: l10n.editInMicro,
                         onPressed: () => _sendToTerminal('micro "$file"', execute: true),
                       ),
                     ],
@@ -550,7 +552,7 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
   }
 
   // ── 3. Command History Tab ────────────────────────────────────────────────
-  Widget _buildCommandHistoryTab() {
+  Widget _buildCommandHistoryTab(AppLocalizations l10n) {
     final query = _historySearchController.text.toLowerCase();
     final filtered = query.isEmpty
         ? _commandHistory
@@ -564,7 +566,7 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
             controller: _historySearchController,
             style: GoogleFonts.inter(color: Colors.white, fontSize: 13),
             decoration: InputDecoration(
-              hintText: 'Поиск по истории команд...',
+              hintText: l10n.searchCmdHistoryHint,
               hintStyle: GoogleFonts.inter(color: Colors.white38, fontSize: 12),
               prefixIcon: const Icon(LucideIcons.history, size: 16, color: Colors.white54),
               filled: true,
@@ -592,12 +594,12 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
                   children: [
                     IconButton(
                       icon: const Icon(LucideIcons.corner_down_left, size: 14, color: Colors.white54),
-                      tooltip: 'Вставить',
+                      tooltip: l10n.insertAction,
                       onPressed: () => _sendToTerminal(cmd, execute: false),
                     ),
                     IconButton(
                       icon: const Icon(LucideIcons.play, size: 14, color: Colors.greenAccent),
-                      tooltip: 'Выполнить',
+                      tooltip: l10n.executeCmd,
                       onPressed: () => _sendToTerminal(cmd, execute: true),
                     ),
                   ],
@@ -612,43 +614,43 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
   }
 
   // ── 4. Process Manager Tab ────────────────────────────────────────────────
-  Widget _buildProcessManagerTab() {
+  Widget _buildProcessManagerTab(AppLocalizations l10n) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Экстренное завершение фоновых задач:',
+            l10n.emergencyKillBgTasks,
             style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
           ),
           const SizedBox(height: 10),
           _buildProcessActionButton(
-            title: 'Завершить демоны Gradle',
-            subtitle: 'Освобождает 1.5–3 GB памяти от зависших Gradle Daemons',
+            title: l10n.killGradleDaemons,
+            subtitle: l10n.killGradleDaemonsDesc,
             icon: LucideIcons.trash_2,
             color: Colors.redAccent,
             onTap: () => _sendToTerminal('pkill -9 -f gradle 2>/dev/null; echo "✓ Gradle daemons killed"', execute: true),
           ),
           const SizedBox(height: 8),
           _buildProcessActionButton(
-            title: 'Завершить процессы Node.js',
-            subtitle: 'Убивает зависшие локальные серверы и фоновые скрипты',
+            title: l10n.killNodeProcesses,
+            subtitle: l10n.killNodeProcessesDesc,
             icon: LucideIcons.power,
             color: Colors.orangeAccent,
             onTap: () => _sendToTerminal('killall -9 node 2>/dev/null; echo "✓ Node processes killed"', execute: true),
           ),
           const SizedBox(height: 8),
           _buildProcessActionButton(
-            title: 'Очистить кэш RAM и диска',
-            subtitle: 'Вызывает sync, drop_caches и apt-get clean',
+            title: l10n.cleanRamAndDiskCache,
+            subtitle: l10n.cleanRamAndDiskCacheDesc,
             icon: LucideIcons.sparkles,
             color: Colors.greenAccent,
             onTap: () => _sendToTerminal('sync; apt-get clean 2>/dev/null; free -m', execute: true),
           ),
           const SizedBox(height: 16),
           Text(
-            'Интерактивные TUI инструменты:',
+            l10n.interactiveTuiTools,
             style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
           ),
           const SizedBox(height: 8),
@@ -667,7 +669,7 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
               Expanded(
                 child: _buildTileButton(
                   title: 'Micro',
-                  subtitle: 'Тач-редактор',
+                  subtitle: l10n.touchEditor,
                   icon: LucideIcons.pencil,
                   color: Colors.blueAccent,
                   onTap: () => _sendToTerminal('micro', execute: true),
@@ -677,7 +679,7 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
               Expanded(
                 child: _buildTileButton(
                   title: 'Htop',
-                  subtitle: 'Монитор CPU',
+                  subtitle: l10n.cpuMonitor,
                   icon: LucideIcons.activity,
                   color: Colors.cyanAccent,
                   onTap: () => _sendToTerminal('htop', execute: true),

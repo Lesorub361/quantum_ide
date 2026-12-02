@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_channel_name">Quantum IDE Background Session</string>
+    <string name="session_channel_desc">Keeps terminal and background processes running while minimized</string>
+    <string name="session_default_content">Terminal and session are active in the background</string>
+    <string name="session_action_stop">Stop</string>
+    <string name="install_permission_required">Allow app installation from QuantumIDE in the opened settings and try again.</string>
+    <string name="download_model_description">Downloading AI model…</string>
+    <string name="usb_mode_adb_bridge">ADB (USB debugging active • Bridge 127.0.0.1:%1$d)</string>
+    <string name="usb_mode_adb_pending">ADB (Waiting for USB permission prompt)</string>
+    <string name="usb_mode_adb_enabled">ADB (USB debugging enabled)</string>
+    <string name="usb_mode_fastboot">Fastboot Mode</string>
+    <string name="usb_mode_charging_mtp">Charging / MTP (Enable USB debugging on the second phone)</string>
+</resources>

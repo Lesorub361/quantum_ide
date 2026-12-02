@@ -212,20 +212,18 @@ class ProjectDetector {
     }
   }
 
-  static String typeLabel(ProjectType type) {
-    switch (type) {
-      case ProjectType.flutter: return 'Flutter';
-      case ProjectType.dart:    return 'Dart';
-      case ProjectType.python:  return 'Python';
-      case ProjectType.nodejs:  return 'Node.js';
-      case ProjectType.web:     return 'HTML/CSS/JS';
-      case ProjectType.shell:   return 'Shell';
-      case ProjectType.androidJava:   return 'Android (Java)';
-      case ProjectType.androidKotlin: return 'Android (Kotlin)';
-      case ProjectType.rust:    return 'Rust';
-      default:                  return 'Other';
-    }
-  }
+  static String typeLabel(ProjectType type) => switch (type) {
+    ProjectType.flutter => 'Flutter',
+    ProjectType.dart => 'Dart',
+    ProjectType.python => 'Python',
+    ProjectType.nodejs => 'Node.js',
+    ProjectType.web => 'HTML/CSS/JS',
+    ProjectType.shell => 'Shell',
+    ProjectType.androidJava => 'Android (Java)',
+    ProjectType.androidKotlin => 'Android (Kotlin)',
+    ProjectType.rust => 'Rust',
+    _ => 'Other',
+  };
 }
 
 class RunConfig {

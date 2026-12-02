@@ -55,7 +55,8 @@ class IdeSessionService : Service() {
         }
 
         val title = intent?.getStringExtra("title") ?: "Quantum IDE"
-        val content = intent?.getStringExtra("content") ?: "Терминал и сессия активны в фоне"
+        val content = intent?.getStringExtra("content")
+            ?: getString(R.string.session_default_content)
 
         val notification = buildNotification(title, content)
         startForeground(NOTIFICATION_ID, notification)
@@ -67,10 +68,10 @@ class IdeSessionService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Фоновая сессия Quantum IDE",
+                getString(R.string.session_channel_name),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Поддерживает работу терминала и фоновых процессов при сворачивании"
+                description = getString(R.string.session_channel_desc)
                 setShowBadge(true)
             }
             val manager = getSystemService(NotificationManager::class.java)
@@ -104,7 +105,11 @@ class IdeSessionService : Service() {
             .setContentText(content)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentIntent(openAppPendingIntent)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Остановить", stopPendingIntent)
+            .addAction(
+                android.R.drawable.ic_menu_close_clear_cancel,
+                getString(R.string.session_action_stop),
+                stopPendingIntent
+            )
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()

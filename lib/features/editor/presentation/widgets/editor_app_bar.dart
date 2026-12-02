@@ -101,6 +101,19 @@ class EditorTabBar extends ConsumerWidget {
     final openFiles = ref.read(editorProvider).openFiles;
     final file = openFiles[index];
 
+    final l10n = AppLocalizations.of(context)!;
+    PopupMenuItem<String> menuItem(String value, IconData icon, String label) =>
+        PopupMenuItem<String>(
+          value: value,
+          child: Row(
+            children: [
+              Icon(icon, size: 14, color: Colors.white70),
+              const SizedBox(width: 8),
+              Text(label, style: const TextStyle(fontSize: 12, color: Colors.white)),
+            ],
+          ),
+        );
+
     final result = await showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(
@@ -116,47 +129,11 @@ class EditorTabBar extends ConsumerWidget {
         side: BorderSide(color: Colors.white.withValues(alpha: 0.1), width: 0.5),
       ),
       items: [
-        PopupMenuItem<String>(
-          value: 'close',
-          child: Row(
-            children: [
-              const Icon(LucideIcons.x, size: 14, color: Colors.white70),
-              const SizedBox(width: 8),
-              Text(AppLocalizations.of(context)!.close, style: const TextStyle(fontSize: 12, color: Colors.white)),
-            ],
-          ),
-        ),
-        PopupMenuItem<String>(
-          value: 'close_others',
-          child: Row(
-            children: [
-              const Icon(LucideIcons.circle_minus, size: 14, color: Colors.white70),
-              const SizedBox(width: 8),
-              Text(AppLocalizations.of(context)!.closeOthers, style: const TextStyle(fontSize: 12, color: Colors.white)),
-            ],
-          ),
-        ),
-        PopupMenuItem<String>(
-          value: 'close_right',
-          child: Row(
-            children: [
-              const Icon(LucideIcons.arrow_right, size: 14, color: Colors.white70),
-              const SizedBox(width: 8),
-              Text(AppLocalizations.of(context)!.closeToRight, style: const TextStyle(fontSize: 12, color: Colors.white)),
-            ],
-          ),
-        ),
+        menuItem('close', LucideIcons.x, l10n.close),
+        menuItem('close_others', LucideIcons.circle_minus, l10n.closeOthers),
+        menuItem('close_right', LucideIcons.arrow_right, l10n.closeToRight),
         const PopupMenuDivider(height: 1),
-        PopupMenuItem<String>(
-          value: 'copy_path',
-          child: Row(
-            children: [
-              const Icon(LucideIcons.copy, size: 14, color: Colors.white70),
-              const SizedBox(width: 8),
-              Text(AppLocalizations.of(context)!.copyPath, style: const TextStyle(fontSize: 12, color: Colors.white)),
-            ],
-          ),
-        ),
+        menuItem('copy_path', LucideIcons.copy, l10n.copyPath),
       ],
     );
 
@@ -177,7 +154,9 @@ class EditorTabBar extends ConsumerWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Путь скопирован: ${p.basename(file.path)}'),
+            content: Text(
+              AppLocalizations.of(context)!.pathCopied(p.basename(file.path)),
+            ),
             duration: const Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
             backgroundColor: const Color(0xFF1E2230),

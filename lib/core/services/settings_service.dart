@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quantum_ide/core/storage/prefs_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SettingsState {
@@ -29,6 +30,18 @@ class SettingsState {
   final bool hardwareKeyboardMode;
   final bool syncAppWithTerminalPalette;
   final bool useCodeCrafterEditor;
+  final String deepseekApiKey;
+  final String openrouterApiKey;
+  final String openaiApiKey;
+  final String anthropicApiKey;
+  final String geminiApiKey;
+  final String groqApiKey;
+  final String xaiApiKey;
+  final String mistralApiKey;
+  final String customApiBaseUrl;
+  final String customApiModel;
+  final String customApiKey;
+  final int dshPort;
   final bool isInitialized;
 
   SettingsState({
@@ -72,19 +85,6 @@ class SettingsState {
     this.dshPort = 3080,
     this.isInitialized = false,
   });
-
-  final String deepseekApiKey;
-  final String openrouterApiKey;
-  final String openaiApiKey;
-  final String anthropicApiKey;
-  final String geminiApiKey;
-  final String groqApiKey;
-  final String xaiApiKey;
-  final String mistralApiKey;
-  final String customApiBaseUrl;
-  final String customApiModel;
-  final String customApiKey;
-  final int dshPort;
 
   SettingsState copyWith({
     ThemeMode? themeMode,
@@ -176,9 +176,9 @@ class SettingsState {
 }
 
 class SettingsService extends StateNotifier<SettingsState> {
-  SettingsService() : super(SettingsState()) {
-    _loadSettings();
-  }
+  SettingsService(this._prefs) : super(_loadFromPrefs(_prefs));
+
+  final SharedPreferences _prefs;
 
   static const _keyTheme = 'settings_theme';
   static const _keyFontSize = 'settings_font_size';
@@ -203,6 +203,9 @@ class SettingsService extends StateNotifier<SettingsState> {
   static const _keyGlassmorphismBlur = 'settings_glassmorphism_blur';
   static const _keyHotkeys = 'settings_hotkeys';
   static const _keyFormatOnSave = 'settings_format_on_save_v2';
+  static const _keyHardwareKeyboard = 'settings_hardware_keyboard_mode';
+  static const _keySyncPalette = 'settings_sync_app_with_terminal_palette';
+  static const _keyUseCodeCrafter = 'settings_use_code_crafter_editor';
   static const _keyDeepseekApiKey = 'settings_deepseek_api_key';
   static const _keyOpenrouterApiKey = 'settings_openrouter_api_key';
   static const _keyOpenaiApiKey = 'settings_openai_api_key';
@@ -216,9 +219,9 @@ class SettingsService extends StateNotifier<SettingsState> {
   static const _keyCustomApiKey = 'settings_custom_api_key';
   static const _keyDshPort = 'settings_dsh_port';
 
-  Future<void> _loadSettings() async {
-    final prefs = await SharedPreferences.getInstance();
-    state = SettingsState(
+  static SettingsState _loadFromPrefs(SharedPreferences prefs) {
+    final savedGemini = prefs.getString(_keyGeminiModel);
+    return SettingsState(
       themeMode:
           ThemeMode.values[prefs.getInt(_keyTheme) ?? ThemeMode.dark.index],
       fontSize: prefs.getDouble(_keyFontSize) ?? 14.0,
@@ -232,9 +235,9 @@ class SettingsService extends StateNotifier<SettingsState> {
       terminalTheme: prefs.getString(_keyTerminalTheme) ?? 'ubuntu',
       hapticFeedback: prefs.getBool(_keyHapticFeedback) ?? true,
       showHiddenFiles: prefs.getBool(_keyShowHiddenFiles) ?? false,
-      geminiModel: (prefs.getString(_keyGeminiModel) == 'gemini-2.0-flash'
+      geminiModel: savedGemini == 'gemini-2.0-flash'
           ? 'gemini-2.5-flash'
-          : (prefs.getString(_keyGeminiModel) ?? 'gemini-2.5-flash')),
+          : (savedGemini ?? 'gemini-2.5-flash'),
       flexScheme: prefs.getString(_keyFlexScheme) ?? 'mandyRed',
       customPrimaryColor: prefs.getInt(_keyCustomColor),
       editorTheme: prefs.getString(_keyEditorTheme) ?? 'vs-dark',
@@ -246,11 +249,9 @@ class SettingsService extends StateNotifier<SettingsState> {
       glassmorphismBlur: prefs.getDouble(_keyGlassmorphismBlur) ?? 0.0,
       hotkeysJson: prefs.getString(_keyHotkeys) ?? '{}',
       formatOnSave: prefs.getBool(_keyFormatOnSave) ?? false,
-      hardwareKeyboardMode: prefs.getBool('settings_hardware_keyboard_mode') ?? false,
-      syncAppWithTerminalPalette:
-          prefs.getBool('settings_sync_app_with_terminal_palette') ?? true,
-      useCodeCrafterEditor:
-          prefs.getBool('settings_use_code_crafter_editor') ?? true,
+      hardwareKeyboardMode: prefs.getBool(_keyHardwareKeyboard) ?? false,
+      syncAppWithTerminalPalette: prefs.getBool(_keySyncPalette) ?? true,
+      useCodeCrafterEditor: prefs.getBool(_keyUseCodeCrafter) ?? true,
       deepseekApiKey: prefs.getString(_keyDeepseekApiKey) ?? '',
       openrouterApiKey: prefs.getString(_keyOpenrouterApiKey) ?? '',
       openaiApiKey: prefs.getString(_keyOpenaiApiKey) ?? '',
@@ -268,23 +269,23 @@ class SettingsService extends StateNotifier<SettingsState> {
     );
   }
 
-  Future<void> setThemeMode(ThemeMode mode) async {
-    state = state.copyWith(themeMode: mode);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_keyTheme, mode.index);
+  Future<void> _update(SettingsState next, Future<bool> Function() write) async {
+    state = next;
+    await write();
   }
 
-  Future<void> setSyncAppWithTerminalPalette(bool enabled) async {
-    state = state.copyWith(syncAppWithTerminalPalette: enabled);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('settings_sync_app_with_terminal_palette', enabled);
-  }
+  Future<void> setThemeMode(ThemeMode mode) =>
+      _update(state.copyWith(themeMode: mode), () => _prefs.setInt(_keyTheme, mode.index));
 
-  Future<void> setUseCodeCrafterEditor(bool enabled) async {
-    state = state.copyWith(useCodeCrafterEditor: enabled);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('settings_use_code_crafter_editor', enabled);
-  }
+  Future<void> setSyncAppWithTerminalPalette(bool enabled) => _update(
+    state.copyWith(syncAppWithTerminalPalette: enabled),
+    () => _prefs.setBool(_keySyncPalette, enabled),
+  );
+
+  Future<void> setUseCodeCrafterEditor(bool enabled) => _update(
+    state.copyWith(useCodeCrafterEditor: enabled),
+    () => _prefs.setBool(_keyUseCodeCrafter, enabled),
+  );
 
   Future<void> applyWorkspacePreset({
     required String terminalTheme,
@@ -298,236 +299,150 @@ class SettingsService extends StateNotifier<SettingsState> {
       editorFontFamily: fontFamily,
       syncAppWithTerminalPalette: true,
     );
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyTerminalTheme, terminalTheme);
-    await prefs.setString(_keyEditorTheme, editorTheme);
-    await prefs.setString(_keyTerminalFontFamily, fontFamily);
-    await prefs.setString(_keyEditorFontFamily, fontFamily);
-    await prefs.setBool('settings_sync_app_with_terminal_palette', true);
+    await _prefs.setString(_keyTerminalTheme, terminalTheme);
+    await _prefs.setString(_keyEditorTheme, editorTheme);
+    await _prefs.setString(_keyTerminalFontFamily, fontFamily);
+    await _prefs.setString(_keyEditorFontFamily, fontFamily);
+    await _prefs.setBool(_keySyncPalette, true);
   }
 
-  Future<void> setFontSize(double size) async {
-    state = state.copyWith(fontSize: size);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble(_keyFontSize, size);
-  }
+  Future<void> setFontSize(double size) =>
+      _update(state.copyWith(fontSize: size), () => _prefs.setDouble(_keyFontSize, size));
 
-  Future<void> setAutoCompletion(bool v) async {
-    state = state.copyWith(autoCompletion: v);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyAutoCompletion, v);
-  }
+  Future<void> setAutoCompletion(bool v) =>
+      _update(state.copyWith(autoCompletion: v), () => _prefs.setBool(_keyAutoCompletion, v));
 
-  Future<void> setAiAutoCompletion(bool v) async {
-    state = state.copyWith(aiAutoCompletion: v);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyAiAutoCompletion, v);
-  }
+  Future<void> setAiAutoCompletion(bool v) =>
+      _update(state.copyWith(aiAutoCompletion: v), () => _prefs.setBool(_keyAiAutoCompletion, v));
 
-  Future<void> setHardwareKeyboardMode(bool v) async {
-    state = state.copyWith(hardwareKeyboardMode: v);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('settings_hardware_keyboard_mode', v);
-  }
+  Future<void> setHardwareKeyboardMode(bool v) =>
+      _update(state.copyWith(hardwareKeyboardMode: v), () => _prefs.setBool(_keyHardwareKeyboard, v));
 
-  Future<void> setWordWrap(bool v) async {
-    state = state.copyWith(wordWrap: v);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyWordWrap, v);
-  }
+  Future<void> setWordWrap(bool v) =>
+      _update(state.copyWith(wordWrap: v), () => _prefs.setBool(_keyWordWrap, v));
 
-  Future<void> setLineNumbers(bool v) async {
-    state = state.copyWith(lineNumbers: v);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyLineNumbers, v);
-  }
+  Future<void> setLineNumbers(bool v) =>
+      _update(state.copyWith(lineNumbers: v), () => _prefs.setBool(_keyLineNumbers, v));
 
-  Future<void> setMinimap(bool v) async {
-    state = state.copyWith(minimap: v);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyMinimap, v);
-  }
+  Future<void> setMinimap(bool v) =>
+      _update(state.copyWith(minimap: v), () => _prefs.setBool(_keyMinimap, v));
 
-  Future<void> setAutoSave(bool v) async {
-    state = state.copyWith(autoSave: v);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyAutoSave, v);
-  }
+  Future<void> setAutoSave(bool v) =>
+      _update(state.copyWith(autoSave: v), () => _prefs.setBool(_keyAutoSave, v));
 
-  Future<void> setTerminalFontSize(double size) async {
-    state = state.copyWith(terminalFontSize: size);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble(_keyTerminalFontSize, size);
-  }
+  Future<void> setTerminalFontSize(double size) => _update(
+    state.copyWith(terminalFontSize: size),
+    () => _prefs.setDouble(_keyTerminalFontSize, size),
+  );
 
-  Future<void> setTerminalTheme(String theme) async {
-    state = state.copyWith(terminalTheme: theme);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyTerminalTheme, theme);
-  }
+  Future<void> setTerminalTheme(String theme) =>
+      _update(state.copyWith(terminalTheme: theme), () => _prefs.setString(_keyTerminalTheme, theme));
 
-  Future<void> setTerminalFontFamily(String family) async {
-    state = state.copyWith(terminalFontFamily: family);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyTerminalFontFamily, family);
-  }
+  Future<void> setTerminalFontFamily(String family) => _update(
+    state.copyWith(terminalFontFamily: family),
+    () => _prefs.setString(_keyTerminalFontFamily, family),
+  );
 
-  Future<void> setHapticFeedback(bool v) async {
-    state = state.copyWith(hapticFeedback: v);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyHapticFeedback, v);
-  }
+  Future<void> setHapticFeedback(bool v) =>
+      _update(state.copyWith(hapticFeedback: v), () => _prefs.setBool(_keyHapticFeedback, v));
 
-  Future<void> setShowHiddenFiles(bool v) async {
-    state = state.copyWith(showHiddenFiles: v);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyShowHiddenFiles, v);
-  }
+  Future<void> setShowHiddenFiles(bool v) =>
+      _update(state.copyWith(showHiddenFiles: v), () => _prefs.setBool(_keyShowHiddenFiles, v));
 
-  Future<void> setGeminiModel(String model) async {
-    state = state.copyWith(geminiModel: model);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyGeminiModel, model);
-  }
+  Future<void> setGeminiModel(String model) =>
+      _update(state.copyWith(geminiModel: model), () => _prefs.setString(_keyGeminiModel, model));
 
   Future<void> setFlexScheme(String scheme) async {
     state = state.copyWith(flexScheme: scheme, clearCustomColor: true);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyFlexScheme, scheme);
-    await prefs.remove(_keyCustomColor);
+    await _prefs.setString(_keyFlexScheme, scheme);
+    await _prefs.remove(_keyCustomColor);
   }
 
-  Future<void> setCustomPrimaryColor(Color? color) async {
-    if (color == null) {
-      state = state.copyWith(clearCustomColor: true);
-    } else {
-      state = state.copyWith(customPrimaryColor: color.toARGB32());
-    }
-    final prefs = await SharedPreferences.getInstance();
-    if (color != null) {
-      await prefs.setInt(_keyCustomColor, color.toARGB32());
-    } else {
-      await prefs.remove(_keyCustomColor);
-    }
-  }
+  Future<void> setCustomPrimaryColor(Color? color) => _update(
+    color == null
+        ? state.copyWith(clearCustomColor: true)
+        : state.copyWith(customPrimaryColor: color.toARGB32()),
+    () => color != null
+        ? _prefs.setInt(_keyCustomColor, color.toARGB32())
+        : _prefs.remove(_keyCustomColor),
+  );
 
-  Future<void> setEditorTheme(String theme) async {
-    state = state.copyWith(editorTheme: theme);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyEditorTheme, theme);
-  }
+  Future<void> setEditorTheme(String theme) =>
+      _update(state.copyWith(editorTheme: theme), () => _prefs.setString(_keyEditorTheme, theme));
 
-  Future<void> setEditorFontFamily(String family) async {
-    state = state.copyWith(editorFontFamily: family);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyEditorFontFamily, family);
-  }
+  Future<void> setEditorFontFamily(String family) => _update(
+    state.copyWith(editorFontFamily: family),
+    () => _prefs.setString(_keyEditorFontFamily, family),
+  );
 
-  Future<void> setEditorFontLigatures(bool v) async {
-    state = state.copyWith(editorFontLigatures: v);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyEditorFontLigatures, v);
-  }
+  Future<void> setEditorFontLigatures(bool v) => _update(
+    state.copyWith(editorFontLigatures: v),
+    () => _prefs.setBool(_keyEditorFontLigatures, v),
+  );
 
-  Future<void> setGlassmorphismOpacity(double v) async {
-    state = state.copyWith(glassmorphismOpacity: v);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble(_keyGlassmorphismOpacity, v);
-  }
+  Future<void> setGlassmorphismOpacity(double v) => _update(
+    state.copyWith(glassmorphismOpacity: v),
+    () => _prefs.setDouble(_keyGlassmorphismOpacity, v),
+  );
 
-  Future<void> setGlassmorphismBlur(double v) async {
-    state = state.copyWith(glassmorphismBlur: v);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble(_keyGlassmorphismBlur, v);
-  }
+  Future<void> setGlassmorphismBlur(double v) => _update(
+    state.copyWith(glassmorphismBlur: v),
+    () => _prefs.setDouble(_keyGlassmorphismBlur, v),
+  );
 
-  Future<void> setHotkeysJson(String json) async {
-    state = state.copyWith(hotkeysJson: json);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyHotkeys, json);
-  }
+  Future<void> setHotkeysJson(String json) =>
+      _update(state.copyWith(hotkeysJson: json), () => _prefs.setString(_keyHotkeys, json));
 
-  Future<void> setFormatOnSave(bool v) async {
-    state = state.copyWith(formatOnSave: v);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyFormatOnSave, v);
-  }
+  Future<void> setFormatOnSave(bool v) =>
+      _update(state.copyWith(formatOnSave: v), () => _prefs.setBool(_keyFormatOnSave, v));
 
-  Future<void> setDeepseekApiKey(String key) async {
-    state = state.copyWith(deepseekApiKey: key);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyDeepseekApiKey, key);
-  }
+  Future<void> setDeepseekApiKey(String key) =>
+      _update(state.copyWith(deepseekApiKey: key), () => _prefs.setString(_keyDeepseekApiKey, key));
 
-  Future<void> setOpenrouterApiKey(String key) async {
-    state = state.copyWith(openrouterApiKey: key);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyOpenrouterApiKey, key);
-  }
+  Future<void> setOpenrouterApiKey(String key) => _update(
+    state.copyWith(openrouterApiKey: key),
+    () => _prefs.setString(_keyOpenrouterApiKey, key),
+  );
 
-  Future<void> setOpenaiApiKey(String key) async {
-    state = state.copyWith(openaiApiKey: key);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyOpenaiApiKey, key);
-  }
+  Future<void> setOpenaiApiKey(String key) =>
+      _update(state.copyWith(openaiApiKey: key), () => _prefs.setString(_keyOpenaiApiKey, key));
 
-  Future<void> setAnthropicApiKey(String key) async {
-    state = state.copyWith(anthropicApiKey: key);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyAnthropicApiKey, key);
-  }
+  Future<void> setAnthropicApiKey(String key) => _update(
+    state.copyWith(anthropicApiKey: key),
+    () => _prefs.setString(_keyAnthropicApiKey, key),
+  );
 
-  Future<void> setGeminiApiKey(String key) async {
-    state = state.copyWith(geminiApiKey: key);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyGeminiApiKey, key);
-  }
+  Future<void> setGeminiApiKey(String key) =>
+      _update(state.copyWith(geminiApiKey: key), () => _prefs.setString(_keyGeminiApiKey, key));
 
-  Future<void> setGroqApiKey(String key) async {
-    state = state.copyWith(groqApiKey: key);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyGroqApiKey, key);
-  }
+  Future<void> setGroqApiKey(String key) =>
+      _update(state.copyWith(groqApiKey: key), () => _prefs.setString(_keyGroqApiKey, key));
 
-  Future<void> setXaiApiKey(String key) async {
-    state = state.copyWith(xaiApiKey: key);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyXaiApiKey, key);
-  }
+  Future<void> setXaiApiKey(String key) =>
+      _update(state.copyWith(xaiApiKey: key), () => _prefs.setString(_keyXaiApiKey, key));
 
-  Future<void> setMistralApiKey(String key) async {
-    state = state.copyWith(mistralApiKey: key);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyMistralApiKey, key);
-  }
+  Future<void> setMistralApiKey(String key) =>
+      _update(state.copyWith(mistralApiKey: key), () => _prefs.setString(_keyMistralApiKey, key));
 
-  Future<void> setCustomApiBaseUrl(String url) async {
-    state = state.copyWith(customApiBaseUrl: url);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyCustomApiBaseUrl, url);
-  }
+  Future<void> setCustomApiBaseUrl(String url) => _update(
+    state.copyWith(customApiBaseUrl: url),
+    () => _prefs.setString(_keyCustomApiBaseUrl, url),
+  );
 
-  Future<void> setCustomApiModel(String model) async {
-    state = state.copyWith(customApiModel: model);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyCustomApiModel, model);
-  }
+  Future<void> setCustomApiModel(String model) => _update(
+    state.copyWith(customApiModel: model),
+    () => _prefs.setString(_keyCustomApiModel, model),
+  );
 
-  Future<void> setCustomApiKey(String key) async {
-    state = state.copyWith(customApiKey: key);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyCustomApiKey, key);
-  }
+  Future<void> setCustomApiKey(String key) =>
+      _update(state.copyWith(customApiKey: key), () => _prefs.setString(_keyCustomApiKey, key));
 
-  Future<void> setDshPort(int port) async {
-    state = state.copyWith(dshPort: port);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_keyDshPort, port);
-  }
+  Future<void> setDshPort(int port) =>
+      _update(state.copyWith(dshPort: port), () => _prefs.setInt(_keyDshPort, port));
 }
 
 final settingsProvider = StateNotifierProvider<SettingsService, SettingsState>((
   ref,
 ) {
-  return SettingsService();
+  return SettingsService(ref.watch(sharedPreferencesProvider));
 });

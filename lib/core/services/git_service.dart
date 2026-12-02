@@ -439,114 +439,75 @@ class GitService {
     }
   }
 
-  Future<void> stageAll() async {
+  Future<String> _runInRepo(
+    String command, {
+    bool invalidate = true,
+    bool throwOnError = false,
+    bool checkConflict = false,
+  }) async {
     final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return;
+    if (hostPath == null) return '';
     final guestPath = await _getGuestPath(hostPath);
-    await ref.read(runtimeServiceProvider).runCommand('cd "$guestPath" && git add -A');
-    invalidateCache();
+    final out = await ref.read(runtimeServiceProvider).runCommand(
+      'cd "$guestPath" && $command',
+    );
+    if (invalidate) invalidateCache();
+    if (throwOnError &&
+        (out.contains('fatal:') ||
+            out.contains('error:') ||
+            (checkConflict && out.contains('CONFLICT')))) {
+      throw Exception(out.trim());
+    }
+    return out.trim();
   }
 
-  Future<void> unstage(String filePath) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return;
-    final guestPath = await _getGuestPath(hostPath);
+  Future<void> stageAll() => _runInRepo('git add -A');
 
-    await ref.read(runtimeServiceProvider).runCommand('cd "$guestPath" && git reset HEAD -- "$filePath"');
-    invalidateCache();
-  }
+  Future<void> unstage(String filePath) =>
+      _runInRepo('git reset HEAD -- "$filePath"');
 
-  Future<void> unstageAll() async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return;
-    final guestPath = await _getGuestPath(hostPath);
-
-    await ref.read(runtimeServiceProvider).runCommand('cd "$guestPath" && git reset HEAD');
-    invalidateCache();
-  }
+  Future<void> unstageAll() => _runInRepo('git reset HEAD');
 
   Future<void> commit(String message, {bool amend = false}) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return;
-    final guestPath = await _getGuestPath(hostPath);
     final escaped = message.replaceAll('"', '\\"');
     final amendFlag = amend ? ' --amend' : '';
-
-    // Ensure git user.name and user.email exist so commit never fails on fresh setups
     final cmd = [
-      'cd "$guestPath"',
       'git config user.name >/dev/null 2>&1 || git config user.name "Quantum Developer"',
       'git config user.email >/dev/null 2>&1 || git config user.email "dev@quantum-ide.local"',
       'git commit$amendFlag -m "$escaped"',
     ].join(' && ');
-
-    final out = await ref.read(runtimeServiceProvider).runCommand('$cmd 2>&1');
-    invalidateCache();
-    if (out.contains('fatal:') || out.contains('error:')) {
-      throw Exception(out.trim());
-    }
+    await _runInRepo('$cmd 2>&1', throwOnError: true);
   }
 
   Future<String> fetch() async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return '';
-    final guestPath = await _getGuestPath(hostPath);
     final gitCmd = await _gitAuthPrefix();
-
-    final out = await ref.read(runtimeServiceProvider).runCommand(
-      'cd "$guestPath" && $gitCmd fetch --all --prune 2>&1',
-    );
-    invalidateCache();
-    if (out.contains('fatal:') || out.contains('error: failed')) {
-      throw Exception(out.trim());
-    }
-    return out.trim();
+    return _runInRepo('$gitCmd fetch --all --prune 2>&1', throwOnError: true);
   }
 
   Future<String> push({bool force = false}) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return '';
-    final guestPath = await _getGuestPath(hostPath);
     final gitCmd = await _gitAuthPrefix();
     final forceFlag = force ? ' --force-with-lease' : '';
-
-    final out = await ref.read(runtimeServiceProvider).runCommand(
-      'cd "$guestPath" && ($gitCmd push$forceFlag 2>&1 || $gitCmd push -u origin HEAD$forceFlag 2>&1)',
+    return _runInRepo(
+      '($gitCmd push$forceFlag 2>&1 || $gitCmd push -u origin HEAD$forceFlag 2>&1)',
+      throwOnError: true,
     );
-    invalidateCache();
-    if (out.contains('fatal:') || out.contains('error: failed to push')) {
-      throw Exception(out.trim());
-    }
-    return out.trim();
   }
 
   Future<String> pull({bool rebase = false}) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return '';
-    final guestPath = await _getGuestPath(hostPath);
     final gitCmd = await _gitAuthPrefix();
     final rebaseFlag = rebase ? '--rebase=true' : '--rebase=false';
-
-    final out = await ref.read(runtimeServiceProvider).runCommand(
-      'cd "$guestPath" && $gitCmd pull $rebaseFlag 2>&1',
+    return _runInRepo(
+      '$gitCmd pull $rebaseFlag 2>&1',
+      throwOnError: true,
+      checkConflict: true,
     );
-    invalidateCache();
-    if (out.contains('fatal:') || out.contains('CONFLICT')) {
-      throw Exception(out.trim());
-    }
-    return out.trim();
   }
 
   Future<void> setRemoteUrl(String url, {String remoteName = 'origin'}) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return;
-    final guestPath = await _getGuestPath(hostPath);
     final cleanUrl = url.trim().replaceAll('"', '');
-
-    await ref.read(runtimeServiceProvider).runCommand(
-      'cd "$guestPath" && (git remote set-url "$remoteName" "$cleanUrl" 2>/dev/null || git remote add "$remoteName" "$cleanUrl")',
+    await _runInRepo(
+      '(git remote set-url "$remoteName" "$cleanUrl" 2>/dev/null || git remote add "$remoteName" "$cleanUrl")',
     );
-    invalidateCache();
   }
 
   Future<void> setUserConfig(String name, String email, {bool global = true}) async {
@@ -563,160 +524,71 @@ class GitService {
   }
 
   Future<void> createTag(String tagName, String message, {String? commitHash}) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return;
-    final guestPath = await _getGuestPath(hostPath);
     final escapedMsg = message.replaceAll('"', '\\"');
     final target = (commitHash != null && commitHash.trim().isNotEmpty) ? ' "${commitHash.trim()}"' : '';
-
-    await ref.read(runtimeServiceProvider).runCommand(
-      'cd "$guestPath" && (git config user.name >/dev/null 2>&1 || git config user.name "Quantum Developer") && (git config user.email >/dev/null 2>&1 || git config user.email "dev@quantum-ide.local") && git tag -f -a "$tagName" -m "$escapedMsg"$target',
+    await _runInRepo(
+      '(git config user.name >/dev/null 2>&1 || git config user.name "Quantum Developer") && (git config user.email >/dev/null 2>&1 || git config user.email "dev@quantum-ide.local") && git tag -f -a "$tagName" -m "$escapedMsg"$target',
     );
-    invalidateCache();
   }
 
-  Future<void> deleteTag(String tagName) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return;
-    final guestPath = await _getGuestPath(hostPath);
-
-    await ref.read(runtimeServiceProvider).runCommand('cd "$guestPath" && git tag -d "$tagName"');
-    invalidateCache();
-  }
+  Future<void> deleteTag(String tagName) =>
+      _runInRepo('git tag -d "$tagName"');
 
   Future<void> pushWithTags() async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return;
-    final guestPath = await _getGuestPath(hostPath);
     final gitCmd = await _gitAuthPrefix();
-
-    final out = await ref.read(runtimeServiceProvider).runCommand(
-      'cd "$guestPath" && ($gitCmd push 2>&1 || $gitCmd push -u origin HEAD 2>&1) && $gitCmd push --tags 2>&1',
+    await _runInRepo(
+      '($gitCmd push 2>&1 || $gitCmd push -u origin HEAD 2>&1) && $gitCmd push --tags 2>&1',
+      throwOnError: true,
     );
-    invalidateCache();
-    if (out.contains('fatal:') || out.contains('error: failed to push')) {
-      throw Exception(out.trim());
-    }
   }
 
   Future<void> checkoutBranch(String branchName, {bool createNew = false, String? fromRef}) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return;
-    final guestPath = await _getGuestPath(hostPath);
     final flag = createNew ? '-b ' : '';
     final startPoint = (createNew && fromRef != null && fromRef.trim().isNotEmpty) ? ' "${fromRef.trim()}"' : '';
-
-    // If checking out a remote branch like origin/feature, create a local tracking branch automatically
     String cmd;
     if (!createNew && branchName.startsWith('origin/')) {
       final localName = branchName.substring('origin/'.length);
-      cmd = 'cd "$guestPath" && (git checkout "$localName" 2>/dev/null || git checkout -b "$localName" --track "$branchName") 2>&1';
+      cmd = '(git checkout "$localName" 2>/dev/null || git checkout -b "$localName" --track "$branchName") 2>&1';
     } else {
-      cmd = 'cd "$guestPath" && git checkout $flag"$branchName"$startPoint 2>&1';
+      cmd = 'git checkout $flag"$branchName"$startPoint 2>&1';
     }
-
-    final out = await ref.read(runtimeServiceProvider).runCommand(cmd);
-    invalidateCache();
-    if (out.contains('error:') || out.contains('fatal:')) {
-      throw Exception(out.trim());
-    }
+    await _runInRepo(cmd, throwOnError: true);
   }
 
-  Future<String> mergeBranch(String branchName) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return '';
-    final guestPath = await _getGuestPath(hostPath);
+  Future<String> mergeBranch(String branchName) => _runInRepo(
+    'git merge --no-edit "$branchName" 2>&1',
+    throwOnError: true,
+    checkConflict: true,
+  );
 
-    final out = await ref.read(runtimeServiceProvider).runCommand(
-      'cd "$guestPath" && git merge --no-edit "$branchName" 2>&1',
-    );
-    invalidateCache();
-    if (out.contains('CONFLICT') || out.contains('fatal:') || out.contains('error:')) {
-      throw Exception(out.trim());
-    }
-    return out.trim();
-  }
+  Future<void> deleteBranch(String branchName, {bool force = false}) =>
+      _runInRepo('git branch ${force ? '-D' : '-d'} "$branchName" 2>&1', throwOnError: true);
 
-  Future<void> deleteBranch(String branchName, {bool force = false}) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return;
-    final guestPath = await _getGuestPath(hostPath);
-    final flag = force ? '-D' : '-d';
+  Future<void> renameBranch(String oldName, String newName) =>
+      _runInRepo('git branch -m "$oldName" "$newName" 2>&1', throwOnError: true);
 
-    final out = await ref.read(runtimeServiceProvider).runCommand(
-      'cd "$guestPath" && git branch $flag "$branchName" 2>&1',
-    );
-    invalidateCache();
-    if (out.contains('error:') || out.contains('fatal:')) {
-      throw Exception(out.trim());
-    }
-  }
-
-  Future<void> renameBranch(String oldName, String newName) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return;
-    final guestPath = await _getGuestPath(hostPath);
-
-    final out = await ref.read(runtimeServiceProvider).runCommand(
-      'cd "$guestPath" && git branch -m "$oldName" "$newName" 2>&1',
-    );
-    invalidateCache();
-    if (out.contains('error:') || out.contains('fatal:')) {
-      throw Exception(out.trim());
-    }
-  }
-
-  Future<void> resetToCommit(String commitHash, {String mode = 'mixed'}) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return;
-    final guestPath = await _getGuestPath(hostPath);
+  Future<void> resetToCommit(String commitHash, {String mode = 'mixed'}) {
     final safeMode = (mode == 'soft' || mode == 'hard') ? mode : 'mixed';
-
-    final out = await ref.read(runtimeServiceProvider).runCommand(
-      'cd "$guestPath" && git reset --$safeMode "$commitHash" 2>&1',
-    );
-    invalidateCache();
-    if (out.contains('fatal:') || out.contains('error:')) {
-      throw Exception(out.trim());
-    }
+    return _runInRepo('git reset --$safeMode "$commitHash" 2>&1', throwOnError: true);
   }
 
-  Future<void> revertCommit(String commitHash) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return;
-    final guestPath = await _getGuestPath(hostPath);
+  Future<void> revertCommit(String commitHash) => _runInRepo(
+    'git revert --no-edit "$commitHash" 2>&1',
+    throwOnError: true,
+    checkConflict: true,
+  );
 
-    final out = await ref.read(runtimeServiceProvider).runCommand(
-      'cd "$guestPath" && git revert --no-edit "$commitHash" 2>&1',
-    );
-    invalidateCache();
-    if (out.contains('CONFLICT') || out.contains('fatal:') || out.contains('error:')) {
-      throw Exception(out.trim());
-    }
-  }
-
-  Future<void> cherryPickCommit(String commitHash) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return;
-    final guestPath = await _getGuestPath(hostPath);
-
-    final out = await ref.read(runtimeServiceProvider).runCommand(
-      'cd "$guestPath" && git cherry-pick "$commitHash" 2>&1',
-    );
-    invalidateCache();
-    if (out.contains('CONFLICT') || out.contains('fatal:') || out.contains('error:')) {
-      throw Exception(out.trim());
-    }
-  }
+  Future<void> cherryPickCommit(String commitHash) => _runInRepo(
+    'git cherry-pick "$commitHash" 2>&1',
+    throwOnError: true,
+    checkConflict: true,
+  );
 
   Future<List<GitCommitFileEntry>> getCommitFiles(String commitHash) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return [];
-    final guestPath = await _getGuestPath(hostPath);
-
     try {
-      final out = await ref.read(runtimeServiceProvider).runCommand(
-        'cd "$guestPath" && git show --name-status --pretty=format:"" "$commitHash" 2>/dev/null',
+      final out = await _runInRepo(
+        'git show --name-status --pretty=format:"" "$commitHash" 2>/dev/null',
+        invalidate: false,
       );
       final files = <GitCommitFileEntry>[];
       for (final line in out.split('\n')) {
@@ -725,10 +597,9 @@ class GitService {
         final parts = trimmed.split('\t');
         if (parts.length >= 2) {
           final status = parts[0].trim();
-          final path = parts.last.trim();
           files.add(GitCommitFileEntry(
             status: status.isNotEmpty ? status[0] : 'M',
-            path: path,
+            path: parts.last.trim(),
           ));
         }
       }
@@ -739,16 +610,13 @@ class GitService {
   }
 
   Future<String> getCommitDetails(String commitHash) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return '';
-    final guestPath = await _getGuestPath(hostPath);
-
     try {
-      return await ref.read(runtimeServiceProvider).runCommand(
-        'cd "$guestPath" && git show --stat --patch --no-color "$commitHash" 2>/dev/null',
+      return await _runInRepo(
+        'git show --stat --patch --no-color "$commitHash" 2>/dev/null',
+        invalidate: false,
       );
     } catch (e) {
-      return 'Ошибка получения деталей коммита: $e';
+      return e.toString();
     }
   }
 
@@ -784,49 +652,29 @@ class GitService {
     }
   }
 
-  Future<void> stashSave([String? message]) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return;
-    final guestPath = await _getGuestPath(hostPath);
+  Future<void> stashSave([String? message]) {
     final msgPart = (message != null && message.trim().isNotEmpty)
         ? 'push -m "${message.replaceAll('"', '\\"')}" --include-untracked'
         : 'push --include-untracked';
-    await ref.read(runtimeServiceProvider).runCommand('cd "$guestPath" && git stash $msgPart');
-    invalidateCache();
+    return _runInRepo('git stash $msgPart');
   }
 
-  Future<void> stashPop([String? stashRef]) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return;
-    final guestPath = await _getGuestPath(hostPath);
+  Future<void> stashPop([String? stashRef]) {
     final target = (stashRef != null && stashRef.isNotEmpty) ? ' "$stashRef"' : '';
-    await ref.read(runtimeServiceProvider).runCommand('cd "$guestPath" && git stash pop$target');
-    invalidateCache();
+    return _runInRepo('git stash pop$target');
   }
 
-  Future<void> stashApply(String stashRef) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return;
-    final guestPath = await _getGuestPath(hostPath);
-    await ref.read(runtimeServiceProvider).runCommand('cd "$guestPath" && git stash apply "$stashRef"');
-    invalidateCache();
-  }
+  Future<void> stashApply(String stashRef) =>
+      _runInRepo('git stash apply "$stashRef"');
 
-  Future<void> stashDrop(String stashRef) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return;
-    final guestPath = await _getGuestPath(hostPath);
-    await ref.read(runtimeServiceProvider).runCommand('cd "$guestPath" && git stash drop "$stashRef"');
-    invalidateCache();
-  }
+  Future<void> stashDrop(String stashRef) =>
+      _runInRepo('git stash drop "$stashRef"');
 
   Future<String> getStashDiff(String stashRef) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return '';
-    final guestPath = await _getGuestPath(hostPath);
     try {
-      return await ref.read(runtimeServiceProvider).runCommand(
-        'cd "$guestPath" && git stash show -p --stat --no-color "$stashRef" 2>/dev/null',
+      return await _runInRepo(
+        'git stash show -p --stat --no-color "$stashRef" 2>/dev/null',
+        invalidate: false,
       );
     } catch (_) {
       return '';
@@ -860,14 +708,11 @@ class GitService {
   }
 
   Future<String> getFileContentFromGit(String relativePath) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return '';
-    final guestPath = await _getGuestPath(hostPath);
-    final runtime = ref.read(runtimeServiceProvider);
-
     try {
-      final output = await runtime.runCommand('cd "$guestPath" && git show HEAD:"$relativePath" 2>/dev/null');
-      return output;
+      return await _runInRepo(
+        'git show HEAD:"$relativePath" 2>/dev/null',
+        invalidate: false,
+      );
     } catch (e) {
       debugPrint('Git show failed: $e');
       return '';
@@ -875,28 +720,16 @@ class GitService {
   }
 
   Future<void> discardChanges(String relativePath) async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return;
-    final guestPath = await _getGuestPath(hostPath);
-    final runtime = ref.read(runtimeServiceProvider);
-
     try {
-      await runtime.runCommand('cd "$guestPath" && (git checkout -- "$relativePath" 2>/dev/null || rm -rf "$relativePath")');
-      invalidateCache();
+      await _runInRepo('(git checkout -- "$relativePath" 2>/dev/null || rm -rf "$relativePath")');
     } catch (e) {
       debugPrint('Git discard failed: $e');
     }
   }
 
   Future<void> discardAllChanges() async {
-    final hostPath = _resolveRepoHostPath();
-    if (hostPath == null) return;
-    final guestPath = await _getGuestPath(hostPath);
-    final runtime = ref.read(runtimeServiceProvider);
-
     try {
-      await runtime.runCommand('cd "$guestPath" && git reset --hard HEAD && git clean -fd');
-      invalidateCache();
+      await _runInRepo('git reset --hard HEAD && git clean -fd');
     } catch (e) {
       debugPrint('Git discard all failed: $e');
     }

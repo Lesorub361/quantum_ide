@@ -179,6 +179,15 @@ class ProjectService extends StateNotifier<List<Project>> {
         await destDir.create(recursive: true);
       }
 
+      Future<bool> shouldCopyFile(File src, File dst, FileStat srcStat) async {
+        if (!await dst.exists()) return true;
+        final destStat = await dst.stat();
+        return srcStat.size != destStat.size ||
+            srcStat.modified.isAfter(
+              destStat.modified.add(const Duration(seconds: 1)),
+            );
+      }
+
       Future<void> copyDirIncremental(Directory src, Directory dst) async {
         if (!await dst.exists()) {
           await dst.create(recursive: true);
@@ -194,17 +203,7 @@ class ProjectService extends StateNotifier<List<Project>> {
             final destFile = File(destPath);
             try {
               final srcStat = await entity.stat();
-              bool shouldCopy = !await destFile.exists();
-              if (!shouldCopy) {
-                final destStat = await destFile.stat();
-                if (srcStat.size != destStat.size ||
-                    srcStat.modified.isAfter(
-                      destStat.modified.add(const Duration(seconds: 1)),
-                    )) {
-                  shouldCopy = true;
-                }
-              }
-              if (shouldCopy) {
+              if (await shouldCopyFile(entity, destFile, srcStat)) {
                 await entity.copy(destPath);
                 try {
                   await destFile.setLastModified(srcStat.modified);
@@ -242,17 +241,7 @@ class ProjectService extends StateNotifier<List<Project>> {
               final apkTargetPath = p.join(apkDestDir.path, p.basename(entity.path));
               final apkTargetFile = File(apkTargetPath);
               final srcStat = await entity.stat();
-              bool shouldCopy = !await apkTargetFile.exists();
-              if (!shouldCopy) {
-                final destStat = await apkTargetFile.stat();
-                if (srcStat.size != destStat.size ||
-                    srcStat.modified.isAfter(
-                      destStat.modified.add(const Duration(seconds: 1)),
-                    )) {
-                  shouldCopy = true;
-                }
-              }
-              if (shouldCopy) {
+              if (await shouldCopyFile(entity, apkTargetFile, srcStat)) {
                 await entity.copy(apkTargetPath);
                 try {
                   await apkTargetFile.setLastModified(srcStat.modified);
@@ -1736,56 +1725,31 @@ server.listen(port, () => {
   void runProject(Project project, {String? targetDevice}) {
     final terminal = _ref.read(terminalTabsProvider.notifier);
     final guestPath = PathMapper.mapToGuest(project.path, _ref.read(runtimeServiceProvider).appDirectory);
-    
-    String command;
-    switch (project.type) {
-      case ProjectType.flutter:
-        if (Platform.isAndroid) {
-          command = 'cd "$guestPath" && flutter run -d ${targetDevice ?? "web-server --web-port 8080"}';
-        } else {
-          command = 'cd "$guestPath" && flutter run -d ${targetDevice ?? "linux"}';
-        }
-        break;
-      case ProjectType.python:
-        command = 'cd "$guestPath" && python3 main.py';
-        break;
-      case ProjectType.nodejs:
-        command = 'cd "$guestPath" && node index.js';
-        break;
-      case ProjectType.dart:
-        command = 'cd "$guestPath" && dart bin/main.dart';
-        break;
-      case ProjectType.shell:
-        command = 'cd "$guestPath" && [ -f main.sh ] && chmod +x main.sh && ./main.sh || ls -la';
-        break;
-      case ProjectType.androidJava:
-      case ProjectType.androidKotlin:
-        command = 'cd "$guestPath" && (gradlew installDebug || gradlew assembleDebug)';
-        break;
-      case ProjectType.rust:
-        command = 'cd "$guestPath" && cargo run';
-        break;
-      default:
-        command = 'cd "$guestPath" && ls -la';
-    }
-    
+
+    final String command = switch (project.type) {
+      ProjectType.flutter =>
+        'cd "$guestPath" && flutter run -d ${targetDevice ?? (Platform.isAndroid ? "web-server --web-port 8080" : "linux")}',
+      ProjectType.python => 'cd "$guestPath" && python3 main.py',
+      ProjectType.nodejs => 'cd "$guestPath" && node index.js',
+      ProjectType.dart => 'cd "$guestPath" && dart bin/main.dart',
+      ProjectType.shell => 'cd "$guestPath" && [ -f main.sh ] && chmod +x main.sh && ./main.sh || ls -la',
+      ProjectType.androidJava || ProjectType.androidKotlin =>
+        'cd "$guestPath" && (gradlew installDebug || gradlew assembleDebug)',
+      ProjectType.rust => 'cd "$guestPath" && cargo run',
+      _ => 'cd "$guestPath" && ls -la',
+    };
+
     terminal.sendCommand(command);
   }
 
   /// Генерирует нативную Android WebView обёртку (.quantum_android_apk) для любого
   /// Web / HTML5 / JS / React / Node.js проекта, чтобы собрать готовый .apk в 1 клик.
   Future<String> prepareWebApkWrapper(String projectPath, String rawName) async {
-    final cleanName = rawName.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_');
-    final appName = cleanName.isEmpty ? 'WebApp' : cleanName;
     final wrapperDir = p.join(projectPath, '.quantum_android_apk');
-    final pkg = 'com.quantum.webapp.${appName.toLowerCase()}';
-    final pkgPath = pkg.replaceAll('.', '/');
 
     await _writeNativeAndroidFiles(wrapperDir, rawName, ProjectType.androidKotlin);
 
     // Заменяем MainActivity.kt на полноценный полноэкранный WebView-контейнер
-    final mainActivityPath = p.join(wrapperDir, 'app', 'src', 'main', 'java', pkgPath, 'MainActivity.kt');
-    // Также удалим стандартный MainActivity из com.example.*, если имя пакета отличается
     final defaultPkg = 'com.example.${rawName.toLowerCase().replaceAll('-', '_')}';
     final defaultPkgPath = defaultPkg.replaceAll('.', '/');
     final targetActivityPath = p.join(wrapperDir, 'app', 'src', 'main', 'java', defaultPkgPath, 'MainActivity.kt');
@@ -1841,8 +1805,6 @@ class MainActivity : AppCompatActivity() {
     }
 }
 ''');
-    // Ignore unused mainActivityPath variable check by keeping defaultPkgPath consistent
-    if (mainActivityPath.isEmpty) {}
 
     // Добавим разрешение INTERNET в AndroidManifest.xml обёртки
     final manifestPath = p.join(wrapperDir, 'app', 'src', 'main', 'AndroidManifest.xml');

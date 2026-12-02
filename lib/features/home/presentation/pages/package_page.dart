@@ -49,36 +49,29 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
     super.dispose();
   }
 
+  OptionalPackage? _findPackage(List<OptionalPackage> all, String id) =>
+      all.where((p) => p.id == id).firstOrNull ??
+      defaultPackages.where((p) => p.id == id).firstOrNull;
+
   Widget _buildPackageList(BuildContext context, WidgetRef ref, String tabType) {
     final allPackages = ref.watch(packageServiceProvider);
-    
+    final query = _searchQuery.toLowerCase();
+
     final filtered = allPackages.where((pkg) {
-      final matchesSearch = pkg.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-                            pkg.description.toLowerCase().contains(_searchQuery.toLowerCase());
-      
-      bool matchesTab;
-      switch (tabType) {
-        case 'all':
-          matchesTab = true;
-          break;
-        case 'installed':
-          matchesTab = pkg.isInstalled;
-          break;
-        case 'languages_ai':
-          matchesTab = pkg.category == 'Languages' || pkg.category == 'AI Tools';
-          break;
-        case 'tools':
-          matchesTab = pkg.category == 'Tools' || pkg.category == 'Frameworks' || pkg.category == 'Web' || pkg.category == 'IDE Plugins';
-          break;
-        case 'build_system':
-          matchesTab = pkg.category == 'System' || pkg.category == 'Build Tools';
-          break;
-        case 'sdk_platforms':
-          matchesTab = pkg.category == 'SDK Platforms';
-          break;
-        default:
-          matchesTab = true;
-      }
+      final matchesSearch = pkg.name.toLowerCase().contains(query) ||
+          pkg.description.toLowerCase().contains(query);
+      final matchesTab = switch (tabType) {
+        'installed' => pkg.isInstalled,
+        'languages_ai' => pkg.category == 'Languages' || pkg.category == 'AI Tools',
+        'tools' => pkg.category == 'Tools' ||
+            pkg.category == 'Frameworks' ||
+            pkg.category == 'Web' ||
+            pkg.category == 'IDE Plugins',
+        'build_system' =>
+          pkg.category == 'System' || pkg.category == 'Build Tools',
+        'sdk_platforms' => pkg.category == 'SDK Platforms',
+        _ => true,
+      };
       return matchesSearch && matchesTab;
     }).toList();
 
@@ -328,12 +321,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                         Expanded(
                           child: TextField(
                             controller: _searchController,
-                            onChanged: (v) {
-                              setState(() => _searchQuery = v);
-                              if (_tabController.index != 6) {
-                                // Filtering local is handled in UI builder via _searchQuery
-                              }
-                            },
+                            onChanged: (v) => setState(() => _searchQuery = v),
                             onSubmitted: (v) {
                               if (_tabController.index == 6) {
                                 ref.read(pubPackageServiceProvider.notifier).search(v);
@@ -1127,17 +1115,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
   Widget _buildSDKHeroCard(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final allPackages = ref.watch(packageServiceProvider);
-    // Safe lookup for the SDK package
-    OptionalPackage? sdkPkg;
-    try {
-      sdkPkg = allPackages.firstWhere((p) => p.id == 'android-sdk');
-    } catch (_) {
-      try {
-        sdkPkg = defaultPackages.firstWhere((p) => p.id == 'android-sdk');
-      } catch (_) {
-        sdkPkg = null;
-      }
-    }
+    final sdkPkg = _findPackage(allPackages, 'android-sdk');
     
     if (sdkPkg == null || sdkPkg.isInstalled) return const SizedBox.shrink();
 
@@ -1255,16 +1233,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
 
   Widget _buildVulkanHeroCard(BuildContext context, WidgetRef ref) {
     final allPackages = ref.watch(packageServiceProvider);
-    OptionalPackage? vulkanPkg;
-    try {
-      vulkanPkg = allPackages.firstWhere((p) => p.id == 'vulkan-graphics');
-    } catch (_) {
-      try {
-        vulkanPkg = defaultPackages.firstWhere((p) => p.id == 'vulkan-graphics');
-      } catch (_) {
-        vulkanPkg = null;
-      }
-    }
+    final vulkanPkg = _findPackage(allPackages, 'vulkan-graphics');
 
     if (vulkanPkg == null) return const SizedBox.shrink();
 
@@ -1387,16 +1356,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
   Widget _buildBuildFixHeroCard(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final allPackages = ref.watch(packageServiceProvider);
-    OptionalPackage? fixPkg;
-    try {
-      fixPkg = allPackages.firstWhere((p) => p.id == 'build-fix');
-    } catch (_) {
-      try {
-        fixPkg = defaultPackages.firstWhere((p) => p.id == 'build-fix');
-      } catch (_) {
-        fixPkg = null;
-      }
-    }
+    final fixPkg = _findPackage(allPackages, 'build-fix');
 
     if (fixPkg == null) return const SizedBox.shrink();
 
@@ -1515,16 +1475,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
   Widget _buildReleaseEngineHeroCard(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final allPackages = ref.watch(packageServiceProvider);
-    OptionalPackage? enginePkg;
-    try {
-      enginePkg = allPackages.firstWhere((p) => p.id == 'flutter-release-engine');
-    } catch (_) {
-      try {
-        enginePkg = defaultPackages.firstWhere((p) => p.id == 'flutter-release-engine');
-      } catch (_) {
-        enginePkg = null;
-      }
-    }
+    final enginePkg = _findPackage(allPackages, 'flutter-release-engine');
 
     if (enginePkg == null || enginePkg.isInstalled) return const SizedBox.shrink();
 

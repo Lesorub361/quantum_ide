@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/services/github_service.dart';
 import 'package:quantum_ide/features/git/presentation/notifiers/git_notifier.dart';
 import 'package:quantum_ide/features/git/presentation/widgets/git_theme.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class GitDownloadDialog extends StatefulWidget {
   final String workspacePath;
@@ -106,9 +107,10 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
   }
 
   Future<void> _fetchContents(String path) async {
+    final l10n = AppLocalizations.of(context)!;
     final parsed = _parseOwnerRepo(_repoController.text);
     if (parsed == null) {
-      setState(() => _exploreError = 'Введите репозиторий в формате «владелец/репозиторий»');
+      setState(() => _exploreError = l10n.enterRepoOwnerRepoError);
       return;
     }
 
@@ -128,14 +130,15 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
         _currentContents = res;
         _currentPath = path;
       } else if (res is Map && res['type'] == 'file') {
-        _exploreError = 'Указанный путь является отдельным файлом, а не папкой';
+        _exploreError = l10n.pathIsFileNotFolder;
       } else {
-        _exploreError = _ghService.lastError ?? 'Не удалось загрузить содержимое репозитория';
+        _exploreError = _ghService.lastError ?? l10n.failedToLoadRepoContents;
       }
     });
   }
 
   Future<void> _downloadSingleFile(Map<String, dynamic> item) async {
+    final l10n = AppLocalizations.of(context)!;
     final parsed = _parseOwnerRepo(_repoController.text);
     if (parsed == null) return;
 
@@ -150,7 +153,7 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
 
     setState(() {
       _isDownloading = true;
-      _downloadStatus = 'Скачивание $fileName...';
+      _downloadStatus = l10n.downloadingFileProgress(fileName);
     });
 
     final ok = await _ghService.downloadFile(owner, repo, remoteFilePath, targetPath, ref: branch);
@@ -163,14 +166,14 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('✓ Файл $fileName успешно сохранён в $subDir/!'),
+          content: Text(l10n.fileSavedInSubdir(fileName, subDir)),
           backgroundColor: Colors.green,
         ),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Ошибка скачивания: ${_ghService.lastError ?? "Не удалось скачать"}'),
+          content: Text(l10n.downloadErrorMsg(_ghService.lastError ?? l10n.couldNotDownload)),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -178,6 +181,7 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
   }
 
   Future<void> _downloadFolder(Map<String, dynamic> item) async {
+    final l10n = AppLocalizations.of(context)!;
     final parsed = _parseOwnerRepo(_repoController.text);
     if (parsed == null) return;
 
@@ -192,7 +196,7 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
 
     setState(() {
       _isDownloading = true;
-      _downloadStatus = 'Скачивание папки $folderName...';
+      _downloadStatus = l10n.downloadingFolderProgress(folderName);
     });
 
     final count = await _ghService.downloadFolder(
@@ -204,7 +208,7 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
       onProgress: (cur, c) {
         if (mounted) {
           setState(() {
-            _downloadStatus = 'Скачано $c файлов ($cur)...';
+            _downloadStatus = l10n.downloadedFilesProgress(c, cur);
           });
         }
       },
@@ -218,14 +222,14 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('✓ Папка $folderName ($count файлов) успешно сохранена!'),
+          content: Text(l10n.folderSavedSuccess(folderName, count)),
           backgroundColor: Colors.green,
         ),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Ошибка скачивания папки: ${_ghService.lastError ?? "Папка пуста или ошибка сети"}'),
+          content: Text(l10n.folderDownloadError(_ghService.lastError ?? l10n.folderEmptyOrNetworkError)),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -234,6 +238,7 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final c = GitThemeColors.resolve(context);
     return AlertDialog(
       backgroundColor: c.card,
@@ -254,7 +259,7 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Загрузить из Git (файл или папка)',
+              l10n.downloadFromGitTitle,
               style: TextStyle(color: c.foreground, fontSize: 15, fontWeight: FontWeight.bold),
             ),
           ),
@@ -280,7 +285,7 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Репозиторий (owner/repo):',
+                        l10n.repoOwnerRepoLabel,
                         style: TextStyle(color: c.mutedForeground, fontSize: 11),
                       ),
                       const SizedBox(height: 4),
@@ -288,7 +293,7 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
                         controller: _repoController,
                         style: GoogleFonts.jetBrainsMono(color: c.foreground, fontSize: 11),
                         decoration: InputDecoration(
-                          hintText: 'например: flutter/flutter или user/repo',
+                          hintText: l10n.repoHintExample,
                           hintStyle: TextStyle(color: c.subtleForeground, fontSize: 11),
                           filled: true,
                           fillColor: c.inputFill,
@@ -308,7 +313,7 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Ветка:',
+                        l10n.branchFieldLabel,
                         style: TextStyle(color: c.mutedForeground, fontSize: 11),
                       ),
                       const SizedBox(height: 4),
@@ -349,7 +354,7 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
                               color: GitThemeColors.contrastOn(c.success),
                             ),
                           )
-                        : const Text('Открыть', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                        : Text(l10n.openAction, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                   ),
                 ),
               ],
@@ -361,7 +366,7 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    Text('Мои репозитории: ', style: TextStyle(color: c.subtleForeground, fontSize: 10)),
+                    Text(l10n.myReposLabel, style: TextStyle(color: c.subtleForeground, fontSize: 10)),
                     ..._userRepos.take(5).map((r) {
                       final fn = r['full_name']?.toString() ?? '';
                       return Padding(
@@ -399,13 +404,13 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
                 children: [
                   Icon(LucideIcons.folder_input, size: 14, color: c.accent),
                   const SizedBox(width: 6),
-                  Text('Сохранять в папку проекта: ', style: TextStyle(color: c.mutedForeground, fontSize: 10)),
+                  Text(l10n.saveToProjectFolderLabel, style: TextStyle(color: c.mutedForeground, fontSize: 10)),
                   Expanded(
                     child: TextField(
                       controller: _targetFolderController,
                       style: GoogleFonts.jetBrainsMono(color: c.foreground, fontSize: 11),
                       decoration: InputDecoration(
-                        hintText: 'корень проекта (или введите подпапку, напр. lib/models)',
+                        hintText: l10n.projectRootSubdirHint,
                         hintStyle: TextStyle(color: c.subtleForeground, fontSize: 10),
                         isDense: true,
                         border: InputBorder.none,
@@ -443,7 +448,7 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
                           children: [
                             Icon(LucideIcons.arrow_left, size: 12, color: c.accent),
                             const SizedBox(width: 4),
-                            Text('Назад', style: TextStyle(fontSize: 10, color: c.accent, fontWeight: FontWeight.bold)),
+                            Text(l10n.backAction, style: TextStyle(fontSize: 10, color: c.accent, fontWeight: FontWeight.bold)),
                           ],
                         ),
                       ),
@@ -479,7 +484,7 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
                           children: [
                             CircularProgressIndicator(strokeWidth: 2, color: c.success),
                             const SizedBox(height: 10),
-                            Text('Загрузка файлов из GitHub...', style: TextStyle(color: c.mutedForeground, fontSize: 11)),
+                            Text(l10n.loadingGithubFiles, style: TextStyle(color: c.mutedForeground, fontSize: 11)),
                           ],
                         ),
                       )
@@ -505,8 +510,8 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
                             ? Center(
                                 child: Text(
                                   _repoController.text.isEmpty
-                                      ? 'Введите репозиторий и нажмите «Открыть»'
-                                      : 'Папка пуста или файлы ещё не загружены',
+                                      ? l10n.enterRepoAndTapOpen
+                                      : l10n.folderEmptyOrNotLoaded,
                                   style: TextStyle(color: c.subtleForeground, fontSize: 11),
                                 ),
                               )
@@ -538,11 +543,11 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
                                       ),
                                     ),
                                     subtitle: isDir
-                                        ? Text('Папка', style: TextStyle(fontSize: 10, color: c.subtleForeground))
+                                        ? Text(l10n.folderLabel, style: TextStyle(fontSize: 10, color: c.subtleForeground))
                                         : Text(
                                             size > 1024 * 1024
-                                                ? '${(size / (1024 * 1024)).toStringAsFixed(1)} МБ'
-                                                : '${(size / 1024).toStringAsFixed(1)} КБ',
+                                                ? '${(size / (1024 * 1024)).toStringAsFixed(1)} MB'
+                                                : '${(size / 1024).toStringAsFixed(1)} KB',
                                             style: TextStyle(fontSize: 10, color: c.subtleForeground),
                                           ),
                                     onTap: isDir ? () => _fetchContents(itemPath) : null,
@@ -552,7 +557,7 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
                                                 ? null
                                                 : () => _downloadFolder(item.cast<String, dynamic>()),
                                             icon: const Icon(LucideIcons.download, size: 12),
-                                            label: const Text('Папку', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                                            label: Text(l10n.downloadFolderBtn, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
                                             style: ElevatedButton.styleFrom(
                                               backgroundColor: c.warning,
                                               foregroundColor: GitThemeColors.contrastOn(c.warning),
@@ -566,7 +571,7 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
                                                 ? null
                                                 : () => _downloadSingleFile(item.cast<String, dynamic>()),
                                             icon: const Icon(LucideIcons.download, size: 12),
-                                            label: const Text('Файл', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                                            label: Text(l10n.downloadFileBtn, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
                                             style: ElevatedButton.styleFrom(
                                               backgroundColor: c.success,
                                               foregroundColor: GitThemeColors.contrastOn(c.success),
@@ -615,7 +620,7 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text('Закрыть', style: TextStyle(color: c.mutedForeground)),
+          child: Text(l10n.close, style: TextStyle(color: c.mutedForeground)),
         ),
       ],
     );

@@ -1,18 +1,17 @@
 package com.example.quantum_ide
 
 import android.content.Context
+import android.os.StatFs
 import android.system.Os
+import android.util.Log
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
-import java.net.HttpURLConnection
 import java.util.zip.GZIPInputStream
-import org.apache.commons.compress.archivers.ar.ArArchiveInputStream
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
-import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
 import org.apache.commons.compress.compressors.zstandard.ZstdCompressorInputStream
 
 class BootstrapManager(
@@ -20,6 +19,10 @@ class BootstrapManager(
     private val filesDir: String,
     private val nativeLibDir: String
 ) {
+    companion object {
+        private const val TAG = "BootstrapManager"
+    }
+
     private val rootfsDir get() = "$filesDir/rootfs/ubuntu"
     private val tmpDir get() = "$filesDir/tmp"
     private val homeDir get() = "$filesDir/home"
@@ -94,19 +97,34 @@ class BootstrapManager(
             if (binBash.exists()) binBash.setExecutable(true, false)
             true
         }.onFailure {
-            android.util.Log.e("BootstrapManager", "Could not repair compatibility links", it)
+            Log.e(TAG, "Could not repair compatibility links", it)
         }.getOrDefault(false)
     }
 
     fun extractRootfs(tarPath: String) {
         val archive = File(tarPath)
+        if (!archive.exists() || archive.length() == 0L) {
+            throw IllegalStateException("Rootfs archive not found or empty: $tarPath")
+        }
+
+        val stat = StatFs(filesDir)
+        val requiredBytes = maxOf(archive.length() * 3L, 256L * 1024 * 1024)
+        if (stat.availableBytes < requiredBytes) {
+            throw IllegalStateException(
+                "Insufficient storage for rootfs extraction: available=${stat.availableBytes / (1024 * 1024)}MB, required~=${requiredBytes / (1024 * 1024)}MB"
+            )
+        }
+
         val rootfs = File(rootfsDir)
         val staging = File("$rootfsDir.installing")
+        val backup = File("$rootfsDir.backup")
         if (staging.exists()) deleteRecursively(staging)
+        if (backup.exists()) deleteRecursively(backup)
         staging.mkdirs()
 
         val deferredLinks = mutableListOf<Pair<File, File>>()
         val isZstd = tarPath.endsWith(".zst") || tarPath.endsWith(".zstandard")
+        var movedOldToBackup = false
 
         try {
             val fileStream = BufferedInputStream(FileInputStream(archive), 256 * 1024)
@@ -131,7 +149,9 @@ class BootstrapManager(
                                 }
                                 try {
                                     Os.symlink(entry.linkName, target.absolutePath)
-                                } catch (_: Exception) {}
+                                } catch (e: Exception) {
+                                    Log.w(TAG, "Symlink failed: ${target.path} -> ${entry.linkName}: ${e.message}")
+                                }
                             }
                             entry.isLink -> {
                                 target.parentFile?.mkdirs()
@@ -175,19 +195,31 @@ class BootstrapManager(
                 }
             }
 
-            if (rootfs.exists()) deleteRecursively(rootfs)
+            if (rootfs.exists()) {
+                movedOldToBackup = rootfs.renameTo(backup)
+                if (!movedOldToBackup) {
+                    deleteRecursively(rootfs)
+                }
+            }
             if (!staging.renameTo(rootfs)) {
                 staging.copyRecursively(rootfs, overwrite = true)
                 deleteRecursively(staging)
             }
+            if (backup.exists()) deleteRecursively(backup)
         } catch (e: Throwable) {
+            Log.e(TAG, "Rootfs extraction failed", e)
             deleteRecursively(staging)
-            throw RuntimeException("Extraction error: ${e.message}")
+            if (movedOldToBackup && backup.exists() && !rootfs.exists()) {
+                backup.renameTo(rootfs)
+            }
+            throw RuntimeException("Extraction error: ${e.message}", e)
         }
 
         ensureRootfsCompatibilityLinks()
         configureRootfs()
-        archive.delete()
+        if (!archive.delete()) {
+            Log.w(TAG, "Could not delete temporary rootfs archive: ${archive.absolutePath}")
+        }
     }
 
     private fun configureRootfs() {

@@ -11,19 +11,11 @@ class LiveTelemetryService {
   LiveTelemetryService._();
   static final LiveTelemetryService instance = LiveTelemetryService._();
 
-  File? _statusFile;
-  File? _buildOutputFile;
-  File? _globalLogFile;
-  HttpServer? _httpServer;
+  static final _ansiEscape = RegExp(r'\x1B\[[0-?]*[ -/]*[@-~]');
 
-  Timer? _periodicTimer;
-  String? _lastFlushedJson;
+  HttpServer? _httpServer;
   final List<String> _recentLogs = [];
   final List<String> _buildOutputTail = [];
-  final StringBuffer _buildOutputBuffer = StringBuffer();
-  Timer? _buildOutputFlushTimer;
-  final StringBuffer _logBuffer = StringBuffer();
-  Timer? _logFlushTimer;
 
   double currentCpu = 0.0;
   double currentGpu = 0.0;
@@ -41,8 +33,6 @@ class LiveTelemetryService {
 
   Future<void> init() async {
     try {
-      // External /storage/emulated/0/QuantumIDE telemetry disabled for faster I/O.
-      _startTimer();
       _startLocalServer();
       logEvent('LiveTelemetryService initialized (in-memory only).');
     } catch (e) {
@@ -50,12 +40,11 @@ class LiveTelemetryService {
     }
   }
 
-  void _startTimer() {
-    _periodicTimer?.cancel();
-    if (_statusFile != null) {
-      _periodicTimer =
-          Timer.periodic(const Duration(seconds: 8), (_) => flushStatus());
-    }
+  String _resolveWorkspacePath(String reqPath) {
+    final ws = currentWorkspace;
+    return p.isAbsolute(reqPath)
+        ? reqPath
+        : (ws != null ? p.join(ws, reqPath) : reqPath);
   }
 
   Future<void> _startLocalServer() async {
@@ -66,10 +55,9 @@ class LiveTelemetryService {
         try {
           final uri = request.uri.path;
           if (uri == '/status' || uri == '/' || uri == '/diagnostics') {
-            final data = _buildStatusMap();
             request.response
               ..headers.contentType = ContentType.json
-              ..write(jsonEncode(data));
+              ..write(jsonEncode(_buildStatusMap()));
           } else if (uri == '/build') {
             request.response
               ..headers.contentType = ContentType.text
@@ -78,46 +66,33 @@ class LiveTelemetryService {
             request.response
               ..headers.contentType = ContentType.text
               ..write(_recentLogs.join('\n'));
-          } else if (uri == '/read') {
+          } else if (uri == '/read' || (uri == '/write' && request.method == 'POST')) {
             final reqPath = request.uri.queryParameters['path'];
             if (reqPath == null || reqPath.isEmpty) {
               request.response.statusCode = HttpStatus.badRequest;
               request.response.write('Missing path query parameter');
             } else {
-              final ws = currentWorkspace;
-              final fullPath = p.isAbsolute(reqPath)
-                  ? reqPath
-                  : (ws != null ? p.join(ws, reqPath) : reqPath);
+              final fullPath = _resolveWorkspacePath(reqPath);
               final f = File(fullPath);
-              if (await f.exists()) {
-                request.response
-                  ..headers.contentType = ContentType.text
-                  ..write(await f.readAsString());
+              if (uri == '/read') {
+                if (await f.exists()) {
+                  request.response
+                    ..headers.contentType = ContentType.text
+                    ..write(await f.readAsString());
+                } else {
+                  request.response.statusCode = HttpStatus.notFound;
+                  request.response.write('File not found: $fullPath');
+                }
               } else {
-                request.response.statusCode = HttpStatus.notFound;
-                request.response.write('File not found: $fullPath');
+                final body = await utf8.decoder.bind(request).join();
+                await f.parent.create(recursive: true);
+                await f.writeAsString(body, flush: true);
+                await onFileUpdated?.call(fullPath);
+                logEvent('Remote file updated: $fullPath (${body.length} bytes)');
+                request.response
+                  ..headers.contentType = ContentType.json
+                  ..write(jsonEncode({'status': 'ok', 'path': fullPath, 'bytes': body.length}));
               }
-            }
-          } else if (uri == '/write' && request.method == 'POST') {
-            final reqPath = request.uri.queryParameters['path'];
-            if (reqPath == null || reqPath.isEmpty) {
-              request.response.statusCode = HttpStatus.badRequest;
-              request.response.write('Missing path query parameter');
-            } else {
-              final body = await utf8.decoder.bind(request).join();
-              final ws = currentWorkspace;
-              final fullPath = p.isAbsolute(reqPath)
-                  ? reqPath
-                  : (ws != null ? p.join(ws, reqPath) : reqPath);
-              final f = File(fullPath);
-              await f.parent.create(recursive: true);
-              await f.writeAsString(body, flush: true);
-
-              await onFileUpdated?.call(fullPath);
-              logEvent('Remote file updated: $fullPath (${body.length} bytes)');
-              request.response
-                ..headers.contentType = ContentType.json
-                ..write(jsonEncode({'status': 'ok', 'path': fullPath, 'bytes': body.length}));
             }
           } else {
             request.response.statusCode = HttpStatus.notFound;
@@ -155,103 +130,48 @@ class LiveTelemetryService {
     currentBuildCommand = command;
     buildStartTime = DateTime.now();
     _buildOutputTail.clear();
-    _buildOutputBuffer.clear();
-    _buildOutputFlushTimer?.cancel();
-    try {
-      _buildOutputFile?.writeAsString(
-        '=== Сборка запущена: ${DateTime.now()} ===\nКоманда: $command\n\n',
-        mode: FileMode.write,
-      ).catchError((_) => _buildOutputFile!);
-    } catch (_) {}
-    flushStatus();
   }
 
   void onBuildFinished(int exitCode) {
-    _flushBuildOutputBufferNow();
     final dur = buildStartTime != null
         ? DateTime.now().difference(buildStartTime!).inSeconds
         : 0;
     currentBuildStatus = exitCode == 0 ? 'Success (${dur}s)' : 'Failed (code $exitCode, ${dur}s)';
-    try {
-      _buildOutputFile?.writeAsString(
-        '\n=== Сборка завершена: $currentBuildStatus ===\n',
-        mode: FileMode.append,
-      ).catchError((_) => _buildOutputFile!);
-    } catch (_) {}
-    flushStatus();
   }
 
   void appendBuildOutput(String text) {
     // Strip escape control codes for clean reading
-    final clean = text.replaceAll(RegExp(r'\x1B\[[0-?]*[ -/]*[@-~]'), '');
-    final lines = clean.split('\n');
-    for (final l in lines) {
-      if (l.trim().isNotEmpty) {
-        _buildOutputTail.add(l);
-        if (_buildOutputTail.length > 300) {
-          _buildOutputTail.removeAt(0);
-        }
+    final clean = text.replaceAll(_ansiEscape, '');
+    for (final l in clean.split('\n')) {
+      if (l.trim().isEmpty) continue;
+      _buildOutputTail.add(l);
+      if (_buildOutputTail.length > 300) {
+        _buildOutputTail.removeAt(0);
+      }
 
-        // Auto-detect build completion if running
-        if (currentBuildStatus == 'Running') {
-          if (l.contains('BUILD SUCCESSFUL') ||
-              l.contains('Built build/app/outputs') ||
-              l.contains('✓  Built build/app/outputs') ||
-              l.contains('Built build/web')) {
-            onBuildFinished(0);
-          } else if (l.contains('BUILD FAILED') ||
-              l.contains('assembleRelease failed') ||
-              l.contains('assembleDebug failed') ||
-              l.contains('Compilation failed')) {
-            onBuildFinished(1);
-          }
+      // Auto-detect build completion if running
+      if (currentBuildStatus == 'Running') {
+        if (l.contains('BUILD SUCCESSFUL') ||
+            l.contains('Built build/app/outputs') ||
+            l.contains('✓  Built build/app/outputs') ||
+            l.contains('Built build/web')) {
+          onBuildFinished(0);
+        } else if (l.contains('BUILD FAILED') ||
+            l.contains('assembleRelease failed') ||
+            l.contains('assembleDebug failed') ||
+            l.contains('Compilation failed')) {
+          onBuildFinished(1);
         }
       }
     }
-
-    _buildOutputBuffer.write(clean);
-    _scheduleBuildOutputFlush();
-  }
-
-  void _scheduleBuildOutputFlush() {
-    if (_buildOutputFlushTimer != null && _buildOutputFlushTimer!.isActive) return;
-    _buildOutputFlushTimer = Timer(const Duration(milliseconds: 300), _flushBuildOutputBufferNow);
-  }
-
-  void _flushBuildOutputBufferNow() {
-    _buildOutputFlushTimer?.cancel();
-    _buildOutputFlushTimer = null;
-    if (_buildOutputBuffer.isEmpty) return;
-    final textToWrite = _buildOutputBuffer.toString();
-    _buildOutputBuffer.clear();
-    try {
-      _buildOutputFile?.writeAsString(textToWrite, mode: FileMode.append, flush: false).catchError((_) => _buildOutputFile!);
-    } catch (_) {}
   }
 
   void logEvent(String msg) {
     final timestamp = DateTime.now().toIso8601String().substring(11, 19);
-    final entry = '[$timestamp] $msg';
-    _recentLogs.add(entry);
+    _recentLogs.add('[$timestamp] $msg');
     if (_recentLogs.length > 100) {
       _recentLogs.removeAt(0);
     }
-
-    _logBuffer.writeln(entry);
-    if (_logFlushTimer == null || !_logFlushTimer!.isActive) {
-      _logFlushTimer = Timer(const Duration(seconds: 1), _flushLogBufferNow);
-    }
-  }
-
-  void _flushLogBufferNow() {
-    _logFlushTimer?.cancel();
-    _logFlushTimer = null;
-    if (_logBuffer.isEmpty) return;
-    final textToWrite = _logBuffer.toString();
-    _logBuffer.clear();
-    try {
-      _globalLogFile?.writeAsString(textToWrite, mode: FileMode.append, flush: false).catchError((_) => _globalLogFile!);
-    } catch (_) {}
   }
 
   Map<String, dynamic> get statusSnapshot => _buildStatusMap();
@@ -294,16 +214,5 @@ class LiveTelemetryService {
           ? _buildOutputTail.sublist(_buildOutputTail.length - 30)
           : _buildOutputTail,
     };
-  }
-
-  Future<void> flushStatus() async {
-    final f = _statusFile;
-    if (f == null) return;
-    try {
-      final jsonStr = const JsonEncoder.withIndent('  ').convert(_buildStatusMap());
-      if (jsonStr == _lastFlushedJson) return;
-      _lastFlushedJson = jsonStr;
-      await f.writeAsString(jsonStr, mode: FileMode.write, flush: false);
-    } catch (_) {}
   }
 }

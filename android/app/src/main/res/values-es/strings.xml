@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_channel_name">Sesión en segundo plano de Quantum IDE</string>
+    <string name="session_channel_desc">Mantiene activos el terminal y los procesos en segundo plano al minimizar</string>
+    <string name="session_default_content">El terminal y la sesión están activos en segundo plano</string>
+    <string name="session_action_stop">Detener</string>
+    <string name="install_permission_required">Permite instalar aplicaciones desde QuantumIDE en los ajustes abiertos e inténtalo de nuevo.</string>
+    <string name="download_model_description">Descargando modelo de IA…</string>
+    <string name="usb_mode_adb_bridge">ADB (Depuración USB activa • Puente 127.0.0.1:%1$d)</string>
+    <string name="usb_mode_adb_pending">ADB (Esperando permiso USB en pantalla)</string>
+    <string name="usb_mode_adb_enabled">ADB (Depuración USB activada)</string>
+    <string name="usb_mode_fastboot">Modo Fastboot</string>
+    <string name="usb_mode_charging_mtp">Carga / MTP (Activa la depuración USB en el segundo teléfono)</string>
+</resources>

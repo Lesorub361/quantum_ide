@@ -16,6 +16,7 @@ import 'package:quantum_ide/features/git/presentation/pages/git_merge_conflict_p
 import 'package:quantum_ide/features/git/presentation/widgets/git_download_dialog.dart';
 import 'package:quantum_ide/features/git/presentation/widgets/git_theme.dart';
 import 'package:quantum_ide/features/github/presentation/pages/github_page.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class SidebarGitPanel extends GitPanel {
@@ -112,6 +113,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
   }
 
   Future<void> _generateSmartCommitMessage() async {
+    final l10n = AppLocalizations.of(context)!;
     final gitState = ref.read(gitProvider);
     final status = gitState.status;
     if (status == null) return;
@@ -124,7 +126,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
 
     if (allChanged.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Нет изменённых файлов для анализа')),
+        SnackBar(content: Text(l10n.noChangedFilesToAnalyze)),
       );
       return;
     }
@@ -175,6 +177,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final gitState = ref.watch(gitProvider);
     final notifier = ref.read(gitProvider.notifier);
     final c = GitThemeColors.resolve(context, ref);
@@ -184,14 +187,14 @@ class _GitPanelState extends ConsumerState<GitPanel>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildTopToolbar(gitState, notifier, c),
+          _buildTopToolbar(gitState, notifier, c, l10n),
           if (gitState.isLoading) ...[
             LinearProgressIndicator(
               minHeight: 2,
               backgroundColor: Colors.transparent,
               color: c.accent,
             ),
-            _buildOperationProgressBanner(gitState.currentOperation, c),
+            _buildOperationProgressBanner(gitState.currentOperation, c, l10n),
           ],
           if (gitState.error != null)
             _buildBanner(
@@ -232,7 +235,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              'Токен / Remote',
+                              l10n.tokenRemoteBtn,
                               style: TextStyle(
                                 fontSize: 10,
                                 color: c.foreground,
@@ -289,6 +292,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
   Widget _buildOperationProgressBanner(
     String? operationText,
     GitThemeColors c,
+    AppLocalizations l10n,
   ) {
     return Container(
       margin: const EdgeInsets.fromLTRB(10, 6, 10, 2),
@@ -314,7 +318,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              operationText ?? 'Выполняется операция Git...',
+              operationText ?? l10n.runningGitOperation,
               style: TextStyle(
                 color: c.accent,
                 fontSize: 11,
@@ -382,6 +386,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
     GitState gitState,
     GitNotifier notifier,
     GitThemeColors c,
+    AppLocalizations l10n,
   ) {
     final status = gitState.status;
 
@@ -513,7 +518,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                                   child: Text(
                                     status.remoteUrl != null
                                         ? _shortRemoteName(status.remoteUrl!)
-                                        : 'Подключить GitHub',
+                                        : l10n.connectGithubBtn,
                                     style: TextStyle(
                                       fontSize: 10.5,
                                       color: status.remoteUrl != null
@@ -535,7 +540,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
               else
                 Expanded(
                   child: Text(
-                    'GIT И КОНТРОЛЬ ВЕРСИЙ',
+                    l10n.gitAndVersionControlTitle,
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -548,14 +553,14 @@ class _GitPanelState extends ConsumerState<GitPanel>
               if (status != null)
                 _buildToolbarIconButton(
                   icon: LucideIcons.git_branch_plus,
-                  tooltip: 'Создать новую ветку',
+                  tooltip: l10n.createNewBranchTooltip,
                   color: c.mutedForeground,
                   onTap: () => _showCreateBranchDialog(notifier),
                 ),
               if (status != null)
                 _buildToolbarIconButton(
                   icon: LucideIcons.git_graph,
-                  tooltip: 'Открыть граф коммитов и веток',
+                  tooltip: l10n.openCommitGraphTooltip,
                   color: c.accent,
                   onTap: () {
                     Navigator.of(context).push(
@@ -565,13 +570,13 @@ class _GitPanelState extends ConsumerState<GitPanel>
                 ),
               _buildToolbarIconButton(
                 icon: LucideIcons.refresh_cw,
-                tooltip: 'Обновить статус Git',
+                tooltip: l10n.refreshGitStatusTooltip,
                 color: c.mutedForeground,
                 onTap: () => notifier.refreshStatus(force: true),
               ),
               if (status != null)
                 PopupMenuButton<String>(
-                  tooltip: 'Дополнительные команды Git',
+                  tooltip: l10n.moreGitCommandsTooltip,
                   color: c.card,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
@@ -614,13 +619,13 @@ class _GitPanelState extends ConsumerState<GitPanel>
                     _buildMenuEntry(
                       'stash',
                       LucideIcons.archive,
-                      'Спрятать в Stash',
+                      l10n.stashChangesAction,
                       c,
                     ),
                     _buildMenuEntry(
                       'download',
                       LucideIcons.cloud_download,
-                      'Скачать из GitHub',
+                      l10n.downloadFromGithubAction,
                       c,
                     ),
                     const PopupMenuDivider(height: 8),
@@ -641,13 +646,13 @@ class _GitPanelState extends ConsumerState<GitPanel>
                     _buildMenuEntry(
                       'settings',
                       LucideIcons.sliders_horizontal,
-                      'Настройки Git / Токен',
+                      l10n.gitSettingsTokenAction,
                       c,
                     ),
                     _buildMenuEntry(
                       'guide',
                       LucideIcons.book_open,
-                      'Шпаргалка по Git',
+                      l10n.gitCheatsheetAction,
                       c,
                     ),
                   ],
@@ -671,7 +676,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                       c: c,
                       icon: LucideIcons.refresh_cw,
                       label: 'Sync',
-                      tooltip: 'Pull + Push в одно действие',
+                      tooltip: l10n.syncActionTooltip,
                       highlight: status.ahead > 0 || status.behind > 0,
                       onTap: () => notifier.sync(),
                     ),
@@ -682,7 +687,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                       c: c,
                       icon: LucideIcons.refresh_ccw_dot,
                       label: 'Fetch',
-                      tooltip: 'Проверить обновления на сервере (git fetch)',
+                      tooltip: l10n.fetchActionTooltip,
                       onTap: () => notifier.fetch(),
                     ),
                   ),
@@ -693,8 +698,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                       icon: LucideIcons.arrow_down_to_line,
                       label:
                           status.behind > 0 ? 'Pull (${status.behind})' : 'Pull',
-                      tooltip:
-                          'Скачать изменения (долгое нажатие — Pull --rebase)',
+                      tooltip: l10n.pullActionTooltip,
                       accentColor: status.behind > 0 ? c.warning : null,
                       highlight: status.behind > 0,
                       onTap: () => notifier.pull(),
@@ -708,8 +712,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                       icon: LucideIcons.arrow_up_from_line,
                       label:
                           status.ahead > 0 ? 'Push (${status.ahead})' : 'Push',
-                      tooltip:
-                          'Отправить коммиты (долгое нажатие — Force Push)',
+                      tooltip: l10n.pushActionTooltip,
                       highlight: status.ahead > 0,
                       onTap: () => notifier.push(),
                       onLongPress: () => _confirmForcePush(notifier),
@@ -717,7 +720,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                   ),
                   const SizedBox(width: 3),
                   Tooltip(
-                    message: 'Спрятать изменения в Stash',
+                    message: l10n.stashChangesAction,
                     child: InkWell(
                       onTap: () => _showQuickStashDialog(status, notifier),
                       borderRadius: BorderRadius.circular(6),
@@ -881,6 +884,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
   }
 
   Widget _buildTabBar(GitStatus status, GitThemeColors c) {
+    final l10n = AppLocalizations.of(context)!;
     final changesCount = status.totalChangesCount;
     final commitsCount = status.recentCommits.length;
     final branchesCount = status.branches.length;
@@ -913,7 +917,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
               children: [
                 const Icon(LucideIcons.file_diff, size: 13),
                 const SizedBox(width: 5),
-                const Text('Изменения'),
+                Text(l10n.gitTabChanges),
                 if (changesCount > 0) ...[
                   const SizedBox(width: 5),
                   _buildCountPill(changesCount.toString(), c.accent),
@@ -928,7 +932,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
               children: [
                 const Icon(LucideIcons.history, size: 13),
                 const SizedBox(width: 5),
-                const Text('История'),
+                Text(l10n.gitTabHistory),
                 if (commitsCount > 0) ...[
                   const SizedBox(width: 5),
                   _buildCountPill(commitsCount.toString(), c.mutedForeground),
@@ -943,7 +947,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
               children: [
                 const Icon(LucideIcons.git_branch, size: 13),
                 const SizedBox(width: 5),
-                const Text('Ветки'),
+                Text(l10n.gitTabBranches),
                 const SizedBox(width: 5),
                 _buildCountPill(branchesCount.toString(), c.mutedForeground),
               ],
@@ -956,7 +960,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
               children: [
                 const Icon(LucideIcons.rocket, size: 13),
                 const SizedBox(width: 5),
-                const Text('Релизы'),
+                Text(l10n.gitTabReleases),
                 if (status.tags.isNotEmpty) ...[
                   const SizedBox(width: 5),
                   _buildCountPill(
@@ -999,6 +1003,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
     GitNotifier notifier,
     GitThemeColors c,
   ) {
+    final l10n = AppLocalizations.of(context)!;
     final filteredConflicts = status.conflictedFiles
         .where((f) => _fileFilter.isEmpty || f.toLowerCase().contains(_fileFilter))
         .toList();
@@ -1082,8 +1087,8 @@ class _GitPanelState extends ConsumerState<GitPanel>
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       hintText: status.stagedFiles.isNotEmpty
-                          ? 'Сообщение коммита (${status.stagedFiles.length} в индексе)...'
-                          : 'Сообщение коммита (или оставьте автоописание)...',
+                          ? l10n.commitMsgStagedHint(status.stagedFiles.length)
+                          : l10n.commitMsgAutoHint,
                       hintStyle: TextStyle(
                         color: c.subtleForeground,
                         fontSize: 11.5,
@@ -1108,7 +1113,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                   Padding(
                     padding: const EdgeInsets.only(top: 5, right: 5),
                     child: Tooltip(
-                      message: 'Сгенерировать сообщение коммита по изменениям',
+                      message: l10n.generateCommitMsgTooltip,
                       child: InkWell(
                         onTap: _isGeneratingCommitMessage
                             ? null
@@ -1244,8 +1249,8 @@ class _GitPanelState extends ConsumerState<GitPanel>
                         icon: const Icon(LucideIcons.check, size: 13.5),
                         label: Text(
                           status.stagedFiles.isNotEmpty
-                              ? 'Коммит (${status.stagedFiles.length})'
-                              : 'Коммит все (${status.totalChangesCount})',
+                              ? l10n.commitStagedBtn(status.stagedFiles.length)
+                              : l10n.commitAllBtn(status.totalChangesCount),
                           style: const TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
@@ -1296,7 +1301,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                         label: Text(
                           status.ahead > 0
                               ? 'Push (${status.ahead})'
-                              : 'Коммит + Push',
+                              : l10n.commitAndPushBtn,
                           style: const TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
@@ -1336,7 +1341,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                 controller: _fileFilterController,
                 style: TextStyle(fontSize: 11.5, color: c.foreground),
                 decoration: InputDecoration(
-                  hintText: 'Фильтр изменённых файлов...',
+                  hintText: l10n.filterChangedFilesHint,
                   hintStyle: TextStyle(
                     fontSize: 11.5,
                     color: c.subtleForeground,
@@ -1383,7 +1388,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                     if (filteredConflicts.isNotEmpty) ...[
                       _buildCollapsibleHeader(
                         c: c,
-                        title: 'КОНФЛИКТЫ СЛИЯНИЯ (${filteredConflicts.length})',
+                        title: l10n.mergeConflictsHeader(filteredConflicts.length),
                         color: c.danger,
                         expanded: _conflictsExpanded,
                         onToggle: () => setState(
@@ -1411,7 +1416,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                               _buildMiniIconBtn(
                                 icon: LucideIcons.wrench,
                                 color: c.warning,
-                                tooltip: 'Разрешить конфликт',
+                                tooltip: l10n.resolveConflictTooltip,
                                 onTap: () {
                                   Navigator.of(context).push(
                                     MaterialPageRoute(
@@ -1425,7 +1430,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                               _buildMiniIconBtn(
                                 icon: LucideIcons.check,
                                 color: c.success,
-                                tooltip: 'Отметить решённым (git add)',
+                                tooltip: l10n.markResolvedTooltip,
                                 onTap: () => notifier.stageFile(f),
                               ),
                             ],
@@ -1436,7 +1441,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                     // 2. STAGED CHANGES
                     _buildCollapsibleHeader(
                       c: c,
-                      title: 'В ИНДЕКСЕ (${filteredStaged.length})',
+                      title: l10n.stagedHeader(filteredStaged.length),
                       color: c.success,
                       expanded: _stagedExpanded,
                       onToggle: () => setState(
@@ -1461,7 +1466,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                                     ),
                                     const SizedBox(width: 3),
                                     Text(
-                                      'Снять все',
+                                      l10n.unstageAllBtn,
                                       style: TextStyle(
                                         fontSize: 10.5,
                                         color: c.warning,
@@ -1479,7 +1484,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                         Padding(
                           padding: const EdgeInsets.fromLTRB(14, 5, 14, 8),
                           child: Text(
-                            'Индекс пуст — отметьте файлы «+» ниже или нажмите «Коммит все».',
+                            l10n.stagedEmptyHint,
                             style: TextStyle(
                               fontSize: 10.5,
                               color: c.subtleForeground,
@@ -1505,13 +1510,13 @@ class _GitPanelState extends ConsumerState<GitPanel>
                               _buildMiniIconBtn(
                                 icon: LucideIcons.file_code,
                                 color: c.mutedForeground,
-                                tooltip: 'Открыть файл в редакторе',
+                                tooltip: l10n.openFileInEditorTooltip,
                                 onTap: () => _openFileInEditor(f),
                               ),
                               _buildMiniIconBtn(
                                 icon: LucideIcons.minus,
                                 color: c.warning,
-                                tooltip: 'Убрать из индекса (Unstage)',
+                                tooltip: l10n.unstageTooltip,
                                 onTap: () => notifier.unstageFile(f),
                               ),
                             ],
@@ -1521,7 +1526,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                     // 3. WORKING TREE CHANGES
                     _buildCollapsibleHeader(
                       c: c,
-                      title: 'ИЗМЕНЕНИЯ (${workingFiles.length})',
+                      title: l10n.workingChangesHeader(workingFiles.length),
                       color: c.warning,
                       expanded: _workingExpanded,
                       onToggle: () => setState(
@@ -1532,7 +1537,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Tooltip(
-                                  message: 'Откатить все изменения',
+                                  message: l10n.discardAllTooltip,
                                   child: InkWell(
                                     onTap: () => _confirmDiscardAll(notifier),
                                     borderRadius: BorderRadius.circular(5),
@@ -1568,7 +1573,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                                         ),
                                         const SizedBox(width: 3),
                                         Text(
-                                          'В индекс все',
+                                          l10n.stageAllBtn,
                                           style: TextStyle(
                                             fontSize: 10.5,
                                             color: c.accent,
@@ -1607,19 +1612,19 @@ class _GitPanelState extends ConsumerState<GitPanel>
                             _buildMiniIconBtn(
                               icon: LucideIcons.eye_off,
                               color: c.subtleForeground,
-                              tooltip: 'Добавить в .gitignore',
+                              tooltip: l10n.addToGitignoreTooltip,
                               onTap: () => notifier.addToGitignore(f),
                             ),
                             _buildMiniIconBtn(
                               icon: LucideIcons.undo_2,
                               color: c.danger.withValues(alpha: 0.85),
-                              tooltip: 'Откатить изменения в файле (Discard)',
+                              tooltip: l10n.discardFileTooltip,
                               onTap: () => _confirmDiscardFile(f, notifier),
                             ),
                             _buildMiniIconBtn(
                               icon: LucideIcons.plus,
                               color: c.accent,
-                              tooltip: 'Добавить в индекс (Stage)',
+                              tooltip: l10n.stageFileTooltip,
                               onTap: () => notifier.stageFile(f),
                             ),
                           ],
@@ -1632,7 +1637,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                             horizontal: 12,
                           ),
                           child: Text(
-                            'Показано 150 из ${workingFiles.length} файлов. Добавьте build/ и .dart_tool/ в .gitignore',
+                            l10n.showing150OfFiles(workingFiles.length),
                             style: TextStyle(fontSize: 11, color: c.warning),
                           ),
                         ),
@@ -1649,6 +1654,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
     GitNotifier notifier,
     GitThemeColors c,
   ) {
+    final l10n = AppLocalizations.of(context)!;
     final latestCommit =
         status.recentCommits.isNotEmpty ? status.recentCommits.first : null;
 
@@ -1679,7 +1685,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
               ),
               const SizedBox(height: 12),
               Text(
-                'Рабочая копия чиста',
+                l10n.workingTreeCleanTitle,
                 style: TextStyle(
                   color: c.foreground,
                   fontSize: 14,
@@ -1688,7 +1694,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
               ),
               const SizedBox(height: 4),
               Text(
-                'На ветке «${status.currentBranch}» нет незакоммиченных правок.',
+                l10n.noUncommittedChangesOnBranch(status.currentBranch),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: c.mutedForeground, fontSize: 11.5),
               ),
@@ -1751,7 +1757,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                     ElevatedButton.icon(
                       onPressed: () => notifier.push(),
                       icon: const Icon(LucideIcons.cloud_upload, size: 14),
-                      label: Text('Отправить ${status.ahead} коммит(ов)'),
+                      label: Text(l10n.pushCommitsCount(status.ahead)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: c.accent,
                         foregroundColor: c.accentForeground,
@@ -1762,7 +1768,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                     ElevatedButton.icon(
                       onPressed: () => notifier.pull(),
                       icon: const Icon(LucideIcons.cloud_download, size: 14),
-                      label: Text('Скачать ${status.behind} коммит(ов)'),
+                      label: Text(l10n.pullCommitsCount(status.behind)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: c.warning,
                         foregroundColor: GitThemeColors.contrastOn(c.warning),
@@ -1778,7 +1784,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                         color: c.warning,
                       ),
                       label: Text(
-                        'Вернуть Stash (${status.stashes.length})',
+                        l10n.popStashCount(status.stashes.length),
                         style: TextStyle(color: c.warning, fontSize: 11.5),
                       ),
                       style: OutlinedButton.styleFrom(
@@ -1793,7 +1799,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                       color: c.accent,
                     ),
                     label: Text(
-                      'Новая ветка',
+                      l10n.newBranchBtn,
                       style: TextStyle(color: c.accent, fontSize: 11.5),
                     ),
                     style: OutlinedButton.styleFrom(
@@ -1860,6 +1866,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
     required GitNotifier notifier,
     required GitStatus status,
   }) {
+    final l10n = AppLocalizations.of(context)!;
     final c = GitThemeColors.resolve(context);
     showModalBottomSheet(
       context: context,
@@ -1899,7 +1906,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                 dense: true,
                 leading: Icon(LucideIcons.eye, color: c.accent, size: 18),
                 title: Text(
-                  'Просмотреть изменения (Diff)',
+                  l10n.viewDiffAction,
                   style: TextStyle(color: c.foreground, fontSize: 13),
                 ),
                 onTap: () {
@@ -1915,7 +1922,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                   size: 18,
                 ),
                 title: Text(
-                  'Открыть в редакторе кода',
+                  l10n.openInCodeEditorAction,
                   style: TextStyle(color: c.foreground, fontSize: 13),
                 ),
                 onTap: () {
@@ -1932,7 +1939,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                     size: 18,
                   ),
                   title: Text(
-                    'Убрать из индекса (Unstage)',
+                    l10n.unstageTooltip,
                     style: TextStyle(color: c.foreground, fontSize: 13),
                   ),
                   onTap: () {
@@ -1949,7 +1956,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                     size: 18,
                   ),
                   title: Text(
-                    'Добавить в индекс (Stage)',
+                    l10n.stageFileTooltip,
                     style: TextStyle(color: c.foreground, fontSize: 13),
                   ),
                   onTap: () {
@@ -1961,11 +1968,11 @@ class _GitPanelState extends ConsumerState<GitPanel>
                 dense: true,
                 leading: Icon(LucideIcons.undo_2, color: c.danger, size: 18),
                 title: Text(
-                  'Откатить изменения (Discard)',
+                  l10n.discardChangesAction,
                   style: TextStyle(color: c.danger, fontSize: 13),
                 ),
                 subtitle: Text(
-                  'Сбросить файл к состоянию последнего коммита',
+                  l10n.resetFileToLastCommitSubtitle,
                   style: TextStyle(color: c.subtleForeground, fontSize: 10.5),
                 ),
                 onTap: () {
@@ -1981,7 +1988,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                   size: 18,
                 ),
                 title: Text(
-                  'Добавить в .gitignore',
+                  l10n.addToGitignoreTooltip,
                   style: TextStyle(color: c.mutedForeground, fontSize: 13),
                 ),
                 onTap: () {
@@ -1997,7 +2004,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                   size: 18,
                 ),
                 title: Text(
-                  'Скопировать относительный путь',
+                  l10n.copyRelativePathAction,
                   style: TextStyle(color: c.mutedForeground, fontSize: 13),
                 ),
                 onTap: () {
@@ -2005,7 +2012,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                   Clipboard.setData(ClipboardData(text: file));
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('Путь скопирован: $file'),
+                      content: Text(l10n.pathCopiedValue(file)),
                       duration: const Duration(seconds: 2),
                     ),
                   );
@@ -2146,6 +2153,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
     GitNotifier notifier,
     GitThemeColors c,
   ) {
+    final l10n = AppLocalizations.of(context)!;
     final commits = status.recentCommits.where((item) {
       if (_commitFilter.isEmpty) return true;
       return item.message.toLowerCase().contains(_commitFilter) ||
@@ -2167,7 +2175,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                     controller: _commitSearchController,
                     style: TextStyle(fontSize: 11.5, color: c.foreground),
                     decoration: InputDecoration(
-                      hintText: 'Поиск по коммитам, SHA, автору, тегам...',
+                      hintText: l10n.searchCommitsHint,
                       hintStyle: TextStyle(
                         fontSize: 11.5,
                         color: c.subtleForeground,
@@ -2219,7 +2227,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                     color: c.accent,
                   ),
                   label: Text(
-                    'Граф',
+                    l10n.graphBtnLabel,
                     style: TextStyle(
                       fontSize: 11.5,
                       color: c.accent,
@@ -2243,7 +2251,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
           child: commits.isEmpty
               ? Center(
                   child: Text(
-                    'Коммиты не найдены',
+                    l10n.commitsNotFound,
                     style: TextStyle(color: c.mutedForeground, fontSize: 12),
                   ),
                 )
@@ -2391,6 +2399,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
   }
 
   void _showCommitInspectorSheet(GitCommitEntry commit, GitNotifier notifier) {
+    final l10n = AppLocalizations.of(context)!;
     final c = GitThemeColors.resolve(context);
     List<GitCommitFileEntry>? changedFiles;
     String? patchDiff;
@@ -2463,14 +2472,14 @@ class _GitPanelState extends ConsumerState<GitPanel>
                               size: 15,
                               color: c.mutedForeground,
                             ),
-                            tooltip: 'Скопировать полный SHA',
+                            tooltip: l10n.copyFullShaTooltip,
                             onPressed: () {
                               Clipboard.setData(
                                 ClipboardData(text: commit.hash),
                               );
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('SHA скопирован в буфер обмена'),
+                                SnackBar(
+                                  content: Text(l10n.shaCopiedToClipboard),
                                 ),
                               );
                             },
@@ -2512,7 +2521,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                           ),
                           _buildModalActionBtn(
                             icon: LucideIcons.undo_2,
-                            label: 'Revert (обратить)',
+                            label: l10n.revertActionLabel,
                             color: c.warning,
                             onTap: () {
                               Navigator.pop(modalCtx);
@@ -2521,7 +2530,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                           ),
                           _buildModalActionBtn(
                             icon: LucideIcons.git_branch_plus,
-                            label: 'Ветка отсюда',
+                            label: l10n.branchFromHereLabel,
                             color: c.accent,
                             onTap: () {
                               Navigator.pop(modalCtx);
@@ -2533,7 +2542,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                           ),
                           _buildModalActionBtn(
                             icon: LucideIcons.tag,
-                            label: 'Тег на коммит',
+                            label: l10n.tagCommitLabel,
                             color: c.success,
                             onTap: () {
                               Navigator.pop(modalCtx);
@@ -2545,7 +2554,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                           ),
                           _buildModalActionBtn(
                             icon: LucideIcons.rotate_ccw,
-                            label: 'Reset к коммиту...',
+                            label: l10n.resetToCommitLabel,
                             color: c.danger,
                             onTap: () {
                               Navigator.pop(modalCtx);
@@ -2562,7 +2571,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                           controller: scrollCtrl,
                           children: [
                             Text(
-                              'ЗАТРОНУТЫЕ ФАЙЛЫ (${changedFiles?.length ?? 0})',
+                              l10n.affectedFilesHeader(changedFiles?.length ?? 0),
                               style: TextStyle(
                                 color: c.subtleForeground,
                                 fontSize: 10.5,
@@ -2623,7 +2632,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                               ),
                             const SizedBox(height: 14),
                             Text(
-                              'ПОЛНЫЙ DIFF КОММИТА',
+                              l10n.fullCommitDiffHeader,
                               style: TextStyle(
                                 color: c.subtleForeground,
                                 fontSize: 10.5,
@@ -2640,7 +2649,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                                 border: Border.all(color: c.hairline),
                               ),
                               child: SelectableText(
-                                patchDiff ?? 'Загрузка diff...',
+                                patchDiff ?? l10n.loadingDiffEllipsis,
                                 style: GoogleFonts.jetBrainsMono(
                                   fontSize: 10.5,
                                   color: c.foreground.withValues(alpha: 0.85),
@@ -2706,6 +2715,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
     GitNotifier notifier,
     GitThemeColors c,
   ) {
+    final l10n = AppLocalizations.of(context)!;
     final localBranches = status.branches
         .where(
           (b) => _branchFilter.isEmpty || b.toLowerCase().contains(_branchFilter),
@@ -2730,7 +2740,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                   controller: _branchFilterController,
                   style: TextStyle(fontSize: 11.5, color: c.foreground),
                   decoration: InputDecoration(
-                    hintText: 'Поиск по веткам...',
+                    hintText: l10n.searchBranchesHint,
                     hintStyle: TextStyle(
                       fontSize: 11.5,
                       color: c.subtleForeground,
@@ -2771,9 +2781,12 @@ class _GitPanelState extends ConsumerState<GitPanel>
               child: ElevatedButton.icon(
                 onPressed: () => _showCreateBranchDialog(notifier),
                 icon: const Icon(LucideIcons.git_branch_plus, size: 13.5),
-                label: const Text(
-                  'Новая',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                label: Text(
+                  l10n.newShortBtn,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: c.accent,
@@ -2858,7 +2871,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                         Text(
                           status.remoteUrl != null
                               ? 'origin: ${_shortRemoteName(status.remoteUrl!)}'
-                              : 'Удалённый репозиторий не подключён',
+                              : l10n.remoteRepoNotConnected,
                           style: TextStyle(
                             fontSize: 10.5,
                             color: c.mutedForeground,
@@ -2871,7 +2884,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                   _buildMiniIconBtn(
                     icon: LucideIcons.pencil,
                     color: c.mutedForeground,
-                    tooltip: 'Переименовать текущую ветку',
+                    tooltip: l10n.renameCurrentBranchTooltip,
                     onTap: () =>
                         _showRenameBranchDialog(status.currentBranch, notifier),
                   ),
@@ -2885,14 +2898,14 @@ class _GitPanelState extends ConsumerState<GitPanel>
                   _buildModalActionBtn(
                     icon: LucideIcons.arrow_up_from_line,
                     label: status.ahead > 0
-                        ? 'Отправить (${status.ahead})'
-                        : 'Отправить ветку',
+                        ? l10n.pushCountBtn(status.ahead)
+                        : l10n.pushBranchBtn,
                     color: c.accent,
                     onTap: () => notifier.push(),
                   ),
                   _buildModalActionBtn(
                     icon: LucideIcons.git_graph,
-                    label: 'Дерево веток',
+                    label: l10n.branchTreeBtn,
                     color: c.mutedForeground,
                     onTap: () {
                       Navigator.of(context).push(
@@ -2926,7 +2939,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  'ЛОКАЛЬНЫЕ ВЕТКИ (${localBranches.length})',
+                  l10n.localBranchesHeader(localBranches.length),
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
@@ -2944,7 +2957,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Text(
-                'Ветки не найдены',
+                l10n.branchesNotFound,
                 style: TextStyle(fontSize: 11, color: c.subtleForeground),
               ),
             )
@@ -2996,8 +3009,8 @@ class _GitPanelState extends ConsumerState<GitPanel>
                             ),
                             Text(
                               isCurrent
-                                  ? 'Текущая ветка (HEAD)'
-                                  : 'Нажмите для переключения',
+                                  ? l10n.currentBranchHeadSubtitle
+                                  : l10n.tapToSwitchSubtitle,
                               style: TextStyle(
                                 fontSize: 10,
                                 color: c.subtleForeground,
@@ -3021,7 +3034,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            'Переключить',
+                            l10n.switchBranchBtn,
                             style: TextStyle(
                               fontSize: 10.5,
                               color: c.accent,
@@ -3035,20 +3048,20 @@ class _GitPanelState extends ConsumerState<GitPanel>
                         icon: LucideIcons.git_merge,
                         color: c.accentSecondary,
                         tooltip:
-                            'Влить $b в текущую ветку (${status.currentBranch})',
+                            l10n.mergeIntoCurrentTooltip(b, status.currentBranch),
                         onTap: () => notifier.mergeBranch(b),
                       ),
                       _buildMiniIconBtn(
                         icon: LucideIcons.trash_2,
                         color: c.danger,
-                        tooltip: 'Удалить ветку $b',
+                        tooltip: l10n.deleteBranchTooltip(b),
                         onTap: () => _confirmDeleteBranch(b, notifier),
                       ),
                     ] else
                       _buildMiniIconBtn(
                         icon: LucideIcons.pencil,
                         color: c.mutedForeground,
-                        tooltip: 'Переименовать текущую ветку',
+                        tooltip: l10n.renameCurrentBranchTooltip,
                         onTap: () => _showRenameBranchDialog(b, notifier),
                       ),
                   ],
@@ -3081,7 +3094,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          'УДАЛЁННЫЕ ВЕТКИ (${remoteBranches.length})',
+                          l10n.remoteBranchesHeader(remoteBranches.length),
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w700,
@@ -3179,7 +3192,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'STASH / ХРАНИЛИЩЕ (${status.stashes.length})',
+              l10n.stashStorageHeader(status.stashes.length),
               style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w700,
@@ -3197,7 +3210,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                 color: status.hasChanges ? c.warning : c.subtleForeground,
               ),
               label: Text(
-                'Спрятать в Stash',
+                l10n.stashChangesAction,
                 style: TextStyle(
                   fontSize: 11,
                   color: status.hasChanges ? c.warning : c.subtleForeground,
@@ -3220,7 +3233,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
               border: Border.all(color: c.hairline),
             ),
             child: Text(
-              'Список Stash пуст. Временное хранилище позволяет отложить правки перед переключением ветки.',
+              l10n.stashEmptyDesc,
               style: TextStyle(fontSize: 11, color: c.mutedForeground),
             ),
           )
@@ -3260,7 +3273,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                       if (st.branch.isNotEmpty) ...[
                         const SizedBox(width: 6),
                         Text(
-                          'на ${st.branch}',
+                          l10n.onBranchLabel(st.branch),
                           style: TextStyle(
                             fontSize: 10.5,
                             color: c.mutedForeground,
@@ -3336,6 +3349,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
     GitNotifier notifier,
     GitThemeColors c,
   ) {
+    final l10n = AppLocalizations.of(context)!;
     final ghService = GitHubService();
     final ghUserLogin = ghService.currentUser?['login']?.toString();
 
@@ -3361,7 +3375,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                       Icon(LucideIcons.globe, size: 15, color: c.accent),
                       const SizedBox(width: 6),
                       Text(
-                        'Удалённый репозиторий (Origin)',
+                        l10n.remoteOriginTitle,
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -3374,7 +3388,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                     onPressed: () => _showGitSettingsDialog(status, notifier),
                     icon: Icon(LucideIcons.pencil, size: 12, color: c.accent),
                     label: Text(
-                      'Изменить',
+                      l10n.changeActionBtn,
                       style: TextStyle(fontSize: 11, color: c.accent),
                     ),
                     style: TextButton.styleFrom(
@@ -3393,8 +3407,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                   border: Border.all(color: c.hairline),
                 ),
                 child: SelectableText(
-                  status.remoteUrl ??
-                      'Remote origin не задан. Нажмите «Изменить», чтобы подключить GitHub.',
+                  status.remoteUrl ?? l10n.remoteOriginNotSet,
                   style: GoogleFonts.jetBrainsMono(
                     fontSize: 11,
                     color: status.remoteUrl != null ? c.foreground : c.warning,
@@ -3412,7 +3425,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'Автор: ${status.userName ?? "Quantum Developer"} <${status.userEmail ?? "dev@quantum-ide.local"}>',
+                      '${l10n.authorLabel}: ${status.userName ?? "Quantum Developer"} <${status.userEmail ?? "dev@quantum-ide.local"}>',
                       style: TextStyle(fontSize: 11, color: c.mutedForeground),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -3433,8 +3446,8 @@ class _GitPanelState extends ConsumerState<GitPanel>
                   Expanded(
                     child: Text(
                       ghService.isAuthenticated
-                          ? 'GitHub подключён${ghUserLogin != null ? " (@$ghUserLogin)" : ""}'
-                          : 'GitHub токен не подключён',
+                          ? l10n.githubConnectedUser(ghUserLogin != null ? ' (@$ghUserLogin)' : '')
+                          : l10n.githubTokenNotConnected,
                       style: TextStyle(
                         fontSize: 11,
                         color:
@@ -3456,7 +3469,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                         visualDensity: VisualDensity.compact,
                       ),
                       child: Text(
-                        'Войти',
+                        l10n.signInBtn,
                         style: TextStyle(fontSize: 11, color: c.accent),
                       ),
                     ),
@@ -3484,7 +3497,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Релиз и облачная сборка APK',
+                      l10n.releaseAndCloudBuildTitle,
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
@@ -3515,7 +3528,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
               ),
               const SizedBox(height: 6),
               Text(
-                'Создаёт семантический Git-тег (vX.Y.Z) и пушит в GitHub для запуска GitHub Actions.',
+                l10n.releaseAndCloudBuildDesc,
                 style: TextStyle(fontSize: 11, color: c.mutedForeground),
               ),
               const SizedBox(height: 10),
@@ -3531,9 +3544,9 @@ class _GitPanelState extends ConsumerState<GitPanel>
                           LucideIcons.cloud_lightning,
                           size: 14,
                         ),
-                        label: const Text(
-                          'Выпустить релиз + APK',
-                          style: TextStyle(
+                        label: Text(
+                          l10n.releaseAndApkBtn,
+                          style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
@@ -3558,7 +3571,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                           _showCreateTagDialog(notifier, status: status),
                       icon: Icon(LucideIcons.tag, size: 13, color: c.accent),
                       label: Text(
-                        '+ Тег',
+                        l10n.addTagBtn,
                         style: TextStyle(fontSize: 11, color: c.accent),
                       ),
                       style: OutlinedButton.styleFrom(
@@ -3578,7 +3591,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
 
         // Tags List
         Text(
-          'ТЕГИ ВЕРСИЙ (${status.tags.length})',
+          l10n.versionTagsHeader(status.tags.length),
           style: TextStyle(
             fontSize: 10.5,
             fontWeight: FontWeight.w700,
@@ -3589,7 +3602,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
         const SizedBox(height: 6),
         if (status.tags.isEmpty)
           Text(
-            'Теги ещё не созданы',
+            l10n.noTagsCreatedYet,
             style: TextStyle(fontSize: 11, color: c.subtleForeground),
           )
         else
@@ -3648,7 +3661,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                   _buildMiniIconBtn(
                     icon: LucideIcons.trash_2,
                     color: c.danger,
-                    tooltip: 'Удалить тег ${t.name}',
+                    tooltip: l10n.deleteTagTooltip(t.name),
                     onTap: () => notifier.deleteTag(t.name),
                   ),
                 ],
@@ -3665,6 +3678,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
 
   void _showBranchPickerModal(GitStatus status, GitNotifier notifier) {
     final c = GitThemeColors.resolve(context);
+    final l10n = AppLocalizations.of(context)!;
     showModalBottomSheet(
       context: context,
       backgroundColor: c.card,
@@ -3683,7 +3697,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Переключение и слияние веток',
+                      l10n.switchAndMergeBranchesTitle,
                       style: TextStyle(
                         color: c.foreground,
                         fontSize: 14,
@@ -3697,7 +3711,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                       },
                       icon: Icon(LucideIcons.plus, size: 13, color: c.accent),
                       label: Text(
-                        'Создать ветку',
+                        l10n.createBranchBtn,
                         style: TextStyle(color: c.accent, fontSize: 12),
                       ),
                     ),
@@ -3739,7 +3753,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                                     notifier.mergeBranch(b);
                                   },
                                   child: Text(
-                                    'Merge в текущую',
+                                    l10n.mergeIntoCurrentBtn,
                                     style: TextStyle(
                                       fontSize: 11,
                                       color: c.accentSecondary,
@@ -3783,6 +3797,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
 
   void _showCreateBranchDialog(GitNotifier notifier, {String? fromRef}) {
     final c = GitThemeColors.resolve(context);
+    final l10n = AppLocalizations.of(context)!;
     final ctrl = TextEditingController();
     showDialog(
       context: context,
@@ -3793,7 +3808,9 @@ class _GitPanelState extends ConsumerState<GitPanel>
           side: BorderSide(color: c.hairline),
         ),
         title: Text(
-          fromRef != null ? 'Новая ветка от $fromRef' : 'Создать новую ветку',
+          fromRef != null
+              ? l10n.newBranchFromRefTitle(fromRef)
+              : l10n.createNewBranchTitle,
           style: TextStyle(
             color: c.foreground,
             fontSize: 15,
@@ -3805,7 +3822,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
           autofocus: true,
           style: TextStyle(color: c.foreground, fontSize: 13),
           decoration: InputDecoration(
-            hintText: 'Например: feat/new-ui или fix/auth',
+            hintText: l10n.branchNameExampleHint,
             hintStyle: TextStyle(color: c.subtleForeground, fontSize: 12),
             filled: true,
             fillColor: c.inputFill,
@@ -3818,7 +3835,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Отмена', style: TextStyle(color: c.mutedForeground)),
+            child: Text(l10n.cancel, style: TextStyle(color: c.mutedForeground)),
           ),
           ElevatedButton(
             onPressed: () {
@@ -3837,15 +3854,16 @@ class _GitPanelState extends ConsumerState<GitPanel>
               foregroundColor: c.accentForeground,
               elevation: 0,
             ),
-            child: const Text('Создать и перейти'),
+            child: Text(l10n.createAndSwitchBtn),
           ),
         ],
       ),
-    );
+    ).whenComplete(ctrl.dispose);
   }
 
   void _showRenameBranchDialog(String oldName, GitNotifier notifier) {
     final c = GitThemeColors.resolve(context);
+    final l10n = AppLocalizations.of(context)!;
     final ctrl = TextEditingController(text: oldName);
     showDialog(
       context: context,
@@ -3856,7 +3874,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
           side: BorderSide(color: c.hairline),
         ),
         title: Text(
-          'Переименовать ветку',
+          l10n.renameBranchTitle,
           style: TextStyle(color: c.foreground, fontSize: 15),
         ),
         content: TextField(
@@ -3875,7 +3893,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Отмена', style: TextStyle(color: c.mutedForeground)),
+            child: Text(l10n.cancel, style: TextStyle(color: c.mutedForeground)),
           ),
           ElevatedButton(
             onPressed: () {
@@ -3890,15 +3908,16 @@ class _GitPanelState extends ConsumerState<GitPanel>
               foregroundColor: c.accentForeground,
               elevation: 0,
             ),
-            child: const Text('Переименовать'),
+            child: Text(l10n.renameBtn),
           ),
         ],
       ),
-    );
+    ).whenComplete(ctrl.dispose);
   }
 
   void _confirmDeleteBranch(String branch, GitNotifier notifier) {
     final c = GitThemeColors.resolve(context);
+    final l10n = AppLocalizations.of(context)!;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -3908,17 +3927,17 @@ class _GitPanelState extends ConsumerState<GitPanel>
           side: BorderSide(color: c.hairline),
         ),
         title: Text(
-          'Удалить ветку $branch?',
+          l10n.deleteBranchQuestion(branch),
           style: TextStyle(color: c.foreground, fontSize: 15),
         ),
         content: Text(
-          'Локальная ветка будет удалена.',
+          l10n.localBranchWillBeDeleted,
           style: TextStyle(color: c.mutedForeground, fontSize: 12),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Отмена', style: TextStyle(color: c.mutedForeground)),
+            child: Text(l10n.cancel, style: TextStyle(color: c.mutedForeground)),
           ),
           ElevatedButton(
             onPressed: () {
@@ -3930,7 +3949,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
               foregroundColor: GitThemeColors.contrastOn(c.danger),
               elevation: 0,
             ),
-            child: const Text('Удалить'),
+            child: Text(l10n.deleteBtn),
           ),
         ],
       ),
@@ -3939,6 +3958,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
 
   void _showResetCommitDialog(GitCommitEntry commit, GitNotifier notifier) {
     final c = GitThemeColors.resolve(context);
+    final l10n = AppLocalizations.of(context)!;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -3948,7 +3968,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
           side: BorderSide(color: c.hairline),
         ),
         title: Text(
-          'Reset к коммиту ${commit.shortHash}',
+          l10n.resetToCommitTitle(commit.shortHash),
           style: TextStyle(color: c.foreground, fontSize: 15),
         ),
         content: Column(
@@ -3963,8 +3983,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
             _buildResetOptionTile(
               c: c,
               title: 'Soft (--soft)',
-              subtitle:
-                  'Переместить HEAD, но оставить все изменения в Индексе (Staged)',
+              subtitle: l10n.resetSoftSubtitle,
               color: c.success,
               onTap: () {
                 Navigator.pop(ctx);
@@ -3975,8 +3994,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
             _buildResetOptionTile(
               c: c,
               title: 'Mixed (--mixed)',
-              subtitle:
-                  'Переместить HEAD и оставить файлы изменёнными в Рабочей копии',
+              subtitle: l10n.resetMixedSubtitle,
               color: c.warning,
               onTap: () {
                 Navigator.pop(ctx);
@@ -3987,8 +4005,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
             _buildResetOptionTile(
               c: c,
               title: 'Hard (--hard)',
-              subtitle:
-                  'Полностью откатить код к этому коммиту (несохранённые правки удалятся!)',
+              subtitle: l10n.resetHardSubtitle,
               color: c.danger,
               onTap: () {
                 Navigator.pop(ctx);
@@ -4000,7 +4017,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Отмена', style: TextStyle(color: c.mutedForeground)),
+            child: Text(l10n.cancel, style: TextStyle(color: c.mutedForeground)),
           ),
         ],
       ),
@@ -4048,6 +4065,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
 
   void _showQuickStashDialog(GitStatus status, GitNotifier notifier) {
     final c = GitThemeColors.resolve(context);
+    final l10n = AppLocalizations.of(context)!;
     final ctrl = TextEditingController();
     showDialog(
       context: context,
@@ -4058,7 +4076,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
           side: BorderSide(color: c.hairline),
         ),
         title: Text(
-          'Спрятать изменения в Stash',
+          l10n.stashChangesDialogTitle,
           style: TextStyle(color: c.foreground, fontSize: 15),
         ),
         content: TextField(
@@ -4066,7 +4084,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
           autofocus: true,
           style: TextStyle(color: c.foreground, fontSize: 13),
           decoration: InputDecoration(
-            hintText: 'Описание Stash (необязательно)...',
+            hintText: l10n.stashDescOptionalHint,
             hintStyle: TextStyle(color: c.subtleForeground, fontSize: 12),
             filled: true,
             fillColor: c.inputFill,
@@ -4079,7 +4097,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Отмена', style: TextStyle(color: c.mutedForeground)),
+            child: Text(l10n.cancel, style: TextStyle(color: c.mutedForeground)),
           ),
           ElevatedButton(
             onPressed: () {
@@ -4091,17 +4109,18 @@ class _GitPanelState extends ConsumerState<GitPanel>
               foregroundColor: GitThemeColors.contrastOn(c.warning),
               elevation: 0,
             ),
-            child: const Text('В Stash'),
+            child: Text(l10n.toStashBtn),
           ),
         ],
       ),
-    );
+    ).whenComplete(ctrl.dispose);
   }
 
   void _showStashDiffModal(GitStashEntry stash, GitNotifier notifier) async {
     final c = GitThemeColors.resolve(context);
     final diff = await notifier.getStashDiff(stash.ref);
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
     showModalBottomSheet(
       context: context,
       backgroundColor: c.card,
@@ -4135,7 +4154,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
               ),
               child: SingleChildScrollView(
                 child: SelectableText(
-                  diff.isNotEmpty ? diff : 'Нет данных diff',
+                  diff.isNotEmpty ? diff : l10n.noDiffData,
                   style: GoogleFonts.jetBrainsMono(
                     fontSize: 11,
                     color: c.foreground.withValues(alpha: 0.85),
@@ -4154,6 +4173,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
     final savedToken = await storage.retrieve('github_token') ?? '';
     if (!mounted) return;
     final c = GitThemeColors.resolve(context);
+    final l10n = AppLocalizations.of(context)!;
 
     final tokenCtrl = TextEditingController(text: savedToken);
     final remoteCtrl = TextEditingController(text: status.remoteUrl ?? '');
@@ -4221,7 +4241,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                 Icon(LucideIcons.git_pull_request, color: c.accent, size: 18),
                 const SizedBox(width: 8),
                 Text(
-                  'Настройки Git и GitHub',
+                  l10n.gitAndGithubSettingsTitle,
                   style: TextStyle(
                     color: c.foreground,
                     fontSize: 15,
@@ -4280,7 +4300,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      'Создать на GitHub',
+                                      l10n.createOnGithubTab,
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,
@@ -4329,7 +4349,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      'Существующий URL',
+                                      l10n.existingUrlTab,
                                       style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,
@@ -4369,7 +4389,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
-                                  'GitHub Персональный токен (PAT):',
+                                  l10n.githubPatLabel,
                                   style: TextStyle(
                                     color: c.foreground,
                                     fontSize: 11.5,
@@ -4403,7 +4423,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Нужен для отправки кода и создания репозиториев (права repo и workflow).',
+                            l10n.githubPatDesc,
                             style: TextStyle(
                               color: c.mutedForeground,
                               fontSize: 10.5,
@@ -4440,7 +4460,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                                       size: 14,
                                       color: c.accent,
                                     ),
-                                    tooltip: 'Вставить из буфера',
+                                    tooltip: l10n.pasteFromClipboardTooltip,
                                     onPressed: () async {
                                       final data = await Clipboard.getData(
                                         Clipboard.kTextPlain,
@@ -4478,12 +4498,16 @@ class _GitPanelState extends ConsumerState<GitPanel>
                                             setDialogState(() {
                                               isVerifyingToken = false;
                                               if (ok) {
-                                                tokenVerifyStatus =
-                                                    '✓ Токен валиден (@${GitHubService().currentUser?['login'] ?? ''})';
+                                                tokenVerifyStatus = l10n.tokenValidMsg(
+                                                  GitHubService()
+                                                          .currentUser?['login']
+                                                          ?.toString() ??
+                                                      '',
+                                                );
                                                 tokenVerifyColor = c.success;
                                               } else {
                                                 tokenVerifyStatus =
-                                                    '⚠ Ошибка проверки токена';
+                                                    l10n.tokenCheckWarning;
                                                 tokenVerifyColor = c.warning;
                                               }
                                             });
@@ -4491,7 +4515,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                                             setDialogState(() {
                                               isVerifyingToken = false;
                                               tokenVerifyStatus =
-                                                  '✗ Ошибка: $e';
+                                                  l10n.errorPrefix(e.toString());
                                               tokenVerifyColor = c.danger;
                                             });
                                           }
@@ -4509,9 +4533,9 @@ class _GitPanelState extends ConsumerState<GitPanel>
                                           LucideIcons.shield_check,
                                           size: 12,
                                         ),
-                                  label: const Text(
-                                    'Проверить токен',
-                                    style: TextStyle(fontSize: 10.5),
+                                  label: Text(
+                                    l10n.checkTokenBtn,
+                                    style: const TextStyle(fontSize: 10.5),
                                   ),
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: c.accent,
@@ -4548,7 +4572,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                     // Section 2: New Repo Creation vs Existing Remote URL
                     if (isCreatingNewRepo) ...[
                       Text(
-                        'Название нового репозитория на GitHub:',
+                        l10n.newGithubRepoNameLabel,
                         style: TextStyle(
                           color: c.mutedForeground,
                           fontSize: 11,
@@ -4565,7 +4589,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Описание репозитория (необязательно):',
+                        l10n.repoDescOptionalLabel,
                         style: TextStyle(
                           color: c.mutedForeground,
                           fontSize: 11,
@@ -4576,11 +4600,11 @@ class _GitPanelState extends ConsumerState<GitPanel>
                         controller: newRepoDescCtrl,
                         style: TextStyle(color: c.foreground, fontSize: 12),
                         decoration:
-                            fieldDecoration(hint: 'Краткое описание проекта...'),
+                            fieldDecoration(hint: l10n.shortProjectDescHint),
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        'Доступ к репозиторию (Приватность):',
+                        l10n.repoPrivacyLabel,
                         style: TextStyle(
                           color: c.mutedForeground,
                           fontSize: 11,
@@ -4621,7 +4645,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
-                                          'Приватный',
+                                          l10n.privateRepoLabel,
                                           style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.bold,
@@ -4634,7 +4658,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      'Закрыт от всех. Код виден только вам.',
+                                      l10n.privateRepoDesc,
                                       style: TextStyle(
                                         fontSize: 9.5,
                                         color: c.mutedForeground,
@@ -4677,7 +4701,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
-                                          'Публичный',
+                                          l10n.publicRepoLabel,
                                           style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.bold,
@@ -4690,7 +4714,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      'Открыт для всех в интернете.',
+                                      l10n.publicRepoDesc,
                                       style: TextStyle(
                                         fontSize: 9.5,
                                         color: c.mutedForeground,
@@ -4712,7 +4736,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                       ],
                     ] else ...[
                       Text(
-                        'Удалённый репозиторий (Remote URL origin):',
+                        l10n.remoteUrlOriginLabel,
                         style: TextStyle(
                           color: c.mutedForeground,
                           fontSize: 11,
@@ -4726,14 +4750,14 @@ class _GitPanelState extends ConsumerState<GitPanel>
                           fontSize: 12,
                         ),
                         decoration: fieldDecoration(
-                          hint: 'https://github.com/пользователь/репозиторий.git',
+                          hint: l10n.remoteUrlHint,
                           suffixIcon: IconButton(
                             icon: Icon(
                               LucideIcons.clipboard,
                               size: 14,
                               color: c.accent,
                             ),
-                            tooltip: 'Вставить из буфера',
+                            tooltip: l10n.pasteFromClipboardTooltip,
                             onPressed: () async {
                               final data = await Clipboard.getData(
                                 Clipboard.kTextPlain,
@@ -4751,7 +4775,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
 
                     // Section 3: Author info
                     Text(
-                      'Имя автора коммитов (user.name):',
+                      l10n.commitAuthorNameLabel,
                       style: TextStyle(color: c.mutedForeground, fontSize: 11),
                     ),
                     const SizedBox(height: 4),
@@ -4762,7 +4786,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Email автора коммитов (user.email):',
+                      l10n.commitAuthorEmailLabel,
                       style: TextStyle(color: c.mutedForeground, fontSize: 11),
                     ),
                     const SizedBox(height: 4),
@@ -4779,7 +4803,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
                 child:
-                    Text('Отмена', style: TextStyle(color: c.mutedForeground)),
+                    Text(l10n.cancel, style: TextStyle(color: c.mutedForeground)),
               ),
               if (isCreatingNewRepo)
                 ElevatedButton.icon(
@@ -4793,15 +4817,14 @@ class _GitPanelState extends ConsumerState<GitPanel>
                           }
                           if (!GitHubService().isAuthenticated) {
                             setDialogState(() {
-                              repoCreateError =
-                                  'Для создания репозитория необходимо ввести и проверить GitHub токен (PAT)';
+                              repoCreateError = l10n.enterValidPatForRepo;
                             });
                             return;
                           }
                           final repoName = newRepoNameCtrl.text.trim();
                           if (repoName.isEmpty) {
                             setDialogState(() {
-                              repoCreateError = 'Введите название репозитория';
+                              repoCreateError = l10n.enterRepoNameError;
                             });
                             return;
                           }
@@ -4830,10 +4853,16 @@ class _GitPanelState extends ConsumerState<GitPanel>
                             if (ctx.mounted) Navigator.pop(ctx);
                             await notifier.push();
                             if (mounted && context.mounted) {
+                              final visLabel = isPrivateRepo
+                                  ? l10n.privateRepoLabel
+                                  : l10n.publicRepoLabel;
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    '✓ Репозиторий «$repoName» (${isPrivateRepo ? "Приватный" : "Публичный"}) создан и отправлен на GitHub!',
+                                    l10n.repoCreatedAndPushed(
+                                      repoName,
+                                      visLabel,
+                                    ),
                                   ),
                                   backgroundColor: c.success,
                                 ),
@@ -4843,7 +4872,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                             setDialogState(() {
                               isCreatingRepoNow = false;
                               repoCreateError = GitHubService().lastError ??
-                                  'Не удалось создать репозиторий на GitHub';
+                                  l10n.failedToCreateGithubRepo;
                             });
                           }
                         },
@@ -4859,8 +4888,12 @@ class _GitPanelState extends ConsumerState<GitPanel>
                       : const Icon(LucideIcons.rocket, size: 14),
                   label: Text(
                     isCreatingRepoNow
-                        ? 'Создание...'
-                        : 'Создать и Push (${isPrivateRepo ? "Приватный" : "Публичный"})',
+                        ? l10n.creatingEllipsis
+                        : l10n.createAndPushBtn(
+                            isPrivateRepo
+                                ? l10n.privateRepoLabel
+                                : l10n.publicRepoLabel,
+                          ),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: c.accent,
@@ -4891,7 +4924,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                     foregroundColor: c.accent,
                     side: BorderSide(color: c.border),
                   ),
-                  child: const Text('Сохранить'),
+                  child: Text(l10n.saveBtn),
                 ),
                 ElevatedButton.icon(
                   onPressed: () async {
@@ -4913,7 +4946,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                     await notifier.push();
                   },
                   icon: const Icon(LucideIcons.cloud_upload, size: 14),
-                  label: const Text('Сохранить и Push'),
+                  label: Text(l10n.saveAndPushBtn),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: c.accent,
                     foregroundColor: c.accentForeground,
@@ -4926,10 +4959,17 @@ class _GitPanelState extends ConsumerState<GitPanel>
         },
       ),
     );
+    tokenCtrl.dispose();
+    remoteCtrl.dispose();
+    nameCtrl.dispose();
+    emailCtrl.dispose();
+    newRepoNameCtrl.dispose();
+    newRepoDescCtrl.dispose();
   }
 
   void _confirmForcePush(GitNotifier notifier) {
     final c = GitThemeColors.resolve(context);
+    final l10n = AppLocalizations.of(context)!;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -4939,17 +4979,17 @@ class _GitPanelState extends ConsumerState<GitPanel>
           side: BorderSide(color: c.hairline),
         ),
         title: Text(
-          'Выполнить Force Push?',
+          l10n.forcePushQuestion,
           style: TextStyle(color: c.foreground, fontSize: 15),
         ),
         content: Text(
-          'Будет выполнен безопасный git push --force-with-lease (полезно после Amend или Reset).',
+          l10n.forcePushDesc,
           style: TextStyle(color: c.mutedForeground, fontSize: 12),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Отмена', style: TextStyle(color: c.mutedForeground)),
+            child: Text(l10n.cancel, style: TextStyle(color: c.mutedForeground)),
           ),
           ElevatedButton(
             onPressed: () {
@@ -4970,6 +5010,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
 
   void _confirmDiscardFile(String file, GitNotifier notifier) {
     final c = GitThemeColors.resolve(context);
+    final l10n = AppLocalizations.of(context)!;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -4979,17 +5020,17 @@ class _GitPanelState extends ConsumerState<GitPanel>
           side: BorderSide(color: c.hairline),
         ),
         title: Text(
-          'Откатить изменения в файле?',
+          l10n.discardFileQuestion,
           style: TextStyle(color: c.foreground, fontSize: 15),
         ),
         content: Text(
-          'Все несохранённые правки в «$file» будут возвращены к последнему коммиту.',
+          l10n.discardFileDesc(file),
           style: TextStyle(color: c.mutedForeground, fontSize: 12),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Отмена', style: TextStyle(color: c.mutedForeground)),
+            child: Text(l10n.cancel, style: TextStyle(color: c.mutedForeground)),
           ),
           ElevatedButton(
             onPressed: () {
@@ -5001,7 +5042,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
               foregroundColor: GitThemeColors.contrastOn(c.danger),
               elevation: 0,
             ),
-            child: const Text('Откатить'),
+            child: Text(l10n.discardBtn),
           ),
         ],
       ),
@@ -5010,6 +5051,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
 
   void _confirmDiscardAll(GitNotifier notifier) {
     final c = GitThemeColors.resolve(context);
+    final l10n = AppLocalizations.of(context)!;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -5019,17 +5061,17 @@ class _GitPanelState extends ConsumerState<GitPanel>
           side: BorderSide(color: c.hairline),
         ),
         title: Text(
-          'Откатить ВСЕ изменения?',
+          l10n.discardAllQuestion,
           style: TextStyle(color: c.foreground, fontSize: 15),
         ),
         content: Text(
-          'Будет выполнен git reset --hard HEAD && git clean -fd. Все незакоммиченные правки будут удалены.',
+          l10n.discardAllDesc,
           style: TextStyle(color: c.mutedForeground, fontSize: 12),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Отмена', style: TextStyle(color: c.mutedForeground)),
+            child: Text(l10n.cancel, style: TextStyle(color: c.mutedForeground)),
           ),
           ElevatedButton(
             onPressed: () {
@@ -5041,7 +5083,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
               foregroundColor: GitThemeColors.contrastOn(c.danger),
               elevation: 0,
             ),
-            child: const Text('Откатить всё'),
+            child: Text(l10n.discardAllBtn),
           ),
         ],
       ),
@@ -5054,6 +5096,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
     String? commitHash,
   }) {
     final c = GitThemeColors.resolve(context);
+    final l10n = AppLocalizations.of(context)!;
     final tagCtrl =
         TextEditingController(text: _suggestNextVersionTag(status, 'patch'));
     final msgCtrl = TextEditingController(text: 'Release');
@@ -5069,7 +5112,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
             side: BorderSide(color: c.hairline),
           ),
           title: Text(
-            'Создать тег версии',
+            l10n.createVersionTagTitle,
             style: TextStyle(color: c.foreground, fontSize: 15),
           ),
           content: Column(
@@ -5079,7 +5122,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                 controller: tagCtrl,
                 style: GoogleFonts.jetBrainsMono(color: c.warning, fontSize: 13),
                 decoration: InputDecoration(
-                  labelText: 'Имя тега (например v1.0.1)',
+                  labelText: l10n.tagNameExampleLabel,
                   labelStyle: TextStyle(color: c.mutedForeground, fontSize: 12),
                   filled: true,
                   fillColor: c.inputFill,
@@ -5094,7 +5137,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                 controller: msgCtrl,
                 style: TextStyle(color: c.foreground, fontSize: 12),
                 decoration: InputDecoration(
-                  labelText: 'Описание',
+                  labelText: l10n.descriptionLabel,
                   labelStyle: TextStyle(color: c.mutedForeground, fontSize: 12),
                   filled: true,
                   fillColor: c.inputFill,
@@ -5110,7 +5153,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                 activeColor: c.accent,
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  'Отправить тег в GitHub (git push --tags)',
+                  l10n.pushTagToGithubLabel,
                   style: TextStyle(color: c.mutedForeground, fontSize: 11),
                 ),
                 onChanged: (v) => setDialogState(() => pushRemote = v ?? false),
@@ -5120,7 +5163,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: Text('Отмена', style: TextStyle(color: c.mutedForeground)),
+              child: Text(l10n.cancel, style: TextStyle(color: c.mutedForeground)),
             ),
             ElevatedButton(
               onPressed: () {
@@ -5139,12 +5182,15 @@ class _GitPanelState extends ConsumerState<GitPanel>
                 foregroundColor: c.accentForeground,
                 elevation: 0,
               ),
-              child: const Text('Создать тег'),
+              child: Text(l10n.createTagBtn),
             ),
           ],
         ),
       ),
-    );
+    ).whenComplete(() {
+      tagCtrl.dispose();
+      msgCtrl.dispose();
+    });
   }
 
   String _suggestNextVersionTag(GitStatus? status, String bumpType) {
@@ -5177,6 +5223,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
 
   void _showReleaseAndBuildModal(GitStatus status, GitNotifier notifier) {
     final c = GitThemeColors.resolve(context);
+    final l10n = AppLocalizations.of(context)!;
     final tagCtrl =
         TextEditingController(text: _suggestNextVersionTag(status, 'patch'));
     final notesCtrl = TextEditingController(
@@ -5206,7 +5253,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Выпуск релиза и сборка APK в GitHub Actions',
+                l10n.releaseAndBuildModalTitle,
                 style: TextStyle(
                   color: c.foreground,
                   fontSize: 15,
@@ -5218,7 +5265,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                 controller: tagCtrl,
                 style: GoogleFonts.jetBrainsMono(color: c.warning, fontSize: 13),
                 decoration: InputDecoration(
-                  labelText: 'Тег релиза (vX.Y.Z)',
+                  labelText: l10n.releaseTagLabel,
                   labelStyle: TextStyle(color: c.mutedForeground, fontSize: 12),
                   filled: true,
                   fillColor: c.inputFill,
@@ -5233,7 +5280,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                 controller: notesCtrl,
                 style: TextStyle(color: c.foreground, fontSize: 12),
                 decoration: InputDecoration(
-                  labelText: 'Описание релиза',
+                  labelText: l10n.releaseNotesLabel,
                   labelStyle: TextStyle(color: c.mutedForeground, fontSize: 12),
                   filled: true,
                   fillColor: c.inputFill,
@@ -5285,8 +5332,8 @@ class _GitPanelState extends ConsumerState<GitPanel>
                 icon: const Icon(LucideIcons.rocket, size: 15),
                 label: Text(
                   isReleasing
-                      ? 'Отправка в GitHub...'
-                      : 'Закоммитить, создать тег и запустить сборку',
+                      ? l10n.pushingToGithubEllipsis
+                      : l10n.commitTagAndBuildBtn,
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: c.accent,
@@ -5298,11 +5345,15 @@ class _GitPanelState extends ConsumerState<GitPanel>
           ),
         ),
       ),
-    );
+    ).whenComplete(() {
+      tagCtrl.dispose();
+      notesCtrl.dispose();
+    });
   }
 
   void _showGitGuideModal() {
     final c = GitThemeColors.resolve(context);
+    final l10n = AppLocalizations.of(context)!;
     showModalBottomSheet(
       context: context,
       backgroundColor: c.card,
@@ -5322,7 +5373,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Как устроен Git в Quantum IDE',
+                      l10n.gitGuideModalTitle,
                       style: TextStyle(
                         color: c.foreground,
                         fontSize: 14,
@@ -5334,16 +5385,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
               ),
               const SizedBox(height: 12),
               Text(
-                '1. Рабочая копия → Индекс (Staged):\n'
-                '   • Изменённые (M) и новые (U) файлы отображаются во вкладке «Изменения».\n'
-                '   • Нажмите на файл для просмотра Diff или «+» для добавления в индекс.\n\n'
-                '2. Коммит и Conventional Commits:\n'
-                '   • Выберите префикс (feat:, fix:, refactor:) или нажмите «✨ AI» для автоописания.\n'
-                '   • Флаг «Amend» дополнит последний коммит без создания нового.\n\n'
-                '3. История и граф веток:\n'
-                '   • Нажмите на коммит в истории для просмотра патча, Cherry-pick, Revert или Reset.\n\n'
-                '4. Ветки и Stash:\n'
-                '   • Во вкладке «Ветки» переключайте локальные и удалённые ветки, выполняйте Merge и управляйте Stash.',
+                l10n.gitGuideModalBody,
                 style: TextStyle(
                   color: c.mutedForeground,
                   fontSize: 11.5,
@@ -5358,6 +5400,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
   }
 
   Widget _buildNoRepoView(GitNotifier notifier, GitThemeColors c) {
+    final l10n = AppLocalizations.of(context)!;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -5375,7 +5418,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
               Icon(LucideIcons.folder_git_2, size: 42, color: c.accent),
               const SizedBox(height: 12),
               Text(
-                'Git-репозиторий не инициализирован',
+                l10n.gitRepoNotInitialized,
                 style: TextStyle(
                   color: c.foreground,
                   fontSize: 14,
@@ -5384,7 +5427,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
               ),
               const SizedBox(height: 6),
               Text(
-                'Инициализируйте Git в текущем проекте, чтобы отслеживать изменения, управлять ветками и пушить на GitHub.',
+                l10n.gitRepoNotInitializedDesc,
                 textAlign: TextAlign.center,
                 style: TextStyle(color: c.mutedForeground, fontSize: 11.5),
               ),
@@ -5392,7 +5435,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
               ElevatedButton.icon(
                 onPressed: () => notifier.init(),
                 icon: const Icon(LucideIcons.plus, size: 15),
-                label: const Text('Инициализировать Git (git init)'),
+                label: Text(l10n.gitInitBtn),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: c.accent,
                   foregroundColor: c.accentForeground,

@@ -7,8 +7,8 @@ import 'package:quantum_ide/features/terminal/presentation/notifiers/terminal_ta
 import 'package:quantum_ide/features/git/presentation/notifiers/git_notifier.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/core/services/log_service.dart';
-import 'package:quantum_ide/core/services/ghost_qa_service.dart';
 import 'package:quantum_ide/core/services/lsp_service.dart';
+import 'package:quantum_ide/core/storage/prefs_provider.dart';
 import 'package:quantum_ide/core/utils/platform_utils.dart';
 
 class WorkspaceState {
@@ -31,8 +31,9 @@ class WorkspaceState {
 
 class WorkspaceNotifier extends StateNotifier<WorkspaceState> {
   final Ref ref;
+  final SharedPreferences _prefs;
 
-  WorkspaceNotifier(this.ref) : super(WorkspaceState()) {
+  WorkspaceNotifier(this.ref, this._prefs) : super(WorkspaceState()) {
     _loadFromPrefs();
   }
 
@@ -40,8 +41,7 @@ class WorkspaceNotifier extends StateNotifier<WorkspaceState> {
   static const _keyRecentProjects = 'recent_projects';
 
   Future<void> _loadFromPrefs() async {
-    final prefs = await SharedPreferences.getInstance();
-    var recent = prefs.getStringList(_keyRecentProjects) ?? [];
+    var recent = _prefs.getStringList(_keyRecentProjects) ?? [];
 
     // Migrate old /tmp/quantum_ide and Android mobile paths on Desktop
     if (!Platform.isAndroid && !Platform.isIOS) {
@@ -78,7 +78,7 @@ class WorkspaceNotifier extends StateNotifier<WorkspaceState> {
       }
       recent = validRecent;
       if (migrated) {
-        await prefs.setStringList(_keyRecentProjects, recent);
+        await _prefs.setStringList(_keyRecentProjects, recent);
       }
     }
 
@@ -86,8 +86,7 @@ class WorkspaceNotifier extends StateNotifier<WorkspaceState> {
   }
 
   Future<void> restoreLastWorkspace() async {
-    final prefs = await SharedPreferences.getInstance();
-    final currentSaved = prefs.getString(_keyCurrentPath);
+    final currentSaved = _prefs.getString(_keyCurrentPath);
     if (currentSaved != null && Directory(currentSaved).existsSync()) {
       await setWorkspace(currentSaved);
     }
@@ -127,26 +126,22 @@ class WorkspaceNotifier extends StateNotifier<WorkspaceState> {
       }
     } catch (_) {}
 
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyCurrentPath, resolvedPath);
+    await _prefs.setString(_keyCurrentPath, resolvedPath);
 
     final recent = List<String>.from(state.recentProjects);
     if (!recent.contains(resolvedPath)) {
       recent.insert(0, resolvedPath);
       if (recent.length > 5) recent.removeLast();
-      await prefs.setStringList(_keyRecentProjects, recent);
+      await _prefs.setStringList(_keyRecentProjects, recent);
     }
 
     await LogService.setWorkspace(resolvedPath);
-    GhostQAService.instance.onWorkspaceChanged(resolvedPath);
     state = state.copyWith(currentPath: resolvedPath, recentProjects: recent);
   }
 
   Future<void> closeWorkspace() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_keyCurrentPath);
+    await _prefs.remove(_keyCurrentPath);
     await LogService.setWorkspace(null);
-    GhostQAService.instance.onWorkspaceChanged(null);
     state = state.copyWith(clearCurrentPath: true);
 
     // Perform centralized cleanup of other modules
@@ -159,5 +154,5 @@ class WorkspaceNotifier extends StateNotifier<WorkspaceState> {
 
 final workspaceProvider =
     StateNotifierProvider<WorkspaceNotifier, WorkspaceState>((ref) {
-      return WorkspaceNotifier(ref);
+      return WorkspaceNotifier(ref, ref.watch(sharedPreferencesProvider));
     });

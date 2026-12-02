@@ -25,8 +25,10 @@ class ShizukuBridge {
   int get uid => _uid;
   String? get lastError => _lastError;
 
-  void _notifyStatusChanged() {
-    statusVersion.value++;
+  void _safeLog(String msg) {
+    try {
+      LogService.log(msg);
+    } catch (_) {}
   }
 
   void _bindNativeCallback() {
@@ -34,9 +36,8 @@ class ShizukuBridge {
     _handlerBound = true;
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'onShizukuStatusChanged' && call.arguments is Map) {
-        final status = Map<dynamic, dynamic>.from(call.arguments as Map);
-        _applyStatusMap(status);
-        _notifyStatusChanged();
+        _applyStatusMap(Map<dynamic, dynamic>.from(call.arguments as Map));
+        statusVersion.value++;
       }
     });
   }
@@ -49,9 +50,7 @@ class ShizukuBridge {
     final msg =
         '[Shizuku] binder=$_isAvailable, permission=$_permissionGranted, uid=$_uid${_lastError != null && _lastError!.isNotEmpty ? ', err=$_lastError' : ''}';
     debugPrint(msg);
-    try {
-      LogService.log(msg);
-    } catch (_) {}
+    _safeLog(msg);
   }
 
   Future<void> initialize() async {
@@ -59,25 +58,21 @@ class ShizukuBridge {
       _isAvailable = false;
       _permissionGranted = false;
       _lastError = null;
-      _notifyStatusChanged();
+      statusVersion.value++;
       return;
     }
     _bindNativeCallback();
     try {
       final status = await _channel.invokeMapMethod<String, dynamic>('shizukuStatus');
-      if (status != null) {
-        _applyStatusMap(status);
-      }
+      if (status != null) _applyStatusMap(status);
     } catch (e) {
       debugPrint('Shizuku init error: $e');
       _isAvailable = false;
       _permissionGranted = false;
       _lastError = e.toString();
-      try {
-        LogService.log('[Shizuku] init error: $_lastError');
-      } catch (_) {}
+      _safeLog('[Shizuku] init error: $_lastError');
     }
-    _notifyStatusChanged();
+    statusVersion.value++;
   }
 
   Future<bool> requestPermission() async {
@@ -177,10 +172,9 @@ class ShizukuBridge {
 
         final res = await Process.run(suBin, ['-c', script])
             .timeout(const Duration(seconds: 8));
-        try {
-          LogService.log(
-              '[RootBoost] phantom killer disabled via $suBin (rc=${res.exitCode})');
-        } catch (_) {}
+        _safeLog(
+          '[RootBoost] phantom killer disabled via $suBin (rc=${res.exitCode})',
+        );
         break;
       } catch (e) {
         debugPrint('RootBoost via $suBin skipped: $e');

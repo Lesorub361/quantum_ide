@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:path/path.dart' as p;
@@ -128,10 +127,16 @@ class GitHubService {
     }
   }
 
+  static final _gitSuffixRe = RegExp(r'\.git$');
+  static final _trailingSlashRe = RegExp(r'/+$');
+  static final _ownerRepoRe = RegExp(r'github\.com[:/]([^/]+)/([^/]+)$');
+  static final _shorthandRe = RegExp(r'^[^/\s]+/[^/\s]+$');
+  static final _httpsPrefixRe = RegExp(r'^https://([^@]+@)?');
+
   /// Extracts (owner, repo) from a GitHub URL like https://github.com/owner/repo.git
   (String, String)? _parseOwnerRepo(String url) {
-    final cleaned = url.trim().replaceAll(RegExp(r'\.git$'), '').replaceAll(RegExp(r'/+$'), '');
-    final match = RegExp(r'github\.com[:/]([^/]+)/([^/]+)$').firstMatch(cleaned);
+    final cleaned = url.trim().replaceAll(_gitSuffixRe, '').replaceAll(_trailingSlashRe, '');
+    final match = _ownerRepoRe.firstMatch(cleaned);
     if (match != null) {
       return (match.group(1)!, match.group(2)!);
     }
@@ -169,7 +174,7 @@ class GitHubService {
       if (!normalizedUrl.startsWith('http://') && !normalizedUrl.startsWith('https://')) {
         if (normalizedUrl.contains('github.com')) {
           normalizedUrl = 'https://$normalizedUrl';
-        } else if (RegExp(r'^[^/\s]+/[^/\s]+$').hasMatch(normalizedUrl)) {
+        } else if (_shorthandRe.hasMatch(normalizedUrl)) {
           normalizedUrl = 'https://github.com/$normalizedUrl.git';
         }
       }
@@ -177,8 +182,7 @@ class GitHubService {
       String cloneUrl = normalizedUrl;
       if (_accessToken != null && _accessToken!.isNotEmpty && cloneUrl.startsWith('https://')) {
         // Use x-access-token format which works for both classic (ghp_) and fine-grained (github_pat_) tokens
-        final stripped = cloneUrl
-            .replaceFirst(RegExp(r'^https://([^@]+@)?'), '');
+        final stripped = cloneUrl.replaceFirst(_httpsPrefixRe, '');
         cloneUrl = 'https://x-access-token:${_accessToken!.trim()}@$stripped';
       }
 
@@ -459,6 +463,14 @@ class GitHubService {
     }
   }
 
+  void _setDioError(Object e) {
+    if (e is DioException && e.response?.data != null) {
+      _lastError = e.response?.data['message']?.toString() ?? e.message;
+    } else {
+      _lastError = e.toString();
+    }
+  }
+
   Future<Map<String, dynamic>?> createRepository({
     required String name,
     String? description,
@@ -473,11 +485,7 @@ class GitHubService {
       });
       return resp.data as Map<String, dynamic>?;
     } catch (e) {
-      if (e is DioException && e.response?.data != null) {
-        _lastError = e.response?.data['message']?.toString() ?? e.message;
-      } else {
-        _lastError = e.toString();
-      }
+      _setDioError(e);
       return null;
     }
   }
@@ -496,11 +504,7 @@ class GitHubService {
       final resp = await _dio.get(endpoint, queryParameters: queryParams);
       return resp.data;
     } catch (e) {
-      if (e is DioException && e.response?.data != null) {
-        _lastError = e.response?.data['message']?.toString() ?? e.message;
-      } else {
-        _lastError = e.toString();
-      }
+      _setDioError(e);
       return null;
     }
   }
@@ -539,11 +543,7 @@ class GitHubService {
       await targetFile.writeAsBytes(resp.data!);
       return true;
     } catch (e) {
-      if (e is DioException && e.response?.data != null) {
-        _lastError = e.response?.data['message']?.toString() ?? e.message;
-      } else {
-        _lastError = e.toString();
-      }
+      _setDioError(e);
       return false;
     }
   }

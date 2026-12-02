@@ -131,6 +131,7 @@ class _DebuggerPanelState extends ConsumerState<DebuggerPanel> {
             tooltip: l10n.stop,
             onTap: () async {
               await ref.read(dapServiceProvider).stop();
+              if (!mounted) return;
               setState(() {
                 _stackFrames.clear();
                 _variables.clear();
@@ -341,6 +342,7 @@ class _DebuggerPanelState extends ConsumerState<DebuggerPanel> {
                       onTap: () async {
                         setState(() => _selectedFrameId = frame.id);
                         final vars = await ref.read(dapServiceProvider).getVariables(frame.id);
+                        if (!mounted) return;
                         setState(() {
                           _variables.clear();
                           _variables.addAll(vars);
@@ -521,33 +523,18 @@ class _DebuggerPanelState extends ConsumerState<DebuggerPanel> {
     );
   }
 
-  Color _getStateColor(DapState state) {
-    switch (state) {
-      case DapState.idle:
-        return Colors.white38;
-      case DapState.launching:
-        return Colors.amberAccent;
-      case DapState.running:
-        return Colors.greenAccent;
-      case DapState.stopped:
-        return Colors.redAccent;
-      case DapState.error:
-        return Colors.redAccent;
-    }
-  }
+  Color _getStateColor(DapState state) => switch (state) {
+    DapState.idle => Colors.white38,
+    DapState.launching => Colors.amberAccent,
+    DapState.running => Colors.greenAccent,
+    DapState.stopped || DapState.error => Colors.redAccent,
+  };
 
-  String _getStateLabel(DapState state) {
-    switch (state) {
-      case DapState.idle:
-        return 'IDLE';
-      case DapState.launching:
-        return 'LAUNCHING';
-      case DapState.running:
-        return 'RUNNING';
-      case DapState.stopped:
-        return 'STOPPED';
-      case DapState.error:
-        return 'ERROR';
-    }
-  }
+  String _getStateLabel(DapState state) => switch (state) {
+    DapState.idle => 'IDLE',
+    DapState.launching => 'LAUNCHING',
+    DapState.running => 'RUNNING',
+    DapState.stopped => 'STOPPED',
+    DapState.error => 'ERROR',
+  };
 }

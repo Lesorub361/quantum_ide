@@ -155,18 +155,19 @@ class _ApkSignerWidgetState extends ConsumerState<ApkSignerWidget> {
   }
 
   Future<void> _applyKeystoreToProject() async {
+    final l10n = AppLocalizations.of(context)!;
     final workspacePath = ref.read(workspaceProvider).currentPath;
     if (workspacePath == null) {
-      _addLog('Рабочая директория не выбрана', isError: true);
+      _addLog(l10n.workspaceDirNotSelected, isError: true);
       return;
     }
 
-    final ksPath = _selectedKeystore == 'custom' 
+    final ksPath = _selectedKeystore == 'custom'
         ? _customKeystoreController.text.trim()
         : (_selectedKeystore ?? _customKeystoreController.text.trim());
 
     if (ksPath.isEmpty || !File(ksPath).existsSync()) {
-      _addLog('Выберите корректный файл ключа (.jks)', isError: true);
+      _addLog(l10n.selectValidKeystoreFile, isError: true);
       return;
     }
 
@@ -186,28 +187,28 @@ class _ApkSignerWidgetState extends ConsumerState<ApkSignerWidget> {
       File(ksPath).copySync(destKs.path);
       File(ksPath).copySync(rootKs.path);
 
-      final keyPropContent = 'storePassword=${_ksPasswordController.text.trim()}\\n'
-          'keyPassword=${_keyPasswordController.text.trim()}\\n'
-          'keyAlias=${_keyAliasController.text.trim()}\\n'
-          'storeFile=$ksFileName\\n';
+      final keyPropContent = 'storePassword=${_ksPasswordController.text.trim()}\n'
+          'keyPassword=${_keyPasswordController.text.trim()}\n'
+          'keyAlias=${_keyAliasController.text.trim()}\n'
+          'storeFile=$ksFileName\n';
 
       final keyPropsFile = File(p.join(androidDir.path, 'key.properties'));
-      keyPropsFile.writeAsStringSync(keyPropContent.replaceAll('\\\\n', '\\n'));
+      keyPropsFile.writeAsStringSync(keyPropContent);
 
-      _addLog('✓ Ключ $ksFileName скопирован в android/ и android/app/', isSuccess: true);
-      _addLog('✓ Создан файл android/key.properties с вашими паролями', isSuccess: true);
-      _addLog('✓ Проект готов к автоматической сборке Release APK!', isSuccess: true);
+      _addLog(l10n.keyCopiedToAndroid(ksFileName), isSuccess: true);
+      _addLog(l10n.keyPropertiesCreated, isSuccess: true);
+      _addLog(l10n.projectReadyForReleaseApk, isSuccess: true);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: Colors.green,
-            content: Text('✓ Ключ $ksFileName успешно настроен в проекте!'),
+            content: Text(l10n.keyConfiguredInProject(ksFileName)),
           ),
         );
       }
     } catch (e) {
-      _addLog('Ошибка настройки ключа: $e', isError: true);
+      _addLog(l10n.keyConfigError('$e'), isError: true);
     }
   }
 
@@ -309,9 +310,11 @@ class _ApkSignerWidgetState extends ConsumerState<ApkSignerWidget> {
           verifyOutput.contains('Verified using v3 scheme') ||
           verifyOutput.toLowerCase().contains('verified')) {
         _addLog(l10n.signSuccess, isSuccess: true);
-        setState(() {
-          _lastSignedApkPath = outputApkHost;
-        });
+        if (mounted) {
+          setState(() {
+            _lastSignedApkPath = outputApkHost;
+          });
+        }
         _scanWorkspaceFiles();
       } else {
         _addLog(l10n.signVerifyFailed, isError: true);
@@ -319,9 +322,11 @@ class _ApkSignerWidgetState extends ConsumerState<ApkSignerWidget> {
     } catch (e) {
       _addLog(l10n.signError(e.toString()), isError: true);
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -387,9 +392,11 @@ class _ApkSignerWidgetState extends ConsumerState<ApkSignerWidget> {
     } catch (e) {
       _addLog(l10n.genKeystoreError(e.toString()), isError: true);
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -654,7 +661,7 @@ class _ApkSignerWidgetState extends ConsumerState<ApkSignerWidget> {
           OutlinedButton.icon(
             onPressed: _isLoading ? null : _applyKeystoreToProject,
             icon: const Icon(LucideIcons.key, size: 14, color: Colors.orangeAccent),
-            label: Text('Применить ключ к проекту (Настроить key.properties)',
+            label: Text(l10n.applyKeyToProjectButton,
                 style: GoogleFonts.inter(fontSize: 11, color: Colors.orangeAccent, fontWeight: FontWeight.w600)),
             style: OutlinedButton.styleFrom(
               side: BorderSide(color: Colors.orangeAccent.withValues(alpha: 0.3)),

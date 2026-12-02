@@ -8,7 +8,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:quantum_ide/core/services/sqlite/sqlite_facade.dart';
 import 'package:quantum_ide/core/services/log_service.dart';
-import 'package:quantum_ide/core/services/ghost_qa_service.dart';
 import 'package:quantum_ide/core/services/talker_service.dart';
 import 'package:quantum_ide/core/services/quick_actions_service.dart';
 import 'package:quantum_ide/core/services/keyboard_sound_service.dart';
@@ -21,7 +20,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 
-void main() async {
+void main() {
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
@@ -33,16 +32,11 @@ void main() async {
       // Global error handlers
       FlutterError.onError = (FlutterErrorDetails details) {
         FlutterError.presentError(details);
-        LogService.log(
-          '[ERR] Flutter Error: ${details.exception}\n${details.stack}',
-        );
-        GhostQAService.instance.recordFlutterError(details);
-        TalkerService.handle(details.exception, details.stack, 'Flutter Error');
+        _recordError(details.exception, details.stack, 'Flutter Error');
       };
 
       PlatformDispatcher.instance.onError = (error, stack) {
-        LogService.log('[ERR] Platform Error: $error\n$stack');
-        TalkerService.handle(error, stack, 'Platform Error');
+        _recordError(error, stack, 'Platform Error');
         return true;
       };
 
@@ -54,19 +48,17 @@ void main() async {
         debugPrint('LogService init error: $e');
       }
 
+      final isAndroid = !kIsWeb && Platform.isAndroid;
+
       // Disable Android's Phantom Process Killer as early as possible.
-      if (!kIsWeb && Platform.isAndroid) {
+      if (isAndroid) {
         unawaited(ShizukuBridge.instance.boostForBuild());
       }
 
       // Handle desktop-specific initialization
       if (!kIsWeb &&
           (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
-        try {
-          await _initializeDesktop();
-        } catch (e) {
-          debugPrint('Desktop initialization failed: $e');
-        }
+        _initializeDesktop();
       }
 
       // Mount and launch UI immediately to ensure the user never gets a black/frozen screen
@@ -77,58 +69,54 @@ void main() async {
         ),
       );
 
-      // Defer secondary services until after first frame renders
+      // Defer secondary services and Android permissions until after first frame renders
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        unawaited(_initializeSecondaryServices());
+        unawaited(
+          _initializeSecondaryServices(prefs.getString('app_locale') ?? 'en'),
+        );
+        if (isAndroid) {
+          unawaited(_initializeAndroid());
+        }
       });
-
-      // Request Android permissions asynchronously after UI first frame is mounted
-      if (!kIsWeb && Platform.isAndroid) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          _initializeAndroid();
-        });
-      }
     },
-    (error, stack) {
-      LogService.log('Uncaught Async Error: $error\n$stack');
-      TalkerService.handle(error, stack, 'Uncaught Async Error');
-    },
+    (error, stack) => _recordError(error, stack, 'Uncaught Async Error'),
   );
+}
+
+void _recordError(Object error, StackTrace? stack, String label) {
+  LogService.log('[ERR] $label: $error\n$stack');
+  TalkerService.handle(error, stack, label);
 }
 
 /// Initialize Android-specific settings non-blockingly
 Future<void> _initializeAndroid() async {
+  // Request notification permission for Android 13+ (POST_NOTIFICATIONS)
+  // so background terminal and foreground session notifications are visible to the user
   try {
-    // Request notification permission for Android 13+ (POST_NOTIFICATIONS)
-    // so background terminal and foreground session notifications are visible to the user
-    try {
-      if (await Permission.notification.isDenied) {
-        await Permission.notification.request();
-      }
-    } catch (e) {
-      debugPrint('Notification permission error: $e');
+    if (await Permission.notification.isDenied) {
+      await Permission.notification.request();
     }
-
-    // Request storage permissions for Android 11+
-    try {
-      if (await Permission.manageExternalStorage.isDenied) {
-        await Permission.manageExternalStorage.request().timeout(
-          const Duration(seconds: 15),
-          onTimeout: () => PermissionStatus.denied,
-        );
-      }
-    } catch (e) {
-      debugPrint('Storage permission error: $e');
-    }
-
-    debugPrint('Android initialization complete');
   } catch (e) {
-    debugPrint('Android initialization error: $e');
+    debugPrint('Notification permission error: $e');
   }
+
+  // Request storage permissions for Android 11+
+  try {
+    if (await Permission.manageExternalStorage.isDenied) {
+      await Permission.manageExternalStorage.request().timeout(
+        const Duration(seconds: 15),
+        onTimeout: () => PermissionStatus.denied,
+      );
+    }
+  } catch (e) {
+    debugPrint('Storage permission error: $e');
+  }
+
+  debugPrint('Android initialization complete');
 }
 
 /// Initialize Desktop-specific settings (Linux, Windows, macOS)
-Future<void> _initializeDesktop() async {
+void _initializeDesktop() {
   try {
     initDesktopSqlite();
     debugPrint('Desktop initialization complete (SQLite FFI enabled)');
@@ -139,43 +127,25 @@ Future<void> _initializeDesktop() async {
 
 /// Initialize non-critical services after the first frame is rendered
 /// so app launch stays fast and responsive.
-Future<void> _initializeSecondaryServices() async {
-  try {
-    QuickActionsService.instance.init();
-  } catch (e) {
-    LogService.log('[ERR] QuickActions init error: $e');
+Future<void> _initializeSecondaryServices(String languageCode) async {
+  Future<void> safeInit(String name, FutureOr<void> Function() initFn) async {
+    try {
+      await initFn();
+    } catch (e) {
+      LogService.log('[ERR] $name init error: $e');
+    }
   }
 
-  try {
-    await KeyboardSoundService.init();
-  } catch (e) {
-    LogService.log('[ERR] KeyboardSoundService init error: $e');
-  }
-
-  try {
-    NetworkInspectorService.init();
-  } catch (e) {
-    LogService.log('[ERR] NetworkInspectorService init error: $e');
-  }
-
-  try {
-    await GhostQAService.instance.init();
-  } catch (e) {
-    LogService.log('[ERR] Ghost QA init error: $e');
-  }
-
-  try {
-    await LiveTelemetryService.instance.init();
-  } catch (e) {
-    LogService.log('[ERR] LiveTelemetryService init error: $e');
-  }
+  await safeInit(
+    'QuickActions',
+    () => QuickActionsService.instance.init(languageCode),
+  );
+  await safeInit('KeyboardSoundService', KeyboardSoundService.init);
+  await safeInit('NetworkInspectorService', NetworkInspectorService.init);
+  await safeInit('LiveTelemetryService', LiveTelemetryService.instance.init);
 
   // Embedded PocketStrike 24/7 Telegram relay (Android only, opt-in start).
   if (!kIsWeb && Platform.isAndroid) {
-    try {
-      await initializeBackgroundRelayService();
-    } catch (e) {
-      LogService.log('[ERR] PocketStrike relay init error: $e');
-    }
+    await safeInit('PocketStrike relay', initializeBackgroundRelayService);
   }
 }

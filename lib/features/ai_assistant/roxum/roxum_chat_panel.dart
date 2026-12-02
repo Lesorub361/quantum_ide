@@ -216,10 +216,11 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
 
     await Clipboard.setData(ClipboardData(text: buf.toString()));
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Весь чат, размышления и логи инструментов скопированы'),
-        duration: Duration(seconds: 2),
+      SnackBar(
+        content: Text(l10n.chatExportedCopied),
+        duration: const Duration(seconds: 2),
       ),
     );
   }
@@ -277,8 +278,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
       }
     } catch (e) {
       if (!mounted) return;
+      final l10n = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось прикрепить файл: $e')),
+        SnackBar(content: Text(l10n.attachFileFailed('$e'))),
       );
     }
   }
@@ -536,7 +538,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                                         ),
                                         const SizedBox(width: 4),
                                         Text(
-                                          'Вниз',
+                                          AppLocalizations.of(context)!.scrollToBottomLabel,
                                           style: TextStyle(
                                             fontSize: 11.5,
                                             fontWeight: FontWeight.w600,
@@ -594,6 +596,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     required Color mutedColor,
     required Color accentColor,
   }) {
+    final l10n = AppLocalizations.of(context)!;
     return Container(
       height: 42,
       padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -648,7 +651,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               size: 17,
               color: mutedColor,
             ),
-            tooltip: 'Новый чат',
+            tooltip: l10n.newChatTooltip,
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
             padding: EdgeInsets.zero,
@@ -662,14 +665,14 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               size: 17,
               color: mutedColor,
             ),
-            tooltip: 'История чатов',
+            tooltip: l10n.chatHistoryTitle,
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
             padding: EdgeInsets.zero,
           ),
           if (isNarrow)
             PopupMenuButton<String>(
-              tooltip: 'Ещё',
+              tooltip: l10n.moreTooltip,
               padding: EdgeInsets.zero,
               icon: Stack(
                 clipBehavior: Clip.none,
@@ -723,7 +726,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       children: [
                         Icon(LucideIcons.copy, size: 16, color: accentColor),
                         const SizedBox(width: 10),
-                        const Text('Копировать весь чат и логи'),
+                        Text(l10n.copyFullChatTooltip),
                       ],
                     ),
                   ),
@@ -739,7 +742,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                             : mutedColor,
                       ),
                       const SizedBox(width: 10),
-                      const Expanded(child: Text('MCP-серверы')),
+                      Expanded(child: Text(l10n.mcpServersLabel)),
                       if (enabledMcpCount > 0)
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -774,24 +777,24 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                             models.isEmpty ? Colors.orangeAccent : accentColor,
                       ),
                       const SizedBox(width: 10),
-                      const Text('API провайдеры'),
+                      Text(l10n.apiProvidersLabel),
                     ],
                   ),
                 ),
                 const PopupMenuDivider(),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'clear',
                   child: Row(
                     children: [
-                      Icon(
+                      const Icon(
                         LucideIcons.trash_2,
                         size: 16,
                         color: Colors.redAccent,
                       ),
-                      SizedBox(width: 10),
+                      const SizedBox(width: 10),
                       Text(
-                        'Очистить чат',
-                        style: TextStyle(color: Colors.redAccent),
+                        l10n.clearChatTooltip,
+                        style: const TextStyle(color: Colors.redAccent),
                       ),
                     ],
                   ),
@@ -836,7 +839,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                     ),
                 ],
               ),
-              tooltip: 'MCP-серверы',
+              tooltip: l10n.mcpServersLabel,
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
               padding: EdgeInsets.zero,
@@ -848,7 +851,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 size: 17,
                 color: models.isEmpty ? Colors.orangeAccent : accentColor,
               ),
-              tooltip: 'API провайдеры',
+              tooltip: l10n.apiProvidersLabel,
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
               padding: EdgeInsets.zero,
@@ -864,7 +867,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   size: 16.5,
                   color: mutedColor,
                 ),
-                tooltip: 'Копировать весь чат и логи',
+                tooltip: l10n.copyFullChatTooltip,
                 visualDensity: VisualDensity.compact,
                 constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                 padding: EdgeInsets.zero,
@@ -876,7 +879,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   size: 17,
                   color: mutedColor,
                 ),
-                tooltip: 'Очистить чат',
+                tooltip: l10n.clearChatTooltip,
                 visualDensity: VisualDensity.compact,
                 constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                 padding: EdgeInsets.zero,
@@ -893,7 +896,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 size: 17,
                 color: mutedColor,
               ),
-              tooltip: widget.isExpanded ? 'Свернуть' : 'Развернуть',
+              tooltip:
+                  widget.isExpanded ? l10n.collapseTooltip : l10n.expandTooltip,
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
               padding: EdgeInsets.zero,
@@ -906,7 +910,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 size: 18,
                 color: mutedColor,
               ),
-              tooltip: 'Закрыть',
+              tooltip: l10n.close,
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
               padding: EdgeInsets.zero,
@@ -929,6 +933,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     required Color accentColor,
     required bool isDark,
   }) {
+    final l10n = AppLocalizations.of(context)!;
     final canSend = _hasPromptText || _attachments.isNotEmpty;
     final hasTopChips = activeFilePath != null || _attachments.isNotEmpty;
     final showTelemetry =
@@ -961,7 +966,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'Редактирование сообщения',
+                    l10n.editingMessageBanner,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
@@ -1053,7 +1058,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                                         activeFilePath,
                                   ),
                                   child: Tooltip(
-                                    message: 'Скрыть файл из контекста',
+                                    message: l10n.hideFileFromContext,
                                     child: Icon(
                                       LucideIcons.x,
                                       size: 12,
@@ -1146,8 +1151,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   textInputAction: TextInputAction.newline,
                   decoration: InputDecoration(
                     hintText: chatState.chatMode == RoxumChatMode.agent
-                        ? 'Опишите задачу для агента...'
-                        : 'Спросите о коде или проекте...',
+                        ? l10n.describeTaskForAgentHint
+                        : l10n.askAboutCodeHint,
                     hintStyle: TextStyle(
                       color: mutedColor.withValues(alpha: 0.7),
                       fontSize: 13.5,
@@ -1168,7 +1173,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                     // Attach file
                     _composerIconBtn(
                       icon: LucideIcons.paperclip,
-                      tooltip: 'Прикрепить файл',
+                      tooltip: l10n.attachFileTooltip,
                       color: mutedColor,
                       onTap: chatState.isGenerating
                           ? null
@@ -1177,7 +1182,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                     // Attach photo
                     _composerIconBtn(
                       icon: LucideIcons.image,
-                      tooltip: 'Прикрепить фото',
+                      tooltip: l10n.attachPhotoTooltip,
                       color: mutedColor,
                       onTap: chatState.isGenerating
                           ? null
@@ -1190,6 +1195,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       textColor: textColor,
                       accentColor: accentColor,
                       isDark: isDark,
+                      l10n: l10n,
                     ),
                     const SizedBox(width: 5),
                     // Compact Model Pill
@@ -1205,6 +1211,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                           mutedColor: mutedColor,
                           accentColor: accentColor,
                           isDark: isDark,
+                          l10n: l10n,
                         ),
                       ),
                     ),
@@ -1218,6 +1225,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         textColor: textColor,
                         mutedColor: mutedColor,
                         accentColor: accentColor,
+                        l10n: l10n,
                       ),
                     ],
                     if (_hasPromptText && !chatState.isGenerating) ...[
@@ -1239,8 +1247,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                     // Round Send / Stop Button (32x32)
                     Tooltip(
                       message: chatState.isGenerating
-                          ? 'Остановить генерацию'
-                          : 'Отправить',
+                          ? l10n.stopGenerationTooltip
+                          : l10n.sendAction,
                       child: Material(
                         color: chatState.isGenerating
                             ? Colors.redAccent
@@ -1316,12 +1324,11 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     required Color textColor,
     required Color accentColor,
     required bool isDark,
+    required AppLocalizations l10n,
   }) {
     final isAgent = mode == RoxumChatMode.agent;
     return Tooltip(
-      message: isAgent
-          ? 'Режим Agent (правит файлы и запускает команды)'
-          : 'Режим Ask (только ответы без правки файлов)',
+      message: isAgent ? l10n.agentModeTooltip : l10n.askModeTooltip,
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         onTap: () {
@@ -1378,6 +1385,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     required Color mutedColor,
     required Color accentColor,
     required bool isDark,
+    required AppLocalizations l10n,
   }) {
     if (models.isEmpty || selectedModel == null) {
       return InkWell(
@@ -1391,17 +1399,17 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: Colors.orange.withValues(alpha: 0.45)),
           ),
-          child: const Row(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(LucideIcons.plug, size: 12, color: Colors.orangeAccent),
-              SizedBox(width: 4),
+              const Icon(LucideIcons.plug, size: 12, color: Colors.orangeAccent),
+              const SizedBox(width: 4),
               Flexible(
                 child: Text(
-                  'Подключить API',
+                  l10n.connectApiLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                     color: Colors.orangeAccent,
@@ -1473,6 +1481,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     required Color textColor,
     required Color mutedColor,
     required Color accentColor,
+    required AppLocalizations l10n,
   }) {
     final total = chatState.sessionUsage.totalTokens;
     final compactLabel = total >= 1000
@@ -1480,7 +1489,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         : (total > 0 ? '$total' : 'OR');
 
     return Tooltip(
-      message: 'Использование токенов и лимиты',
+      message: l10n.tokenUsageAndLimitsTooltip,
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: () => _showUsageTelemetrySheet(
@@ -1524,6 +1533,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     final isNarrow = MediaQuery.sizeOf(context).width < 600;
 
     Widget buildContent(BuildContext ctx) {
+      final l10n = AppLocalizations.of(ctx)!;
       return Consumer(
         builder: (context, modalRef, _) {
           final liveState = modalRef.watch(roxumChatProvider);
@@ -1539,10 +1549,10 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   children: [
                     Icon(LucideIcons.gauge, size: 18, color: accentColor),
                     const SizedBox(width: 8),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Телеметрия токенов и лимиты',
-                        style: TextStyle(
+                        l10n.tokenTelemetryTitle,
+                        style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1554,7 +1564,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                             .read(roxumChatProvider.notifier)
                             .refreshOpenRouterLimits(),
                         icon: const Icon(LucideIcons.refresh_cw, size: 16),
-                        tooltip: 'Обновить лимиты OpenRouter',
+                        tooltip: l10n.refreshOpenRouterLimits,
                       ),
                   ],
                 ),
@@ -1563,7 +1573,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(LucideIcons.arrow_down, size: 16, color: accentColor),
-                  title: const Text('Входные токены (Prompt)'),
+                  title: Text(l10n.promptTokensLabel),
                   trailing: Text(
                     '${u.promptTokens}',
                     style: const TextStyle(fontWeight: FontWeight.w600),
@@ -1573,7 +1583,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(LucideIcons.arrow_up, size: 16, color: accentColor),
-                  title: const Text('Выходные токены (Completion)'),
+                  title: Text(l10n.completionTokensLabel),
                   trailing: Text(
                     '${u.completionTokens}',
                     style: const TextStyle(fontWeight: FontWeight.w600),
@@ -1583,7 +1593,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(LucideIcons.sigma, size: 16),
-                  title: const Text('Всего за сессию'),
+                  title: Text(l10n.totalSessionTokensLabel),
                   trailing: Text(
                     '${u.totalTokens}',
                     style: const TextStyle(fontWeight: FontWeight.w700),
@@ -1598,7 +1608,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       size: 16,
                       color: Color(0xFF22C55E),
                     ),
-                    title: const Text('Стоимость сессии'),
+                    title: Text(l10n.sessionCostLabel),
                     trailing: Text(
                       '\$${u.costUsd.toStringAsFixed(4)}',
                       style: const TextStyle(
@@ -1618,12 +1628,17 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Потрачено всего: \$${orLimits.usageUsd.toStringAsFixed(4)} • Сегодня: \$${orLimits.usageDailyUsd.toStringAsFixed(4)}',
+                    l10n.spentTotalAndToday(
+                      orLimits.usageUsd.toStringAsFixed(4),
+                      orLimits.usageDailyUsd.toStringAsFixed(4),
+                    ),
                     style: const TextStyle(fontSize: 12),
                   ),
                   if (orLimits.limitRemainingUsd != null)
                     Text(
-                      'Остаток лимита: \$${orLimits.limitRemainingUsd!.toStringAsFixed(2)}',
+                      l10n.remainingLimitLabel(
+                        orLimits.limitRemainingUsd!.toStringAsFixed(2),
+                      ),
                       style: const TextStyle(
                         fontSize: 12,
                         color: Color(0xFFA78BFA),
@@ -1632,7 +1647,10 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                     ),
                   if (orLimits.freeDailyRemaining != null)
                     Text(
-                      'Бесплатные запросы сегодня: ${orLimits.freeDailyRemaining} / ${orLimits.freeDailyLimit}',
+                      l10n.freeRequestsTodayLabel(
+                        orLimits.freeDailyRemaining!,
+                        orLimits.freeDailyLimit ?? 0,
+                      ),
                       style: const TextStyle(
                         fontSize: 12,
                         color: Color(0xFFA78BFA),
@@ -1645,7 +1663,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   alignment: Alignment.centerRight,
                   child: TextButton(
                     onPressed: () => Navigator.of(ctx).pop(),
-                    child: const Text('Закрыть'),
+                    child: Text(l10n.close),
                   ),
                 ),
               ],
@@ -1686,6 +1704,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     final isNarrow = MediaQuery.sizeOf(context).width < 600;
 
     Widget buildPickerBody(BuildContext modalCtx) {
+      final l10n = AppLocalizations.of(modalCtx)!;
       return StatefulBuilder(
         builder: (ctx, setModalState) {
           return Consumer(
@@ -1725,10 +1744,10 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         Icon(LucideIcons.sparkles,
                             size: 18, color: accentColor),
                         const SizedBox(width: 8),
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Выбор модели',
-                            style: TextStyle(
+                            l10n.selectModelTitle,
+                            style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                             ),
@@ -1749,7 +1768,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                                   ),
                                 )
                               : const Icon(LucideIcons.refresh_cw, size: 17),
-                          tooltip: 'Обновить список моделей',
+                          tooltip: l10n.refreshModelsTooltip,
                         ),
                       ],
                     ),
@@ -1758,11 +1777,11 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: TextField(
                       autofocus: !isNarrow,
-                      decoration: const InputDecoration(
-                        prefixIcon: Icon(LucideIcons.search, size: 17),
-                        hintText: 'Поиск модели (qwen, gemini, free...)',
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(LucideIcons.search, size: 17),
+                        hintText: l10n.searchModelHint,
                         isDense: true,
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
                       ),
                       onChanged: (v) => setModalState(() => query = v.trim()),
                     ),
@@ -1774,7 +1793,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                     child: Row(
                       children: [
                         ChoiceChip(
-                          label: Text('Все (${models.length})'),
+                          label: Text(l10n.allModelsCount(models.length)),
                           selected: filterTab == 'ALL',
                           onSelected: (_) =>
                               setModalState(() => filterTab = 'ALL'),
@@ -1782,7 +1801,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         const SizedBox(width: 6),
                         ChoiceChip(
                           label: Text(
-                            'Бесплатные (${models.where((m) => m.isFree).length})',
+                            l10n.freeModelsCount(
+                              models.where((m) => m.isFree).length,
+                            ),
                           ),
                           selected: filterTab == 'FREE',
                           selectedColor:
@@ -1805,7 +1826,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   const SizedBox(height: 8),
                   Expanded(
                     child: filtered.isEmpty
-                        ? const Center(child: Text('Модели не найдены'))
+                        ? Center(child: Text(l10n.noModelsFound))
                         : ListView.builder(
                             padding: const EdgeInsets.symmetric(horizontal: 8),
                             itemCount: filtered.length,
@@ -1887,12 +1908,12 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                             Navigator.of(modalCtx).pop();
                             _showProvidersDialog(context, accentColor);
                           },
-                          child: const Text('Настроить API'),
+                          child: Text(l10n.configureApiButton),
                         ),
                         const SizedBox(width: 6),
                         TextButton(
                           onPressed: () => Navigator.of(modalCtx).pop(),
-                          child: const Text('Закрыть'),
+                          child: Text(l10n.close),
                         ),
                       ],
                     ),
@@ -1937,6 +1958,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     Color textColor,
     Color accentColor,
   ) {
+    final l10n = AppLocalizations.of(context)!;
     final edits = chatState.pendingEdits.values.toList();
     final totalAdded = edits.fold<int>(0, (s, e) => s + e.addedLines);
     final totalRemoved = edits.fold<int>(0, (s, e) => s + e.removedLines);
@@ -1978,7 +2000,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        '${edits.length} файл(ов)',
+                        l10n.filesChangedCount(edits.length),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -2018,9 +2040,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       minimumSize: const Size(0, 30),
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
-                    child: const Text(
-                      'Отменить',
-                      style: TextStyle(fontSize: 11.5, color: Color(0xFFEF4444)),
+                    child: Text(
+                      l10n.undoAction,
+                      style: const TextStyle(fontSize: 11.5, color: Color(0xFFEF4444)),
                     ),
                   ),
                   TextButton(
@@ -2031,9 +2053,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       minimumSize: const Size(0, 30),
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
-                    child: const Text(
-                      'Принять',
-                      style: TextStyle(fontSize: 11.5, color: Color(0xFF22C55E)),
+                    child: Text(
+                      l10n.acceptAction,
+                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF22C55E)),
                     ),
                   ),
                 ],
@@ -2074,7 +2096,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         color: Color(0xFFEF4444),
                       ),
                       visualDensity: VisualDensity.compact,
-                      tooltip: 'Отменить файл',
+                      tooltip: l10n.undoFileTooltip,
                     ),
                     IconButton(
                       onPressed: () => ref
@@ -2086,7 +2108,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         color: Color(0xFF22C55E),
                       ),
                       visualDensity: VisualDensity.compact,
-                      tooltip: 'Принять файл',
+                      tooltip: l10n.acceptFileTooltip,
                     ),
                   ],
                 ),
@@ -2107,6 +2129,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     required Color surfaceColor,
     required Color accentColor,
   }) {
+    final l10n = AppLocalizations.of(context)!;
     if (models.isEmpty) {
       return Center(
         child: SingleChildScrollView(
@@ -2130,7 +2153,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Подключите AI-провайдера',
+                  l10n.connectAiProviderTitle,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 16,
@@ -2140,7 +2163,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Добавьте API-ключ OpenRouter, Gemini, OpenAI, Anthropic или локальный OpenAI-совместимый сервер, чтобы начать работу с Roxum AI.',
+                  l10n.connectAiProviderDesc,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12.5,
@@ -2152,7 +2175,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 FilledButton.icon(
                   onPressed: () => _showProvidersDialog(context, accentColor),
                   icon: const Icon(LucideIcons.plug, size: 16),
-                  label: const Text('Настроить API / OpenRouter'),
+                  label: Text(l10n.configureApiOpenRouterBtn),
                 ),
               ],
             ),
@@ -2265,9 +2288,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               ),
               const SizedBox(height: 4),
               Text(
-                isAgent
-                    ? 'Читает файлы, правит код с diff-предпросмотром, проверяет диагностику и запускает команды.'
-                    : 'Отвечает на вопросы по коду и архитектуре без изменения файлов.',
+                isAgent ? l10n.roxumAgentEmptyDesc : l10n.roxumAskEmptyDesc,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12,
@@ -2442,63 +2463,68 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                     SizedBox(
                       width: 26,
                       height: 26,
-                      child: PopupMenuButton<String>(
-                        tooltip: 'Действия',
-                        padding: EdgeInsets.zero,
-                        iconSize: 15,
-                        icon: Icon(
-                          LucideIcons.ellipsis_vertical,
-                          size: 15,
-                          color: textColor.withValues(alpha: 0.55),
-                        ),
-                        onSelected: (action) {
-                          if (action == 'copy') {
-                            Clipboard.setData(
-                              ClipboardData(text: turn.userRequest),
-                            );
-                          } else if (action == 'edit') {
-                            setState(() => _editingTurnIndex = index);
-                            _promptController.text = turn.userRequest;
-                            _promptFocusNode.requestFocus();
-                          } else if (action == 'retry') {
-                            ref.read(roxumChatProvider.notifier).sendPrompt(
-                                  turn.userRequest,
-                                  truncateFromIndex: index,
+                      child: Builder(
+                        builder: (ctx) {
+                          final l10n = AppLocalizations.of(ctx)!;
+                          return PopupMenuButton<String>(
+                            tooltip: l10n.actionsTooltip,
+                            padding: EdgeInsets.zero,
+                            iconSize: 15,
+                            icon: Icon(
+                              LucideIcons.ellipsis_vertical,
+                              size: 15,
+                              color: textColor.withValues(alpha: 0.55),
+                            ),
+                            onSelected: (action) {
+                              if (action == 'copy') {
+                                Clipboard.setData(
+                                  ClipboardData(text: turn.userRequest),
                                 );
-                          }
+                              } else if (action == 'edit') {
+                                setState(() => _editingTurnIndex = index);
+                                _promptController.text = turn.userRequest;
+                                _promptFocusNode.requestFocus();
+                              } else if (action == 'retry') {
+                                ref.read(roxumChatProvider.notifier).sendPrompt(
+                                      turn.userRequest,
+                                      truncateFromIndex: index,
+                                    );
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              PopupMenuItem(
+                                value: 'copy',
+                                child: Row(
+                                  children: [
+                                    const Icon(LucideIcons.copy, size: 15),
+                                    const SizedBox(width: 8),
+                                    Text(l10n.copyAction),
+                                  ],
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'edit',
+                                child: Row(
+                                  children: [
+                                    const Icon(LucideIcons.pencil, size: 15),
+                                    const SizedBox(width: 8),
+                                    Text(l10n.editAction),
+                                  ],
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'retry',
+                                child: Row(
+                                  children: [
+                                    const Icon(LucideIcons.refresh_cw, size: 15),
+                                    const SizedBox(width: 8),
+                                    Text(l10n.retryAction),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
                         },
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(
-                            value: 'copy',
-                            child: Row(
-                              children: [
-                                Icon(LucideIcons.copy, size: 15),
-                                SizedBox(width: 8),
-                                Text('Копировать'),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'edit',
-                            child: Row(
-                              children: [
-                                Icon(LucideIcons.pencil, size: 15),
-                                SizedBox(width: 8),
-                                Text('Редактировать'),
-                              ],
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'retry',
-                            child: Row(
-                              children: [
-                                Icon(LucideIcons.refresh_cw, size: 15),
-                                SizedBox(width: 8),
-                                Text('Повторить'),
-                              ],
-                            ),
-                          ),
-                        ],
                       ),
                     ),
                   ],
@@ -2887,9 +2913,10 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     }
 
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Применено в ${p.basename(target.path)}'),
+        content: Text(l10n.appliedToFile(p.basename(target.path))),
         duration: const Duration(seconds: 2),
       ),
     );
@@ -2900,7 +2927,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     RoxumConversationTurn turn,
     Color textColor,
   ) {
-    final hitStepLimit = turn.aiResponse.contains('Достигнут лимит шагов');
+    final l10n = AppLocalizations.of(context)!;
+    final hitStepLimit = turn.aiResponse.contains('Достигнут лимит шагов') ||
+        turn.aiResponse.contains('Step limit reached');
     final muted = textColor.withValues(alpha: 0.55);
     return Padding(
       padding: const EdgeInsets.only(top: 4, left: 2, right: 2),
@@ -2913,13 +2942,13 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               child: FilledButton.tonalIcon(
                 onPressed: () {
                   ref.read(roxumChatProvider.notifier).sendPrompt(
-                        'Продолжи выполнение задачи с того места, где остановился, и доведи её до конца.',
+                        l10n.continueExecutionPrompt,
                       );
                 },
                 icon: const Icon(Icons.play_arrow_rounded, size: 16),
-                label: const Text(
-                  'Продолжить выполнение',
-                  style: TextStyle(fontSize: 12),
+                label: Text(
+                  l10n.continueExecutionBtn,
+                  style: const TextStyle(fontSize: 12),
                 ),
               ),
             ),
@@ -2940,7 +2969,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               else
                 const Spacer(),
               Tooltip(
-                message: 'Повторить ответ',
+                message: l10n.retryResponseTooltip,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(8),
                   onTap: () {
@@ -2961,15 +2990,15 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               ),
               const SizedBox(width: 2),
               Tooltip(
-                message: 'Копировать ответ',
+                message: l10n.copyResponseTooltip,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(8),
                   onTap: () {
                     Clipboard.setData(ClipboardData(text: turn.aiResponse));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Ответ скопирован'),
-                        duration: Duration(seconds: 1),
+                      SnackBar(
+                        content: Text(l10n.responseCopied),
+                        duration: const Duration(seconds: 1),
                       ),
                     );
                   },
@@ -2994,6 +3023,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     int index,
     RoxumConversationTurn turn,
   ) async {
+    final l10n = AppLocalizations.of(context)!;
     final action = await showModalBottomSheet<String>(
       context: context,
       builder: (sheetContext) {
@@ -3003,17 +3033,17 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
             children: [
               ListTile(
                 leading: const Icon(Icons.copy_outlined),
-                title: const Text('Копировать'),
+                title: Text(l10n.copyAction),
                 onTap: () => Navigator.of(sheetContext).pop('copy'),
               ),
               ListTile(
                 leading: const Icon(Icons.edit_outlined),
-                title: const Text('Редактировать и отправить'),
+                title: Text(l10n.editAndSendAction),
                 onTap: () => Navigator.of(sheetContext).pop('edit'),
               ),
               ListTile(
                 leading: const Icon(Icons.refresh_outlined),
-                title: const Text('Повторить запрос'),
+                title: Text(l10n.retryRequestAction),
                 onTap: () => Navigator.of(sheetContext).pop('retry'),
               ),
             ],
@@ -3052,6 +3082,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               builder: (context, setSheetState) {
                 return Consumer(
                   builder: (context, innerRef, _) {
+                    final l10n = AppLocalizations.of(context)!;
                     final liveState = innerRef.watch(roxumChatProvider);
                     final runtime = innerRef.read(runtimeServiceProvider);
                     return Column(
@@ -3060,10 +3091,10 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                           padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
                           child: Row(
                             children: [
-                              const Expanded(
+                              Expanded(
                                 child: Text(
-                                  'Инструменты и Ядро Roxum Agent',
-                                  style: TextStyle(
+                                  l10n.roxumToolsAndKernelTitle,
+                                  style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -3073,7 +3104,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                                 onPressed: () => innerRef
                                     .read(roxumChatProvider.notifier)
                                     .resetToolSelections(),
-                                child: const Text('Сброс'),
+                                child: Text(l10n.resetAction),
                               ),
                             ],
                           ),
@@ -3087,9 +3118,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                                 final ok = await runtime.checkRootAccess();
                                 if (!ok && context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
+                                    SnackBar(
                                       content: Text(
-                                        'Root-доступ (su) не обнаружен, но режим Своего ядра включён.',
+                                        l10n.rootAccessNotFoundWarning,
                                       ),
                                     ),
                                   );
@@ -3103,17 +3134,17 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                               Icons.bolt_rounded,
                               color: Color(0xFF22C55E),
                             ),
-                            title: const Text(
-                              'Своё ядро (Root — без скачивания Ubuntu)',
-                              style: TextStyle(
+                            title: Text(
+                              l10n.customKernelRootTitle,
+                              style: const TextStyle(
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                             subtitle: Text(
                               runtime.useNativeRootMode
-                                  ? 'Активно: команды и терминал работают напрямую на ядре устройства (Root/su)'
-                                  : 'Выключено: используется песочница Ubuntu 24.04 (PRoot)',
+                                  ? l10n.customKernelActiveDesc
+                                  : l10n.customKernelDisabledDesc,
                               style: const TextStyle(fontSize: 11.5),
                             ),
                             dense: true,
@@ -3132,11 +3163,12 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                               return ListView(
                                 controller: scrollCtrl,
                                 children: [
-                                  const Padding(
-                                    padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                        16, 12, 16, 4),
                                     child: Text(
-                                      'ОСНОВНЫЕ ИНСТРУМЕНТЫ IDE',
-                                      style: TextStyle(
+                                      l10n.coreIdeToolsHeader,
+                                      style: const TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: 0.6,
@@ -3161,11 +3193,12 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                                       ),
                                       dense: true,
                                     ),
-                                  const Padding(
-                                    padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                        16, 14, 16, 4),
                                     child: Text(
-                                      'ДОПОЛНИТЕЛЬНЫЕ ИНСТРУМЕНТЫ',
-                                      style: TextStyle(
+                                      l10n.extraToolsHeader,
+                                      style: const TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w700,
                                         letterSpacing: 0.6,
@@ -3218,6 +3251,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     Widget buildBody(BuildContext modalCtx) {
       return Consumer(
         builder: (ctx, modalRef, _) {
+          final l10n = AppLocalizations.of(ctx)!;
           final liveState = modalRef.watch(roxumChatProvider);
           return Column(
             mainAxisSize: MainAxisSize.min,
@@ -3229,10 +3263,10 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   children: [
                     Icon(LucideIcons.history, size: 18, color: accentColor),
                     const SizedBox(width: 8),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'История чатов',
-                        style: TextStyle(
+                        l10n.chatHistoryTitle,
+                        style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
                         ),
@@ -3246,7 +3280,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         Navigator.of(modalCtx).pop();
                       },
                       icon: const Icon(LucideIcons.square_pen, size: 17),
-                      tooltip: 'Новый чат',
+                      tooltip: l10n.newChatTooltip,
                     ),
                   ],
                 ),
@@ -3275,12 +3309,12 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(
-                        '${s.turns.length} сообщений',
+                        l10n.messagesCountSubtitle(s.turns.length),
                         style: const TextStyle(fontSize: 11.5),
                       ),
                       trailing: IconButton(
                         icon: const Icon(LucideIcons.trash_2, size: 16),
-                        tooltip: 'Удалить чат',
+                        tooltip: l10n.deleteChatTooltip,
                         onPressed: () {
                           modalRef
                               .read(roxumChatProvider.notifier)
@@ -3373,12 +3407,16 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
       builder: (dialogCtx) {
         return StatefulBuilder(
           builder: (ctx, setModalState) {
+            final l10n = AppLocalizations.of(ctx)!;
             return AlertDialog(
               title: Row(
                 children: [
                   Icon(LucideIcons.plug, size: 18, color: accentColor),
                   const SizedBox(width: 8),
-                  const Text('Провайдеры и API', style: TextStyle(fontSize: 16)),
+                  Text(
+                    l10n.providersAndApiTitle,
+                    style: const TextStyle(fontSize: 16),
+                  ),
                 ],
               ),
               content: SizedBox(
@@ -3440,7 +3478,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                                     ),
                                   )
                                 : const Icon(Icons.speed, size: 14),
-                            label: const Text('Проверить лимиты'),
+                            label: Text(l10n.checkLimitsBtn),
                           ),
                         ],
                       ),
@@ -3467,52 +3505,61 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Ключ: ${limitsPreview!.label}',
+                                l10n.keyLabel(limitsPreview!.label),
                                 style: const TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                               Text(
-                                'Потрачено всего: \$${limitsPreview!.usageUsd.toStringAsFixed(4)} • Сегодня: \$${limitsPreview!.usageDailyUsd.toStringAsFixed(4)}',
+                                l10n.spentTotalAndToday(
+                                  limitsPreview!.usageUsd.toStringAsFixed(4),
+                                  limitsPreview!.usageDailyUsd
+                                      .toStringAsFixed(4),
+                                ),
                                 style: const TextStyle(fontSize: 11),
                               ),
                               if (limitsPreview!.limitRemainingUsd != null)
                                 Text(
-                                  'Остаток лимита: \$${limitsPreview!.limitRemainingUsd!.toStringAsFixed(2)}',
+                                  l10n.remainingLimitLabel(
+                                    limitsPreview!.limitRemainingUsd!
+                                        .toStringAsFixed(2),
+                                  ),
                                   style: const TextStyle(fontSize: 11),
                                 ),
                               if (limitsPreview!.freeDailyRemaining != null)
                                 Text(
-                                  'Бесплатные запросы сегодня: ${limitsPreview!.freeDailyRemaining} / ${limitsPreview!.freeDailyLimit}',
+                                  l10n.freeRequestsTodayLabel(
+                                    limitsPreview!.freeDailyRemaining!,
+                                    limitsPreview!.freeDailyLimit!,
+                                  ),
                                   style: const TextStyle(fontSize: 11),
                                 ),
                             ],
                           ),
                         ),
                       const Divider(height: 20),
-                      const Text(
-                        'Локальный ИИ / Custom OpenAI',
-                        style: TextStyle(fontWeight: FontWeight.w600),
+                      Text(
+                        l10n.localAiCustomOpenAiTitle,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 6),
                       TextField(
                         controller: customUrlCtrl,
-                        decoration: const InputDecoration(
-                          labelText:
-                              'URL сервера (напр. http://10.61.156.225:8080/v1)',
+                        decoration: InputDecoration(
+                          labelText: l10n.serverUrlHintLabel,
                           isDense: true,
-                          border: OutlineInputBorder(),
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 6),
                       TextField(
                         controller: customKeyCtrl,
                         obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Bearer Token / API Key (если нужен)',
+                        decoration: InputDecoration(
+                          labelText: l10n.bearerTokenLabel,
                           isDense: true,
-                          border: OutlineInputBorder(),
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -3553,7 +3600,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                                 child: CircularProgressIndicator(strokeWidth: 2),
                               )
                             : const Icon(Icons.search, size: 14),
-                        label: const Text('Найти модели автоматически'),
+                        label: Text(l10n.autoFindModelsBtn),
                       ),
                       if (modelsError != null)
                         Padding(
@@ -3588,9 +3635,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                           ),
                         ),
                       const Divider(height: 20),
-                      const Text(
-                        'Другие облачные провайдеры',
-                        style: TextStyle(fontWeight: FontWeight.w600),
+                      Text(
+                        l10n.otherCloudProvidersTitle,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 6),
                       TextField(
@@ -3669,7 +3716,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(dialogCtx).pop(),
-                  child: const Text('Отмена'),
+                  child: Text(l10n.cancel),
                 ),
                 FilledButton(
                   onPressed: () async {
@@ -3700,7 +3747,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                     }
                     if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
                   },
-                  child: const Text('Сохранить'),
+                  child: Text(l10n.saveBtn),
                 ),
               ],
             );

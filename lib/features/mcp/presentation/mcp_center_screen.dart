@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/app_database.dart' show McpServer;
 import '../../../core/services/runtime_service.dart';
+import '../../../l10n/app_localizations.dart';
 import '../application/mcp_controller.dart';
 import '../data/mcp_connection_manager.dart';
 
@@ -48,134 +49,122 @@ class _McpComponentSpec {
 }
 
 const _mcpCategories = <String>[
-  'Все',
-  'Flutter / Dart',
-  'Рассуждения',
-  'Поиск и веб',
-  'Разработка',
-  'Файлы',
-  'Облако',
+  'all',
+  'flutter',
+  'reasoning',
+  'search',
+  'dev',
+  'files',
+  'cloud',
 ];
 
 const _mcpCatalog = <_McpCatalogEntry>[
   _McpCatalogEntry(
     id: 'preset_dart_flutter_mcp',
     name: 'Dart & Flutter MCP',
-    description:
-        'Официальный MCP-сервер Dart/Flutter: анализ кода, тесты, pub.dev, символы и форматирование (PRoot / Desktop).',
+    description: '',
     url: 'dart mcp-server',
     transport: 'stdio',
-    category: 'Flutter / Dart',
+    category: 'flutter',
     tags: ['flutter', 'dart', 'analyze', 'local'],
   ),
   _McpCatalogEntry(
     id: 'preset_context7',
     name: 'Context7 Docs',
-    description:
-        'Актуальная документация и примеры API для Flutter, Dart, Riverpod, JS, Python и других библиотек.',
+    description: '',
     url: 'https://mcp.context7.com/mcp',
     transport: 'streamableHttp',
-    category: 'Flutter / Dart',
-    tags: ['документация', 'flutter', 'dart', 'docs'],
+    category: 'flutter',
+    tags: ['flutter', 'dart', 'docs'],
   ),
   _McpCatalogEntry(
     id: 'preset_gitmcp_flutter',
     name: 'Flutter SDK (GitMCP)',
-    description:
-        'Прямой доступ к документации и исходникам flutter/flutter: виджеты, API, issues.',
+    description: '',
     url: 'https://gitmcp.io/flutter/flutter',
     transport: 'streamableHttp',
-    category: 'Flutter / Dart',
+    category: 'flutter',
     tags: ['flutter', 'sdk', 'widgets', 'github'],
   ),
   _McpCatalogEntry(
     id: 'preset_gitmcp_dart',
     name: 'Dart SDK (GitMCP)',
-    description:
-        'Документация и исходники dart-lang/sdk: язык Dart, core-библиотеки и анализатор.',
+    description: '',
     url: 'https://gitmcp.io/dart-lang/sdk',
     transport: 'streamableHttp',
-    category: 'Flutter / Dart',
+    category: 'flutter',
     tags: ['dart', 'sdk', 'github'],
   ),
   _McpCatalogEntry(
     id: 'preset_gitmcp_packages',
     name: 'Flutter Packages (GitMCP)',
-    description:
-        'Официальные пакеты flutter/packages: go_router, webview, camera, path_provider и др.',
+    description: '',
     url: 'https://gitmcp.io/flutter/packages',
     transport: 'streamableHttp',
-    category: 'Flutter / Dart',
+    category: 'flutter',
     tags: ['flutter', 'packages', 'plugins'],
   ),
   _McpCatalogEntry(
     id: 'preset_gitmcp_riverpod',
     name: 'Riverpod (GitMCP)',
-    description:
-        'Документация и исходный код Riverpod — state management для Flutter.',
+    description: '',
     url: 'https://gitmcp.io/rrousselGit/riverpod',
     transport: 'streamableHttp',
-    category: 'Flutter / Dart',
+    category: 'flutter',
     tags: ['riverpod', 'flutter', 'state'],
   ),
   _McpCatalogEntry(
     id: 'preset_local_thinking',
     name: 'Sequential Thinking',
-    description:
-        'Локальный сервер глубокого пошагового логического рассуждения, декомпозиции и планирования сложных задач.',
+    description: '',
     url: 'npx -y @modelcontextprotocol/server-sequential-thinking',
     transport: 'stdio',
-    category: 'Рассуждения',
-    tags: ['мышление', 'планирование', 'reasoning', 'local'],
+    category: 'reasoning',
+    tags: ['reasoning', 'planning', 'local'],
   ),
   _McpCatalogEntry(
     id: 'preset_local_memory',
     name: 'Memory Graph',
-    description:
-        'Граф знаний для долговременного сохранения фактов, сущностей и архитектурных решений между сессиями.',
+    description: '',
     url: 'npx -y @modelcontextprotocol/server-memory',
     transport: 'stdio',
-    category: 'Рассуждения',
-    tags: ['память', 'граф знаний', 'memory', 'local'],
+    category: 'reasoning',
+    tags: ['memory', 'knowledge-graph', 'local'],
   ),
   _McpCatalogEntry(
     id: 'preset_exa',
     name: 'Exa Web & Code Search',
-    description:
-        'Живой нейропоиск по вебу, документации и примерам кода без необходимости локального запуска.',
+    description: '',
     url: 'https://mcp.exa.ai/mcp',
     transport: 'streamableHttp',
-    category: 'Поиск и веб',
-    tags: ['поиск', 'веб', 'exa', 'code'],
+    category: 'search',
+    tags: ['search', 'web', 'exa', 'code'],
   ),
   _McpCatalogEntry(
     id: 'preset_deepwiki',
     name: 'DeepWiki (GitHub)',
-    description:
-        'Изучение архитектуры, модулей и документации любых публичных GitHub-репозиториев.',
+    description: '',
     url: 'https://mcp.deepwiki.com/mcp',
     transport: 'streamableHttp',
-    category: 'Разработка',
-    tags: ['github', 'wiki', 'архитектура'],
+    category: 'dev',
+    tags: ['github', 'wiki', 'architecture'],
   ),
   _McpCatalogEntry(
     id: 'preset_gitmcp_any',
-    name: 'GitMCP: любой репозиторий',
-    description:
-        'Динамический доступ к документации и исходникам любого репозитория на GitHub по запросу.',
+    name: 'GitMCP',
+    description: '',
     url: 'https://gitmcp.io/docs',
     transport: 'streamableHttp',
-    category: 'Разработка',
+    category: 'dev',
     tags: ['github', 'docs', 'repos'],
   ),
   _McpCatalogEntry(
     id: 'preset_local_github',
-    name: 'GitHub MCP (Токен)',
-    description:
-        'Работа с PR, issues, ветками и поиском кода на GitHub (требуется GITHUB_PERSONAL_ACCESS_TOKEN).',
+    name: 'GitHub MCP',
+    description: '',
     url: 'npx -y @modelcontextprotocol/server-github',
     transport: 'stdio',
-    category: 'Разработка',
+    category: 'dev',
     tags: ['github', 'pr', 'issues', 'local'],
     authKey: 'GITHUB_PERSONAL_ACCESS_TOKEN',
     authHint: 'ghp_...',
@@ -183,53 +172,48 @@ const _mcpCatalog = <_McpCatalogEntry>[
   _McpCatalogEntry(
     id: 'preset_local_filesystem',
     name: 'Filesystem Access',
-    description:
-        'Стандартный локальный MCP-доступ к файлам проектов в каталоге /root/projects.',
+    description: '',
     url: 'npx -y @modelcontextprotocol/server-filesystem /root/projects',
     transport: 'stdio',
-    category: 'Файлы',
-    tags: ['файлы', 'хранилище', 'filesystem', 'local'],
+    category: 'files',
+    tags: ['filesystem', 'storage', 'local'],
   ),
   _McpCatalogEntry(
     id: 'preset_local_firebase',
     name: 'Firebase MCP',
-    description:
-        'Управление Firestore, Authentication, Remote Config, Hosting и Crashlytics через Firebase CLI.',
+    description: '',
     url: 'npx -y firebase-tools@latest mcp',
     transport: 'stdio',
-    category: 'Облако',
+    category: 'cloud',
     tags: ['firebase', 'firestore', 'cloud', 'local'],
   ),
   _McpCatalogEntry(
     id: 'preset_stitch',
-    name: 'Stitch UI MCP (API-ключ)',
-    description:
-        'Генерация современных UI-экранов и дизайн-макетов через Google Stitch (требуется X-Goog-Api-Key).',
+    name: 'Stitch UI MCP',
+    description: '',
     url: 'https://stitch.googleapis.com/mcp',
     transport: 'streamableHttp',
-    category: 'Облако',
-    tags: ['ui', 'дизайн', 'stitch', 'cloud'],
+    category: 'cloud',
+    tags: ['ui', 'design', 'stitch', 'cloud'],
     authKey: 'X-Goog-Api-Key',
     authHint: 'AIza...',
   ),
   _McpCatalogEntry(
     id: 'preset_mslearn',
     name: 'Microsoft Learn Docs',
-    description:
-        'Официальная документация Microsoft: Azure, .NET, TypeScript, Windows и инструменты разработки.',
+    description: '',
     url: 'https://learn.microsoft.com/api/mcp',
     transport: 'streamableHttp',
-    category: 'Облако',
+    category: 'cloud',
     tags: ['microsoft', 'docs', 'typescript'],
   ),
   _McpCatalogEntry(
     id: 'preset_cloudflare_docs',
     name: 'Cloudflare Docs',
-    description:
-        'Документация Cloudflare Workers, Pages, R2 и D1 для деплоя веб-приложений и API.',
+    description: '',
     url: 'https://docs.mcp.cloudflare.com/mcp',
     transport: 'streamableHttp',
-    category: 'Облако',
+    category: 'cloud',
     tags: ['cloudflare', 'workers', 'cloud'],
   ),
 ];
@@ -238,7 +222,7 @@ const _mcpComponents = <_McpComponentSpec>[
   _McpComponentSpec(
     id: 'dart',
     name: 'Dart & Flutter MCP',
-    packageName: 'dart mcp-server (встроен в Flutter SDK)',
+    packageName: '',
     checkCommand: 'command -v dart',
   ),
   _McpComponentSpec(
@@ -290,10 +274,57 @@ class McpCenterScreen extends ConsumerStatefulWidget {
 }
 
 class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
-  int _activeTab = 0; // 0 = MCP Серверы, 1 = Компоненты
-  String _selectedCategory = 'Все';
+  int _activeTab = 0;
+  String _selectedCategory = 'all';
   String _searchQuery = '';
   final TextEditingController _searchCtrl = TextEditingController();
+
+  String _categoryLabel(String key, AppLocalizations l10n) => switch (key) {
+        'all' => l10n.mcpCatAll,
+        'flutter' => 'Flutter / Dart',
+        'reasoning' => l10n.mcpCatReasoning,
+        'search' => l10n.mcpCatSearchWeb,
+        'dev' => l10n.mcpCatDev,
+        'files' => l10n.mcpCatFiles,
+        'cloud' => l10n.mcpCatCloud,
+        _ => key,
+      };
+
+  String _catalogName(_McpCatalogEntry entry, AppLocalizations l10n) =>
+      switch (entry.id) {
+        'preset_gitmcp_any' => l10n.mcpNameGitMcpAny,
+        'preset_local_github' => l10n.mcpNameGithubToken,
+        'preset_stitch' => l10n.mcpNameStitchUi,
+        _ => entry.name,
+      };
+
+  String _catalogDescription(_McpCatalogEntry entry, AppLocalizations l10n) =>
+      switch (entry.id) {
+        'preset_dart_flutter_mcp' => l10n.mcpDescDartFlutter,
+        'preset_context7' => l10n.mcpDescContext7,
+        'preset_gitmcp_flutter' => l10n.mcpDescFlutterSdk,
+        'preset_gitmcp_dart' => l10n.mcpDescDartSdk,
+        'preset_gitmcp_packages' => l10n.mcpDescFlutterPackages,
+        'preset_gitmcp_riverpod' => l10n.mcpDescRiverpod,
+        'preset_local_thinking' => l10n.mcpDescSeqThinking,
+        'preset_local_memory' => l10n.mcpDescMemoryGraph,
+        'preset_exa' => l10n.mcpDescExa,
+        'preset_deepwiki' => l10n.mcpDescDeepWiki,
+        'preset_gitmcp_any' => l10n.mcpDescGitMcpAny,
+        'preset_local_github' => l10n.mcpDescGithubToken,
+        'preset_local_filesystem' => l10n.mcpDescFilesystem,
+        'preset_local_firebase' => l10n.mcpDescFirebase,
+        'preset_stitch' => l10n.mcpDescStitchUi,
+        'preset_mslearn' => l10n.mcpDescMsLearn,
+        'preset_cloudflare_docs' => l10n.mcpDescCloudflare,
+        _ => entry.description,
+      };
+
+  String _componentPackageName(
+    _McpComponentSpec spec,
+    AppLocalizations l10n,
+  ) =>
+      spec.id == 'dart' ? l10n.mcpDartBuiltInPkg : spec.packageName;
 
   final Map<String, bool> _componentInstalled = {};
   bool _isCheckingComponents = false;
@@ -346,18 +377,20 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
       });
     } catch (e) {
       if (!mounted) return;
+      final l10n = AppLocalizations.of(context)!;
       setState(() {
         _isCheckingComponents = false;
-        _componentBanner = 'Не удалось проверить компоненты: $e';
+        _componentBanner = l10n.mcpCheckComponentsFailed(e.toString());
       });
     }
   }
 
   Future<void> _installAllComponents() async {
     if (_isInstallingAll) return;
+    final l10n = AppLocalizations.of(context)!;
     setState(() {
       _isInstallingAll = true;
-      _componentBanner = 'Установка стека MCP через npm (может занять 1-2 мин)…';
+      _componentBanner = l10n.mcpInstallingStack;
     });
     try {
       final runtime = ref.read(runtimeServiceProvider);
@@ -370,18 +403,19 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
         timeout: const Duration(seconds: 240),
       );
       if (!mounted) return;
+      final out = (res.stderr.trim().isNotEmpty ? res.stderr : res.stdout).trim();
       setState(() {
         _isInstallingAll = false;
         _componentBanner = res.exitCode == 0
-            ? 'Стек MCP успешно установлен ✓'
-            : 'Ошибка установки (код ${res.exitCode}): ${(res.stderr.trim().isNotEmpty ? res.stderr : res.stdout).trim()}';
+            ? l10n.mcpStackInstalled
+            : l10n.mcpInstallErrorCode(res.exitCode, out);
       });
       await _refreshComponentStatus();
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _isInstallingAll = false;
-        _componentBanner = 'Ошибка установки: $e';
+        _componentBanner = l10n.mcpInstallError(e.toString());
       });
     }
   }
@@ -389,9 +423,10 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
   Future<void> _installSingleComponent(_McpComponentSpec spec) async {
     final cmd = spec.installCommand;
     if (cmd == null || _installingIds.contains(spec.id)) return;
+    final l10n = AppLocalizations.of(context)!;
     setState(() {
       _installingIds.add(spec.id);
-      _componentBanner = 'Установка ${spec.name}…';
+      _componentBanner = l10n.mcpInstallingSingle(spec.name);
     });
     try {
       final runtime = ref.read(runtimeServiceProvider);
@@ -400,18 +435,19 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
         timeout: const Duration(seconds: 180),
       );
       if (!mounted) return;
+      final out = (res.stderr.trim().isNotEmpty ? res.stderr : res.stdout).trim();
       setState(() {
         _installingIds.remove(spec.id);
         _componentBanner = res.exitCode == 0
-            ? '${spec.name} установлен ✓'
-            : 'Ошибка установки ${spec.name} (код ${res.exitCode}): ${(res.stderr.trim().isNotEmpty ? res.stderr : res.stdout).trim()}';
+            ? l10n.mcpSingleInstalled(spec.name)
+            : l10n.mcpSingleInstallErrorCode(spec.name, res.exitCode, out);
       });
       await _refreshComponentStatus();
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _installingIds.remove(spec.id);
-        _componentBanner = 'Ошибка установки ${spec.name}: $e';
+        _componentBanner = l10n.mcpSingleInstallError(spec.name, e.toString());
       });
     }
   }
@@ -441,11 +477,12 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
   }
 
   Future<void> _promptAuthAndEnable(_McpCatalogEntry entry) async {
+    final l10n = AppLocalizations.of(context)!;
     final keyCtrl = TextEditingController();
     final saved = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Ключ для ${entry.name}'),
+        title: Text(l10n.mcpKeyForTitle(_catalogName(entry, l10n))),
         content: SizedBox(
           width: 420,
           child: Column(
@@ -454,8 +491,8 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
             children: [
               Text(
                 entry.transport == 'stdio'
-                    ? 'Укажите переменную окружения ${entry.authKey}:'
-                    : 'Укажите HTTP-заголовок ${entry.authKey}:',
+                    ? l10n.mcpSpecifyEnvVar(entry.authKey ?? '')
+                    : l10n.mcpSpecifyHttpHeader(entry.authKey ?? ''),
                 style: const TextStyle(fontSize: 13),
               ),
               const SizedBox(height: 10),
@@ -475,11 +512,11 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Отмена'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(keyCtrl.text.trim()),
-            child: const Text('Подключить'),
+            child: Text(l10n.mcpConnectBtn),
           ),
         ],
       ),
@@ -488,7 +525,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
     if (!mounted || saved == null || saved.isEmpty) return;
     await ref.read(mcpActionsProvider).saveServer(
           id: entry.id,
-          name: entry.name,
+          name: _catalogName(entry, l10n),
           url: entry.url,
           transport: entry.transport,
           headers: {entry.authKey!: saved},
@@ -497,6 +534,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
   }
 
   Future<void> _showAddCustomServerDialog() async {
+    final l10n = AppLocalizations.of(context)!;
     final nameCtrl = TextEditingController(text: 'my-mcp');
     final urlCtrl = TextEditingController();
     final headersCtrl = TextEditingController();
@@ -506,7 +544,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Добавить свой MCP-сервер'),
+          title: Text(l10n.mcpAddCustomServerTitle),
           content: SizedBox(
             width: 460,
             child: SingleChildScrollView(
@@ -533,9 +571,9 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: nameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Название сервера',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: l10n.mcpServerNameLabel,
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -543,8 +581,8 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
                     controller: urlCtrl,
                     decoration: InputDecoration(
                       labelText: transport == 'stdio'
-                          ? 'Команда (напр. dart mcp-server или npx -y ...)'
-                          : 'URL (Streamable HTTP / SSE)',
+                          ? l10n.mcpStdioCommandLabel
+                          : l10n.mcpHttpUrlLabel,
                       border: const OutlineInputBorder(),
                     ),
                   ),
@@ -555,8 +593,8 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
                     maxLines: 4,
                     decoration: InputDecoration(
                       labelText: transport == 'stdio'
-                          ? 'Переменные окружения (KEY=VALUE, опционально)'
-                          : 'Заголовки авторизации (Header: Value, опционально)',
+                          ? l10n.mcpEnvVarsLabel
+                          : l10n.mcpAuthHeadersLabel,
                       border: const OutlineInputBorder(),
                     ),
                   ),
@@ -567,7 +605,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Отмена'),
+              child: Text(l10n.cancel),
             ),
             FilledButton(
               onPressed: () async {
@@ -586,7 +624,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
                     );
                 if (ctx.mounted) Navigator.of(ctx).pop();
               },
-              child: const Text('Добавить и подключить'),
+              child: Text(l10n.mcpAddAndConnectBtn),
             ),
           ],
         ),
@@ -599,6 +637,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
@@ -626,12 +665,12 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
 
     final query = _searchQuery.trim().toLowerCase();
     final filteredCatalog = _mcpCatalog.where((entry) {
-      if (_selectedCategory != 'Все' && entry.category != _selectedCategory) {
+      if (_selectedCategory != 'all' && entry.category != _selectedCategory) {
         return false;
       }
       if (query.isEmpty) return true;
-      return entry.name.toLowerCase().contains(query) ||
-          entry.description.toLowerCase().contains(query) ||
+      return _catalogName(entry, l10n).toLowerCase().contains(query) ||
+          _catalogDescription(entry, l10n).toLowerCase().contains(query) ||
           entry.tags.any((t) => t.toLowerCase().contains(query));
     }).toList();
 
@@ -646,9 +685,15 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
         titleSpacing: 0,
         title: Row(
           children: [
-            const Text(
-              'Каталог и серверы MCP',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            Flexible(
+              child: Text(
+                l10n.mcpCatalogAndServersTitle,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
             const SizedBox(width: 10),
             Container(
@@ -661,8 +706,8 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
               ),
               child: Text(
                 connectedCount > 0
-                    ? '$connectedCount активн. • $totalToolsCount инстр.'
-                    : 'Не подключено',
+                    ? l10n.mcpActiveToolsSummary(connectedCount, totalToolsCount)
+                    : l10n.mcpNotConnectedBadge,
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
@@ -684,11 +729,11 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                 child: Text(
-                  'Управление экосистемой Model Context Protocol: каталог серверов для Flutter и разработки, локальные компоненты и свои подключения.',
+                  l10n.mcpEcosystemSubtitle,
                   style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
                 ),
               ),
-              // Segmented tabs (MCP Серверы | Компоненты)
+              // Segmented tabs
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Container(
@@ -703,13 +748,13 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
                   child: Row(
                     children: [
                       _buildTabButton(
-                        label: 'MCP Серверы',
+                        label: l10n.mcpServersTab,
                         index: 0,
                         cs: cs,
                         isDark: isDark,
                       ),
                       _buildTabButton(
-                        label: 'Компоненты',
+                        label: l10n.mcpComponentsTab,
                         index: 1,
                         cs: cs,
                         isDark: isDark,
@@ -722,6 +767,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
               Expanded(
                 child: _activeTab == 0
                     ? _buildServersTab(
+                        l10n: l10n,
                         cs: cs,
                         cardBg: cardBg,
                         borderColor: borderColor,
@@ -732,6 +778,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
                         connections: connections,
                       )
                     : _buildComponentsTab(
+                        l10n: l10n,
                         cs: cs,
                         cardBg: cardBg,
                         borderColor: borderColor,
@@ -781,6 +828,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
   }
 
   Widget _buildServersTab({
+    required AppLocalizations l10n,
     required ColorScheme cs,
     required Color cardBg,
     required Color borderColor,
@@ -798,7 +846,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
           controller: _searchCtrl,
           onChanged: (v) => setState(() => _searchQuery = v),
           decoration: InputDecoration(
-            hintText: 'Поиск серверов MCP (имя, теги, описание)…',
+            hintText: l10n.mcpSearchHint,
             prefixIcon: const Icon(LucideIcons.search, size: 18),
             suffixIcon: _searchQuery.isNotEmpty
                 ? IconButton(
@@ -832,7 +880,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
-                    label: Text(cat),
+                    label: Text(_categoryLabel(cat, l10n)),
                     selected: _selectedCategory == cat,
                     onSelected: (_) => setState(() => _selectedCategory = cat),
                   ),
@@ -841,7 +889,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        // "+ Добавить свой MCP-сервер" card
+        // "+ Add custom MCP server" card
         InkWell(
           onTap: _showAddCustomServerDialog,
           borderRadius: BorderRadius.circular(12),
@@ -858,7 +906,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '+ Добавить свой MCP-сервер',
+                  l10n.mcpAddCustomCardTitle,
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -867,7 +915,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  'Подключите любой локальный скрипт (Dart / Node.js / Python) или удалённый HTTP / SSE-сервер.',
+                  l10n.mcpAddCustomCardSubtitle,
                   style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                 ),
               ],
@@ -878,7 +926,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
         // Custom user servers
         if (customServers.isNotEmpty) ...[
           Text(
-            'ПОЛЬЗОВАТЕЛЬСКИЕ СЕРВЕРЫ',
+            l10n.mcpCustomServersHeader,
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
@@ -889,6 +937,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
           const SizedBox(height: 8),
           for (final server in customServers)
             _buildServerCard(
+              l10n: l10n,
               name: server.name,
               description: server.url,
               transport: server.transport,
@@ -916,9 +965,11 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
               final existing =
                   serverById[entry.id] ?? serverByUrl[entry.url.trim()];
               final conn = existing != null ? connections[existing.id] : null;
+              final displayName = _catalogName(entry, l10n);
               return _buildServerCard(
-                name: entry.name,
-                description: entry.description,
+                l10n: l10n,
+                name: displayName,
+                description: _catalogDescription(entry, l10n),
                 transport: entry.transport,
                 tags: entry.tags,
                 existing: existing,
@@ -938,7 +989,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
                     } else {
                       await ref.read(mcpActionsProvider).saveServer(
                             id: entry.id,
-                            name: entry.name,
+                            name: displayName,
                             url: entry.url,
                             transport: entry.transport,
                             connectNow: true,
@@ -967,6 +1018,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
   }
 
   Widget _buildServerCard({
+    required AppLocalizations l10n,
     required String name,
     required String description,
     required String transport,
@@ -988,22 +1040,22 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
     final String statusText;
     final Color statusColor;
     if (!isEnabled) {
-      statusText = 'Отключён';
+      statusText = l10n.mcpStatusDisconnected;
       statusColor = cs.onSurfaceVariant;
     } else {
       switch (status) {
         case McpStatus.connected:
-          statusText = 'Включён • $toolCount инстр.';
+          statusText = l10n.mcpStatusConnectedTools(toolCount);
           statusColor = const Color(0xFF22C55E);
         case McpStatus.connecting:
         case McpStatus.reconnecting:
-          statusText = 'Подключение…';
+          statusText = l10n.mcpStatusConnecting;
           statusColor = Colors.amber;
         case McpStatus.error:
-          statusText = 'Ошибка';
+          statusText = l10n.mcpStatusError;
           statusColor = Colors.redAccent;
         case McpStatus.idle:
-          statusText = 'Включён';
+          statusText = l10n.mcpStatusEnabled;
           statusColor = cs.primary;
       }
     }
@@ -1124,7 +1176,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
                   if (onReconnect != null)
                     TextButton(
                       onPressed: onReconnect,
-                      child: const Text('Повторить'),
+                      child: Text(l10n.retryAction),
                     ),
                 ],
               ),
@@ -1162,14 +1214,14 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
               ),
               if (isEnabled && onReconnect != null)
                 IconButton(
-                  tooltip: 'Переподключить',
+                  tooltip: l10n.mcpReconnectTooltip,
                   icon: const Icon(Icons.refresh, size: 17),
                   visualDensity: VisualDensity.compact,
                   onPressed: onReconnect,
                 ),
               if (isCustom && onDelete != null)
                 IconButton(
-                  tooltip: 'Удалить',
+                  tooltip: l10n.deleteAction,
                   icon: const Icon(Icons.delete_outline, size: 17),
                   visualDensity: VisualDensity.compact,
                   onPressed: onDelete,
@@ -1182,6 +1234,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
   }
 
   Widget _buildComponentsTab({
+    required AppLocalizations l10n,
     required ColorScheme cs,
     required Color cardBg,
     required Color borderColor,
@@ -1204,7 +1257,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
                         ),
                       )
                     : const Icon(Icons.download_outlined, size: 18),
-                label: const Text('Установить весь стек MCP в 1 клик'),
+                label: Text(l10n.mcpInstallAllBtn),
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 13),
                   shape: RoundedRectangleBorder(
@@ -1224,7 +1277,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
                   borderRadius: BorderRadius.circular(11),
                 ),
               ),
-              child: const Text('Обновить статус'),
+              child: Text(l10n.mcpRefreshStatusBtn),
             ),
           ],
         ),
@@ -1257,8 +1310,10 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
               final installed = _componentInstalled[spec.id];
               final isInstalling = _installingIds.contains(spec.id);
               final statusLabel = _isCheckingComponents && installed == null
-                  ? 'Проверка…'
-                  : (installed == true ? 'Установлен' : 'Отсутствует');
+                  ? l10n.mcpCheckingStatus
+                  : (installed == true
+                      ? l10n.mcpInstalledStatus
+                      : l10n.mcpMissingStatus);
               final statusColor = installed == true
                   ? const Color(0xFF22C55E)
                   : cs.onSurfaceVariant;
@@ -1311,7 +1366,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            spec.packageName,
+                            _componentPackageName(spec, l10n),
                             style: TextStyle(
                               fontSize: 12,
                               color: cs.onSurfaceVariant,
@@ -1335,7 +1390,11 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : Text(installed == true ? 'Готово' : 'Установить'),
+                            : Text(
+                                installed == true
+                                    ? l10n.mcpReadyBtn
+                                    : l10n.mcpInstallBtn,
+                              ),
                       ),
                   ],
                 ),

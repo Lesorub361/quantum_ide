@@ -216,7 +216,7 @@ class KeyboardAccessoryBar extends ConsumerWidget {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  'Быстрые сниппеты кода',
+                  AppLocalizations.of(context)!.quickSnippets,
                   style: TextStyle(
                     color: fg,
                     fontSize: 15,
@@ -282,7 +282,7 @@ class KeyboardAccessoryBar extends ConsumerWidget {
     );
   }
 
-  void _showGoToLineDialog(BuildContext context, AppPalette? palette) {
+  Future<void> _showGoToLineDialog(BuildContext context, AppPalette? palette) async {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final brightness = theme.brightness;
@@ -300,61 +300,41 @@ class KeyboardAccessoryBar extends ConsumerWidget {
 
     final textCtrl = TextEditingController();
     final totalLines = controller.codeLines.length;
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: dialogBg,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        title: Row(
-          children: [
-            Icon(LucideIcons.navigation, color: accent, size: 16),
-            const SizedBox(width: 8),
-            Text(
-              'Перейти к строке (1–$totalLines)',
-              style: GoogleFonts.inter(
-                fontSize: 14,
-                color: fg,
-                fontWeight: FontWeight.bold,
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: dialogBg,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          title: Row(
+            children: [
+              Icon(LucideIcons.navigation, color: accent, size: 16),
+              const SizedBox(width: 8),
+              Text(
+                AppLocalizations.of(context)!.goToLineRange(totalLines),
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  color: fg,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-            ),
-          ],
-        ),
-        content: TextField(
-          controller: textCtrl,
-          keyboardType: TextInputType.number,
-          autofocus: true,
-          style: GoogleFonts.jetBrainsMono(color: fg, fontSize: 14),
-          decoration: InputDecoration(
-            hintText: 'Номер строки...',
-            hintStyle: TextStyle(color: mutedFg),
-            filled: true,
-            fillColor: inputBg,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            ],
           ),
-          onSubmitted: (val) {
-            final target = int.tryParse(val.trim());
-            if (target != null && target >= 1 && target <= totalLines) {
-              controller.selection = CodeLineSelection.collapsed(
-                index: target - 1,
-                offset: 0,
-              );
-              Navigator.pop(ctx);
-            }
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('Отмена', style: TextStyle(color: mutedFg)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: accent,
-              foregroundColor: accentText,
+          content: TextField(
+            controller: textCtrl,
+            keyboardType: TextInputType.number,
+            autofocus: true,
+            style: GoogleFonts.jetBrainsMono(color: fg, fontSize: 14),
+            decoration: InputDecoration(
+              hintText: AppLocalizations.of(context)!.lineNumberHint,
+              hintStyle: TextStyle(color: mutedFg),
+              filled: true,
+              fillColor: inputBg,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             ),
-            onPressed: () {
-              final target = int.tryParse(textCtrl.text.trim());
+            onSubmitted: (val) {
+              final target = int.tryParse(val.trim());
               if (target != null && target >= 1 && target <= totalLines) {
                 controller.selection = CodeLineSelection.collapsed(
                   index: target - 1,
@@ -363,11 +343,38 @@ class KeyboardAccessoryBar extends ConsumerWidget {
                 Navigator.pop(ctx);
               }
             },
-            child: const Text('Перейти', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
-        ],
-      ),
-    );
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(AppLocalizations.of(context)!.cancel, style: TextStyle(color: mutedFg)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: accentText,
+              ),
+              onPressed: () {
+                final target = int.tryParse(textCtrl.text.trim());
+                if (target != null && target >= 1 && target <= totalLines) {
+                  controller.selection = CodeLineSelection.collapsed(
+                    index: target - 1,
+                    offset: 0,
+                  );
+                  Navigator.pop(ctx);
+                }
+              },
+              child: Text(
+                AppLocalizations.of(context)!.goToAction,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      textCtrl.dispose();
+    }
   }
 
   @override
@@ -482,6 +489,61 @@ class KeyboardAccessoryBar extends ConsumerWidget {
           return fgColor;
         }
 
+        final commonButtons = <Widget>[
+          buildBtn(
+            icon: LucideIcons.undo_2,
+            tooltip: l10n.undo,
+            onPressed: () {
+              _triggerHaptic(ref);
+              try {
+                controller.undo();
+              } catch (_) {}
+            },
+          ),
+          buildBtn(
+            icon: LucideIcons.redo_2,
+            tooltip: l10n.redo,
+            onPressed: () {
+              _triggerHaptic(ref);
+              try {
+                controller.redo();
+              } catch (_) {}
+            },
+          ),
+          buildBtn(
+            icon: LucideIcons.chevron_left,
+            tooltip: l10n.cursorLeft,
+            onPressed: () => _moveCursor(-1, ref),
+          ),
+          buildBtn(
+            icon: LucideIcons.chevron_right,
+            tooltip: l10n.cursorRight,
+            onPressed: () => _moveCursor(1, ref),
+          ),
+          buildBtn(
+            icon: LucideIcons.copy,
+            tooltip: l10n.copy,
+            onPressed: () => _copy(ref),
+          ),
+          buildBtn(
+            icon: LucideIcons.clipboard,
+            tooltip: l10n.paste,
+            onPressed: () => _paste(ref),
+          ),
+          buildBtn(
+            icon: LucideIcons.search,
+            tooltip: l10n.findInFileShortcut,
+            onPressed: () {
+              _triggerHaptic(ref);
+              final finder = ref.read(activeFindControllerProvider);
+              if (finder != null) {
+                finder.findMode();
+                finder.focusOnFindInput();
+              }
+            },
+          ),
+        ];
+
         if (!isKeyboardOpen) {
           return Container(
             height: 30,
@@ -501,60 +563,7 @@ class KeyboardAccessoryBar extends ConsumerWidget {
               children: [
                 Row(
                   mainAxisSize: MainAxisSize.min,
-                  children: [
-                    buildBtn(
-                      icon: LucideIcons.undo_2,
-                      tooltip: l10n.undo,
-                      onPressed: () {
-                        _triggerHaptic(ref);
-                        try {
-                          controller.undo();
-                        } catch (_) {}
-                      },
-                    ),
-                    buildBtn(
-                      icon: LucideIcons.redo_2,
-                      tooltip: l10n.redo,
-                      onPressed: () {
-                        _triggerHaptic(ref);
-                        try {
-                          controller.redo();
-                        } catch (_) {}
-                      },
-                    ),
-                    buildBtn(
-                      icon: LucideIcons.chevron_left,
-                      tooltip: 'Курсор влево',
-                      onPressed: () => _moveCursor(-1, ref),
-                    ),
-                    buildBtn(
-                      icon: LucideIcons.chevron_right,
-                      tooltip: 'Курсор вправо',
-                      onPressed: () => _moveCursor(1, ref),
-                    ),
-                    buildBtn(
-                      icon: LucideIcons.copy,
-                      tooltip: l10n.copy,
-                      onPressed: () => _copy(ref),
-                    ),
-                    buildBtn(
-                      icon: LucideIcons.clipboard,
-                      tooltip: l10n.paste,
-                      onPressed: () => _paste(ref),
-                    ),
-                    buildBtn(
-                      icon: LucideIcons.search,
-                      tooltip: 'Поиск в файле (Ctrl+F)',
-                      onPressed: () {
-                        _triggerHaptic(ref);
-                        final finder = ref.read(activeFindControllerProvider);
-                        if (finder != null) {
-                          finder.findMode();
-                          finder.focusOnFindInput();
-                        }
-                      },
-                    ),
-                  ],
+                  children: commonButtons,
                 ),
                 Row(
                   mainAxisSize: MainAxisSize.min,
@@ -617,61 +626,10 @@ class KeyboardAccessoryBar extends ConsumerWidget {
           ),
           child: Row(
             children: [
-              buildBtn(
-                icon: LucideIcons.undo_2,
-                tooltip: l10n.undo,
-                onPressed: () {
-                  _triggerHaptic(ref);
-                  try {
-                    controller.undo();
-                  } catch (_) {}
-                },
-              ),
-              buildBtn(
-                icon: LucideIcons.redo_2,
-                tooltip: l10n.redo,
-                onPressed: () {
-                  _triggerHaptic(ref);
-                  try {
-                    controller.redo();
-                  } catch (_) {}
-                },
-              ),
-              buildBtn(
-                icon: LucideIcons.chevron_left,
-                tooltip: 'Курсор влево',
-                onPressed: () => _moveCursor(-1, ref),
-              ),
-              buildBtn(
-                icon: LucideIcons.chevron_right,
-                tooltip: 'Курсор вправо',
-                onPressed: () => _moveCursor(1, ref),
-              ),
-              buildBtn(
-                icon: LucideIcons.copy,
-                tooltip: l10n.copy,
-                onPressed: () => _copy(ref),
-              ),
-              buildBtn(
-                icon: LucideIcons.clipboard,
-                tooltip: l10n.paste,
-                onPressed: () => _paste(ref),
-              ),
-              buildBtn(
-                icon: LucideIcons.search,
-                tooltip: 'Поиск в файле (Ctrl+F)',
-                onPressed: () {
-                  _triggerHaptic(ref);
-                  final finder = ref.read(activeFindControllerProvider);
-                  if (finder != null) {
-                    finder.findMode();
-                    finder.focusOnFindInput();
-                  }
-                },
-              ),
+              ...commonButtons,
               buildBtn(
                 icon: LucideIcons.palette,
-                tooltip: 'Выбрать цвет (Color Picker)',
+                tooltip: l10n.colorPickerTooltip,
                 onPressed: () {
                   _triggerHaptic(ref);
                   ColorPickerDialog.show(
@@ -684,7 +642,7 @@ class KeyboardAccessoryBar extends ConsumerWidget {
               ),
               buildBtn(
                 icon: LucideIcons.code_xml,
-                tooltip: 'Быстрые сниппеты кода',
+                tooltip: l10n.quickSnippets,
                 onPressed: () {
                   _triggerHaptic(ref);
                   _showSnippetPicker(context, palette);
@@ -692,7 +650,7 @@ class KeyboardAccessoryBar extends ConsumerWidget {
               ),
               buildBtn(
                 icon: LucideIcons.volume_2,
-                tooltip: 'Звук клавиатуры (ASMR)',
+                tooltip: l10n.keyboardSoundTooltip,
                 onPressed: () {
                   KeyboardSoundService.showSwitchSelectorDialog(context);
                 },

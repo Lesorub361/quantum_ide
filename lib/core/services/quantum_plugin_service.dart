@@ -563,68 +563,42 @@ class QuantumPlugin {
 
 /// Global helper for mapping Lucide Icon string names.
 class PluginIconRegistry {
-  static IconData getIconByName(String name) {
-    switch (name.toLowerCase()) {
-      case 'terminal':
-        return LucideIcons.terminal;
-      case 'sparkles':
-        return LucideIcons.sparkles;
-      case 'bot':
-      case 'brain':
-        return LucideIcons.bot;
-      case 'folder':
-        return LucideIcons.folder;
-      case 'folder_open':
-        return LucideIcons.folder_open;
-      case 'folder_code':
-        return LucideIcons.folder_code;
-      case 'folder_git':
-      case 'folder_git_2':
-        return LucideIcons.folder_git_2;
-      case 'folder_cog':
-      case 'settings':
-        return LucideIcons.folder_cog;
-      case 'file':
-        return LucideIcons.file;
-      case 'file_code':
-        return LucideIcons.file_code;
-      case 'file_text':
-        return LucideIcons.file_text;
-      case 'flame':
-      case 'fire':
-        return LucideIcons.flame;
-      case 'zap':
-      case 'lightning':
-        return LucideIcons.zap;
-      case 'package':
-        return LucideIcons.package;
-      case 'rocket':
-        return LucideIcons.rocket;
-      case 'heart':
-        return LucideIcons.heart;
-      case 'star':
-        return LucideIcons.star;
-      case 'globe':
-        return LucideIcons.globe;
-      case 'cpu':
-        return LucideIcons.cpu;
-      case 'play':
-        return LucideIcons.play;
-      case 'check':
-        return LucideIcons.check;
-      case 'bug':
-        return LucideIcons.bug;
-      case 'hammer':
-        return LucideIcons.hammer;
-      case 'palette':
-        return LucideIcons.palette;
-      case 'shield':
-        return LucideIcons.shield;
-      case 'puzzle':
-      default:
-        return LucideIcons.puzzle;
-    }
-  }
+  static const _icons = <String, IconData>{
+    'terminal': LucideIcons.terminal,
+    'sparkles': LucideIcons.sparkles,
+    'bot': LucideIcons.bot,
+    'brain': LucideIcons.bot,
+    'folder': LucideIcons.folder,
+    'folder_open': LucideIcons.folder_open,
+    'folder_code': LucideIcons.folder_code,
+    'folder_git': LucideIcons.folder_git_2,
+    'folder_git_2': LucideIcons.folder_git_2,
+    'folder_cog': LucideIcons.folder_cog,
+    'settings': LucideIcons.folder_cog,
+    'file': LucideIcons.file,
+    'file_code': LucideIcons.file_code,
+    'file_text': LucideIcons.file_text,
+    'flame': LucideIcons.flame,
+    'fire': LucideIcons.flame,
+    'zap': LucideIcons.zap,
+    'lightning': LucideIcons.zap,
+    'package': LucideIcons.package,
+    'rocket': LucideIcons.rocket,
+    'heart': LucideIcons.heart,
+    'star': LucideIcons.star,
+    'globe': LucideIcons.globe,
+    'cpu': LucideIcons.cpu,
+    'play': LucideIcons.play,
+    'check': LucideIcons.check,
+    'bug': LucideIcons.bug,
+    'hammer': LucideIcons.hammer,
+    'palette': LucideIcons.palette,
+    'shield': LucideIcons.shield,
+    'puzzle': LucideIcons.puzzle,
+  };
+
+  static IconData getIconByName(String name) =>
+      _icons[name.toLowerCase()] ?? LucideIcons.puzzle;
 }
 
 /// State of installed and active Quantum plugins.
@@ -639,37 +613,24 @@ class QuantumPluginState {
     this.error,
   });
 
+  Iterable<QuantumPlugin> get _enabled => plugins.where((p) => p.isEnabled);
+
   /// Active terminal shortcuts aggregated from all enabled plugins
-  List<CustomTerminalCommand> get activeTerminalCommands {
-    final list = <CustomTerminalCommand>[];
-    for (final p in plugins.where((p) => p.isEnabled)) {
-      list.addAll(p.terminalCommands);
-    }
-    return list;
-  }
+  List<CustomTerminalCommand> get activeTerminalCommands =>
+      _enabled.expand((p) => p.terminalCommands).toList();
 
   /// Active custom UI buttons aggregated from all enabled plugins
-  List<CustomUiButton> get activeCustomButtons {
-    final list = <CustomUiButton>[];
-    for (final p in plugins.where((p) => p.isEnabled)) {
-      list.addAll(p.customButtons);
-    }
-    return list;
-  }
+  List<CustomUiButton> get activeCustomButtons =>
+      _enabled.expand((p) => p.customButtons).toList();
 
   /// Active custom AI personas aggregated from all enabled plugins
-  List<CustomAiBotPersona> get activeCustomBots {
-    final list = <CustomAiBotPersona>[];
-    for (final p in plugins.where((p) => p.isEnabled)) {
-      list.addAll(p.customBots);
-    }
-    return list;
-  }
+  List<CustomAiBotPersona> get activeCustomBots =>
+      _enabled.expand((p) => p.customBots).toList();
 
   /// Set of tabs that should be hidden from UI
   Set<String> get disabledTabIds {
     final set = <String>{};
-    for (final p in plugins.where((p) => p.isEnabled)) {
+    for (final p in _enabled) {
       set.addAll(p.disabledTabs);
       if (p.sidebarLayout != null) {
         set.addAll(p.sidebarLayout!.disabledSections);
@@ -680,42 +641,38 @@ class QuantumPluginState {
 
   /// Effective Terminal UI layout config from enabled plugins
   TerminalUiLayoutConfig? get terminalLayout {
-    final active = plugins.where((p) => p.isEnabled && p.terminalLayout != null).toList();
+    final active = _enabled.where((p) => p.terminalLayout != null).toList();
     if (active.isEmpty) return null;
-    final last = active.last.terminalLayout!;
-    final allDisabled = <String>{};
-    for (final p in active) {
-      allDisabled.addAll(p.terminalLayout!.disabledPanelTabs);
-    }
-    return last.copyWith(disabledPanelTabs: allDisabled.toList());
+    final allDisabled = active
+        .expand((p) => p.terminalLayout!.disabledPanelTabs)
+        .toSet()
+        .toList();
+    return active.last.terminalLayout!.copyWith(disabledPanelTabs: allDisabled);
   }
 
   /// Effective Sidebar UI layout config from enabled plugins
   SidebarUiLayoutConfig? get sidebarLayout {
-    final active = plugins.where((p) => p.isEnabled && p.sidebarLayout != null).toList();
+    final active = _enabled.where((p) => p.sidebarLayout != null).toList();
     if (active.isEmpty) return null;
-    final last = active.last.sidebarLayout!;
-    final allDisabled = <String>{};
-    for (final p in active) {
-      allDisabled.addAll(p.sidebarLayout!.disabledSections);
-    }
-    return last.copyWith(disabledSections: allDisabled.toList());
+    final allDisabled = active
+        .expand((p) => p.sidebarLayout!.disabledSections)
+        .toSet()
+        .toList();
+    return active.last.sidebarLayout!.copyWith(disabledSections: allDisabled);
   }
 
   /// Effective Mobile Bottom Nav layout config from enabled plugins
   BottomNavUiLayoutConfig? get bottomNavLayout {
-    final active = plugins.where((p) => p.isEnabled && p.bottomNavLayout != null).toList();
+    final active = _enabled.where((p) => p.bottomNavLayout != null).toList();
     if (active.isEmpty) return null;
-    final last = active.last.bottomNavLayout!;
-    final allDisabled = <String>{};
-    bool show = true;
-    for (final p in active) {
-      allDisabled.addAll(p.bottomNavLayout!.disabledButtons);
-      if (!p.bottomNavLayout!.showBottomNav) show = false;
-    }
-    return last.copyWith(
+    final allDisabled = active
+        .expand((p) => p.bottomNavLayout!.disabledButtons)
+        .toSet()
+        .toList();
+    final show = active.every((p) => p.bottomNavLayout!.showBottomNav);
+    return active.last.bottomNavLayout!.copyWith(
       showBottomNav: show,
-      disabledButtons: allDisabled.toList(),
+      disabledButtons: allDisabled,
     );
   }
 
@@ -788,6 +745,31 @@ class QuantumPluginService extends StateNotifier<QuantumPluginState> {
     });
   }
 
+  Future<void> _loadPluginsFromDir(
+    Directory dir,
+    List<QuantumPlugin> loaded,
+    Set<String> loadedIds,
+  ) async {
+    try {
+      if (!await dir.exists()) return;
+      final files = dir
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.json'));
+      for (final file in files) {
+        try {
+          final jsonMap = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+          final plugin = QuantumPlugin.fromJson(jsonMap, filePath: file.path);
+          if (loadedIds.add(plugin.id)) loaded.add(plugin);
+        } catch (e) {
+          debugPrint('QuantumPluginService: error parsing ${file.path}: $e');
+        }
+      }
+    } catch (e) {
+      debugPrint('QuantumPluginService dir error (${dir.path}): $e');
+    }
+  }
+
   /// Reload all plugins from `<workspace>/.quantum/plugins/*.json` and global configs
   Future<void> loadPlugins() async {
     state = state.copyWith(isLoading: true);
@@ -795,66 +777,20 @@ class QuantumPluginService extends StateNotifier<QuantumPluginState> {
     final loaded = <QuantumPlugin>[];
     final loadedIds = <String>{};
 
-    // 1. Load from workspace plugins
     if (pluginsDir != null) {
       try {
         if (!await pluginsDir.exists()) {
           await pluginsDir.create(recursive: true);
           await _createDefaultStarterPlugin(pluginsDir.path);
         }
-
-        final files = pluginsDir.listSync().whereType<File>().where((f) => f.path.endsWith('.json'));
-        for (final file in files) {
-          try {
-            final content = await file.readAsString();
-            final jsonMap = jsonDecode(content) as Map<String, dynamic>;
-            final plugin = QuantumPlugin.fromJson(jsonMap, filePath: file.path);
-            loaded.add(plugin);
-            loadedIds.add(plugin.id);
-          } catch (e) {
-            debugPrint('QuantumPluginService: error parsing ${file.path}: $e');
-          }
-        }
       } catch (e) {
         debugPrint('QuantumPluginService workspace error: $e');
       }
+      await _loadPluginsFromDir(pluginsDir, loaded, loadedIds);
     }
 
-    // 2. Load from global guest rootfs /root/.quantum/plugins/
-    try {
-      if (await _globalPluginsDirectory.exists()) {
-        final files = _globalPluginsDirectory.listSync().whereType<File>().where((f) => f.path.endsWith('.json'));
-        for (final file in files) {
-          try {
-            final content = await file.readAsString();
-            final jsonMap = jsonDecode(content) as Map<String, dynamic>;
-            final plugin = QuantumPlugin.fromJson(jsonMap, filePath: file.path);
-            if (!loadedIds.contains(plugin.id)) {
-              loaded.add(plugin);
-              loadedIds.add(plugin.id);
-            }
-          } catch (_) {}
-        }
-      }
-    } catch (_) {}
-
-    // 3. Load from /sdcard/QuantumIDE/.quantum/plugins/ if accessible
-    try {
-      if (await _sdcardPluginsDirectory.exists()) {
-        final files = _sdcardPluginsDirectory.listSync().whereType<File>().where((f) => f.path.endsWith('.json'));
-        for (final file in files) {
-          try {
-            final content = await file.readAsString();
-            final jsonMap = jsonDecode(content) as Map<String, dynamic>;
-            final plugin = QuantumPlugin.fromJson(jsonMap, filePath: file.path);
-            if (!loadedIds.contains(plugin.id)) {
-              loaded.add(plugin);
-              loadedIds.add(plugin.id);
-            }
-          } catch (_) {}
-        }
-      }
-    } catch (_) {}
+    await _loadPluginsFromDir(_globalPluginsDirectory, loaded, loadedIds);
+    await _loadPluginsFromDir(_sdcardPluginsDirectory, loaded, loadedIds);
 
     state = state.copyWith(plugins: loaded, isLoading: false);
     _updateCustomIconRegistry();

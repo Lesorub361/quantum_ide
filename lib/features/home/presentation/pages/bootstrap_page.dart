@@ -316,17 +316,12 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
     );
   }
 
-  Widget _buildStepContent(BuildContext context, ThemeData theme, RuntimeService runtime) {
-    switch (_currentStep) {
-      case 0:
-        return _buildStackSelectionStep(context, theme);
-      case 2:
-        return _buildUpgradeStep(context, theme, runtime);
-      case 1:
-      default:
-        return _buildInstallingStep(context, theme, runtime);
-    }
-  }
+  Widget _buildStepContent(BuildContext context, ThemeData theme, RuntimeService runtime) =>
+      switch (_currentStep) {
+        0 => _buildStackSelectionStep(context, theme),
+        2 => _buildUpgradeStep(context, theme, runtime),
+        _ => _buildInstallingStep(context, theme, runtime),
+      };
 
   Widget _buildUpgradeStep(BuildContext context, ThemeData theme, RuntimeService runtime) {
     final currentOs = _upgradeEnv?['os'] ?? 'Ubuntu 20.04';
@@ -748,19 +743,22 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
     );
   }
 
+  void _toggleStack(DevStack stack, [bool? selected]) {
+    setState(() {
+      final add = selected ?? !_selectedStacks.contains(stack);
+      if (add) {
+        _selectedStacks.add(stack);
+      } else {
+        _selectedStacks.remove(stack);
+      }
+    });
+  }
+
   Widget _buildStackCard(ThemeData theme, DevStack stack) {
     final isSelected = _selectedStacks.contains(stack);
 
     return InkWell(
-      onTap: () {
-        setState(() {
-          if (isSelected) {
-            _selectedStacks.remove(stack);
-          } else {
-            _selectedStacks.add(stack);
-          }
-        });
-      },
+      onTap: () => _toggleStack(stack),
       borderRadius: BorderRadius.circular(12),
       child: Container(
         padding: const EdgeInsets.all(12),
@@ -779,15 +777,7 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
           children: [
             Checkbox(
               value: isSelected,
-              onChanged: (val) {
-                setState(() {
-                  if (val == true) {
-                    _selectedStacks.add(stack);
-                  } else {
-                    _selectedStacks.remove(stack);
-                  }
-                });
-              },
+              onChanged: (val) => _toggleStack(stack, val),
               activeColor: theme.colorScheme.primary,
             ),
             const SizedBox(width: 8),

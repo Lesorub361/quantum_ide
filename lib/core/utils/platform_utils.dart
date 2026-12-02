@@ -43,18 +43,17 @@ class PlatformUtils {
     return p.join(home, '.quantum_ide');
   }
 
+  static String? _persistentHome(String home) {
+    if (kIsWeb || !Platform.isLinux || !home.startsWith('/home/')) return null;
+    final persistent = '/persistent$home';
+    return Directory(persistent).existsSync() ? persistent : null;
+  }
+
   /// Default visible directory on Desktop (Linux/Windows/macOS) where new projects
   /// are created by default so they are immediately visible in the OS file manager.
   static String get defaultDesktopProjectsDir {
     final home = userHomeDir;
-    // Prefer /persistent/home/<user> if present on persistent Linux setups
-    if (!kIsWeb && Platform.isLinux && home.startsWith('/home/')) {
-      final persistentHome = '/persistent$home';
-      if (Directory(persistentHome).existsSync()) {
-        return p.join(persistentHome, 'QuantumIDEProjects');
-      }
-    }
-    return p.join(home, 'QuantumIDEProjects');
+    return p.join(_persistentHome(home) ?? home, 'QuantumIDEProjects');
   }
 
   /// Returns all candidate home directories for the current desktop user
@@ -69,34 +68,31 @@ class PlatformUtils {
         if (resolved.isNotEmpty) homes.add(resolved);
       }
     } catch (_) {}
-    if (Platform.isLinux && primary.startsWith('/home/')) {
-      final persistentHome = '/persistent$primary';
-      if (Directory(persistentHome).existsSync()) {
-        homes.add(persistentHome);
-      }
-    }
+    final persistent = _persistentHome(primary);
+    if (persistent != null) homes.add(persistent);
     return homes.toList();
   }
 
   /// Opens [dirPath] in the native desktop file manager (Nautilus/Dolphin/Explorer/Finder).
   static Future<bool> openInFileManager(String dirPath) async {
     if (!isDesktop) return false;
+    final cmd = Platform.isLinux
+        ? 'xdg-open'
+        : Platform.isMacOS
+        ? 'open'
+        : Platform.isWindows
+        ? 'explorer'
+        : null;
+    if (cmd == null) return false;
     try {
       final target = Directory(dirPath).existsSync()
           ? dirPath
           : p.dirname(dirPath);
-      if (Platform.isLinux) {
-        await Process.start('xdg-open', [target], mode: ProcessStartMode.detached);
-        return true;
-      } else if (Platform.isMacOS) {
-        await Process.start('open', [target], mode: ProcessStartMode.detached);
-        return true;
-      } else if (Platform.isWindows) {
-        await Process.start('explorer', [target], mode: ProcessStartMode.detached);
-        return true;
-      }
-    } catch (_) {}
-    return false;
+      await Process.start(cmd, [target], mode: ProcessStartMode.detached);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// List of common directories where developer CLI tools and language servers are installed.

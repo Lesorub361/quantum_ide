@@ -185,7 +185,8 @@ class UsbAdbBridge(
         val manager = usbManager ?: return emptyList()
         val rawMap = try {
             manager.deviceList ?: emptyMap()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to list USB devices: ${e.message}")
             emptyMap()
         }
 
@@ -203,7 +204,10 @@ class UsbAdbBridge(
             val fastbootIntf = findFastbootInterface(dev)
             val hasAdb = adbIntf != null
             val hasFastboot = fastbootIntf != null
-            var hasPerm = try { manager.hasPermission(dev) } catch (_: Exception) { false }
+            var hasPerm = try { manager.hasPermission(dev) } catch (e: Exception) {
+                Log.w(TAG, "hasPermission failed for ${dev.deviceName}: ${e.message}")
+                false
+            }
 
             if (autoRequestPermission && !hasPerm && (hasAdb || dev.deviceClass != UsbConstants.USB_CLASS_HUB)) {
                 pendingPermissions.remove(dev.deviceName)
@@ -227,11 +231,11 @@ class UsbAdbBridge(
             } else ""
 
             val modeDescription = when {
-                hasAdb && session != null -> "ADB (Отладка по USB активна • Мост 127.0.0.1:${session.port})"
-                hasAdb && !hasPerm -> "ADB (Ожидание разрешения USB на экране)"
-                hasAdb -> "ADB (Отладка по USB включена)"
-                hasFastboot -> "Fastboot Mode"
-                else -> "Зарядка / MTP (Включите «Отладку по USB» на втором телефоне)"
+                hasAdb && session != null -> context.getString(R.string.usb_mode_adb_bridge, session.port)
+                hasAdb && !hasPerm -> context.getString(R.string.usb_mode_adb_pending)
+                hasAdb -> context.getString(R.string.usb_mode_adb_enabled)
+                hasFastboot -> context.getString(R.string.usb_mode_fastboot)
+                else -> context.getString(R.string.usb_mode_charging_mtp)
             }
 
             results.add(

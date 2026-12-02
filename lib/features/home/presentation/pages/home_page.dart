@@ -114,23 +114,20 @@ class _HomePageState extends ConsumerState<HomePage> {
     context.go('/editor');
   }
 
-  bool _matchesStackFilter(Project p) {
-    switch (_selectedStackFilter) {
-      case 'flutter':
-        return p.type == ProjectType.flutter || p.type == ProjectType.dart;
-      case 'android':
-        return p.type == ProjectType.androidKotlin || p.type == ProjectType.androidJava;
-      case 'web':
-        return p.type == ProjectType.web || p.type == ProjectType.nodejs;
-      case 'python':
-        return p.type == ProjectType.python;
-      case 'other':
-        return p.type == ProjectType.rust || p.type == ProjectType.shell || p.type == ProjectType.other;
-      case 'all':
-      default:
-        return true;
-    }
-  }
+  bool _matchesStackFilter(Project p) => switch (_selectedStackFilter) {
+        'flutter' =>
+          p.type == ProjectType.flutter || p.type == ProjectType.dart,
+        'android' =>
+          p.type == ProjectType.androidKotlin ||
+              p.type == ProjectType.androidJava,
+        'web' => p.type == ProjectType.web || p.type == ProjectType.nodejs,
+        'python' => p.type == ProjectType.python,
+        'other' =>
+          p.type == ProjectType.rust ||
+              p.type == ProjectType.shell ||
+              p.type == ProjectType.other,
+        _ => true,
+      };
 
   @override
   void initState() {
@@ -2053,212 +2050,6 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  Widget _buildSystemMonitor(BuildContext context) {
-    return Consumer(
-      builder: (context, ref, _) {
-        final stats = ref.watch(systemStatsProvider);
-
-        return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.02),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.06), width: 0.8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Color(0xFF10B981),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Color(0xFF10B981),
-                          blurRadius: 4,
-                          spreadRadius: 1,
-                        )
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'SYSTEM TELEMETRY',
-                    style: GoogleFonts.inter(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white38,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                ],
-              ),
-              Text(
-                'ACTIVE',
-                style: GoogleFonts.inter(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.cyanAccent,
-                  letterSpacing: 0.8,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${stats.socName} • ${stats.gpuName}',
-            style: GoogleFonts.inter(
-              fontSize: 10,
-              color: Colors.white54,
-              fontWeight: FontWeight.w500,
-            ),
-            overflow: TextOverflow.ellipsis,
-            maxLines: 1,
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(LucideIcons.cpu, size: 12, color: Colors.cyanAccent),
-                            const SizedBox(width: 4),
-                            Text(
-                              'CPU',
-                              style: GoogleFonts.inter(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600),
-                            ),
-                          ],
-                        ),
-                        Flexible(
-                          child: Text(
-                            '${(stats.cpuUsage * 100).toStringAsFixed(0)}%',
-                            style: GoogleFonts.inter(color: Colors.cyanAccent, fontSize: 11, fontWeight: FontWeight.bold),
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(3),
-                      child: LinearProgressIndicator(
-                        value: stats.cpuUsage,
-                        minHeight: 3,
-                        backgroundColor: Colors.white10,
-                        valueColor: const AlwaysStoppedAnimation<Color>(Colors.cyanAccent),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(LucideIcons.zap, size: 12, color: Colors.greenAccent),
-                            const SizedBox(width: 4),
-                            Text(
-                              'GPU',
-                              style: GoogleFonts.inter(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600),
-                            ),
-                          ],
-                        ),
-                        Flexible(
-                          child: Text(
-                            '${(stats.gpuUsage * 100).toStringAsFixed(0)}%',
-                            style: GoogleFonts.inter(color: Colors.greenAccent, fontSize: 11, fontWeight: FontWeight.bold),
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(3),
-                      child: LinearProgressIndicator(
-                        value: stats.gpuUsage,
-                        minHeight: 3,
-                        backgroundColor: Colors.white10,
-                        valueColor: const AlwaysStoppedAnimation<Color>(Colors.greenAccent),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(LucideIcons.memory_stick, size: 12, color: Colors.purpleAccent),
-                            const SizedBox(width: 4),
-                            Text(
-                              'RAM',
-                              style: GoogleFonts.inter(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600),
-                            ),
-                          ],
-                        ),
-                        Flexible(
-                          child: Text(
-                            stats.appRamFormatted,
-                            style: GoogleFonts.inter(color: Colors.purpleAccent, fontSize: 10.5, fontWeight: FontWeight.bold),
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(3),
-                      child: LinearProgressIndicator(
-                        value: stats.ramUsage,
-                        minHeight: 3,
-                        backgroundColor: Colors.white10,
-                        valueColor: const AlwaysStoppedAnimation<Color>(Colors.purpleAccent),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-        );
-      },
-    );
-  }
-
   Widget _buildSearchField() {
     final theme = Theme.of(context);
     return Container(
@@ -2544,147 +2335,6 @@ class _HomePageState extends ConsumerState<HomePage> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildQuickActionsAdaptive(BuildContext context) {
-    final theme = Theme.of(context);
-    final primaryActions = [
-      (
-        icon: LucideIcons.plus,
-        label: AppLocalizations.of(context)!.createProject,
-        subtitle: 'Flutter, Android, Web, Python',
-        color: theme.colorScheme.primary,
-        onTap: () => _showProjectDialog(context, ref),
-      ),
-      (
-        icon: LucideIcons.folder_open,
-        label: AppLocalizations.of(context)!.open,
-        subtitle: 'Открыть готовую папку',
-        color: Colors.cyanAccent,
-        onTap: () => _importAndOpenProject(context, ref),
-      ),
-      (
-        icon: LucideIcons.git_branch,
-        label: 'Git и GitHub',
-        subtitle: 'Клонировать репозиторий',
-        color: Colors.purpleAccent,
-        onTap: () => context.push('/github'),
-      ),
-      (
-        icon: LucideIcons.terminal,
-        label: AppLocalizations.of(context)!.terminal,
-        subtitle: 'Консоль Linux и сборка',
-        color: const Color(0xFF10B981),
-        onTap: () => context.push('/terminal'),
-      ),
-    ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final crossAxisCount = constraints.maxWidth >= 680 ? 4 : 2;
-            return GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: primaryActions.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: crossAxisCount,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                mainAxisExtent: 68,
-              ),
-              itemBuilder: (context, index) {
-                final item = primaryActions[index];
-                return InkWell(
-                  onTap: item.onTap,
-                  borderRadius: BorderRadius.circular(14),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.025),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: item.color.withValues(alpha: 0.22), width: 0.9),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: item.color.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(11),
-                          ),
-                          child: Icon(item.icon, color: item.color, size: 19),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(
-                                  color: theme.colorScheme.onSurface,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                item.subtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(
-                                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.65),
-                                  fontSize: 10,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            );
-          },
-        ),
-        const SizedBox(height: 8),
-        InkWell(
-          onTap: () => _showDeveloperToolsSheet(context),
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.015),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-            ),
-            child: Row(
-              children: [
-                const Icon(LucideIcons.blocks, size: 14, color: Colors.cyanAccent),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Дополнительные инструменты: Пакеты и SDK, SQLite, SFTP, Серверы, DevTools, ИИ-песочница',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(fontSize: 11, color: Colors.white60, fontWeight: FontWeight.w500),
-                  ),
-                ),
-                const Icon(LucideIcons.chevron_right, size: 14, color: Colors.white38),
-              ],
-            ),
-          ),
-        ),
-      ],
     );
   }
 
@@ -3155,10 +2805,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               color: Colors.redAccent,
               onTap: () async {
                 Navigator.pop(ctx);
-                final confirmed = await _confirmDelete(context, ref, project);
-                if (confirmed == true && context.mounted) {
-                  // Already handled inside _confirmDelete
-                }
+                await _confirmDelete(context, ref, project);
               },
             ),
           ],
@@ -3233,16 +2880,22 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
+  static final _nonPkgCharRe = RegExp(r"[^a-z0-9_]+");
+  static final _multiUnderscoreRe = RegExp(r"_+");
+  static final _trimUnderscoreRe = RegExp(r"^_+|_+$");
+  static final _startsWithDigitRe = RegExp(r"^[0-9]");
+  static final _nonOrgCharRe = RegExp(r"[^a-z0-9._]");
+  static final _trimDotRe = RegExp(r"^\.+|\.+$");
 
   String _sanitizePackageSegment(String raw) {
     var s = raw
         .trim()
         .toLowerCase()
-        .replaceAll(RegExp(r"[^a-z0-9_]+"), "_")
-        .replaceAll(RegExp(r"_+"), "_")
-        .replaceAll(RegExp(r"^_+|_+$"), "");
+        .replaceAll(_nonPkgCharRe, "_")
+        .replaceAll(_multiUnderscoreRe, "_")
+        .replaceAll(_trimUnderscoreRe, "");
     if (s.isEmpty) return "app";
-    if (RegExp(r"^[0-9]").hasMatch(s)) s = "app_$s";
+    if (_startsWithDigitRe.hasMatch(s)) s = "app_$s";
     return s;
   }
 
@@ -3278,8 +2931,8 @@ class _HomePageState extends ConsumerState<HomePage> {
       final org = orgCtrl.text
           .trim()
           .toLowerCase()
-          .replaceAll(RegExp(r"[^a-z0-9._]"), "")
-          .replaceAll(RegExp(r"^\.+|\.+$"), "");
+          .replaceAll(_nonOrgCharRe, "")
+          .replaceAll(_trimDotRe, "");
       final baseOrg = org.isEmpty ? "com.example" : org;
       final seg = _sanitizePackageSegment(nameCtrl.text);
       packageCtrl.text = "$baseOrg.$seg";
@@ -3799,41 +3452,48 @@ class _HomePageState extends ConsumerState<HomePage> {
 
     final isWide = MediaQuery.sizeOf(context).width >= 720;
     final theme = Theme.of(context);
-    if (isWide) {
-      await showDialog(
-        context: context,
-        builder: (ctx) => StatefulBuilder(
-          builder: (ctx, setState) => Dialog(
-            backgroundColor: theme.colorScheme.surfaceContainerHigh,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            child: Container(
-              constraints: const BoxConstraints(maxWidth: 820),
-              padding: const EdgeInsets.all(24),
-              child: SingleChildScrollView(
-                child: buildForm(ctx, setState, isWide: true),
+    try {
+      if (isWide) {
+        await showDialog(
+          context: context,
+          builder: (ctx) => StatefulBuilder(
+            builder: (ctx, setState) => Dialog(
+              backgroundColor: theme.colorScheme.surfaceContainerHigh,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 820),
+                padding: const EdgeInsets.all(24),
+                child: SingleChildScrollView(
+                  child: buildForm(ctx, setState, isWide: true),
+                ),
               ),
             ),
           ),
-        ),
-      );
-    } else {
-      await showModalBottomSheet(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: theme.colorScheme.surfaceContainerHigh,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        builder: (ctx) => StatefulBuilder(
-          builder: (ctx, setState) => Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-              child: buildForm(ctx, setState, isWide: false),
+        );
+      } else {
+        await showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: theme.colorScheme.surfaceContainerHigh,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+          ),
+          builder: (ctx) => StatefulBuilder(
+            builder: (ctx, setState) => Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                child: buildForm(ctx, setState, isWide: false),
+              ),
             ),
           ),
-        ),
-      );
+        );
+      }
+    } finally {
+      nameCtrl.dispose();
+      orgCtrl.dispose();
+      packageCtrl.dispose();
+      locationCtrl.dispose();
     }
   }
 }

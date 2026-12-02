@@ -260,73 +260,52 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget>
   // Cached syntax highlight themes map
   static final Map<String, CodeHighlightTheme> _cachedThemes = {};
 
+  static const Map<String, Map<String, TextStyle>> _themeStyles = {
+    'atom-one-dark': atomOneDarkTheme,
+    'tokyo-night': tokyoNightDarkTheme,
+    'dracula': draculaTheme,
+    'catppuccin': catppuccinMochaTheme,
+    'aurora-neon': auroraNeonTheme,
+    'night-owl': nightOwlTheme,
+    'github-dark': githubDarkTheme,
+    'github-dark-dimmed': githubDarkDimmedTheme,
+    'nord': nordTheme,
+    'monokai': monokaiTheme,
+    'android-studio': androidstudioTheme,
+  };
+
+  static const Map<String, String> _autoClosePairs = {
+    '(': ')',
+    '{': '}',
+    '[': ']',
+    '"': '"',
+    "'": "'",
+    '`': '`',
+  };
+
+  static final RegExp _wordCharRe = RegExp(r'[a-zA-Z0-9_]');
+
   static CodeHighlightTheme _getHighlightTheme(String themeId) {
-    if (_cachedThemes.containsKey(themeId)) {
-      return _cachedThemes[themeId]!;
-    }
-
-    Map<String, TextStyle> styleMap;
-    switch (themeId) {
-      case 'atom-one-dark':
-        styleMap = atomOneDarkTheme;
-        break;
-      case 'tokyo-night':
-        styleMap = tokyoNightDarkTheme;
-        break;
-      case 'dracula':
-        styleMap = draculaTheme;
-        break;
-      case 'catppuccin':
-        styleMap = catppuccinMochaTheme;
-        break;
-      case 'aurora-neon':
-        styleMap = auroraNeonTheme;
-        break;
-      case 'night-owl':
-        styleMap = nightOwlTheme;
-        break;
-      case 'github-dark':
-        styleMap = githubDarkTheme;
-        break;
-      case 'github-dark-dimmed':
-        styleMap = githubDarkDimmedTheme;
-        break;
-      case 'nord':
-        styleMap = nordTheme;
-        break;
-      case 'monokai':
-        styleMap = monokaiTheme;
-        break;
-      case 'android-studio':
-        styleMap = androidstudioTheme;
-        break;
-      case 'vs-dark':
-      default:
-        styleMap = vs2015Theme;
-        break;
-    }
-
-    final theme = CodeHighlightTheme(
-      languages: {
-        'dart': CodeHighlightThemeMode(mode: langDart),
-        'json': CodeHighlightThemeMode(mode: langJson),
-        'html': CodeHighlightThemeMode(mode: langXml),
-        'xml': CodeHighlightThemeMode(mode: langXml),
-        'js': CodeHighlightThemeMode(mode: langJavascript),
-        'javascript': CodeHighlightThemeMode(mode: langJavascript),
-        'yaml': CodeHighlightThemeMode(mode: langYaml),
-        'markdown': CodeHighlightThemeMode(mode: langMarkdown),
-        'py': CodeHighlightThemeMode(mode: langPython),
-        'python': CodeHighlightThemeMode(mode: langPython),
-        'cpp': CodeHighlightThemeMode(mode: langCpp),
-        'java': CodeHighlightThemeMode(mode: langJava),
-        'php': CodeHighlightThemeMode(mode: langPhp),
-      },
-      theme: styleMap,
-    );
-
-    _cachedThemes[themeId] = theme;
-    return theme;
+    return _cachedThemes.putIfAbsent(themeId, () {
+      return CodeHighlightTheme(
+        languages: {
+          'dart': CodeHighlightThemeMode(mode: langDart),
+          'json': CodeHighlightThemeMode(mode: langJson),
+          'html': CodeHighlightThemeMode(mode: langXml),
+          'xml': CodeHighlightThemeMode(mode: langXml),
+          'js': CodeHighlightThemeMode(mode: langJavascript),
+          'javascript': CodeHighlightThemeMode(mode: langJavascript),
+          'yaml': CodeHighlightThemeMode(mode: langYaml),
+          'markdown': CodeHighlightThemeMode(mode: langMarkdown),
+          'py': CodeHighlightThemeMode(mode: langPython),
+          'python': CodeHighlightThemeMode(mode: langPython),
+          'cpp': CodeHighlightThemeMode(mode: langCpp),
+          'java': CodeHighlightThemeMode(mode: langJava),
+          'php': CodeHighlightThemeMode(mode: langPhp),
+        },
+        theme: _themeStyles[themeId] ?? vs2015Theme,
+      );
+    });
   }
 
   CodeLineEditingValue? _previousValue;
@@ -391,18 +370,7 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget>
         final deletedChar = prevLineText[currentOffset];
         if (currentOffset + 1 < prevLineText.length) {
           final nextCharInPrev = prevLineText[currentOffset + 1];
-
-          bool isPair = false;
-          if ((deletedChar == '(' && nextCharInPrev == ')') ||
-              (deletedChar == '{' && nextCharInPrev == '}') ||
-              (deletedChar == '[' && nextCharInPrev == ']') ||
-              (deletedChar == '"' && nextCharInPrev == '"') ||
-              (deletedChar == "'" && nextCharInPrev == "'") ||
-              (deletedChar == '`' && nextCharInPrev == '`')) {
-            isPair = true;
-          }
-
-          if (isPair &&
+          if (_autoClosePairs[deletedChar] == nextCharInPrev &&
               currentOffset < currentLineText.length &&
               currentLineText[currentOffset] == nextCharInPrev) {
             _isAutoClosing = true;
@@ -440,56 +408,29 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget>
       final typedChar = currentLineText[currentOffset - 1];
 
       // Step over closing character (overtype prevention)
-      if (typedChar == ')' ||
-          typedChar == '}' ||
-          typedChar == ']' ||
-          typedChar == '"' ||
-          typedChar == "'" ||
-          typedChar == '`') {
-        if (previousOffset < prevLineText.length &&
-            prevLineText[previousOffset] == typedChar) {
-          _isAutoClosing = true;
+      if (_autoClosePairs.containsValue(typedChar) &&
+          previousOffset < prevLineText.length &&
+          prevLineText[previousOffset] == typedChar) {
+        _isAutoClosing = true;
 
-          controller.value = previousValue.copyWith(
-            selection: currentSelection,
-          );
+        controller.value = previousValue.copyWith(
+          selection: currentSelection,
+        );
 
-          _previousValue = controller.value;
-          _isAutoClosing = false;
-          return;
-        }
+        _previousValue = controller.value;
+        _isAutoClosing = false;
+        return;
       }
 
       // Auto-close opening character
-      String? closingChar;
-      switch (typedChar) {
-        case '(':
-          closingChar = ')';
-          break;
-        case '{':
-          closingChar = '}';
-          break;
-        case '[':
-          closingChar = ']';
-          break;
-        case '"':
-          closingChar = '"';
-          break;
-        case "'":
-          closingChar = "'";
-          break;
-        case '`':
-          closingChar = '`';
-          break;
-      }
+      final closingChar = _autoClosePairs[typedChar];
 
       if (closingChar != null) {
         // Don't auto-close quotes if the next character is already a letter, number, or quote
         if ((typedChar == '"' || typedChar == "'" || typedChar == '`') &&
             currentOffset < currentLineText.length) {
           final nextChar = currentLineText[currentOffset];
-          final RegExp wordChar = RegExp(r'[a-zA-Z0-9_]');
-          if (wordChar.hasMatch(nextChar) ||
+          if (_wordCharRe.hasMatch(nextChar) ||
               nextChar == "'" ||
               nextChar == '"' ||
               nextChar == '`') {
@@ -727,6 +668,18 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget>
     final l10n = AppLocalizations.of(context)!;
     final controller = widget.file.controller;
 
+    PopupMenuItem<String> menuItem(String value, IconData icon, String label) =>
+        PopupMenuItem<String>(
+          value: value,
+          child: Row(
+            children: [
+              Icon(icon, size: 14, color: Colors.white70),
+              const SizedBox(width: 8),
+              Text(label, style: const TextStyle(color: Colors.white, fontSize: 12)),
+            ],
+          ),
+        );
+
     showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(
@@ -739,124 +692,16 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget>
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       items: [
         if (hasSelection) ...[
-          PopupMenuItem(
-            value: 'cut',
-            child: Row(
-              children: [
-                const Icon(
-                  LucideIcons.scissors,
-                  size: 14,
-                  color: Colors.white70,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  l10n.cut,
-                  style: const TextStyle(color: Colors.white, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          PopupMenuItem(
-            value: 'copy',
-            child: Row(
-              children: [
-                const Icon(LucideIcons.copy, size: 14, color: Colors.white70),
-                const SizedBox(width: 8),
-                Text(
-                  l10n.copy,
-                  style: const TextStyle(color: Colors.white, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
+          menuItem('cut', LucideIcons.scissors, l10n.cut),
+          menuItem('copy', LucideIcons.copy, l10n.copy),
         ],
-        PopupMenuItem(
-          value: 'paste',
-          child: Row(
-            children: [
-              const Icon(
-                LucideIcons.clipboard,
-                size: 14,
-                color: Colors.white70,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                l10n.paste,
-                style: const TextStyle(color: Colors.white, fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          value: 'selectAll',
-          child: Row(
-            children: [
-              const Icon(LucideIcons.square, size: 14, color: Colors.white70),
-              const SizedBox(width: 8),
-              Text(
-                l10n.selectAll,
-                style: const TextStyle(color: Colors.white, fontSize: 12),
-              ),
-            ],
-          ),
-        ),
+        menuItem('paste', LucideIcons.clipboard, l10n.paste),
+        menuItem('selectAll', LucideIcons.square, l10n.selectAll),
         const PopupMenuDivider(),
-        PopupMenuItem(
-          value: 'goToDefinition',
-          child: Row(
-            children: [
-              const Icon(
-                LucideIcons.arrow_right,
-                size: 14,
-                color: Colors.white70,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                l10n.goToDefinition,
-                style: const TextStyle(color: Colors.white, fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          value: 'findUsages',
-          child: Row(
-            children: [
-              const Icon(LucideIcons.search, size: 14, color: Colors.white70),
-              const SizedBox(width: 8),
-              Text(
-                l10n.usages,
-                style: const TextStyle(color: Colors.white, fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          value: 'rename',
-          child: Row(
-            children: [
-              const Icon(LucideIcons.pencil, size: 14, color: Colors.white70),
-              const SizedBox(width: 8),
-              Text(
-                l10n.rename,
-                style: const TextStyle(color: Colors.white, fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          value: 'format',
-          child: Row(
-            children: [
-              const Icon(LucideIcons.code, size: 14, color: Colors.white70),
-              const SizedBox(width: 8),
-              Text(
-                l10n.format,
-                style: const TextStyle(color: Colors.white, fontSize: 12),
-              ),
-            ],
-          ),
-        ),
+        menuItem('goToDefinition', LucideIcons.arrow_right, l10n.goToDefinition),
+        menuItem('findUsages', LucideIcons.search, l10n.usages),
+        menuItem('rename', LucideIcons.pencil, l10n.rename),
+        menuItem('format', LucideIcons.code, l10n.format),
       ],
     ).then((value) {
       if (value == null || !context.mounted) return;
@@ -989,36 +834,42 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget>
   }
 
   void _renameSymbol(BuildContext context) async {
+    final l10n = AppLocalizations.of(context)!;
     final controller = TextEditingController();
-    final newName = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1E2230),
-        title: Text(
-          AppLocalizations.of(context)!.rename,
-          style: const TextStyle(color: Colors.white),
+    final String? newName;
+    try {
+      newName = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: const Color(0xFF1E2230),
+          title: Text(
+            l10n.rename,
+            style: const TextStyle(color: Colors.white),
+          ),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            style: const TextStyle(color: Colors.white),
+            decoration: InputDecoration(
+              hintText: l10n.rename,
+              hintStyle: const TextStyle(color: Colors.white38),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(l10n.cancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, controller.text),
+              child: Text(l10n.ok),
+            ),
+          ],
         ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          style: const TextStyle(color: Colors.white),
-          decoration: InputDecoration(
-            hintText: AppLocalizations.of(context)!.rename,
-            hintStyle: const TextStyle(color: Colors.white38),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(AppLocalizations.of(context)!.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: Text(AppLocalizations.of(context)!.ok),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      controller.dispose();
+    }
     if (newName != null && newName.isNotEmpty) {
       ref.read(editorProvider.notifier).rename(newName);
     }
@@ -1160,6 +1011,11 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget>
       performanceService.optimizeForLargeFile(file.controller);
     }
 
+    final editorPalette = settings.syncAppWithTerminalPalette
+        ? resolveConduitPalette(settings.terminalTheme)
+        : null;
+    final accentColor = editorPalette?.accent ?? Colors.cyanAccent;
+
     Widget editorWidget = settings.useCodeCrafterEditor
         ? CodeCrafterEditorWrapper(file: file)
         : isLarge
@@ -1174,15 +1030,12 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget>
           CodeFindPanelView(controller: controller, readOnly: readOnly),
       toolbarController: _toolbarController,
       indicatorBuilder: (context, controller, chunkController, notifier) {
-        final gutterPalette = settings.syncAppWithTerminalPalette
-            ? resolveConduitPalette(settings.terminalTheme)
-            : null;
         return Container(
           decoration: BoxDecoration(
-            color: gutterPalette?.panel ?? const Color(0xFF07090E),
+            color: editorPalette?.panel ?? const Color(0xFF07090E),
             border: Border(
               right: BorderSide(
-                color: gutterPalette?.border ?? const Color(0xFF1E293B),
+                color: editorPalette?.border ?? const Color(0xFF1E293B),
                 width: 1.0,
               ),
             ),
@@ -1210,14 +1063,14 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget>
                         controller: controller,
                         notifier: notifier,
                         textStyle: TextStyle(
-                          color: gutterPalette?.mutedForeground ??
+                          color: editorPalette?.mutedForeground ??
                               const Color(0xFF64748B),
                           fontSize: (settings.fontSize * 0.88).clamp(11.0, 20.0),
                           fontFamily: _getFontFamily(settings.editorFontFamily),
                           fontWeight: FontWeight.w500,
                         ),
                         focusedTextStyle: TextStyle(
-                          color: gutterPalette?.accent ?? const Color(0xFF38BDF8),
+                          color: editorPalette?.accent ?? const Color(0xFF38BDF8),
                           fontWeight: FontWeight.bold,
                           fontSize: (settings.fontSize * 0.88).clamp(11.0, 20.0),
                           fontFamily: _getFontFamily(settings.editorFontFamily),
@@ -1231,7 +1084,7 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget>
                     controller: chunkController,
                     notifier: notifier,
                     painter: DefaultCodeChunkIndicatorPainter(
-                      color: (gutterPalette?.accent ?? Colors.cyanAccent)
+                      color: (editorPalette?.accent ?? Colors.cyanAccent)
                           .withValues(alpha: 0.65),
                       size: const Size(8, 8),
                     ),
@@ -1279,25 +1132,13 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget>
         fontSize: settings.fontSize,
         fontFamily: _getFontFamily(settings.editorFontFamily),
         fontHeight: 1.38,
-        cursorColor: settings.syncAppWithTerminalPalette
-            ? resolveConduitPalette(settings.terminalTheme).accent
-            : Colors.cyanAccent,
+        cursorColor: accentColor,
         cursorWidth: 2.2,
-        cursorLineColor: (settings.syncAppWithTerminalPalette
-                ? resolveConduitPalette(settings.terminalTheme).panel
-                : const Color(0xFF161C2C))
-            .withValues(alpha: 0.48),
-        selectionColor: (settings.syncAppWithTerminalPalette
-                ? resolveConduitPalette(settings.terminalTheme).accent
-                : Colors.cyanAccent)
-            .withValues(alpha: 0.26),
-        chunkIndicatorColor: (settings.syncAppWithTerminalPalette
-                ? resolveConduitPalette(settings.terminalTheme).accent
-                : Colors.cyanAccent)
-            .withValues(alpha: 0.5),
-        backgroundColor: settings.syncAppWithTerminalPalette
-            ? resolveConduitPalette(settings.terminalTheme).canvas
-            : const Color(0xFF090B12),
+        cursorLineColor:
+            (editorPalette?.panel ?? const Color(0xFF161C2C)).withValues(alpha: 0.48),
+        selectionColor: accentColor.withValues(alpha: 0.26),
+        chunkIndicatorColor: accentColor.withValues(alpha: 0.5),
+        backgroundColor: editorPalette?.canvas ?? const Color(0xFF090B12),
         codeTheme: applyHighlighting
             ? _getHighlightTheme(settings.editorTheme)
             : null,
@@ -1432,9 +1273,9 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget>
                                 color: const Color(0xFF38BDF8).withValues(alpha: 0.18),
                                 borderRadius: BorderRadius.circular(6),
                               ),
-                              child: const Text(
-                                'Вставить',
-                                style: TextStyle(
+                              child: Text(
+                                AppLocalizations.of(context)!.insertAction,
+                                style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                   color: Color(0xFF38BDF8),
@@ -1701,41 +1542,9 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget>
     buttonItems.add(
       ContextMenuButtonItem(
         label: l10n.rename,
-        onPressed: () async {
+        onPressed: () {
           onDismiss();
-          final renameCtrl = TextEditingController();
-          final newName = await showDialog<String>(
-            context: context,
-            builder: (context) => AlertDialog(
-              backgroundColor: const Color(0xFF1E2230),
-              title: Text(
-                l10n.rename,
-                style: const TextStyle(color: Colors.white),
-              ),
-              content: TextField(
-                controller: renameCtrl,
-                autofocus: true,
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  hintText: l10n.rename,
-                  hintStyle: const TextStyle(color: Colors.white38),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: Text(l10n.cancel),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(context, renameCtrl.text),
-                  child: Text(l10n.ok),
-                ),
-              ],
-            ),
-          );
-          if (newName != null && newName.isNotEmpty) {
-            ref.read(editorProvider.notifier).rename(newName);
-          }
+          _renameSymbol(context);
         },
       ),
     );

@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'talker_service.dart';
 
 class NetworkRequestItem {
@@ -64,22 +65,13 @@ class NetworkInspectorService {
 
   static bool _initialized = false;
 
-  static void init() {
-    _initialized = true;
-  }
-
+  static void init() => _initialized = true;
   static bool get isInitialized => _initialized;
-
-  static void clear() {
-    requestsNotifier.value = [];
-  }
+  static void clear() => requestsNotifier.value = [];
 
   static void addRequest(NetworkRequestItem item) {
-    final list = List<NetworkRequestItem>.from(requestsNotifier.value);
-    list.insert(0, item);
-    if (list.length > 200) {
-      list.removeLast();
-    }
+    final list = [item, ...requestsNotifier.value];
+    if (list.length > 200) list.removeLast();
     requestsNotifier.value = list;
   }
 
@@ -87,9 +79,7 @@ class NetworkInspectorService {
 
   static void showInspector(BuildContext context) {
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => const NetworkInspectorScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const NetworkInspectorScreen()),
     );
   }
 }
@@ -103,52 +93,50 @@ class _NetworkInspectorInterceptor extends Interceptor {
     super.onRequest(options, handler);
   }
 
-  @override
-  void onResponse(Response response, ResponseInterceptorHandler handler) {
-    final start = _startTimes.remove(response.requestOptions) ?? DateTime.now();
+  NetworkRequestItem _record(
+    RequestOptions options,
+    Response? response, {
+    String? statusMessageOverride,
+    String? error,
+  }) {
+    final start = _startTimes.remove(options) ?? DateTime.now();
     final duration = DateTime.now().difference(start).inMilliseconds;
-
     final item = NetworkRequestItem(
       id: '${DateTime.now().microsecondsSinceEpoch}',
-      url: response.requestOptions.uri.toString(),
-      method: response.requestOptions.method,
-      statusCode: response.statusCode,
-      statusMessage: response.statusMessage,
-      requestHeaders: Map<String, dynamic>.from(response.requestOptions.headers),
-      requestData: response.requestOptions.data,
-      responseHeaders: response.headers.map.map((k, v) => MapEntry(k, v.join(', '))),
-      responseData: response.data,
+      url: options.uri.toString(),
+      method: options.method,
+      statusCode: response?.statusCode,
+      statusMessage: response?.statusMessage ?? statusMessageOverride,
+      requestHeaders: Map<String, dynamic>.from(options.headers),
+      requestData: options.data,
+      responseHeaders: response?.headers.map.map((k, v) => MapEntry(k, v.join(', '))),
+      responseData: response?.data,
       timestamp: start,
       durationMs: duration,
+      error: error,
     );
     NetworkInspectorService.addRequest(item);
-    TalkerService.info('[HTTP ${item.method}] ${item.statusCode} ${item.url} (${duration}ms)');
+    return item;
+  }
 
+  @override
+  void onResponse(Response response, ResponseInterceptorHandler handler) {
+    final item = _record(response.requestOptions, response);
+    TalkerService.info('[HTTP ${item.method}] ${item.statusCode} ${item.url} (${item.durationMs}ms)');
     super.onResponse(response, handler);
   }
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
-    final start = _startTimes.remove(err.requestOptions) ?? DateTime.now();
-    final duration = DateTime.now().difference(start).inMilliseconds;
-
-    final item = NetworkRequestItem(
-      id: '${DateTime.now().microsecondsSinceEpoch}',
-      url: err.requestOptions.uri.toString(),
-      method: err.requestOptions.method,
-      statusCode: err.response?.statusCode,
-      statusMessage: err.response?.statusMessage ?? err.message,
-      requestHeaders: Map<String, dynamic>.from(err.requestOptions.headers),
-      requestData: err.requestOptions.data,
-      responseHeaders: err.response?.headers.map.map((k, v) => MapEntry(k, v.join(', '))),
-      responseData: err.response?.data,
-      timestamp: start,
-      durationMs: duration,
+    final item = _record(
+      err.requestOptions,
+      err.response,
+      statusMessageOverride: err.message,
       error: err.toString(),
     );
-    NetworkInspectorService.addRequest(item);
-    TalkerService.error('[HTTP ${item.method} ERROR] ${item.statusCode ?? "FAIL"} ${item.url} (${duration}ms): ${err.message}');
-
+    TalkerService.error(
+      '[HTTP ${item.method} ERROR] ${item.statusCode ?? "FAIL"} ${item.url} (${item.durationMs}ms): ${err.message}',
+    );
     super.onError(err, handler);
   }
 }
@@ -166,21 +154,22 @@ class _NetworkInspectorScreenState extends State<NetworkInspectorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF12141C) : const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: const Text('Network Inspector', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        title: Text(l10n.networkInspectorTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
         actions: [
           IconButton(
             icon: const Icon(LucideIcons.trash_2, size: 20),
-            tooltip: 'Очистить запросы',
+            tooltip: l10n.networkClearRequests,
             onPressed: () {
               NetworkInspectorService.clear();
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('История сети очищена'), duration: Duration(seconds: 1)),
+                SnackBar(content: Text(l10n.networkHistoryCleared), duration: const Duration(seconds: 1)),
               );
             },
           ),
@@ -197,7 +186,7 @@ class _NetworkInspectorScreenState extends State<NetworkInspectorScreen> {
                 TextField(
                   onChanged: (val) => setState(() => _searchQuery = val.toLowerCase()),
                   decoration: InputDecoration(
-                    hintText: 'Поиск по URL или пути...',
+                    hintText: l10n.networkSearchHint,
                     prefixIcon: const Icon(LucideIcons.search, size: 18),
                     filled: true,
                     fillColor: isDark ? const Color(0xFF12141C) : const Color(0xFFF1F5F9),
@@ -213,12 +202,11 @@ class _NetworkInspectorScreenState extends State<NetworkInspectorScreen> {
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: ['ALL', 'GET', 'POST', 'PUT', 'DELETE', 'PATCH'].map((method) {
-                      final isSelected = _filterMethod == method;
                       return Padding(
                         padding: const EdgeInsets.only(right: 6),
                         child: FilterChip(
                           label: Text(method, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                          selected: isSelected,
+                          selected: _filterMethod == method,
                           onSelected: (_) => setState(() => _filterMethod = method),
                         ),
                       );
@@ -251,9 +239,9 @@ class _NetworkInspectorScreenState extends State<NetworkInspectorScreen> {
                       children: [
                         Icon(LucideIcons.activity, size: 54, color: Colors.grey.withValues(alpha: 0.4)),
                         const SizedBox(height: 12),
-                        const Text('Нет записанных HTTP запросов', style: TextStyle(color: Colors.grey, fontSize: 15)),
+                        Text(l10n.networkNoRequests, style: const TextStyle(color: Colors.grey, fontSize: 15)),
                         const SizedBox(height: 4),
-                        const Text('Запросы через сетевой клиент будут отображаться здесь', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                        Text(l10n.networkNoRequestsHint, style: const TextStyle(color: Colors.grey, fontSize: 12)),
                       ],
                     ),
                   );
@@ -262,10 +250,7 @@ class _NetworkInspectorScreenState extends State<NetworkInspectorScreen> {
                 return ListView.separated(
                   itemCount: filtered.length,
                   separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final item = filtered[index];
-                    return _buildRequestTile(context, item);
-                  },
+                  itemBuilder: (context, index) => _buildRequestTile(context, filtered[index]),
                 );
               },
             ),
@@ -276,18 +261,16 @@ class _NetworkInspectorScreenState extends State<NetworkInspectorScreen> {
   }
 
   Widget _buildRequestTile(BuildContext context, NetworkRequestItem item) {
-    Color statusColor;
-    if (item.statusCode == null) {
-      statusColor = Colors.grey;
-    } else if (item.statusCode! >= 200 && item.statusCode! < 300) {
-      statusColor = const Color(0xFF10B981);
-    } else if (item.statusCode! >= 300 && item.statusCode! < 400) {
-      statusColor = Colors.blue;
-    } else if (item.statusCode! >= 400 && item.statusCode! < 500) {
-      statusColor = Colors.orange;
-    } else {
-      statusColor = Colors.red;
-    }
+    final code = item.statusCode;
+    final statusColor = code == null
+        ? Colors.grey
+        : code < 300 && code >= 200
+        ? const Color(0xFF10B981)
+        : code >= 300 && code < 400
+        ? Colors.blue
+        : code >= 400 && code < 500
+        ? Colors.orange
+        : Colors.red;
 
     final uri = Uri.tryParse(item.url);
     final path = uri?.path.isNotEmpty == true ? uri!.path : item.url;
@@ -303,7 +286,7 @@ class _NetworkInspectorScreenState extends State<NetworkInspectorScreen> {
           border: Border.all(color: statusColor.withValues(alpha: 0.4)),
         ),
         child: Text(
-          item.statusCode?.toString() ?? 'ERR',
+          code?.toString() ?? 'ERR',
           style: TextStyle(color: statusColor, fontWeight: FontWeight.bold, fontSize: 13),
         ),
       ),
@@ -366,23 +349,27 @@ class _NetworkInspectorScreenState extends State<NetworkInspectorScreen> {
 }
 
 class _RequestDetailsSheet extends StatelessWidget {
+  static const _prettyJson = JsonEncoder.withIndent('  ');
+
   final NetworkRequestItem item;
   final ScrollController scrollController;
 
   const _RequestDetailsSheet({required this.item, required this.scrollController});
 
-  String _formatBody(dynamic body) {
-    if (body == null) return 'No body';
+  String _formatHeaders(Map<String, dynamic> headers) =>
+      headers.entries.map((e) => '${e.key}: ${e.value}').join('\n');
+
+  String _formatBody(dynamic body, String noBodyLabel) {
+    if (body == null) return noBodyLabel;
     if (body is String) {
       try {
-        final decoded = jsonDecode(body);
-        return const JsonEncoder.withIndent('  ').convert(decoded);
+        return _prettyJson.convert(jsonDecode(body));
       } catch (_) {
         return body;
       }
     }
     try {
-      return const JsonEncoder.withIndent('  ').convert(body);
+      return _prettyJson.convert(body);
     } catch (_) {
       return body.toString();
     }
@@ -390,8 +377,8 @@ class _RequestDetailsSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final l10n = AppLocalizations.of(context)!;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -418,7 +405,7 @@ class _RequestDetailsSheet extends StatelessWidget {
                 onPressed: () {
                   Clipboard.setData(ClipboardData(text: item.toCurl()));
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('cURL команда скопирована в буфер'), duration: Duration(seconds: 1)),
+                    SnackBar(content: Text(l10n.networkCurlCopied), duration: const Duration(seconds: 1)),
                   );
                 },
               ),
@@ -434,27 +421,27 @@ class _RequestDetailsSheet extends StatelessWidget {
             child: SelectableText(item.url, style: const TextStyle(fontSize: 12, fontFamily: 'monospace')),
           ),
           const SizedBox(height: 16),
-          _sectionHeader('Обзор'),
-          _infoRow('Status', '${item.statusCode ?? "None"} ${item.statusMessage ?? ""}'),
-          _infoRow('Duration', '${item.durationMs} ms'),
-          _infoRow('Timestamp', item.timestamp.toIso8601String()),
-          if (item.error != null) _infoRow('Error', item.error!, isError: true),
+          _sectionHeader(l10n.networkOverview),
+          _infoRow(l10n.networkStatusLabel, '${item.statusCode ?? "None"} ${item.statusMessage ?? ""}'),
+          _infoRow(l10n.networkDurationLabel, '${item.durationMs} ms'),
+          _infoRow(l10n.networkTimestampLabel, item.timestamp.toIso8601String()),
+          if (item.error != null) _infoRow(l10n.networkErrorLabel, item.error!, isError: true),
           const SizedBox(height: 16),
-          _sectionHeader('Заголовки запроса'),
-          _codeBox(context, item.requestHeaders.entries.map((e) => '${e.key}: ${e.value}').join('\n')),
+          _sectionHeader(l10n.networkRequestHeaders),
+          _codeBox(context, _formatHeaders(item.requestHeaders), l10n.networkEmpty),
           if (item.requestData != null) ...[
             const SizedBox(height: 16),
-            _sectionHeader('Тело запроса'),
-            _codeBox(context, _formatBody(item.requestData)),
+            _sectionHeader(l10n.networkRequestBody),
+            _codeBox(context, _formatBody(item.requestData, l10n.networkNoBody), l10n.networkEmpty),
           ],
           if (item.responseHeaders != null && item.responseHeaders!.isNotEmpty) ...[
             const SizedBox(height: 16),
-            _sectionHeader('Заголовки ответа'),
-            _codeBox(context, item.responseHeaders!.entries.map((e) => '${e.key}: ${e.value}').join('\n')),
+            _sectionHeader(l10n.networkResponseHeaders),
+            _codeBox(context, _formatHeaders(item.responseHeaders!), l10n.networkEmpty),
           ],
           const SizedBox(height: 16),
-          _sectionHeader('Тело ответа'),
-          _codeBox(context, _formatBody(item.responseData)),
+          _sectionHeader(l10n.networkResponseBody),
+          _codeBox(context, _formatBody(item.responseData, l10n.networkNoBody), l10n.networkEmpty),
           const SizedBox(height: 32),
         ],
       ),
@@ -490,7 +477,7 @@ class _RequestDetailsSheet extends StatelessWidget {
     );
   }
 
-  Widget _codeBox(BuildContext context, String code) {
+  Widget _codeBox(BuildContext context, String code, String emptyLabel) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: double.infinity,
@@ -501,7 +488,7 @@ class _RequestDetailsSheet extends StatelessWidget {
         border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
       ),
       child: SelectableText(
-        code.isEmpty ? 'Empty' : code,
+        code.isEmpty ? emptyLabel : code,
         style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
       ),
     );

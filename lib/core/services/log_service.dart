@@ -34,16 +34,14 @@ class LogService {
     defaultValue: false,
   );
 
+  static final _dateFormat = DateFormat('yyyy-MM-dd HH:mm:ss.SSS');
+
   static Future<void> init(String cacheDir) async {
     _cacheDir = cacheDir;
-    await _updateLogFile();
-    _startFlushTimer();
-    log('LogService initialized.');
-  }
-
-  static void _startFlushTimer() {
+    _logFile = File(p.join(cacheDir, 'app_cache.log'));
     _flushTimer?.cancel();
     _flushTimer = Timer.periodic(_flushInterval, (_) => _flush());
+    log('LogService initialized.');
   }
 
   static Future<void> _flush() async {
@@ -55,15 +53,12 @@ class LogService {
     if (file == null) return;
 
     try {
-      if (await file.exists()) {
-        final size = await file.length();
-        if (size > _maxLogFileBytes && _cacheDir != null) {
-          final prevFile = File(p.join(_cacheDir!, 'app_cache.prev.log'));
-          if (await prevFile.exists()) {
-            await prevFile.delete();
-          }
-          await file.rename(prevFile.path);
-        }
+      if (await file.exists() &&
+          await file.length() > _maxLogFileBytes &&
+          _cacheDir != null) {
+        final prevFile = File(p.join(_cacheDir!, 'app_cache.prev.log'));
+        if (await prevFile.exists()) await prevFile.delete();
+        await file.rename(prevFile.path);
       }
 
       final sink = file.openWrite(mode: FileMode.append);
@@ -83,12 +78,6 @@ class LogService {
     } catch (_) {}
   }
 
-  static Future<void> _updateLogFile() async {
-    if (_cacheDir != null) {
-      _logFile = File(p.join(_cacheDir!, 'app_cache.log'));
-    }
-  }
-
   static bool _isForwardingToTalker = false;
 
   static void log(String message) {
@@ -104,9 +93,7 @@ class LogService {
     String message, {
     required bool forwardToTalker,
   }) {
-    final timestamp = DateFormat('yyyy-MM-dd HH:mm:ss.SSS')
-        .format(DateTime.now());
-    final formattedLine = '[$timestamp] $message';
+    final formattedLine = '[${_dateFormat.format(DateTime.now())}] $message';
 
     _inMemoryLogs.add(formattedLine);
     if (_inMemoryLogs.length > _maxInMemoryLines) {
@@ -142,13 +129,9 @@ class LogService {
     _inMemoryLogs.clear();
     _writeBuffer.clear();
     _logStreamController.add('--- Logs Cleared ---');
-    _flush().then((_) {
-      try {
-        if (_logFile != null) {
-          _logFile!.writeAsStringSync('', mode: FileMode.write);
-        }
-      } catch (_) {}
-    });
+    try {
+      _logFile?.writeAsStringSync('', mode: FileMode.write);
+    } catch (_) {}
   }
 
   static void dispose() {

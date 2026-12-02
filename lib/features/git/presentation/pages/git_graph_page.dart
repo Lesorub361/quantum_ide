@@ -46,7 +46,7 @@ class _GitGraphPageState extends ConsumerState<GitGraphPage> {
   String? _errorMessage;
   String _currentBranch = 'main';
 
-  final List<Color> _laneColors = const [
+  static const List<Color> _laneColors = [
     Color(0xFF00F2FE), // Cyan
     Color(0xFF10B981), // Emerald
     Color(0xFFF59E0B), // Amber
@@ -289,42 +289,41 @@ class _GitGraphPageState extends ConsumerState<GitGraphPage> {
                         icon: LucideIcons.git_pull_request_create,
                         label: 'Cherry-pick',
                         color: c.accentSecondary,
-                        onTap: () async {
-                          Navigator.pop(modalCtx);
-                          await ref.read(gitProvider.notifier).cherryPickCommit(commit.hash);
-                          await _loadGitLog();
-                        },
+                        onTap: () => _runCommitAction(
+                          modalCtx,
+                          () => ref.read(gitProvider.notifier).cherryPickCommit(commit.hash),
+                        ),
                       ),
                       _buildActionChip(
                         icon: LucideIcons.undo_2,
                         label: 'Revert',
                         color: c.warning,
-                        onTap: () async {
-                          Navigator.pop(modalCtx);
-                          await ref.read(gitProvider.notifier).revertCommit(commit.hash);
-                          await _loadGitLog();
-                        },
+                        onTap: () => _runCommitAction(
+                          modalCtx,
+                          () => ref.read(gitProvider.notifier).revertCommit(commit.hash),
+                        ),
                       ),
                       _buildActionChip(
                         icon: LucideIcons.git_branch_plus,
                         label: 'Ветка отсюда',
                         color: c.accent,
-                        onTap: () async {
-                          Navigator.pop(modalCtx);
-                          final branchName = 'branch-${commit.hash}';
-                          await ref.read(gitProvider.notifier).checkoutBranch(branchName, createNew: true, fromRef: commit.hash);
-                          await _loadGitLog();
-                        },
+                        onTap: () => _runCommitAction(
+                          modalCtx,
+                          () => ref.read(gitProvider.notifier).checkoutBranch(
+                                'branch-${commit.hash}',
+                                createNew: true,
+                                fromRef: commit.hash,
+                              ),
+                        ),
                       ),
                       _buildActionChip(
                         icon: LucideIcons.rotate_ccw,
                         label: 'Reset --mixed',
                         color: c.danger,
-                        onTap: () async {
-                          Navigator.pop(modalCtx);
-                          await ref.read(gitProvider.notifier).resetToCommit(commit.hash, mode: 'mixed');
-                          await _loadGitLog();
-                        },
+                        onTap: () => _runCommitAction(
+                          modalCtx,
+                          () => ref.read(gitProvider.notifier).resetToCommit(commit.hash, mode: 'mixed'),
+                        ),
                       ),
                     ],
                   ),
@@ -354,6 +353,15 @@ class _GitGraphPageState extends ConsumerState<GitGraphPage> {
         );
       },
     );
+  }
+
+  Future<void> _runCommitAction(
+    BuildContext modalCtx,
+    Future<void> Function() action,
+  ) async {
+    Navigator.pop(modalCtx);
+    await action();
+    await _loadGitLog();
   }
 
   Widget _buildActionChip({

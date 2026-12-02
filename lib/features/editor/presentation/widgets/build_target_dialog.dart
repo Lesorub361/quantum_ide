@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:quantum_ide/core/services/build_resource_optimizer.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class BuildTargetDialog extends StatefulWidget {
   final Function(String command, String displayCmd, BuildTargetType target)
@@ -61,6 +62,7 @@ class _BuildTargetDialogState extends State<BuildTargetDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final config = BuildResourceOptimizer.computeResourceConfig(
       hardware: _hardware,
       mode: _selectedMode,
@@ -96,7 +98,7 @@ class _BuildTargetDialogState extends State<BuildTargetDialog> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Выбор сборки и ресурсов',
+                      l10n.buildTargetDialogTitle,
                       style: GoogleFonts.inter(
                         color: Colors.white,
                         fontSize: 16,
@@ -105,8 +107,8 @@ class _BuildTargetDialogState extends State<BuildTargetDialog> {
                     ),
                     Text(
                       widget.initialProjectName != null
-                          ? 'Проект: ${widget.initialProjectName}'
-                          : 'Настройка целевой архитектуры и оптимизация ядер',
+                          ? l10n.projectLabel(widget.initialProjectName!)
+                          : l10n.buildTargetDialogSubtitle,
                       style: GoogleFonts.inter(
                         color: Colors.white60,
                         fontSize: 12,
@@ -154,7 +156,7 @@ class _BuildTargetDialogState extends State<BuildTargetDialog> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      'Аппаратные ресурсы устройства',
+                      l10n.deviceHardwareResources,
                       style: GoogleFonts.inter(
                         color: Colors.cyanAccent,
                         fontSize: 12.5,
@@ -172,7 +174,7 @@ class _BuildTargetDialogState extends State<BuildTargetDialog> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        '${_hardware.cpuCores} ядер CPU',
+                        l10n.cpuCoresCount(_hardware.cpuCores),
                         style: GoogleFonts.jetBrainsMono(
                           color: Colors.cyanAccent,
                           fontSize: 11,
@@ -188,15 +190,22 @@ class _BuildTargetDialogState extends State<BuildTargetDialog> {
                     Expanded(
                       child: _buildStatItem(
                         LucideIcons.memory_stick,
-                        'Память',
-                        '${_hardware.availableRamMb} MB свободно / ${_hardware.totalRamMb} MB',
+                        l10n.memoryLabel,
+                        l10n.memoryFreeOfTotal(
+                          _hardware.availableRamMb,
+                          _hardware.totalRamMb,
+                        ),
                       ),
                     ),
                     Expanded(
                       child: _buildStatItem(
                         LucideIcons.zap,
-                        'Воркеров Gradle',
-                        '$_workers из ${_hardware.cpuCores} ядер (JVM ${config.jvmHeapMb}M)',
+                        l10n.gradleWorkersLabel,
+                        l10n.workersOfCoresJvm(
+                          _workers,
+                          _hardware.cpuCores,
+                          config.jvmHeapMb,
+                        ),
                       ),
                     ),
                   ],
@@ -212,7 +221,7 @@ class _BuildTargetDialogState extends State<BuildTargetDialog> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Профиль производительности:',
+                l10n.performanceProfileLabel,
                 style: GoogleFonts.inter(
                   color: Colors.white70,
                   fontSize: 12.5,
@@ -220,7 +229,9 @@ class _BuildTargetDialogState extends State<BuildTargetDialog> {
                 ),
               ),
               Text(
-                _workers == 4 ? 'Сборка в 4x быстрее' : '$_workers воркеров',
+                _workers == 4
+                    ? l10n.build4xFaster
+                    : l10n.workersCountLabel(_workers),
                 style: GoogleFonts.inter(
                   color: const Color(0xFFF59E0B),
                   fontSize: 11,
@@ -235,7 +246,7 @@ class _BuildTargetDialogState extends State<BuildTargetDialog> {
               Expanded(
                 child: _buildModeChip(
                   mode: BuildPerformanceMode.turbo,
-                  title: 'Турбо (Макс)',
+                  title: l10n.modeTurboMax,
                   icon: LucideIcons.flame,
                   color: Colors.deepOrangeAccent,
                 ),
@@ -244,7 +255,7 @@ class _BuildTargetDialogState extends State<BuildTargetDialog> {
               Expanded(
                 child: _buildModeChip(
                   mode: BuildPerformanceMode.balanced,
-                  title: 'Авто (Баланс)',
+                  title: l10n.modeAutoBalanced,
                   icon: LucideIcons.check_check,
                   color: const Color(0xFF10B981),
                 ),
@@ -253,7 +264,7 @@ class _BuildTargetDialogState extends State<BuildTargetDialog> {
               Expanded(
                 child: _buildModeChip(
                   mode: BuildPerformanceMode.safe,
-                  title: 'Эко (2 ядра)',
+                  title: l10n.modeEco2Cores,
                   icon: LucideIcons.shield,
                   color: Colors.blueAccent,
                 ),
@@ -265,7 +276,7 @@ class _BuildTargetDialogState extends State<BuildTargetDialog> {
 
           // Target Selection Label
           Text(
-            'Целевая архитектура и формат:',
+            l10n.targetArchAndFormat,
             style: GoogleFonts.inter(
               color: Colors.white70,
               fontSize: 12.5,
@@ -277,39 +288,35 @@ class _BuildTargetDialogState extends State<BuildTargetDialog> {
           // Target list
           _buildTargetCard(
             target: BuildTargetType.arm64D8,
-            title: 'APK ARM64 с D8 (Быстрый · без R8)',
-            subtitle:
-                'Ультра-быстрая релизная сборка APK на чистом D8 без R8-сжатия (в 2 раза быстрее и меньше ОЗУ).',
-            badge: '⚡ D8 Быстрый · 2.5 мин',
+            title: l10n.targetArm64D8Title,
+            subtitle: l10n.targetArm64D8Desc,
+            badge: l10n.targetArm64D8Badge,
             badgeColor: const Color(0xFF10B981),
             icon: LucideIcons.zap,
           ),
           const SizedBox(height: 8),
           _buildTargetCard(
             target: BuildTargetType.arm64,
-            title: 'APK ARM64 с R8 (64-бит · сжатие)',
-            subtitle:
-                'Релизный APK с полным R8-сжатием кода и ресурсов для современных Android.',
-            badge: 'R8 Release · 4-8 мин',
+            title: l10n.targetArm64R8Title,
+            subtitle: l10n.targetArm64R8Desc,
+            badge: l10n.targetArm64R8Badge,
             badgeColor: Colors.amber,
             icon: LucideIcons.package,
           ),
           const SizedBox(height: 8),
           _buildTargetCard(
             target: BuildTargetType.aabD8,
-            title: 'AppBundle AAB с D8 (Быстрый · без R8)',
-            subtitle:
-                'Быстрая сборка AAB для Google Play на чистом D8 без ожидания R8 (в 2 раза быстрее).',
-            badge: '⚡ Google Play D8 · 4 мин',
+            title: l10n.targetAabD8Title,
+            subtitle: l10n.targetAabD8Desc,
+            badge: l10n.targetAabD8Badge,
             badgeColor: Colors.tealAccent,
             icon: LucideIcons.rocket,
           ),
           const SizedBox(height: 8),
           _buildTargetCard(
             target: BuildTargetType.aab,
-            title: 'AppBundle AAB с R8 (Google Play · сжатие)',
-            subtitle:
-                'Бандл для публикации в Google Play Store с полным R8-сжатием и минификацией.',
+            title: l10n.targetAabR8Title,
+            subtitle: l10n.targetAabR8Desc,
             badge: 'Google Play R8',
             badgeColor: Colors.purpleAccent,
             icon: LucideIcons.rocket,
@@ -317,9 +324,8 @@ class _BuildTargetDialogState extends State<BuildTargetDialog> {
           const SizedBox(height: 8),
           _buildTargetCard(
             target: BuildTargetType.arm32,
-            title: 'APK ARMv7 (32-бит)',
-            subtitle:
-                'Для старых смартфонов и устройств с 32-битной архитектурой.',
+            title: l10n.targetArm32Title,
+            subtitle: l10n.targetArm32Desc,
             badge: '32-bit ARM',
             badgeColor: Colors.blueAccent,
             icon: LucideIcons.smartphone,
@@ -328,19 +334,17 @@ class _BuildTargetDialogState extends State<BuildTargetDialog> {
           _buildTargetCard(
             target: BuildTargetType.x86_64,
             title: 'APK x86_64',
-            subtitle:
-                'Для эмуляторов Android Studio, Genymotion и x86 планшетов/ПК.',
-            badge: 'Эмуляторы',
+            subtitle: l10n.targetX8664Desc,
+            badge: l10n.targetX8664Badge,
             badgeColor: Colors.cyanAccent,
             icon: LucideIcons.monitor,
           ),
           const SizedBox(height: 8),
           _buildTargetCard(
             target: BuildTargetType.split,
-            title: 'Split APKs (все архитектуры)',
-            subtitle:
-                'Генерирует 3 раздельных APK (arm64, armv7, x86_64) в корне проекта.',
-            badge: '3 файла APK',
+            title: l10n.targetSplitTitle,
+            subtitle: l10n.targetSplitDesc,
+            badge: l10n.targetSplitBadge,
             badgeColor: Colors.orangeAccent,
             icon: LucideIcons.boxes,
           ),
@@ -348,9 +352,8 @@ class _BuildTargetDialogState extends State<BuildTargetDialog> {
           _buildTargetCard(
             target: BuildTargetType.debug,
             title: 'Debug APK (ARM64)',
-            subtitle:
-                'Отладочная сборка для быстрой проверки с горячей перезагрузкой.',
-            badge: 'Отладка',
+            subtitle: l10n.targetDebugDesc,
+            badge: l10n.targetDebugBadge,
             badgeColor: Colors.yellow,
             icon: LucideIcons.bug,
           ),
@@ -392,9 +395,9 @@ class _BuildTargetDialogState extends State<BuildTargetDialog> {
                       ),
                     );
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Команда скопирована в буфер'),
-                        duration: Duration(seconds: 1),
+                      SnackBar(
+                        content: Text(l10n.commandCopiedToClipboard),
+                        duration: const Duration(seconds: 1),
                       ),
                     );
                   },
@@ -427,7 +430,7 @@ class _BuildTargetDialogState extends State<BuildTargetDialog> {
                     ),
                   ),
                   child: Text(
-                    'Отмена',
+                    l10n.cancel,
                     style: GoogleFonts.inter(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -439,7 +442,7 @@ class _BuildTargetDialogState extends State<BuildTargetDialog> {
                   onPressed: _triggerBuild,
                   icon: const Icon(LucideIcons.play, size: 16),
                   label: Text(
-                    'Запустить сборку',
+                    l10n.startBuildButton,
                     style: GoogleFonts.inter(
                       fontWeight: FontWeight.w700,
                       fontSize: 13.5,

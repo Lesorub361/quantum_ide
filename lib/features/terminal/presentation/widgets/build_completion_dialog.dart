@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
 import 'package:quantum_ide/core/services/android_app_installer_service.dart';
 import 'package:quantum_ide/core/services/talker_service.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class ApkFileEntry {
   final String path;
@@ -162,9 +163,10 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
   }
 
   Future<void> _installApk() async {
+    final l10n = AppLocalizations.of(context)!;
     setState(() {
       _isInstalling = true;
-      _installStatus = 'Установка APK...';
+      _installStatus = l10n.installingApkEllipsis;
     });
     try {
       final installer = ref.read(androidAppInstallerServiceProvider);
@@ -173,29 +175,30 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
       setState(() {
         _isInstalling = false;
         _installStatus = result.success
-            ? '✓ Успешно установлено'
-            : 'Ошибка установки: ${result.message ?? "Неизвестно"}';
+            ? l10n.installedSuccessCheck
+            : l10n.installErrorWithMsg(result.message ?? l10n.unknown);
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _isInstalling = false;
-        _installStatus = 'Ошибка: $e';
+        _installStatus = l10n.installErrorWithMsg('$e');
       });
     }
   }
 
   Future<void> _shareArtifact() async {
+    final l10n = AppLocalizations.of(context)!;
     try {
       await SharePlus.instance.share(ShareParams(
         files: [XFile(widget.artifactPath)],
-        text: 'Сборка QuantumIDE: ${p.basename(widget.artifactPath)}',
+        text: l10n.shareBuildText(p.basename(widget.artifactPath)),
       ));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Не удалось поделиться файлом: $e'),
+          content: Text(l10n.shareFileError('$e')),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -204,6 +207,7 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final isAab = widget.artifactPath.endsWith('.aab');
     final fileName = p.basename(widget.artifactPath);
     final file = File(widget.artifactPath);
@@ -251,8 +255,8 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
                       children: [
                         Text(
                           isAab
-                              ? 'Google Play AppBundle готов'
-                              : 'Сборка APK завершена',
+                              ? l10n.appBundleReadyTitle
+                              : l10n.apkBuildFinishedTitle,
                           style: GoogleFonts.outfit(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
@@ -290,13 +294,13 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
                 children: [
                   _buildStatPill(
                     icon: LucideIcons.hard_drive,
-                    label: 'Размер: ${_formatBytes(fileSize)}',
+                    label: l10n.sizeStatLabel(_formatBytes(fileSize)),
                     color: Colors.cyanAccent,
                   ),
                   if (widget.elapsed != null && widget.elapsed! > Duration.zero)
                     _buildStatPill(
                       icon: LucideIcons.timer,
-                      label: 'Время: ${_formatDuration(widget.elapsed!)}',
+                      label: l10n.timeStatLabel(_formatDuration(widget.elapsed!)),
                       color: Colors.amberAccent,
                     ),
                   _buildStatPill(
@@ -350,10 +354,10 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
                           ClipboardData(text: widget.artifactPath),
                         );
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Путь скопирован в буфер'),
+                          SnackBar(
+                            content: Text(l10n.pathCopiedToClipboard),
                             behavior: SnackBarBehavior.floating,
-                            duration: Duration(seconds: 1),
+                            duration: const Duration(seconds: 1),
                           ),
                         );
                       },
@@ -404,7 +408,7 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
                               )
                             : const Icon(LucideIcons.download, size: 15),
                         label: Text(
-                          _isInstalling ? 'Установка...' : 'Установить APK',
+                          _isInstalling ? l10n.installingEllipsis : l10n.installApk,
                           style: GoogleFonts.inter(
                             fontWeight: FontWeight.w600,
                             fontSize: 12,
@@ -426,7 +430,7 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
                       onPressed: _shareArtifact,
                       icon: const Icon(LucideIcons.share_2, size: 15),
                       label: Text(
-                        'Поделиться',
+                        l10n.shareAction,
                         style: GoogleFonts.inter(
                           fontWeight: FontWeight.w600,
                           fontSize: 12,
@@ -458,7 +462,7 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    'Инспектор размера пакета (App Size Inspector)',
+                    l10n.appSizeInspectorTitle,
                     style: GoogleFonts.inter(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
@@ -475,11 +479,11 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
                   future: _breakdownFuture,
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(
+                      return Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            SizedBox(
+                            const SizedBox(
                               width: 22,
                               height: 22,
                               child: CircularProgressIndicator(
@@ -487,10 +491,10 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
                                 color: Color(0xFF818CF8),
                               ),
                             ),
-                            SizedBox(height: 10),
+                            const SizedBox(height: 10),
                             Text(
-                              'Анализ состава архива...',
-                              style: TextStyle(
+                              l10n.analyzingArchive,
+                              style: const TextStyle(
                                 color: Colors.white54,
                                 fontSize: 12,
                               ),
@@ -502,7 +506,7 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
                     if (snapshot.hasError || !snapshot.hasData) {
                       return Center(
                         child: Text(
-                          'Не удалось проанализировать структуру пакета',
+                          l10n.failedToAnalyzePackage,
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.5),
                             fontSize: 12,
@@ -584,35 +588,35 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
 
                           // Breakdown categories
                           _buildCategoryRow(
-                            'Нативные библиотеки (.so)',
+                            l10n.nativeLibsSo,
                             b.nativeBytes,
                             total,
                             const Color(0xFF6366F1),
                             LucideIcons.cpu,
                           ),
                           _buildCategoryRow(
-                            'Код DEX (байт-код)',
+                            l10n.dexBytecode,
                             b.dexBytes,
                             total,
                             const Color(0xFF06B6D4),
                             LucideIcons.binary,
                           ),
                           _buildCategoryRow(
-                            'Ассеты & AI модели',
+                            l10n.assetsAndAiModels,
                             b.assetBytes,
                             total,
                             const Color(0xFFF59E0B),
                             LucideIcons.boxes,
                           ),
                           _buildCategoryRow(
-                            'Ресурсы (UI & картинки)',
+                            l10n.resourcesUiImages,
                             b.resBytes,
                             total,
                             const Color(0xFF10B981),
                             LucideIcons.palette,
                           ),
                           _buildCategoryRow(
-                            'Манифест и подпись',
+                            l10n.manifestAndSignature,
                             b.otherBytes,
                             total,
                             const Color(0xFF64748B),
@@ -623,7 +627,7 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
                           // Top heavy files
                           if (b.topFiles.isNotEmpty) ...[
                             Text(
-                              'Самые крупные файлы внутри архива:',
+                              l10n.largestFilesInArchive,
                               style: GoogleFonts.inter(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
@@ -671,7 +675,7 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
                           ],
 
                           // Optimization recommendations
-                          _buildOptimizationTips(b),
+                          _buildOptimizationTips(b, l10n),
                         ],
                       ),
                     );
@@ -754,26 +758,20 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
     );
   }
 
-  Widget _buildOptimizationTips(ApkSizeBreakdown b) {
+  Widget _buildOptimizationTips(ApkSizeBreakdown b, AppLocalizations l10n) {
     final tips = <String>[];
     if (b.nativeBytes > 30 * 1024 * 1024) {
-      tips.add(
-        'Разделите APK по ABI (`flutter build apk --split-per-abi`). Это уменьшит размер каждого APK на 50-65% за счёт исключения чужих процессоров.',
-      );
+      tips.add(l10n.tipSplitPerAbi);
     }
     if (b.dexBytes > 15 * 1024 * 1024) {
-      tips.add(
-        'Включите R8 минификацию (`minifyEnabled true`, `shrinkResources true`) в `build.gradle`, чтобы удалить неиспользуемый код плагинов.',
-      );
+      tips.add(l10n.tipR8Minify);
     }
     if (b.assetBytes > 30 * 1024 * 1024) {
-      tips.add(
-        'Тяжёлые модели или ассеты обнаружены в assets/. Рекомендуется загружать нейросети по требованию или квантовать веса в INT8.',
-      );
+      tips.add(l10n.tipHeavyAssets);
     }
 
     if (tips.isEmpty) {
-      tips.add('Размер сборки находится в оптимальных пределах.');
+      tips.add(l10n.tipBuildSizeOptimal);
     }
 
     return Container(
@@ -797,7 +795,7 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
               ),
               const SizedBox(width: 6),
               Text(
-                'Советы по оптимизации размера:',
+                l10n.sizeOptimizationTips,
                 style: GoogleFonts.inter(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,

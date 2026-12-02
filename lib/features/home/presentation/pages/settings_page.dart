@@ -819,52 +819,56 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     }
   }
 
-  void _showTextInputDialog(
+  Future<void> _showTextInputDialog(
     BuildContext context,
     String title,
     String current,
     ValueChanged<String> onSaved, {
     bool obscure = false,
-  }) {
+  }) async {
     final theme = Theme.of(context);
     final ctrl = TextEditingController(text: current);
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: theme.colorScheme.surfaceContainerHigh,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
-          title,
-          style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontWeight: FontWeight.bold, fontSize: 16),
+    try {
+      await showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: theme.colorScheme.surfaceContainerHigh,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Text(
+            title,
+            style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+          content: TextField(
+            controller: ctrl,
+            obscureText: obscure,
+            autofocus: true,
+            style: GoogleFonts.jetBrainsMono(color: theme.colorScheme.onSurface, fontSize: 13),
+            decoration: InputDecoration(
+              hintText: '...',
+              filled: true,
+              fillColor: theme.colorScheme.surfaceContainerLow,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(AppLocalizations.of(context)!.cancel),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: theme.colorScheme.primary),
+              onPressed: () {
+                onSaved(ctrl.text.trim());
+                Navigator.pop(ctx);
+              },
+              child: Text(AppLocalizations.of(context)!.saveTooltip, style: TextStyle(color: theme.colorScheme.onPrimary)),
+            ),
+          ],
         ),
-        content: TextField(
-          controller: ctrl,
-          obscureText: obscure,
-          autofocus: true,
-          style: GoogleFonts.jetBrainsMono(color: theme.colorScheme.onSurface, fontSize: 13),
-          decoration: InputDecoration(
-            hintText: 'Введите значение...',
-            filled: true,
-            fillColor: theme.colorScheme.surfaceContainerLow,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(AppLocalizations.of(context)!.cancel),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: theme.colorScheme.primary),
-            onPressed: () {
-              onSaved(ctrl.text.trim());
-              Navigator.pop(ctx);
-            },
-            child: Text(AppLocalizations.of(context)!.saveTooltip, style: TextStyle(color: theme.colorScheme.onPrimary)),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      ctrl.dispose();
+    }
   }
 
   void _showSliderDialog(
@@ -878,6 +882,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     int? divisions,
   }) {
     final theme = Theme.of(context);
+    var v = current;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -891,7 +896,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
         ),
         content: StatefulBuilder(builder: (ctx, setState) {
-          double v = current;
           return Column(mainAxisSize: MainAxisSize.min, children: [
             ShaderMask(
               shaderCallback: (b) => LinearGradient(
@@ -940,9 +944,37 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
+  Widget _dialogOptionTile(
+    ThemeData theme, {
+    required Widget title,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: isSelected ? theme.colorScheme.primary.withValues(alpha: 0.1) : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isSelected
+              ? theme.colorScheme.primary
+              : theme.colorScheme.onSurface.withValues(alpha: 0.08),
+        ),
+      ),
+      child: ListTile(
+        dense: true,
+        title: title,
+        trailing: isSelected
+            ? Icon(LucideIcons.check, color: theme.colorScheme.primary, size: 16)
+            : null,
+        onTap: onTap,
+      ),
+    );
+  }
+
   void _showFontFamilyDialog(BuildContext context, String current, ValueChanged<String> onChanged) {
     final theme = Theme.of(context);
-    final fonts = [
+    const fonts = [
       'JetBrains Mono',
       'Fira Code',
       'Cascadia Code',
@@ -977,39 +1009,23 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   current.toLowerCase().replaceAll(' ', '') == font.toLowerCase().replaceAll(' ', '');
               TextStyle textStyle;
               try {
-                if (font == 'Monospace') {
-                  textStyle = const TextStyle(fontFamily: 'monospace');
-                } else {
-                  textStyle = GoogleFonts.getFont(font);
-                }
+                textStyle = font == 'Monospace'
+                    ? const TextStyle(fontFamily: 'monospace')
+                    : GoogleFonts.getFont(font);
               } catch (_) {
                 textStyle = const TextStyle(fontFamily: 'monospace');
               }
-              return Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                decoration: BoxDecoration(
-                  color: isSel ? theme.colorScheme.primary.withValues(alpha: 0.1) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isSel
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurface.withValues(alpha: 0.08),
-                  ),
+              return _dialogOptionTile(
+                theme,
+                isSelected: isSel,
+                title: Text(
+                  font,
+                  style: textStyle.copyWith(color: theme.colorScheme.onSurface, fontSize: 14),
                 ),
-                child: ListTile(
-                  dense: true,
-                  title: Text(
-                    font,
-                    style: textStyle.copyWith(color: theme.colorScheme.onSurface, fontSize: 14),
-                  ),
-                  trailing: isSel
-                      ? Icon(LucideIcons.check, color: theme.colorScheme.primary, size: 16)
-                      : null,
-                  onTap: () {
-                    onChanged(font);
-                    Navigator.pop(ctx);
-                  },
-                ),
+                onTap: () {
+                  onChanged(font);
+                  Navigator.pop(ctx);
+                },
               );
             },
           ),
@@ -1018,53 +1034,27 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
-  String _editorThemeName(BuildContext context, String theme) {
-    switch (theme) {
-      case 'vs-dark':
-        return 'VS Code Dark+ (Standard)';
-      case 'atom-one-dark':
-        return 'Atom One Dark';
-      case 'tokyo-night':
-        return 'Tokyo Night';
-      case 'dracula':
-        return 'Dracula';
-      case 'catppuccin':
-        return 'Catppuccin Mocha';
-      case 'aurora-neon':
-        return 'Aurora Neon ✨';
-      case 'night-owl':
-        return 'Night Owl';
-      case 'github-dark':
-        return 'GitHub Dark';
-      case 'github-dark-dimmed':
-        return 'GitHub Dark Dimmed';
-      case 'nord':
-        return 'Nord';
-      case 'monokai':
-        return 'Monokai';
-      case 'android-studio':
-        return 'Android Studio (Darcula)';
-      default:
-        return 'VS Code Dark+';
-    }
-  }
+  static const _editorThemes = <String, String>{
+    'vs-dark': 'VS Code Dark+ (Standard)',
+    'atom-one-dark': 'Atom One Dark',
+    'tokyo-night': 'Tokyo Night',
+    'dracula': 'Dracula',
+    'catppuccin': 'Catppuccin Mocha',
+    'aurora-neon': 'Aurora Neon ✨',
+    'night-owl': 'Night Owl',
+    'github-dark': 'GitHub Dark',
+    'github-dark-dimmed': 'GitHub Dark Dimmed',
+    'nord': 'Nord',
+    'monokai': 'Monokai',
+    'android-studio': 'Android Studio (Darcula)',
+  };
+
+  String _editorThemeName(BuildContext context, String theme) =>
+      _editorThemes[theme] ?? 'VS Code Dark+';
 
   void _showEditorThemeDialog(BuildContext context, String current, ValueChanged<String> onChanged) {
     final theme = Theme.of(context);
-    final themes = [
-      {'id': 'vs-dark', 'name': 'VS Code Dark+ (Standard)'},
-      {'id': 'atom-one-dark', 'name': 'Atom One Dark'},
-      {'id': 'tokyo-night', 'name': 'Tokyo Night Dark'},
-      {'id': 'dracula', 'name': 'Dracula'},
-      {'id': 'catppuccin', 'name': 'Catppuccin Mocha'},
-      {'id': 'aurora-neon', 'name': 'Aurora Neon ✨'},
-      {'id': 'night-owl', 'name': 'Night Owl'},
-      {'id': 'github-dark', 'name': 'GitHub Dark'},
-      {'id': 'github-dark-dimmed', 'name': 'GitHub Dark Dimmed'},
-      {'id': 'nord', 'name': 'Nord'},
-      {'id': 'monokai', 'name': 'Monokai'},
-      {'id': 'android-studio', 'name': 'Android Studio (Darcula)'},
-    ];
+    final entries = _editorThemes.entries.toList();
     final isRu = Localizations.localeOf(context).languageCode == 'ru';
     showDialog(
       context: context,
@@ -1079,41 +1069,25 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           width: double.maxFinite,
           child: ListView.builder(
             shrinkWrap: true,
-            itemCount: themes.length,
+            itemCount: entries.length,
             itemBuilder: (ctx, i) {
-              final item = themes[i];
-              final id = item['id']!;
-              final name = item['name']!;
-              final isSel = current == id;
-              return Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                decoration: BoxDecoration(
-                  color: isSel ? theme.colorScheme.primary.withValues(alpha: 0.1) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isSel
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurface.withValues(alpha: 0.08),
+              final item = entries[i];
+              final isSel = current == item.key;
+              return _dialogOptionTile(
+                theme,
+                isSelected: isSel,
+                title: Text(
+                  item.value,
+                  style: GoogleFonts.inter(
+                    color: theme.colorScheme.onSurface,
+                    fontSize: 14,
+                    fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
                   ),
                 ),
-                child: ListTile(
-                  dense: true,
-                  title: Text(
-                    name,
-                    style: GoogleFonts.inter(
-                      color: theme.colorScheme.onSurface,
-                      fontSize: 14,
-                      fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
-                    ),
-                  ),
-                  trailing: isSel
-                      ? Icon(LucideIcons.check, color: theme.colorScheme.primary, size: 16)
-                      : null,
-                  onTap: () {
-                    onChanged(id);
-                    Navigator.pop(ctx);
-                  },
-                ),
+                onTap: () {
+                  onChanged(item.key);
+                  Navigator.pop(ctx);
+                },
               );
             },
           ),
@@ -1133,7 +1107,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   void _showSchemeDialog(BuildContext context, String current, ValueChanged<String> onChanged) {
     final theme = Theme.of(context);
-    final schemes = [
+    const schemes = [
       ['mandyRed', 'Mandy Red'],
       ['deepBlue', 'Deep Blue'],
       ['emerald', 'Emerald Green'],
@@ -1184,7 +1158,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   void _showColorPickerDialog(BuildContext context, Color? current, ValueChanged<Color?> onChanged) {
     final theme = Theme.of(context);
-    final colors = [
+    const colors = [
       Colors.blueAccent,
       Colors.cyanAccent,
       Colors.greenAccent,
@@ -1194,7 +1168,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       Colors.pinkAccent,
       Colors.amberAccent,
       Colors.tealAccent,
-      const Color(0xFF6C63FF),
+      Color(0xFF6C63FF),
     ];
     showDialog(
       context: context,
@@ -1254,107 +1228,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
-  void _showTerminalThemeDialog(BuildContext context, String current, ValueChanged<String> onChanged) {
-    final theme = Theme.of(context);
-    final themes = [
-      ['ubuntu', 'Ubuntu Dark Purple', const Color(0xFF300A24)],
-      ['dracula', 'Dracula', const Color(0xFF282A36)],
-      ['monokai', 'Monokai', const Color(0xFF272822)],
-      ['dark', 'Pure Dark', const Color(0xFF0D0F14)],
-      ['catppuccin', 'Catppuccin Mocha', const Color(0xFF1E1E2E)],
-      ['nord', 'Nord', const Color(0xFF2E3440)],
-      ['oneDark', 'One Dark', const Color(0xFF282C34)],
-      ['tokyoNight', 'Tokyo Night', const Color(0xFF1A1B26)],
-      ['matrix', 'Matrix Green', const Color(0xFF0D1117)],
-    ];
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: theme.colorScheme.surfaceContainerHigh,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
-          AppLocalizations.of(context)!.terminalTheme,
-          style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontWeight: FontWeight.bold),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: themes.map((t) {
-              final id = t[0] as String;
-              final name = id == 'ubuntu'
-                  ? AppLocalizations.of(context)!.ubuntuDarkPurple
-                  : (id == 'dark' ? AppLocalizations.of(context)!.pureDark : t[1] as String);
-              final color = t[2] as Color;
-              final isSel = current == id;
-              return Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                decoration: BoxDecoration(
-                  color: isSel ? theme.colorScheme.primary.withValues(alpha: 0.1) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isSel
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurface.withValues(alpha: 0.08),
-                  ),
-                ),
-                child: ListTile(
-                  dense: true,
-                  leading: Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: theme.colorScheme.onSurface.withValues(alpha: 0.12)),
-                    ),
-                  ),
-                  title: Text(
-                    name,
-                    style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontSize: 13),
-                  ),
-                  trailing: isSel
-                      ? Icon(LucideIcons.check, color: theme.colorScheme.primary, size: 16)
-                      : null,
-                  onTap: () {
-                    onChanged(id);
-                    Navigator.pop(ctx);
-                  },
-                ),
-              );
-            }).toList(),
-          ),
-        ),
-      ),
-    );
-  }
+  static const _languages = <String, String>{
+    'en': 'English',
+    'ru': 'Русский',
+    'es': 'Español',
+    'fr': 'Français',
+    'zh': '中文',
+  };
 
-  String _getLanguageName(String code) {
-    switch (code) {
-      case 'en':
-        return 'English';
-      case 'ru':
-        return 'Русский';
-      case 'es':
-        return 'Español';
-      case 'fr':
-        return 'Français';
-      case 'zh':
-        return '中文';
-      default:
-        return code.toUpperCase();
-    }
-  }
+  String _getLanguageName(String code) =>
+      _languages[code] ?? code.toUpperCase();
 
   void _showLanguageDialog(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final currentLocale = Localizations.localeOf(context);
-    final languages = [
-      ['en', 'English'],
-      ['ru', 'Русский'],
-      ['es', 'Español'],
-      ['fr', 'Français'],
-      ['zh', '中文'],
-    ];
+    final entries = _languages.entries.toList();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1368,36 +1256,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           width: double.maxFinite,
           child: ListView.builder(
             shrinkWrap: true,
-            itemCount: languages.length,
+            itemCount: entries.length,
             itemBuilder: (ctx, i) {
-              final code = languages[i][0];
-              final name = languages[i][1];
-              final isSel = currentLocale.languageCode == code;
-              return Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                decoration: BoxDecoration(
-                  color: isSel ? theme.colorScheme.primary.withValues(alpha: 0.1) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isSel
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurface.withValues(alpha: 0.08),
-                  ),
+              final item = entries[i];
+              return _dialogOptionTile(
+                theme,
+                isSelected: currentLocale.languageCode == item.key,
+                title: Text(
+                  item.value,
+                  style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontSize: 14),
                 ),
-                child: ListTile(
-                  dense: true,
-                  title: Text(
-                    name,
-                    style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontSize: 14),
-                  ),
-                  trailing: isSel
-                      ? Icon(LucideIcons.check, color: theme.colorScheme.primary, size: 16)
-                      : null,
-                  onTap: () {
-                    ref.read(localeProvider.notifier).setLocale(Locale(code));
-                    Navigator.pop(ctx);
-                  },
-                ),
+                onTap: () {
+                  ref.read(localeProvider.notifier).setLocale(Locale(item.key));
+                  Navigator.pop(ctx);
+                },
               );
             },
           ),

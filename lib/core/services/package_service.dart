@@ -96,77 +96,80 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
         p.join(home, 'android-sdk');
   }
 
+  static const _winPackages = <String, String>{
+    'git': 'winget install -e --id Git.Git',
+    'python': 'winget install -e --id Python.Python.3.12',
+    'nodejs': 'winget install -e --id OpenJS.NodeJS.LTS',
+    'flutter': 'winget install -e --id Google.Flutter',
+    'java': 'winget install -e --id EclipseAdoptium.Temurin.17.JDK',
+    'jdk17': 'winget install -e --id EclipseAdoptium.Temurin.17.JDK',
+    'cmake': 'winget install -e --id Kitware.CMake',
+    'rust': 'winget install -e --id Rustlang.Rustup',
+    'go': 'winget install -e --id GoLang.Go',
+    'docker': 'winget install -e --id Docker.DockerDesktop',
+  };
+
+  static const _macPackages = <String, String>{
+    'git': 'brew install git',
+    'python': 'brew install python',
+    'nodejs': 'brew install node',
+    'flutter': 'brew install --cask flutter',
+    'java': 'brew install openjdk@17',
+    'jdk17': 'brew install openjdk@17',
+    'cmake': 'brew install cmake',
+    'rust': 'brew install rustup-init && rustup-init -y',
+    'go': 'brew install go',
+  };
+
+  static const _archPackages = <String, String>{
+    'git': 'sudo pacman -S --noconfirm git',
+    'python': 'sudo pacman -S --noconfirm python python-pip',
+    'nodejs': 'sudo pacman -S --noconfirm nodejs npm',
+    'java': 'sudo pacman -S --noconfirm jdk17-openjdk',
+    'jdk17': 'sudo pacman -S --noconfirm jdk17-openjdk',
+    'cmake': 'sudo pacman -S --noconfirm cmake ninja',
+    'rust': 'sudo pacman -S --noconfirm rustup && rustup default stable',
+    'go': 'sudo pacman -S --noconfirm go',
+  };
+
+  static const _dnfPackages = <String, String>{
+    'git': 'sudo dnf install -y git',
+    'python': 'sudo dnf install -y python3 python3-pip',
+    'nodejs': 'sudo dnf install -y nodejs npm',
+    'java': 'sudo dnf install -y java-17-openjdk-devel',
+    'jdk17': 'sudo dnf install -y java-17-openjdk-devel',
+    'cmake': 'sudo dnf install -y cmake ninja-build',
+    'rust': 'sudo dnf install -y rust cargo',
+    'go': 'sudo dnf install -y golang',
+  };
+
+  static const _zypPackages = <String, String>{
+    'git': 'sudo zypper install -y git',
+    'python': 'sudo zypper install -y python3 python3-pip',
+    'nodejs': 'sudo zypper install -y nodejs npm',
+    'java': 'sudo zypper install -y java-17-openjdk-devel',
+    'jdk17': 'sudo zypper install -y java-17-openjdk-devel',
+    'cmake': 'sudo zypper install -y cmake ninja',
+  };
+
   String _translateCommandForPC(String cmd, {String packageId = ''}) {
     if (Platform.isWindows) {
-      final winMap = <String, String>{
-        'git': 'winget install -e --id Git.Git',
-        'python': 'winget install -e --id Python.Python.3.12',
-        'nodejs': 'winget install -e --id OpenJS.NodeJS.LTS',
-        'flutter': 'winget install -e --id Google.Flutter',
-        'java': 'winget install -e --id EclipseAdoptium.Temurin.17.JDK',
-        'jdk17': 'winget install -e --id EclipseAdoptium.Temurin.17.JDK',
-        'cmake': 'winget install -e --id Kitware.CMake',
-        'rust': 'winget install -e --id Rustlang.Rustup',
-        'go': 'winget install -e --id GoLang.Go',
-        'docker': 'winget install -e --id Docker.DockerDesktop',
-      };
-      if (winMap.containsKey(packageId)) return winMap[packageId]!;
-      return cmd;
+      return _winPackages[packageId] ?? cmd;
     }
 
-    if (Platform.isMacOS) {
-      final macMap = <String, String>{
-        'git': 'brew install git',
-        'python': 'brew install python',
-        'nodejs': 'brew install node',
-        'flutter': 'brew install --cask flutter',
-        'java': 'brew install openjdk@17',
-        'jdk17': 'brew install openjdk@17',
-        'cmake': 'brew install cmake',
-        'rust': 'brew install rustup-init && rustup-init -y',
-        'go': 'brew install go',
-      };
-      if (macMap.containsKey(packageId)) return macMap[packageId]!;
+    if (Platform.isMacOS && _macPackages.containsKey(packageId)) {
+      return _macPackages[packageId]!;
     }
 
     if (Platform.isLinux) {
-      final hasPacman = File('/usr/bin/pacman').existsSync();
-      final hasDnf = File('/usr/bin/dnf').existsSync();
-      final hasZypper = File('/usr/bin/zypper').existsSync();
-      if (hasPacman) {
-        final archMap = <String, String>{
-          'git': 'sudo pacman -S --noconfirm git',
-          'python': 'sudo pacman -S --noconfirm python python-pip',
-          'nodejs': 'sudo pacman -S --noconfirm nodejs npm',
-          'java': 'sudo pacman -S --noconfirm jdk17-openjdk',
-          'jdk17': 'sudo pacman -S --noconfirm jdk17-openjdk',
-          'cmake': 'sudo pacman -S --noconfirm cmake ninja',
-          'rust': 'sudo pacman -S --noconfirm rustup && rustup default stable',
-          'go': 'sudo pacman -S --noconfirm go',
-        };
-        if (archMap.containsKey(packageId)) return archMap[packageId]!;
-      } else if (hasDnf) {
-        final dnfMap = <String, String>{
-          'git': 'sudo dnf install -y git',
-          'python': 'sudo dnf install -y python3 python3-pip',
-          'nodejs': 'sudo dnf install -y nodejs npm',
-          'java': 'sudo dnf install -y java-17-openjdk-devel',
-          'jdk17': 'sudo dnf install -y java-17-openjdk-devel',
-          'cmake': 'sudo dnf install -y cmake ninja-build',
-          'rust': 'sudo dnf install -y rust cargo',
-          'go': 'sudo dnf install -y golang',
-        };
-        if (dnfMap.containsKey(packageId)) return dnfMap[packageId]!;
-      } else if (hasZypper) {
-        final zypMap = <String, String>{
-          'git': 'sudo zypper install -y git',
-          'python': 'sudo zypper install -y python3 python3-pip',
-          'nodejs': 'sudo zypper install -y nodejs npm',
-          'java': 'sudo zypper install -y java-17-openjdk-devel',
-          'jdk17': 'sudo zypper install -y java-17-openjdk-devel',
-          'cmake': 'sudo zypper install -y cmake ninja',
-        };
-        if (zypMap.containsKey(packageId)) return zypMap[packageId]!;
+      if (File('/usr/bin/pacman').existsSync() && _archPackages.containsKey(packageId)) {
+        return _archPackages[packageId]!;
+      }
+      if (File('/usr/bin/dnf').existsSync() && _dnfPackages.containsKey(packageId)) {
+        return _dnfPackages[packageId]!;
+      }
+      if (File('/usr/bin/zypper').existsSync() && _zypPackages.containsKey(packageId)) {
+        return _zypPackages[packageId]!;
       }
     }
 
@@ -295,15 +298,39 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
           return false;
         }
       }
+      const cmakeDirNames = <String, String>{
+        '3.6': '3.6.4111459',
+        '3.10': '3.10.2.4988404',
+        '3.18': '3.18.1',
+        '3.22': '3.22.1',
+        '3.31': '3.31.0',
+      };
+      const ndkDirNames = <String, String>{
+        'r21e': '21.4.7075529',
+        'r22b': '22.1.7171670',
+        'r23b': '23.1.7779620',
+        'r24': '24.0.8215888',
+        'r25c': '25.1.8937393',
+        'r26b': '26.1.10909125',
+        'r27b': '27.0.12077973',
+        'r28': '28.0.12433547',
+        'r29': '29.0.14206865',
+      };
       Future<bool> hasRootfsBin(String bin) async {
-        return await hasRootfsEntity(p.join('usr', 'bin', bin)) ||
-            await hasRootfsEntity(p.join('usr', 'local', 'bin', bin)) ||
-            await hasRootfsEntity(p.join('bin', bin)) ||
-            await hasRootfsEntity(p.join('usr', 'local', 'lib', 'nodejs', 'bin', bin)) ||
-            await hasRootfsEntity(p.join('root', '.local', 'bin', bin)) ||
-            await hasRootfsEntity(p.join('root', 'flutter', 'bin', bin)) ||
-            await hasRootfsEntity(p.join('usr', 'lib', 'jvm', 'java-17-openjdk-arm64', 'bin', bin)) ||
-            await hasRootfsEntity(p.join('usr', 'lib', 'jvm', 'java-21-openjdk-arm64', 'bin', bin));
+        const binDirs = [
+          ['usr', 'bin'],
+          ['usr', 'local', 'bin'],
+          ['bin'],
+          ['usr', 'local', 'lib', 'nodejs', 'bin'],
+          ['root', '.local', 'bin'],
+          ['root', 'flutter', 'bin'],
+          ['usr', 'lib', 'jvm', 'java-17-openjdk-arm64', 'bin'],
+          ['usr', 'lib', 'jvm', 'java-21-openjdk-arm64', 'bin'],
+        ];
+        for (final dir in binDirs) {
+          if (await hasRootfsEntity(p.joinAll([...dir, bin]))) return true;
+        }
+        return false;
       }
 
       for (final pkg in state) {
@@ -319,37 +346,13 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
               (isAndroid && await hasRootfsEntity(p.join('root', 'android-sdk', 'build-tools', version)));
         } else if (pkg.id.startsWith('cmake-')) {
           final version = pkg.id.replaceFirst('cmake-', '');
-          final dirName = version == '3.6'
-              ? '3.6.4111459'
-              : (version == '3.10'
-                  ? '3.10.2.4988404'
-                  : (version == '3.18'
-                      ? '3.18.1'
-                      : (version == '3.22'
-                          ? '3.22.1'
-                          : (version == '3.31' ? '3.31.0' : version))));
+          final dirName = cmakeDirNames[version] ?? version;
           exists = await Directory(p.join(sdkPath, 'cmake', dirName)).exists() ||
               (isAndroid && await hasRootfsEntity(p.join('root', 'android-sdk', 'cmake', dirName))) ||
               (isAndroid ? await hasRootfsBin('cmake') : await hasCmd('cmake'));
         } else if (pkg.id.startsWith('ndk-')) {
           final version = pkg.id.replaceFirst('ndk-', '');
-          final dirName = version == 'r21e'
-              ? '21.4.7075529'
-              : (version == 'r22b'
-                  ? '22.1.7171670'
-                  : (version == 'r23b'
-                      ? '23.1.7779620'
-                      : (version == 'r24'
-                          ? '24.0.8215888'
-                          : (version == 'r25c'
-                              ? '25.1.8937393'
-                              : (version == 'r26b'
-                                  ? '26.1.10909125'
-                                  : (version == 'r27b'
-                                      ? '27.0.12077973'
-                                      : (version == 'r28'
-                                          ? '28.0.12433547'
-                                          : (version == 'r29' ? '29.0.14206865' : version))))))));
+          final dirName = ndkDirNames[version] ?? version;
           exists = await Directory(p.join(sdkPath, 'ndk', dirName)).exists() ||
               await Directory(p.join(sdkPath, 'ndk', version)).exists() ||
               await Directory(p.join(sdkPath, 'ndk', 'android-ndk-$version')).exists() ||
@@ -749,27 +752,24 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
           }
         }
 
-        if (exists) {
+        const stickyIds = {
+          'build-clean',
+          'build-fix',
+          'flutter-release-engine',
+          'flutter-release-fix',
+          'ndk-r28b',
+          'box64-emulator',
+          'vulkan-graphics',
+          'antigravity-cli',
+          'claude-code',
+          'deepseek-harness',
+          'flutter-upgrade-3.47',
+        };
+        if (exists || (installedIds.contains(pkg.id) && stickyIds.contains(pkg.id))) {
           pkg.isInstalled = true;
           newlyInstalledIds.add(pkg.id);
         } else {
-          if (installedIds.contains(pkg.id) &&
-              (pkg.id == 'build-clean' ||
-                  pkg.id == 'build-fix' ||
-                  pkg.id == 'flutter-release-engine' ||
-                  pkg.id == 'flutter-release-fix' ||
-                  pkg.id == 'ndk-r28b' ||
-                  pkg.id == 'box64-emulator' ||
-                  pkg.id == 'vulkan-graphics' ||
-                  pkg.id == 'antigravity-cli' ||
-                  pkg.id == 'claude-code' ||
-                  pkg.id == 'deepseek-harness' ||
-                  pkg.id == 'flutter-upgrade-3.47')) {
-            pkg.isInstalled = true;
-            newlyInstalledIds.add(pkg.id);
-          } else {
-            pkg.isInstalled = false;
-          }
+          pkg.isInstalled = false;
         }
         updatedPackages.add(pkg);
       }

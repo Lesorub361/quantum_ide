@@ -59,29 +59,18 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
 
   String _resolveTabTitle(BuildContext context, int selectedTab) {
     final l10n = AppLocalizations.of(context)!;
-    switch (selectedTab) {
-      case 1:
-        return l10n.search;
-      case 2:
-        return l10n.structure;
-      case 3:
-        return l10n.disk;
-      case 4:
-        return l10n.problems;
-      case 5:
-        return 'Git';
-      case 7:
-        return l10n.packages;
-      case 10:
-        return l10n.liveShare;
-      case 11:
-        return l10n.plugins;
-      case 13:
-        return l10n.appLogs;
-      case 0:
-      default:
-        return l10n.explorer;
-    }
+    return switch (selectedTab) {
+      1 => l10n.search,
+      2 => l10n.structure,
+      3 => l10n.disk,
+      4 => l10n.problems,
+      5 => 'Git',
+      7 => l10n.packages,
+      10 => l10n.liveShare,
+      11 => l10n.plugins,
+      13 => l10n.appLogs,
+      _ => l10n.explorer,
+    };
   }
 
   Widget _buildFilterChip(
@@ -276,14 +265,14 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
               ],
             ),
           ),
-          const PopupMenuItem(
+          PopupMenuItem(
             value: 'git_download',
             height: 36,
             child: Row(
               children: [
-                Icon(LucideIcons.cloud_download, size: 15, color: Color(0xFF10B981)),
-                SizedBox(width: 10),
-                Text('Загрузить из Git (файл/папка)', style: TextStyle(fontSize: 12.5, color: Colors.white)),
+                const Icon(LucideIcons.cloud_download, size: 15, color: Color(0xFF10B981)),
+                const SizedBox(width: 10),
+                Text(l10n.downloadFromGitMenu, style: const TextStyle(fontSize: 12.5, color: Colors.white)),
               ],
             ),
           ),
@@ -298,14 +287,14 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
               ],
             ),
           ),
-          const PopupMenuItem(
+          PopupMenuItem(
             value: 'clean_cache',
             height: 36,
             child: Row(
               children: [
-                Icon(LucideIcons.sparkles, size: 15, color: Colors.amberAccent),
-                SizedBox(width: 10),
-                Text('Очистить кэш сборки', style: TextStyle(fontSize: 12.5, color: Colors.white)),
+                const Icon(LucideIcons.sparkles, size: 15, color: Colors.amberAccent),
+                const SizedBox(width: 10),
+                Text(l10n.cleanBuildCache, style: const TextStyle(fontSize: 12.5, color: Colors.white)),
               ],
             ),
           ),
@@ -361,34 +350,35 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
     if (!context.mounted) return;
     if (existing.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Кэш сборки уже пуст')),
+        SnackBar(content: Text(AppLocalizations.of(context)!.buildCacheAlreadyEmpty)),
       );
       return;
     }
 
+    final l10n = AppLocalizations.of(context)!;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
         backgroundColor: const Color(0xFF151922),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        title: const Text(
-          'Очистить кэш сборки?',
-          style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+        title: Text(
+          l10n.cleanBuildCacheTitle,
+          style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
         ),
         content: Text(
-          'Будут удалены только временные папки (build, .dart_tool, android/.gradle, android/app/build).\n\nОсвободится: ${_formatBytes(totalBytes)}\nИсходный код проекта не затрагивается.',
+          l10n.cleanBuildCacheConfirm(_formatBytes(totalBytes)),
           style: const TextStyle(color: Colors.white70, fontSize: 12.5),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx, false),
-            child: const Text('Отмена', style: TextStyle(color: Colors.white54)),
+            child: Text(l10n.cancel, style: const TextStyle(color: Colors.white54)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx, true),
-            child: const Text(
-              'Очистить',
-              style: TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.bold),
+            child: Text(
+              l10n.cleanBuildCache,
+              style: const TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -404,7 +394,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
     if (!context.mounted) return;
     ref.read(fileExplorerProvider.notifier).scanDirectory(workspacePath);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Кэш сборки очищен (${_formatBytes(totalBytes)})')),
+      SnackBar(content: Text(l10n.cleanBuildCacheDone(_formatBytes(totalBytes)))),
     );
   }
 

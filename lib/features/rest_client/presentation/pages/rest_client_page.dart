@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quantum_ide/core/services/rest_client_service.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class RestClientPage extends StatefulWidget {
   const RestClientPage({super.key});
@@ -84,7 +86,7 @@ class _RestClientPageState extends State<RestClientPage> {
                 children: [
                   IconButton(
                     icon: const Icon(LucideIcons.arrow_left, size: 18),
-                    tooltip: 'Назад',
+                    tooltip: AppLocalizations.of(context)!.back,
                     visualDensity: VisualDensity.compact,
                     onPressed: () {
                       if (context.canPop()) {
@@ -292,7 +294,13 @@ class _RestClientPageState extends State<RestClientPage> {
                 IconButton(
                   icon: const Icon(LucideIcons.copy, size: 14),
                   onPressed: () {
-                    // Copy to clipboard
+                    Clipboard.setData(ClipboardData(text: formattedBody));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Copied to clipboard'),
+                        duration: Duration(seconds: 1),
+                      ),
+                    );
                   },
                   tooltip: 'Copy response',
                 ),
@@ -316,25 +324,24 @@ class _RestClientPageState extends State<RestClientPage> {
     );
   }
 
+  static const _prettyJson = JsonEncoder.withIndent('  ');
+
   String _tryFormatJson(String body) {
     try {
-      final parsed = jsonDecode(body);
-      return const JsonEncoder.withIndent('  ').convert(parsed);
+      return _prettyJson.convert(jsonDecode(body));
     } catch (_) {
       return body;
     }
   }
 
-  Color _getMethodColor(String method) {
-    switch (method) {
-      case 'GET': return Colors.green;
-      case 'POST': return Colors.blue;
-      case 'PUT': return Colors.orange;
-      case 'PATCH': return Colors.amber;
-      case 'DELETE': return Colors.red;
-      case 'HEAD': return Colors.purple;
-      case 'OPTIONS': return Colors.teal;
-      default: return Colors.grey;
-    }
-  }
+  Color _getMethodColor(String method) => switch (method) {
+    'GET' => Colors.green,
+    'POST' => Colors.blue,
+    'PUT' => Colors.orange,
+    'PATCH' => Colors.amber,
+    'DELETE' => Colors.red,
+    'HEAD' => Colors.purple,
+    'OPTIONS' => Colors.teal,
+    _ => Colors.grey,
+  };
 }

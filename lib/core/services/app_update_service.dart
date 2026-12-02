@@ -151,10 +151,13 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
     } catch (_) {}
   }
 
+  static final _nonVersionRe = RegExp(r'[^0-9.]');
+  static final _vPrefixRe = RegExp(r'^[vV]');
+
   static bool isNewerVersion(String latest, String current) {
     try {
-      final cleanLatest = latest.replaceAll(RegExp(r'[^0-9.]'), '');
-      final cleanCurrent = current.replaceAll(RegExp(r'[^0-9.]'), '');
+      final cleanLatest = latest.replaceAll(_nonVersionRe, '');
+      final cleanCurrent = current.replaceAll(_nonVersionRe, '');
       final v1 = cleanLatest.split('.').map((e) => int.tryParse(e) ?? 0).toList();
       final v2 = cleanCurrent.split('.').map((e) => int.tryParse(e) ?? 0).toList();
       for (int i = 0; i < math.max(v1.length, v2.length); i++) {
@@ -201,7 +204,7 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
         }
         if (targetUrl != null && targetUrl.contains('/releases/tag/')) {
           final tag = targetUrl.split('/releases/tag/').last.trim();
-          final cleanVersion = tag.replaceFirst(RegExp(r'^[vV]'), '');
+          final cleanVersion = tag.replaceFirst(_vPrefixRe, '');
           if (isNewerVersion(cleanVersion, currentVersion)) {
             final apkUrl =
                 'https://github.com/Lesorub361/quantum_ide/releases/download/$tag/app-arm64-v8a-release.apk';
@@ -271,7 +274,7 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
         if (ghResponse.statusCode == 200 && ghResponse.data is Map<String, dynamic>) {
           final data = ghResponse.data as Map<String, dynamic>;
           final tagName = data['tag_name']?.toString() ?? '';
-          final cleanVersion = tagName.replaceFirst(RegExp(r'^[vV]'), '');
+          final cleanVersion = tagName.replaceFirst(_vPrefixRe, '');
           final notes = data['body']?.toString() ?? '';
           final assets = (data['assets'] as List<dynamic>?) ?? [];
 

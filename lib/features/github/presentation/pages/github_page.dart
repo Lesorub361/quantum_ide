@@ -443,179 +443,189 @@ class _GitHubPageState extends ConsumerState<GitHubPage> {
     );
   }
 
-  void _showCloneByUrlDialog(BuildContext context) {
-    final urlController = TextEditingController();
-    final branchController = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: const Color(0xFF161B22),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        title: Row(
-          children: [
-            const Icon(LucideIcons.folder_git_2, size: 18, color: Colors.cyanAccent),
-            const SizedBox(width: 8),
-            Text(
-              'Клонировать репозиторий',
-              style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Введите URL репозитория GitHub или формат owner/repo:',
-              style: GoogleFonts.inter(fontSize: 12, color: Colors.white60),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: urlController,
-              autofocus: true,
-              style: GoogleFonts.jetBrainsMono(color: Colors.white, fontSize: 12.5),
-              decoration: InputDecoration(
-                hintText: 'https://github.com/user/project.git',
-                hintStyle: GoogleFonts.jetBrainsMono(color: Colors.white24, fontSize: 12),
-                filled: true,
-                fillColor: Colors.black.withValues(alpha: 0.4),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                suffixIcon: IconButton(
-                  icon: const Icon(LucideIcons.clipboard_paste, size: 16, color: Colors.cyanAccent),
-                  onPressed: () async {
-                    final data = await Clipboard.getData('text/plain');
-                    if (data?.text != null) {
-                      urlController.text = data!.text!.trim();
-                    }
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: branchController,
-              style: GoogleFonts.jetBrainsMono(color: Colors.white, fontSize: 12),
-              decoration: InputDecoration(
-                hintText: 'Ветка (необязательно, например main)',
-                hintStyle: GoogleFonts.jetBrainsMono(color: Colors.white24, fontSize: 11.5),
-                filled: true,
-                fillColor: Colors.black.withValues(alpha: 0.4),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx),
-            child: const Text('Отмена', style: TextStyle(color: Colors.white60)),
-          ),
-          FilledButton.icon(
-            onPressed: () {
-              final rawUrl = urlController.text.trim();
-              if (rawUrl.isEmpty) return;
-              final branch = branchController.text.trim();
-              Navigator.pop(dialogCtx);
-              final name = rawUrl
-                  .replaceAll(RegExp(r'\.git$'), '')
-                  .replaceAll(RegExp(r'/+$'), '')
-                  .split('/')
-                  .last;
-              _cloneAndOpenRepo({
-                'name': name.isNotEmpty ? name : 'project',
-                'clone_url': rawUrl,
-                if (branch.isNotEmpty) 'default_branch': branch,
-              }, explicitBranch: branch.isNotEmpty ? branch : null);
-            },
-            icon: const Icon(LucideIcons.download, size: 14),
-            label: const Text('Скачать полностью'),
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF238636),
-              foregroundColor: Colors.white,
-            ),
-          ),
-        ],
-      ),
-    );
+  static final _gitExtRe = RegExp(r'\.git$');
+  static final _trailingSlashRe = RegExp(r'/+$');
+
+  Future<void> _pasteInto(TextEditingController controller) async {
+    final data = await Clipboard.getData('text/plain');
+    final text = data?.text?.trim();
+    if (text != null && text.isNotEmpty) {
+      controller.text = text;
+    }
   }
 
-  void _showTokenDialog(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final tokenController = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: const Color(0xFF161B22),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        title: Row(
-          children: [
-            const Icon(LucideIcons.key, size: 18, color: Colors.cyanAccent),
-            const SizedBox(width: 8),
-            Text(l10n.gitHubToken, style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.gitHubTokenHint,
-              style: GoogleFonts.inter(fontSize: 12, color: Colors.white60),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: tokenController,
-              obscureText: true,
-              style: GoogleFonts.jetBrainsMono(color: Colors.white, fontSize: 12.5),
-              decoration: InputDecoration(
-                hintText: 'ghp_xxxxxxxxxxxx / github_pat_xxxx',
-                hintStyle: GoogleFonts.jetBrainsMono(color: Colors.white24, fontSize: 12),
-                filled: true,
-                fillColor: Colors.black.withValues(alpha: 0.4),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                suffixIcon: IconButton(
-                  icon: const Icon(LucideIcons.clipboard_paste, size: 16, color: Colors.cyanAccent),
-                  tooltip: 'Вставить из буфера обмена',
-                  onPressed: () async {
-                    final data = await Clipboard.getData('text/plain');
-                    if (data?.text != null && data!.text!.isNotEmpty) {
-                      tokenController.text = data.text!.trim();
-                    }
-                  },
+  Future<void> _showCloneByUrlDialog(BuildContext context) async {
+    final urlController = TextEditingController();
+    final branchController = TextEditingController();
+    try {
+      await showDialog(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          backgroundColor: const Color(0xFF161B22),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          title: Row(
+            children: [
+              const Icon(LucideIcons.folder_git_2, size: 18, color: Colors.cyanAccent),
+              const SizedBox(width: 8),
+              Text(
+                'Клонировать репозиторий',
+                style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Введите URL репозитория GitHub или формат owner/repo:',
+                style: GoogleFonts.inter(fontSize: 12, color: Colors.white60),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: urlController,
+                autofocus: true,
+                style: GoogleFonts.jetBrainsMono(color: Colors.white, fontSize: 12.5),
+                decoration: InputDecoration(
+                  hintText: 'https://github.com/user/project.git',
+                  hintStyle: GoogleFonts.jetBrainsMono(color: Colors.white24, fontSize: 12),
+                  filled: true,
+                  fillColor: Colors.black.withValues(alpha: 0.4),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  suffixIcon: IconButton(
+                    icon: const Icon(LucideIcons.clipboard_paste, size: 16, color: Colors.cyanAccent),
+                    onPressed: () => _pasteInto(urlController),
+                  ),
                 ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: branchController,
+                style: GoogleFonts.jetBrainsMono(color: Colors.white, fontSize: 12),
+                decoration: InputDecoration(
+                  hintText: 'Ветка (необязательно, например main)',
+                  hintStyle: GoogleFonts.jetBrainsMono(color: Colors.white24, fontSize: 11.5),
+                  filled: true,
+                  fillColor: Colors.black.withValues(alpha: 0.4),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: Text(AppLocalizations.of(context)!.cancel, style: const TextStyle(color: Colors.white60)),
+            ),
+            FilledButton.icon(
+              onPressed: () {
+                final rawUrl = urlController.text.trim();
+                if (rawUrl.isEmpty) return;
+                final branch = branchController.text.trim();
+                Navigator.pop(dialogCtx);
+                final name = rawUrl
+                    .replaceAll(_gitExtRe, '')
+                    .replaceAll(_trailingSlashRe, '')
+                    .split('/')
+                    .last;
+                _cloneAndOpenRepo({
+                  'name': name.isNotEmpty ? name : 'project',
+                  'clone_url': rawUrl,
+                  if (branch.isNotEmpty) 'default_branch': branch,
+                }, explicitBranch: branch.isNotEmpty ? branch : null);
+              },
+              icon: const Icon(LucideIcons.download, size: 14),
+              label: const Text('Скачать полностью'),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF238636),
+                foregroundColor: Colors.white,
               ),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx),
-            child: Text(AppLocalizations.of(context)!.cancel, style: const TextStyle(color: Colors.white60)),
+      );
+    } finally {
+      urlController.dispose();
+      branchController.dispose();
+    }
+  }
+
+  Future<void> _showTokenDialog(BuildContext context) async {
+    final l10n = AppLocalizations.of(context)!;
+    final tokenController = TextEditingController();
+    try {
+      await showDialog(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          backgroundColor: const Color(0xFF161B22),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          title: Row(
+            children: [
+              const Icon(LucideIcons.key, size: 18, color: Colors.cyanAccent),
+              const SizedBox(width: 8),
+              Text(l10n.gitHubToken, style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)),
+            ],
           ),
-          FilledButton(
-            onPressed: () async {
-              final token = tokenController.text.trim();
-              if (token.isNotEmpty) {
-                Navigator.pop(dialogCtx);
-                await _githubService.authenticateWithToken(token);
-                if (mounted) {
-                  setState(() {});
-                  _loadRepos();
-                }
-              }
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF238636),
-              foregroundColor: Colors.white,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.gitHubTokenHint,
+                style: GoogleFonts.inter(fontSize: 12, color: Colors.white60),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: tokenController,
+                obscureText: true,
+                style: GoogleFonts.jetBrainsMono(color: Colors.white, fontSize: 12.5),
+                decoration: InputDecoration(
+                  hintText: 'ghp_xxxxxxxxxxxx / github_pat_xxxx',
+                  hintStyle: GoogleFonts.jetBrainsMono(color: Colors.white24, fontSize: 12),
+                  filled: true,
+                  fillColor: Colors.black.withValues(alpha: 0.4),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  suffixIcon: IconButton(
+                    icon: const Icon(LucideIcons.clipboard_paste, size: 16, color: Colors.cyanAccent),
+                    tooltip: 'Вставить из буфера обмена',
+                    onPressed: () => _pasteInto(tokenController),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx),
+              child: Text(AppLocalizations.of(context)!.cancel, style: const TextStyle(color: Colors.white60)),
             ),
-            child: Text(l10n.signInWithGitHub),
-          ),
-        ],
-      ),
-    );
+            FilledButton(
+              onPressed: () async {
+                final token = tokenController.text.trim();
+                if (token.isNotEmpty) {
+                  Navigator.pop(dialogCtx);
+                  await _githubService.authenticateWithToken(token);
+                  if (mounted) {
+                    setState(() {});
+                    _loadRepos();
+                  }
+                }
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF238636),
+                foregroundColor: Colors.white,
+              ),
+              child: Text(l10n.signInWithGitHub),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      tokenController.dispose();
+    }
   }
 
   Future<void> _cloneAndOpenRepo(Map<String, dynamic> repo, {String? explicitBranch}) async {

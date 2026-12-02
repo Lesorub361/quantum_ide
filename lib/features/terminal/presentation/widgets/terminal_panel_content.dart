@@ -47,9 +47,6 @@ import 'package:quantum_ide/features/terminal/presentation/widgets/run_build_pan
 import 'package:quantum_ide/core/services/quantum_ai_agent_service.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-// Project-safe: never mutate user's build.gradle.kts or AndroidManifest.xml.
-const String _ktRepairCmd = '';
-
 class CopyTextIntent extends Intent {
   const CopyTextIntent();
 }
@@ -279,8 +276,8 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                 Expanded(
                   child: Text(
                     nextState
-                        ? 'Режим бодрствования активен (экран не погаснет во время сборки/команд)'
-                        : 'Режим бодрствования выключен',
+                        ? AppLocalizations.of(context)!.wakelockEnabledMsg
+                        : AppLocalizations.of(context)!.wakelockDisabledMsg,
                     style: GoogleFonts.inter(fontSize: 12),
                   ),
                 ),
@@ -630,6 +627,9 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
     _suggestionsNotifier.value = null;
   }
 
+  static final RegExp _multilineEscapeRe = RegExp(r'\\\r?\n\s*');
+  static final RegExp _trailingNewlineRe = RegExp(r'[\r\n]+$');
+
   static String _sanitizeTerminalInput(String text) {
     return text
         .replaceAll('“', '"')
@@ -646,7 +646,7 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
         .replaceAll('\uFEFF', '')
         .replaceAll('\u00A0', ' ')
         .replaceAll('\u202F', ' ')
-        .replaceAll(RegExp(r'\\\r?\n\s*'), ' ');
+        .replaceAll(_multilineEscapeRe, ' ');
   }
 
   void _attachTerminalOutputListener(TerminalSession session) {
@@ -1790,7 +1790,7 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                   ],
                   _buildTerminalActionButton(
                     LucideIcons.palette,
-                    'Фон, палитра и шрифт',
+                    l10n.terminalAppearanceTooltip,
                     () => showConduitAppearanceSheet(context, ref),
                     color: Colors.cyanAccent,
                   ),
@@ -1804,7 +1804,7 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                   const SizedBox(width: 3),
                   _buildTerminalActionButton(
                     LucideIcons.sparkles,
-                    'Quantum Terminal Hub (ИИ, Пути, Процессы)',
+                    l10n.terminalHubTooltip,
                     () =>
                         QuantumTerminalToolsModal.show(context, currentSession),
                     color: const Color(0xFFC084FC),
@@ -2009,8 +2009,8 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                 Expanded(
                   child: Text(
                     _inlineSelectedText.isNotEmpty
-                        ? 'Выделено символов: ${_inlineSelectedText.length}'
-                        : 'Выделяйте текст прямо в терминале (зажмите или проведите)',
+                        ? l10n.selectedCharsCount(_inlineSelectedText.length)
+                        : l10n.selectTextHint,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
@@ -2128,7 +2128,7 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                 child: SizedBox(
                   width: double.infinity,
                   child: SelectableText(
-                    fullText.isEmpty ? '(Пустой вывод терминала)' : fullText,
+                    fullText.isEmpty ? l10n.emptyTerminalOutput : fullText,
                     style: GoogleFonts.jetBrainsMono(
                       fontSize: terminalFontSize,
                       color: theme.foreground,
@@ -2345,9 +2345,6 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
         return p.terminalTheme;
       }
     }
-    if (themeName == 'ubuntu' || themeName == 'matrix' || themeName == 'dark') {
-      return resolveConduitPalette(themeName).terminalTheme;
-    }
     return resolveConduitPalette(themeName).terminalTheme;
   }
 
@@ -2470,7 +2467,7 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                 children: [
                   buildFilterPill(
                     0,
-                    'Все',
+                    l10n.filterAll,
                     totalProblems,
                     Colors.cyanAccent,
                     LucideIcons.list_filter,
@@ -2478,7 +2475,7 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                   const SizedBox(width: 6),
                   buildFilterPill(
                     1,
-                    'Ошибки',
+                    l10n.filterErrors,
                     totalErrors,
                     Colors.redAccent,
                     LucideIcons.circle_x,
@@ -2486,7 +2483,7 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                   const SizedBox(width: 6),
                   buildFilterPill(
                     2,
-                    'Предупр.',
+                    l10n.filterWarnings,
                     totalWarnings,
                     Colors.amberAccent,
                     LucideIcons.triangle_alert,
@@ -2495,7 +2492,7 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                     const SizedBox(width: 6),
                     buildFilterPill(
                       3,
-                      'Инфо',
+                      l10n.filterInfo,
                       totalHints,
                       Colors.blueAccent,
                       LucideIcons.info,
@@ -2656,9 +2653,9 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                     ),
                   );
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Ошибка скопирована'),
-                      duration: Duration(seconds: 1),
+                    SnackBar(
+                      content: Text(AppLocalizations.of(context)!.errorCopied),
+                      duration: const Duration(seconds: 1),
                       behavior: SnackBarBehavior.floating,
                     ),
                   );
@@ -3399,7 +3396,7 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
     if (text != null && text.isNotEmpty) {
       final sanitized = _sanitizeTerminalInput(
         text,
-      ).replaceAll(RegExp(r'[\r\n]+$'), '');
+      ).replaceAll(_trailingNewlineRe, '');
       if (sanitized.isEmpty) return;
       if (session.xtermTerminal.bracketedPasteMode) {
         session.xtermTerminal.paste(sanitized);

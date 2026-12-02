@@ -18,16 +18,17 @@ class PreviewPage extends ConsumerStatefulWidget {
 }
 
 class _PreviewPageState extends ConsumerState<PreviewPage> {
-  InAppWebViewController? webViewController;
+  InAppWebViewController? _webViewController;
 
   @override
   Widget build(BuildContext context) {
     final editorState = ref.watch(editorProvider);
     final openFiles = editorState.openFiles;
-    
+    final l10n = AppLocalizations.of(context)!;
+
     if (openFiles.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Preview')),
+        appBar: AppBar(title: Text(l10n.preview)),
         body: const Center(child: Text('No files open to preview')),
       );
     }
@@ -41,7 +42,7 @@ class _PreviewPageState extends ConsumerState<PreviewPage> {
         title: const Text('Live Preview'),
         actions: [
           IconButton(
-            tooltip: 'Симулятор устройств (iPhone, Galaxy, iPad)',
+            tooltip: 'Device Simulator (iPhone, Galaxy, iPad)',
             icon: const Icon(LucideIcons.smartphone, color: Colors.cyanAccent),
             onPressed: () {
               DeviceSimulatorDialog.show(context, htmlContent: content);
@@ -50,7 +51,7 @@ class _PreviewPageState extends ConsumerState<PreviewPage> {
           IconButton(
             icon: const Icon(LucideIcons.rotate_cw),
             onPressed: () {
-              webViewController?.reload();
+              _webViewController?.reload();
             },
           ),
         ],
@@ -63,7 +64,7 @@ class _PreviewPageState extends ConsumerState<PreviewPage> {
                 encoding: 'utf-8',
               ),
               onWebViewCreated: (controller) {
-                webViewController = controller;
+                _webViewController = controller;
               },
               gestureRecognizers: <Factory<OneSequenceGestureRecognizer>>{
                 Factory<VerticalDragGestureRecognizer>(() => VerticalDragGestureRecognizer()),

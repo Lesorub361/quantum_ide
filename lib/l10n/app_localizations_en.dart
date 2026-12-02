@@ -3088,4 +3088,2294 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get revertFile => 'Revert File';
+
+  @override
+  String conduitPreviewTitle(String label) => 'Preview: $label';
+
+  @override
+  String get conduitTabTerminal => 'Terminal';
+
+  @override
+  String get conduitTabCode => 'Code';
+
+  @override
+  String get conduitTabApp => 'App';
+
+  @override
+  String get conduitAppearanceTitle => 'Terminal Appearance (Conduit)';
+
+  @override
+  String get conduitAppearanceSubtitle =>
+      'Choose background palette, font, and text size. Two-finger pinch zoom is also supported.';
+
+  @override
+  String get conduitQuickPresets => 'Quick Presets (1 click)';
+
+  @override
+  String conduitFontSizeLabel(String size) => 'Font Size: $size';
+
+  @override
+  String get conduitFontLabel => 'Font';
+
+  @override
+  String get conduitHardwareKeyboardTitle =>
+      'Hardware Keyboard (hide on-screen)';
+
+  @override
+  String get conduitHardwareKeyboardSubtitle =>
+      'For USB / Bluetooth keyboards: don\'t raise Android virtual keyboard on tap';
+
+  @override
+  String conduitPaletteAndBg(int count) =>
+      'Terminal Palette & Background ($count)';
+
+  @override
+  String get keyboardSoundAndHaptic => 'Sound & Haptics';
+
+  @override
+  String get keyboardHapticTitle => 'Haptic Feedback';
+
+  @override
+  String get keyboardHapticSubtitle => 'Micro-vibration on every key press';
+
+  @override
+  String get keyboardSwitchProfileHeader => 'KEYBOARD SWITCH PROFILE';
+
+  @override
+  String get keyboardSwitchOffTitle => 'Off';
+
+  @override
+  String get keyboardSwitchOffDesc => 'Silent';
+
+  @override
+  String get keyboardSwitchCherryDesc => 'Crisp click and tactile snap';
+
+  @override
+  String get keyboardSwitchPandaDesc => 'Deep tactile thock';
+
+  @override
+  String get keyboardSwitchLinearDesc => 'Soft and quiet keystroke';
+
+  @override
+  String get keyboardDone => 'Done';
+
+  @override
+  String get networkInspectorTitle => 'Network Inspector';
+
+  @override
+  String get networkClearRequests => 'Clear requests';
+
+  @override
+  String get networkHistoryCleared => 'Network history cleared';
+
+  @override
+  String get networkSearchHint => 'Search by URL or path...';
+
+  @override
+  String get networkNoRequests => 'No recorded HTTP requests';
+
+  @override
+  String get networkNoRequestsHint =>
+      'Requests made via the HTTP client will appear here';
+
+  @override
+  String get networkCurlCopied => 'cURL command copied to clipboard';
+
+  @override
+  String get networkOverview => 'Overview';
+
+  @override
+  String get networkStatusLabel => 'Status';
+
+  @override
+  String get networkDurationLabel => 'Duration';
+
+  @override
+  String get networkTimestampLabel => 'Timestamp';
+
+  @override
+  String get networkErrorLabel => 'Error';
+
+  @override
+  String get networkRequestHeaders => 'Request Headers';
+
+  @override
+  String get networkRequestBody => 'Request Body';
+
+  @override
+  String get networkResponseHeaders => 'Response Headers';
+
+  @override
+  String get networkResponseBody => 'Response Body';
+
+  @override
+  String get networkNoBody => 'No body';
+
+  @override
+  String get networkEmpty => 'Empty';
+
+  @override
+  String get adbUsbCheckDone => 'USB check complete';
+
+  @override
+  String get adbNoUsbDevices =>
+      'No physical USB devices found. Check your Type-C cable and enable OTG in settings.';
+
+  @override
+  String get adbUsbDebuggingDisabled =>
+      'Phone connected via USB, but USB Debugging is disabled on the target device (charging/MTP mode only).';
+
+  @override
+  String get adbUsbConfirmPermission =>
+      'Approve the Android \'Allow USB device access\' dialog and tap \'Connect USB\' again.';
+
+  @override
+  String get adbUsbOtgActive =>
+      'USB-OTG bridge active! Confirm debugging (RSA key) on the second phone\'s screen.';
+
+  @override
+  String adbUsbOtgError(String error) => 'USB OTG error: $error';
+
+  @override
+  String get adbProtocolFault =>
+      'ADB protocol fault:\n1. Disable VPN on your phone (VPN intercepts local Wi-Fi traffic).\n2. For Android 11+, run \'2. Pair by code\' first (6-digit code).\n3. ADB server was restarted automatically.';
+
+  @override
+  String adbConnectFailedDetail(String target) =>
+      'Failed to connect to $target:\n1. Disable VPN.\n2. Ensure both phones are on the same Wi-Fi network.\n3. Ensure Wireless Debugging is active and the screen is on.';
+
+  @override
+  String get adbOutdatedNoPair =>
+      'Outdated ADB installed (lacks \'pair\' command for Android 11+). Update ADB using the button below.';
+
+  @override
+  String adbUpgradeSuccess(String version) =>
+      '✅ ADB updated to modern version:\n$version';
+
+  @override
+  String adbUpgradeError(String error) => 'ADB update error: $error';
+
+  @override
+  String get adbEnterIpPort => 'Enter IP and port (e.g. 192.168.1.15:5555)';
+
+  @override
+  String adbWifiTimeout(String target) =>
+      'Connection timeout to $target. Check IP, main Wi-Fi debugging port, and AP Isolation.';
+
+  @override
+  String adbResponsePrefix(String res) => 'ADB response: $res';
+
+  @override
+  String get adbEnterIpPortAndCode => 'Enter IP:port and 6-digit pairing code';
+
+  @override
+  String get adbPairedSuccess =>
+      '✅ Device paired! Switch mode to \'Direct Connect\' and enter the main Wireless Debugging port.';
+
+  @override
+  String adbPairTimeout(String target) =>
+      'No response from $target while pairing. Keep the 6-digit code dialog open and disable AP Isolation.';
+
+  @override
+  String adbReconnectDone(String id) => 'Reset and reconnected $id';
+
+  @override
+  String get adbServerRestarted => 'ADB server restarted successfully';
+
+  @override
+  String get adbNoTargetDevice => 'No target device selected or connected';
+
+  @override
+  String get adbXiaomiRestricted =>
+      'Xiaomi error: enable \'Install via USB\' in Developer Options on the target phone.';
+
+  @override
+  String get adbHostInstallAndroidOnly =>
+      'Local APK installation is only supported on Android';
+
+  @override
+  String adbHostInstallLaunched(String path) =>
+      'Android system installer launched for $path';
+
+  @override
+  String adbEnvChecked(String version) => '✅ ADB verified and ready:\n$version';
+
+  @override
+  String devtoolsMatchesCount(int count) => '$count matches';
+
+  @override
+  String get devtoolsMatchesFound => 'Matches found:';
+
+  @override
+  String get devtoolsCopied => 'Copied!';
+
+  @override
+  String get devtoolsJsonFormatted => '✅ Valid JSON formatted successfully';
+
+  @override
+  String get devtoolsJsonMinified => '⚡ JSON minified to a single line';
+
+  @override
+  String devtoolsJsonSyntaxError(String error) => '❌ JSON syntax error: $error';
+
+  @override
+  String get devtoolsJwtInvalidFormat =>
+      'Invalid JWT format (expected 3 dot-separated parts).';
+
+  @override
+  String devtoolsJwtDecodeError(String error) => 'Token decode error: $error';
+
+  @override
+  String get devtoolsJwtPasteHint => 'Paste JWT Token';
+
+  @override
+  String devtoolsJwtExpired(String date) => 'Token EXPIRED: $date';
+
+  @override
+  String devtoolsJwtActiveUntil(String date) => 'Token ACTIVE until: $date';
+
+  @override
+  String get devtoolsSourceText => 'Source text';
+
+  @override
+  String get serversAndRun => 'Servers & Run';
+
+  @override
+  String get sftpEnterHost => 'Enter server address (Host / IP)';
+
+  @override
+  String sftpConnectError(String error) => 'SSH/SFTP connection error: $error';
+
+  @override
+  String sftpNavigateError(String error) => 'Navigation error: $error';
+
+  @override
+  String get sftpDisconnect => 'Disconnect';
+
+  @override
+  String get sftpConnectTitle => 'SFTP Connection';
+
+  @override
+  String get sftpConnectSubtitle => 'Remote server file management';
+
+  @override
+  String get sftpConnecting => 'Connecting...';
+
+  @override
+  String get sftpConnectButton => 'Connect to Server';
+
+  @override
+  String get sftpFolder => 'Folder';
+
+  @override
+  String sftpFileInfo(String name, String size) => 'File: $name ($size)';
+
+  @override
+  String get commandPalette => 'Command Palette';
+
+  @override
+  String get formatCode => 'Format Code';
+
+  @override
+  String get zenMode => 'Zen Mode';
+
+  @override
+  String get exitZenMode => 'Exit Zen';
+
+  @override
+  String get editorCodeMode => 'Editor Mode (Code)';
+
+  @override
+  String get markdownPreview => 'Markdown Preview';
+
+  @override
+  String get aiChatAgent => 'AI Chat Agent';
+
+  @override
+  String get saveCloseGoHome => 'Save, close project and go home';
+
+  @override
+  String get screenAndUsb => 'Screen & USB';
+
+  @override
+  String get nextGenIdeSubtitle => 'Next-generation development environment';
+
+  @override
+  String get systemMonitoring => 'SYSTEM MONITORING';
+
+  @override
+  String get recentProjectsHeader => 'RECENT PROJECTS';
+
+  @override
+  String get noRecentProjects => 'No recent projects';
+
+  @override
+  String get gitStatusHeader => 'GIT STATUS';
+
+  @override
+  String branchLabel(String branch) => 'Branch: $branch';
+
+  @override
+  String changedFilesCount(int count) => 'Changed files: $count';
+
+  @override
+  String pathCopied(String name) => 'Path copied: $name';
+
+  @override
+  String get quickSnippets => 'Quick Code Snippets';
+
+  @override
+  String goToLineRange(int total) => 'Go to line (1–$total)';
+
+  @override
+  String get lineNumberHint => 'Line number...';
+
+  @override
+  String get goToAction => 'Go';
+
+  @override
+  String get cursorLeft => 'Cursor left';
+
+  @override
+  String get cursorRight => 'Cursor right';
+
+  @override
+  String get findInFileShortcut => 'Find in file (Ctrl+F)';
+
+  @override
+  String get colorPickerTooltip => 'Color Picker';
+
+  @override
+  String get keyboardSoundTooltip => 'Keyboard Sound (ASMR)';
+
+  @override
+  String get cleanBuildCache => 'Clean Build Cache';
+
+  @override
+  String get buildCacheAlreadyEmpty => 'Build cache is already empty';
+
+  @override
+  String get cleanBuildCacheTitle => 'Clean build cache?';
+
+  @override
+  String cleanBuildCacheConfirm(String size) =>
+      'Only temporary folders (build, .dart_tool, android/.gradle, android/app/build) will be deleted.\n\nSpace to free: $size\nProject source code will not be affected.';
+
+  @override
+  String cleanBuildCacheDone(String size) => 'Build cache cleaned ($size)';
+
+  @override
+  String get downloadFromGitMenu => 'Download from Git (file/folder)';
+
+  @override
+  String get insertAction => 'Insert';
+
+  @override
+  String get minimizeWindow => 'Minimize';
+
+  @override
+  String get restoreWindow => 'Restore';
+
+  @override
+  String get fullscreenWindow => 'Fullscreen';
+
+  @override
+  String get previewScreenMode => 'Full';
+
+  @override
+  String get previewPhoneMode => 'Phone';
+
+  @override
+  String get previewTabletMode => 'Tablet';
+
+  @override
+  String get previewRotate => 'Rotate';
+
+  @override
+  String get previewAuto => 'Auto';
+
+  @override
+  String get wakelockEnabledMsg =>
+      'Wake lock active (screen stays on during builds/commands)';
+
+  @override
+  String get wakelockDisabledMsg => 'Wake lock disabled';
+
+  @override
+  String get terminalAppearanceTooltip => 'Background, palette and font';
+
+  @override
+  String get terminalHubTooltip =>
+      'Quantum Terminal Hub (AI, Paths, Processes)';
+
+  @override
+  String selectedCharsCount(int count) => 'Selected chars: $count';
+
+  @override
+  String get selectTextHint =>
+      'Select text directly in terminal (long press or drag)';
+
+  @override
+  String get emptyTerminalOutput => '(Empty terminal output)';
+
+  @override
+  String get filterAll => 'All';
+
+  @override
+  String get filterErrors => 'Errors';
+
+  @override
+  String get filterWarnings => 'Warnings';
+
+  @override
+  String get filterInfo => 'Info';
+
+  @override
+  String get errorCopied => 'Error copied';
+
+  @override
+  String get webStatic => 'Web (Static)';
+
+  @override
+  String get autoReloadLabel => 'Auto-Reload';
+
+  @override
+  String get browserLabel => 'Browser';
+
+  @override
+  String get apkNotBuiltYet => 'APK is not built yet. Click Build APK first.';
+
+  @override
+  String get apkOutdatedTitle => 'APK Outdated';
+
+  @override
+  String apkOutdatedMessage(String fileName) =>
+      'Project files were modified since the last APK build ($fileName).\n\nRebuilding is recommended. Install existing APK anyway?';
+
+  @override
+  String get installAnyway => 'Install anyway';
+
+  @override
+  String installingApkWithoutAdb(String fileName, String size) =>
+      'Installing $fileName ($size)...';
+
+  @override
+  String installStartedNatively(String method) =>
+      'Installation started natively ($method)';
+
+  @override
+  String installErrorMsg(String message) => 'Installation error: $message';
+
+  @override
+  String get buildDoctorLabel => 'Build Doctor';
+
+  @override
+  String get acceleratorsLabel => 'Accelerators';
+
+  @override
+  String get selectBuildLabel => 'Build Commands ▾';
+
+  @override
+  String get buildCommandsTitle => 'Build Commands';
+
+  @override
+  String get buildProfileTooltip => 'Build profile';
+
+  @override
+  String get buildProfileTurbo => 'Turbo';
+
+  @override
+  String get buildProfileSafe => 'Safe';
+
+  @override
+  String get buildProfileTurboDesc => 'Turbo (ccache+mold)';
+
+  @override
+  String get buildProfileSafeDesc => 'Safe (Anti-Crash)';
+
+  @override
+  String get buildWebToApk => 'Build APK (Web→APK)';
+
+  @override
+  String errorDiagnosticsCount(int count) => 'Error diagnostics ($count)';
+
+  @override
+  String tipPrefix(String tip) => '💡 Tip: $tip';
+
+  @override
+  String get sendTextToPhoneTitle => 'Send text to phone';
+
+  @override
+  String get enterTextToSendHint => 'Enter text to send...';
+
+  @override
+  String get sendAction => 'Send';
+
+  @override
+  String get noCompiledApksFound =>
+      'No compiled APK files found.\nBuild the project first using "Build APK" in the terminal.';
+
+  @override
+  String get installApkOnPhoneTitle => 'Install APK on phone';
+
+  @override
+  String get selectApkToInstallViaAdb =>
+      'Select a file to install via USB/ADB:';
+
+  @override
+  String installingApkOnDevice(String name, String device) =>
+      'Installing $name on $device...';
+
+  @override
+  String noLogcatEntriesForFilter(String level) =>
+      'No logcat entries for filter $level';
+
+  @override
+  String logcatFetchError(String error) => 'Error fetching logcat: $error';
+
+  @override
+  String get wifiAdbConnectTitle => 'ADB Wi-Fi Connection';
+
+  @override
+  String get directConnection => 'Direct connection';
+
+  @override
+  String get pairingAndroid11 => 'Pairing (Android 11+)';
+
+  @override
+  String get ipAddressLabel => 'IP address';
+
+  @override
+  String get pairingPortLabel => 'Pairing port';
+
+  @override
+  String get portLabel => 'Port';
+
+  @override
+  String get pairingCode6Digits => 'Pairing code (6 digits)';
+
+  @override
+  String get enterIpPortCodeError =>
+      'Enter IP, pairing port, and 6-digit code';
+
+  @override
+  String get enterIpPortError => 'Enter IP address and port';
+
+  @override
+  String get pairingInProgress => 'Pairing...';
+
+  @override
+  String connectingToTarget(String target) => 'Connecting to $target...';
+
+  @override
+  String pairingNextStepHint(String result) =>
+      '$result\nNow enter the main Wi-Fi debugging port and tap "Connect".';
+
+  @override
+  String get pairAction => 'Pair';
+
+  @override
+  String get connectAction => 'Connect';
+
+  @override
+  String get noDevicesConnected => 'No devices connected';
+
+  @override
+  String get selectDevice => 'Select device';
+
+  @override
+  String get connectUsbOtgTooltip => 'Connect USB (OTG cable)';
+
+  @override
+  String get connectWifiTooltip => 'Connect via Wi-Fi';
+
+  @override
+  String get installBuiltApkTooltip => 'Install built APK on phone';
+
+  @override
+  String get fixAdbTooltip => 'Fix and check ADB';
+
+  @override
+  String get refreshDevicesTooltip => 'Refresh device list';
+
+  @override
+  String get connectPhoneInstructionsTitle =>
+      'Connect your phone via USB or Wi-Fi';
+
+  @override
+  String get connectPhoneInstructionsBody =>
+      'To mirror the screen, send taps, and install APKs on a second phone:\n\n1. Connect phones with a Type-C (OTG) cable.\n2. Confirm the Android prompt "Allow access to USB device".\n3. Enable "USB debugging" in Developer Options on the target phone.\n4. Or connect over the same Wi-Fi network.';
+
+  @override
+  String get connectViaUsbOtg => 'Connect via USB (OTG)';
+
+  @override
+  String get viaWifiAction => 'Via Wi-Fi';
+
+  @override
+  String get rsaConfirmationRequired => 'RSA key confirmation required';
+
+  @override
+  String get rsaConfirmationInstructions =>
+      'Unlock the second phone\'s screen.\nIn the Android prompt, check "Always allow from this computer" and tap OK.';
+
+  @override
+  String get checkStatusAction => 'Check status';
+
+  @override
+  String deviceOfflineTitle(String id) => 'Phone is Offline ($id)';
+
+  @override
+  String get deviceOfflineInstructions =>
+      'Reconnect the Type-C cable or tap Reconnect USB.';
+
+  @override
+  String get reconnectUsbAction => 'Reconnect USB';
+
+  @override
+  String capturingScreen(String title) => 'Capturing screen $title...';
+
+  @override
+  String get pauseStreamTooltip => 'Pause stream';
+
+  @override
+  String get resumeStreamTooltip => 'Resume stream';
+
+  @override
+  String get takeScreenshotTooltip => 'Save screenshot to project';
+
+  @override
+  String screenshotSaved(String path) => 'Screenshot saved:\n$path';
+
+  @override
+  String screenshotError(String error) => 'Screenshot error: $error';
+
+  @override
+  String get refreshRateTooltip => 'Refresh rate';
+
+  @override
+  String get fpsFast => '5 FPS (fast)';
+
+  @override
+  String get fpsStandard => '2 FPS (standard)';
+
+  @override
+  String get fpsEco => '1 FPS (eco)';
+
+  @override
+  String get navBackTooltip => 'Back';
+
+  @override
+  String get navHomeTooltip => 'Home';
+
+  @override
+  String get navRecentsTooltip => 'Recents';
+
+  @override
+  String get navTextInputTooltip => 'Text input';
+
+  @override
+  String get navVolumeDownTooltip => 'Volume -';
+
+  @override
+  String get navVolumeUpTooltip => 'Volume +';
+
+  @override
+  String get navPowerTooltip => 'Power (Screen On/Off)';
+
+  @override
+  String get logcatFilterHint => 'Filter by text, tag, or PID...';
+
+  @override
+  String get logcatAllLevels => 'All levels';
+
+  @override
+  String get logcatErrorsLevel => 'Errors (E)';
+
+  @override
+  String get logcatWarningsLevel => 'Warnings (W)';
+
+  @override
+  String get logcatInfoLevel => 'Info (I)';
+
+  @override
+  String get logcatDebugLevel => 'Debug (D)';
+
+  @override
+  String get stopLiveStreamTooltip => 'Stop live stream';
+
+  @override
+  String get startLiveStreamTooltip => 'Start live stream';
+
+  @override
+  String get clearDeviceLogsTooltip => 'Clear device logs (adb logcat -c)';
+
+  @override
+  String get copyAllLogsTooltip => 'Copy all logs';
+
+  @override
+  String get logsCopiedToClipboard => 'Logs copied to clipboard';
+
+  @override
+  String get waitingForNewLogs => 'Waiting for new logs...';
+
+  @override
+  String get logsEmptyTapPlay => 'Logs are empty. Press Play to start.';
+
+  @override
+  String get buildFailedTitle => 'Build failed';
+
+  @override
+  String get buildSucceededTitle => 'Build ready';
+
+  @override
+  String get buildInProgressTitle => 'Building…';
+
+  @override
+  String gradleQuietHeartbeat(int seconds) =>
+      'Gradle is working, no output for ${seconds}s — normal for long stages';
+
+  @override
+  String get sizeInspectorLabel => 'Size Inspector';
+
+  @override
+  String get workspaceDirNotSelected => 'Workspace directory not selected';
+
+  @override
+  String get selectValidKeystoreFile => 'Select a valid keystore file (.jks)';
+
+  @override
+  String keyCopiedToAndroid(String fileName) =>
+      '✓ Key $fileName copied to android/ and android/app/';
+
+  @override
+  String get keyPropertiesCreated =>
+      '✓ Created android/key.properties with your passwords';
+
+  @override
+  String get projectReadyForReleaseApk =>
+      '✓ Project is ready for automatic Release APK builds!';
+
+  @override
+  String keyConfiguredInProject(String fileName) =>
+      '✓ Key $fileName configured in project!';
+
+  @override
+  String keyConfigError(String error) => 'Key configuration error: $error';
+
+  @override
+  String get applyKeyToProjectButton =>
+      'Apply key to project (Configure key.properties)';
+
+  @override
+  String get buildTargetDialogTitle => 'Build Target & Resources';
+
+  @override
+  String projectLabel(String name) => 'Project: $name';
+
+  @override
+  String get buildTargetDialogSubtitle =>
+      'Configure target architecture and core optimization';
+
+  @override
+  String get deviceHardwareResources => 'Device Hardware Resources';
+
+  @override
+  String cpuCoresCount(int count) => '$count CPU cores';
+
+  @override
+  String get memoryLabel => 'Memory';
+
+  @override
+  String memoryFreeOfTotal(int free, int total) => '$free MB free / $total MB';
+
+  @override
+  String get gradleWorkersLabel => 'Gradle Workers';
+
+  @override
+  String workersOfCoresJvm(int workers, int cores, int heapMb) =>
+      '$workers of $cores cores (JVM ${heapMb}M)';
+
+  @override
+  String get performanceProfileLabel => 'Performance profile:';
+
+  @override
+  String get build4xFaster => '4x faster build';
+
+  @override
+  String workersCountLabel(int count) => '$count workers';
+
+  @override
+  String get modeTurboMax => 'Turbo (Max)';
+
+  @override
+  String get modeAutoBalanced => 'Auto (Balanced)';
+
+  @override
+  String get modeEco2Cores => 'Eco (2 cores)';
+
+  @override
+  String get targetArchAndFormat => 'Target architecture and format:';
+
+  @override
+  String get commandCopiedToClipboard => 'Command copied to clipboard';
+
+  @override
+  String get startBuildButton => 'Start Build';
+
+  @override
+  String get targetArm64D8Title => 'APK ARM64 with D8 (Fast · no R8)';
+
+  @override
+  String get targetArm64D8Desc =>
+      'Ultra-fast release APK build using pure D8 without R8 shrinking (2x faster, less RAM).';
+
+  @override
+  String get targetArm64D8Badge => '⚡ D8 Fast · 2.5 min';
+
+  @override
+  String get targetArm64R8Title => 'APK ARM64 with R8 (64-bit · shrink)';
+
+  @override
+  String get targetArm64R8Desc =>
+      'Release APK with full R8 code and resource shrinking for modern Android devices.';
+
+  @override
+  String get targetArm64R8Badge => 'R8 Release · 4-8 min';
+
+  @override
+  String get targetAabD8Title => 'AppBundle AAB with D8 (Fast · no R8)';
+
+  @override
+  String get targetAabD8Desc =>
+      'Fast AAB build for Google Play using pure D8 without waiting for R8 (2x faster).';
+
+  @override
+  String get targetAabD8Badge => '⚡ Google Play D8 · 4 min';
+
+  @override
+  String get targetAabR8Title => 'AppBundle AAB with R8 (Google Play · shrink)';
+
+  @override
+  String get targetAabR8Desc =>
+      'Google Play Store bundle with full R8 shrinking and minification.';
+
+  @override
+  String get targetArm32Title => 'APK ARMv7 (32-bit)';
+
+  @override
+  String get targetArm32Desc =>
+      'For older smartphones and 32-bit ARM devices.';
+
+  @override
+  String get targetX8664Desc =>
+      'For Android Studio emulators, Genymotion, and x86 tablets/PCs.';
+
+  @override
+  String get targetX8664Badge => 'Emulators';
+
+  @override
+  String get targetSplitTitle => 'Split APKs (all architectures)';
+
+  @override
+  String get targetSplitDesc =>
+      'Generates 3 separate APKs (arm64, armv7, x86_64) in the project root.';
+
+  @override
+  String get targetSplitBadge => '3 APK files';
+
+  @override
+  String get targetDebugDesc =>
+      'Debug build for quick testing with hot reload.';
+
+  @override
+  String get targetDebugBadge => 'Debug';
+
+  @override
+  String get hubTabAiAssistant => 'AI Assistant';
+
+  @override
+  String get hubTabInsertPath => 'Insert Path';
+
+  @override
+  String get hubTabHistory => 'History';
+
+  @override
+  String get hubTabProcesses => 'Processes';
+
+  @override
+  String get terminalErrorDetected => 'Terminal error detected!';
+
+  @override
+  String get analyzeWithAi => 'Analyze with AI';
+
+  @override
+  String get naturalLangCmdGen => 'Natural language command generator:';
+
+  @override
+  String get cmdGenHint =>
+      'e.g.: build apk for all architectures or clean cache...';
+
+  @override
+  String get quickSmartScenarios => 'Quick smart scenarios:';
+
+  @override
+  String get searchProjectFilesHint => 'Search project files...';
+
+  @override
+  String get noFilesFound => 'No files found';
+
+  @override
+  String get insertIntoTerminal => 'Insert into terminal';
+
+  @override
+  String get editInMicro => 'Edit in Micro';
+
+  @override
+  String get searchCmdHistoryHint => 'Search command history...';
+
+  @override
+  String get executeCmd => 'Execute';
+
+  @override
+  String get emergencyKillBgTasks => 'Emergency kill background tasks:';
+
+  @override
+  String get killGradleDaemons => 'Kill Gradle daemons';
+
+  @override
+  String get killGradleDaemonsDesc =>
+      'Frees 1.5–3 GB RAM from stuck Gradle Daemons';
+
+  @override
+  String get killNodeProcesses => 'Kill Node.js processes';
+
+  @override
+  String get killNodeProcessesDesc =>
+      'Kills stuck local servers and background scripts';
+
+  @override
+  String get cleanRamAndDiskCache => 'Clean RAM & disk cache';
+
+  @override
+  String get cleanRamAndDiskCacheDesc =>
+      'Runs sync, drop_caches and apt-get clean';
+
+  @override
+  String get interactiveTuiTools => 'Interactive TUI tools:';
+
+  @override
+  String get touchEditor => 'Touch editor';
+
+  @override
+  String get cpuMonitor => 'CPU monitor';
+
+  @override
+  String get buildApkArm64Chip => 'Build APK ARM64 ⚡ (64-bit)';
+
+  @override
+  String get buildApkArmv7Chip => 'Build APK ARMv7 (32-bit)';
+
+  @override
+  String get buildApkX8664Chip => 'Build APK x86_64';
+
+  @override
+  String get buildAabChip => 'Build AppBundle (AAB Google Play)';
+
+  @override
+  String get buildSplitApksChip => 'Build Split APKs (v7/v8/x64)';
+
+  @override
+  String get visualGitLazygit => 'Visual Git (Lazygit)';
+
+  @override
+  String get touchEditorMicro => 'Touch Editor (Micro)';
+
+  @override
+  String get systemDoctorChip => 'System Doctor';
+
+  @override
+  String get openProjectFilesSubtitle => 'Open project files';
+
+  @override
+  String get addFileToProjectSubtitle => 'Add a file to project';
+
+  @override
+  String get phoneControlMirrorSubtitle => 'Phone control & screen mirror';
+
+  @override
+  String get cliAndBuildSubtitle => 'Command line & build';
+
+  @override
+  String get installingApkEllipsis => 'Installing APK...';
+
+  @override
+  String get installedSuccessCheck => '✓ Installed successfully';
+
+  @override
+  String installErrorWithMsg(String message) =>
+      'Installation error: $message';
+
+  @override
+  String shareBuildText(String fileName) => 'QuantumIDE Build: $fileName';
+
+  @override
+  String shareFileError(String error) => 'Failed to share file: $error';
+
+  @override
+  String get appBundleReadyTitle => 'Google Play AppBundle Ready';
+
+  @override
+  String get apkBuildFinishedTitle => 'APK Build Finished';
+
+  @override
+  String sizeStatLabel(String size) => 'Size: $size';
+
+  @override
+  String timeStatLabel(String duration) => 'Time: $duration';
+
+  @override
+  String get pathCopiedToClipboard => 'Path copied to clipboard';
+
+  @override
+  String get installingEllipsis => 'Installing...';
+
+  @override
+  String get shareAction => 'Share';
+
+  @override
+  String get appSizeInspectorTitle => 'App Size Inspector';
+
+  @override
+  String get analyzingArchive => 'Analyzing archive contents...';
+
+  @override
+  String get failedToAnalyzePackage => 'Failed to analyze package structure';
+
+  @override
+  String get nativeLibsSo => 'Native libraries (.so)';
+
+  @override
+  String get dexBytecode => 'DEX code (bytecode)';
+
+  @override
+  String get assetsAndAiModels => 'Assets & AI models';
+
+  @override
+  String get resourcesUiImages => 'Resources (UI & images)';
+
+  @override
+  String get manifestAndSignature => 'Manifest & signature';
+
+  @override
+  String get largestFilesInArchive => 'Largest files inside archive:';
+
+  @override
+  String get tipSplitPerAbi =>
+      'Split APK by ABI (`flutter build apk --split-per-abi`). This reduces each APK size by 50–65% by excluding unused CPU architectures.';
+
+  @override
+  String get tipR8Minify =>
+      'Enable R8 minification (`minifyEnabled true`, `shrinkResources true`) in `build.gradle` to strip unused plugin code.';
+
+  @override
+  String get tipHeavyAssets =>
+      'Heavy models or assets detected in assets/. Consider downloading neural networks on demand or quantizing weights to INT8.';
+
+  @override
+  String get tipBuildSizeOptimal => 'Build size is within optimal limits.';
+
+  @override
+  String get sizeOptimizationTips => 'Size optimization tips:';
+
+  @override
+  String get enterRepoOwnerRepoError =>
+      'Enter repository in «owner/repo» format';
+
+  @override
+  String get pathIsFileNotFolder =>
+      'The specified path is a file, not a folder';
+
+  @override
+  String get failedToLoadRepoContents => 'Failed to load repository contents';
+
+  @override
+  String downloadingFileProgress(String fileName) =>
+      'Downloading $fileName...';
+
+  @override
+  String fileSavedInSubdir(String fileName, String subDir) =>
+      '✓ File $fileName saved to $subDir/!';
+
+  @override
+  String downloadErrorMsg(String error) => 'Download error: $error';
+
+  @override
+  String get couldNotDownload => 'Could not download';
+
+  @override
+  String downloadingFolderProgress(String folderName) =>
+      'Downloading folder $folderName...';
+
+  @override
+  String downloadedFilesProgress(int count, String current) =>
+      'Downloaded $count files ($current)...';
+
+  @override
+  String folderSavedSuccess(String folderName, int count) =>
+      '✓ Folder $folderName ($count files) saved successfully!';
+
+  @override
+  String folderDownloadError(String error) => 'Folder download error: $error';
+
+  @override
+  String get folderEmptyOrNetworkError => 'Folder is empty or network error';
+
+  @override
+  String get downloadFromGitTitle => 'Download from Git (file or folder)';
+
+  @override
+  String get repoOwnerRepoLabel => 'Repository (owner/repo):';
+
+  @override
+  String get repoHintExample => 'e.g. flutter/flutter or user/repo';
+
+  @override
+  String get branchFieldLabel => 'Branch:';
+
+  @override
+  String get openAction => 'Open';
+
+  @override
+  String get myReposLabel => 'My repositories: ';
+
+  @override
+  String get saveToProjectFolderLabel => 'Save to project folder: ';
+
+  @override
+  String get projectRootSubdirHint =>
+      'project root (or enter subfolder, e.g. lib/models)';
+
+  @override
+  String get backAction => 'Back';
+
+  @override
+  String get loadingGithubFiles => 'Loading files from GitHub...';
+
+  @override
+  String get enterRepoAndTapOpen => 'Enter a repository and tap «Open»';
+
+  @override
+  String get folderEmptyOrNotLoaded => 'Folder is empty or files not loaded yet';
+
+  @override
+  String get folderLabel => 'Folder';
+
+  @override
+  String get downloadFolderBtn => 'Folder';
+
+  @override
+  String get downloadFileBtn => 'File';
+
+  @override
+  String get chatExportedCopied =>
+      'Full chat, reasoning, and tool logs copied';
+
+  @override
+  String attachFileFailed(String error) => 'Failed to attach file: $error';
+
+  @override
+  String get scrollToBottomLabel => 'Bottom';
+
+  @override
+  String get newChatTooltip => 'New chat';
+
+  @override
+  String get chatHistoryTitle => 'Chat History';
+
+  @override
+  String get moreTooltip => 'More';
+
+  @override
+  String get copyFullChatTooltip => 'Copy full chat & logs';
+
+  @override
+  String get mcpServersLabel => 'MCP servers';
+
+  @override
+  String get apiProvidersLabel => 'API providers';
+
+  @override
+  String get clearChatTooltip => 'Clear chat';
+
+  @override
+  String get collapseTooltip => 'Collapse';
+
+  @override
+  String get expandTooltip => 'Expand';
+
+  @override
+  String get editingMessageBanner => 'Editing message';
+
+  @override
+  String get hideFileFromContext => 'Hide file from context';
+
+  @override
+  String get describeTaskForAgentHint => 'Describe a task for the agent...';
+
+  @override
+  String get askAboutCodeHint => 'Ask about code or project...';
+
+  @override
+  String get attachFileTooltip => 'Attach file';
+
+  @override
+  String get attachPhotoTooltip => 'Attach photo';
+
+  @override
+  String get stopGenerationTooltip => 'Stop generation';
+
+  @override
+  String get agentModeTooltip => 'Agent mode (edits files & runs commands)';
+
+  @override
+  String get askModeTooltip =>
+      'Ask mode (answers only without editing files)';
+
+  @override
+  String get connectApiLabel => 'Connect API';
+
+  @override
+  String get tokenUsageAndLimitsTooltip => 'Token usage & limits';
+
+  @override
+  String get tokenTelemetryTitle => 'Token Telemetry & Limits';
+
+  @override
+  String get refreshOpenRouterLimits => 'Refresh OpenRouter limits';
+
+  @override
+  String get promptTokensLabel => 'Input tokens (Prompt)';
+
+  @override
+  String get completionTokensLabel => 'Output tokens (Completion)';
+
+  @override
+  String get totalSessionTokensLabel => 'Session total';
+
+  @override
+  String get sessionCostLabel => 'Session cost';
+
+  @override
+  String spentTotalAndToday(String total, String daily) =>
+      'Spent total: \$$total • Today: \$$daily';
+
+  @override
+  String remainingLimitLabel(String remaining) =>
+      'Remaining limit: \$$remaining';
+
+  @override
+  String freeRequestsTodayLabel(int remaining, int limit) =>
+      'Free requests today: $remaining / $limit';
+
+  @override
+  String get selectModelTitle => 'Select Model';
+
+  @override
+  String get refreshModelsTooltip => 'Refresh models list';
+
+  @override
+  String get searchModelHint => 'Search model (qwen, gemini, free...)';
+
+  @override
+  String allModelsCount(int count) => 'All ($count)';
+
+  @override
+  String freeModelsCount(int count) => 'Free ($count)';
+
+  @override
+  String get configureApiButton => 'Configure API';
+
+  @override
+  String filesChangedCount(int count) => '$count file(s)';
+
+  @override
+  String get undoAction => 'Undo';
+
+  @override
+  String get acceptAction => 'Accept';
+
+  @override
+  String get undoFileTooltip => 'Undo file';
+
+  @override
+  String get acceptFileTooltip => 'Accept file';
+
+  @override
+  String get connectAiProviderTitle => 'Connect an AI Provider';
+
+  @override
+  String get connectAiProviderDesc =>
+      'Add an OpenRouter, Gemini, OpenAI, Anthropic API key, or a local OpenAI-compatible server to start using Roxum AI.';
+
+  @override
+  String get configureApiOpenRouterBtn => 'Configure API / OpenRouter';
+
+  @override
+  String get roxumAgentEmptyDesc =>
+      'Reads files, edits code with diff preview, checks diagnostics, and runs commands.';
+
+  @override
+  String get roxumAskEmptyDesc =>
+      'Answers questions about code and architecture without modifying files.';
+
+  @override
+  String get actionsTooltip => 'Actions';
+
+  @override
+  String get copyAction => 'Copy';
+
+  @override
+  String get editAction => 'Edit';
+
+  @override
+  String get retryAction => 'Retry';
+
+  @override
+  String appliedToFile(String fileName) => 'Applied to $fileName';
+
+  @override
+  String get continueExecutionPrompt =>
+      'Continue executing the task from where you left off and finish it.';
+
+  @override
+  String get continueExecutionBtn => 'Continue execution';
+
+  @override
+  String get retryResponseTooltip => 'Retry response';
+
+  @override
+  String get copyResponseTooltip => 'Copy response';
+
+  @override
+  String get responseCopied => 'Response copied';
+
+  @override
+  String get editAndSendAction => 'Edit and send';
+
+  @override
+  String get retryRequestAction => 'Retry request';
+
+  @override
+  String get roxumToolsAndKernelTitle => 'Roxum Agent Tools & Kernel';
+
+  @override
+  String get rootAccessNotFoundWarning =>
+      'Root access (su) not detected, but Custom Kernel mode is enabled.';
+
+  @override
+  String get customKernelRootTitle => 'Custom Kernel (Root — no Ubuntu download)';
+
+  @override
+  String get customKernelActiveDesc =>
+      'Active: commands and terminal run directly on the device kernel (Root/su)';
+
+  @override
+  String get customKernelDisabledDesc =>
+      'Disabled: using Ubuntu 24.04 sandbox (PRoot)';
+
+  @override
+  String get coreIdeToolsHeader => 'CORE IDE TOOLS';
+
+  @override
+  String get extraToolsHeader => 'EXTRA TOOLS';
+
+  @override
+  String messagesCountSubtitle(int count) => '$count messages';
+
+  @override
+  String get deleteChatTooltip => 'Delete chat';
+
+  @override
+  String get providersAndApiTitle => 'Providers & API';
+
+  @override
+  String get checkLimitsBtn => 'Check limits';
+
+  @override
+  String keyLabel(String label) => 'Key: $label';
+
+  @override
+  String get localAiCustomOpenAiTitle => 'Local AI / Custom OpenAI';
+
+  @override
+  String get serverUrlHintLabel =>
+      'Server URL (e.g. http://10.61.156.225:8080/v1)';
+
+  @override
+  String get bearerTokenLabel => 'Bearer Token / API Key (if needed)';
+
+  @override
+  String get autoFindModelsBtn => 'Auto-discover models';
+
+  @override
+  String get otherCloudProvidersTitle => 'Other cloud providers';
+
+  @override
+  String get noChangedFilesToAnalyze => 'No changed files to analyze';
+
+  @override
+  String get tokenRemoteBtn => 'Token / Remote';
+
+  @override
+  String get runningGitOperation => 'Running Git operation...';
+
+  @override
+  String get connectGithubBtn => 'Connect GitHub';
+
+  @override
+  String get gitAndVersionControlTitle => 'GIT & VERSION CONTROL';
+
+  @override
+  String get createNewBranchTooltip => 'Create new branch';
+
+  @override
+  String get openCommitGraphTooltip => 'Open commit & branch graph';
+
+  @override
+  String get refreshGitStatusTooltip => 'Refresh Git status';
+
+  @override
+  String get moreGitCommandsTooltip => 'More Git commands';
+
+  @override
+  String get stashChangesAction => 'Stash changes';
+
+  @override
+  String get downloadFromGithubAction => 'Download from GitHub';
+
+  @override
+  String get gitSettingsTokenAction => 'Git Settings / Token';
+
+  @override
+  String get gitCheatsheetAction => 'Git Cheatsheet';
+
+  @override
+  String get syncActionTooltip => 'Pull + Push in one action';
+
+  @override
+  String get fetchActionTooltip => 'Check remote updates (git fetch)';
+
+  @override
+  String get pullActionTooltip => 'Pull changes (long press — Pull --rebase)';
+
+  @override
+  String get pushActionTooltip => 'Push commits (long press — Force Push)';
+
+  @override
+  String get gitTabChanges => 'Changes';
+
+  @override
+  String get gitTabHistory => 'History';
+
+  @override
+  String get gitTabBranches => 'Branches';
+
+  @override
+  String get gitTabReleases => 'Releases';
+
+  @override
+  String commitMsgStagedHint(int count) => 'Commit message ($count staged)...';
+
+  @override
+  String get commitMsgAutoHint =>
+      'Commit message (or leave for auto-message)...';
+
+  @override
+  String get generateCommitMsgTooltip => 'Generate commit message from changes';
+
+  @override
+  String commitStagedBtn(int count) => 'Commit ($count)';
+
+  @override
+  String commitAllBtn(int count) => 'Commit all ($count)';
+
+  @override
+  String get commitAndPushBtn => 'Commit + Push';
+
+  @override
+  String get filterChangedFilesHint => 'Filter changed files...';
+
+  @override
+  String mergeConflictsHeader(int count) => 'MERGE CONFLICTS ($count)';
+
+  @override
+  String get resolveConflictTooltip => 'Resolve conflict';
+
+  @override
+  String get markResolvedTooltip => 'Mark resolved (git add)';
+
+  @override
+  String stagedHeader(int count) => 'STAGED ($count)';
+
+  @override
+  String get unstageAllBtn => 'Unstage all';
+
+  @override
+  String get stagedEmptyHint =>
+      'Stage is empty — tap «+» below or tap «Commit all».';
+
+  @override
+  String get openFileInEditorTooltip => 'Open file in editor';
+
+  @override
+  String get unstageTooltip => 'Unstage';
+
+  @override
+  String workingChangesHeader(int count) => 'CHANGES ($count)';
+
+  @override
+  String get discardAllTooltip => 'Discard all changes';
+
+  @override
+  String get stageAllBtn => 'Stage all';
+
+  @override
+  String get addToGitignoreTooltip => 'Add to .gitignore';
+
+  @override
+  String get discardFileTooltip => 'Discard file changes';
+
+  @override
+  String get stageFileTooltip => 'Stage file';
+
+  @override
+  String showing150OfFiles(int count) =>
+      'Showing 150 of $count files. Add build/ and .dart_tool/ to .gitignore';
+
+  @override
+  String get workingTreeCleanTitle => 'Working tree clean';
+
+  @override
+  String noUncommittedChangesOnBranch(String branch) =>
+      'No uncommitted changes on branch «$branch».';
+
+  @override
+  String pushCommitsCount(int count) => 'Push $count commit(s)';
+
+  @override
+  String pullCommitsCount(int count) => 'Pull $count commit(s)';
+
+  @override
+  String popStashCount(int count) => 'Pop Stash ($count)';
+
+  @override
+  String get newBranchBtn => 'New branch';
+
+  @override
+  String get viewDiffAction => 'View diff';
+
+  @override
+  String get openInCodeEditorAction => 'Open in code editor';
+
+  @override
+  String get discardChangesAction => 'Discard changes';
+
+  @override
+  String get resetFileToLastCommitSubtitle => 'Reset file to last commit state';
+
+  @override
+  String get copyRelativePathAction => 'Copy relative path';
+
+  @override
+  String pathCopiedValue(String path) => 'Path copied: $path';
+
+  @override
+  String get searchCommitsHint => 'Search commits, SHA, author, tags...';
+
+  @override
+  String get graphBtnLabel => 'Graph';
+
+  @override
+  String get commitsNotFound => 'No commits found';
+
+  @override
+  String get copyFullShaTooltip => 'Copy full SHA';
+
+  @override
+  String get shaCopiedToClipboard => 'SHA copied to clipboard';
+
+  @override
+  String get revertActionLabel => 'Revert';
+
+  @override
+  String get branchFromHereLabel => 'Branch from here';
+
+  @override
+  String get tagCommitLabel => 'Tag commit';
+
+  @override
+  String get resetToCommitLabel => 'Reset to commit...';
+
+  @override
+  String affectedFilesHeader(int count) => 'AFFECTED FILES ($count)';
+
+  @override
+  String get fullCommitDiffHeader => 'FULL COMMIT DIFF';
+
+  @override
+  String get loadingDiffEllipsis => 'Loading diff...';
+
+  @override
+  String get searchBranchesHint => 'Search branches...';
+
+  @override
+  String get newShortBtn => 'New';
+
+  @override
+  String get remoteRepoNotConnected => 'Remote repository not connected';
+
+  @override
+  String get renameCurrentBranchTooltip => 'Rename current branch';
+
+  @override
+  String pushCountBtn(int count) => 'Push ($count)';
+
+  @override
+  String get pushBranchBtn => 'Push branch';
+
+  @override
+  String get branchTreeBtn => 'Branch tree';
+
+  @override
+  String localBranchesHeader(int count) => 'LOCAL BRANCHES ($count)';
+
+  @override
+  String get branchesNotFound => 'No branches found';
+
+  @override
+  String get currentBranchHeadSubtitle => 'Current branch (HEAD)';
+
+  @override
+  String get tapToSwitchSubtitle => 'Tap to switch';
+
+  @override
+  String get switchBranchBtn => 'Switch';
+
+  @override
+  String mergeIntoCurrentTooltip(String branch, String current) =>
+      'Merge $branch into current branch ($current)';
+
+  @override
+  String deleteBranchTooltip(String branch) => 'Delete branch $branch';
+
+  @override
+  String remoteBranchesHeader(int count) => 'REMOTE BRANCHES ($count)';
+
+  @override
+  String stashStorageHeader(int count) => 'STASH ($count)';
+
+  @override
+  String get stashEmptyDesc =>
+      'Stash is empty. Temporary storage lets you shelve edits before switching branches.';
+
+  @override
+  String onBranchLabel(String branch) => 'on $branch';
+
+  @override
+  String get remoteOriginTitle => 'Remote Repository (Origin)';
+
+  @override
+  String get changeActionBtn => 'Edit';
+
+  @override
+  String get remoteOriginNotSet =>
+      'Remote origin not set. Tap «Edit» to connect GitHub.';
+
+  @override
+  String authorLabel(String name, String email) => 'Author: $name <$email>';
+
+  @override
+  String githubConnectedUser(String user) => 'GitHub connected$user';
+
+  @override
+  String get githubTokenNotConnected => 'GitHub token not connected';
+
+  @override
+  String get signInBtn => 'Sign in';
+
+  @override
+  String get releaseAndCloudBuildTitle => 'Release & Cloud APK Build';
+
+  @override
+  String get releaseAndCloudBuildDesc =>
+      'Creates a semantic Git tag (vX.Y.Z) and pushes to GitHub to trigger GitHub Actions.';
+
+  @override
+  String get releaseAndApkBtn => 'Release + APK';
+
+  @override
+  String get addTagBtn => '+ Tag';
+
+  @override
+  String versionTagsHeader(int count) => 'VERSION TAGS ($count)';
+
+  @override
+  String get noTagsCreatedYet => 'No tags created yet';
+
+  @override
+  String deleteTagTooltip(String tag) => 'Delete tag $tag';
+
+  @override
+  String get switchAndMergeBranchesTitle => 'Switch & Merge Branches';
+
+  @override
+  String get createBranchBtn => 'Create branch';
+
+  @override
+  String get mergeIntoCurrentBtn => 'Merge into current';
+
+  @override
+  String newBranchFromRefTitle(String ref) => 'New branch from $ref';
+
+  @override
+  String get createNewBranchTitle => 'Create new branch';
+
+  @override
+  String get branchNameExampleHint => 'e.g. feat/new-ui or fix/auth';
+
+  @override
+  String get createAndSwitchBtn => 'Create & switch';
+
+  @override
+  String get renameBranchTitle => 'Rename branch';
+
+  @override
+  String get renameBtn => 'Rename';
+
+  @override
+  String deleteBranchQuestion(String branch) => 'Delete branch $branch?';
+
+  @override
+  String get localBranchWillBeDeleted => 'The local branch will be deleted.';
+
+  @override
+  String get deleteBtn => 'Delete';
+
+  @override
+  String resetToCommitTitle(String hash) => 'Reset to commit $hash';
+
+  @override
+  String get resetSoftSubtitle => 'Move HEAD, keeping all changes in Staged';
+
+  @override
+  String get resetMixedSubtitle =>
+      'Move HEAD, keeping modified files in Working Tree';
+
+  @override
+  String get resetHardSubtitle =>
+      'Completely reset code to this commit (unsaved edits will be lost!)';
+
+  @override
+  String get stashChangesDialogTitle => 'Stash Changes';
+
+  @override
+  String get stashDescOptionalHint => 'Stash description (optional)...';
+
+  @override
+  String get toStashBtn => 'Stash';
+
+  @override
+  String get noDiffData => 'No diff data';
+
+  @override
+  String get gitAndGithubSettingsTitle => 'Git & GitHub Settings';
+
+  @override
+  String get createOnGithubTab => 'Create on GitHub';
+
+  @override
+  String get existingUrlTab => 'Existing URL';
+
+  @override
+  String get githubPatLabel => 'GitHub Personal Access Token (PAT):';
+
+  @override
+  String get githubPatDesc =>
+      'Required to push code and create repositories (repo & workflow scopes).';
+
+  @override
+  String get pasteFromClipboardTooltip => 'Paste from clipboard';
+
+  @override
+  String tokenValidMsg(String login) => '✓ Token valid (@$login)';
+
+  @override
+  String get tokenCheckWarning => '⚠ Token verification failed';
+
+  @override
+  String get checkTokenBtn => 'Verify token';
+
+  @override
+  String get newGithubRepoNameLabel => 'New GitHub repository name:';
+
+  @override
+  String get repoDescOptionalLabel => 'Repository description (optional):';
+
+  @override
+  String get shortProjectDescHint => 'Short project description...';
+
+  @override
+  String get repoPrivacyLabel => 'Repository visibility:';
+
+  @override
+  String get privateRepoLabel => 'Private';
+
+  @override
+  String get privateRepoDesc => 'Hidden from everyone. Only you can see the code.';
+
+  @override
+  String get publicRepoLabel => 'Public';
+
+  @override
+  String get publicRepoDesc => 'Open to everyone on the internet.';
+
+  @override
+  String get remoteUrlOriginLabel => 'Remote repository (Remote URL origin):';
+
+  @override
+  String get remoteUrlHint => 'https://github.com/user/repository.git';
+
+  @override
+  String get commitAuthorNameLabel => 'Commit author name (user.name):';
+
+  @override
+  String get commitAuthorEmailLabel => 'Commit author email (user.email):';
+
+  @override
+  String get enterValidPatForRepo =>
+      'Enter and verify a GitHub token (PAT) to create a repository';
+
+  @override
+  String get enterRepoNameError => 'Enter repository name';
+
+  @override
+  String repoCreatedAndPushed(String name, String visibility) =>
+      '✓ Repository «$name» ($visibility) created and pushed to GitHub!';
+
+  @override
+  String get failedToCreateGithubRepo =>
+      'Failed to create repository on GitHub';
+
+  @override
+  String get creatingEllipsis => 'Creating...';
+
+  @override
+  String createAndPushBtn(String visibility) => 'Create & Push ($visibility)';
+
+  @override
+  String get saveBtn => 'Save';
+
+  @override
+  String get saveAndPushBtn => 'Save & Push';
+
+  @override
+  String get forcePushQuestion => 'Run Force Push?';
+
+  @override
+  String get forcePushDesc =>
+      'Runs safe git push --force-with-lease (useful after Amend or Reset).';
+
+  @override
+  String get discardFileQuestion => 'Discard file changes?';
+
+  @override
+  String discardFileDesc(String file) =>
+      'All unsaved edits in «$file» will be reverted to the last commit.';
+
+  @override
+  String get discardBtn => 'Discard';
+
+  @override
+  String get discardAllQuestion => 'Discard ALL changes?';
+
+  @override
+  String get discardAllDesc =>
+      'Runs git reset --hard HEAD && git clean -fd. All uncommitted edits will be deleted.';
+
+  @override
+  String get discardAllBtn => 'Discard all';
+
+  @override
+  String get createVersionTagTitle => 'Create version tag';
+
+  @override
+  String get tagNameExampleLabel => 'Tag name (e.g. v1.0.1)';
+
+  @override
+  String get descriptionLabel => 'Description';
+
+  @override
+  String get pushTagToGithubLabel => 'Push tag to GitHub (git push --tags)';
+
+  @override
+  String get createTagBtn => 'Create tag';
+
+  @override
+  String get releaseAndBuildModalTitle =>
+      'Release & Build APK on GitHub Actions';
+
+  @override
+  String get releaseTagLabel => 'Release tag (vX.Y.Z)';
+
+  @override
+  String get releaseNotesLabel => 'Release notes';
+
+  @override
+  String get pushingToGithubEllipsis => 'Pushing to GitHub...';
+
+  @override
+  String get commitTagAndBuildBtn => 'Commit, tag & start build';
+
+  @override
+  String get gitGuideModalTitle => 'How Git Works in Quantum IDE';
+
+  @override
+  String get gitGuideModalBody =>
+      '1. Working Tree → Staged:\n'
+      '   • Modified (M) and untracked (U) files appear in the «Changes» tab.\n'
+      '   • Tap a file to view Diff or «+» to stage it.\n\n'
+      '2. Commit & Conventional Commits:\n'
+      '   • Pick a prefix (feat:, fix:, refactor:) or tap «✨ AI» to auto-describe.\n'
+      '   • «Amend» updates the previous commit without creating a new one.\n\n'
+      '3. History & Branch Graph:\n'
+      '   • Tap a commit in History to inspect patch, Cherry-pick, Revert, or Reset.\n\n'
+      '4. Branches & Stash:\n'
+      '   • Switch local/remote branches, Merge, and manage Stash in the «Branches» tab.';
+
+  @override
+  String get gitRepoNotInitialized => 'Git repository not initialized';
+
+  @override
+  String get gitRepoNotInitializedDesc =>
+      'Initialize Git in this project to track changes, manage branches, and push to GitHub.';
+
+  @override
+  String get gitInitBtn => 'Initialize Git (git init)';
+
+  @override
+  String get selectedPathIsDirectoryError =>
+      'The selected path is a directory. Please select a file inside the folder.';
+
+  @override
+  String get mcpCatAll => 'All';
+
+  @override
+  String get mcpCatReasoning => 'Reasoning';
+
+  @override
+  String get mcpCatSearchWeb => 'Search & Web';
+
+  @override
+  String get mcpCatDev => 'Development';
+
+  @override
+  String get mcpCatFiles => 'Files';
+
+  @override
+  String get mcpCatCloud => 'Cloud';
+
+  @override
+  String get mcpDescDartFlutter =>
+      'Official Dart/Flutter MCP server: code analysis, tests, pub.dev, symbols, and formatting (PRoot / Desktop).';
+
+  @override
+  String get mcpDescContext7 =>
+      'Up-to-date documentation and API examples for Flutter, Dart, Riverpod, JS, Python, and other libraries.';
+
+  @override
+  String get mcpDescFlutterSdk =>
+      'Direct access to flutter/flutter documentation and source code: widgets, APIs, issues.';
+
+  @override
+  String get mcpDescDartSdk =>
+      'Documentation and source code for dart-lang/sdk: Dart language, core libraries, and analyzer.';
+
+  @override
+  String get mcpDescFlutterPackages =>
+      'Official flutter/packages: go_router, webview, camera, path_provider, etc.';
+
+  @override
+  String get mcpDescRiverpod =>
+      'Documentation and source code for Riverpod — state management for Flutter.';
+
+  @override
+  String get mcpDescSeqThinking =>
+      'Local server for deep step-by-step logical reasoning, decomposition, and complex task planning.';
+
+  @override
+  String get mcpDescMemoryGraph =>
+      'Knowledge graph for long-term persistence of facts, entities, and architectural decisions across sessions.';
+
+  @override
+  String get mcpDescExa =>
+      'Live neural search across the web, documentation, and code examples without local setup.';
+
+  @override
+  String get mcpDescDeepWiki =>
+      'Explore architecture, modules, and documentation of any public GitHub repository.';
+
+  @override
+  String get mcpNameGitMcpAny => 'GitMCP: Any Repository';
+
+  @override
+  String get mcpDescGitMcpAny =>
+      'Dynamic access to documentation and source code of any GitHub repository on demand.';
+
+  @override
+  String get mcpNameGithubToken => 'GitHub MCP (Token)';
+
+  @override
+  String get mcpDescGithubToken =>
+      'Work with PRs, issues, branches, and GitHub code search (requires GITHUB_PERSONAL_ACCESS_TOKEN).';
+
+  @override
+  String get mcpDescFilesystem =>
+      'Standard local MCP access to project files in /root/projects.';
+
+  @override
+  String get mcpDescFirebase =>
+      'Manage Firestore, Authentication, Remote Config, Hosting, and Crashlytics via Firebase CLI.';
+
+  @override
+  String get mcpNameStitchUi => 'Stitch UI MCP (API Key)';
+
+  @override
+  String get mcpDescStitchUi =>
+      'Generate modern UI screens and design mockups via Google Stitch (requires X-Goog-Api-Key).';
+
+  @override
+  String get mcpDescMsLearn =>
+      'Official Microsoft documentation: Azure, .NET, TypeScript, Windows, and dev tools.';
+
+  @override
+  String get mcpDescCloudflare =>
+      'Cloudflare Workers, Pages, R2, and D1 documentation for deploying web apps and APIs.';
+
+  @override
+  String get mcpDartBuiltInPkg => 'dart mcp-server (built into Flutter SDK)';
+
+  @override
+  String mcpCheckComponentsFailed(String error) =>
+      'Failed to check components: $error';
+
+  @override
+  String get mcpInstallingStack =>
+      'Installing MCP stack via npm (may take 1-2 min)…';
+
+  @override
+  String get mcpStackInstalled => 'MCP stack installed successfully ✓';
+
+  @override
+  String mcpInstallErrorCode(int code, String output) =>
+      'Install error (code $code): $output';
+
+  @override
+  String mcpInstallError(String error) => 'Install error: $error';
+
+  @override
+  String mcpInstallingSingle(String name) => 'Installing $name…';
+
+  @override
+  String mcpSingleInstalled(String name) => '$name installed ✓';
+
+  @override
+  String mcpSingleInstallErrorCode(String name, int code, String output) =>
+      'Error installing $name (code $code): $output';
+
+  @override
+  String mcpSingleInstallError(String name, String error) =>
+      'Error installing $name: $error';
+
+  @override
+  String mcpKeyForTitle(String name) => 'Key for $name';
+
+  @override
+  String mcpSpecifyEnvVar(String key) => 'Specify environment variable $key:';
+
+  @override
+  String mcpSpecifyHttpHeader(String key) => 'Specify HTTP header $key:';
+
+  @override
+  String get mcpConnectBtn => 'Connect';
+
+  @override
+  String get mcpAddCustomServerTitle => 'Add custom MCP server';
+
+  @override
+  String get mcpServerNameLabel => 'Server name';
+
+  @override
+  String get mcpStdioCommandLabel =>
+      'Command (e.g. dart mcp-server or npx -y ...)';
+
+  @override
+  String get mcpHttpUrlLabel => 'URL (Streamable HTTP / SSE)';
+
+  @override
+  String get mcpEnvVarsLabel => 'Environment variables (KEY=VALUE, optional)';
+
+  @override
+  String get mcpAuthHeadersLabel => 'Auth headers (Header: Value, optional)';
+
+  @override
+  String get mcpAddAndConnectBtn => 'Add & connect';
+
+  @override
+  String get mcpCatalogAndServersTitle => 'MCP Catalog & Servers';
+
+  @override
+  String mcpActiveToolsSummary(int connected, int tools) =>
+      '$connected active • $tools tools';
+
+  @override
+  String get mcpNotConnectedBadge => 'Not connected';
+
+  @override
+  String get mcpEcosystemSubtitle =>
+      'Manage the Model Context Protocol ecosystem: server catalog for Flutter & dev, local components, and custom connections.';
+
+  @override
+  String get mcpServersTab => 'MCP Servers';
+
+  @override
+  String get mcpComponentsTab => 'Components';
+
+  @override
+  String get mcpSearchHint => 'Search MCP servers (name, tags, description)…';
+
+  @override
+  String get mcpAddCustomCardTitle => '+ Add custom MCP server';
+
+  @override
+  String get mcpAddCustomCardSubtitle =>
+      'Connect any local script (Dart / Node.js / Python) or remote HTTP / SSE server.';
+
+  @override
+  String get mcpCustomServersHeader => 'CUSTOM SERVERS';
+
+  @override
+  String get mcpStatusDisconnected => 'Disconnected';
+
+  @override
+  String mcpStatusConnectedTools(int count) => 'Enabled • $count tools';
+
+  @override
+  String get mcpStatusConnecting => 'Connecting…';
+
+  @override
+  String get mcpStatusError => 'Error';
+
+  @override
+  String get mcpStatusEnabled => 'Enabled';
+
+  @override
+  String get mcpReconnectTooltip => 'Reconnect';
+
+  @override
+  String get mcpInstallAllBtn => 'Install full MCP stack in 1 click';
+
+  @override
+  String get mcpRefreshStatusBtn => 'Refresh status';
+
+  @override
+  String get mcpCheckingStatus => 'Checking…';
+
+  @override
+  String get mcpInstalledStatus => 'Installed';
+
+  @override
+  String get mcpMissingStatus => 'Missing';
+
+  @override
+  String get mcpReadyBtn => 'Ready';
+
+  @override
+  String get mcpInstallBtn => 'Install';
+
+  @override
+  String get roxumThinking => 'Thinking...';
+
+  @override
+  String roxumThoughtFor(String duration) => 'Thought for $duration';
+
+  @override
+  String get roxumThought => 'Thought';
+
+  @override
+  String roxumGroupAnalyzed(int count) => 'Analyzed $count files';
+
+  @override
+  String roxumGroupSearched(int count) => 'Ran $count searches';
+
+  @override
+  String roxumGroupExplored(int count) => 'Explored $count paths';
+
+  @override
+  String roxumCompletedSteps(int total) => 'Completed $total steps';
+
+  @override
+  String roxumCompletedStepsFailed(int total, int failed) =>
+      'Completed $total steps · $failed failed';
+
+  @override
+  String get roxumOutputTruncated => '[… truncated …]';
+
+  @override
+  String get roxumRunningEllipsis => 'running…';
+
+  @override
+  String get roxumVerbAnalyzed => 'Analyzed';
+
+  @override
+  String get roxumVerbCreated => 'Created';
+
+  @override
+  String get roxumVerbEdited => 'Edited';
+
+  @override
+  String get roxumVerbSearched => 'Searched';
+
+  @override
+  String get roxumVerbExplored => 'Explored';
+
+  @override
+  String get roxumVerbCheckedDiagnostics => 'Checked diagnostics';
+
+  @override
+  String get roxumVerbCheckedEnvironment => 'Checked environment';
+
+  @override
+  String get roxumVerbInstalled => 'Installed';
+
+  @override
+  String get roxumVerbRan => 'Ran';
+
+  @override
+  String get roxumVerbExecuted => 'Executed';
+
+  @override
+  String get roxumFileUpdatedNoDiff => 'File updated with no text diff';
+
+  @override
+  String get roxumNewFileCreated => 'New file created';
+
+  @override
+  String roxumShowMoreLines(int count) => 'Show $count more lines';
+
+  @override
+  String get roxumCollapse => 'Collapse';
+
+  @override
+  String get roxumCopiedCheck => 'Copied ✓';
 }

@@ -51,44 +51,33 @@ enum AgentKind {
 }
 
 extension AgentKindUI on AgentKind {
-  IconData get icon {
-    switch (this) {
-      case AgentKind.native:
-        return LucideIcons.sparkles;
-      case AgentKind.antigravity:
-        return LucideIcons.wand;
-      case AgentKind.claudeCode:
-        return LucideIcons.bot;
-      case AgentKind.deepseekHarness:
-        return LucideIcons.brain_circuit;
-    }
-  }
+  IconData get icon => switch (this) {
+    AgentKind.native => LucideIcons.sparkles,
+    AgentKind.antigravity => LucideIcons.wand,
+    AgentKind.claudeCode => LucideIcons.bot,
+    AgentKind.deepseekHarness => LucideIcons.brain_circuit,
+  };
 
-  Color get brandColor {
-    switch (this) {
-      case AgentKind.native:
-        return const Color(0xFF8B5CF6);
-      case AgentKind.antigravity:
-        return const Color(0xFF9C27B0);
-      case AgentKind.claudeCode:
-        return const Color(0xFFD97706);
-      case AgentKind.deepseekHarness:
-        return const Color(0xFF0284C7);
-    }
-  }
+  Color get brandColor => switch (this) {
+    AgentKind.native => const Color(0xFF8B5CF6),
+    AgentKind.antigravity => const Color(0xFF9C27B0),
+    AgentKind.claudeCode => const Color(0xFFD97706),
+    AgentKind.deepseekHarness => const Color(0xFF0284C7),
+  };
 
-  String get command {
-    switch (this) {
-      case AgentKind.native:
-        return 'native';
-      case AgentKind.antigravity:
-        return 'agy';
-      case AgentKind.claudeCode:
-        return 'claude';
-      case AgentKind.deepseekHarness:
-        return 'dsh';
-    }
-  }
+  String get command => switch (this) {
+    AgentKind.native => 'native',
+    AgentKind.antigravity => 'agy',
+    AgentKind.claudeCode => 'claude',
+    AgentKind.deepseekHarness => 'dsh',
+  };
+
+  String get defaultVersion => switch (this) {
+    AgentKind.native => '2.0',
+    AgentKind.antigravity => '1.3.4',
+    AgentKind.claudeCode => '2.1.296',
+    AgentKind.deepseekHarness => '0.2.0-rc.2',
+  };
 }
 
 class CliUpdateInfo {
@@ -206,6 +195,10 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
     state = state.copyWith(installedVersions: detected);
   }
 
+  static final _semverRe = RegExp(r'\d+\.\d+\.\d+');
+  static final _nonDigitRe = RegExp(r'[^0-9]');
+  static final _dotSlashPrefixRe = RegExp(r'^\./');
+
   Future<String?> _detectAgentVersion(
     AgentKind kind, {
     required List<String> commandNames,
@@ -227,9 +220,7 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
       return savedMarker;
     }
     if (isPkgInstalled) {
-      final defaultVer = kind == AgentKind.antigravity
-          ? 'v1.3.4'
-          : (kind == AgentKind.claudeCode ? 'v2.1.296' : 'v0.2.0-rc.2');
+      final defaultVer = 'v${kind.defaultVersion}';
       await prefs.setString('cli_$markerName', defaultVer);
       return defaultVer;
     }
@@ -237,10 +228,7 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
     // 1. On Android proot (filesystem and runtime commands)
     if (Platform.isAndroid || Platform.isIOS) {
       if (!_runtime.isInitialized) {
-        final fastVer = kind == AgentKind.antigravity
-            ? 'v1.3.4'
-            : (kind == AgentKind.claudeCode ? 'v2.1.296' : 'v0.2.0-rc.2');
-        return fastVer;
+        return 'v${kind.defaultVersion}';
       }
       final filesDirs = <String>{
         if (_runtime.filesDir.isNotEmpty) _runtime.filesDir,
@@ -269,13 +257,13 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
               if (f.existsSync()) {
                 try {
                   final versionCheck = await _runtime.runCommand('$cmd --version');
-                  final v = RegExp(r'\d+\.\d+\.\d+').firstMatch(versionCheck)?.group(0);
+                  final v = _semverRe.firstMatch(versionCheck)?.group(0);
                   if (v != null && v.isNotEmpty) {
                     await prefs.setString('cli_$markerName', v);
                     return v;
                   }
                 } catch (_) {}
-                final fallback = kind == AgentKind.antigravity ? '1.3.4' : (kind == AgentKind.claudeCode ? '2.1.296' : '0.2.0-rc.2');
+                final fallback = kind.defaultVersion;
                 await prefs.setString('cli_$markerName', fallback);
                 return fallback;
               }
@@ -310,12 +298,12 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
           final guestCheck = await _runtime.runCommand(checkCmd);
           if (guestCheck.trim().isNotEmpty && !guestCheck.toLowerCase().contains('not found')) {
             final versionCheck = await _runtime.runCommand('$cmd --version');
-            final v = RegExp(r'\d+\.\d+\.\d+').firstMatch(versionCheck)?.group(0);
+            final v = _semverRe.firstMatch(versionCheck)?.group(0);
             if (v != null && v.isNotEmpty) {
               await prefs.setString('cli_$markerName', v);
               return v;
             }
-            final fallback = kind == AgentKind.antigravity ? '1.3.4' : (kind == AgentKind.claudeCode ? '2.1.296' : '0.2.0-rc.2');
+            final fallback = kind.defaultVersion;
             await prefs.setString('cli_$markerName', fallback);
             return fallback;
           }
@@ -323,9 +311,7 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
       }
 
       // Guest fallback: inside PRoot these agents are pre-bundled in Ubuntu rootfs
-      final defaultVer = kind == AgentKind.antigravity
-          ? '1.3.4'
-          : (kind == AgentKind.claudeCode ? '2.1.296' : '0.2.0-rc.2');
+      final defaultVer = kind.defaultVersion;
       await prefs.setString('cli_$markerName', defaultVer);
       return defaultVer;
     }
@@ -348,14 +334,14 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
             final res = await Process.run(path, ['--version']);
             if (res.exitCode == 0) {
               final raw = res.stdout.toString().trim();
-              final v = RegExp(r'\d+\.\d+\.\d+').firstMatch(raw)?.group(0) ?? raw;
+              final v = _semverRe.firstMatch(raw)?.group(0) ?? raw;
               if (v.isNotEmpty) {
                 await prefs.setString('cli_$markerName', v);
                 return v;
               }
             }
           } catch (_) {}
-          final fallback = kind == AgentKind.antigravity ? '1.3.4' : (kind == AgentKind.claudeCode ? '2.1.296' : '0.2.0-rc.2');
+          final fallback = kind.defaultVersion;
           await prefs.setString('cli_$markerName', fallback);
           return fallback;
         }
@@ -367,13 +353,13 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
           final runRes = await Process.run(cmd, ['--version']);
           if (runRes.exitCode == 0) {
             final raw = runRes.stdout.toString().trim();
-            final v = RegExp(r'\d+\.\d+\.\d+').firstMatch(raw)?.group(0) ?? raw;
+            final v = _semverRe.firstMatch(raw)?.group(0) ?? raw;
             if (v.isNotEmpty) {
               await prefs.setString('cli_$markerName', v);
               return v;
             }
           }
-          final fallback = kind == AgentKind.antigravity ? '1.3.4' : (kind == AgentKind.claudeCode ? '2.1.296' : '0.2.0-rc.2');
+          final fallback = kind.defaultVersion;
           await prefs.setString('cli_$markerName', fallback);
           return fallback;
         }
@@ -397,7 +383,7 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
     }
 
     if (isPkgInstalled) {
-      final defaultVer = kind == AgentKind.antigravity ? '1.3.4' : (kind == AgentKind.claudeCode ? '2.1.296' : '0.2.0-rc.2');
+      final defaultVer = kind.defaultVersion;
       await prefs.setString('cli_$markerName', defaultVer);
       return defaultVer;
     }
@@ -494,8 +480,8 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
   bool _isNewer(String latest, String current) {
     if (current == 'installed' || current.isEmpty) return false;
     if (latest.trim() == current.trim()) return false;
-    final lParts = latest.split('.').map((s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0).toList();
-    final cParts = current.split('.').map((s) => int.tryParse(s.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0).toList();
+    final lParts = latest.split('.').map((s) => int.tryParse(s.replaceAll(_nonDigitRe, '')) ?? 0).toList();
+    final cParts = current.split('.').map((s) => int.tryParse(s.replaceAll(_nonDigitRe, '')) ?? 0).toList();
     for (int i = 0; i < 3; i++) {
       final l = i < lParts.length ? lParts[i] : 0;
       final c = i < cParts.length ? cParts[i] : 0;
@@ -593,7 +579,7 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
     bool found = false;
 
     for (final file in tarArchive) {
-      final name = file.name.replaceAll(RegExp(r'^\./'), '');
+      final name = file.name.replaceAll(_dotSlashPrefixRe, '');
       if (file.isFile && (name == 'antigravity' || name == 'agy' || name.endsWith('/antigravity') || name.endsWith('/agy'))) {
         await destBinary.writeAsBytes(file.content as List<int>);
         found = true;

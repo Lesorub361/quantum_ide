@@ -43,13 +43,16 @@ class _RoxumThinkingCardState extends State<RoxumThinkingCard> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final sec = (widget.durationMs / 1000).round();
     final secDisplay = sec > 0
         ? '${sec}s'
         : '${(widget.durationMs / 1000).toStringAsFixed(1)}s';
     final label = widget.isStreaming
-        ? 'Thinking...'
-        : (widget.durationMs > 0 ? 'Thought for $secDisplay' : 'Thought');
+        ? l10n.roxumThinking
+        : (widget.durationMs > 0
+            ? l10n.roxumThoughtFor(secDisplay)
+            : l10n.roxumThought);
 
     final muted = widget.textColor.withValues(alpha: 0.62);
 
@@ -150,11 +153,10 @@ class RoxumAgentTimeline extends StatefulWidget {
 }
 
 class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
-  /// Подписи для групп однотипных завершённых шагов: verb -> (глагол, существительное).
-  static const Map<String, (String, String)> _groupLabels = {
-    'Analyzed': ('Проанализировано', 'файлов'),
-    'Searched': ('Выполнено', 'поисков'),
-    'Explored': ('Изучено', 'путей'),
+  static const Set<String> _groupableVerbs = {
+    'Analyzed',
+    'Searched',
+    'Explored',
   };
 
   final Set<String> _expandedIds = {};
@@ -217,23 +219,39 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
     );
   }
 
+  String _localizedVerb(String verbKey, AppLocalizations l10n) =>
+      switch (verbKey) {
+        'Analyzed' => l10n.roxumVerbAnalyzed,
+        'Created' => l10n.roxumVerbCreated,
+        'Edited' => l10n.roxumVerbEdited,
+        'Searched' => l10n.roxumVerbSearched,
+        'Explored' => l10n.roxumVerbExplored,
+        'Checked diagnostics' => l10n.roxumVerbCheckedDiagnostics,
+        'Checked environment' => l10n.roxumVerbCheckedEnvironment,
+        'Installed' => l10n.roxumVerbInstalled,
+        'Ran' => l10n.roxumVerbRan,
+        'Executed' => l10n.roxumVerbExecuted,
+        _ => verbKey,
+      };
+
+  String _groupLabel(String verbKey, int count, AppLocalizations l10n) =>
+      switch (verbKey) {
+        'Analyzed' => l10n.roxumGroupAnalyzed(count),
+        'Searched' => l10n.roxumGroupSearched(count),
+        'Explored' => l10n.roxumGroupExplored(count),
+        _ => '$verbKey $count',
+      };
+
   String _fmt(Duration d) {
     final ms = d.inMilliseconds;
-    if (ms < 1000) return '${ms}мс';
-    if (ms < 60000) return '${(ms / 1000).toStringAsFixed(1)}с';
-    return '${d.inMinutes}м ${d.inSeconds % 60}с';
-  }
-
-  String _stepsWord(int n) {
-    final m10 = n % 10;
-    final m100 = n % 100;
-    if (m10 == 1 && m100 != 11) return 'шаг';
-    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'шага';
-    return 'шагов';
+    if (ms < 1000) return '${ms}ms';
+    if (ms < 60000) return '${(ms / 1000).toStringAsFixed(1)}s';
+    return '${d.inMinutes}m ${d.inSeconds % 60}s';
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final calls = widget.toolCalls;
     if (calls.isEmpty) return const SizedBox.shrink();
 
@@ -263,11 +281,11 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
     final String title;
     if (running && current != null) {
       final info = _desc(current);
-      title = '${info.verb} ${info.primaryTarget}'.trim();
+      title = '${_localizedVerb(info.verb, l10n)} ${info.primaryTarget}'.trim();
     } else {
       final base = failed > 0
-          ? 'Выполнено $total ${_stepsWord(total)} · $failed с ошибкой'
-          : 'Выполнено $total ${_stepsWord(total)}';
+          ? l10n.roxumCompletedStepsFailed(total, failed)
+          : l10n.roxumCompletedSteps(total);
       title = elapsed.inMilliseconds >= 300 ? '$base · ${_fmt(elapsed)}' : base;
     }
 
@@ -369,7 +387,7 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
                           padding: const EdgeInsets.fromLTRB(6, 2, 6, 6),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: _buildRows(calls),
+                            children: _buildRows(calls, l10n),
                           ),
                         )
                       : const SizedBox(width: double.infinity),
@@ -384,13 +402,16 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
 
   bool _isSettled(RoxumToolCallRecord tc) => !tc.isRunning && tc.success;
 
-  List<Widget> _buildRows(List<RoxumToolCallRecord> calls) {
+  List<Widget> _buildRows(
+    List<RoxumToolCallRecord> calls,
+    AppLocalizations l10n,
+  ) {
     final rows = <Widget>[];
     var i = 0;
     while (i < calls.length) {
       final tc = calls[i];
       final verb = _desc(tc).verb;
-      if (_groupLabels.containsKey(verb) && _isSettled(tc)) {
+      if (_groupableVerbs.contains(verb) && _isSettled(tc)) {
         var j = i + 1;
         while (j < calls.length &&
             _isSettled(calls[j]) &&
@@ -398,12 +419,12 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
           j++;
         }
         if (j - i >= 3) {
-          rows.add(_buildGroup(calls.sublist(i, j), verb));
+          rows.add(_buildGroup(calls.sublist(i, j), verb, l10n));
           i = j;
           continue;
         }
       }
-      rows.add(_buildStepRow(tc));
+      rows.add(_buildStepRow(tc, l10n));
       i++;
     }
     return rows;
@@ -422,10 +443,13 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
     );
   }
 
-  Widget _buildGroup(List<RoxumToolCallRecord> items, String verb) {
+  Widget _buildGroup(
+    List<RoxumToolCallRecord> items,
+    String verb,
+    AppLocalizations l10n,
+  ) {
     final key = items.first.id;
     final open = _expandedGroups.contains(key);
-    final label = _groupLabels[verb]!;
     final first = _desc(items.first);
     final muted = widget.textColor.withValues(alpha: 0.62);
 
@@ -456,7 +480,7 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        '${label.$1} ${items.length} ${label.$2}',
+                        _groupLabel(verb, items.length, l10n),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12.5, color: muted),
@@ -481,7 +505,9 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
                     padding: const EdgeInsets.only(left: 14),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [for (final tc in items) _buildStepRow(tc)],
+                      children: [
+                        for (final tc in items) _buildStepRow(tc, l10n),
+                      ],
                     ),
                   )
                 : const SizedBox(width: double.infinity),
@@ -491,7 +517,7 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
     );
   }
 
-  Widget _buildStepRow(RoxumToolCallRecord tc) {
+  Widget _buildStepRow(RoxumToolCallRecord tc, AppLocalizations l10n) {
     final isExpanded = _expandedIds.contains(tc.id);
     final info = _desc(tc);
     final text = widget.textColor;
@@ -534,10 +560,9 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
       if (out.length <= 1600) {
         shown = out;
       } else if (isCmd) {
-        // Для команд важнее хвост вывода (итог/ошибка), а не начало.
-        shown = '[… обрезано …]\n${out.substring(out.length - 1600)}';
+        shown = '${l10n.roxumOutputTruncated}\n${out.substring(out.length - 1600)}';
       } else {
-        shown = '${out.substring(0, 1600)}\n... [truncated]';
+        shown = '${out.substring(0, 1600)}\n${l10n.roxumOutputTruncated}';
       }
       return Container(
         margin: const EdgeInsets.only(top: 4, bottom: 4, left: 6),
@@ -581,7 +606,7 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
               )
             else if (tc.isRunning)
               Text(
-                'выполняется…',
+                l10n.roxumRunningEllipsis,
                 style: GoogleFonts.jetBrainsMono(
                   fontSize: 10.5,
                   color: text.withValues(alpha: 0.5),
@@ -633,7 +658,7 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      info.verb,
+                      _localizedVerb(info.verb, l10n),
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w400,
@@ -1092,8 +1117,8 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
                 padding: const EdgeInsets.all(10),
                 child: Text(
                   widget.edit.existedBefore
-                      ? 'Файл обновлён без текстовых отличий'
-                      : 'Создан новый файл',
+                      ? AppLocalizations.of(context)!.roxumFileUpdatedNoDiff
+                      : AppLocalizations.of(context)!.roxumNewFileCreated,
                   style: TextStyle(
                     fontSize: 11,
                     color: widget.textColor.withValues(alpha: 0.6),
@@ -1173,8 +1198,9 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
                   ),
                   child: Text(
                     hiddenCount > 0
-                        ? 'Показать ещё $hiddenCount строк'
-                        : 'Свернуть',
+                        ? AppLocalizations.of(context)!
+                            .roxumShowMoreLines(hiddenCount)
+                        : AppLocalizations.of(context)!.roxumCollapse,
                     style: const TextStyle(
                       fontSize: 11.5,
                       color: Color(0xFF38BDF8),
@@ -1426,7 +1452,7 @@ class _RoxumCodeBlockCardState extends State<RoxumCodeBlockCard> {
                         const SizedBox(width: 4),
                         Text(
                           _copied
-                              ? 'Скопировано ✓'
+                              ? AppLocalizations.of(context)!.roxumCopiedCheck
                               : AppLocalizations.of(context)!.copy,
                           style: TextStyle(
                             fontSize: 11,

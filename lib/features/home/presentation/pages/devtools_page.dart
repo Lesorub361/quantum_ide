@@ -4,6 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
+
+void _copyWithFeedback(BuildContext context, String text) {
+  Clipboard.setData(ClipboardData(text: text));
+  final l10n = AppLocalizations.of(context)!;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(l10n.devtoolsCopied),
+      duration: const Duration(seconds: 1),
+    ),
+  );
+}
 
 class DevToolsPage extends StatefulWidget {
   const DevToolsPage({super.key});
@@ -237,7 +249,7 @@ class _RegexTesterViewState extends State<_RegexTesterView> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      '${_matches.length} совпадений',
+                      AppLocalizations.of(context)!.devtoolsMatchesCount(_matches.length),
                       style: GoogleFonts.inter(
                         fontSize: 11,
                         color: _matches.isNotEmpty ? const Color(0xFF10B981) : Colors.white38,
@@ -259,7 +271,7 @@ class _RegexTesterViewState extends State<_RegexTesterView> {
         ),
         const SizedBox(height: 16),
         if (_matches.isNotEmpty) ...[
-          Text('Найденные совпадения:', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white70)),
+          Text(AppLocalizations.of(context)!.devtoolsMatchesFound, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white70)),
           const SizedBox(height: 8),
           ..._matches.asMap().entries.map((entry) {
             final idx = entry.key;
@@ -284,10 +296,7 @@ class _RegexTesterViewState extends State<_RegexTesterView> {
                   Expanded(child: Text(matchStr, style: GoogleFonts.firaCode(color: Colors.white, fontSize: 12))),
                   IconButton(
                     icon: const Icon(LucideIcons.copy, size: 14, color: Colors.white54),
-                    onPressed: () {
-                      Clipboard.setData(ClipboardData(text: matchStr));
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Скопировано!'), duration: Duration(seconds: 1)));
-                    },
+                    onPressed: () => _copyWithFeedback(context, matchStr),
                   ),
                 ],
               ),
@@ -320,39 +329,32 @@ class _JsonFormatterViewState extends State<_JsonFormatterView> {
     super.dispose();
   }
 
-  void _formatJson() {
+  void _transformJson(String Function(Object?) encoder, String successMsg) {
+    final l10n = AppLocalizations.of(context)!;
     try {
       final obj = json.decode(_controller.text);
-      final pretty = const JsonEncoder.withIndent('  ').convert(obj);
       setState(() {
-        _controller.text = pretty;
-        _status = '✅ Валидный JSON успешно отформатирован';
+        _controller.text = encoder(obj);
+        _status = successMsg;
         _isSuccess = true;
       });
     } catch (e) {
       setState(() {
-        _status = '❌ Ошибка синтаксиса JSON: $e';
+        _status = l10n.devtoolsJsonSyntaxError('$e');
         _isSuccess = false;
       });
     }
   }
 
-  void _minifyJson() {
-    try {
-      final obj = json.decode(_controller.text);
-      final minified = json.encode(obj);
-      setState(() {
-        _controller.text = minified;
-        _status = '⚡ JSON минифицирован в одну строку';
-        _isSuccess = true;
-      });
-    } catch (e) {
-      setState(() {
-        _status = '❌ Ошибка синтаксиса JSON: $e';
-        _isSuccess = false;
-      });
-    }
-  }
+  void _formatJson() => _transformJson(
+        const JsonEncoder.withIndent('  ').convert,
+        AppLocalizations.of(context)!.devtoolsJsonFormatted,
+      );
+
+  void _minifyJson() => _transformJson(
+        json.encode,
+        AppLocalizations.of(context)!.devtoolsJsonMinified,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -386,10 +388,7 @@ class _JsonFormatterViewState extends State<_JsonFormatterView> {
               const Spacer(),
               IconButton(
                 icon: const Icon(LucideIcons.copy, size: 18, color: Colors.white70),
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: _controller.text));
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Скопировано!'), duration: Duration(seconds: 1)));
-                },
+                onPressed: () => _copyWithFeedback(context, _controller.text),
               ),
               IconButton(
                 icon: const Icon(LucideIcons.trash_2, size: 18, color: Colors.white70),
@@ -454,13 +453,20 @@ class _JwtDecoderViewState extends State<_JwtDecoderView> {
   DateTime? _expiresAt;
   bool _isExpired = false;
 
+  @override
+  void dispose() {
+    _jwtController.dispose();
+    super.dispose();
+  }
+
   void _decodeJwt(String token) {
+    final l10n = AppLocalizations.of(context)!;
     final parts = token.trim().split('.');
     if (parts.length != 3) {
       setState(() {
         _header = null;
         _payload = null;
-        _error = 'Неверный формат JWT (ожидается 3 части через точку).';
+        _error = l10n.devtoolsJwtInvalidFormat;
       });
       return;
     }
@@ -501,13 +507,14 @@ class _JwtDecoderViewState extends State<_JwtDecoderView> {
       setState(() {
         _header = null;
         _payload = null;
-        _error = 'Ошибка декодирования токена: $e';
+        _error = l10n.devtoolsJwtDecodeError('$e');
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -517,7 +524,7 @@ class _JwtDecoderViewState extends State<_JwtDecoderView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Вставьте JWT Токен', style: GoogleFonts.inter(fontSize: 12, color: Colors.white54)),
+              Text(l10n.devtoolsJwtPasteHint, style: GoogleFonts.inter(fontSize: 12, color: Colors.white54)),
               const SizedBox(height: 6),
               TextField(
                 controller: _jwtController,
@@ -546,7 +553,9 @@ class _JwtDecoderViewState extends State<_JwtDecoderView> {
                 Icon(_isExpired ? LucideIcons.circle_alert : LucideIcons.circle_check, size: 16, color: _isExpired ? Colors.redAccent : const Color(0xFF10B981)),
                 const SizedBox(width: 8),
                 Text(
-                  _isExpired ? 'Токен ИСТЕК: $_expiresAt' : 'Токен АКТИВЕН до: $_expiresAt',
+                  _isExpired
+                      ? l10n.devtoolsJwtExpired('$_expiresAt')
+                      : l10n.devtoolsJwtActiveUntil('$_expiresAt'),
                   style: TextStyle(color: _isExpired ? Colors.redAccent : const Color(0xFF10B981), fontSize: 12, fontWeight: FontWeight.bold),
                 ),
               ],
@@ -555,7 +564,7 @@ class _JwtDecoderViewState extends State<_JwtDecoderView> {
         ],
         if (_header != null) ...[
           const SizedBox(height: 16),
-          Text('Header (Заголовок)', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFFFF4081))),
+          Text('Header', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFFFF4081))),
           const SizedBox(height: 6),
           Container(
             padding: const EdgeInsets.all(12),
@@ -565,7 +574,7 @@ class _JwtDecoderViewState extends State<_JwtDecoderView> {
         ],
         if (_payload != null) ...[
           const SizedBox(height: 16),
-          Text('Payload (Данные)', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF00E5FF))),
+          Text('Payload', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF00E5FF))),
           const SizedBox(height: 6),
           Container(
             padding: const EdgeInsets.all(12),
@@ -602,6 +611,12 @@ class _Base64HashViewState extends State<_Base64HashView> {
     _recalculate();
   }
 
+  @override
+  void dispose() {
+    _inputController.dispose();
+    super.dispose();
+  }
+
   void _recalculate() {
     final text = _inputController.text;
     final bytes = utf8.encode(text);
@@ -629,10 +644,7 @@ class _Base64HashViewState extends State<_Base64HashView> {
                 icon: const Icon(LucideIcons.copy, size: 14, color: Colors.white54),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: value));
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Скопировано!'), duration: Duration(seconds: 1)));
-                },
+                onPressed: () => _copyWithFeedback(context, value),
               ),
             ],
           ),
@@ -645,6 +657,7 @@ class _Base64HashViewState extends State<_Base64HashView> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -654,7 +667,7 @@ class _Base64HashViewState extends State<_Base64HashView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Исходный текст', style: GoogleFonts.inter(fontSize: 12, color: Colors.white54)),
+              Text(l10n.devtoolsSourceText, style: GoogleFonts.inter(fontSize: 12, color: Colors.white54)),
               const SizedBox(height: 6),
               TextField(
                 controller: _inputController,

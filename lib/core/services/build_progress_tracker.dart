@@ -111,6 +111,9 @@ class BuildProgressTracker {
     _start = null;
   }
 
+  static final _splitLinesRe = RegExp(r'[\r\n]+');
+  static final _taskFailedRe = RegExp(r'Gradle task \w+ failed');
+
   void cancel() {
     _ticker?.cancel();
     _ticker = null;
@@ -119,18 +122,12 @@ class BuildProgressTracker {
     progress.value = const BuildProgress();
   }
 
-  void dismiss() {
-    _ticker?.cancel();
-    _ticker = null;
-    _start = null;
-    _tail = '';
-    progress.value = const BuildProgress();
-  }
+  void dismiss() => cancel();
 
   /// Feed any chunk of terminal output.
   void feed(String chunk) {
     final text = (_tail + chunk).replaceAll(_ansi, '');
-    final lines = text.split(RegExp(r'[\r\n]+'));
+    final lines = text.split(_splitLinesRe);
     _tail = lines.removeLast();
     var p = progress.value;
     bool stageOrTerminalChanged = false;
@@ -206,7 +203,7 @@ class BuildProgressTracker {
     }
     if (line.contains('BUILD FAILED') ||
         line.contains('✗ Сборка') ||
-        RegExp(r'Gradle task \w+ failed').hasMatch(line)) {
+        _taskFailedRe.hasMatch(line)) {
       progress.value = p.copyWith(errors: [...p.errors, line]);
       _finish(BuildStage.failed);
       return progress.value;

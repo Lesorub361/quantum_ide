@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_channel_name">Quantum IDE 后台会话</string>
+    <string name="session_channel_desc">在应用最小化时保持终端和后台进程运行</string>
+    <string name="session_default_content">终端与会话正在后台运行</string>
+    <string name="session_action_stop">停止</string>
+    <string name="install_permission_required">请在打开的设置中允许 QuantumIDE 安装应用后重试。</string>
+    <string name="download_model_description">正在下载 AI 模型…</string>
+    <string name="usb_mode_adb_bridge">ADB（USB 调试已启用 • 桥接 127.0.0.1:%1$d）</string>
+    <string name="usb_mode_adb_pending">ADB（等待屏幕上的 USB 权限确认）</string>
+    <string name="usb_mode_adb_enabled">ADB（USB 调试已开启）</string>
+    <string name="usb_mode_fastboot">Fastboot 模式</string>
+    <string name="usb_mode_charging_mtp">充电 / MTP（请在第二台手机上开启“USB 调试”）</string>
+</resources>

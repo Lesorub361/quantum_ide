@@ -8,6 +8,7 @@ import 'package:quantum_ide/core/services/adb_device_service.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/models/adb_device.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 enum _DevicePanelSubTab {
   screen,
@@ -259,55 +260,38 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
   }
 
   // Text input dialog
-  void _showTextInputDialog() {
+  Future<void> _showTextInputDialog() async {
+    final l10n = AppLocalizations.of(context)!;
     final textController = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF161922),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
-        ),
-        title: Row(
-          children: [
-            const Icon(LucideIcons.keyboard, color: Colors.cyanAccent, size: 20),
-            const SizedBox(width: 8),
-            Text('Ввод текста на телефон', style: GoogleFonts.firaCode(fontSize: 16, color: Colors.white)),
-          ],
-        ),
-        content: TextField(
-          controller: textController,
-          autofocus: true,
-          style: GoogleFonts.firaCode(color: Colors.white, fontSize: 14),
-          decoration: InputDecoration(
-            hintText: 'Введите текст для отправки...',
-            hintStyle: const TextStyle(color: Colors.white38),
-            filled: true,
-            fillColor: Colors.white.withValues(alpha: 0.05),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: const Color(0xFF161922),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
           ),
-          onSubmitted: (val) {
-            Navigator.pop(ctx);
-            if (val.isNotEmpty) {
-              final selected = ref.read(adbDeviceServiceProvider).selectedDevice;
-              if (selected != null) {
-                ref.read(adbDeviceServiceProvider.notifier).sendText(val, deviceId: selected.id);
-                _triggerImmediateRefresh();
-              }
-            }
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Отмена', style: TextStyle(color: Colors.white60)),
+          title: Row(
+            children: [
+              const Icon(LucideIcons.keyboard, color: Colors.cyanAccent, size: 20),
+              const SizedBox(width: 8),
+              Text(l10n.sendTextToPhoneTitle, style: GoogleFonts.firaCode(fontSize: 16, color: Colors.white)),
+            ],
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.cyanAccent),
-            onPressed: () {
+          content: TextField(
+            controller: textController,
+            autofocus: true,
+            style: GoogleFonts.firaCode(color: Colors.white, fontSize: 14),
+            decoration: InputDecoration(
+              hintText: l10n.enterTextToSendHint,
+              hintStyle: const TextStyle(color: Colors.white38),
+              filled: true,
+              fillColor: Colors.white.withValues(alpha: 0.05),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            onSubmitted: (val) {
               Navigator.pop(ctx);
-              final val = textController.text;
               if (val.isNotEmpty) {
                 final selected = ref.read(adbDeviceServiceProvider).selectedDevice;
                 if (selected != null) {
@@ -316,11 +300,33 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                 }
               }
             },
-            child: const Text('Отправить', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
           ),
-        ],
-      ),
-    );
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(l10n.cancel, style: const TextStyle(color: Colors.white60)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.cyanAccent),
+              onPressed: () {
+                Navigator.pop(ctx);
+                final val = textController.text;
+                if (val.isNotEmpty) {
+                  final selected = ref.read(adbDeviceServiceProvider).selectedDevice;
+                  if (selected != null) {
+                    ref.read(adbDeviceServiceProvider.notifier).sendText(val, deviceId: selected.id);
+                    _triggerImmediateRefresh();
+                  }
+                }
+              },
+              child: Text(l10n.sendAction, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      textController.dispose();
+    }
   }
 
   // Install APK picker bottom sheet
@@ -329,13 +335,14 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
     final apks = await ref.read(adbDeviceServiceProvider.notifier).findCompiledApks(workspacePath: workspaceState.currentPath);
 
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
 
     if (apks.isEmpty) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(
           backgroundColor: const Color(0xFF1E2230),
           content: Text(
-            'Скомпилированные APK файлы не найдены.\nСначала соберите проект через кнопку «Собрать APK» в терминале.',
+            l10n.noCompiledApksFound,
             style: GoogleFonts.firaCode(color: Colors.orangeAccent),
           ),
         ),
@@ -357,11 +364,11 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
               children: [
                 const Icon(LucideIcons.package, color: Colors.greenAccent, size: 20),
                 const SizedBox(width: 8),
-                Text('Установить APK на телефон', style: GoogleFonts.firaCode(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
+                Text(l10n.installApkOnPhoneTitle, style: GoogleFonts.firaCode(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
               ],
             ),
             const SizedBox(height: 12),
-            Text('Выберите файл для установки через USB/ADB:', style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.6))),
+            Text(l10n.selectApkToInstallViaAdb, style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.6))),
             const SizedBox(height: 10),
             Flexible(
               child: ListView.separated(
@@ -395,6 +402,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
   Future<void> _installApk(String apkPath) async {
     final selected = ref.read(adbDeviceServiceProvider).selectedDevice;
     if (selected == null) return;
+    final l10n = AppLocalizations.of(context)!;
 
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
@@ -405,7 +413,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
             const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.greenAccent)),
             const SizedBox(width: 12),
             Expanded(
-              child: Text('Установка ${apkPath.split('/').last} на ${selected.displayTitle}...', style: GoogleFonts.firaCode(color: Colors.white, fontSize: 12)),
+              child: Text(l10n.installingApkOnDevice(apkPath.split('/').last, selected.displayTitle), style: GoogleFonts.firaCode(color: Colors.white, fontSize: 12)),
             ),
           ],
         ),
@@ -459,10 +467,11 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
       final cmd = 'timeout 6 adb -s ${selected.id} logcat -d -t 120 $levelFilter 2>&1 || true';
       final output = await runtime.runCommand(cmd);
       if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
         final trimmed = output.trim();
         final lines = trimmed.isNotEmpty
             ? trimmed.split('\n')
-            : <String>['Нет записей logcat для фильтра $_selectedLogLevel'];
+            : <String>[l10n.noLogcatEntriesForFilter(_selectedLogLevel)];
         setState(() {
           _logLines = lines;
         });
@@ -472,8 +481,9 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
       }
     } catch (e) {
       if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
         setState(() {
-          _logLines = <String>['Ошибка получения logcat: $e'];
+          _logLines = <String>[l10n.logcatFetchError('$e')];
         });
       }
     }
@@ -483,6 +493,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
     final selected = ref.read(adbDeviceServiceProvider).selectedDevice;
     if (selected != null) {
       await ref.read(runtimeServiceProvider).runCommand('adb -s ${selected.id} logcat -c 2>/dev/null || true');
+      if (!mounted) return;
       setState(() {
         _logLines = [];
       });
@@ -490,7 +501,8 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
   }
 
   // Wi-Fi dialog
-  void _showWifiConnectDialog() {
+  Future<void> _showWifiConnectDialog() async {
+    final l10n = AppLocalizations.of(context)!;
     final ipController = TextEditingController(text: '192.168.1.');
     final portController = TextEditingController(text: '5555');
     final codeController = TextEditingController();
@@ -499,192 +511,198 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
     String? statusMessage;
     var isError = false;
 
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (dlgContext, setDlgState) => AlertDialog(
-          backgroundColor: const Color(0xFF161922),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
-          title: Row(
-            children: [
-              const Icon(LucideIcons.wifi, color: Colors.cyanAccent, size: 20),
-              const SizedBox(width: 8),
-              Text('Wi-Fi подключение ADB', style: GoogleFonts.firaCode(fontSize: 16, color: Colors.white)),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  ChoiceChip(
-                    label: const Text('Прямое подключение'),
-                    selected: !isPairingMode,
-                    onSelected: isSubmitting
-                        ? null
-                        : (v) => setDlgState(() {
-                              isPairingMode = !v;
-                              statusMessage = null;
-                            }),
-                  ),
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    label: const Text('Сопряжение (Android 11+)'),
-                    selected: isPairingMode,
-                    onSelected: isSubmitting
-                        ? null
-                        : (v) => setDlgState(() {
-                              isPairingMode = v;
-                              statusMessage = null;
-                            }),
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (dlgContext, setDlgState) => AlertDialog(
+            backgroundColor: const Color(0xFF161922),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
+            title: Row(
+              children: [
+                const Icon(LucideIcons.wifi, color: Colors.cyanAccent, size: 20),
+                const SizedBox(width: 8),
+                Text(l10n.wifiAdbConnectTitle, style: GoogleFonts.firaCode(fontSize: 16, color: Colors.white)),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    ChoiceChip(
+                      label: Text(l10n.directConnection),
+                      selected: !isPairingMode,
+                      onSelected: isSubmitting
+                          ? null
+                          : (v) => setDlgState(() {
+                                isPairingMode = !v;
+                                statusMessage = null;
+                              }),
+                    ),
+                    const SizedBox(width: 8),
+                    ChoiceChip(
+                      label: Text(l10n.pairingAndroid11),
+                      selected: isPairingMode,
+                      onSelected: isSubmitting
+                          ? null
+                          : (v) => setDlgState(() {
+                                isPairingMode = v;
+                                statusMessage = null;
+                              }),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: TextField(
+                        controller: ipController,
+                        enabled: !isSubmitting,
+                        style: GoogleFonts.firaCode(color: Colors.white, fontSize: 13),
+                        decoration: InputDecoration(labelText: l10n.ipAddressLabel, hintText: '192.168.1.105'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: portController,
+                        enabled: !isSubmitting,
+                        keyboardType: TextInputType.number,
+                        style: GoogleFonts.firaCode(color: Colors.white, fontSize: 13),
+                        decoration: InputDecoration(
+                          labelText: isPairingMode ? l10n.pairingPortLabel : l10n.portLabel,
+                          hintText: isPairingMode ? '37123' : '5555',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (isPairingMode) ...[
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: codeController,
+                    enabled: !isSubmitting,
+                    keyboardType: TextInputType.number,
+                    style: GoogleFonts.firaCode(color: Colors.white, fontSize: 13),
+                    decoration: InputDecoration(labelText: l10n.pairingCode6Digits, hintText: '123456'),
                   ),
                 ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: TextField(
-                      controller: ipController,
-                      enabled: !isSubmitting,
-                      style: GoogleFonts.firaCode(color: Colors.white, fontSize: 13),
-                      decoration: const InputDecoration(labelText: 'IP адрес', hintText: '192.168.1.105'),
+                if (statusMessage != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: (isError ? Colors.redAccent : Colors.greenAccent).withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: (isError ? Colors.redAccent : Colors.greenAccent).withValues(alpha: 0.4),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 2,
-                    child: TextField(
-                      controller: portController,
-                      enabled: !isSubmitting,
-                      keyboardType: TextInputType.number,
-                      style: GoogleFonts.firaCode(color: Colors.white, fontSize: 13),
-                      decoration: InputDecoration(
-                        labelText: isPairingMode ? 'Порт сопряжения' : 'Порт',
-                        hintText: isPairingMode ? '37123' : '5555',
+                    child: Text(
+                      statusMessage!,
+                      style: GoogleFonts.firaCode(
+                        fontSize: 11,
+                        color: isError ? Colors.redAccent : Colors.greenAccent,
                       ),
                     ),
                   ),
                 ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
+                child: Text(l10n.cancel, style: const TextStyle(color: Colors.white60)),
               ),
-              if (isPairingMode) ...[
-                const SizedBox(height: 8),
-                TextField(
-                  controller: codeController,
-                  enabled: !isSubmitting,
-                  keyboardType: TextInputType.number,
-                  style: GoogleFonts.firaCode(color: Colors.white, fontSize: 13),
-                  decoration: const InputDecoration(labelText: 'Код сопряжения (6 цифр)', hintText: '123456'),
-                ),
-              ],
-              if (statusMessage != null) ...[
-                const SizedBox(height: 12),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: (isError ? Colors.redAccent : Colors.greenAccent).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: (isError ? Colors.redAccent : Colors.greenAccent).withValues(alpha: 0.4),
-                    ),
-                  ),
-                  child: Text(
-                    statusMessage!,
-                    style: GoogleFonts.firaCode(
-                      fontSize: 11,
-                      color: isError ? Colors.redAccent : Colors.greenAccent,
-                    ),
-                  ),
-                ),
-              ],
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.cyanAccent),
+                onPressed: isSubmitting
+                    ? null
+                    : () async {
+                        final ip = ipController.text.trim();
+                        final port = portController.text.trim();
+                        final code = codeController.text.trim();
+                        if (ip.isEmpty || port.isEmpty || (isPairingMode && code.isEmpty)) {
+                          setDlgState(() {
+                            isError = true;
+                            statusMessage = isPairingMode
+                                ? l10n.enterIpPortCodeError
+                                : l10n.enterIpPortError;
+                          });
+                          return;
+                        }
+
+                        final target = '$ip:$port';
+                        setDlgState(() {
+                          isSubmitting = true;
+                          statusMessage = isPairingMode ? l10n.pairingInProgress : l10n.connectingToTarget(target);
+                          isError = false;
+                        });
+
+                        final adb = ref.read(adbDeviceServiceProvider.notifier);
+                        final String result;
+                        if (isPairingMode) {
+                          result = await adb.pairWifi(target, code);
+                        } else {
+                          result = await adb.connectWifi(target);
+                        }
+
+                        final ok = isPairingMode
+                            ? (result.startsWith('✅') || result.contains('успешно сопряжено'))
+                            : (result.startsWith('✅') ||
+                                result.contains('connected to') ||
+                                result.contains('already connected') ||
+                                result.startsWith('Подключено'));
+
+                        if (!dlgContext.mounted) return;
+                        if (ok && !isPairingMode) {
+                          Navigator.pop(ctx);
+                          if (mounted && context.mounted) {
+                            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                              SnackBar(backgroundColor: const Color(0xFF1E2230), content: Text(result, style: GoogleFonts.firaCode())),
+                            );
+                          }
+                          return;
+                        }
+
+                        setDlgState(() {
+                          isSubmitting = false;
+                          isError = !ok;
+                          statusMessage = ok
+                              ? l10n.pairingNextStepHint(result)
+                              : result;
+                          if (ok && isPairingMode) {
+                            isPairingMode = false;
+                            portController.clear();
+                          }
+                        });
+                      },
+                child: isSubmitting
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                      )
+                    : Text(
+                        isPairingMode ? l10n.pairAction : l10n.connectAction,
+                        style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+                      ),
+              ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
-              child: const Text('Отмена', style: TextStyle(color: Colors.white60)),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.cyanAccent),
-              onPressed: isSubmitting
-                  ? null
-                  : () async {
-                      final ip = ipController.text.trim();
-                      final port = portController.text.trim();
-                      final code = codeController.text.trim();
-                      if (ip.isEmpty || port.isEmpty || (isPairingMode && code.isEmpty)) {
-                        setDlgState(() {
-                          isError = true;
-                          statusMessage = isPairingMode
-                              ? 'Введите IP, порт сопряжения и 6-значный код'
-                              : 'Введите IP адрес и порт подключения';
-                        });
-                        return;
-                      }
-
-                      setDlgState(() {
-                        isSubmitting = true;
-                        statusMessage = isPairingMode ? 'Выполняется сопряжение...' : 'Подключение к $ip:$port...';
-                        isError = false;
-                      });
-
-                      final target = '$ip:$port';
-                      final adb = ref.read(adbDeviceServiceProvider.notifier);
-                      final String result;
-                      if (isPairingMode) {
-                        result = await adb.pairWifi(target, code);
-                      } else {
-                        result = await adb.connectWifi(target);
-                      }
-
-                      final ok = isPairingMode
-                          ? (result.startsWith('✅') || result.contains('успешно сопряжено'))
-                          : (result.startsWith('✅') ||
-                              result.contains('connected to') ||
-                              result.contains('already connected') ||
-                              result.startsWith('Подключено'));
-
-                      if (!dlgContext.mounted) return;
-                      if (ok && !isPairingMode) {
-                        Navigator.pop(ctx);
-                        if (mounted && context.mounted) {
-                          ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                            SnackBar(backgroundColor: const Color(0xFF1E2230), content: Text(result, style: GoogleFonts.firaCode())),
-                          );
-                        }
-                        return;
-                      }
-
-                      setDlgState(() {
-                        isSubmitting = false;
-                        isError = !ok;
-                        statusMessage = ok
-                            ? '$result\nТеперь введите основной порт отладки по Wi-Fi и нажмите «Подключить».'
-                            : result;
-                        if (ok && isPairingMode) {
-                          isPairingMode = false;
-                          portController.clear();
-                        }
-                      });
-                    },
-              child: isSubmitting
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
-                    )
-                  : Text(
-                      isPairingMode ? 'Сопрячь' : 'Подключить',
-                      style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
-                    ),
-            ),
-          ],
         ),
-      ),
-    );
+      );
+    } finally {
+      ipController.dispose();
+      portController.dispose();
+      codeController.dispose();
+    }
   }
 
   @override
@@ -736,6 +754,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
   }
 
   Widget _buildTopBar(AdbDeviceState adbState, AdbDevice? selectedDevice) {
+    final l10n = AppLocalizations.of(context)!;
     return Container(
       height: 42,
       padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -756,7 +775,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _buildSubTabButton(
-                  title: 'Экран',
+                  title: l10n.previewScreenMode,
                   icon: LucideIcons.smartphone,
                   isSelected: _currentSubTab == _DevicePanelSubTab.screen,
                   onTap: () {
@@ -801,7 +820,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                       Icon(LucideIcons.smartphone, size: 14, color: Colors.white.withValues(alpha: 0.4)),
                       const SizedBox(width: 6),
                       Text(
-                        adbState.devices.isEmpty ? 'Нет подключенных устройств' : 'Выберите устройство',
+                        adbState.devices.isEmpty ? l10n.noDevicesConnected : l10n.selectDevice,
                         style: GoogleFonts.firaCode(fontSize: 11, color: Colors.white60),
                       ),
                     ],
@@ -863,7 +882,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
 
           // Action buttons
           _buildActionButton(
-            tooltip: 'Подключить USB (OTG кабель)',
+            tooltip: l10n.connectUsbOtgTooltip,
             icon: LucideIcons.cable,
             color: Colors.greenAccent,
             onTap: () async {
@@ -876,19 +895,19 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
             },
           ),
           _buildActionButton(
-            tooltip: 'Подключить по Wi-Fi',
+            tooltip: l10n.connectWifiTooltip,
             icon: LucideIcons.wifi,
             color: Colors.cyanAccent,
             onTap: _showWifiConnectDialog,
           ),
           _buildActionButton(
-            tooltip: 'Установить собранный APK на телефон',
+            tooltip: l10n.installBuiltApkTooltip,
             icon: LucideIcons.arrow_down_to_line,
             color: Colors.amberAccent,
             onTap: _showInstallApkDialog,
           ),
           _buildActionButton(
-            tooltip: 'Починить и проверить ADB (Fix ADB)',
+            tooltip: l10n.fixAdbTooltip,
             icon: LucideIcons.wrench,
             color: Colors.purpleAccent,
             onTap: () async {
@@ -901,7 +920,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
             },
           ),
           _buildActionButton(
-            tooltip: 'Обновить список устройств',
+            tooltip: l10n.refreshDevicesTooltip,
             icon: LucideIcons.refresh_cw,
             color: Colors.white70,
             onTap: () => ref.read(adbDeviceServiceProvider.notifier).refreshDevices(),
@@ -977,6 +996,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
   }
 
   Widget _buildNoDeviceView(AdbDeviceState adbState) {
+    final l10n = AppLocalizations.of(context)!;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -1002,17 +1022,13 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
               ),
               const SizedBox(height: 14),
               Text(
-                'Подключите телефон по проводу или Wi-Fi',
+                l10n.connectPhoneInstructionsTitle,
                 textAlign: TextAlign.center,
                 style: GoogleFonts.firaCode(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
               ),
               const SizedBox(height: 10),
               Text(
-                'Для показа экрана (Mirroring), кликов и установки APK на второй телефон:\n\n'
-                '1. Соедините телефоны кабелем Type-C (OTG).\n'
-                '2. Подтвердите системное окно Android «Разрешить доступ к USB-устройству».\n'
-                '3. На подключаемом телефоне включите «Отладку по USB» в настройках разработчика.\n'
-                '4. Либо подключитесь по Wi-Fi к одной сети.',
+                l10n.connectPhoneInstructionsBody,
                 style: TextStyle(fontSize: 12, height: 1.45, color: Colors.white.withValues(alpha: 0.7)),
               ),
               const SizedBox(height: 18),
@@ -1028,7 +1044,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     ),
                     icon: const Icon(LucideIcons.cable, size: 16),
-                    label: const Text('Подключить по USB (OTG)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                    label: Text(l10n.connectViaUsbOtg, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                     onPressed: () async {
                       final msg = await ref.read(adbDeviceServiceProvider.notifier).connectUsbOtg();
                       if (mounted) {
@@ -1046,7 +1062,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     ),
                     icon: const Icon(LucideIcons.wifi, size: 16),
-                    label: const Text('По Wi-Fi', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                    label: Text(l10n.viaWifiAction, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                     onPressed: _showWifiConnectDialog,
                   ),
                   OutlinedButton.icon(
@@ -1056,7 +1072,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     ),
                     icon: const Icon(LucideIcons.refresh_cw, size: 14),
-                    label: const Text('Обновить', style: TextStyle(fontSize: 12)),
+                    label: Text(l10n.refresh, style: const TextStyle(fontSize: 12)),
                     onPressed: () => ref.read(adbDeviceServiceProvider.notifier).refreshDevices(),
                   ),
                 ],
@@ -1069,6 +1085,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
   }
 
   Widget _buildMirroringView(AdbDevice device) {
+    final l10n = AppLocalizations.of(context)!;
     return Column(
       children: [
         // Screen viewport
@@ -1108,13 +1125,13 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                             const Icon(LucideIcons.shield_alert, color: Colors.orangeAccent, size: 48),
                             const SizedBox(height: 14),
                             Text(
-                              'Требуется подтверждение RSA-ключа',
+                              l10n.rsaConfirmationRequired,
                               textAlign: TextAlign.center,
                               style: GoogleFonts.firaCode(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
                             ),
                             const SizedBox(height: 10),
                             Text(
-                              'Разблокируйте экран второго телефона.\nВ появившемся диалоге Android отметьте «Всегда разрешать с этого компьютера» и нажмите ОК.',
+                              l10n.rsaConfirmationInstructions,
                               textAlign: TextAlign.center,
                               style: TextStyle(fontSize: 12, height: 1.45, color: Colors.white.withValues(alpha: 0.7)),
                             ),
@@ -1125,7 +1142,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                                 foregroundColor: Colors.black,
                               ),
                               icon: const Icon(LucideIcons.refresh_cw, size: 14),
-                              label: const Text('Проверить статус', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                              label: Text(l10n.checkStatusAction, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                               onPressed: () => ref.read(adbDeviceServiceProvider.notifier).refreshDevices(),
                             ),
                           ],
@@ -1143,13 +1160,13 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                             const Icon(LucideIcons.circle_alert, color: Colors.redAccent, size: 48),
                             const SizedBox(height: 14),
                             Text(
-                              'Телефон в статусе Оффлайн (${device.id})',
+                              l10n.deviceOfflineTitle(device.id),
                               textAlign: TextAlign.center,
                               style: GoogleFonts.firaCode(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
                             ),
                             const SizedBox(height: 10),
                             Text(
-                              'Переподключите кабель Type-C или нажмите кнопку повторного подключения USB.',
+                              l10n.deviceOfflineInstructions,
                               textAlign: TextAlign.center,
                               style: TextStyle(fontSize: 12, height: 1.45, color: Colors.white.withValues(alpha: 0.7)),
                             ),
@@ -1160,7 +1177,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                                 foregroundColor: Colors.black,
                               ),
                               icon: const Icon(LucideIcons.cable, size: 14),
-                              label: const Text('Переподключить USB', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                              label: Text(l10n.reconnectUsbAction, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                               onPressed: () async {
                                 final msg = await ref.read(adbDeviceServiceProvider.notifier).reconnectDevice(device.id);
                                 if (mounted && context.mounted) {
@@ -1184,7 +1201,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                             const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(color: Colors.cyanAccent, strokeWidth: 2)),
                             const SizedBox(height: 12),
                             Text(
-                              'Захват экрана ${device.displayTitle}...',
+                              l10n.capturingScreen(device.displayTitle),
                               style: GoogleFonts.firaCode(color: Colors.white60, fontSize: 12),
                             ),
                           ],
@@ -1211,7 +1228,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
                             icon: Icon(_isStreaming ? LucideIcons.pause : LucideIcons.play, color: _isStreaming ? Colors.greenAccent : Colors.white60),
-                            tooltip: _isStreaming ? 'Пауза трансляции' : 'Возобновить трансляцию',
+                            tooltip: _isStreaming ? l10n.pauseStreamTooltip : l10n.resumeStreamTooltip,
                             onPressed: () {
                               if (_isStreaming) {
                                 _stopStream();
@@ -1226,25 +1243,25 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
                             icon: const Icon(LucideIcons.camera, color: Colors.cyanAccent),
-                            tooltip: 'Сделать скриншот в проект',
+                            tooltip: l10n.takeScreenshotTooltip,
                             onPressed: () async {
                               try {
                                 final path = await ref.read(adbDeviceServiceProvider.notifier).takeScreenshot(deviceId: device.id);
                                 if (mounted && context.mounted) {
                                   ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                                    SnackBar(backgroundColor: const Color(0xFF1E2230), content: Text('Скриншот сохранён:\n$path', style: GoogleFonts.firaCode())),
+                                    SnackBar(backgroundColor: const Color(0xFF1E2230), content: Text(l10n.screenshotSaved(path), style: GoogleFonts.firaCode())),
                                   );
                                 }
                               } catch (e) {
                                 if (mounted && context.mounted) {
-                                  ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text('Ошибка скриншота: $e')));
+                                  ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(l10n.screenshotError('$e'))));
                                 }
                               }
                             },
                           ),
                           const SizedBox(width: 8),
                           PopupMenuButton<int>(
-                            tooltip: 'Частота обновления',
+                            tooltip: l10n.refreshRateTooltip,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
                             color: const Color(0xFF1A1D28),
@@ -1255,9 +1272,9 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                               ],
                             ),
                             itemBuilder: (c) => [
-                              const PopupMenuItem(value: 200, child: Text('5 FPS (быстро)')),
-                              const PopupMenuItem(value: 500, child: Text('2 FPS (стандарт)')),
-                              const PopupMenuItem(value: 1000, child: Text('1 FPS (эконом)')),
+                              PopupMenuItem(value: 200, child: Text(l10n.fpsFast)),
+                              PopupMenuItem(value: 500, child: Text(l10n.fpsStandard)),
+                              PopupMenuItem(value: 1000, child: Text(l10n.fpsEco)),
                             ],
                             onSelected: (val) {
                               setState(() {
@@ -1291,39 +1308,39 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               _buildNavButton(
-                tooltip: 'Назад (Back)',
+                tooltip: l10n.navBackTooltip,
                 icon: LucideIcons.arrow_left,
                 onTap: () => _sendKey(4),
               ),
               _buildNavButton(
-                tooltip: 'Домой (Home)',
+                tooltip: l10n.navHomeTooltip,
                 icon: LucideIcons.circle,
                 onTap: () => _sendKey(3),
               ),
               _buildNavButton(
-                tooltip: 'Недавние приложения (Recents)',
+                tooltip: l10n.navRecentsTooltip,
                 icon: LucideIcons.square,
                 onTap: () => _sendKey(187),
               ),
               const VerticalDivider(width: 16, indent: 8, endIndent: 8, color: Colors.white12),
               _buildNavButton(
-                tooltip: 'Ввод текста',
+                tooltip: l10n.navTextInputTooltip,
                 icon: LucideIcons.keyboard,
                 color: Colors.cyanAccent,
                 onTap: _showTextInputDialog,
               ),
               _buildNavButton(
-                tooltip: 'Громкость -',
+                tooltip: l10n.navVolumeDownTooltip,
                 icon: LucideIcons.volume_1,
                 onTap: () => _sendKey(25),
               ),
               _buildNavButton(
-                tooltip: 'Громкость +',
+                tooltip: l10n.navVolumeUpTooltip,
                 icon: LucideIcons.volume_2,
                 onTap: () => _sendKey(24),
               ),
               _buildNavButton(
-                tooltip: 'Питание (Вкл/Выкл экран)',
+                tooltip: l10n.navPowerTooltip,
                 icon: LucideIcons.power,
                 color: Colors.redAccent,
                 onTap: () => _sendKey(26),
@@ -1355,6 +1372,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
   }
 
   Widget _buildLogcatView(AdbDevice device) {
+    final l10n = AppLocalizations.of(context)!;
     final search = _logSearchController.text.toLowerCase().trim();
     final filteredLines = _logLines.where((l) {
       if (search.isNotEmpty && !l.toLowerCase().contains(search)) {
@@ -1385,7 +1403,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                       prefixIcon: const Icon(LucideIcons.search, size: 13, color: Colors.white38),
-                      hintText: 'Фильтр по тексту, тегу или PID...',
+                      hintText: l10n.logcatFilterHint,
                       hintStyle: const TextStyle(fontSize: 11, color: Colors.white38),
                       filled: true,
                       fillColor: Colors.white.withValues(alpha: 0.05),
@@ -1411,12 +1429,12 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                     value: _selectedLogLevel,
                     dropdownColor: const Color(0xFF161924),
                     style: GoogleFonts.firaCode(fontSize: 11, color: Colors.white),
-                    items: const [
-                      DropdownMenuItem(value: 'ALL', child: Text('Все уровни')),
-                      DropdownMenuItem(value: 'E', child: Text('Ошибки (E)')),
-                      DropdownMenuItem(value: 'W', child: Text('Предупреждения (W)')),
-                      DropdownMenuItem(value: 'I', child: Text('Инфо (I)')),
-                      DropdownMenuItem(value: 'D', child: Text('Debug (D)')),
+                    items: [
+                      DropdownMenuItem(value: 'ALL', child: Text(l10n.logcatAllLevels)),
+                      DropdownMenuItem(value: 'E', child: Text(l10n.logcatErrorsLevel)),
+                      DropdownMenuItem(value: 'W', child: Text(l10n.logcatWarningsLevel)),
+                      DropdownMenuItem(value: 'I', child: Text(l10n.logcatInfoLevel)),
+                      DropdownMenuItem(value: 'D', child: Text(l10n.logcatDebugLevel)),
                     ],
                     onChanged: (lvl) {
                       if (lvl != null) {
@@ -1433,7 +1451,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
 
               // Play / Pause stream
               _buildActionButton(
-                tooltip: _isStreamingLogcat ? 'Остановить live-поток' : 'Запустить live-поток',
+                tooltip: _isStreamingLogcat ? l10n.stopLiveStreamTooltip : l10n.startLiveStreamTooltip,
                 icon: _isStreamingLogcat ? LucideIcons.pause : LucideIcons.play,
                 color: _isStreamingLogcat ? Colors.greenAccent : Colors.white60,
                 onTap: () {
@@ -1445,19 +1463,19 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                 },
               ),
               _buildActionButton(
-                tooltip: 'Очистить логи устройства (adb logcat -c)',
+                tooltip: l10n.clearDeviceLogsTooltip,
                 icon: LucideIcons.trash_2,
                 color: Colors.redAccent,
                 onTap: _clearLogcat,
               ),
               _buildActionButton(
-                tooltip: 'Скопировать все логи',
+                tooltip: l10n.copyAllLogsTooltip,
                 icon: LucideIcons.copy,
                 color: Colors.cyanAccent,
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: filteredLines.join('\n')));
                   ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                    const SnackBar(content: Text('Логи скопированы в буфер обмена')),
+                    SnackBar(content: Text(l10n.logsCopiedToClipboard)),
                   );
                 },
               ),
@@ -1470,7 +1488,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
           child: filteredLines.isEmpty
               ? Center(
                   child: Text(
-                    _isStreamingLogcat ? 'Ожидание новых логов...' : 'Логи пусты. Нажмите Play для старта.',
+                    _isStreamingLogcat ? l10n.waitingForNewLogs : l10n.logsEmptyTapPlay,
                     style: GoogleFonts.firaCode(color: Colors.white38, fontSize: 12),
                   ),
                 )

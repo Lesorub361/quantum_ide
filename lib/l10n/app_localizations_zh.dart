@@ -3009,4 +3009,2231 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get revertFile => '撤销文件修改';
+
+  @override
+  String conduitPreviewTitle(String label) => '预览：$label';
+
+  @override
+  String get conduitTabTerminal => '终端';
+
+  @override
+  String get conduitTabCode => '代码';
+
+  @override
+  String get conduitTabApp => '应用';
+
+  @override
+  String get conduitAppearanceTitle => '终端外观 (Conduit)';
+
+  @override
+  String get conduitAppearanceSubtitle =>
+      '选择背景调色板、字体和字号。也支持双指缩放。';
+
+  @override
+  String get conduitQuickPresets => '快速预设（一键）';
+
+  @override
+  String conduitFontSizeLabel(String size) => '字号：$size';
+
+  @override
+  String get conduitFontLabel => '字体';
+
+  @override
+  String get conduitHardwareKeyboardTitle => '物理键盘（隐藏屏幕键盘）';
+
+  @override
+  String get conduitHardwareKeyboardSubtitle =>
+      '适用于 USB / 蓝牙键盘：点击时不弹出 Android 虚拟键盘';
+
+  @override
+  String conduitPaletteAndBg(int count) => '终端调色板与背景 ($count)';
+
+  @override
+  String get keyboardSoundAndHaptic => '声音与触觉反馈';
+
+  @override
+  String get keyboardHapticTitle => '触觉振动反馈';
+
+  @override
+  String get keyboardHapticSubtitle => '每次按键时产生微振动';
+
+  @override
+  String get keyboardSwitchProfileHeader => '键盘轴体配置';
+
+  @override
+  String get keyboardSwitchOffTitle => '关闭';
+
+  @override
+  String get keyboardSwitchOffDesc => '静音';
+
+  @override
+  String get keyboardSwitchCherryDesc => '清脆的段落声';
+
+  @override
+  String get keyboardSwitchPandaDesc => '深沉的段落声';
+
+  @override
+  String get keyboardSwitchLinearDesc => '柔和安静的敲击声';
+
+  @override
+  String get keyboardDone => '完成';
+
+  @override
+  String get networkInspectorTitle => '网络检查器';
+
+  @override
+  String get networkClearRequests => '清除请求';
+
+  @override
+  String get networkHistoryCleared => '网络历史已清除';
+
+  @override
+  String get networkSearchHint => '按 URL 或路径搜索...';
+
+  @override
+  String get networkNoRequests => '暂无记录的 HTTP 请求';
+
+  @override
+  String get networkNoRequestsHint => '通过网络客户端发出的请求将显示在此处';
+
+  @override
+  String get networkCurlCopied => 'cURL 命令已复制到剪贴板';
+
+  @override
+  String get networkOverview => '概览';
+
+  @override
+  String get networkStatusLabel => '状态';
+
+  @override
+  String get networkDurationLabel => '耗时';
+
+  @override
+  String get networkTimestampLabel => '时间戳';
+
+  @override
+  String get networkErrorLabel => '错误';
+
+  @override
+  String get networkRequestHeaders => '请求头';
+
+  @override
+  String get networkRequestBody => '请求体';
+
+  @override
+  String get networkResponseHeaders => '响应头';
+
+  @override
+  String get networkResponseBody => '响应体';
+
+  @override
+  String get networkNoBody => '无正文';
+
+  @override
+  String get networkEmpty => '空';
+
+  @override
+  String get adbUsbCheckDone => 'USB 检查完成';
+
+  @override
+  String get adbNoUsbDevices => '未检测到物理 USB 设备。请检查 Type-C 线并在设置中开启 OTG。';
+
+  @override
+  String get adbUsbDebuggingDisabled => '手机已通过 USB 连接，但对方设备未开启 USB 调试（仅充电/MTP 模式）。';
+
+  @override
+  String get adbUsbConfirmPermission => '请确认 Android 的“允许访问 USB 设备”弹窗，然后再次点击“连接 USB”。';
+
+  @override
+  String get adbUsbOtgActive => 'USB-OTG 桥接已激活！请在另一台手机屏幕上确认调试（RSA 密钥）。';
+
+  @override
+  String adbUsbOtgError(String error) => 'USB OTG 错误：$error';
+
+  @override
+  String get adbProtocolFault =>
+      'ADB 协议故障：\n1. 请关闭手机上的 VPN（VPN 会拦截本地 Wi-Fi 流量）。\n2. Android 11+ 需先执行“2. 配对码配对”。\n3. 已自动重启 ADB 服务。';
+
+  @override
+  String adbConnectFailedDetail(String target) =>
+      '无法连接到 $target：\n1. 请关闭 VPN。\n2. 确保两台手机在同一 Wi-Fi 网络。\n3. 确认已开启无线调试且屏幕亮起。';
+
+  @override
+  String get adbOutdatedNoPair => '系统中的 ADB 版本过旧（缺少 Android 11+ 的 pair 命令）。请点击下方按钮更新 ADB。';
+
+  @override
+  String adbUpgradeSuccess(String version) => '✅ ADB 已成功更新至最新版本：\n$version';
+
+  @override
+  String adbUpgradeError(String error) => 'ADB 更新失败：$error';
+
+  @override
+  String get adbEnterIpPort => '请输入 IP 和端口（例如 192.168.1.15:5555）';
+
+  @override
+  String adbWifiTimeout(String target) => '连接 $target 超时。请检查 IP、主调试端口以及 Wi-Fi AP 隔离设置。';
+
+  @override
+  String adbResponsePrefix(String res) => 'ADB 响应：$res';
+
+  @override
+  String get adbEnterIpPortAndCode => '请输入 IP:端口和 6 位配对码';
+
+  @override
+  String get adbPairedSuccess => '✅ 设备配对成功！请切换到“直接连接”模式并输入无线调试主端口。';
+
+  @override
+  String adbPairTimeout(String target) => '配对时 $target 无响应。请保持 6 位配对码窗口开启，并确保 Wi-Fi 未开启 AP 隔离。';
+
+  @override
+  String adbReconnectDone(String id) => '已重置并重新连接 $id';
+
+  @override
+  String get adbServerRestarted => 'ADB 服务重启成功';
+
+  @override
+  String get adbNoTargetDevice => '未选择或未连接目标设备';
+
+  @override
+  String get adbXiaomiRestricted => '小米设备限制：请在目标手机的“开发者选项”中开启“USB 安装”。';
+
+  @override
+  String get adbHostInstallAndroidOnly => '本地 APK 安装仅支持 Android';
+
+  @override
+  String adbHostInstallLaunched(String path) => '已为 {path} 启动 Android 系统安装器'.replaceFirst('{path}', path);
+
+  @override
+  String adbEnvChecked(String version) => '✅ ADB 已验证就绪：\n$version';
+
+  @override
+  String devtoolsMatchesCount(int count) => '$count 个匹配';
+
+  @override
+  String get devtoolsMatchesFound => '找到的匹配项：';
+
+  @override
+  String get devtoolsCopied => '已复制！';
+
+  @override
+  String get devtoolsJsonFormatted => '✅ 有效 JSON 格式化成功';
+
+  @override
+  String get devtoolsJsonMinified => '⚡ JSON 已压缩为单行';
+
+  @override
+  String devtoolsJsonSyntaxError(String error) => '❌ JSON 语法错误：$error';
+
+  @override
+  String get devtoolsJwtInvalidFormat => 'JWT 格式无效（需要以点分隔的 3 个部分）。';
+
+  @override
+  String devtoolsJwtDecodeError(String error) => '令牌解码错误：$error';
+
+  @override
+  String get devtoolsJwtPasteHint => '粘贴 JWT 令牌';
+
+  @override
+  String devtoolsJwtExpired(String date) => '令牌已过期：$date';
+
+  @override
+  String devtoolsJwtActiveUntil(String date) => '令牌有效至：$date';
+
+  @override
+  String get devtoolsSourceText => '源文本';
+
+  @override
+  String get serversAndRun => '服务器与运行';
+
+  @override
+  String get sftpEnterHost => '请输入服务器地址（主机 / IP）';
+
+  @override
+  String sftpConnectError(String error) => 'SSH/SFTP 连接错误：$error';
+
+  @override
+  String sftpNavigateError(String error) => '导航错误：$error';
+
+  @override
+  String get sftpDisconnect => '断开连接';
+
+  @override
+  String get sftpConnectTitle => 'SFTP 连接';
+
+  @override
+  String get sftpConnectSubtitle => '远程服务器文件管理';
+
+  @override
+  String get sftpConnecting => '正在连接...';
+
+  @override
+  String get sftpConnectButton => '连接到服务器';
+
+  @override
+  String get sftpFolder => '文件夹';
+
+  @override
+  String sftpFileInfo(String name, String size) => '文件：$name ($size)';
+
+  @override
+  String get commandPalette => '命令面板';
+
+  @override
+  String get formatCode => '格式化代码';
+
+  @override
+  String get zenMode => '专注模式';
+
+  @override
+  String get exitZenMode => '退出专注';
+
+  @override
+  String get editorCodeMode => '编辑模式（代码）';
+
+  @override
+  String get markdownPreview => 'Markdown 预览';
+
+  @override
+  String get aiChatAgent => 'AI 聊天代理';
+
+  @override
+  String get saveCloseGoHome => '保存、关闭项目并返回主页';
+
+  @override
+  String get screenAndUsb => '屏幕与 USB';
+
+  @override
+  String get nextGenIdeSubtitle => '新一代开发环境';
+
+  @override
+  String get systemMonitoring => '系统监控';
+
+  @override
+  String get recentProjectsHeader => '最近项目';
+
+  @override
+  String get noRecentProjects => '暂无最近项目';
+
+  @override
+  String get gitStatusHeader => 'GIT 状态';
+
+  @override
+  String branchLabel(String branch) => '分支：$branch';
+
+  @override
+  String changedFilesCount(int count) => '已更改文件：$count';
+
+  @override
+  String pathCopied(String name) => '已复制路径：$name';
+
+  @override
+  String get quickSnippets => '快速代码片段';
+
+  @override
+  String goToLineRange(int total) => '跳转到行 (1–$total)';
+
+  @override
+  String get lineNumberHint => '行号...';
+
+  @override
+  String get goToAction => '跳转';
+
+  @override
+  String get cursorLeft => '光标左移';
+
+  @override
+  String get cursorRight => '光标右移';
+
+  @override
+  String get findInFileShortcut => '在文件中查找 (Ctrl+F)';
+
+  @override
+  String get colorPickerTooltip => '颜色选择器';
+
+  @override
+  String get keyboardSoundTooltip => '键盘音效 (ASMR)';
+
+  @override
+  String get cleanBuildCache => '清理构建缓存';
+
+  @override
+  String get buildCacheAlreadyEmpty => '构建缓存已为空';
+
+  @override
+  String get cleanBuildCacheTitle => '清理构建缓存？';
+
+  @override
+  String cleanBuildCacheConfirm(String size) =>
+      '仅删除临时文件夹（build、.dart_tool、android/.gradle、android/app/build）。\n\n将释放：$size\n不会影响项目源代码。';
+
+  @override
+  String cleanBuildCacheDone(String size) => '已清理构建缓存 ($size)';
+
+  @override
+  String get downloadFromGitMenu => '从 Git 下载（文件/文件夹）';
+
+  @override
+  String get insertAction => '插入';
+
+  @override
+  String get minimizeWindow => '最小化';
+
+  @override
+  String get restoreWindow => '还原';
+
+  @override
+  String get fullscreenWindow => '全屏';
+
+  @override
+  String get previewScreenMode => '全屏';
+
+  @override
+  String get previewPhoneMode => '手机';
+
+  @override
+  String get previewTabletMode => '平板';
+
+  @override
+  String get previewRotate => '旋转';
+
+  @override
+  String get previewAuto => '自动';
+
+  @override
+  String get wakelockEnabledMsg => '屏幕常亮已开启（构建/命令期间不息屏）';
+
+  @override
+  String get wakelockDisabledMsg => '屏幕常亮已关闭';
+
+  @override
+  String get terminalAppearanceTooltip => '背景、配色和字体';
+
+  @override
+  String get terminalHubTooltip => 'Quantum Terminal Hub（AI、路径、进程）';
+
+  @override
+  String selectedCharsCount(int count) => '已选择字符：$count';
+
+  @override
+  String get selectTextHint => '直接在终端中选择文本（长按或拖动）';
+
+  @override
+  String get emptyTerminalOutput => '（终端输出为空）';
+
+  @override
+  String get filterAll => '全部';
+
+  @override
+  String get filterErrors => '错误';
+
+  @override
+  String get filterWarnings => '警告';
+
+  @override
+  String get filterInfo => '信息';
+
+  @override
+  String get errorCopied => '已复制错误';
+
+  @override
+  String get webStatic => 'Web（静态）';
+
+  @override
+  String get autoReloadLabel => '自动重载';
+
+  @override
+  String get browserLabel => '浏览器';
+
+  @override
+  String get apkNotBuiltYet => '尚未构建 APK。请先点击构建 APK。';
+
+  @override
+  String get apkOutdatedTitle => 'APK 已过期';
+
+  @override
+  String apkOutdatedMessage(String fileName) =>
+      '自上次构建 APK ($fileName) 以来，项目源文件已修改。\n\n建议重新构建。仍要安装现有 APK 吗？';
+
+  @override
+  String get installAnyway => '仍然安装';
+
+  @override
+  String installingApkWithoutAdb(String fileName, String size) =>
+      '正在安装 $fileName ($size)...';
+
+  @override
+  String installStartedNatively(String method) => '已启动原生安装 ($method)';
+
+  @override
+  String installErrorMsg(String message) => '安装错误：$message';
+
+  @override
+  String get buildDoctorLabel => 'SDK 诊断';
+
+  @override
+  String get acceleratorsLabel => '加速器';
+
+  @override
+  String get selectBuildLabel => '构建命令 ▾';
+
+  @override
+  String get buildCommandsTitle => '构建命令';
+
+  @override
+  String get buildProfileTooltip => '构建配置文件';
+
+  @override
+  String get buildProfileTurbo => '极速';
+
+  @override
+  String get buildProfileSafe => '安全';
+
+  @override
+  String get buildProfileTurboDesc => '极速 (ccache+mold)';
+
+  @override
+  String get buildProfileSafeDesc => '安全 (防崩溃)';
+
+  @override
+  String get buildWebToApk => '构建 APK (Web→APK)';
+
+  @override
+  String errorDiagnosticsCount(int count) => '错误诊断 ($count)';
+
+  @override
+  String tipPrefix(String tip) => '💡 提示：$tip';
+
+  @override
+  String get sendTextToPhoneTitle => '向手机发送文本';
+
+  @override
+  String get enterTextToSendHint => '输入要发送的文本...';
+
+  @override
+  String get sendAction => '发送';
+
+  @override
+  String get noCompiledApksFound =>
+      '未找到已编译的 APK 文件。\n请先在终端中使用“构建 APK”构建项目。';
+
+  @override
+  String get installApkOnPhoneTitle => '在手机上安装 APK';
+
+  @override
+  String get selectApkToInstallViaAdb => '选择要通过 USB/ADB 安装的文件：';
+
+  @override
+  String installingApkOnDevice(String name, String device) =>
+      '正在将 $name 安装到 $device...';
+
+  @override
+  String noLogcatEntriesForFilter(String level) =>
+      '筛选器 $level 没有 logcat 条目';
+
+  @override
+  String logcatFetchError(String error) => '获取 logcat 出错：$error';
+
+  @override
+  String get wifiAdbConnectTitle => 'ADB Wi-Fi 连接';
+
+  @override
+  String get directConnection => '直接连接';
+
+  @override
+  String get pairingAndroid11 => '配对 (Android 11+)';
+
+  @override
+  String get ipAddressLabel => 'IP 地址';
+
+  @override
+  String get pairingPortLabel => '配对端口';
+
+  @override
+  String get portLabel => '端口';
+
+  @override
+  String get pairingCode6Digits => '配对码（6位数字）';
+
+  @override
+  String get enterIpPortCodeError => '请输入 IP、配对端口和 6 位配对码';
+
+  @override
+  String get enterIpPortError => '请输入 IP 地址和端口';
+
+  @override
+  String get pairingInProgress => '正在配对...';
+
+  @override
+  String connectingToTarget(String target) => '正在连接到 $target...';
+
+  @override
+  String pairingNextStepHint(String result) =>
+      '$result\n现在请输入主 Wi-Fi 调试端口并点击“连接”。';
+
+  @override
+  String get pairAction => '配对';
+
+  @override
+  String get connectAction => '连接';
+
+  @override
+  String get noDevicesConnected => '未连接设备';
+
+  @override
+  String get selectDevice => '选择设备';
+
+  @override
+  String get connectUsbOtgTooltip => '连接 USB（OTG 线）';
+
+  @override
+  String get connectWifiTooltip => '通过 Wi-Fi 连接';
+
+  @override
+  String get installBuiltApkTooltip => '在手机上安装已构建的 APK';
+
+  @override
+  String get fixAdbTooltip => '修复并检查 ADB';
+
+  @override
+  String get refreshDevicesTooltip => '刷新设备列表';
+
+  @override
+  String get connectPhoneInstructionsTitle => '通过 USB 或 Wi-Fi 连接手机';
+
+  @override
+  String get connectPhoneInstructionsBody =>
+      '要在另一台手机上投屏、发送点击和安装 APK：\n\n1. 使用 Type-C (OTG) 线连接两台手机。\n2. 确认 Android 系统提示“允许访问 USB 设备”。\n3. 在目标手机的开发者选项中启用“USB 调试”。\n4. 或连接到同一 Wi-Fi 网络。';
+
+  @override
+  String get connectViaUsbOtg => '通过 USB (OTG) 连接';
+
+  @override
+  String get viaWifiAction => '通过 Wi-Fi';
+
+  @override
+  String get rsaConfirmationRequired => '需要 RSA 密钥确认';
+
+  @override
+  String get rsaConfirmationInstructions =>
+      '解锁第二台手机屏幕。\n在 Android 弹窗中勾选“一律允许使用这台计算机进行调试”并点击确定。';
+
+  @override
+  String get checkStatusAction => '检查状态';
+
+  @override
+  String deviceOfflineTitle(String id) => '手机处于离线状态 ($id)';
+
+  @override
+  String get deviceOfflineInstructions =>
+      '请重新插拔 Type-C 线或点击重新连接 USB。';
+
+  @override
+  String get reconnectUsbAction => '重新连接 USB';
+
+  @override
+  String capturingScreen(String title) => '正在捕获 $title 屏幕...';
+
+  @override
+  String get pauseStreamTooltip => '暂停投屏';
+
+  @override
+  String get resumeStreamTooltip => '恢复投屏';
+
+  @override
+  String get takeScreenshotTooltip => '保存截图到项目';
+
+  @override
+  String screenshotSaved(String path) => '截图已保存：\n$path';
+
+  @override
+  String screenshotError(String error) => '截图错误：$error';
+
+  @override
+  String get refreshRateTooltip => '刷新率';
+
+  @override
+  String get fpsFast => '5 FPS（快速）';
+
+  @override
+  String get fpsStandard => '2 FPS（标准）';
+
+  @override
+  String get fpsEco => '1 FPS（省电）';
+
+  @override
+  String get navBackTooltip => '返回';
+
+  @override
+  String get navHomeTooltip => '主页';
+
+  @override
+  String get navRecentsTooltip => '最近任务';
+
+  @override
+  String get navTextInputTooltip => '输入文本';
+
+  @override
+  String get navVolumeDownTooltip => '音量 -';
+
+  @override
+  String get navVolumeUpTooltip => '音量 +';
+
+  @override
+  String get navPowerTooltip => '电源（开关屏幕）';
+
+  @override
+  String get logcatFilterHint => '按文本、标签或 PID 筛选...';
+
+  @override
+  String get logcatAllLevels => '所有级别';
+
+  @override
+  String get logcatErrorsLevel => '错误 (E)';
+
+  @override
+  String get logcatWarningsLevel => '警告 (W)';
+
+  @override
+  String get logcatInfoLevel => '信息 (I)';
+
+  @override
+  String get logcatDebugLevel => '调试 (D)';
+
+  @override
+  String get stopLiveStreamTooltip => '停止实时日志';
+
+  @override
+  String get startLiveStreamTooltip => '启动实时日志';
+
+  @override
+  String get clearDeviceLogsTooltip => '清除设备日志 (adb logcat -c)';
+
+  @override
+  String get copyAllLogsTooltip => '复制所有日志';
+
+  @override
+  String get logsCopiedToClipboard => '日志已复制到剪贴板';
+
+  @override
+  String get waitingForNewLogs => '等待新日志...';
+
+  @override
+  String get logsEmptyTapPlay => '日志为空。点击播放开始。';
+
+  @override
+  String get buildFailedTitle => '构建失败';
+
+  @override
+  String get buildSucceededTitle => '构建完成';
+
+  @override
+  String get buildInProgressTitle => '正在构建…';
+
+  @override
+  String gradleQuietHeartbeat(int seconds) =>
+      'Gradle 正在运行，$seconds 秒内无输出 — 长时间阶段属正常现象';
+
+  @override
+  String get sizeInspectorLabel => '体积分析器';
+
+  @override
+  String get workspaceDirNotSelected => '未选择工作区目录';
+
+  @override
+  String get selectValidKeystoreFile => '请选择有效的密钥库文件 (.jks)';
+
+  @override
+  String keyCopiedToAndroid(String fileName) =>
+      '✓ 密钥 $fileName 已复制到 android/ 和 android/app/';
+
+  @override
+  String get keyPropertiesCreated => '✓ 已创建包含密码的 android/key.properties';
+
+  @override
+  String get projectReadyForReleaseApk => '✓ 项目已准备好自动构建 Release APK！';
+
+  @override
+  String keyConfiguredInProject(String fileName) =>
+      '✓ 密钥 $fileName 已在项目中成功配置！';
+
+  @override
+  String keyConfigError(String error) => '密钥配置错误：$error';
+
+  @override
+  String get applyKeyToProjectButton => '将密钥应用到项目（配置 key.properties）';
+
+  @override
+  String get buildTargetDialogTitle => '构建目标与资源配置';
+
+  @override
+  String projectLabel(String name) => '项目：$name';
+
+  @override
+  String get buildTargetDialogSubtitle => '配置目标架构与核心优化';
+
+  @override
+  String get deviceHardwareResources => '设备硬件资源';
+
+  @override
+  String cpuCoresCount(int count) => '$count 个 CPU 核心';
+
+  @override
+  String get memoryLabel => '内存';
+
+  @override
+  String memoryFreeOfTotal(int free, int total) => '$free MB 可用 / $total MB';
+
+  @override
+  String get gradleWorkersLabel => 'Gradle 工作线程';
+
+  @override
+  String workersOfCoresJvm(int workers, int cores, int heapMb) =>
+      '$workers/$cores 核心 (JVM ${heapMb}M)';
+
+  @override
+  String get performanceProfileLabel => '性能配置：';
+
+  @override
+  String get build4xFaster => '构建提速 4 倍';
+
+  @override
+  String workersCountLabel(int count) => '$count 个工作线程';
+
+  @override
+  String get modeTurboMax => '极速（最大）';
+
+  @override
+  String get modeAutoBalanced => '自动（平衡）';
+
+  @override
+  String get modeEco2Cores => '省电（2 核）';
+
+  @override
+  String get targetArchAndFormat => '目标架构与格式：';
+
+  @override
+  String get commandCopiedToClipboard => '命令已复制到剪贴板';
+
+  @override
+  String get startBuildButton => '开始构建';
+
+  @override
+  String get targetArm64D8Title => 'APK ARM64 (D8 快速 · 无 R8)';
+
+  @override
+  String get targetArm64D8Desc =>
+      '使用纯 D8 进行超快 Release APK 构建，无 R8 压缩（快 2 倍且更省内存）。';
+
+  @override
+  String get targetArm64D8Badge => '⚡ D8 快速 · 2.5 分钟';
+
+  @override
+  String get targetArm64R8Title => 'APK ARM64 (R8 64位 · 压缩)';
+
+  @override
+  String get targetArm64R8Desc =>
+      '带有完整 R8 代码和资源压缩的 Release APK，适用于现代 Android 设备。';
+
+  @override
+  String get targetArm64R8Badge => 'R8 Release · 4-8 分钟';
+
+  @override
+  String get targetAabD8Title => 'AppBundle AAB (D8 快速 · 无 R8)';
+
+  @override
+  String get targetAabD8Desc =>
+      '使用纯 D8 为 Google Play 快速构建 AAB，无需等待 R8（快 2 倍）。';
+
+  @override
+  String get targetAabD8Badge => '⚡ Google Play D8 · 4 分钟';
+
+  @override
+  String get targetAabR8Title => 'AppBundle AAB (R8 · Google Play 压缩)';
+
+  @override
+  String get targetAabR8Desc => '用于发布到 Google Play 商店的完整 R8 压缩与混淆打包。';
+
+  @override
+  String get targetArm32Title => 'APK ARMv7 (32位)';
+
+  @override
+  String get targetArm32Desc => '适用于较旧的智能手机和 32 位 ARM 设备。';
+
+  @override
+  String get targetX8664Desc => '适用于 Android Studio 模拟器、Genymotion 及 x86 平板/PC。';
+
+  @override
+  String get targetX8664Badge => '模拟器';
+
+  @override
+  String get targetSplitTitle => 'Split APKs（全架构分包）';
+
+  @override
+  String get targetSplitDesc =>
+      '在项目根目录生成 3 个独立 APK（arm64、armv7、x86_64）。';
+
+  @override
+  String get targetSplitBadge => '3 个 APK 文件';
+
+  @override
+  String get targetDebugDesc => '用于支持热重载的快速调试构建。';
+
+  @override
+  String get targetDebugBadge => '调试';
+
+  @override
+  String get hubTabAiAssistant => 'AI 助手';
+
+  @override
+  String get hubTabInsertPath => '插入路径';
+
+  @override
+  String get hubTabHistory => '历史记录';
+
+  @override
+  String get hubTabProcesses => '进程';
+
+  @override
+  String get terminalErrorDetected => '检测到终端错误！';
+
+  @override
+  String get analyzeWithAi => '使用 AI 分析';
+
+  @override
+  String get naturalLangCmdGen => '自然语言命令生成器：';
+
+  @override
+  String get cmdGenHint => '例如：为所有架构构建 apk 或清理缓存...';
+
+  @override
+  String get quickSmartScenarios => '快速智能场景：';
+
+  @override
+  String get searchProjectFilesHint => '搜索项目文件...';
+
+  @override
+  String get noFilesFound => '未找到文件';
+
+  @override
+  String get insertIntoTerminal => '插入到终端';
+
+  @override
+  String get editInMicro => '在 Micro 中编辑';
+
+  @override
+  String get searchCmdHistoryHint => '搜索命令历史...';
+
+  @override
+  String get executeCmd => '执行';
+
+  @override
+  String get emergencyKillBgTasks => '紧急终止后台任务：';
+
+  @override
+  String get killGradleDaemons => '终止 Gradle 守护进程';
+
+  @override
+  String get killGradleDaemonsDesc =>
+      '释放卡住的 Gradle 守护进程占用的 1.5–3 GB 内存';
+
+  @override
+  String get killNodeProcesses => '终止 Node.js 进程';
+
+  @override
+  String get killNodeProcessesDesc => '结束卡住的本地服务器和后台脚本';
+
+  @override
+  String get cleanRamAndDiskCache => '清理内存和磁盘缓存';
+
+  @override
+  String get cleanRamAndDiskCacheDesc => '执行 sync、drop_caches 和 apt-get clean';
+
+  @override
+  String get interactiveTuiTools => '交互式 TUI 工具：';
+
+  @override
+  String get touchEditor => '触控编辑器';
+
+  @override
+  String get cpuMonitor => 'CPU 监视器';
+
+  @override
+  String get buildApkArm64Chip => '构建 APK ARM64 ⚡ (64位)';
+
+  @override
+  String get buildApkArmv7Chip => '构建 APK ARMv7 (32位)';
+
+  @override
+  String get buildApkX8664Chip => '构建 APK x86_64';
+
+  @override
+  String get buildAabChip => '构建 AppBundle (AAB Google Play)';
+
+  @override
+  String get buildSplitApksChip => '构建 Split APKs (v7/v8/x64)';
+
+  @override
+  String get visualGitLazygit => '可视化 Git (Lazygit)';
+
+  @override
+  String get touchEditorMicro => '触控编辑器 (Micro)';
+
+  @override
+  String get systemDoctorChip => '系统诊断 (Doctor)';
+
+  @override
+  String get openProjectFilesSubtitle => '打开项目文件';
+
+  @override
+  String get addFileToProjectSubtitle => '向项目添加文件';
+
+  @override
+  String get phoneControlMirrorSubtitle => '手机控制与投屏';
+
+  @override
+  String get cliAndBuildSubtitle => '命令行与构建';
+
+  @override
+  String get installingApkEllipsis => '正在安装 APK...';
+
+  @override
+  String get installedSuccessCheck => '✓ 安装成功';
+
+  @override
+  String installErrorWithMsg(String message) => '安装错误：$message';
+
+  @override
+  String shareBuildText(String fileName) => 'QuantumIDE 构建：$fileName';
+
+  @override
+  String shareFileError(String error) => '无法分享文件：$error';
+
+  @override
+  String get appBundleReadyTitle => 'Google Play AppBundle 已就绪';
+
+  @override
+  String get apkBuildFinishedTitle => 'APK 构建完成';
+
+  @override
+  String sizeStatLabel(String size) => '大小：$size';
+
+  @override
+  String timeStatLabel(String duration) => '耗时：$duration';
+
+  @override
+  String get pathCopiedToClipboard => '路径已复制到剪贴板';
+
+  @override
+  String get installingEllipsis => '安装中...';
+
+  @override
+  String get shareAction => '分享';
+
+  @override
+  String get appSizeInspectorTitle => '包体积分析器 (App Size Inspector)';
+
+  @override
+  String get analyzingArchive => '正在分析压缩包内容...';
+
+  @override
+  String get failedToAnalyzePackage => '无法分析安装包结构';
+
+  @override
+  String get nativeLibsSo => '原生库 (.so)';
+
+  @override
+  String get dexBytecode => 'DEX 代码 (字节码)';
+
+  @override
+  String get assetsAndAiModels => '资源与 AI 模型';
+
+  @override
+  String get resourcesUiImages => '界面与图片资源';
+
+  @override
+  String get manifestAndSignature => '清单与签名';
+
+  @override
+  String get largestFilesInArchive => '包内最大文件：';
+
+  @override
+  String get tipSplitPerAbi =>
+      '按 ABI 拆分 APK（`flutter build apk --split-per-abi`）。排除无关架构可减少 50–65% 体积。';
+
+  @override
+  String get tipR8Minify =>
+      '在 `build.gradle` 中启用 R8 混淆压缩（`minifyEnabled true`、`shrinkResources true`）以移除未用代码。';
+
+  @override
+  String get tipHeavyAssets =>
+      '在 assets/ 中检测到大型模型或资源。建议按需下载或将权重量化为 INT8。';
+
+  @override
+  String get tipBuildSizeOptimal => '构建体积处于最佳范围内。';
+
+  @override
+  String get sizeOptimizationTips => '体积优化建议：';
+
+  @override
+  String get enterRepoOwnerRepoError => '请按 «owner/repo» 格式输入仓库';
+
+  @override
+  String get pathIsFileNotFolder => '指定路径是单个文件而非文件夹';
+
+  @override
+  String get failedToLoadRepoContents => '无法加载仓库内容';
+
+  @override
+  String downloadingFileProgress(String fileName) => '正在下载 $fileName...';
+
+  @override
+  String fileSavedInSubdir(String fileName, String subDir) =>
+      '✓ 文件 $fileName 已保存至 $subDir/！';
+
+  @override
+  String downloadErrorMsg(String error) => '下载错误：$error';
+
+  @override
+  String get couldNotDownload => '无法下载';
+
+  @override
+  String downloadingFolderProgress(String folderName) =>
+      '正在下载文件夹 $folderName...';
+
+  @override
+  String downloadedFilesProgress(int count, String current) =>
+      '已下载 $count 个文件（$current）...';
+
+  @override
+  String folderSavedSuccess(String folderName, int count) =>
+      '✓ 文件夹 $folderName（$count 个文件）已保存！';
+
+  @override
+  String folderDownloadError(String error) => '文件夹下载错误：$error';
+
+  @override
+  String get folderEmptyOrNetworkError => '文件夹为空或网络错误';
+
+  @override
+  String get downloadFromGitTitle => '从 Git 下载（文件或文件夹）';
+
+  @override
+  String get repoOwnerRepoLabel => '仓库 (owner/repo)：';
+
+  @override
+  String get repoHintExample => '例如：flutter/flutter 或 user/repo';
+
+  @override
+  String get branchFieldLabel => '分支：';
+
+  @override
+  String get openAction => '打开';
+
+  @override
+  String get myReposLabel => '我的仓库：';
+
+  @override
+  String get saveToProjectFolderLabel => '保存到项目文件夹：';
+
+  @override
+  String get projectRootSubdirHint => '项目根目录（或子目录，例如 lib/models）';
+
+  @override
+  String get backAction => '返回';
+
+  @override
+  String get loadingGithubFiles => '正在从 GitHub 加载文件...';
+
+  @override
+  String get enterRepoAndTapOpen => '输入仓库并点击 «打开»';
+
+  @override
+  String get folderEmptyOrNotLoaded => '文件夹为空或尚未加载';
+
+  @override
+  String get folderLabel => '文件夹';
+
+  @override
+  String get downloadFolderBtn => '文件夹';
+
+  @override
+  String get downloadFileBtn => '文件';
+
+  @override
+  String get chatExportedCopied => '已复制完整聊天、推理过程与工具日志';
+
+  @override
+  String attachFileFailed(String error) => '附加文件失败：$error';
+
+  @override
+  String get scrollToBottomLabel => '底部';
+
+  @override
+  String get newChatTooltip => '新对话';
+
+  @override
+  String get chatHistoryTitle => '聊天记录';
+
+  @override
+  String get moreTooltip => '更多';
+
+  @override
+  String get copyFullChatTooltip => '复制完整聊天与日志';
+
+  @override
+  String get mcpServersLabel => 'MCP 服务器';
+
+  @override
+  String get apiProvidersLabel => 'API 提供商';
+
+  @override
+  String get clearChatTooltip => '清空聊天';
+
+  @override
+  String get collapseTooltip => '收起';
+
+  @override
+  String get expandTooltip => '展开';
+
+  @override
+  String get editingMessageBanner => '正在编辑消息';
+
+  @override
+  String get hideFileFromContext => '从上下文中隐藏文件';
+
+  @override
+  String get describeTaskForAgentHint => '描述给 Agent 的任务...';
+
+  @override
+  String get askAboutCodeHint => '询问代码或项目...';
+
+  @override
+  String get attachFileTooltip => '附加文件';
+
+  @override
+  String get attachPhotoTooltip => '附加图片';
+
+  @override
+  String get stopGenerationTooltip => '停止生成';
+
+  @override
+  String get agentModeTooltip => 'Agent 模式（编辑文件并运行命令）';
+
+  @override
+  String get askModeTooltip => 'Ask 模式（仅回答，不修改文件）';
+
+  @override
+  String get connectApiLabel => '连接 API';
+
+  @override
+  String get tokenUsageAndLimitsTooltip => 'Token 用量与限额';
+
+  @override
+  String get tokenTelemetryTitle => 'Token 统计与限额';
+
+  @override
+  String get refreshOpenRouterLimits => '刷新 OpenRouter 限额';
+
+  @override
+  String get promptTokensLabel => '输入 Token (Prompt)';
+
+  @override
+  String get completionTokensLabel => '输出 Token (Completion)';
+
+  @override
+  String get totalSessionTokensLabel => '本会话总计';
+
+  @override
+  String get sessionCostLabel => '本会话费用';
+
+  @override
+  String spentTotalAndToday(String total, String daily) =>
+      '累计花费：\$$total • 今日：\$$daily';
+
+  @override
+  String remainingLimitLabel(String remaining) => '剩余额度：\$$remaining';
+
+  @override
+  String freeRequestsTodayLabel(int remaining, int limit) =>
+      '今日免费请求：$remaining / $limit';
+
+  @override
+  String get selectModelTitle => '选择模型';
+
+  @override
+  String get refreshModelsTooltip => '刷新模型列表';
+
+  @override
+  String get searchModelHint => '搜索模型 (qwen, gemini, free...)';
+
+  @override
+  String allModelsCount(int count) => '全部 ($count)';
+
+  @override
+  String freeModelsCount(int count) => '免费 ($count)';
+
+  @override
+  String get configureApiButton => '配置 API';
+
+  @override
+  String filesChangedCount(int count) => '$count 个文件';
+
+  @override
+  String get undoAction => '撤销';
+
+  @override
+  String get acceptAction => '接受';
+
+  @override
+  String get undoFileTooltip => '撤销文件';
+
+  @override
+  String get acceptFileTooltip => '接受文件';
+
+  @override
+  String get connectAiProviderTitle => '连接 AI 提供商';
+
+  @override
+  String get connectAiProviderDesc =>
+      '添加 OpenRouter、Gemini、OpenAI、Anthropic API 密钥或本地兼容 OpenAI 的服务器以开始使用 Roxum AI。';
+
+  @override
+  String get configureApiOpenRouterBtn => '配置 API / OpenRouter';
+
+  @override
+  String get roxumAgentEmptyDesc => '读取文件、带 Diff 预览修改代码、检查诊断并运行命令。';
+
+  @override
+  String get roxumAskEmptyDesc => '解答代码与架构问题，不修改任何文件。';
+
+  @override
+  String get actionsTooltip => '操作';
+
+  @override
+  String get copyAction => '复制';
+
+  @override
+  String get editAction => '编辑';
+
+  @override
+  String get retryAction => '重试';
+
+  @override
+  String appliedToFile(String fileName) => '已应用到 $fileName';
+
+  @override
+  String get continueExecutionPrompt => '从上次中断处继续执行任务并完成。';
+
+  @override
+  String get continueExecutionBtn => '继续执行';
+
+  @override
+  String get retryResponseTooltip => '重新生成';
+
+  @override
+  String get copyResponseTooltip => '复制回复';
+
+  @override
+  String get responseCopied => '回复已复制';
+
+  @override
+  String get editAndSendAction => '编辑并发送';
+
+  @override
+  String get retryRequestAction => '重新发送';
+
+  @override
+  String get roxumToolsAndKernelTitle => 'Roxum Agent 工具与内核';
+
+  @override
+  String get rootAccessNotFoundWarning =>
+      '未检测到 Root 权限 (su)，但已启用自定义内核模式。';
+
+  @override
+  String get customKernelRootTitle => '自定义内核（Root — 无需下载 Ubuntu）';
+
+  @override
+  String get customKernelActiveDesc =>
+      '已启用：命令和终端直接在设备内核上运行 (Root/su)';
+
+  @override
+  String get customKernelDisabledDesc => '已禁用：使用 Ubuntu 24.04 沙盒 (PRoot)';
+
+  @override
+  String get coreIdeToolsHeader => '核心 IDE 工具';
+
+  @override
+  String get extraToolsHeader => '扩展工具';
+
+  @override
+  String messagesCountSubtitle(int count) => '$count 条消息';
+
+  @override
+  String get deleteChatTooltip => '删除对话';
+
+  @override
+  String get providersAndApiTitle => '提供商与 API';
+
+  @override
+  String get checkLimitsBtn => '检查限额';
+
+  @override
+  String keyLabel(String label) => '密钥：$label';
+
+  @override
+  String get localAiCustomOpenAiTitle => '本地 AI / Custom OpenAI';
+
+  @override
+  String get serverUrlHintLabel =>
+      '服务器 URL（例如 http://10.61.156.225:8080/v1）';
+
+  @override
+  String get bearerTokenLabel => 'Bearer Token / API Key（如需要）';
+
+  @override
+  String get autoFindModelsBtn => '自动发现模型';
+
+  @override
+  String get otherCloudProvidersTitle => '其他云端提供商';
+
+  @override
+  String get noChangedFilesToAnalyze => '没有可分析的变更文件';
+
+  @override
+  String get tokenRemoteBtn => 'Token / 远程';
+
+  @override
+  String get runningGitOperation => '正在执行 Git 操作...';
+
+  @override
+  String get connectGithubBtn => '连接 GitHub';
+
+  @override
+  String get gitAndVersionControlTitle => 'GIT 与版本控制';
+
+  @override
+  String get createNewBranchTooltip => '创建新分支';
+
+  @override
+  String get openCommitGraphTooltip => '打开提交与分支图';
+
+  @override
+  String get refreshGitStatusTooltip => '刷新 Git 状态';
+
+  @override
+  String get moreGitCommandsTooltip => '更多 Git 命令';
+
+  @override
+  String get stashChangesAction => '暂存到 Stash';
+
+  @override
+  String get downloadFromGithubAction => '从 GitHub 下载';
+
+  @override
+  String get gitSettingsTokenAction => 'Git 设置 / Token';
+
+  @override
+  String get gitCheatsheetAction => 'Git 速查表';
+
+  @override
+  String get syncActionTooltip => '一步执行 Pull + Push';
+
+  @override
+  String get fetchActionTooltip => '检查远程更新 (git fetch)';
+
+  @override
+  String get pullActionTooltip => '拉取更改（长按 — Pull --rebase）';
+
+  @override
+  String get pushActionTooltip => '推送提交（长按 — Force Push）';
+
+  @override
+  String get gitTabChanges => '更改';
+
+  @override
+  String get gitTabHistory => '历史';
+
+  @override
+  String get gitTabBranches => '分支';
+
+  @override
+  String get gitTabReleases => '发布';
+
+  @override
+  String commitMsgStagedHint(int count) => '提交信息（$count 个已暂存）...';
+
+  @override
+  String get commitMsgAutoHint => '提交信息（留空将自动生成）...';
+
+  @override
+  String get generateCommitMsgTooltip => '根据更改生成提交信息';
+
+  @override
+  String commitStagedBtn(int count) => '提交 ($count)';
+
+  @override
+  String commitAllBtn(int count) => '全部提交 ($count)';
+
+  @override
+  String get commitAndPushBtn => '提交 + Push';
+
+  @override
+  String get filterChangedFilesHint => '筛选变更文件...';
+
+  @override
+  String mergeConflictsHeader(int count) => '合并冲突 ($count)';
+
+  @override
+  String get resolveConflictTooltip => '解决冲突';
+
+  @override
+  String get markResolvedTooltip => '标记已解决 (git add)';
+
+  @override
+  String stagedHeader(int count) => '已暂存 ($count)';
+
+  @override
+  String get unstageAllBtn => '全部取消暂存';
+
+  @override
+  String get stagedEmptyHint => '暂存区为空 — 点击下方 «+» 或 «全部提交»。';
+
+  @override
+  String get openFileInEditorTooltip => '在编辑器中打开';
+
+  @override
+  String get unstageTooltip => '取消暂存 (Unstage)';
+
+  @override
+  String workingChangesHeader(int count) => '更改 ($count)';
+
+  @override
+  String get discardAllTooltip => '放弃所有更改';
+
+  @override
+  String get stageAllBtn => '全部暂存';
+
+  @override
+  String get addToGitignoreTooltip => '添加到 .gitignore';
+
+  @override
+  String get discardFileTooltip => '放弃文件更改 (Discard)';
+
+  @override
+  String get stageFileTooltip => '暂存文件 (Stage)';
+
+  @override
+  String showing150OfFiles(int count) =>
+      '显示 $count 个文件中的 150 个。请将 build/ 和 .dart_tool/ 添加到 .gitignore';
+
+  @override
+  String get workingTreeCleanTitle => '工作区干净';
+
+  @override
+  String noUncommittedChangesOnBranch(String branch) =>
+      '分支 «$branch» 上没有未提交的更改。';
+
+  @override
+  String pushCommitsCount(int count) => '推送 $count 个提交';
+
+  @override
+  String pullCommitsCount(int count) => '拉取 $count 个提交';
+
+  @override
+  String popStashCount(int count) => '恢复 Stash ($count)';
+
+  @override
+  String get newBranchBtn => '新分支';
+
+  @override
+  String get viewDiffAction => '查看差异 (Diff)';
+
+  @override
+  String get openInCodeEditorAction => '在代码编辑器中打开';
+
+  @override
+  String get discardChangesAction => '放弃更改';
+
+  @override
+  String get resetFileToLastCommitSubtitle => '将文件重置为上次提交状态';
+
+  @override
+  String get copyRelativePathAction => '复制相对路径';
+
+  @override
+  String pathCopiedValue(String path) => '路径已复制：$path';
+
+  @override
+  String get searchCommitsHint => '搜索提交、SHA、作者、标签...';
+
+  @override
+  String get graphBtnLabel => '分支图';
+
+  @override
+  String get commitsNotFound => '未找到提交';
+
+  @override
+  String get copyFullShaTooltip => '复制完整 SHA';
+
+  @override
+  String get shaCopiedToClipboard => 'SHA 已复制到剪贴板';
+
+  @override
+  String get revertActionLabel => 'Revert（回滚）';
+
+  @override
+  String get branchFromHereLabel => '从此处建分支';
+
+  @override
+  String get tagCommitLabel => '标记提交';
+
+  @override
+  String get resetToCommitLabel => 'Reset 到此提交...';
+
+  @override
+  String affectedFilesHeader(int count) => '受影响的文件 ($count)';
+
+  @override
+  String get fullCommitDiffHeader => '完整提交 DIFF';
+
+  @override
+  String get loadingDiffEllipsis => '正在加载 diff...';
+
+  @override
+  String get searchBranchesHint => '搜索分支...';
+
+  @override
+  String get newShortBtn => '新建';
+
+  @override
+  String get remoteRepoNotConnected => '未连接远程仓库';
+
+  @override
+  String get renameCurrentBranchTooltip => '重命名当前分支';
+
+  @override
+  String pushCountBtn(int count) => '推送 ($count)';
+
+  @override
+  String get pushBranchBtn => '推送分支';
+
+  @override
+  String get branchTreeBtn => '分支树';
+
+  @override
+  String localBranchesHeader(int count) => '本地分支 ($count)';
+
+  @override
+  String get branchesNotFound => '未找到分支';
+
+  @override
+  String get currentBranchHeadSubtitle => '当前分支 (HEAD)';
+
+  @override
+  String get tapToSwitchSubtitle => '点击切换';
+
+  @override
+  String get switchBranchBtn => '切换';
+
+  @override
+  String mergeIntoCurrentTooltip(String branch, String current) =>
+      '将 $branch 合并到当前分支 ($current)';
+
+  @override
+  String deleteBranchTooltip(String branch) => '删除分支 $branch';
+
+  @override
+  String remoteBranchesHeader(int count) => '远程分支 ($count)';
+
+  @override
+  String stashStorageHeader(int count) => 'STASH 暂存 ($count)';
+
+  @override
+  String get stashEmptyDesc => 'Stash 为空。临时存储可在切换分支前暂存修改。';
+
+  @override
+  String onBranchLabel(String branch) => '位于 $branch';
+
+  @override
+  String get remoteOriginTitle => '远程仓库 (Origin)';
+
+  @override
+  String get changeActionBtn => '修改';
+
+  @override
+  String get remoteOriginNotSet =>
+      '未设置 Origin 远程地址。点击 «修改» 连接 GitHub。';
+
+  @override
+  String authorLabel(String name, String email) => '作者：$name <$email>';
+
+  @override
+  String githubConnectedUser(String user) => '已连接 GitHub$user';
+
+  @override
+  String get githubTokenNotConnected => '未连接 GitHub Token';
+
+  @override
+  String get signInBtn => '登录';
+
+  @override
+  String get releaseAndCloudBuildTitle => '发布与云端构建 APK';
+
+  @override
+  String get releaseAndCloudBuildDesc =>
+      '创建语义化 Git 标签 (vX.Y.Z) 并推送至 GitHub 以触发 GitHub Actions。';
+
+  @override
+  String get releaseAndApkBtn => '发布版本 + APK';
+
+  @override
+  String get addTagBtn => '+ 标签';
+
+  @override
+  String versionTagsHeader(int count) => '版本标签 ($count)';
+
+  @override
+  String get noTagsCreatedYet => '尚未创建标签';
+
+  @override
+  String deleteTagTooltip(String tag) => '删除标签 $tag';
+
+  @override
+  String get switchAndMergeBranchesTitle => '切换与合并分支';
+
+  @override
+  String get createBranchBtn => '创建分支';
+
+  @override
+  String get mergeIntoCurrentBtn => '合并到当前';
+
+  @override
+  String newBranchFromRefTitle(String ref) => '基于 $ref 创建新分支';
+
+  @override
+  String get createNewBranchTitle => '创建新分支';
+
+  @override
+  String get branchNameExampleHint => '例如：feat/new-ui 或 fix/auth';
+
+  @override
+  String get createAndSwitchBtn => '创建并切换';
+
+  @override
+  String get renameBranchTitle => '重命名分支';
+
+  @override
+  String get renameBtn => '重命名';
+
+  @override
+  String deleteBranchQuestion(String branch) => '删除分支 $branch？';
+
+  @override
+  String get localBranchWillBeDeleted => '本地分支将被删除。';
+
+  @override
+  String get deleteBtn => '删除';
+
+  @override
+  String resetToCommitTitle(String hash) => 'Reset 到提交 $hash';
+
+  @override
+  String get resetSoftSubtitle => '移动 HEAD，保留所有更改在暂存区 (Staged)';
+
+  @override
+  String get resetMixedSubtitle => '移动 HEAD，保留修改的文件在工作区';
+
+  @override
+  String get resetHardSubtitle => '完全重置代码到此提交（未保存的更改将丢失！）';
+
+  @override
+  String get stashChangesDialogTitle => '暂存更改到 Stash';
+
+  @override
+  String get stashDescOptionalHint => 'Stash 描述（可选）...';
+
+  @override
+  String get toStashBtn => '存入 Stash';
+
+  @override
+  String get noDiffData => '无 diff 数据';
+
+  @override
+  String get gitAndGithubSettingsTitle => 'Git 与 GitHub 设置';
+
+  @override
+  String get createOnGithubTab => '在 GitHub 创建';
+
+  @override
+  String get existingUrlTab => '现有 URL';
+
+  @override
+  String get githubPatLabel => 'GitHub 个人访问令牌 (PAT)：';
+
+  @override
+  String get githubPatDesc => '用于推送代码和创建仓库（需要 repo 和 workflow 权限）。';
+
+  @override
+  String get pasteFromClipboardTooltip => '从剪贴板粘贴';
+
+  @override
+  String tokenValidMsg(String login) => '✓ Token 有效 (@$login)';
+
+  @override
+  String get tokenCheckWarning => '⚠ Token 验证失败';
+
+  @override
+  String get checkTokenBtn => '验证 Token';
+
+  @override
+  String get newGithubRepoNameLabel => '新 GitHub 仓库名称：';
+
+  @override
+  String get repoDescOptionalLabel => '仓库描述（可选）：';
+
+  @override
+  String get shortProjectDescHint => '项目简短描述...';
+
+  @override
+  String get repoPrivacyLabel => '仓库可见性（隐私）：';
+
+  @override
+  String get privateRepoLabel => '私有';
+
+  @override
+  String get privateRepoDesc => '对所有人隐藏，仅自己可见。';
+
+  @override
+  String get publicRepoLabel => '公开';
+
+  @override
+  String get publicRepoDesc => '向互联网所有人开放。';
+
+  @override
+  String get remoteUrlOriginLabel => '远程仓库 (Remote URL origin)：';
+
+  @override
+  String get remoteUrlHint => 'https://github.com/user/repo.git';
+
+  @override
+  String get commitAuthorNameLabel => '提交者姓名 (user.name)：';
+
+  @override
+  String get commitAuthorEmailLabel => '提交者邮箱 (user.email)：';
+
+  @override
+  String get enterValidPatForRepo => '请先输入并验证 GitHub Token (PAT) 再创建仓库';
+
+  @override
+  String get enterRepoNameError => '请输入仓库名称';
+
+  @override
+  String repoCreatedAndPushed(String name, String visibility) =>
+      '✓ 仓库 «$name» ($visibility) 已创建并推送至 GitHub！';
+
+  @override
+  String get failedToCreateGithubRepo => '在 GitHub 上创建仓库失败';
+
+  @override
+  String get creatingEllipsis => '创建中...';
+
+  @override
+  String createAndPushBtn(String visibility) => '创建并 Push ($visibility)';
+
+  @override
+  String get saveBtn => '保存';
+
+  @override
+  String get saveAndPushBtn => '保存并 Push';
+
+  @override
+  String get forcePushQuestion => '执行 Force Push？';
+
+  @override
+  String get forcePushDesc =>
+      '将安全执行 git push --force-with-lease（适用于 Amend 或 Reset 后）。';
+
+  @override
+  String get discardFileQuestion => '放弃文件更改？';
+
+  @override
+  String discardFileDesc(String file) =>
+      '«$file» 中所有未保存的修改将恢复为上次提交状态。';
+
+  @override
+  String get discardBtn => '放弃';
+
+  @override
+  String get discardAllQuestion => '放弃所有更改？';
+
+  @override
+  String get discardAllDesc =>
+      '将执行 git reset --hard HEAD && git clean -fd。所有未提交的更改将被删除。';
+
+  @override
+  String get discardAllBtn => '全部放弃';
+
+  @override
+  String get createVersionTagTitle => '创建版本标签';
+
+  @override
+  String get tagNameExampleLabel => '标签名称（例如 v1.0.1）';
+
+  @override
+  String get descriptionLabel => '描述';
+
+  @override
+  String get pushTagToGithubLabel => '推送标签至 GitHub (git push --tags)';
+
+  @override
+  String get createTagBtn => '创建标签';
+
+  @override
+  String get releaseAndBuildModalTitle => '发布版本并在 GitHub Actions 构建 APK';
+
+  @override
+  String get releaseTagLabel => '发布标签 (vX.Y.Z)';
+
+  @override
+  String get releaseNotesLabel => '发布说明';
+
+  @override
+  String get pushingToGithubEllipsis => '正在推送至 GitHub...';
+
+  @override
+  String get commitTagAndBuildBtn => '提交、打标签并启动构建';
+
+  @override
+  String get gitGuideModalTitle => 'Quantum IDE 中的 Git 使用指南';
+
+  @override
+  String get gitGuideModalBody =>
+      '1. 工作区 → 暂存区 (Staged)：\n'
+      '   • 修改 (M) 和新增 (U) 文件显示在 «更改» 标签页。\n'
+      '   • 点击文件查看 Diff，或点击 «+» 暂存。\n\n'
+      '2. 提交与约定式提交：\n'
+      '   • 选择前缀（feat:、fix:、refactor:）或点击 «✨ AI» 自动生成。\n'
+      '   • «Amend» 可追加到上次提交。\n\n'
+      '3. 历史与分支图：\n'
+      '   • 点击历史中的提交可查看补丁、Cherry-pick、Revert 或 Reset。\n\n'
+      '4. 分支与 Stash：\n'
+      '   • 在 «分支» 标签页切换分支、合并以及管理 Stash。';
+
+  @override
+  String get gitRepoNotInitialized => 'Git 仓库未初始化';
+
+  @override
+  String get gitRepoNotInitializedDesc =>
+      '在当前项目中初始化 Git，以跟踪更改、管理分支并推送至 GitHub。';
+
+  @override
+  String get gitInitBtn => '初始化 Git (git init)';
+
+  @override
+  String get selectedPathIsDirectoryError => '所选路径是一个目录。请选择文件夹内的文件。';
+
+  @override
+  String get mcpCatAll => '全部';
+
+  @override
+  String get mcpCatReasoning => '推理';
+
+  @override
+  String get mcpCatSearchWeb => '搜索与网络';
+
+  @override
+  String get mcpCatDev => '开发';
+
+  @override
+  String get mcpCatFiles => '文件';
+
+  @override
+  String get mcpCatCloud => '云服务';
+
+  @override
+  String get mcpDescDartFlutter =>
+      '官方 Dart/Flutter MCP 服务器：代码分析、测试、pub.dev、符号和格式化 (PRoot / Desktop)。';
+
+  @override
+  String get mcpDescContext7 =>
+      '适用于 Flutter、Dart、Riverpod、JS、Python 等库的最新文档和 API 示例。';
+
+  @override
+  String get mcpDescFlutterSdk => '直接访问 flutter/flutter 文档与源码：组件、API、issues。';
+
+  @override
+  String get mcpDescDartSdk =>
+      'dart-lang/sdk 文档与源码：Dart 语言、核心库与分析器。';
+
+  @override
+  String get mcpDescFlutterPackages =>
+      '官方 flutter/packages：go_router、webview、camera、path_provider 等。';
+
+  @override
+  String get mcpDescRiverpod => 'Riverpod 文档与源码 — Flutter 状态管理框架。';
+
+  @override
+  String get mcpDescSeqThinking =>
+      '用于深度分步逻辑推理、拆解和复杂任务规划的本地服务器。';
+
+  @override
+  String get mcpDescMemoryGraph =>
+      '用于在会话间持久保存事实、实体和架构决策的知识图谱。';
+
+  @override
+  String get mcpDescExa =>
+      '无需本地安装即可进行网络、文档和代码示例的实时神经搜索。';
+
+  @override
+  String get mcpDescDeepWiki => '探索任意公开 GitHub 仓库的架构、模块和文档。';
+
+  @override
+  String get mcpNameGitMcpAny => 'GitMCP：任意仓库';
+
+  @override
+  String get mcpDescGitMcpAny => '按需动态访问任意 GitHub 仓库的文档和源码。';
+
+  @override
+  String get mcpNameGithubToken => 'GitHub MCP (令牌)';
+
+  @override
+  String get mcpDescGithubToken =>
+      '处理 GitHub 上的 PR、issues、分支与代码搜索（需要 GITHUB_PERSONAL_ACCESS_TOKEN）。';
+
+  @override
+  String get mcpDescFilesystem =>
+      '对 /root/projects 目录中项目文件的标准本地 MCP 访问。';
+
+  @override
+  String get mcpDescFirebase =>
+      '通过 Firebase CLI 管理 Firestore、Authentication、Remote Config、Hosting 和 Crashlytics。';
+
+  @override
+  String get mcpNameStitchUi => 'Stitch UI MCP (API 密钥)';
+
+  @override
+  String get mcpDescStitchUi =>
+      '通过 Google Stitch 生成现代 UI 界面与设计原型（需要 X-Goog-Api-Key）。';
+
+  @override
+  String get mcpDescMsLearn =>
+      'Microsoft 官方文档：Azure、.NET、TypeScript、Windows 与开发工具。';
+
+  @override
+  String get mcpDescCloudflare =>
+      '用于部署 Web 应用和 API 的 Cloudflare Workers、Pages、R2 与 D1 文档。';
+
+  @override
+  String get mcpDartBuiltInPkg => 'dart mcp-server（内置于 Flutter SDK）';
+
+  @override
+  String mcpCheckComponentsFailed(String error) => '无法检查组件：$error';
+
+  @override
+  String get mcpInstallingStack => '正在通过 npm 安装 MCP 栈（可能需要 1-2 分钟）…';
+
+  @override
+  String get mcpStackInstalled => 'MCP 栈安装成功 ✓';
+
+  @override
+  String mcpInstallErrorCode(int code, String output) =>
+      '安装错误（代码 $code）：$output';
+
+  @override
+  String mcpInstallError(String error) => '安装错误：$error';
+
+  @override
+  String mcpInstallingSingle(String name) => '正在安装 $name…';
+
+  @override
+  String mcpSingleInstalled(String name) => '$name 已安装 ✓';
+
+  @override
+  String mcpSingleInstallErrorCode(String name, int code, String output) =>
+      '安装 $name 出错（代码 $code）：$output';
+
+  @override
+  String mcpSingleInstallError(String name, String error) =>
+      '安装 $name 出错：$error';
+
+  @override
+  String mcpKeyForTitle(String name) => '$name 的密钥';
+
+  @override
+  String mcpSpecifyEnvVar(String key) => '请输入环境变量 $key：';
+
+  @override
+  String mcpSpecifyHttpHeader(String key) => '请输入 HTTP 请求头 $key：';
+
+  @override
+  String get mcpConnectBtn => '连接';
+
+  @override
+  String get mcpAddCustomServerTitle => '添加自定义 MCP 服务器';
+
+  @override
+  String get mcpServerNameLabel => '服务器名称';
+
+  @override
+  String get mcpStdioCommandLabel => '命令（例如 dart mcp-server 或 npx -y ...）';
+
+  @override
+  String get mcpHttpUrlLabel => 'URL (Streamable HTTP / SSE)';
+
+  @override
+  String get mcpEnvVarsLabel => '环境变量（KEY=VALUE，可选）';
+
+  @override
+  String get mcpAuthHeadersLabel => '认证请求头（Header: Value，可选）';
+
+  @override
+  String get mcpAddAndConnectBtn => '添加并连接';
+
+  @override
+  String get mcpCatalogAndServersTitle => 'MCP 目录与服务器';
+
+  @override
+  String mcpActiveToolsSummary(int connected, int tools) =>
+      '$connected 个已启用 • $tools 个工具';
+
+  @override
+  String get mcpNotConnectedBadge => '未连接';
+
+  @override
+  String get mcpEcosystemSubtitle =>
+      '管理 Model Context Protocol 生态：Flutter 与开发服务器目录、本地组件以及自定义连接。';
+
+  @override
+  String get mcpServersTab => 'MCP 服务器';
+
+  @override
+  String get mcpComponentsTab => '组件';
+
+  @override
+  String get mcpSearchHint => '搜索 MCP 服务器（名称、标签、描述）…';
+
+  @override
+  String get mcpAddCustomCardTitle => '+ 添加自定义 MCP 服务器';
+
+  @override
+  String get mcpAddCustomCardSubtitle =>
+      '连接任何本地脚本（Dart / Node.js / Python）或远程 HTTP / SSE 服务器。';
+
+  @override
+  String get mcpCustomServersHeader => '自定义服务器';
+
+  @override
+  String get mcpStatusDisconnected => '已断开';
+
+  @override
+  String mcpStatusConnectedTools(int count) => '已启用 • $count 个工具';
+
+  @override
+  String get mcpStatusConnecting => '连接中…';
+
+  @override
+  String get mcpStatusError => '错误';
+
+  @override
+  String get mcpStatusEnabled => '已启用';
+
+  @override
+  String get mcpReconnectTooltip => '重新连接';
+
+  @override
+  String get mcpInstallAllBtn => '一键安装完整 MCP 栈';
+
+  @override
+  String get mcpRefreshStatusBtn => '刷新状态';
+
+  @override
+  String get mcpCheckingStatus => '检查中…';
+
+  @override
+  String get mcpInstalledStatus => '已安装';
+
+  @override
+  String get mcpMissingStatus => '缺失';
+
+  @override
+  String get mcpReadyBtn => '就绪';
+
+  @override
+  String get mcpInstallBtn => '安装';
+
+  @override
+  String get roxumThinking => '思考中...';
+
+  @override
+  String roxumThoughtFor(String duration) => '思考了 $duration';
+
+  @override
+  String get roxumThought => '已思考';
+
+  @override
+  String roxumGroupAnalyzed(int count) => '已分析 $count 个文件';
+
+  @override
+  String roxumGroupSearched(int count) => '已执行 $count 次搜索';
+
+  @override
+  String roxumGroupExplored(int count) => '已探索 $count 个路径';
+
+  @override
+  String roxumCompletedSteps(int total) => '已完成 $total 个步骤';
+
+  @override
+  String roxumCompletedStepsFailed(int total, int failed) =>
+      '已完成 $total 个步骤 · $failed 个失败';
+
+  @override
+  String get roxumOutputTruncated => '[… 已截断 …]';
+
+  @override
+  String get roxumRunningEllipsis => '运行中…';
+
+  @override
+  String get roxumVerbAnalyzed => '已分析';
+
+  @override
+  String get roxumVerbCreated => '已创建';
+
+  @override
+  String get roxumVerbEdited => '已编辑';
+
+  @override
+  String get roxumVerbSearched => '已搜索';
+
+  @override
+  String get roxumVerbExplored => '已探索';
+
+  @override
+  String get roxumVerbCheckedDiagnostics => '已检查诊断';
+
+  @override
+  String get roxumVerbCheckedEnvironment => '已检查环境';
+
+  @override
+  String get roxumVerbInstalled => '已安装';
+
+  @override
+  String get roxumVerbRan => '已运行';
+
+  @override
+  String get roxumVerbExecuted => '已执行';
+
+  @override
+  String get roxumFileUpdatedNoDiff => '文件已更新，无文本差异';
+
+  @override
+  String get roxumNewFileCreated => '已创建新文件';
+
+  @override
+  String roxumShowMoreLines(int count) => '再显示 $count 行';
+
+  @override
+  String get roxumCollapse => '收起';
+
+  @override
+  String get roxumCopiedCheck => '已复制 ✓';
 }

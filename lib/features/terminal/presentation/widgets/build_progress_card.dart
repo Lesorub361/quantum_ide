@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/services/build_progress_tracker.dart';
+import '../../../../l10n/app_localizations.dart';
 import 'build_completion_dialog.dart';
 
 /// Compact live card: stage chips, progress bar, timer, heartbeat, errors.
@@ -25,6 +26,7 @@ class BuildProgressCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tracker = BuildProgressTracker.instance;
+    final l10n = AppLocalizations.of(context)!;
     return ValueListenableBuilder<BuildProgress>(
       valueListenable: tracker.progress,
       builder: (context, p, _) {
@@ -63,8 +65,10 @@ class BuildProgressCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       failed
-                          ? 'Сборка не удалась'
-                          : (done ? 'Сборка готова' : 'Идёт сборка…'),
+                          ? l10n.buildFailedTitle
+                          : (done
+                              ? l10n.buildSucceededTitle
+                              : l10n.buildInProgressTitle),
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
                         color: color,
@@ -130,7 +134,7 @@ class BuildProgressCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    'Gradle работает, нет вывода ${p.sinceLastOutput.inSeconds} с — это нормально для долгих этапов',
+                    l10n.gradleQuietHeartbeat(p.sinceLastOutput.inSeconds),
                     style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
                   ),
                 ),
@@ -154,7 +158,7 @@ class BuildProgressCard extends StatelessWidget {
                         TextButton.icon(
                           onPressed: onInstall,
                           icon: const Icon(Icons.install_mobile, size: 16),
-                          label: const Text('Установить'),
+                          label: Text(l10n.install),
                         ),
                       TextButton.icon(
                         onPressed: () => BuildCompletionDialog.show(
@@ -163,7 +167,7 @@ class BuildProgressCard extends StatelessWidget {
                           elapsed: p.elapsed,
                         ),
                         icon: const Icon(Icons.pie_chart_outline, size: 16),
-                        label: const Text('Инспектор размера'),
+                        label: Text(l10n.sizeInspectorLabel),
                       ),
                     ],
                   ),
@@ -174,7 +178,7 @@ class BuildProgressCard extends StatelessWidget {
                   child: TextButton.icon(
                     onPressed: onInstall,
                     icon: const Icon(Icons.install_mobile, size: 18),
-                    label: const Text('Установить APK'),
+                    label: Text(l10n.installApk),
                   ),
                 ),
             ],

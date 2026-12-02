@@ -635,8 +635,7 @@ class QuantumAiAgentService extends ChangeNotifier {
           _statusMessage = 'Инструмент: ${call.label}';
           notifyListeners();
           final res = await _tools.run(call);
-          _messages.insert(
-            _messages.length - 0,
+          _messages.add(
             ChatMessage(
               id: 'tool_${DateTime.now().microsecondsSinceEpoch}',
               role: MessageRole.system,
@@ -1118,102 +1117,76 @@ ${_tools.mcpDescription.isEmpty ? '' : 'MCP-инструменты (аргуме
       }
     } else {
       final prov = _selectedModel.providerName;
-      if (prov == 'DeepSeek Direct' ||
-          _selectedModel.id.startsWith('deepseek')) {
-        if (settings.deepseekApiKey.isNotEmpty) {
-          endpoint = 'https://api.deepseek.com/chat/completions';
-          apiKey = settings.deepseekApiKey;
-        } else if (settings.openrouterApiKey.isNotEmpty) {
-          endpoint = 'https://openrouter.ai/api/v1/chat/completions';
-          apiKey = settings.openrouterApiKey;
-          model = _selectedModel.id == 'deepseek-reasoner'
+      final id = _selectedModel.id;
+      final directProviders = <({
+        bool match,
+        String endpoint,
+        String key,
+        String fallbackModel,
+      })>[
+        (
+          match: prov == 'DeepSeek Direct' || id.startsWith('deepseek'),
+          endpoint: 'https://api.deepseek.com/chat/completions',
+          key: settings.deepseekApiKey,
+          fallbackModel: id == 'deepseek-reasoner'
               ? 'deepseek/deepseek-r1'
-              : 'deepseek/deepseek-chat';
-        } else {
-          endpoint = 'https://api.deepseek.com/chat/completions';
-          apiKey = '';
-        }
-      } else if (prov == 'Gemini Direct' ||
-          _selectedModel.id.startsWith('gemini')) {
-        if (settings.geminiApiKey.isNotEmpty) {
-          endpoint =
-              'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
-          apiKey = settings.geminiApiKey;
-        } else if (settings.openrouterApiKey.isNotEmpty) {
-          endpoint = 'https://openrouter.ai/api/v1/chat/completions';
-          apiKey = settings.openrouterApiKey;
-          model = 'google/${_selectedModel.id}';
-        } else {
-          endpoint =
-              'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
-          apiKey = '';
-        }
-      } else if (prov == 'Groq Cloud') {
-        if (settings.groqApiKey.isNotEmpty) {
-          endpoint = 'https://api.groq.com/openai/v1/chat/completions';
-          apiKey = settings.groqApiKey;
-        } else if (settings.openrouterApiKey.isNotEmpty) {
-          endpoint = 'https://openrouter.ai/api/v1/chat/completions';
-          apiKey = settings.openrouterApiKey;
-          model = _selectedModel.id.contains('qwen')
+              : 'deepseek/deepseek-chat',
+        ),
+        (
+          match: prov == 'Gemini Direct' || id.startsWith('gemini'),
+          endpoint:
+              'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+          key: settings.geminiApiKey,
+          fallbackModel: 'google/$id',
+        ),
+        (
+          match: prov == 'Groq Cloud',
+          endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+          key: settings.groqApiKey,
+          fallbackModel: id.contains('qwen')
               ? 'qwen/qwen-2.5-coder-32b-instruct'
-              : 'meta-llama/llama-3.3-70b-instruct';
-        } else {
-          endpoint = 'https://api.groq.com/openai/v1/chat/completions';
-          apiKey = '';
-        }
-      } else if (prov == 'xAI Direct' || _selectedModel.id.startsWith('grok')) {
-        if (settings.xaiApiKey.isNotEmpty) {
-          endpoint = 'https://api.x.ai/v1/chat/completions';
-          apiKey = settings.xaiApiKey;
-        } else if (settings.openrouterApiKey.isNotEmpty) {
-          endpoint = 'https://openrouter.ai/api/v1/chat/completions';
-          apiKey = settings.openrouterApiKey;
-          model = 'x-ai/${_selectedModel.id}';
-        } else {
-          endpoint = 'https://api.x.ai/v1/chat/completions';
-          apiKey = '';
-        }
-      } else if (prov == 'Mistral Direct' ||
-          _selectedModel.id.startsWith('codestral')) {
-        if (settings.mistralApiKey.isNotEmpty) {
-          endpoint = 'https://api.mistral.ai/v1/chat/completions';
-          apiKey = settings.mistralApiKey;
-        } else if (settings.openrouterApiKey.isNotEmpty) {
-          endpoint = 'https://openrouter.ai/api/v1/chat/completions';
-          apiKey = settings.openrouterApiKey;
-          model = 'mistralai/codestral-2501';
-        } else {
-          endpoint = 'https://api.mistral.ai/v1/chat/completions';
-          apiKey = '';
-        }
-      } else if (prov == 'OpenAI Direct' ||
-          _selectedModel.id.startsWith('gpt') ||
-          _selectedModel.id.startsWith('o3')) {
-        if (settings.openaiApiKey.isNotEmpty) {
-          endpoint = 'https://api.openai.com/v1/chat/completions';
-          apiKey = settings.openaiApiKey;
-        } else if (settings.openrouterApiKey.isNotEmpty) {
-          endpoint = 'https://openrouter.ai/api/v1/chat/completions';
-          apiKey = settings.openrouterApiKey;
-          model = 'openai/${_selectedModel.id}';
-        } else {
-          endpoint = 'https://api.openai.com/v1/chat/completions';
-          apiKey = '';
-        }
-      } else if (prov == 'Anthropic Direct' ||
-          _selectedModel.id.startsWith('claude')) {
-        if (settings.anthropicApiKey.isNotEmpty) {
-          endpoint = 'https://api.anthropic.com/v1/chat/completions';
-          apiKey = settings.anthropicApiKey;
-        } else if (settings.openrouterApiKey.isNotEmpty) {
-          endpoint = 'https://openrouter.ai/api/v1/chat/completions';
-          apiKey = settings.openrouterApiKey;
-          model = _selectedModel.id.contains('3-7')
+              : 'meta-llama/llama-3.3-70b-instruct',
+        ),
+        (
+          match: prov == 'xAI Direct' || id.startsWith('grok'),
+          endpoint: 'https://api.x.ai/v1/chat/completions',
+          key: settings.xaiApiKey,
+          fallbackModel: 'x-ai/$id',
+        ),
+        (
+          match: prov == 'Mistral Direct' || id.startsWith('codestral'),
+          endpoint: 'https://api.mistral.ai/v1/chat/completions',
+          key: settings.mistralApiKey,
+          fallbackModel: 'mistralai/codestral-2501',
+        ),
+        (
+          match: prov == 'OpenAI Direct' ||
+              id.startsWith('gpt') ||
+              id.startsWith('o3'),
+          endpoint: 'https://api.openai.com/v1/chat/completions',
+          key: settings.openaiApiKey,
+          fallbackModel: 'openai/$id',
+        ),
+        (
+          match: prov == 'Anthropic Direct' || id.startsWith('claude'),
+          endpoint: 'https://api.anthropic.com/v1/chat/completions',
+          key: settings.anthropicApiKey,
+          fallbackModel: id.contains('3-7')
               ? 'anthropic/claude-3.7-sonnet'
-              : 'anthropic/claude-3.5-sonnet';
+              : 'anthropic/claude-3.5-sonnet',
+        ),
+      ];
+      final matched = directProviders.where((p) => p.match).firstOrNull;
+      if (matched != null) {
+        if (matched.key.isNotEmpty) {
+          endpoint = matched.endpoint;
+          apiKey = matched.key;
+        } else if (settings.openrouterApiKey.isNotEmpty) {
+          endpoint = 'https://openrouter.ai/api/v1/chat/completions';
+          apiKey = settings.openrouterApiKey;
+          model = matched.fallbackModel;
         } else {
-          endpoint = 'https://api.anthropic.com/v1/chat/completions';
+          endpoint = matched.endpoint;
           apiKey = '';
         }
       } else {
@@ -1377,14 +1350,16 @@ ${_tools.mcpDescription.isEmpty ? '' : 'MCP-инструменты (аргуме
     notifyListeners();
   }
 
+  static final _writeActionRegex = RegExp(
+    r'<action\s+type="write_file"\s+path="([^"]+)">([\s\S]*?)<\/action>',
+  );
+  static final _cmdActionRegex = RegExp(
+    r'<action\s+type="run_command">([\s\S]*?)<\/action>',
+  );
+
   void _parseActions(ChatMessage msg) {
     final text = msg.text;
-    final writeRegExp = RegExp(
-      r'<action\s+type="write_file"\s+path="([^"]+)">([\s\S]*?)<\/action>',
-    );
-    final matches = writeRegExp.allMatches(text);
-
-    for (final match in matches) {
+    for (final match in _writeActionRegex.allMatches(text)) {
       final path = match.group(1)?.trim() ?? '';
       final content = match.group(2)?.trim() ?? '';
       if (path.isNotEmpty) {
@@ -1394,11 +1369,7 @@ ${_tools.mcpDescription.isEmpty ? '' : 'MCP-инструменты (аргуме
       }
     }
 
-    final cmdRegExp = RegExp(
-      r'<action\s+type="run_command">([\s\S]*?)<\/action>',
-    );
-    final cmdMatches = cmdRegExp.allMatches(text);
-    for (final match in cmdMatches) {
+    for (final match in _cmdActionRegex.allMatches(text)) {
       final cmd = match.group(1)?.trim() ?? '';
       if (cmd.isNotEmpty) {
         msg.actions.add(
@@ -1454,11 +1425,7 @@ ${_tools.mcpDescription.isEmpty ? '' : 'MCP-инструменты (аргуме
       await file.writeAsString(action.content!);
       action.isExecuted = true;
       action.isUndone = false;
-      try {
-        await LiveTelemetryService.instance.onFileUpdated?.call(fullPath);
-      } catch (e) {
-        debugPrint('[QuantumAiAgent] Live reload error: $e');
-      }
+      await _notifyFileUpdated(fullPath);
       notifyListeners();
       return true;
     } catch (e) {
@@ -1468,6 +1435,14 @@ ${_tools.mcpDescription.isEmpty ? '' : 'MCP-инструменты (аргуме
     } finally {
       action.isExecuting = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> _notifyFileUpdated(String fullPath) async {
+    try {
+      await LiveTelemetryService.instance.onFileUpdated?.call(fullPath);
+    } catch (e) {
+      debugPrint('[QuantumAiAgent] Live reload error: $e');
     }
   }
 
@@ -1489,11 +1464,7 @@ ${_tools.mcpDescription.isEmpty ? '' : 'MCP-инструменты (аргуме
       }
       action.isUndone = true;
       action.isExecuted = false;
-      try {
-        await LiveTelemetryService.instance.onFileUpdated?.call(fullPath);
-      } catch (e) {
-        debugPrint('[QuantumAiAgent] Live reload error: $e');
-      }
+      await _notifyFileUpdated(fullPath);
       notifyListeners();
       return true;
     } catch (e) {
@@ -1502,8 +1473,7 @@ ${_tools.mcpDescription.isEmpty ? '' : 'MCP-инструменты (аргуме
     }
   }
 
-  /// Сколько правок агента сейчас применено и может быть откачено.
-  int get undoableCount => _messages
+  Iterable<AgentAction> get _undoableActions => _messages
       .expand((m) => m.actions)
       .where(
         (a) =>
@@ -1511,24 +1481,15 @@ ${_tools.mcpDescription.isEmpty ? '' : 'MCP-инструменты (аргуме
             a.isExecuted &&
             a.backupTaken &&
             !a.isUndone,
-      )
-      .length;
+      );
+
+  /// Сколько правок агента сейчас применено и может быть откачено.
+  int get undoableCount => _undoableActions.length;
 
   /// «↩ Откатить все изменения агента» (в обратном порядке применения).
   Future<int> undoAllAgentChanges() async {
-    final list = _messages
-        .expand((m) => m.actions)
-        .where(
-          (a) =>
-              a.type == 'write_file' &&
-              a.isExecuted &&
-              a.backupTaken &&
-              !a.isUndone,
-        )
-        .toList()
-        .reversed;
     var n = 0;
-    for (final a in list) {
+    for (final a in _undoableActions.toList().reversed) {
       if (await undoWriteAction(a)) n++;
     }
     return n;

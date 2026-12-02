@@ -157,6 +157,15 @@ class DatabaseViewerService extends StateNotifier<DatabaseViewerState> {
     }
   }
 
+  void _recordHistory(String sql) {
+    final history = List<String>.from(state.queryHistory);
+    if (!history.contains(sql)) {
+      history.insert(0, sql);
+      if (history.length > 50) history.removeLast();
+    }
+    state = state.copyWith(queryHistory: history);
+  }
+
   Future<QueryResult> executeQuery(String sql) async {
     if (_db == null) {
       return const QueryResult(
@@ -177,13 +186,7 @@ class DatabaseViewerService extends StateNotifier<DatabaseViewerState> {
 
         final columns = results.isNotEmpty ? results.first.keys.toList() : <String>[];
         final rows = results.map((r) => columns.map((c) => r[c]).toList()).toList();
-
-        final history = List<String>.from(state.queryHistory);
-        if (!history.contains(sql)) {
-          history.insert(0, sql);
-          if (history.length > 50) history.removeLast();
-        }
-        state = state.copyWith(queryHistory: history);
+        _recordHistory(sql);
 
         return QueryResult(
           columns: columns,
@@ -193,13 +196,7 @@ class DatabaseViewerService extends StateNotifier<DatabaseViewerState> {
       } else {
         final affected = await _db!.rawUpdate(sql);
         stopwatch.stop();
-
-        final history = List<String>.from(state.queryHistory);
-        if (!history.contains(sql)) {
-          history.insert(0, sql);
-          if (history.length > 50) history.removeLast();
-        }
-        state = state.copyWith(queryHistory: history);
+        _recordHistory(sql);
 
         return QueryResult(
           columns: [],

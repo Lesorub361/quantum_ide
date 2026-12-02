@@ -165,21 +165,40 @@ class ProcessManager(
         pb.redirectErrorStream(true)
 
         val process = pb.start()
-        val output = StringBuilder()
-        val reader = BufferedReader(InputStreamReader(process.inputStream))
-
-        var line: String?
-        while (reader.readLine().also { line = it } != null) {
-            val l = line ?: continue
-            if (l.contains("proot warning") || l.contains("can't sanitize")) {
-                continue
+        val timedOut = java.util.concurrent.atomic.AtomicBoolean(false)
+        val watchdog = Thread({
+            try {
+                if (!process.waitFor(timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS)) {
+                    timedOut.set(true)
+                    android.util.Log.w("ProcessManager", "Process timed out after ${timeoutSeconds}s, killing forcibly")
+                    process.destroyForcibly()
+                }
+            } catch (_: InterruptedException) {
             }
-            output.appendLine(l)
+        }, "ProotWatchdog").apply {
+            isDaemon = true
+            start()
         }
 
-        val exited = process.waitFor(timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS)
-        if (!exited) {
-            process.destroyForcibly()
+        val output = StringBuilder()
+        try {
+            BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
+                var line: String?
+                while (reader.readLine().also { line = it } != null) {
+                    val l = line ?: continue
+                    if (l.contains("proot warning") || l.contains("can't sanitize")) {
+                        android.util.Log.d("ProcessManager", l)
+                        continue
+                    }
+                    output.appendLine(l)
+                }
+            }
+            process.waitFor()
+        } finally {
+            watchdog.interrupt()
+        }
+
+        if (timedOut.get()) {
             throw RuntimeException("Command timed out after ${timeoutSeconds}s")
         }
 

@@ -43,16 +43,14 @@ class UnfocusRouteObserver extends NavigatorObserver {
   }
 }
 
+GoRoute _route(String path, Widget page) =>
+    GoRoute(path: path, builder: (_, __) => page);
+
 final appRouter = GoRouter(
   initialLocation: '/bootstrap',
-  observers: [
-    UnfocusRouteObserver(),
-  ],
+  observers: [UnfocusRouteObserver()],
   routes: [
-    GoRoute(
-      path: '/bootstrap',
-      builder: (context, state) => const BootstrapPage(),
-    ),
+    _route('/bootstrap', const BootstrapPage()),
     // Embedded PocketStrike AI workstation (its own nested navigator).
     GoRoute(
       path: '/pocketstrike',
@@ -66,38 +64,14 @@ final appRouter = GoRouter(
     ShellRoute(
       builder: (context, state, child) => MainLayout(child: child),
       routes: [
-        GoRoute(
-          path: '/',
-          builder: (context, state) => const HomePage(),
-        ),
-        GoRoute(
-          path: '/explorer',
-          builder: (context, state) => const FileExplorerPage(),
-        ),
-        GoRoute(
-          path: '/editor',
-          builder: (context, state) => const EditorPage(),
-        ),
-        GoRoute(
-          path: '/preview',
-          builder: (context, state) => const PreviewPage(),
-        ),
-        GoRoute(
-          path: '/terminal',
-          builder: (context, state) => const TerminalPage(),
-        ),
-        GoRoute(
-          path: '/servers',
-          builder: (context, state) => const ServerPage(),
-        ),
-        GoRoute(
-          path: '/packages',
-          builder: (context, state) => const PackagePage(),
-        ),
-        GoRoute(
-          path: '/settings',
-          builder: (context, state) => const SettingsPage(),
-        ),
+        _route('/', const HomePage()),
+        _route('/explorer', const FileExplorerPage()),
+        _route('/editor', const EditorPage()),
+        _route('/preview', const PreviewPage()),
+        _route('/terminal', const TerminalPage()),
+        _route('/servers', const ServerPage()),
+        _route('/packages', const PackagePage()),
+        _route('/settings', const SettingsPage()),
         GoRoute(
           path: '/preview-file',
           builder: (context, state) {
@@ -105,38 +79,14 @@ final appRouter = GoRouter(
             return FilePreviewWidget(filePath: filePath);
           },
         ),
-        GoRoute(
-          path: '/rest-client',
-          builder: (context, state) => const RestClientPage(),
-        ),
-        GoRoute(
-          path: '/github',
-          builder: (context, state) => const GitHubPage(),
-        ),
-        GoRoute(
-          path: '/logs',
-          builder: (context, state) => TalkerScreen(talker: TalkerService.talker),
-        ),
-        GoRoute(
-          path: '/git-graph',
-          builder: (context, state) => const GitGraphPage(),
-        ),
-        GoRoute(
-          path: '/network-inspector',
-          builder: (context, state) => const NetworkInspectorScreen(),
-        ),
-        GoRoute(
-          path: '/database-viewer',
-          builder: (context, state) => const DatabaseViewerPage(),
-        ),
-        GoRoute(
-          path: '/devtools',
-          builder: (context, state) => const DevToolsPage(),
-        ),
-        GoRoute(
-          path: '/sftp-explorer',
-          builder: (context, state) => const SftpExplorerPage(),
-        ),
+        _route('/rest-client', const RestClientPage()),
+        _route('/github', const GitHubPage()),
+        _route('/logs', TalkerScreen(talker: TalkerService.talker)),
+        _route('/git-graph', const GitGraphPage()),
+        _route('/network-inspector', const NetworkInspectorScreen()),
+        _route('/database-viewer', const DatabaseViewerPage()),
+        _route('/devtools', const DevToolsPage()),
+        _route('/sftp-explorer', const SftpExplorerPage()),
       ],
     ),
   ],

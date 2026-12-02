@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/core/constants/native_channels.dart';
+import 'package:quantum_ide/core/providers/locale_provider.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:quantum_ide/models/adb_device.dart';
 import 'runtime_service.dart';
 
@@ -64,6 +66,17 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
   // Lazy: do not spawn PRoot/adb start-server until devices panel or run flow requests it.
   AdbDeviceService(this._ref) : super(const AdbDeviceState());
 
+  AppLocalizations get _l10n => _ref.read(localizationsProvider);
+
+  List<Map<String, dynamic>> _parseUsbList(List<dynamic>? raw) {
+    if (raw == null) return const [];
+    return [for (final item in raw) if (item is Map) Map<String, dynamic>.from(item)];
+  }
+
+  Future<String> _restartAdbDaemon(RuntimeService runtime) => runtime.runCommand(
+    'adb kill-server 2>/dev/null; sleep 0.5; timeout 5 adb start-server 2>/dev/null || true',
+  );
+
   Future<void> init() async {
     await _ensureAdbPrepared();
     await checkUsbHostSupport();
@@ -104,31 +117,21 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
   /// Checks whether this device supports USB Host mode (OTG) and lists attached USB devices
   Future<void> checkUsbHostSupport({bool autoRequestPermission = true}) async {
     if (!Platform.isAndroid) {
-      final usbDir = Directory('/dev/bus/usb');
-      final supported = await usbDir.exists();
+      final supported = await Directory('/dev/bus/usb').exists();
       state = state.copyWith(isUsbHostSupported: supported);
       return;
     }
 
     try {
-      final bool? isSupported = await _nativeChannel.invokeMethod<bool>('isUsbHostSupported');
-      final List<dynamic>? rawDevices = await _nativeChannel.invokeMethod<List<dynamic>>(
+      final isSupported = await _nativeChannel.invokeMethod<bool>('isUsbHostSupported');
+      final rawDevices = await _nativeChannel.invokeMethod<List<dynamic>>(
         'getConnectedUsbDevices',
         {'autoRequestPermission': autoRequestPermission},
       );
 
-      final List<Map<String, dynamic>> parsedList = [];
-      if (rawDevices != null) {
-        for (final item in rawDevices) {
-          if (item is Map) {
-            parsedList.add(Map<String, dynamic>.from(item));
-          }
-        }
-      }
-
       state = state.copyWith(
         isUsbHostSupported: isSupported ?? true,
-        rawUsbDevices: parsedList,
+        rawUsbDevices: _parseUsbList(rawDevices),
       );
     } catch (e) {
       debugPrint('[AdbDeviceService] Error checking USB host: $e');
@@ -139,35 +142,24 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
   Future<String> connectUsbOtg() async {
     if (!Platform.isAndroid) {
       await refreshDevices();
-      return 'Проверка USB завершена';
+      return _l10n.adbUsbCheckDone;
     }
     try {
-      final List<dynamic>? rawDevices = await _nativeChannel.invokeMethod<List<dynamic>>('connectUsbOtg');
-      final List<Map<String, dynamic>> parsedList = [];
-      if (rawDevices != null) {
-        for (final item in rawDevices) {
-          if (item is Map) {
-            parsedList.add(Map<String, dynamic>.from(item));
-          }
-        }
-      }
+      final parsedList = _parseUsbList(
+        await _nativeChannel.invokeMethod<List<dynamic>>('connectUsbOtg'),
+      );
       state = state.copyWith(rawUsbDevices: parsedList);
       await refreshDevices();
 
-      if (parsedList.isEmpty) {
-        return 'Физические USB-устройства не обнаружены. Проверьте кабель Type-C и включите «Подключение OTG» в настройках.';
+      if (parsedList.isEmpty) return _l10n.adbNoUsbDevices;
+      final adbCapable = parsedList.where((d) => d['hasAdbInterface'] == true);
+      if (adbCapable.isEmpty) return _l10n.adbUsbDebuggingDisabled;
+      if (adbCapable.any((d) => d['hasPermission'] != true)) {
+        return _l10n.adbUsbConfirmPermission;
       }
-      final adbCapable = parsedList.where((d) => d['hasAdbInterface'] == true).toList();
-      if (adbCapable.isEmpty) {
-        return 'Телефон подключен по USB, но «Отладка по USB» на втором телефоне выключена (режим только зарядки/MTP).';
-      }
-      final noPerm = adbCapable.where((d) => d['hasPermission'] != true).toList();
-      if (noPerm.isNotEmpty) {
-        return 'Подтвердите системное окно Android «Разрешить доступ к USB-устройству» и нажмите «Подключить USB» ещё раз.';
-      }
-      return 'USB-OTG мост активен! Подтвердите отладку (RSA-ключ) на экране второго телефона.';
+      return _l10n.adbUsbOtgActive;
     } catch (e) {
-      return 'Ошибка USB OTG: $e';
+      return _l10n.adbUsbOtgError(e.toString());
     }
   }
 
@@ -223,8 +215,7 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
 
       final List<AdbDevice> parsed = [];
 
-      final lines = output.split('\n');
-      for (final line in lines) {
+      for (final line in output.split('\n')) {
         final trimmed = line.trim();
         if (trimmed.isEmpty ||
             trimmed.startsWith('List of devices') ||
@@ -260,11 +251,10 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
             final modelOut = dev.model.isEmpty
                 ? (await runtime.runCommand('timeout 2 adb -s ${dev.id} shell getprop ro.product.model 2>/dev/null || true')).trim()
                 : dev.model;
-            final devWithVersion = dev.copyWith(
+            enriched.add(dev.copyWith(
               model: modelOut.isNotEmpty ? modelOut : dev.model,
               androidVersion: cleanVersion.isNotEmpty ? 'Android $cleanVersion' : null,
-            );
-            enriched.add(devWithVersion);
+            ));
           } catch (_) {
             enriched.add(dev);
           }
@@ -318,28 +308,20 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
   }
 
   String _formatAdbError(String raw) {
-    var clean = raw.replaceFirst(RegExp(r'^Exception:\s*'), '');
-    clean = clean.replaceFirst(RegExp(r'^Command failed \(exit code \d+\):\s*'), '');
-    clean = clean.trim();
+    final clean = raw
+        .replaceFirst(RegExp(r'^Exception:\s*'), '')
+        .replaceFirst(RegExp(r'^Command failed \(exit code \d+\):\s*'), '')
+        .trim();
 
-    if (clean.contains('protocol fault')) {
-      return 'Сбой протокола ADB (protocol fault):\n'
-          '1. Отключите VPN на телефоне (VPN на Android перехватывает локальный Wi-Fi трафик и ломает ADB сокеты).\n'
-          '2. Для Android 11+ нужно сначала выполнить «2. Сопряжение по коду» (с кодом из 6 цифр).\n'
-          '3. ADB сервер был автоматически перезапущен для восстановления.';
-    }
+    if (clean.contains('protocol fault')) return _l10n.adbProtocolFault;
     if (clean.contains('failed to connect') ||
         clean.contains('Connection refused') ||
         clean.contains('timed out') ||
         clean.contains('Connection reset')) {
-      return 'Не удалось подключиться к $clean:\n'
-          '1. Отключите VPN (VPN направляет трафик на удалённый сервер вместо локальной сети Wi-Fi).\n'
-          '2. Убедитесь, что оба телефона в одной Wi-Fi сети (или раздайте Wi-Fi с одного телефона на другой).\n'
-          '3. Проверьте, что на втором телефоне включен экран и активна «Беспроводная отладка» (порт мог измениться).';
+      return _l10n.adbConnectFailedDetail(clean);
     }
     if (clean.contains('unknown command pair') || clean.contains('unknown command')) {
-      return 'В системе установлен устаревший ADB (Ubuntu 20.04) без команды "pair" (Android 11+).\n'
-          'Обновите ADB кнопкой ниже или выполните команду обновления в терминале.';
+      return _l10n.adbOutdatedNoPair;
     }
     return clean;
   }
@@ -359,24 +341,22 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
         'adb kill-server 2>/dev/null; sleep 0.5; adb start-server 2>/dev/null || true'
       );
       final ver = await runtime.runCommand('adb version 2>&1 || true');
-      return '✅ ADB успешно обновлён до современной версии:\n${ver.trim()}';
+      return _l10n.adbUpgradeSuccess(ver.trim());
     } catch (e) {
-      return 'Ошибка обновления ADB: $e';
+      return _l10n.adbUpgradeError(e.toString());
     }
   }
 
-  String _stripAdbDaemonLines(String raw) {
-    return raw
-        .split('\n')
-        .where((l) => !l.trim().startsWith('* daemon '))
-        .join('\n')
-        .trim();
-  }
+  String _stripAdbDaemonLines(String raw) => raw
+      .split('\n')
+      .where((l) => !l.trim().startsWith('* daemon '))
+      .join('\n')
+      .trim();
 
   /// Connect to device via Wi-Fi ADB (e.g. `192.168.1.100:5555`)
   Future<String> connectWifi(String ipAndPort) async {
     final clean = ipAndPort.trim();
-    if (clean.isEmpty) return 'Укажите IP и порт (например 192.168.1.15:5555)';
+    if (clean.isEmpty) return _l10n.adbEnterIpPort;
 
     final runtime = _ref.read(runtimeServiceProvider);
     try {
@@ -397,7 +377,7 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
           cleanRes.contains('cannot connect') ||
           cleanRes.contains('failed') ||
           cleanRes.isEmpty) {
-        await runtime.runCommand('adb kill-server 2>/dev/null; sleep 0.5; timeout 5 adb start-server 2>/dev/null || true');
+        await _restartAdbDaemon(runtime);
         final retry = _stripAdbDaemonLines(
           await runtime.runCommand('timeout 10 adb connect $clean 2>&1 || true'),
         );
@@ -406,16 +386,14 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
           return '✅ $retry';
         }
         final msg = _formatAdbError(retry.isNotEmpty ? retry : cleanRes);
-        return msg.isNotEmpty
-            ? msg
-            : 'Таймаут подключения к $clean. Проверьте IP, основной порт отладки по Wi-Fi и отсутствие изоляции клиентов (AP Isolation) в Wi-Fi сети.';
+        return msg.isNotEmpty ? msg : _l10n.adbWifiTimeout(clean);
       }
       await refreshDevices();
       final msg = _formatAdbError(cleanRes);
-      return msg.isNotEmpty ? msg : 'Ответ ADB: $cleanRes';
+      return msg.isNotEmpty ? msg : _l10n.adbResponsePrefix(cleanRes);
     } catch (e) {
       try {
-        await runtime.runCommand('adb kill-server 2>/dev/null; sleep 0.5; timeout 5 adb start-server 2>/dev/null || true');
+        await _restartAdbDaemon(runtime);
       } catch (_) {}
       return _formatAdbError(e.toString());
     }
@@ -426,7 +404,7 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
     final cleanIp = ipAndPort.trim();
     final cleanCode = pairingCode.trim();
     if (cleanIp.isEmpty || cleanCode.isEmpty) {
-      return 'Укажите IP:порт и код сопряжения (6 цифр)';
+      return _l10n.adbEnterIpPortAndCode;
     }
 
     final runtime = _ref.read(runtimeServiceProvider);
@@ -440,7 +418,7 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
       final cleanRes = _stripAdbDaemonLines(res);
       if (cleanRes.contains('Successfully paired') || cleanRes.contains('paired to')) {
         await refreshDevices();
-        return '✅ Устройство успешно сопряжено! Теперь переключите режим на «Прямое подключение» и введите основной порт из «Отладки по Wi-Fi».';
+        return _l10n.adbPairedSuccess;
       }
 
       // If adb is too old and lacks 'pair' command (Ubuntu 20.04 default), auto-upgrade adb
@@ -452,32 +430,30 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
           );
           await refreshDevices();
           if (retry.contains('Successfully paired') || retry.contains('paired to')) {
-            return '✅ ADB обновлён и устройство успешно сопряжено! Теперь переключите режим на «Прямое подключение» и введите основной порт из «Отладки по Wi-Fi».';
+            return _l10n.adbPairedSuccess;
           }
           return _formatAdbError(retry.isNotEmpty ? retry : cleanRes);
         } catch (_) {}
       }
 
       if (cleanRes.contains('protocol fault') || cleanRes.contains('failed') || cleanRes.isEmpty) {
-        await runtime.runCommand('adb kill-server 2>/dev/null; sleep 0.5; timeout 5 adb start-server 2>/dev/null || true');
+        await _restartAdbDaemon(runtime);
         final retry = _stripAdbDaemonLines(
           await runtime.runCommand('timeout 12 adb pair $cleanIp $cleanCode 2>&1 || true'),
         );
         await refreshDevices();
         if (retry.contains('Successfully paired') || retry.contains('paired to')) {
-          return '✅ Устройство успешно сопряжено! Теперь переключите режим на «Прямое подключение» и введите основной порт из «Отладки по Wi-Fi».';
+          return _l10n.adbPairedSuccess;
         }
         final msg = _formatAdbError(retry.isNotEmpty ? retry : cleanRes);
-        return msg.isNotEmpty
-            ? msg
-            : 'Нет ответа от $cleanIp при сопряжении. Убедитесь, что окно с 6-значным кодом открыто на экране телефона, а в Wi-Fi сети нет изоляции клиентов (AP Isolation).';
+        return msg.isNotEmpty ? msg : _l10n.adbPairTimeout(cleanIp);
       }
       await refreshDevices();
       final msg = _formatAdbError(cleanRes);
-      return msg.isNotEmpty ? msg : 'Ответ ADB: $cleanRes';
+      return msg.isNotEmpty ? msg : _l10n.adbResponsePrefix(cleanRes);
     } catch (e) {
       try {
-        await runtime.runCommand('adb kill-server 2>/dev/null; sleep 0.5; timeout 5 adb start-server 2>/dev/null || true');
+        await _restartAdbDaemon(runtime);
       } catch (_) {}
       return _formatAdbError(e.toString());
     }
@@ -491,7 +467,7 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
       await refreshDevices();
       return res.trim();
     } catch (e) {
-      return 'Ошибка: $e';
+      return e.toString();
     }
   }
 
@@ -501,9 +477,9 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
     try {
       await runtime.runCommand('adb reconnect offline 2>/dev/null; adb disconnect $deviceId 2>/dev/null; sleep 0.4; adb connect $deviceId 2>&1 || true');
       await refreshDevices();
-      return 'Сброс и повторное подключение $deviceId выполнено';
+      return _l10n.adbReconnectDone(deviceId);
     } catch (e) {
-      return 'Ошибка переподключения: $e';
+      return e.toString();
     }
   }
 
@@ -513,9 +489,9 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
     try {
       final res = await runtime.runCommand('adb kill-server 2>/dev/null; sleep 0.5; adb start-server 2>&1 || true');
       await refreshDevices();
-      return res.trim().isNotEmpty ? res.trim() : 'ADB сервер успешно перезапущен';
+      return res.trim().isNotEmpty ? res.trim() : _l10n.adbServerRestarted;
     } catch (e) {
-      return 'Ошибка перезапуска: $e';
+      return e.toString();
     }
   }
 
@@ -527,9 +503,7 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
     String? deviceId,
   }) async {
     final targetId = deviceId ?? state.selectedDevice?.id;
-    if (targetId == null) {
-      return 'Целевое устройство не выбрано или не подключено';
-    }
+    if (targetId == null) return _l10n.adbNoTargetDevice;
 
     final resolvedPkg = (packageName != null && packageName.isNotEmpty)
         ? packageName
@@ -548,22 +522,20 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
     try {
       final output = await runtime.runCommand(cmd.toString());
       if (output.contains('INSTALL_FAILED_USER_RESTRICTED')) {
-        return 'Ошибка Xiaomi: включите «Установка через USB» в «Настройках для разработчиков» на подключаемом телефоне.';
+        return _l10n.adbXiaomiRestricted;
       }
       return output.trim();
     } catch (e) {
       if (e.toString().contains('INSTALL_FAILED_USER_RESTRICTED')) {
-        return 'Ошибка Xiaomi: включите «Установка через USB» в «Настройках для разработчиков» на подключаемом телефоне.';
+        return _l10n.adbXiaomiRestricted;
       }
-      return 'Ошибка установки: $e';
+      return e.toString();
     }
   }
 
   /// Installs any compiled APK directly onto this phone (host device) via Android PackageInstaller
   Future<String> installApkOnHostPhone(String prootApkPath, {bool launchAfterInstall = true}) async {
-    if (!Platform.isAndroid) {
-      return 'Локальная установка APK поддерживается только на Android';
-    }
+    if (!Platform.isAndroid) return _l10n.adbHostInstallAndroidOnly;
     try {
       final filesDir = await _nativeChannel.invokeMethod<String>('getFilesDir') ??
           '/data/user/0/com.example.quantum_ide/files';
@@ -582,9 +554,9 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
         'apkPath': hostPath,
         'launchAfterInstall': launchAfterInstall,
       });
-      return 'Запущен системный установщик Android для $prootApkPath';
+      return _l10n.adbHostInstallLaunched(prootApkPath);
     } catch (e) {
-      return 'Ошибка локальной установки APK: $e';
+      return e.toString();
     }
   }
 
@@ -696,7 +668,7 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
   /// Takes screenshot from target device and copies it to local workspace
   Future<String> takeScreenshot({String? localDestPath, String? deviceId}) async {
     final targetId = deviceId ?? state.selectedDevice?.id;
-    if (targetId == null) throw Exception('Целевой телефон не подключен');
+    if (targetId == null) throw Exception(_l10n.adbNoTargetDevice);
 
     final runtime = _ref.read(runtimeServiceProvider);
     final timestamp = DateTime.now().millisecondsSinceEpoch;
@@ -707,7 +679,7 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
     await runtime.runCommand(cmd);
 
     if (!await File(dest).exists()) {
-      throw Exception('Не удалось сохранить скриншот с устройства');
+      throw Exception('Failed to save screenshot from device');
     }
     return dest;
   }
@@ -715,7 +687,7 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
   /// Dumps UIAutomator XML from target device
   Future<String> dumpUiHierarchy({String? deviceId}) async {
     final targetId = deviceId ?? state.selectedDevice?.id;
-    if (targetId == null) throw Exception('Целевой телефон не подключен');
+    if (targetId == null) throw Exception(_l10n.adbNoTargetDevice);
 
     final runtime = _ref.read(runtimeServiceProvider);
     final localPath = '/tmp/quantum_window_dump_${DateTime.now().millisecondsSinceEpoch}.xml';
@@ -729,73 +701,53 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
       await f.delete().catchError((_) => f);
       return content;
     }
-    throw Exception('Не удалось извлечь иерархию интерфейса (UI hierarchy)');
+    throw Exception('Failed to dump UI hierarchy');
+  }
+
+  Future<void> _runInputCommand(String? deviceId, String inputArgs, {int timeout = 4}) async {
+    final targetId = deviceId ?? state.selectedDevice?.id;
+    if (targetId == null) return;
+    try {
+      await _ref.read(runtimeServiceProvider).runCommand(
+        'timeout $timeout adb -s $targetId shell input $inputArgs 2>/dev/null || true',
+      );
+    } catch (_) {}
   }
 
   /// Sends tap at coordinate (x, y) on target device
-  Future<void> sendTap(int x, int y, {String? deviceId}) async {
-    final targetId = deviceId ?? state.selectedDevice?.id;
-    if (targetId == null) return;
-    final runtime = _ref.read(runtimeServiceProvider);
-    try {
-      await runtime.runCommand(
-        'timeout 4 adb -s $targetId shell input tap $x $y 2>/dev/null || true',
-      );
-    } catch (_) {}
-  }
+  Future<void> sendTap(int x, int y, {String? deviceId}) =>
+      _runInputCommand(deviceId, 'tap $x $y');
 
   /// Sends text to target device
   Future<void> sendText(String text, {String? deviceId}) async {
-    final targetId = deviceId ?? state.selectedDevice?.id;
-    if (targetId == null || text.isEmpty) return;
-    final runtime = _ref.read(runtimeServiceProvider);
-    try {
-      final escaped = text
-          .replaceAll('\\', '\\\\')
-          .replaceAll(' ', '%s')
-          .replaceAll('"', '\\"')
-          .replaceAll("'", "\\'")
-          .replaceAll('&', '\\&')
-          .replaceAll('(', '\\(')
-          .replaceAll(')', '\\)')
-          .replaceAll(';', '\\;')
-          .replaceAll('<', '\\<')
-          .replaceAll('>', '\\>');
-      final bashSafe = escaped.replaceAll("'", "'\"'\"'");
-      await runtime.runCommand(
-        "timeout 5 adb -s $targetId shell input text '$bashSafe' 2>/dev/null || true",
-      );
-    } catch (_) {}
+    if (text.isEmpty) return;
+    final escaped = text
+        .replaceAll('\\', '\\\\')
+        .replaceAll(' ', '%s')
+        .replaceAll('"', '\\"')
+        .replaceAll("'", "\\'")
+        .replaceAll('&', '\\&')
+        .replaceAll('(', '\\(')
+        .replaceAll(')', '\\)')
+        .replaceAll(';', '\\;')
+        .replaceAll('<', '\\<')
+        .replaceAll('>', '\\>');
+    final bashSafe = escaped.replaceAll("'", "'\"'\"'");
+    await _runInputCommand(deviceId, "text '$bashSafe'", timeout: 5);
   }
 
   /// Sends swipe gesture
-  Future<void> sendSwipe(int x1, int y1, int x2, int y2, {int durationMs = 300, String? deviceId}) async {
-    final targetId = deviceId ?? state.selectedDevice?.id;
-    if (targetId == null) return;
-    final runtime = _ref.read(runtimeServiceProvider);
-    try {
-      await runtime.runCommand(
-        'timeout 5 adb -s $targetId shell input swipe $x1 $y1 $x2 $y2 $durationMs 2>/dev/null || true',
-      );
-    } catch (_) {}
-  }
+  Future<void> sendSwipe(int x1, int y1, int x2, int y2, {int durationMs = 300, String? deviceId}) =>
+      _runInputCommand(deviceId, 'swipe $x1 $y1 $x2 $y2 $durationMs', timeout: 5);
 
   /// Sends keyevent (e.g. 4 for Back, 3 for Home, 66 for Enter)
-  Future<void> sendKeyEvent(int keyCode, {String? deviceId}) async {
-    final targetId = deviceId ?? state.selectedDevice?.id;
-    if (targetId == null) return;
-    final runtime = _ref.read(runtimeServiceProvider);
-    try {
-      await runtime.runCommand(
-        'timeout 4 adb -s $targetId shell input keyevent $keyCode 2>/dev/null || true',
-      );
-    } catch (_) {}
-  }
+  Future<void> sendKeyEvent(int keyCode, {String? deviceId}) =>
+      _runInputCommand(deviceId, 'keyevent $keyCode');
 
   /// Fetches recent error/crash logcat entries
   Future<String> getLogcatErrors({int lines = 80, String? deviceId}) async {
     final targetId = deviceId ?? state.selectedDevice?.id;
-    if (targetId == null) return 'Телефон не подключен';
+    if (targetId == null) return _l10n.adbNoTargetDevice;
     final runtime = _ref.read(runtimeServiceProvider);
     try {
       final out = await runtime.runCommand(
@@ -803,7 +755,7 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
       );
       return out.trim();
     } catch (e) {
-      return 'Ошибка получения логов: $e';
+      return e.toString();
     }
   }
 
@@ -824,9 +776,9 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
       );
       await refreshDevices();
       final ver = await runtime.runCommand('/root/android-sdk/platform-tools/adb version 2>&1 || true');
-      return '✅ ADB проверен и готов к работе:\n${ver.trim()}';
+      return _l10n.adbEnvChecked(ver.trim());
     } catch (e) {
-      return 'Ошибка проверки ADB: $e';
+      return e.toString();
     }
   }
 

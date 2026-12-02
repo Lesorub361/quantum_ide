@@ -824,57 +824,33 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
     );
   }
 
-  Color _getGitStatusColor(WidgetRef ref, String nodePath, bool isDirectory) {
-    final gitState = ref.watch(gitProvider);
-    final status = gitState.status;
-    if (status == null) return Colors.white70;
-
+  ({Color color, String letter})? _gitStatusInfo(
+    WidgetRef ref,
+    String nodePath,
+    bool isDirectory, {
+    required bool watch,
+  }) {
+    final status = (watch ? ref.watch(gitProvider) : ref.read(gitProvider)).status;
     final currentWorkspace = ref.read(workspaceProvider).currentPath;
-    if (currentWorkspace == null) return Colors.white70;
-    final relativePath = p.relative(nodePath, from: currentWorkspace);
-    
-    if (isDirectory) {
-      if (status.modifiedFiles.any((f) => f.startsWith('$relativePath/'))) return Colors.blueAccent;
-      if (status.stagedFiles.any((f) => f.startsWith('$relativePath/'))) return Colors.greenAccent;
-      if (status.untrackedFiles.any((f) => f.startsWith('$relativePath/'))) return Colors.orangeAccent;
-    } else {
-      if (status.modifiedFiles.contains(relativePath)) return Colors.blueAccent;
-      if (status.stagedFiles.contains(relativePath)) return Colors.greenAccent;
-      if (status.untrackedFiles.contains(relativePath)) return Colors.orangeAccent;
-    }
-    
-    return Colors.white70;
+    if (status == null || currentWorkspace == null) return null;
+
+    final rel = p.relative(nodePath, from: currentWorkspace);
+    bool has(List<String> files) => isDirectory
+        ? files.any((f) => f.startsWith('$rel/'))
+        : files.contains(rel);
+
+    if (has(status.modifiedFiles)) return (color: Colors.blueAccent, letter: 'M');
+    if (has(status.stagedFiles)) return (color: Colors.greenAccent, letter: 'A');
+    if (has(status.untrackedFiles)) return (color: Colors.orangeAccent, letter: 'U');
+    return null;
   }
 
+  Color _getGitStatusColor(WidgetRef ref, String nodePath, bool isDirectory) =>
+      _gitStatusInfo(ref, nodePath, isDirectory, watch: true)?.color ?? Colors.white70;
+
   Widget _buildGitBadge(Color color, WidgetRef ref, String nodePath, bool isDirectory) {
-    final gitState = ref.read(gitProvider);
-    final status = gitState.status;
-    if (status == null) return const SizedBox.shrink();
-
-    final currentWorkspace = ref.read(workspaceProvider).currentPath;
-    if (currentWorkspace == null) return const SizedBox.shrink();
-    final relativePath = p.relative(nodePath, from: currentWorkspace);
-    String letter = '';
-    
-    if (isDirectory) {
-      if (status.modifiedFiles.any((f) => f.startsWith('$relativePath/'))) {
-        letter = 'M';
-      } else if (status.stagedFiles.any((f) => f.startsWith('$relativePath/'))) {
-        letter = 'A';
-      } else if (status.untrackedFiles.any((f) => f.startsWith('$relativePath/'))) {
-        letter = 'U';
-      }
-    } else {
-      if (status.modifiedFiles.contains(relativePath)) {
-        letter = 'M';
-      } else if (status.stagedFiles.contains(relativePath)) {
-        letter = 'A';
-      } else if (status.untrackedFiles.contains(relativePath)) {
-        letter = 'U';
-      }
-    }
-
-    if (letter.isEmpty) return const SizedBox.shrink();
+    final letter = _gitStatusInfo(ref, nodePath, isDirectory, watch: false)?.letter;
+    if (letter == null) return const SizedBox.shrink();
 
     return Padding(
       padding: const EdgeInsets.only(right: 4.0),
@@ -1217,74 +1193,79 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
   void _showCreateDialog(BuildContext context, WidgetRef ref, bool isDirectory) async {
     final notifier = ref.read(fileExplorerProvider.notifier);
     final currentPath = ref.read(fileExplorerProvider).currentPath;
+    final l10n = AppLocalizations.of(context)!;
     final controller = TextEditingController();
-    
-    final name = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1D27),
-        title: Text(isDirectory ? 'New Folder' : 'New File', style: const TextStyle(color: Colors.white)),
-        content: StatefulBuilder(
-          builder: (context, setStateDialog) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: controller,
-                  autofocus: true,
-                  style: const TextStyle(color: Colors.white),
-                  decoration: InputDecoration(
-                    hintText: isDirectory ? 'folder_name' : 'file.dart',
-                    hintStyle: const TextStyle(color: Colors.white24),
-                    enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Colors.white10)),
-                    focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFF6C63FF))),
-                  ),
-                ),
-                if (!isDirectory) ...[
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    height: 36,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: ['.dart', '.yaml', '.json', '.md', '.html', '.css', '.js', '.txt'].map((ext) {
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
-                          child: ActionChip(
-                            label: Text(ext, style: const TextStyle(fontSize: 12, color: Colors.white)),
-                            backgroundColor: Colors.white.withValues(alpha: 0.05),
-                            padding: EdgeInsets.zero,
-                            onPressed: () {
-                              final text = controller.text;
-                              if (text.contains('.')) {
-                                final lastDot = text.lastIndexOf('.');
-                                controller.text = text.substring(0, lastDot) + ext;
-                              } else {
-                                controller.text = text + ext;
-                              }
-                              controller.selection = TextSelection.fromPosition(
-                                TextPosition(offset: controller.text.length),
-                              );
-                            },
-                          ),
-                        );
-                      }).toList(),
+    final String? name;
+    try {
+      name = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: const Color(0xFF1A1D27),
+          title: Text(isDirectory ? 'New Folder' : 'New File', style: const TextStyle(color: Colors.white)),
+          content: StatefulBuilder(
+            builder: (context, setStateDialog) {
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: controller,
+                    autofocus: true,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      hintText: isDirectory ? 'folder_name' : 'file.dart',
+                      hintStyle: const TextStyle(color: Colors.white24),
+                      enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Colors.white10)),
+                      focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFF6C63FF))),
                     ),
                   ),
+                  if (!isDirectory) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 36,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: ['.dart', '.yaml', '.json', '.md', '.html', '.css', '.js', '.txt'].map((ext) {
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8.0),
+                            child: ActionChip(
+                              label: Text(ext, style: const TextStyle(fontSize: 12, color: Colors.white)),
+                              backgroundColor: Colors.white.withValues(alpha: 0.05),
+                              padding: EdgeInsets.zero,
+                              onPressed: () {
+                                final text = controller.text;
+                                if (text.contains('.')) {
+                                  final lastDot = text.lastIndexOf('.');
+                                  controller.text = text.substring(0, lastDot) + ext;
+                                } else {
+                                  controller.text = text + ext;
+                                }
+                                controller.selection = TextSelection.fromPosition(
+                                  TextPosition(offset: controller.text.length),
+                                );
+                              },
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
-            );
-          }
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel', style: TextStyle(color: Colors.white38))),
-          TextButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('Create', style: TextStyle(color: Color(0xFF6C63FF), fontWeight: FontWeight.bold)),
+              );
+            },
           ),
-        ],
-      ),
-    );
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel, style: const TextStyle(color: Colors.white38))),
+            TextButton(
+              onPressed: () => Navigator.pop(context, controller.text),
+              child: const Text('Create', style: TextStyle(color: Color(0xFF6C63FF), fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      controller.dispose();
+    }
 
     if (name != null && name.isNotEmpty) {
       final path = '$currentPath/$name';
@@ -1302,30 +1283,36 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
   }
 
   void _showRenameDialog(BuildContext context, WidgetRef ref, FileNode node) async {
+    final l10n = AppLocalizations.of(context)!;
     final controller = TextEditingController(text: node.name);
-    final newName = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1D27),
-        title: const Text('Rename', style: TextStyle(color: Colors.white)),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          style: const TextStyle(color: Colors.white),
-          decoration: const InputDecoration(
-            enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white10)),
-            focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFF6C63FF))),
+    final String? newName;
+    try {
+      newName = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: const Color(0xFF1A1D27),
+          title: Text(l10n.rename, style: const TextStyle(color: Colors.white)),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            style: const TextStyle(color: Colors.white),
+            decoration: const InputDecoration(
+              enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white10)),
+              focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFF6C63FF))),
+            ),
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel, style: const TextStyle(color: Colors.white38))),
+            TextButton(
+              onPressed: () => Navigator.pop(context, controller.text),
+              child: Text(l10n.rename, style: const TextStyle(color: Color(0xFF6C63FF), fontWeight: FontWeight.bold)),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel', style: TextStyle(color: Colors.white38))),
-          TextButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('Rename', style: TextStyle(color: Color(0xFF6C63FF), fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      controller.dispose();
+    }
 
     if (newName != null && newName.isNotEmpty && newName != node.name) {
       try {
@@ -1337,17 +1324,18 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
   }
 
   void _showDeleteConfirm(BuildContext context, WidgetRef ref, FileNode node) async {
+    final l10n = AppLocalizations.of(context)!;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF1A1D27),
-        title: const Text('Delete', style: TextStyle(color: Colors.white)),
+        title: Text(l10n.delete, style: const TextStyle(color: Colors.white)),
         content: Text('Are you sure you want to delete ${node.name}?', style: const TextStyle(color: Colors.white70)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel', style: TextStyle(color: Colors.white38))),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.cancel, style: const TextStyle(color: Colors.white38))),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+            child: Text(l10n.delete, style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -1364,37 +1352,42 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
 
   void _showCompressDialog(BuildContext context, WidgetRef ref, List<String> paths) async {
     final controller = TextEditingController(text: 'archive');
-    final zipName = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1D27),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(AppLocalizations.of(context)!.zipTooltip, style: const TextStyle(color: Colors.white)),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          style: const TextStyle(color: Colors.white),
-          decoration: InputDecoration(
-            hintText: AppLocalizations.of(context)!.archiveNameHint,
-            hintStyle: const TextStyle(color: Colors.white24),
-            suffixText: '.zip',
-            suffixStyle: const TextStyle(color: Colors.white54),
-            enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Colors.white10)),
-            focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFF6C63FF))),
+    final String? zipName;
+    try {
+      zipName = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          backgroundColor: const Color(0xFF1A1D27),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(AppLocalizations.of(context)!.zipTooltip, style: const TextStyle(color: Colors.white)),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            style: const TextStyle(color: Colors.white),
+            decoration: InputDecoration(
+              hintText: AppLocalizations.of(context)!.archiveNameHint,
+              hintStyle: const TextStyle(color: Colors.white24),
+              suffixText: '.zip',
+              suffixStyle: const TextStyle(color: Colors.white54),
+              enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Colors.white10)),
+              focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFF6C63FF))),
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(AppLocalizations.of(context)!.cancel, style: const TextStyle(color: Colors.white38)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, controller.text),
+              child: Text(AppLocalizations.of(context)!.compressAction, style: const TextStyle(color: Color(0xFF6C63FF), fontWeight: FontWeight.bold)),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(AppLocalizations.of(context)!.cancel, style: const TextStyle(color: Colors.white38)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: Text(AppLocalizations.of(context)!.compressAction, style: const TextStyle(color: Color(0xFF6C63FF), fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      controller.dispose();
+    }
 
     if (zipName != null && zipName.isNotEmpty) {
       try {
@@ -1579,16 +1572,16 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
 
   String _getFileTypeLabel(String fileName) {
     final ext = fileName.split('.').last.toLowerCase();
-    switch (ext) {
-      case 'dart': return 'Dart Source';
-      case 'yaml': return 'Config';
-      case 'md': return 'Markdown';
-      case 'xml': return 'Android Manifest';
-      case 'gradle': return 'Gradle Config';
-      case 'html': return 'Web Page';
-      case 'js': return 'JavaScript';
-      default: return '${ext.toUpperCase()} File';
-    }
+    return switch (ext) {
+      'dart' => 'Dart Source',
+      'yaml' => 'Config',
+      'md' => 'Markdown',
+      'xml' => 'Android Manifest',
+      'gradle' => 'Gradle Config',
+      'html' => 'Web Page',
+      'js' => 'JavaScript',
+      _ => '${ext.toUpperCase()} File',
+    };
   }
 
   String _formatSize(int bytes) {

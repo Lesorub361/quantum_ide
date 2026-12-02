@@ -1277,38 +1277,24 @@ class RuntimeService extends ChangeNotifier {
           _generateSetupArm64Script().replaceAll('\r', ''),
         );
       }
-      final patchNdkScript = _generateQuantumPatchNdkScript().replaceAll('\r', '');
-      final patchNdkTargets = [
-        p.join(_filesDir, 'rootfs', 'ubuntu', 'usr', 'local', 'bin', 'quantum-patch-ndk'),
-        p.join(_filesDir, 'rootfs', 'ubuntu', 'usr', 'bin', 'quantum-patch-ndk'),
-        '/usr/local/bin/quantum-patch-ndk',
-        '/usr/bin/quantum-patch-ndk',
-      ];
-      for (final targetPath in patchNdkTargets) {
-        try {
-          final f = File(targetPath);
-          if (await f.parent.exists()) {
-            await f.writeAsString(patchNdkScript);
-            await Process.run('chmod', ['755', targetPath]);
-          }
-        } catch (_) {}
-      }
-      final healX64Script = _generateQuantumHealX64Script().replaceAll('\r', '');
-      final healX64Targets = [
-        p.join(_filesDir, 'rootfs', 'ubuntu', 'usr', 'local', 'bin', 'quantum-heal-x64'),
-        p.join(_filesDir, 'rootfs', 'ubuntu', 'usr', 'bin', 'quantum-heal-x64'),
-        '/usr/local/bin/quantum-heal-x64',
-        '/usr/bin/quantum-heal-x64',
-      ];
-      for (final targetPath in healX64Targets) {
-        try {
-          final f = File(targetPath);
-          if (await f.parent.exists()) {
-            await f.writeAsString(healX64Script);
-            await Process.run('chmod', ['755', targetPath]);
-          }
-        } catch (_) {}
-      }
+      await _writeExecutableTargets(
+        [
+          p.join(_filesDir, 'rootfs', 'ubuntu', 'usr', 'local', 'bin', 'quantum-patch-ndk'),
+          p.join(_filesDir, 'rootfs', 'ubuntu', 'usr', 'bin', 'quantum-patch-ndk'),
+          '/usr/local/bin/quantum-patch-ndk',
+          '/usr/bin/quantum-patch-ndk',
+        ],
+        _generateQuantumPatchNdkScript().replaceAll('\r', ''),
+      );
+      await _writeExecutableTargets(
+        [
+          p.join(_filesDir, 'rootfs', 'ubuntu', 'usr', 'local', 'bin', 'quantum-heal-x64'),
+          p.join(_filesDir, 'rootfs', 'ubuntu', 'usr', 'bin', 'quantum-heal-x64'),
+          '/usr/local/bin/quantum-heal-x64',
+          '/usr/bin/quantum-heal-x64',
+        ],
+        _generateQuantumHealX64Script().replaceAll('\r', ''),
+      );
     } catch (e) {
       debugPrint('Warning: Failed to write setup-arm64.sh / quantum-patch-ndk / quantum-heal-x64: $e');
     }
@@ -1857,22 +1843,15 @@ fi
     }
 
     if (needsWrite) {
-      final termFetchScript = _generateTermFetchScript().replaceAll('\r', '');
-      final termFetchTargets = [
-        p.join(_filesDir, 'rootfs', 'ubuntu', 'usr', 'local', 'bin', 'term-fetch'),
-        p.join(_filesDir, 'rootfs', 'ubuntu', 'usr', 'bin', 'term-fetch'),
-        '/usr/local/bin/term-fetch',
-        '/usr/bin/term-fetch',
-      ];
-      for (final targetPath in termFetchTargets) {
-        try {
-          final f = File(targetPath);
-          if (await f.parent.exists()) {
-            await f.writeAsString(termFetchScript);
-            await Process.run('chmod', ['755', targetPath]);
-          }
-        } catch (_) {}
-      }
+      await _writeExecutableTargets(
+        [
+          p.join(_filesDir, 'rootfs', 'ubuntu', 'usr', 'local', 'bin', 'term-fetch'),
+          p.join(_filesDir, 'rootfs', 'ubuntu', 'usr', 'bin', 'term-fetch'),
+          '/usr/local/bin/term-fetch',
+          '/usr/bin/term-fetch',
+        ],
+        _generateTermFetchScript().replaceAll('\r', ''),
+      );
 
       try {
         final bashrcTargets = [
@@ -3090,34 +3069,37 @@ if [ -d "/storage/emulated/0/QuantumIDE" ]; then
     EXTERNAL_BIND="--bind=/storage/emulated/0/QuantumIDE:/root/projects/external"
 fi
 
+COMMON_BINDS=(
+    --link2symlink -L --kill-on-exit
+    --rootfs="\$ROOTFS" --cwd="\$GUEST_CWD"
+    --bind=/dev --bind=/proc --bind=/sys
+    --bind=/dev/urandom:/dev/random
+    \$FD_BINDS \$SYS_BINDS
+    --bind="\$TMPDIR/resolv.conf:/etc/resolv.conf"
+    --bind="\$TMPDIR/hosts:/etc/hosts"
+    --bind="\$TMPDIR/nsswitch.conf:/etc/nsswitch.conf"
+    --bind="\$CONFIG/proc_fakes/loadavg:/proc/loadavg"
+    --bind="\$CONFIG/proc_fakes/stat:/proc/stat"
+    --bind="\$CONFIG/proc_fakes/uptime:/proc/uptime"
+    --bind="\$CONFIG/proc_fakes/version:/proc/version"
+    --bind="\$CONFIG/proc_fakes/vmstat:/proc/vmstat"
+    --bind="\$CONFIG/proc_fakes/cap_last_cap:/proc/sys/kernel/cap_last_cap"
+    --bind="\$CONFIG/proc_fakes/max_user_watches:/proc/sys/fs/inotify/max_user_watches"
+    --bind="\$CONFIG/proc_fakes/fips_enabled:/proc/sys/crypto/fips_enabled"
+    --bind="\$CONFIG/proc_fakes/statm:/proc/self/statm"
+    --bind="\$CONFIG/sys_fakes/empty:/sys/fs/selinux"
+    --bind="\$FILES_DIR/projects:/root/projects"
+    --bind="/storage/emulated/0:/sdcard"
+    \$EXTERNAL_BIND
+    --bind="\$FILES_DIR/tmp:/tmp"
+    --bind="\$ROOTFS/tmp:/dev/shm"
+    \$BIND_OVERLAYS
+)
+
 # shellcheck disable=SC2086
 if [ \$# -gt 2 ]; then
     shift 2
-    exec "\$PROOT" \\
-        --link2symlink -L --kill-on-exit \\
-        --rootfs="\$ROOTFS" --cwd="\$GUEST_CWD" \\
-        --bind=/dev --bind=/proc --bind=/sys \\
-        --bind=/dev/urandom:/dev/random \\
-        \$FD_BINDS \$SYS_BINDS \\
-        --bind="\$TMPDIR/resolv.conf:/etc/resolv.conf" \\
-        --bind="\$TMPDIR/hosts:/etc/hosts" \\
-        --bind="\$TMPDIR/nsswitch.conf:/etc/nsswitch.conf" \\
-        --bind="\$CONFIG/proc_fakes/loadavg:/proc/loadavg" \\
-        --bind="\$CONFIG/proc_fakes/stat:/proc/stat" \\
-        --bind="\$CONFIG/proc_fakes/uptime:/proc/uptime" \\
-        --bind="\$CONFIG/proc_fakes/version:/proc/version" \\
-        --bind="\$CONFIG/proc_fakes/vmstat:/proc/vmstat" \\
-        --bind="\$CONFIG/proc_fakes/cap_last_cap:/proc/sys/kernel/cap_last_cap" \\
-        --bind="\$CONFIG/proc_fakes/max_user_watches:/proc/sys/fs/inotify/max_user_watches" \\
-        --bind="\$CONFIG/proc_fakes/fips_enabled:/proc/sys/crypto/fips_enabled" \\
-        --bind="\$CONFIG/proc_fakes/statm:/proc/self/statm" \\
-        --bind="\$CONFIG/sys_fakes/empty:/sys/fs/selinux" \\
-        --bind="\$FILES_DIR/projects:/root/projects" \\
-        --bind="/storage/emulated/0:/sdcard" \\
-        \$EXTERNAL_BIND \\
-        --bind="\$FILES_DIR/tmp:/tmp" \\
-        --bind="\$ROOTFS/tmp:/dev/shm" \\
-        \$BIND_OVERLAYS -0 /bin/bash -c '
+    exec "\$PROOT" "\${COMMON_BINDS[@]}" -0 /bin/bash -c '
             export HOME=/root USER=root TMPDIR=/tmp TEMP=/tmp
             export PATH="\$1" JAVA_HOME="\$2" ANDROID_HOME="\$3" ANDROID_SDK_ROOT="\$4"
             export LANG=C.UTF-8 LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
@@ -3154,31 +3136,7 @@ else
         ) >/dev/null 2>&1 &
     fi
 
-    exec "\$PROOT" \\
-        --link2symlink -L --kill-on-exit \\
-        --rootfs="\$ROOTFS" --cwd="\$GUEST_CWD" \\
-        --bind=/dev --bind=/proc --bind=/sys \\
-        --bind=/dev/urandom:/dev/random \\
-        \$FD_BINDS \$SYS_BINDS \\
-        --bind="\$TMPDIR/resolv.conf:/etc/resolv.conf" \\
-        --bind="\$TMPDIR/hosts:/etc/hosts" \\
-        --bind="\$TMPDIR/nsswitch.conf:/etc/nsswitch.conf" \\
-        --bind="\$CONFIG/proc_fakes/loadavg:/proc/loadavg" \\
-        --bind="\$CONFIG/proc_fakes/stat:/proc/stat" \\
-        --bind="\$CONFIG/proc_fakes/uptime:/proc/uptime" \\
-        --bind="\$CONFIG/proc_fakes/version:/proc/version" \\
-        --bind="\$CONFIG/proc_fakes/vmstat:/proc/vmstat" \\
-        --bind="\$CONFIG/proc_fakes/cap_last_cap:/proc/sys/kernel/cap_last_cap" \\
-        --bind="\$CONFIG/proc_fakes/max_user_watches:/proc/sys/fs/inotify/max_user_watches" \\
-        --bind="\$CONFIG/proc_fakes/fips_enabled:/proc/sys/crypto/fips_enabled" \\
-        --bind="\$CONFIG/proc_fakes/statm:/proc/self/statm" \\
-        --bind="\$CONFIG/sys_fakes/empty:/sys/fs/selinux" \\
-        --bind="\$FILES_DIR/projects:/root/projects" \\
-        --bind="/storage/emulated/0:/sdcard" \\
-        \$EXTERNAL_BIND \\
-        --bind="\$FILES_DIR/tmp:/tmp" \\
-        --bind="\$ROOTFS/tmp:/dev/shm" \\
-        \$BIND_OVERLAYS -0 /bin/bash -c '
+    exec "\$PROOT" "\${COMMON_BINDS[@]}" -0 /bin/bash -c '
             export HOME=/root USER=root TMPDIR=/tmp TEMP=/tmp
             export PATH="\$1" JAVA_HOME="\$2" ANDROID_HOME="\$3" ANDROID_SDK_ROOT="\$4"
             export LANG=C.UTF-8 LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
@@ -3451,6 +3409,18 @@ fi
     } catch (e) {
       _status = 'Error during reset: $e';
       notifyListeners();
+    }
+  }
+
+  Future<void> _writeExecutableTargets(List<String> targets, String content) async {
+    for (final targetPath in targets) {
+      try {
+        final f = File(targetPath);
+        if (await f.parent.exists()) {
+          await f.writeAsString(content);
+          await Process.run('chmod', ['755', targetPath]);
+        }
+      } catch (_) {}
     }
   }
 

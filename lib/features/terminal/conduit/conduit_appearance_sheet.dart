@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/core/theme/conduit_palette.dart';
 import 'package:quantum_ide/core/theme/conduit_terminal_appearance.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 /// Resolves an [AppPalette] from QuantumIDE's `terminalTheme` setting name.
 AppPalette resolveConduitPalette(String themeName) {
@@ -26,12 +27,12 @@ String resolveConduitFontFamily(String fontName) {
     'Fira Code' || 'firaCode' => 'firaCode',
     'Cascadia Code' || 'cascadia' => 'cascadia',
     'Hack' || 'hack' => 'hack',
-    'Source Code Pro' => 'Source Code Pro',
-    'IBM Plex Mono' => 'IBM Plex Mono',
-    'Space Mono' => 'Space Mono',
-    'Roboto Mono' => 'Roboto Mono',
-    'Ubuntu Mono' => 'Ubuntu Mono',
-    'Inconsolata' => 'Inconsolata',
+    'Source Code Pro' ||
+    'IBM Plex Mono' ||
+    'Space Mono' ||
+    'Roboto Mono' ||
+    'Ubuntu Mono' ||
+    'Inconsolata' => fontName,
     'System mono' || 'monospace' => 'monospace',
     _ => 'AtkynsonMonoNerdFontMono',
   };
@@ -60,6 +61,7 @@ class _ConduitThemeLivePreviewState extends State<ConduitThemeLivePreview> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final p = widget.palette;
     final previewSize = widget.fontSize.clamp(10.0, 15.0);
     return Container(
@@ -82,7 +84,7 @@ class _ConduitThemeLivePreviewState extends State<ConduitThemeLivePreview> {
             child: Row(
               children: [
                 Text(
-                  'Демонстрация: ${p.label}',
+                  l10n.conduitPreviewTitle(p.label),
                   style: GoogleFonts.inter(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -90,10 +92,10 @@ class _ConduitThemeLivePreviewState extends State<ConduitThemeLivePreview> {
                   ),
                 ),
                 const Spacer(),
-                for (final item in const [
-                  (0, 'Терминал'),
-                  (1, 'Код'),
-                  (2, 'Приложение'),
+                for (final item in [
+                  (0, l10n.conduitTabTerminal),
+                  (1, l10n.conduitTabCode),
+                  (2, l10n.conduitTabApp),
                 ])
                   Padding(
                     padding: const EdgeInsets.only(left: 4),
@@ -327,10 +329,20 @@ class _ConduitAppearanceSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
     final currentPalette = resolveConduitPalette(settings.terminalTheme);
     final fontSize = clampTerminalFontSize(settings.terminalFontSize);
+    final sectionStyle = GoogleFonts.inter(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: Colors.white,
+    );
+    final subtitleStyle = GoogleFonts.inter(
+      fontSize: 11.5,
+      color: Colors.white60,
+    );
 
     const fonts = [
       (label: 'Nerd Font (Conduit)', value: 'AtkynsonMonoNerdFontMono'),
@@ -376,7 +388,7 @@ class _ConduitAppearanceSheet extends ConsumerWidget {
               ),
               const SizedBox(height: 14),
               Text(
-                'Оформление терминала (Conduit)',
+                l10n.conduitAppearanceTitle,
                 style: GoogleFonts.outfit(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -385,7 +397,7 @@ class _ConduitAppearanceSheet extends ConsumerWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                'Выберите палитру фона, шрифт и размер текста. Поддерживается также щипок двумя пальцами.',
+                l10n.conduitAppearanceSubtitle,
                 style: GoogleFonts.inter(fontSize: 12, color: Colors.white60),
               ),
               const SizedBox(height: 14),
@@ -395,14 +407,7 @@ class _ConduitAppearanceSheet extends ConsumerWidget {
                 fontSize: fontSize,
               ),
               const SizedBox(height: 14),
-              Text(
-                'Быстрые пресеты (1 клик)',
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
+              Text(l10n.conduitQuickPresets, style: sectionStyle),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -424,33 +429,16 @@ class _ConduitAppearanceSheet extends ConsumerWidget {
               const SizedBox(height: 12),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(
-                  'Единый стиль (Терминал + Редактор + IDE)',
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-                subtitle: Text(
-                  'Применять цвета выбранной палитры ко всему приложению и фону редактора кода',
-                  style: GoogleFonts.inter(
-                    fontSize: 11.5,
-                    color: Colors.white60,
-                  ),
-                ),
+                title: Text(l10n.unifiedThemeTitle, style: sectionStyle),
+                subtitle: Text(l10n.unifiedThemeSubtitle, style: subtitleStyle),
                 value: settings.syncAppWithTerminalPalette,
                 activeThumbColor: currentPalette.accent,
                 onChanged: (v) => notifier.setSyncAppWithTerminalPalette(v),
               ),
               const SizedBox(height: 12),
               Text(
-                'Размер шрифта: ${fontSize.toStringAsFixed(1)}',
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
+                l10n.conduitFontSizeLabel(fontSize.toStringAsFixed(1)),
+                style: sectionStyle,
               ),
               Slider(
                 value: fontSize,
@@ -461,14 +449,7 @@ class _ConduitAppearanceSheet extends ConsumerWidget {
                 onChanged: (v) => notifier.setTerminalFontSize(v),
               ),
               const SizedBox(height: 10),
-              Text(
-                'Шрифт',
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
+              Text(l10n.conduitFontLabel, style: sectionStyle),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
@@ -489,19 +470,12 @@ class _ConduitAppearanceSheet extends ConsumerWidget {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  'Физическая клавиатура (скрывать экранную)',
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
+                  l10n.conduitHardwareKeyboardTitle,
+                  style: sectionStyle,
                 ),
                 subtitle: Text(
-                  'Для USB / Bluetooth клавиатур: не поднимать виртуальную клавиатуру Android при тапе',
-                  style: GoogleFonts.inter(
-                    fontSize: 11.5,
-                    color: Colors.white60,
-                  ),
+                  l10n.conduitHardwareKeyboardSubtitle,
+                  style: subtitleStyle,
                 ),
                 value: settings.hardwareKeyboardMode,
                 activeThumbColor: currentPalette.accent,
@@ -509,12 +483,8 @@ class _ConduitAppearanceSheet extends ConsumerWidget {
               ),
               const SizedBox(height: 14),
               Text(
-                'Палитра и фон терминала (${AppPalette.values.length})',
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
+                l10n.conduitPaletteAndBg(AppPalette.values.length),
+                style: sectionStyle,
               ),
               const SizedBox(height: 10),
               GridView.builder(
@@ -586,12 +556,15 @@ class _ConduitAppearanceSheet extends ConsumerWidget {
                           const Spacer(),
                           Row(
                             children: [
-                              _dot(palette.terminalTheme.red),
-                              _dot(palette.terminalTheme.green),
-                              _dot(palette.terminalTheme.yellow),
-                              _dot(palette.terminalTheme.blue),
-                              _dot(palette.terminalTheme.magenta),
-                              _dot(palette.terminalTheme.cyan),
+                              for (final color in [
+                                palette.terminalTheme.red,
+                                palette.terminalTheme.green,
+                                palette.terminalTheme.yellow,
+                                palette.terminalTheme.blue,
+                                palette.terminalTheme.magenta,
+                                palette.terminalTheme.cyan,
+                              ])
+                                _dot(color),
                             ],
                           ),
                         ],

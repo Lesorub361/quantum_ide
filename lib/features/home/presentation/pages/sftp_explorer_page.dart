@@ -2,6 +2,7 @@ import 'package:dartssh2/dartssh2.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class SftpExplorerPage extends StatefulWidget {
   const SftpExplorerPage({super.key});
@@ -35,14 +36,24 @@ class _SftpExplorerPageState extends State<SftpExplorerPage> {
     super.dispose();
   }
 
+  List<SftpName> _sortSftpItems(List<SftpName> items) {
+    return items
+      ..sort((a, b) {
+        if (a.attr.isDirectory && !b.attr.isDirectory) return -1;
+        if (!a.attr.isDirectory && b.attr.isDirectory) return 1;
+        return a.filename.compareTo(b.filename);
+      });
+  }
+
   Future<void> _connect() async {
+    final l10n = AppLocalizations.of(context)!;
     final host = _hostController.text.trim();
     final port = int.tryParse(_portController.text.trim()) ?? 22;
     final user = _userController.text.trim();
     final pass = _passController.text;
 
     if (host.isEmpty) {
-      setState(() => _errorMessage = 'Введите адрес сервера (Host / IP)');
+      setState(() => _errorMessage = l10n.sftpEnterHost);
       return;
     }
 
@@ -61,45 +72,46 @@ class _SftpExplorerPageState extends State<SftpExplorerPage> {
 
       final sftp = await client.sftp();
       final items = await sftp.listdir(_currentPath);
+      if (!mounted) {
+        sftp.close();
+        client.close();
+        return;
+      }
 
       setState(() {
         _client = client;
         _sftp = sftp;
         _isConnected = true;
-        _items = items..sort((a, b) {
-          if (a.attr.isDirectory && !b.attr.isDirectory) return -1;
-          if (!a.attr.isDirectory && b.attr.isDirectory) return 1;
-          return a.filename.compareTo(b.filename);
-        });
+        _items = _sortSftpItems(items);
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage = 'Ошибка подключения SSH/SFTP: $e';
+        _errorMessage = l10n.sftpConnectError('$e');
       });
     }
   }
 
   Future<void> _navigate(String path) async {
     if (_sftp == null) return;
+    final l10n = AppLocalizations.of(context)!;
     setState(() => _isLoading = true);
 
     try {
       final items = await _sftp!.listdir(path);
+      if (!mounted) return;
       setState(() {
         _currentPath = path;
-        _items = items..sort((a, b) {
-          if (a.attr.isDirectory && !b.attr.isDirectory) return -1;
-          if (!a.attr.isDirectory && b.attr.isDirectory) return 1;
-          return a.filename.compareTo(b.filename);
-        });
+        _items = _sortSftpItems(items);
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage = 'Ошибка перехода: $e';
+        _errorMessage = l10n.sftpNavigateError('$e');
       });
     }
   }
@@ -117,6 +129,7 @@ class _SftpExplorerPageState extends State<SftpExplorerPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       backgroundColor: const Color(0xFF0F1017),
       appBar: AppBar(
@@ -136,7 +149,7 @@ class _SftpExplorerPageState extends State<SftpExplorerPage> {
           if (_isConnected)
             IconButton(
               icon: const Icon(LucideIcons.log_out, color: Colors.redAccent, size: 20),
-              tooltip: 'Отключиться',
+              tooltip: l10n.sftpDisconnect,
               onPressed: _disconnect,
             ),
         ],
@@ -146,6 +159,7 @@ class _SftpExplorerPageState extends State<SftpExplorerPage> {
   }
 
   Widget _buildConnectForm() {
+    final l10n = AppLocalizations.of(context)!;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -176,11 +190,11 @@ class _SftpExplorerPageState extends State<SftpExplorerPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Подключение по SFTP',
+                        l10n.sftpConnectTitle,
                         style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
                       ),
                       Text(
-                        'Удалённое управление файлами сервера',
+                        l10n.sftpConnectSubtitle,
                         style: GoogleFonts.inter(fontSize: 12, color: Colors.white54),
                       ),
                     ],
@@ -218,7 +232,7 @@ class _SftpExplorerPageState extends State<SftpExplorerPage> {
                   icon: _isLoading
                       ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black))
                       : const Icon(LucideIcons.zap, size: 18),
-                  label: Text(_isLoading ? 'Подключение...' : 'Подключиться к серверу'),
+                  label: Text(_isLoading ? l10n.sftpConnecting : l10n.sftpConnectButton),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF00E5FF),
                     foregroundColor: Colors.black,
@@ -263,6 +277,7 @@ class _SftpExplorerPageState extends State<SftpExplorerPage> {
   }
 
   Widget _buildExplorerView() {
+    final l10n = AppLocalizations.of(context)!;
     return Column(
       children: [
         // Path bar
@@ -315,7 +330,7 @@ class _SftpExplorerPageState extends State<SftpExplorerPage> {
                 ),
                 title: Text(item.filename, style: GoogleFonts.inter(color: Colors.white, fontSize: 13)),
                 subtitle: Text(
-                  isDir ? 'Папка' : size,
+                  isDir ? l10n.sftpFolder : size,
                   style: GoogleFonts.inter(color: Colors.white38, fontSize: 11),
                 ),
                 trailing: isDir ? const Icon(LucideIcons.chevron_right, color: Colors.white24, size: 16) : null,
@@ -325,7 +340,7 @@ class _SftpExplorerPageState extends State<SftpExplorerPage> {
                     _navigate(newPath);
                   } else {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Файл: ${item.filename} ($size)')),
+                      SnackBar(content: Text(l10n.sftpFileInfo(item.filename, size))),
                     );
                   }
                 },

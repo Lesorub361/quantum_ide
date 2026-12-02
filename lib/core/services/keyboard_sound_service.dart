@@ -7,17 +7,28 @@ import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum KeyboardSwitchType {
-  off('Выключен', 'Без звука'),
-  cherryBlue('Cherry MX Blue', 'Звонкий щелчок и клик'),
-  holyPanda('Holy Panda / Brown', 'Глубокий тактильный thock'),
-  linearRed('Linear Red / Topre', 'Мягкий и тихий стук');
+  off('Off', 'Silent'),
+  cherryBlue('Cherry MX Blue', 'Crisp click and tactile snap'),
+  holyPanda('Holy Panda / Brown', 'Deep tactile thock'),
+  linearRed('Linear Red / Topre', 'Soft and quiet keystroke');
 
   final String title;
   final String description;
   const KeyboardSwitchType(this.title, this.description);
+
+  String localizedTitle(AppLocalizations l10n) =>
+      this == off ? l10n.keyboardSwitchOffTitle : title;
+
+  String localizedDescription(AppLocalizations l10n) => switch (this) {
+    off => l10n.keyboardSwitchOffDesc,
+    cherryBlue => l10n.keyboardSwitchCherryDesc,
+    holyPanda => l10n.keyboardSwitchPandaDesc,
+    linearRed => l10n.keyboardSwitchLinearDesc,
+  };
 }
 
 class KeyboardSoundService {
@@ -54,7 +65,7 @@ class KeyboardSoundService {
         await soundDir.create(recursive: true);
       }
 
-      final configs = {
+      const configs = {
         KeyboardSwitchType.cherryBlue: (freq: 2600.0, decay: 190.0, durationMs: 25, filename: 'click_cherry.wav'),
         KeyboardSwitchType.holyPanda: (freq: 750.0, decay: 90.0, durationMs: 35, filename: 'click_panda.wav'),
         KeyboardSwitchType.linearRed: (freq: 420.0, decay: 120.0, durationMs: 20, filename: 'click_linear.wav'),
@@ -150,6 +161,7 @@ class KeyboardSoundService {
     await showDialog(
       context: context,
       builder: (ctx) {
+        final l10n = AppLocalizations.of(ctx)!;
         return StatefulBuilder(
           builder: (dialogCtx, setState) {
             return AlertDialog(
@@ -169,9 +181,11 @@ class KeyboardSoundService {
                     child: const Icon(LucideIcons.keyboard, color: Colors.amberAccent, size: 20),
                   ),
                   const SizedBox(width: 10),
-                  const Text(
-                    'Звук и тактильность',
-                    style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                  Expanded(
+                    child: Text(
+                      l10n.keyboardSoundAndHaptic,
+                      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ],
               ),
@@ -180,23 +194,24 @@ class KeyboardSoundService {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     SwitchListTile(
-                      title: const Text('Тактильная виброотдача', style: TextStyle(color: Colors.white, fontSize: 14)),
-                      subtitle: const Text('Микровибрация при каждом нажатии', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                      title: Text(l10n.keyboardHapticTitle, style: const TextStyle(color: Colors.white, fontSize: 14)),
+                      subtitle: Text(l10n.keyboardHapticSubtitle, style: const TextStyle(color: Colors.white54, fontSize: 12)),
                       value: _hapticEnabled,
                       activeThumbColor: Colors.amberAccent,
                       onChanged: (val) {
-                        setState(() {
-                          setHaptic(val);
-                        });
+                        setState(() => setHaptic(val));
                         HapticFeedback.lightImpact();
                       },
                     ),
                     const Divider(color: Colors.white10),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 6),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
                       child: Align(
                         alignment: Alignment.centerLeft,
-                        child: Text('ПРОФИЛЬ СВИТЧЕЙ КЛАВИАТУРЫ', style: TextStyle(color: Colors.white38, fontSize: 11, fontWeight: FontWeight.bold)),
+                        child: Text(
+                          l10n.keyboardSwitchProfileHeader,
+                          style: const TextStyle(color: Colors.white38, fontSize: 11, fontWeight: FontWeight.bold),
+                        ),
                       ),
                     ),
                     ...KeyboardSwitchType.values.map((sw) {
@@ -209,13 +224,21 @@ class KeyboardSoundService {
                           color: isSelected ? Colors.amberAccent : Colors.white38,
                           size: 20,
                         ),
-                        title: Text(sw.title, style: TextStyle(color: isSelected ? Colors.amberAccent : Colors.white, fontSize: 14, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
-                        subtitle: Text(sw.description, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                        title: Text(
+                          sw.localizedTitle(l10n),
+                          style: TextStyle(
+                            color: isSelected ? Colors.amberAccent : Colors.white,
+                            fontSize: 14,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                          ),
+                        ),
+                        subtitle: Text(
+                          sw.localizedDescription(l10n),
+                          style: const TextStyle(color: Colors.white54, fontSize: 11),
+                        ),
                         trailing: isSelected ? const Icon(LucideIcons.check, color: Colors.amberAccent, size: 18) : null,
                         onTap: () {
-                          setState(() {
-                            setSwitch(sw);
-                          });
+                          setState(() => setSwitch(sw));
                           playClick();
                         },
                       );
@@ -226,7 +249,7 @@ class KeyboardSoundService {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Готово', style: TextStyle(color: Colors.amberAccent)),
+                  child: Text(l10n.keyboardDone, style: const TextStyle(color: Colors.amberAccent)),
                 ),
               ],
             );

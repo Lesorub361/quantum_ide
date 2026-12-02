@@ -15,6 +15,7 @@ import 'package:quantum_ide/core/services/project_service.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quantum_ide/features/terminal/presentation/notifiers/terminal_tabs_notifier.dart';
 import 'package:quantum_ide/core/models/code_diagnostic.dart';
+import 'package:quantum_ide/features/editor/presentation/widgets/code_find_panel.dart';
 
 enum SwitcherMode { files, symbols, commands }
 
@@ -254,7 +255,9 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         icon: LucideIcons.replace,
         iconColor: Colors.cyanAccent,
         action: () {
-          Navigator.pop(context);
+          final finder = ref.read(activeFindControllerProvider);
+          finder?.replaceMode();
+          finder?.focusOnFindInput();
         },
       ),
       IDECommand(
@@ -263,7 +266,9 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         icon: LucideIcons.search,
         iconColor: Colors.cyanAccent,
         action: () {
-          Navigator.pop(context);
+          final finder = ref.read(activeFindControllerProvider);
+          finder?.findMode();
+          finder?.focusOnFindInput();
         },
       ),
       IDECommand(
@@ -285,7 +290,16 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         action: () {
           if (hasActiveFile) {
             final ctrl = editorState.openFiles[editorState.activeTabIndex].controller;
-            ctrl.replaceSelection('${ctrl.selectedText}\n${ctrl.selectedText}');
+            final selected = ctrl.selectedText;
+            if (selected.isNotEmpty) {
+              ctrl.replaceSelection('$selected\n$selected');
+            } else {
+              final line = ctrl.selection.start.index;
+              final lines = ctrl.text.split('\n');
+              if (line >= 0 && line < lines.length) {
+                ctrl.replaceSelection('${lines[line]}\n${lines[line]}');
+              }
+            }
           }
         },
       ),

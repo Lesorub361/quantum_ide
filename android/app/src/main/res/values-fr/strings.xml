@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_channel_name">Session en arrière-plan Quantum IDE</string>
+    <string name="session_channel_desc">Maintient le terminal et les processus actifs en arrière-plan</string>
+    <string name="session_default_content">Le terminal et la session sont actifs en arrière-plan</string>
+    <string name="session_action_stop">Arrêter</string>
+    <string name="install_permission_required">Autorisez l\'installation d\'applications depuis QuantumIDE dans les paramètres ouverts et réessayez.</string>
+    <string name="download_model_description">Téléchargement du modèle IA…</string>
+    <string name="usb_mode_adb_bridge">ADB (Débogage USB actif • Pont 127.0.0.1:%1$d)</string>
+    <string name="usb_mode_adb_pending">ADB (En attente de l\'autorisation USB)</string>
+    <string name="usb_mode_adb_enabled">ADB (Débogage USB activé)</string>
+    <string name="usb_mode_fastboot">Mode Fastboot</string>
+    <string name="usb_mode_charging_mtp">Charge / MTP (Activez le débogage USB sur le second téléphone)</string>
+</resources>

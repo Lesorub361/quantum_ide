@@ -122,25 +122,22 @@ class LspService {
     return false;
   }
 
-  String _getServerKey(String path) {
-    final ext = path.split('.').last.toLowerCase();
-    if (ext == 'dart') return 'dart';
-    if (ext == 'js' || ext == 'ts' || ext == 'jsx' || ext == 'tsx') return 'ts';
-    if (ext == 'html') return 'html';
-    if (ext == 'css') return 'css';
-    if (ext == 'yaml' || ext == 'yml') return 'yaml';
-    if (ext == 'json') return 'json';
-    if (ext == 'md' || ext == 'markdown') return 'markdown';
-    if (ext == 'java') return 'java';
-    if (ext == 'kt' || ext == 'kotlin') return 'kotlin';
-    if (ext == 'vue') return 'vue';
-    if (ext == 'php') return 'php';
-    if (ext == 'py') return 'python';
-    if (ext == 'rs') return 'rust';
-    if (ext == 'go') return 'go';
-    if (ext == 'c' || ext == 'cpp' || ext == 'h' || ext == 'hpp') return 'cpp';
-    return '';
-  }
+  static const _extToServer = {
+    'dart': 'dart',
+    'js': 'ts', 'ts': 'ts', 'jsx': 'ts', 'tsx': 'ts',
+    'html': 'html', 'css': 'css',
+    'yaml': 'yaml', 'yml': 'yaml',
+    'json': 'json',
+    'md': 'markdown', 'markdown': 'markdown',
+    'java': 'java',
+    'kt': 'kotlin', 'kotlin': 'kotlin',
+    'vue': 'vue', 'php': 'php', 'py': 'python',
+    'rs': 'rust', 'go': 'go',
+    'c': 'cpp', 'cpp': 'cpp', 'h': 'cpp', 'hpp': 'cpp',
+  };
+
+  String _getServerKey(String path) =>
+      _extToServer[path.split('.').last.toLowerCase()] ?? '';
 
   Future<void> start() async {
     // Dart server is started lazily on first file open via onFileOpened
@@ -218,38 +215,23 @@ class LspService {
         filesDirPath,
       );
 
-      final List<String> commandArgs;
-      if (key == 'ts') {
-        commandArgs = ['typescript-language-server', '--stdio'];
-      } else if (key == 'html') {
-        commandArgs = ['vscode-html-language-server', '--stdio'];
-      } else if (key == 'css') {
-        commandArgs = ['vscode-css-language-server', '--stdio'];
-      } else if (key == 'yaml') {
-        commandArgs = ['yaml-language-server', '--stdio'];
-      } else if (key == 'json') {
-        commandArgs = ['vscode-json-language-server', '--stdio'];
-      } else if (key == 'markdown') {
-        commandArgs = ['marksman', 'server'];
-      } else if (key == 'java') {
-        commandArgs = ['jdtls'];
-      } else if (key == 'kotlin') {
-        commandArgs = ['kotlin-language-server'];
-      } else if (key == 'vue') {
-        commandArgs = ['vue-language-server', '--stdio'];
-      } else if (key == 'php') {
-        commandArgs = ['intelephense', '--stdio'];
-      } else if (key == 'python') {
-        commandArgs = ['pyright-langserver', '--stdio'];
-      } else if (key == 'rust') {
-        commandArgs = ['rust-analyzer'];
-      } else if (key == 'go') {
-        commandArgs = ['gopls'];
-      } else if (key == 'cpp') {
-        commandArgs = ['clangd'];
-      } else {
-        commandArgs = await _resolveDartLspCommand();
-      }
+      const serverCommands = <String, List<String>>{
+        'ts': ['typescript-language-server', '--stdio'],
+        'html': ['vscode-html-language-server', '--stdio'],
+        'css': ['vscode-css-language-server', '--stdio'],
+        'yaml': ['yaml-language-server', '--stdio'],
+        'json': ['vscode-json-language-server', '--stdio'],
+        'markdown': ['marksman', 'server'],
+        'java': ['jdtls'],
+        'kotlin': ['kotlin-language-server'],
+        'vue': ['vue-language-server', '--stdio'],
+        'php': ['intelephense', '--stdio'],
+        'python': ['pyright-langserver', '--stdio'],
+        'rust': ['rust-analyzer'],
+        'go': ['gopls'],
+        'cpp': ['clangd'],
+      };
+      final commandArgs = serverCommands[key] ?? await _resolveDartLspCommand();
 
       final availabilityCheckBinary = key == 'dart' ? 'dart' : commandArgs[0];
       if (!await _isBinaryAvailable(availabilityCheckBinary)) {
@@ -409,6 +391,14 @@ class LspService {
     }
   }
 
+  void _writeLspMessage(String key, Map<String, dynamic> payload) {
+    final process = _processes[key];
+    if (process == null) throw StateError('No active LSP process for $key');
+    final bytes = utf8.encode(jsonEncode(payload));
+    process.stdin.write('Content-Length: ${bytes.length}\r\n\r\n');
+    process.stdin.add(bytes);
+  }
+
   Future<dynamic> _sendRequestForServer(
     String key,
     String method,
@@ -418,19 +408,14 @@ class LspService {
     final completer = Completer();
     _pendingRequests[id] = completer;
 
-    final message = jsonEncode({
-      'jsonrpc': '2.0',
-      'id': id,
-      'method': method,
-      'params': params,
-    });
-
-    final process = _processes[key];
-    if (process != null) {
+    if (_processes[key] != null) {
       try {
-        final messageBytes = utf8.encode(message);
-        process.stdin.write('Content-Length: ${messageBytes.length}\r\n\r\n');
-        process.stdin.add(messageBytes);
+        _writeLspMessage(key, {
+          'jsonrpc': '2.0',
+          'id': id,
+          'method': method,
+          'params': params,
+        });
       } catch (e) {
         debugPrint('LSP [$key]: Failed to write request to stdin: $e');
         completer.complete(null);
@@ -446,56 +431,36 @@ class LspService {
     String method,
     Map<String, dynamic> params,
   ) {
-    final message = jsonEncode({
-      'jsonrpc': '2.0',
-      'method': method,
-      'params': params,
-    });
-
-    final process = _processes[key];
+    if (_processes[key] == null) return;
     try {
-      final messageBytes = utf8.encode(message);
-      process?.stdin.write('Content-Length: ${messageBytes.length}\r\n\r\n');
-      process?.stdin.add(messageBytes);
+      _writeLspMessage(key, {
+        'jsonrpc': '2.0',
+        'method': method,
+        'params': params,
+      });
     } catch (e) {
       debugPrint('LSP [$key]: Failed to write notification to stdin: $e');
     }
   }
 
-  String _getLanguageId(String key) {
-    switch (key) {
-      case 'ts':
-        return 'typescript';
-      case 'html':
-        return 'html';
-      case 'css':
-        return 'css';
-      case 'yaml':
-        return 'yaml';
-      case 'json':
-        return 'json';
-      case 'markdown':
-        return 'markdown';
-      case 'vue':
-        return 'vue';
-      case 'php':
-        return 'php';
-      case 'python':
-        return 'python';
-      case 'java':
-        return 'java';
-      case 'kotlin':
-        return 'kotlin';
-      case 'rust':
-        return 'rust';
-      case 'go':
-        return 'go';
-      case 'cpp':
-        return 'cpp';
-      default:
-        return 'dart';
-    }
-  }
+  static const _languageIds = {
+    'ts': 'typescript',
+    'html': 'html',
+    'css': 'css',
+    'yaml': 'yaml',
+    'json': 'json',
+    'markdown': 'markdown',
+    'vue': 'vue',
+    'php': 'php',
+    'python': 'python',
+    'java': 'java',
+    'kotlin': 'kotlin',
+    'rust': 'rust',
+    'go': 'go',
+    'cpp': 'cpp',
+  };
+
+  String _getLanguageId(String key) => _languageIds[key] ?? 'dart';
 
   Future<void> onFileOpened(String path, String content) async {
     final key = _getServerKey(path);

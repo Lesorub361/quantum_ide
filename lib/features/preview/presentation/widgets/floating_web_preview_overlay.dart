@@ -332,6 +332,7 @@ class _FloatingWebPreviewOverlayState
     Offset offset,
     bool serverRunning,
   ) {
+    final l10n = AppLocalizations.of(context)!;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onPanUpdate: _isMaximized
@@ -349,10 +350,10 @@ class _FloatingWebPreviewOverlayState
         height: 36,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
+          gradient: const LinearGradient(
             colors: [
-              const Color(0xFF171E2E),
-              const Color(0xFF111622),
+              Color(0xFF171E2E),
+              Color(0xFF111622),
             ],
           ),
           border: Border(
@@ -363,7 +364,7 @@ class _FloatingWebPreviewOverlayState
           children: [
             _buildTrafficDot(
               color: const Color(0xFFFF5F56),
-              tooltip: 'Закрыть',
+              tooltip: l10n.close,
               onTap: () {
                 ref.read(floatingPreviewVisibleProvider.notifier).state = false;
               },
@@ -371,7 +372,7 @@ class _FloatingWebPreviewOverlayState
             const SizedBox(width: 6),
             _buildTrafficDot(
               color: const Color(0xFFFFBD2E),
-              tooltip: 'Свернуть',
+              tooltip: l10n.minimizeWindow,
               onTap: () {
                 ref.read(floatingPreviewMinimizedProvider.notifier).state = true;
               },
@@ -379,7 +380,7 @@ class _FloatingWebPreviewOverlayState
             const SizedBox(width: 6),
             _buildTrafficDot(
               color: const Color(0xFF27C93F),
-              tooltip: _isMaximized ? 'Восстановить' : 'На весь экран',
+              tooltip: _isMaximized ? l10n.restoreWindow : l10n.fullscreenWindow,
               onTap: () {
                 setState(() => _isMaximized = !_isMaximized);
               },
@@ -570,7 +571,7 @@ class _FloatingWebPreviewOverlayState
   }
 
   Widget _buildControlsStrip(bool autoHotReload, bool isRunActive) {
-    final isRu = Localizations.localeOf(context).languageCode == 'ru';
+    final l10n = AppLocalizations.of(context)!;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
@@ -602,26 +603,26 @@ class _FloatingWebPreviewOverlayState
             ),
             _buildDeviceChip(
               icon: LucideIcons.monitor,
-              label: isRu ? 'Экран' : 'Full',
+              label: l10n.previewScreenMode,
               mode: _PreviewDeviceMode.desktop,
             ),
             const SizedBox(width: 4),
             _buildDeviceChip(
               icon: LucideIcons.smartphone,
-              label: isRu ? 'Телефон' : 'Phone',
+              label: l10n.previewPhoneMode,
               mode: _PreviewDeviceMode.phone,
             ),
             const SizedBox(width: 4),
             _buildDeviceChip(
               icon: LucideIcons.tablet,
-              label: isRu ? 'Планшет' : 'Tablet',
+              label: l10n.previewTabletMode,
               mode: _PreviewDeviceMode.tablet,
             ),
             if (_deviceMode != _PreviewDeviceMode.desktop) ...[
               const SizedBox(width: 4),
               _buildChip(
                 icon: LucideIcons.rotate_cw,
-                label: isRu ? 'Поворот' : 'Rotate',
+                label: l10n.previewRotate,
                 isActive: _isLandscape,
                 activeColor: Colors.amberAccent,
                 onTap: () => setState(() => _isLandscape = !_isLandscape),
@@ -665,7 +666,7 @@ class _FloatingWebPreviewOverlayState
               const SizedBox(width: 4),
               _buildChip(
                 icon: autoHotReload ? LucideIcons.sparkles : LucideIcons.circle_pause,
-                label: isRu ? 'Авто' : 'Auto',
+                label: l10n.previewAuto,
                 isActive: autoHotReload,
                 activeColor: Colors.greenAccent,
                 onTap: () {

@@ -75,22 +75,14 @@ abstract final class SystemJunkCleaner {
 
   /// Builds a shell command that prints `<id>=<size_in_kb>` lines for [categories].
   static String buildScanScript(List<CleanupCategory> categories) {
-    final scriptLines = <String>[];
-    for (final cat in categories) {
-      if (cat.isTmpClean) {
-        scriptLines.add(
-          'KB_${cat.id}=\$(du -sk /tmp /root/rootfs-build /root/.cache 2>/dev/null | awk \'{s+=\$1} END {print s+0}\'); '
-          'echo "${cat.id}=\$KB_${cat.id}"',
-        );
-      } else {
-        final quoted = cat.paths.map((p) => '"$p"').join(' ');
-        scriptLines.add(
-          'KB_${cat.id}=\$(du -sk $quoted 2>/dev/null | awk \'{s+=\$1} END {print s+0}\'); '
-          'echo "${cat.id}=\$KB_${cat.id}"',
-        );
-      }
-    }
-    return scriptLines.join('; ');
+    return categories.map((cat) {
+      final paths = cat.isTmpClean
+          ? const ['/tmp', '/root/rootfs-build', '/root/.cache']
+          : cat.paths;
+      final quoted = paths.map((p) => '"$p"').join(' ');
+      return 'KB_${cat.id}=\$(du -sk $quoted 2>/dev/null | awk \'{s+=\$1} END {print s+0}\'); '
+          'echo "${cat.id}=\$KB_${cat.id}"';
+    }).join('; ');
   }
 
   /// Parses `<id>=<kb>` lines from [output] and attaches sizes to [categories].

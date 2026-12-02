@@ -34,21 +34,19 @@ class ServerPage extends ConsumerStatefulWidget {
   ConsumerState<ServerPage> createState() => _ServerPageState();
 }
 
-class _ServerPageState extends ConsumerState<ServerPage>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _ServerPageState extends ConsumerState<ServerPage> {
   bool _showPreview = false;
 
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
+  void _copyUrl(String url) {
+    final theme = Theme.of(context);
+    Clipboard.setData(ClipboardData(text: url));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(AppLocalizations.of(context)!.copied(url)),
+      backgroundColor: theme.colorScheme.primary,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      duration: const Duration(seconds: 1),
+    ));
   }
 
   // Converts host path → proot guest path
@@ -129,7 +127,7 @@ class _ServerPageState extends ConsumerState<ServerPage>
           Row(children: [
             IconButton(
               icon: Icon(LucideIcons.arrow_left, size: 18, color: theme.colorScheme.onSurface),
-              tooltip: 'Назад',
+              tooltip: AppLocalizations.of(context)!.back,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               onPressed: () {
@@ -256,9 +254,7 @@ class _ServerPageState extends ConsumerState<ServerPage>
           borderRadius: BorderRadius.circular(14),
           boxShadow: [
             BoxShadow(
-              color: isRunning
-                  ? theme.colorScheme.primary.withValues(alpha: 0.3)
-                  : theme.colorScheme.primary.withValues(alpha: 0.3),
+              color: theme.colorScheme.primary.withValues(alpha: 0.3),
               blurRadius: 20,
               offset: const Offset(0, 6),
             ),
@@ -362,17 +358,7 @@ class _ServerPageState extends ConsumerState<ServerPage>
           ),
         ),
         IconButton(
-          onPressed: () {
-            Clipboard.setData(ClipboardData(text: url));
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-              content: Text(AppLocalizations.of(context)!.copied(url)),
-              backgroundColor: theme.colorScheme.primary,
-              behavior: SnackBarBehavior.floating,
-              shape:
-                  RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              duration: const Duration(seconds: 1),
-            ));
-          },
+          onPressed: () => _copyUrl(url),
           icon: Icon(LucideIcons.copy, color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5), size: 16),
         ),
       ]),
@@ -570,18 +556,7 @@ class _ServerPageState extends ConsumerState<ServerPage>
                     ),
                     const SizedBox(height: 16),
                     GestureDetector(
-                      onTap: () {
-                        Clipboard.setData(ClipboardData(
-                            text: 'http://localhost:$port'));
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text(AppLocalizations.of(context)!.copied('http://localhost:$port')),
-                          backgroundColor: theme.colorScheme.primary,
-                          behavior: SnackBarBehavior.floating,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10)),
-                          duration: const Duration(seconds: 1),
-                        ));
-                      },
+                      onTap: () => _copyUrl('http://localhost:$port'),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                              horizontal: 20, vertical: 10),
@@ -618,6 +593,7 @@ class _ServerPageState extends ConsumerState<ServerPage>
   // ─── No Project ────────────────────────────────────────────────────────────
   Widget _noProjectView() {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
     return Column(
       children: [
         Padding(
@@ -626,7 +602,7 @@ class _ServerPageState extends ConsumerState<ServerPage>
             children: [
               IconButton(
                 icon: Icon(LucideIcons.arrow_left, size: 18, color: theme.colorScheme.onSurface),
-                tooltip: 'Назад',
+                tooltip: l10n.back,
                 onPressed: () {
                   if (context.canPop()) {
                     context.pop();
@@ -637,7 +613,7 @@ class _ServerPageState extends ConsumerState<ServerPage>
               ),
               const SizedBox(width: 4),
               Text(
-                'Серверы и запуск',
+                l10n.serversAndRun,
                 style: GoogleFonts.inter(
                   color: theme.colorScheme.onSurface,
                   fontSize: 15,
