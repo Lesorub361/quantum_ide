@@ -11139,7 +11139,7 @@ abstract class AppLocalizations {
   /// Localized display name of package quantum-ide-update
   ///
   /// In en, this message translates to:
-  /// **'Quantum IDE Updater & SDK Repair'**
+  /// **'Quantum IDE: Auto Update & SDK Repair'**
   String get packageNameQuantumIdeUpdate;
 
   /// No description provided for @packageGroupAndroidPlatform.

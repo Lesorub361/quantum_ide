@@ -4095,7 +4095,7 @@
   "packageNameBox64Emulator": "Box64 (x86_64 Emulator)",
   "packageNameVulkanGraphics": "Vulkan 3D & Mesa Turnip Drivers",
   "packageNameBuildClean": "Clean & Repair Build",
-  "packageNameQuantumIdeUpdate": "Quantum IDE Updater & SDK Repair",
+  "packageNameQuantumIdeUpdate": "Quantum IDE: Auto Update & SDK Repair",
   "packageGroupAndroidPlatform": "Android SDK Platform",
   "packageGroupAndroidNdk": "Android NDK",
   "packageGroupJavaOpenjdk": "Java OpenJDK",

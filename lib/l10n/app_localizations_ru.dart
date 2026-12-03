@@ -6243,22 +6243,23 @@ class AppLocalizationsRu extends AppLocalizations {
       'Собственный инструмент сборки ARM64 для современного C++ и Android NDK';
 
   @override
-  String get packageNameFlutter => 'Flutter & Dart SDK (3.47.8/3.50.0)';
+  String get packageNameFlutter => 'Flutter & Dart SDK (3.47.8 / 3.50.0)';
 
   @override
   String get packageNameNodejs => 'Node.js и npm (LTS)';
 
   @override
-  String get packageNamePython => 'Питон 3';
+  String get packageNamePython => 'Python 3';
 
   @override
-  String get packageNameRustArm64 => 'Ржавчина и груз (Android ARM64)';
+  String get packageNameRustArm64 => 'Rust & Cargo (Android ARM64)';
 
   @override
-  String get packageNameBuildEssential => 'Инструменты сборки C++ (GCC/Clang)';
+  String get packageNameBuildEssential =>
+      'Инструменты сборки C++ (GCC / Clang)';
 
   @override
-  String get packageNameGoLsp => 'Языковой сервер Go и Gopls';
+  String get packageNameGoLsp => 'Go и Gopls — языковой сервер';
 
   @override
   String get packageNameAntigravityCli => 'Antigravity CLI (agy)';
@@ -6273,8 +6274,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get packageNameAndroidSdk => 'Android SDK и Java 17';
 
   @override
-  String get packageNameAndroidSdkToolsArm64 =>
-      'Пакет инструментов для сборки SDK (ARM64)';
+  String get packageNameAndroidSdkToolsArm64 => 'Набор SDK Build-Tools (ARM64)';
 
   @override
   String get packageNameOpenjdk17 => 'Java OpenJDK 17 (LTS)';
@@ -6290,20 +6290,20 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get packageNameFlutterReleaseEngine =>
-      'Механизм сборки выпуска Flutter (QEMU x86_64)';
+      'Движок сборки Release APK Flutter (QEMU x86_64)';
 
   @override
-  String get packageNameNdkR27b => 'НДК r27b (ARM64 LTS)';
+  String get packageNameNdkR27b => 'NDK r27b (ARM64 LTS)';
 
   @override
-  String get packageNameNdkR28b => 'НДК r28b (28.2.13676358 ЛТС)';
+  String get packageNameNdkR28b => 'NDK r28b (28.2.13676358 LTS)';
 
   @override
-  String get packageNameMoldLinker => 'Высокоскоростной линкер для пресс-форм';
+  String get packageNameMoldLinker => 'Mold — высокоскоростной линкер';
 
   @override
   String get packageNameDesktopBuildTools =>
-      'Инструменты сборки Linux для настольных компьютеров (ПК)';
+      'Инструменты сборки Linux Desktop (PC)';
 
   @override
   String get packageNamePlatformAndroid36 => 'Платформа Android SDK 36';
@@ -6319,22 +6319,22 @@ class AppLocalizationsRu extends AppLocalizations {
       'Плагин IDE для JavaScript и TypeScript';
 
   @override
-  String get packageNameHtmlCssLsp => 'Плагин HTML и CSS IDE';
+  String get packageNameHtmlCssLsp => 'Плагин IDE для HTML и CSS';
 
   @override
-  String get packageNameYamlJsonLsp => 'Плагин YAML и JSON IDE';
+  String get packageNameYamlJsonLsp => 'Плагин IDE для YAML и JSON';
 
   @override
-  String get packageNameMarkdownLsp => 'Плагин Markdown IDE (Стрелок)';
+  String get packageNameMarkdownLsp => 'Плагин IDE Markdown (Marksman)';
 
   @override
-  String get packageNameVueLsp => 'Плагин Vue.js IDE';
+  String get packageNameVueLsp => 'Плагин IDE Vue.js';
 
   @override
-  String get packageNamePhpLsp => 'Плагин PHP IDE';
+  String get packageNamePhpLsp => 'Плагин IDE PHP';
 
   @override
-  String get packageNamePythonLsp => 'Плагин Python IDE';
+  String get packageNamePythonLsp => 'Плагин IDE Python';
 
   @override
   String get packageNameClangdLsp => 'Языковой сервер C/C++ (Clangd)';
@@ -6343,36 +6343,36 @@ class AppLocalizationsRu extends AppLocalizations {
   String get packageNameJavaLsp => 'Языковой сервер Java (JDTLS)';
 
   @override
-  String get packageNameKotlinLsp => 'Языковой сервер Котлин';
+  String get packageNameKotlinLsp => 'Языковой сервер Kotlin';
 
   @override
-  String get packageNameGit => 'Гит';
+  String get packageNameGit => 'Git';
 
   @override
-  String get packageNameGitLfs => 'Git LFS (хранилище больших файлов)';
+  String get packageNameGitLfs => 'Git LFS (большие файлы)';
 
   @override
-  String get packageNameGhCli => 'Интерфейс командной строки GitHub (г)';
+  String get packageNameGhCli => 'GitHub CLI (gh)';
 
   @override
-  String get packageNameRipgrep => 'Рипгреп (рг)';
+  String get packageNameRipgrep => 'Ripgrep (rg)';
 
   @override
-  String get packageNameBun => 'Бун (быстрая среда выполнения JS/TS)';
+  String get packageNameBun => 'Bun (быстрая среда JS/TS)';
 
   @override
   String get packageNamePnpm => 'pnpm (быстрый менеджер пакетов)';
 
   @override
-  String get packageNameUv => 'uv (Fast Python Toolchain)';
+  String get packageNameUv => 'uv (быстрый инструмент Python)';
 
   @override
   String get packageNameProtobufCompiler =>
-      'Компилятор Protobuf и gRPC (протокол)';
+      'Компилятор Protobuf и gRPC (protoc)';
 
   @override
   String get packageNameSqliteDev =>
-      'Библиотеки разработчиков SQLite3, OpenSSL и FFI';
+      'Библиотеки разработки SQLite3, OpenSSL и FFI';
 
   @override
   String get packageNameBox64Emulator => 'Box64 (эмулятор x86_64)';
@@ -6381,11 +6381,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get packageNameVulkanGraphics => 'Драйверы Vulkan 3D и Mesa Turnip';
 
   @override
-  String get packageNameBuildClean => 'Очистка и ремонт сборки';
+  String get packageNameBuildClean => 'Очистка и восстановление сборки';
 
   @override
   String get packageNameQuantumIdeUpdate =>
-      'Обновление Quantum IDE и восстановление SDK';
+      'Quantum IDE: обновление и восстановление SDK';
 
   @override
   String get packageGroupAndroidPlatform => 'Платформа Android SDK';
@@ -6447,7 +6447,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get packageNameGradle813 => 'Gradle 8.13 и ускоритель сборки';
 
   @override
-  String get packageNameCmake331 => 'CMake 3.31.0 и ниндзя (родной ARM64)';
+  String get packageNameCmake331 => 'CMake 3.31.0 и Ninja (ARM64)';
 
   @override
   String get packageStatusInstalled => 'Установлен';

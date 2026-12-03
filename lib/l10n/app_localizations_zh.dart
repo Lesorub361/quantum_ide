@@ -6039,22 +6039,22 @@ class AppLocalizationsZh extends AppLocalizations {
       '适用于现代 C++ 和 Android NDK 的本机 ARM64 构建工具';
 
   @override
-  String get packageNameFlutter => 'Flutter 和 Dart SDK (3.47.8 / 3.50.0)';
+  String get packageNameFlutter => 'Flutter & Dart SDK (3.47.8 / 3.50.0)';
 
   @override
-  String get packageNameNodejs => 'Node.js 和 npm (LTS)';
+  String get packageNameNodejs => 'Node.js & npm (LTS)';
 
   @override
-  String get packageNamePython => '蟒蛇3';
+  String get packageNamePython => 'Python 3';
 
   @override
-  String get packageNameRustArm64 => 'Rust 和 Cargo (Android ARM64)';
+  String get packageNameRustArm64 => 'Rust & Cargo (Android ARM64)';
 
   @override
-  String get packageNameBuildEssential => 'C++ 构建工具 (GCC / Clang)';
+  String get packageNameBuildEssential => 'C++ Build Tools (GCC / Clang)';
 
   @override
-  String get packageNameGoLsp => 'Go 和 Gopls 语言服务器';
+  String get packageNameGoLsp => 'Go & Gopls Language Server';
 
   @override
   String get packageNameAntigravityCli => 'Antigravity CLI (agy)';
@@ -6066,10 +6066,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get packageNameDeepseekHarness => 'DeepSeek Harness CLI (dsh)';
 
   @override
-  String get packageNameAndroidSdk => 'Android SDK 和 Java 17';
+  String get packageNameAndroidSdk => 'Android SDK & Java 17';
 
   @override
-  String get packageNameAndroidSdkToolsArm64 => 'SDK 构建工具套件 (ARM64)';
+  String get packageNameAndroidSdkToolsArm64 => 'SDK Build-Tools Suite (ARM64)';
 
   @override
   String get packageNameOpenjdk17 => 'Java OpenJDK 17 (LTS)';
@@ -6078,13 +6078,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get packageNameOpenjdk21 => 'Java OpenJDK 21 (LTS)';
 
   @override
-  String get packageNameApkSigningTools => 'APK 签名者、Zipalign 和 Bundletool';
+  String get packageNameApkSigningTools => 'APK Signer, Zipalign & Bundletool';
 
   @override
-  String get packageNameBuildFix => '构建环境修复';
+  String get packageNameBuildFix => 'Build Environment Fix';
 
   @override
-  String get packageNameFlutterReleaseEngine => 'Flutter 发布构建引擎 (QEMU x86_64)';
+  String get packageNameFlutterReleaseEngine =>
+      'Flutter Release Build Engine (QEMU x86_64)';
 
   @override
   String get packageNameNdkR27b => 'NDK r27b (ARM64 LTS)';
@@ -6093,55 +6094,55 @@ class AppLocalizationsZh extends AppLocalizations {
   String get packageNameNdkR28b => 'NDK r28b (28.2.13676358 LTS)';
 
   @override
-  String get packageNameMoldLinker => '模具高速连接器';
+  String get packageNameMoldLinker => 'Mold High-Speed Linker';
 
   @override
-  String get packageNameDesktopBuildTools => 'Linux 桌面 (PC) 构建工具';
+  String get packageNameDesktopBuildTools => 'Linux Desktop (PC) Build Tools';
 
   @override
-  String get packageNamePlatformAndroid36 => 'Android SDK平台 36';
+  String get packageNamePlatformAndroid36 => 'Android SDK Platform 36';
 
   @override
-  String get packageNamePlatformAndroid35 => 'Android SDK平台 35';
+  String get packageNamePlatformAndroid35 => 'Android SDK Platform 35';
 
   @override
-  String get packageNamePlatformAndroid34 => 'Android SDK 平台 34';
+  String get packageNamePlatformAndroid34 => 'Android SDK Platform 34';
 
   @override
-  String get packageNameTypescriptLsp => 'JavaScript 和 TypeScript IDE 插件';
+  String get packageNameTypescriptLsp => 'JavaScript & TypeScript IDE Plugin';
 
   @override
-  String get packageNameHtmlCssLsp => 'HTML 和 CSS IDE 插件';
+  String get packageNameHtmlCssLsp => 'HTML & CSS IDE Plugin';
 
   @override
-  String get packageNameYamlJsonLsp => 'YAML 和 JSON IDE 插件';
+  String get packageNameYamlJsonLsp => 'YAML & JSON IDE Plugin';
 
   @override
-  String get packageNameMarkdownLsp => 'Markdown IDE 插件 (Marksman)';
+  String get packageNameMarkdownLsp => 'Markdown IDE Plugin (Marksman)';
 
   @override
-  String get packageNameVueLsp => 'Vue.js IDE 插件';
+  String get packageNameVueLsp => 'Vue.js IDE Plugin';
 
   @override
-  String get packageNamePhpLsp => 'PHP IDE 插件';
+  String get packageNamePhpLsp => 'PHP IDE Plugin';
 
   @override
-  String get packageNamePythonLsp => 'Python IDE 插件';
+  String get packageNamePythonLsp => 'Python IDE Plugin';
 
   @override
-  String get packageNameClangdLsp => 'C/C++ 语言服务器 (Clangd)';
+  String get packageNameClangdLsp => 'C/C++ Language Server (Clangd)';
 
   @override
-  String get packageNameJavaLsp => 'Java 语言服务器 (JDTLS)';
+  String get packageNameJavaLsp => 'Java Language Server (JDTLS)';
 
   @override
-  String get packageNameKotlinLsp => 'Kotlin 语言服务器';
+  String get packageNameKotlinLsp => 'Kotlin Language Server';
 
   @override
-  String get packageNameGit => 'git';
+  String get packageNameGit => 'Git';
 
   @override
-  String get packageNameGitLfs => 'Git LFS（大文件存储）';
+  String get packageNameGitLfs => 'Git LFS (Large File Storage)';
 
   @override
   String get packageNameGhCli => 'GitHub CLI (gh)';
@@ -6150,31 +6151,32 @@ class AppLocalizationsZh extends AppLocalizations {
   String get packageNameRipgrep => 'Ripgrep (rg)';
 
   @override
-  String get packageNameBun => 'Bun（快速 JS/TS 运行时）';
+  String get packageNameBun => 'Bun (Fast JS/TS Runtime)';
 
   @override
-  String get packageNamePnpm => 'pnpm（快速包管理器）';
+  String get packageNamePnpm => 'pnpm (Fast Package Manager)';
 
   @override
-  String get packageNameUv => 'uv（快速 Python 工具链）';
+  String get packageNameUv => 'uv (Fast Python Toolchain)';
 
   @override
-  String get packageNameProtobufCompiler => 'Protobuf 和 gRPC 编译器 (protoc)';
+  String get packageNameProtobufCompiler => 'Protobuf & gRPC Compiler (protoc)';
 
   @override
-  String get packageNameSqliteDev => 'SQLite3、OpenSSL 和 FFI 开发库';
+  String get packageNameSqliteDev => 'SQLite3, OpenSSL & FFI Dev Libraries';
 
   @override
-  String get packageNameBox64Emulator => 'Box64（x86_64 模拟器）';
+  String get packageNameBox64Emulator => 'Box64 (x86_64 Emulator)';
 
   @override
-  String get packageNameVulkanGraphics => 'Vulkan 3D 和 Mesa Turnip 驱动程序';
+  String get packageNameVulkanGraphics => 'Vulkan 3D & Mesa Turnip Drivers';
 
   @override
-  String get packageNameBuildClean => '清洁和修复构建';
+  String get packageNameBuildClean => 'Clean & Repair Build';
 
   @override
-  String get packageNameQuantumIdeUpdate => 'Quantum IDE 更新与 SDK 修复';
+  String get packageNameQuantumIdeUpdate =>
+      'Quantum IDE: Auto Update & SDK Repair';
 
   @override
   String get packageGroupAndroidPlatform => 'Android SDK 平台';
@@ -6224,10 +6226,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get installedStatus => '已安装';
 
   @override
-  String get packageNameGradle813 => 'Gradle 8.13 和构建加速器';
+  String get packageNameGradle813 => 'Gradle 8.13 & Build Accelerator';
 
   @override
-  String get packageNameCmake331 => 'CMake 3.31.0 和 Ninja（ARM64 本机）';
+  String get packageNameCmake331 => 'CMake 3.31.0 & Ninja (ARM64 Native)';
 
   @override
   String get packageStatusInstalled => '已安装';

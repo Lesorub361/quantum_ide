@@ -6278,23 +6278,22 @@ class AppLocalizationsFr extends AppLocalizations {
       'Outil de construction natif ARM64 pour C++ et Android NDK modernes';
 
   @override
-  String get packageNameFlutter => 'SDK Flutter et Dart (3.47.8 / 3.50.0)';
+  String get packageNameFlutter => 'Flutter & Dart SDK (3.47.8 / 3.50.0)';
 
   @override
-  String get packageNameNodejs => 'Node.js et npm (LTS)';
+  String get packageNameNodejs => 'Node.js & npm (LTS)';
 
   @override
-  String get packageNamePython => 'Python3';
+  String get packageNamePython => 'Python 3';
 
   @override
-  String get packageNameRustArm64 => 'Rouille et cargaison (Android ARM64)';
+  String get packageNameRustArm64 => 'Rust & Cargo (Android ARM64)';
 
   @override
-  String get packageNameBuildEssential =>
-      'Outils de construction C++ (GCC / Clang)';
+  String get packageNameBuildEssential => 'C++ Build Tools (GCC / Clang)';
 
   @override
-  String get packageNameGoLsp => 'Serveur de langue Go & Gopls';
+  String get packageNameGoLsp => 'Go & Gopls Language Server';
 
   @override
   String get packageNameAntigravityCli => 'Antigravity CLI (agy)';
@@ -6306,11 +6305,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get packageNameDeepseekHarness => 'DeepSeek Harness CLI (dsh)';
 
   @override
-  String get packageNameAndroidSdk => 'SDK Android et Java 17';
+  String get packageNameAndroidSdk => 'Android SDK & Java 17';
 
   @override
-  String get packageNameAndroidSdkToolsArm64 =>
-      'Suite d\'outils de construction SDK (ARM64)';
+  String get packageNameAndroidSdkToolsArm64 => 'SDK Build-Tools Suite (ARM64)';
 
   @override
   String get packageNameOpenjdk17 => 'Java OpenJDK 17 (LTS)';
@@ -6319,110 +6317,105 @@ class AppLocalizationsFr extends AppLocalizations {
   String get packageNameOpenjdk21 => 'Java OpenJDK 21 (LTS)';
 
   @override
-  String get packageNameApkSigningTools =>
-      'Signataire APK, Zipalign et Bundletool';
+  String get packageNameApkSigningTools => 'APK Signer, Zipalign & Bundletool';
 
   @override
-  String get packageNameBuildFix =>
-      'Correctif de l\'environnement de construction';
+  String get packageNameBuildFix => 'Build Environment Fix';
 
   @override
   String get packageNameFlutterReleaseEngine =>
-      'Moteur de construction de version Flutter (QEMU x86_64)';
+      'Flutter Release Build Engine (QEMU x86_64)';
 
   @override
   String get packageNameNdkR27b => 'NDK r27b (ARM64 LTS)';
 
   @override
-  String get packageNameNdkR28b => 'NDKr28b (28.2.13676358 LTS)';
+  String get packageNameNdkR28b => 'NDK r28b (28.2.13676358 LTS)';
 
   @override
-  String get packageNameMoldLinker => 'Linker à grande vitesse de moule';
+  String get packageNameMoldLinker => 'Mold High-Speed Linker';
 
   @override
-  String get packageNameDesktopBuildTools =>
-      'Outils de construction de bureau Linux (PC)';
+  String get packageNameDesktopBuildTools => 'Linux Desktop (PC) Build Tools';
 
   @override
-  String get packageNamePlatformAndroid36 => 'Plateforme SDK Android 36';
+  String get packageNamePlatformAndroid36 => 'Android SDK Platform 36';
 
   @override
-  String get packageNamePlatformAndroid35 => 'Plateforme SDK Android 35';
+  String get packageNamePlatformAndroid35 => 'Android SDK Platform 35';
 
   @override
-  String get packageNamePlatformAndroid34 => 'Plateforme SDK Android 34';
+  String get packageNamePlatformAndroid34 => 'Android SDK Platform 34';
 
   @override
-  String get packageNameTypescriptLsp => 'Plugin IDE JavaScript et TypeScript';
+  String get packageNameTypescriptLsp => 'JavaScript & TypeScript IDE Plugin';
 
   @override
-  String get packageNameHtmlCssLsp => 'Plugin IDE HTML et CSS';
+  String get packageNameHtmlCssLsp => 'HTML & CSS IDE Plugin';
 
   @override
-  String get packageNameYamlJsonLsp => 'Plugin IDE YAML et JSON';
+  String get packageNameYamlJsonLsp => 'YAML & JSON IDE Plugin';
 
   @override
-  String get packageNameMarkdownLsp => 'Plugin IDE Markdown (Marksman)';
+  String get packageNameMarkdownLsp => 'Markdown IDE Plugin (Marksman)';
 
   @override
-  String get packageNameVueLsp => 'Plugin IDE Vue.js';
+  String get packageNameVueLsp => 'Vue.js IDE Plugin';
 
   @override
-  String get packageNamePhpLsp => 'Plugin EDI PHP';
+  String get packageNamePhpLsp => 'PHP IDE Plugin';
 
   @override
-  String get packageNamePythonLsp => 'Plugin IDE Python';
+  String get packageNamePythonLsp => 'Python IDE Plugin';
 
   @override
-  String get packageNameClangdLsp => 'Serveur de langage C/C++ (Clangd)';
+  String get packageNameClangdLsp => 'C/C++ Language Server (Clangd)';
 
   @override
-  String get packageNameJavaLsp => 'Serveur de langage Java (JDTLS)';
+  String get packageNameJavaLsp => 'Java Language Server (JDTLS)';
 
   @override
-  String get packageNameKotlinLsp => 'Serveur de langage Kotlin';
+  String get packageNameKotlinLsp => 'Kotlin Language Server';
 
   @override
   String get packageNameGit => 'Git';
 
   @override
-  String get packageNameGitLfs => 'Git LFS (stockage de fichiers volumineux)';
+  String get packageNameGitLfs => 'Git LFS (Large File Storage)';
 
   @override
-  String get packageNameGhCli => 'CLI GitHub (gh)';
+  String get packageNameGhCli => 'GitHub CLI (gh)';
 
   @override
   String get packageNameRipgrep => 'Ripgrep (rg)';
 
   @override
-  String get packageNameBun => 'Bun (exécution rapide JS/TS)';
+  String get packageNameBun => 'Bun (Fast JS/TS Runtime)';
 
   @override
-  String get packageNamePnpm => 'pnpm (gestionnaire de paquets rapide)';
+  String get packageNamePnpm => 'pnpm (Fast Package Manager)';
 
   @override
-  String get packageNameUv => 'uv (chaîne d\'outils Python rapide)';
+  String get packageNameUv => 'uv (Fast Python Toolchain)';
 
   @override
-  String get packageNameProtobufCompiler =>
-      'Compilateur Protobuf et gRPC (protocole)';
+  String get packageNameProtobufCompiler => 'Protobuf & gRPC Compiler (protoc)';
 
   @override
-  String get packageNameSqliteDev =>
-      'Bibliothèques de développement SQLite3, OpenSSL et FFI';
+  String get packageNameSqliteDev => 'SQLite3, OpenSSL & FFI Dev Libraries';
 
   @override
-  String get packageNameBox64Emulator => 'Box64 (émulateur x86_64)';
+  String get packageNameBox64Emulator => 'Box64 (x86_64 Emulator)';
 
   @override
-  String get packageNameVulkanGraphics => 'Pilotes de navet Vulkan 3D et Mesa';
+  String get packageNameVulkanGraphics => 'Vulkan 3D & Mesa Turnip Drivers';
 
   @override
-  String get packageNameBuildClean => 'Nettoyer et réparer la construction';
+  String get packageNameBuildClean => 'Clean & Repair Build';
 
   @override
   String get packageNameQuantumIdeUpdate =>
-      'Mise à jour de Quantum IDE et réparation du SDK';
+      'Quantum IDE: Auto Update & SDK Repair';
 
   @override
   String get packageGroupAndroidPlatform => 'Plateforme du SDK Android';
@@ -6479,11 +6472,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get installedStatus => 'Installé';
 
   @override
-  String get packageNameGradle813 =>
-      'Gradle 8.13 et accélérateur de construction';
+  String get packageNameGradle813 => 'Gradle 8.13 & Build Accelerator';
 
   @override
-  String get packageNameCmake331 => 'CMake 3.31.0 et Ninja (ARM64 natif)';
+  String get packageNameCmake331 => 'CMake 3.31.0 & Ninja (ARM64 Native)';
 
   @override
   String get packageStatusInstalled => 'Installé';

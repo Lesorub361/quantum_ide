@@ -6350,7 +6350,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get packageNameBuildClean => 'Clean & Repair Build';
 
   @override
-  String get packageNameQuantumIdeUpdate => 'Quantum IDE Updater & SDK Repair';
+  String get packageNameQuantumIdeUpdate =>
+      'Quantum IDE: Auto Update & SDK Repair';
 
   @override
   String get packageGroupAndroidPlatform => 'Android SDK Platform';
