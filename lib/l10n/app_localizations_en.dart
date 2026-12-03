@@ -6049,11 +6049,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get packageDescriptionAntigravityCli =>
-      'Official CLI tool for Google Antigravity AI models and autonomous agent orchestration';
+      'Official Google Antigravity CLI for autonomous code generation and agent orchestration.';
 
   @override
   String get packageDescriptionClaudeCode =>
-      'Anthropic\'s autonomous coding assistant CLI with full terminal execution and file editing';
+      'Official Anthropic CLI assistant for editing projects and running terminal commands.';
 
   @override
   String get packageDescriptionDeepseekHarness =>

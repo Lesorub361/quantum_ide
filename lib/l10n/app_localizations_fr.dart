@@ -6111,11 +6111,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get packageDescriptionAntigravityCli =>
-      'Outil CLI officiel pour les modèles Google Antigravity AI et l\'orchestration d\'agents autonomes';
+      'CLI officiel Google Antigravity pour la génération de code autonome et l’orchestration d’agents.';
 
   @override
   String get packageDescriptionClaudeCode =>
-      'Assistant de codage autonome CLI d\'Anthropic avec exécution complète du terminal et édition de fichiers';
+      'Assistant CLI officiel Anthropic : modifie le projet et exécute des commandes dans le terminal.';
 
   @override
   String get packageDescriptionDeepseekHarness =>
@@ -6297,13 +6297,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get packageNameGoLsp => 'Serveur de langue Go & Gopls';
 
   @override
-  String get packageNameAntigravityCli => 'CLI antigravité (agy)';
+  String get packageNameAntigravityCli => 'Antigravity CLI (agy)';
 
   @override
   String get packageNameClaudeCode => 'Claude Code CLI (claude)';
 
   @override
-  String get packageNameDeepseekHarness => 'CLI du harnais DeepSeek (dsh)';
+  String get packageNameDeepseekHarness => 'DeepSeek Harness CLI (dsh)';
 
   @override
   String get packageNameAndroidSdk => 'SDK Android et Java 17';

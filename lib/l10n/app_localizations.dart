@@ -10617,13 +10617,13 @@ abstract class AppLocalizations {
   /// Localized description for optional package antigravity-cli
   ///
   /// In en, this message translates to:
-  /// **'Official CLI tool for Google Antigravity AI models and autonomous agent orchestration'**
+  /// **'Official Google Antigravity CLI for autonomous code generation and agent orchestration.'**
   String get packageDescriptionAntigravityCli;
 
   /// Localized description for optional package claude-code
   ///
   /// In en, this message translates to:
-  /// **'Anthropic\'s autonomous coding assistant CLI with full terminal execution and file editing'**
+  /// **'Official Anthropic CLI assistant for editing projects and running terminal commands.'**
   String get packageDescriptionClaudeCode;
 
   /// Localized description for optional package deepseek-harness

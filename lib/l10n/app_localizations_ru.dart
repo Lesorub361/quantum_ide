@@ -6077,11 +6077,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get packageDescriptionAntigravityCli =>
-      'Официальный инструмент CLI для моделей искусственного интеллекта Google Antigravity и автономной оркестровки агентов.';
+      'Официальный CLI Google Antigravity для автономной генерации кода и оркестровки агентов.';
 
   @override
   String get packageDescriptionClaudeCode =>
-      'Автономный помощник по кодированию CLI от Anthropic с полным выполнением функций терминала и редактированием файлов.';
+      'Официальный CLI-ассистент Anthropic: редактирует проект и выполняет команды в терминале.';
 
   @override
   String get packageDescriptionDeepseekHarness =>
@@ -6261,15 +6261,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get packageNameGoLsp => 'Языковой сервер Go и Gopls';
 
   @override
-  String get packageNameAntigravityCli =>
-      'Антигравитационный интерфейс командной строки (Agy)';
+  String get packageNameAntigravityCli => 'Antigravity CLI (agy)';
 
   @override
-  String get packageNameClaudeCode => 'CLI Код Клода (claude)';
+  String get packageNameClaudeCode => 'Claude Code CLI (claude)';
 
   @override
-  String get packageNameDeepseekHarness =>
-      'Интерфейс командной строки DeepSeek Harness (dsh)';
+  String get packageNameDeepseekHarness => 'DeepSeek Harness CLI (dsh)';
 
   @override
   String get packageNameAndroidSdk => 'Android SDK и Java 17';
@@ -6648,7 +6646,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get packageCliUpdate => 'Обновлять';
 
   @override
-  String get packageCliUpToDate => 'До настоящего времени';
+  String get packageCliUpToDate => 'Актуально';
 
   @override
   String packageCliUpdateToVersion(String version) {

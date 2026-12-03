@@ -5881,11 +5881,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get packageDescriptionAntigravityCli =>
-      '用于 Google 反重力 AI 模型和自主代理编排的官方 CLI 工具';
+      'Google Antigravity 官方 CLI，用于自主代码生成和智能体编排。';
 
   @override
   String get packageDescriptionClaudeCode =>
-      'Anthropic 的自主编码助手 CLI，具有完整的终端执行和文件编辑功能';
+      'Anthropic 官方 CLI 助手，可编辑项目并在终端中执行命令。';
 
   @override
   String get packageDescriptionDeepseekHarness =>
@@ -6057,13 +6057,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get packageNameGoLsp => 'Go 和 Gopls 语言服务器';
 
   @override
-  String get packageNameAntigravityCli => '反重力 CLI (agy)';
+  String get packageNameAntigravityCli => 'Antigravity CLI (agy)';
 
   @override
-  String get packageNameClaudeCode => '克劳德代码 CLI (克劳德)';
+  String get packageNameClaudeCode => 'Claude Code CLI (claude)';
 
   @override
-  String get packageNameDeepseekHarness => 'DeepSeek 线束 CLI (dsh)';
+  String get packageNameDeepseekHarness => 'DeepSeek Harness CLI (dsh)';
 
   @override
   String get packageNameAndroidSdk => 'Android SDK 和 Java 17';
@@ -6413,7 +6413,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get packageCliUpdate => '更新';
 
   @override
-  String get packageCliUpToDate => '最新';
+  String get packageCliUpToDate => '已是最新';
 
   @override
   String packageCliUpdateToVersion(String version) {
