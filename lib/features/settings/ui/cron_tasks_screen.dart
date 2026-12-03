@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/app/theme/glass_tokens.dart';
 import 'package:quantum_ide/shared/widgets/app_icons.dart';
@@ -40,7 +41,7 @@ class CronTasksScreen extends ConsumerWidget {
                 children: [
                   Icon(AppIcons.sparkles, color: tokens.accent, size: 20),
                   const SizedBox(width: 8),
-                  Text('New Task / Cron Job',
+                  Text('AppLocalizations.of(context)!.scrNewTaskCronJob2ce82a',
                       style: Theme.of(context).textTheme.titleMedium),
                 ],
               ),
@@ -48,7 +49,7 @@ class CronTasksScreen extends ConsumerWidget {
               TextField(
                 controller: titleController,
                 decoration: InputDecoration(
-                  labelText: 'Task Title (e.g. Drink Water)',
+                  labelText: 'AppLocalizations.of(context)!.scrTaskTitleEGDrinkWaterbc0391',
                   filled: true,
                   fillColor: tokens.glassColor,
                 ),
@@ -57,7 +58,7 @@ class CronTasksScreen extends ConsumerWidget {
               TextField(
                 controller: promptController,
                 decoration: InputDecoration(
-                  labelText: 'Prompt / Instruction (e.g. Remind me to drink water)',
+                  labelText: 'AppLocalizations.of(context)!.scrPromptInstructionEGRemindMe42bd2d',
                   filled: true,
                   fillColor: tokens.glassColor,
                 ),
@@ -79,7 +80,7 @@ class CronTasksScreen extends ConsumerWidget {
                 ],
               ),
               SwitchListTile(
-                title: const Text('Recurring Daily Cron Job'),
+                title: Text('AppLocalizations.of(context)!.scrRecurringDailyCronJob06610e'),
                 value: isRecurring,
                 activeThumbColor: tokens.accent,
                 onChanged: (val) => setSheetState(() => isRecurring = val),
@@ -130,7 +131,7 @@ class CronTasksScreen extends ConsumerWidget {
         onPressed: () => _showAddTaskSheet(context, ref),
         backgroundColor: tokens.accent,
         icon: Icon(Icons.add, color: tokens.onAccent),
-        label: Text('Add Task', style: TextStyle(color: tokens.onAccent, fontWeight: FontWeight.bold)),
+        label: Text('AppLocalizations.of(context)!.scrAddTask44e578', style: TextStyle(color: tokens.onAccent, fontWeight: FontWeight.bold)),
       ),
       body: tasks.isEmpty
           ? Center(
@@ -139,7 +140,7 @@ class CronTasksScreen extends ConsumerWidget {
                 children: [
                   Icon(Icons.alarm_off, size: 56, color: tokens.textSecondary),
                   const SizedBox(height: 14),
-                  Text('No Active Tasks or Reminders',
+                  Text('AppLocalizations.of(context)!.scrNoActiveTasksOrReminders9e9616',
                       style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 6),
                   Text(

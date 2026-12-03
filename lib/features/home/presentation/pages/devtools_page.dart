@@ -166,7 +166,7 @@ class _RegexTesterViewState extends State<_RegexTesterView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Regular Expression', style: GoogleFonts.inter(fontSize: 12, color: Colors.white54)),
+              Text('AppLocalizations.of(context)!.scrRegularExpression469415', style: GoogleFonts.inter(fontSize: 12, color: Colors.white54)),
               const SizedBox(height: 6),
               TextField(
                 controller: _patternController,
@@ -177,7 +177,7 @@ class _RegexTesterViewState extends State<_RegexTesterView> {
                   prefixStyle: TextStyle(color: Colors.white38),
                   suffixStyle: TextStyle(color: Colors.white38),
                   border: InputBorder.none,
-                  hintText: 'Enter regex pattern...',
+                  hintText: 'AppLocalizations.of(context)!.scrEnterRegexPattern4f16a7',
                   hintStyle: TextStyle(color: Colors.white24),
                 ),
               ),
@@ -193,7 +193,7 @@ class _RegexTesterViewState extends State<_RegexTesterView> {
           spacing: 8,
           children: [
             FilterChip(
-              label: const Text('i (Case-Insensitive)'),
+              label: Text('AppLocalizations.of(context)!.scrICaseInsensitive618b07'),
               selected: _caseInsensitive,
               onSelected: (v) {
                 setState(() => _caseInsensitive = v);
@@ -204,7 +204,7 @@ class _RegexTesterViewState extends State<_RegexTesterView> {
               labelStyle: TextStyle(color: _caseInsensitive ? const Color(0xFF00E5FF) : Colors.white60, fontSize: 11),
             ),
             FilterChip(
-              label: const Text('m (Multi-Line)'),
+              label: Text('AppLocalizations.of(context)!.scrMMultiLine4c31cd'),
               selected: _multiLine,
               onSelected: (v) {
                 setState(() => _multiLine = v);
@@ -215,7 +215,7 @@ class _RegexTesterViewState extends State<_RegexTesterView> {
               labelStyle: TextStyle(color: _multiLine ? const Color(0xFF00E5FF) : Colors.white60, fontSize: 11),
             ),
             FilterChip(
-              label: const Text('s (Dot-All)'),
+              label: Text('AppLocalizations.of(context)!.scrSDotAll6c8dc6'),
               selected: _dotAll,
               onSelected: (v) {
                 setState(() => _dotAll = v);
@@ -241,7 +241,7 @@ class _RegexTesterViewState extends State<_RegexTesterView> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Test String', style: GoogleFonts.inter(fontSize: 12, color: Colors.white54)),
+                  Text('AppLocalizations.of(context)!.scrTestStringa5103f', style: GoogleFonts.inter(fontSize: 12, color: Colors.white54)),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
@@ -264,7 +264,7 @@ class _RegexTesterViewState extends State<_RegexTesterView> {
                 controller: _testController,
                 maxLines: 4,
                 style: GoogleFonts.firaCode(color: Colors.white, fontSize: 12),
-                decoration: const InputDecoration(border: InputBorder.none, hintText: 'Enter test string...'),
+                decoration: const InputDecoration(border: InputBorder.none, hintText: 'AppLocalizations.of(context)!.scrEnterTestStringcc7e1a'),
               ),
             ],
           ),
@@ -673,7 +673,7 @@ class _Base64HashViewState extends State<_Base64HashView> {
                 controller: _inputController,
                 maxLines: 3,
                 style: GoogleFonts.firaCode(color: Colors.white, fontSize: 12),
-                decoration: const InputDecoration(border: InputBorder.none, hintText: 'Enter text...'),
+                decoration: const InputDecoration(border: InputBorder.none, hintText: 'AppLocalizations.of(context)!.scrEnterTextf211cc'),
               ),
             ],
           ),

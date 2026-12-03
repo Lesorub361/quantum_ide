@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/app/theme/glass_tokens.dart';
 import 'package:quantum_ide/shared/widgets/app_icons.dart';
@@ -52,7 +53,7 @@ class _HermesEvolutionScreenState
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Hermes memory updated successfully!'),
+          content: Text('AppLocalizations.of(context)!.scrHermesMemoryUpdatedSuccessfully843899'),
           duration: Duration(seconds: 2),
         ),
       );
@@ -73,13 +74,13 @@ class _HermesEvolutionScreenState
         ),
         actions: [
           IconButton(
-            tooltip: 'Reset Memory to Defaults',
+            tooltip: 'AppLocalizations.of(context)!.scrResetMemoryToDefaultsf56fd0',
             icon: Icon(AppIcons.rotateCcw, size: 18, color: tokens.textSecondary),
             onPressed: () async {
               final confirmed = await showDialog<bool>(
                 context: context,
                 builder: (dialogCtx) => AlertDialog(
-                  title: const Text('Reset Evolution Memory?'),
+                  title: Text('AppLocalizations.of(context)!.scrResetEvolutionMemory3ece62'),
                   content: const Text(
                     'This will reset USER.md, MEMORY.md, and SOUL.md to default clean states.',
                   ),
@@ -103,7 +104,7 @@ class _HermesEvolutionScreenState
                 _soulController.text = updated.agentSoul;
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Memory reset to clean defaults.')),
+                    const SnackBar(content: Text('AppLocalizations.of(context)!.scrMemoryResetToCleanDefaults07ce20')),
                   );
                 }
               }

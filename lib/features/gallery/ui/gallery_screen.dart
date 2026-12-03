@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -76,7 +77,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
 
           // Refresh button
           IconButton(
-            tooltip: 'Refresh Gallery',
+            tooltip: 'AppLocalizations.of(context)!.scrRefreshGallery876b9a',
             icon: Icon(
               Icons.refresh_rounded,
               size: 20,

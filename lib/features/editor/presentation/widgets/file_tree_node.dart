@@ -842,8 +842,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
 
   Future<void> _showDesktopContextMenu(BuildContext context, WidgetRef ref, Offset position) async {
     final l10n = AppLocalizations.of(context)!;
-    final isRu = Localizations.localeOf(context).languageCode == 'ru';
-    final copyPathLabel = isRu ? 'Копировать путь' : 'Copy Path';
+    final copyPathLabel = AppLocalizations.of(context)!.uiCopyPath9ffa1;
     final clipboard = ref.read(fileClipboardProvider);
     final selectedPaths = ref.read(selectedPathsProvider);
     final hasSelection = selectedPaths.isNotEmpty;
@@ -1026,8 +1025,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
     final hasSelection = selectedPaths.isNotEmpty;
     final clipboard = ref.read(fileClipboardProvider);
     final l10n = AppLocalizations.of(context)!;
-    final isRu = Localizations.localeOf(context).languageCode == 'ru';
-    final copyPathLabel = isRu ? 'Копировать путь' : 'Copy Path';
+    final copyPathLabel = AppLocalizations.of(context)!.uiCopyPath9ffa1;
     final iconInfo = FileIconHelper.getIconInfo(widget.visualName ?? widget.name, widget.isDirectory, false);
 
     showModalBottomSheet(
@@ -1205,7 +1203,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                   ] else if (!widget.isDirectory && !hasSelection) ...[
                     _buildBottomSheetItem(
                       icon: LucideIcons.share_2,
-                      title: isRu ? 'Поделиться файлом' : 'Share file',
+                      title: AppLocalizations.of(context)!.uiShareFile54019,
                       color: Colors.cyanAccent,
                       onTap: () {
                         Navigator.pop(sheetContext);

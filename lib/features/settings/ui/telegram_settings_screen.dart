@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/app/theme/glass_tokens.dart';
 import 'package:quantum_ide/core/storage/prefs_provider.dart';
@@ -55,7 +56,7 @@ class _TelegramSettingsScreenState
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Telegram bridge configured!')),
+        const SnackBar(content: Text('AppLocalizations.of(context)!.scrTelegramBridgeConfiguredc1f885')),
       );
     }
   }
@@ -118,7 +119,7 @@ class _TelegramSettingsScreenState
             controller: _tokenController,
             obscureText: true,
             decoration: InputDecoration(
-              labelText: 'Bot Token (from @BotFather)',
+              labelText: 'AppLocalizations.of(context)!.scrBotTokenFromBotfather7028e0',
               hintText: '123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ',
               filled: true,
               fillColor: tokens.glassColor,
@@ -135,9 +136,9 @@ class _TelegramSettingsScreenState
             controller: _chatIdController,
             keyboardType: TextInputType.number,
             decoration: InputDecoration(
-              labelText: 'Allowed Chat ID (optional filter)',
+              labelText: 'AppLocalizations.of(context)!.scrAllowedChatIdOptionalFilter79d0a1',
               hintText: 'e.g. 987654321',
-              helperText: 'Leave blank to allow any chat, or restrict to your Telegram ID.',
+              helperText: 'AppLocalizations.of(context)!.scrLeaveBlankToAllowAnyChat92a58a',
               helperMaxLines: 2,
               filled: true,
               fillColor: tokens.glassColor,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:re_editor/re_editor.dart';
@@ -162,19 +163,19 @@ class CodeFindPanelView extends StatelessWidget implements PreferredSizeWidget {
                 onPressed: value.result == null || value.result!.matches.isEmpty
                     ? null
                     : () => controller.previousMatch(),
-                tooltip: 'Previous Match',
+                tooltip: 'AppLocalizations.of(context)!.scrPreviousMatch2504a1',
               ),
               _buildIconButton(
                 icon: LucideIcons.arrow_down,
                 onPressed: value.result == null || value.result!.matches.isEmpty
                     ? null
                     : () => controller.nextMatch(),
-                tooltip: 'Next Match',
+                tooltip: 'AppLocalizations.of(context)!.scrNextMatch7b9643',
               ),
               _buildIconButton(
                 icon: LucideIcons.replace,
                 onPressed: readOnly ? null : () => controller.toggleMode(),
-                tooltip: 'Toggle Replace',
+                tooltip: 'AppLocalizations.of(context)!.scrToggleReplacebcfb9c',
                 color: value.replaceMode
                     ? theme.colorScheme.primary
                     : Colors.white60,
@@ -241,7 +242,7 @@ class CodeFindPanelView extends StatelessWidget implements PreferredSizeWidget {
                         readOnly
                     ? null
                     : () => controller.replaceMatch(),
-                tooltip: 'Replace Current',
+                tooltip: 'AppLocalizations.of(context)!.scrReplaceCurrentae13d7',
               ),
               _buildIconButton(
                 icon: LucideIcons.check_check,
@@ -251,7 +252,7 @@ class CodeFindPanelView extends StatelessWidget implements PreferredSizeWidget {
                         readOnly
                     ? null
                     : () => controller.replaceAllMatches(),
-                tooltip: 'Replace All',
+                tooltip: 'AppLocalizations.of(context)!.scrReplaceAll9bc1c6',
               ),
               // Dummy spacer to match the close button layout width
               const SizedBox(width: 28),

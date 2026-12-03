@@ -84,21 +84,23 @@ String _cmakeArm64Command(String version, String sdkDirName) {
 String _ndkArm64Command({
   required String versionDir,
   required String primaryUrl,
-  required String fallbackUrl,
+  String? fallbackUrl,
   required String aliasName,
 }) {
   final qVersionDir = shellQuote(versionDir);
   final qPrimaryUrl = shellQuote(primaryUrl);
-  final qFallbackUrl = shellQuote(fallbackUrl);
+  final qFallbackUrl = fallbackUrl == null ? "''" : shellQuote(fallbackUrl);
   final qAliasName = shellQuote(aliasName);
+  final fallbackDownloads = fallbackUrl == null
+      ? ''
+      : ' || curl -fL --retry 3 -o /tmp/ndk.tar.xz "\$NDK_URL2" || '
+          'wget -qO /tmp/ndk.tar.xz "\$NDK_URL2"';
   return '${_aptPrefix}NDK_VER=$qVersionDir && NDK_ALIAS=$qAliasName && NDK_URL1=$qPrimaryUrl && NDK_URL2=$qFallbackUrl && '
       'apt install -y --no-install-recommends curl wget tar xz-utils ca-certificates && '
       'mkdir -p "/root/android-sdk/ndk/\$NDK_VER" && '
       'echo "Downloading Android NDK (\$NDK_VER ARM64 native)..." && '
       '(curl -fL --retry 3 -o /tmp/ndk.tar.xz "\$NDK_URL1" || '
-      'wget -qO /tmp/ndk.tar.xz "\$NDK_URL1" || '
-      'curl -fL --retry 3 -o /tmp/ndk.tar.xz "\$NDK_URL2" || '
-      'wget -qO /tmp/ndk.tar.xz "\$NDK_URL2") && '
+      'wget -qO /tmp/ndk.tar.xz "\$NDK_URL1"$fallbackDownloads) && '
       'echo "Extracting NDK to /root/android-sdk/ndk/\$NDK_VER..." && '
       'tar -xf /tmp/ndk.tar.xz --strip-components=1 -C "/root/android-sdk/ndk/\$NDK_VER/" && '
       'rm -f /tmp/ndk.tar.xz && '
@@ -415,7 +417,6 @@ final defaultPackages = [
       versionDir: '28.2.13676358',
       aliasName: 'r28b',
       primaryUrl: 'https://github.com/HomuHomu833/android-ndk-custom/releases/download/r28/android-ndk-r28-aarch64-linux-android.tar.xz',
-      fallbackUrl: 'https://github.com/Lesorub361/quantum_ide/releases/download/v1.2.32/android-ndk-r27-aarch64-linux-android.tar.xz',
     ),
     icon: LucideIcons.cpu,
     category: 'Build Tools',
@@ -634,7 +635,7 @@ final defaultPackages = [
     name: 'Box64 (x86_64 Emulator)',
     version: '0.4.5',
     description: 'Enables running x86_64 Linux executables with full Vulkan 1.4 and OpenGL hardware acceleration on ARM64 Android',
-    command: 'which box64 >/dev/null 2>&1 || (echo "Configuring Box64 ARM64..." && mkdir -p /tmp/box64_dl && (curl -fsSL --retry 3 "https://github.com/ryanfortner/box64-debs/releases/download/v0.3.2/box64_0.3.2-1_arm64.deb" -o /tmp/box64_dl/box64.deb || wget -qO /tmp/box64_dl/box64.deb "https://github.com/ryanfortner/box64-debs/releases/download/v0.3.2/box64_0.3.2-1_arm64.deb") && (dpkg -i /tmp/box64_dl/box64.deb 2>/dev/null || (dpkg -x /tmp/box64_dl/box64.deb /tmp/box64_dl/pkg && cp -f /tmp/box64_dl/pkg/usr/local/bin/box64 /usr/local/bin/box64 2>/dev/null || cp -f /tmp/box64_dl/pkg/usr/bin/box64 /usr/bin/box64 2>/dev/null)) && chmod +x /usr/local/bin/box64 /usr/bin/box64 2>/dev/null; rm -rf /tmp/box64_dl) || which box64 >/dev/null 2>&1 || (apt-get update -o Acquire::Retries=1 >/dev/null 2>&1 && apt-get install -y --no-install-recommends python3 python3-minimal libpython3-stdlib git cmake ninja-build clang libvulkan-dev libvulkan1 2>/dev/null && rm -rf /tmp/box64 && git clone --depth 1 https://github.com/ptitSeb/box64.git /tmp/box64 && cd /tmp/box64 && mkdir build && cd build && cmake .. -DARM_DYNAREC=ON -DCMAKE_BUILD_TYPE=Release -GNinja && ninja -j2 && ninja install && rm -rf /tmp/box64) || (apt-get install -y --no-install-recommends qemu-user-static 2>/dev/null && ln -sf /usr/bin/qemu-x86_64-static /usr/local/bin/box64 2>/dev/null || true); box64 -v 2>/dev/null || which qemu-x86_64-static 2>/dev/null || echo "Emulator installed"',
+    command: 'which box64 >/dev/null 2>&1 || which box64 >/dev/null 2>&1 || (apt-get update -o Acquire::Retries=1 >/dev/null 2>&1 && apt-get install -y --no-install-recommends python3 python3-minimal libpython3-stdlib git cmake ninja-build clang libvulkan-dev libvulkan1 2>/dev/null && rm -rf /tmp/box64 && git clone --depth 1 https://github.com/ptitSeb/box64.git /tmp/box64 && cd /tmp/box64 && mkdir build && cd build && cmake .. -DARM_DYNAREC=ON -DCMAKE_BUILD_TYPE=Release -GNinja && ninja -j2 && ninja install && rm -rf /tmp/box64) || (apt-get install -y --no-install-recommends qemu-user-static 2>/dev/null && ln -sf /usr/bin/qemu-x86_64-static /usr/local/bin/box64 2>/dev/null || true); box64 -v 2>/dev/null || which qemu-x86_64-static 2>/dev/null || echo "Emulator installed"',
     icon: LucideIcons.cpu,
     category: 'Tools',
   ),

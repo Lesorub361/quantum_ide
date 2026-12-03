@@ -10577,6 +10577,3222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Error: {message}'**
   String errorPrefix(String message);
+
+  /// Localized description for optional package flutter
+  ///
+  /// In en, this message translates to:
+  /// **'Google\'s UI toolkit for building natively compiled Dart and Flutter applications. Automatically selects 3.50.0 on Ubuntu 24.04 (GLIBC 2.34+) or 3.47.8 on older rootfs.'**
+  String get packageDescriptionFlutter;
+
+  /// Localized description for optional package nodejs
+  ///
+  /// In en, this message translates to:
+  /// **'JavaScript runtime and npm package manager for modern tools, servers and CLI'**
+  String get packageDescriptionNodejs;
+
+  /// Localized description for optional package python
+  ///
+  /// In en, this message translates to:
+  /// **'General-purpose programming language (python3, pip, venv)'**
+  String get packageDescriptionPython;
+
+  /// Localized description for optional package rust-arm64
+  ///
+  /// In en, this message translates to:
+  /// **'Rust compiler, Cargo package manager, and rust-analyzer with Android cross-compilation targets'**
+  String get packageDescriptionRustArm64;
+
+  /// Localized description for optional package build-essential
+  ///
+  /// In en, this message translates to:
+  /// **'GCC, G++, Make, and essential headers for C/C++ and native plugin compilation'**
+  String get packageDescriptionBuildEssential;
+
+  /// Localized description for optional package go-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'Google Go compiler and official gopls language server for full Go language support'**
+  String get packageDescriptionGoLsp;
+
+  /// Localized description for optional package antigravity-cli
+  ///
+  /// In en, this message translates to:
+  /// **'Official CLI tool for Google Antigravity AI models and autonomous agent orchestration'**
+  String get packageDescriptionAntigravityCli;
+
+  /// Localized description for optional package claude-code
+  ///
+  /// In en, this message translates to:
+  /// **'Anthropic\'s autonomous coding assistant CLI with full terminal execution and file editing'**
+  String get packageDescriptionClaudeCode;
+
+  /// Localized description for optional package deepseek-harness
+  ///
+  /// In en, this message translates to:
+  /// **'DeepSeek autonomous agent runner for complex refactoring, reasoning, and test generation'**
+  String get packageDescriptionDeepseekHarness;
+
+  /// Localized description for optional package android-sdk
+  ///
+  /// In en, this message translates to:
+  /// **'Essential base for Android builds (Java 17, cmdline-tools, platform-tools, Android 34)'**
+  String get packageDescriptionAndroidSdk;
+
+  /// Localized description for optional package android-sdk-tools-arm64
+  ///
+  /// In en, this message translates to:
+  /// **'Complete native ARM64 Android Build-Tools suite (34.0.0, 35.0.0, 35.0.1, 36.0.0), aapt2, aapt, zipalign, aidl, and ADB'**
+  String get packageDescriptionAndroidSdkToolsArm64;
+
+  /// Localized description for optional package openjdk-17
+  ///
+  /// In en, this message translates to:
+  /// **'Standard Java 17 JDK for Android/Flutter Gradle builds (pre-installed in Ubuntu 24.04 image; can be switched as default)'**
+  String get packageDescriptionOpenjdk17;
+
+  /// Localized description for optional package openjdk-21
+  ///
+  /// In en, this message translates to:
+  /// **'Modern Java 21 JDK required for Android Gradle Plugin 8.5+, Gradle 8.10+, and modern Flutter builds'**
+  String get packageDescriptionOpenjdk21;
+
+  /// Localized description for optional package apk-signing-tools
+  ///
+  /// In en, this message translates to:
+  /// **'Tools for signing release APKs, aligning binaries, and converting AAB App Bundles to universal APK'**
+  String get packageDescriptionApkSigningTools;
+
+  /// Localized description for optional package build-fix
+  ///
+  /// In en, this message translates to:
+  /// **'Fixes AAPT2 daemon errors, repairs AAPT/zipalign binaries, cleans legacy VM flags, enables AndroidX/Jetifier, and applies NDK & IPv4 Gradle patches'**
+  String get packageDescriptionBuildFix;
+
+  /// Localized description for optional package flutter-release-engine
+  ///
+  /// In en, this message translates to:
+  /// **'Enables Flutter Release APK builds on ARM64 by running gen_snapshot through QEMU x86_64 emulator and x64 GLIBC runtime. Prevents app.so missing errors.'**
+  String get packageDescriptionFlutterReleaseEngine;
+
+  /// Localized description for optional package ndk-r27b
+  ///
+  /// In en, this message translates to:
+  /// **'Android Native Development Kit with ARM64 Clang/LLVM and ndk-build (Flutter Default)'**
+  String get packageDescriptionNdkR27b;
+
+  /// Localized description for optional package ndk-r28b
+  ///
+  /// In en, this message translates to:
+  /// **'Android Native Development Kit r28b with 16KB page alignment. Required by Speech-to-Text, Camera, and modern Flutter plugins.'**
+  String get packageDescriptionNdkR28b;
+
+  /// Localized description for optional package mold-linker
+  ///
+  /// In en, this message translates to:
+  /// **'High-performance linker (up to 4x faster than LLD) for rapid C/C++ compilation on ARM'**
+  String get packageDescriptionMoldLinker;
+
+  /// Localized description for optional package desktop-build-tools
+  ///
+  /// In en, this message translates to:
+  /// **'Essential C++ libraries and tools (clang, cmake, ninja, GTK 3, libsecret) required to compile Flutter Desktop apps'**
+  String get packageDescriptionDesktopBuildTools;
+
+  /// Localized description for optional package platform-android-36
+  ///
+  /// In en, this message translates to:
+  /// **'Android 16.0 API Level 36 (Latest Stable)'**
+  String get packageDescriptionPlatformAndroid36;
+
+  /// Localized description for optional package platform-android-35
+  ///
+  /// In en, this message translates to:
+  /// **'Android 15.0 API Level 35'**
+  String get packageDescriptionPlatformAndroid35;
+
+  /// Localized description for optional package platform-android-34
+  ///
+  /// In en, this message translates to:
+  /// **'Android 14.0 API Level 34 (Recommended)'**
+  String get packageDescriptionPlatformAndroid34;
+
+  /// Localized description for optional package typescript-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'Provides autocomplete, hover, diagnostics, and code outline for JavaScript and TypeScript projects'**
+  String get packageDescriptionTypescriptLsp;
+
+  /// Localized description for optional package html-css-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'Provides autocomplete, tags helper, and CSS validation for HTML and CSS files'**
+  String get packageDescriptionHtmlCssLsp;
+
+  /// Localized description for optional package yaml-json-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'Provides autocomplete, validation, and schema support for configuration files (YAML, JSON, Pubspec)'**
+  String get packageDescriptionYamlJsonLsp;
+
+  /// Localized description for optional package markdown-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'Provides smart autocomplete, link tracking, wiki-link support, and formatting for Markdown documents'**
+  String get packageDescriptionMarkdownLsp;
+
+  /// Localized description for optional package vue-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'Provides Vue 3 autocomplete, formatting, diagnostics, and template checking (Volar language server)'**
+  String get packageDescriptionVueLsp;
+
+  /// Localized description for optional package php-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'Provides PHP autocomplete, signature help, code diagnostics, and formatting (Intelephense)'**
+  String get packageDescriptionPhpLsp;
+
+  /// Localized description for optional package python-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'Provides type checking, auto-imports, autocompletions, and diagnostics for Python projects (Pyright)'**
+  String get packageDescriptionPythonLsp;
+
+  /// Localized description for optional package clangd-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'Provides fast autocompletion, compile errors, goto definition, and refactoring for C and C++'**
+  String get packageDescriptionClangdLsp;
+
+  /// Localized description for optional package java-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'Eclipse JDT Language Server for Java code completion, errors, and analysis'**
+  String get packageDescriptionJavaLsp;
+
+  /// Localized description for optional package kotlin-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'Kotlin Language Server for code autocompletion, diagnostics, and hover information'**
+  String get packageDescriptionKotlinLsp;
+
+  /// Localized description for optional package git
+  ///
+  /// In en, this message translates to:
+  /// **'Distributed version control system'**
+  String get packageDescriptionGit;
+
+  /// Localized description for optional package git-lfs
+  ///
+  /// In en, this message translates to:
+  /// **'Git extension for versioning large assets, APKs, and AI model weights'**
+  String get packageDescriptionGitLfs;
+
+  /// Localized description for optional package gh-cli
+  ///
+  /// In en, this message translates to:
+  /// **'Official command-line tool for GitHub issues, pull requests, and repository cloning'**
+  String get packageDescriptionGhCli;
+
+  /// Localized description for optional package ripgrep
+  ///
+  /// In en, this message translates to:
+  /// **'Ultra-fast recursive search utility for instant workspace symbol and text search'**
+  String get packageDescriptionRipgrep;
+
+  /// Localized description for optional package bun
+  ///
+  /// In en, this message translates to:
+  /// **'Incredibly fast all-in-one JavaScript and TypeScript runtime, bundler, and package manager'**
+  String get packageDescriptionBun;
+
+  /// Localized description for optional package pnpm
+  ///
+  /// In en, this message translates to:
+  /// **'Fast, disk space efficient package manager for modern web projects'**
+  String get packageDescriptionPnpm;
+
+  /// Localized description for optional package uv
+  ///
+  /// In en, this message translates to:
+  /// **'Extremely fast Python package installer and resolver written in Rust'**
+  String get packageDescriptionUv;
+
+  /// Localized description for optional package protobuf-compiler
+  ///
+  /// In en, this message translates to:
+  /// **'Protocol Buffers compiler and headers for gRPC and binary serialization builds'**
+  String get packageDescriptionProtobufCompiler;
+
+  /// Localized description for optional package sqlite-dev
+  ///
+  /// In en, this message translates to:
+  /// **'Native headers and libraries (libsqlite3-dev, libssl-dev, libffi-dev) for Drift, SQLite, and FFI builds'**
+  String get packageDescriptionSqliteDev;
+
+  /// Localized description for optional package box64-emulator
+  ///
+  /// In en, this message translates to:
+  /// **'Enables running x86_64 Linux executables with full Vulkan 1.4 and OpenGL hardware acceleration on ARM64 Android'**
+  String get packageDescriptionBox64Emulator;
+
+  /// Localized description for optional package vulkan-graphics
+  ///
+  /// In en, this message translates to:
+  /// **'Hardware GPU 3D acceleration for ARM64 Android. Installs Vulkan loader, tools, Turnip Adreno drivers, and Zink'**
+  String get packageDescriptionVulkanGraphics;
+
+  /// Localized description for optional package build-clean
+  ///
+  /// In en, this message translates to:
+  /// **'Runs flutter clean, removes gradle caches, and resets build state'**
+  String get packageDescriptionBuildClean;
+
+  /// Localized description for optional package quantum-ide-update
+  ///
+  /// In en, this message translates to:
+  /// **'One-click Quantum IDE updater that fetches the latest GitHub release, repairs dependencies, and checks the development environment.'**
+  String get packageDescriptionQuantumIdeUpdate;
+
+  /// Localized description for optional package gradle-8.13
+  ///
+  /// In en, this message translates to:
+  /// **'Installs Gradle 8.13 distribution and pre-caches wrapper for fast offline/online APK builds'**
+  String get packageDescriptionGradle813;
+
+  /// Localized description for optional package cmake-3.31
+  ///
+  /// In en, this message translates to:
+  /// **'Native ARM64 build tool for modern C++ and Android NDK'**
+  String get packageDescriptionCmake331;
+
+  /// Localized display name of package flutter
+  ///
+  /// In en, this message translates to:
+  /// **'Flutter & Dart SDK (3.47.8 / 3.50.0)'**
+  String get packageNameFlutter;
+
+  /// Localized display name of package nodejs
+  ///
+  /// In en, this message translates to:
+  /// **'Node.js & npm (LTS)'**
+  String get packageNameNodejs;
+
+  /// Localized display name of package python
+  ///
+  /// In en, this message translates to:
+  /// **'Python 3'**
+  String get packageNamePython;
+
+  /// Localized display name of package rust-arm64
+  ///
+  /// In en, this message translates to:
+  /// **'Rust & Cargo (Android ARM64)'**
+  String get packageNameRustArm64;
+
+  /// Localized display name of package build-essential
+  ///
+  /// In en, this message translates to:
+  /// **'C++ Build Tools (GCC / Clang)'**
+  String get packageNameBuildEssential;
+
+  /// Localized display name of package go-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'Go & Gopls Language Server'**
+  String get packageNameGoLsp;
+
+  /// Localized display name of package antigravity-cli
+  ///
+  /// In en, this message translates to:
+  /// **'Antigravity CLI (agy)'**
+  String get packageNameAntigravityCli;
+
+  /// Localized display name of package claude-code
+  ///
+  /// In en, this message translates to:
+  /// **'Claude Code CLI (claude)'**
+  String get packageNameClaudeCode;
+
+  /// Localized display name of package deepseek-harness
+  ///
+  /// In en, this message translates to:
+  /// **'DeepSeek Harness CLI (dsh)'**
+  String get packageNameDeepseekHarness;
+
+  /// Localized display name of package android-sdk
+  ///
+  /// In en, this message translates to:
+  /// **'Android SDK & Java 17'**
+  String get packageNameAndroidSdk;
+
+  /// Localized display name of package android-sdk-tools-arm64
+  ///
+  /// In en, this message translates to:
+  /// **'SDK Build-Tools Suite (ARM64)'**
+  String get packageNameAndroidSdkToolsArm64;
+
+  /// Localized display name of package openjdk-17
+  ///
+  /// In en, this message translates to:
+  /// **'Java OpenJDK 17 (LTS)'**
+  String get packageNameOpenjdk17;
+
+  /// Localized display name of package openjdk-21
+  ///
+  /// In en, this message translates to:
+  /// **'Java OpenJDK 21 (LTS)'**
+  String get packageNameOpenjdk21;
+
+  /// Localized display name of package apk-signing-tools
+  ///
+  /// In en, this message translates to:
+  /// **'APK Signer, Zipalign & Bundletool'**
+  String get packageNameApkSigningTools;
+
+  /// Localized display name of package build-fix
+  ///
+  /// In en, this message translates to:
+  /// **'Build Environment Fix'**
+  String get packageNameBuildFix;
+
+  /// Localized display name of package flutter-release-engine
+  ///
+  /// In en, this message translates to:
+  /// **'Flutter Release Build Engine (QEMU x86_64)'**
+  String get packageNameFlutterReleaseEngine;
+
+  /// Localized display name of package ndk-r27b
+  ///
+  /// In en, this message translates to:
+  /// **'NDK r27b (ARM64 LTS)'**
+  String get packageNameNdkR27b;
+
+  /// Localized display name of package ndk-r28b
+  ///
+  /// In en, this message translates to:
+  /// **'NDK r28b (28.2.13676358 LTS)'**
+  String get packageNameNdkR28b;
+
+  /// Localized display name of package mold-linker
+  ///
+  /// In en, this message translates to:
+  /// **'Mold High-Speed Linker'**
+  String get packageNameMoldLinker;
+
+  /// Localized display name of package desktop-build-tools
+  ///
+  /// In en, this message translates to:
+  /// **'Linux Desktop (PC) Build Tools'**
+  String get packageNameDesktopBuildTools;
+
+  /// Localized display name of package platform-android-36
+  ///
+  /// In en, this message translates to:
+  /// **'Android SDK Platform 36'**
+  String get packageNamePlatformAndroid36;
+
+  /// Localized display name of package platform-android-35
+  ///
+  /// In en, this message translates to:
+  /// **'Android SDK Platform 35'**
+  String get packageNamePlatformAndroid35;
+
+  /// Localized display name of package platform-android-34
+  ///
+  /// In en, this message translates to:
+  /// **'Android SDK Platform 34'**
+  String get packageNamePlatformAndroid34;
+
+  /// Localized display name of package typescript-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'JavaScript & TypeScript IDE Plugin'**
+  String get packageNameTypescriptLsp;
+
+  /// Localized display name of package html-css-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'HTML & CSS IDE Plugin'**
+  String get packageNameHtmlCssLsp;
+
+  /// Localized display name of package yaml-json-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'YAML & JSON IDE Plugin'**
+  String get packageNameYamlJsonLsp;
+
+  /// Localized display name of package markdown-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'Markdown IDE Plugin (Marksman)'**
+  String get packageNameMarkdownLsp;
+
+  /// Localized display name of package vue-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'Vue.js IDE Plugin'**
+  String get packageNameVueLsp;
+
+  /// Localized display name of package php-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'PHP IDE Plugin'**
+  String get packageNamePhpLsp;
+
+  /// Localized display name of package python-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'Python IDE Plugin'**
+  String get packageNamePythonLsp;
+
+  /// Localized display name of package clangd-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'C/C++ Language Server (Clangd)'**
+  String get packageNameClangdLsp;
+
+  /// Localized display name of package java-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'Java Language Server (JDTLS)'**
+  String get packageNameJavaLsp;
+
+  /// Localized display name of package kotlin-lsp
+  ///
+  /// In en, this message translates to:
+  /// **'Kotlin Language Server'**
+  String get packageNameKotlinLsp;
+
+  /// Localized display name of package git
+  ///
+  /// In en, this message translates to:
+  /// **'Git'**
+  String get packageNameGit;
+
+  /// Localized display name of package git-lfs
+  ///
+  /// In en, this message translates to:
+  /// **'Git LFS (Large File Storage)'**
+  String get packageNameGitLfs;
+
+  /// Localized display name of package gh-cli
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub CLI (gh)'**
+  String get packageNameGhCli;
+
+  /// Localized display name of package ripgrep
+  ///
+  /// In en, this message translates to:
+  /// **'Ripgrep (rg)'**
+  String get packageNameRipgrep;
+
+  /// Localized display name of package bun
+  ///
+  /// In en, this message translates to:
+  /// **'Bun (Fast JS/TS Runtime)'**
+  String get packageNameBun;
+
+  /// Localized display name of package pnpm
+  ///
+  /// In en, this message translates to:
+  /// **'pnpm (Fast Package Manager)'**
+  String get packageNamePnpm;
+
+  /// Localized display name of package uv
+  ///
+  /// In en, this message translates to:
+  /// **'uv (Fast Python Toolchain)'**
+  String get packageNameUv;
+
+  /// Localized display name of package protobuf-compiler
+  ///
+  /// In en, this message translates to:
+  /// **'Protobuf & gRPC Compiler (protoc)'**
+  String get packageNameProtobufCompiler;
+
+  /// Localized display name of package sqlite-dev
+  ///
+  /// In en, this message translates to:
+  /// **'SQLite3, OpenSSL & FFI Dev Libraries'**
+  String get packageNameSqliteDev;
+
+  /// Localized display name of package box64-emulator
+  ///
+  /// In en, this message translates to:
+  /// **'Box64 (x86_64 Emulator)'**
+  String get packageNameBox64Emulator;
+
+  /// Localized display name of package vulkan-graphics
+  ///
+  /// In en, this message translates to:
+  /// **'Vulkan 3D & Mesa Turnip Drivers'**
+  String get packageNameVulkanGraphics;
+
+  /// Localized display name of package build-clean
+  ///
+  /// In en, this message translates to:
+  /// **'Clean & Repair Build'**
+  String get packageNameBuildClean;
+
+  /// Localized display name of package quantum-ide-update
+  ///
+  /// In en, this message translates to:
+  /// **'Quantum IDE Updater & SDK Repair'**
+  String get packageNameQuantumIdeUpdate;
+
+  /// No description provided for @packageGroupAndroidPlatform.
+  ///
+  /// In en, this message translates to:
+  /// **'Android SDK Platform'**
+  String get packageGroupAndroidPlatform;
+
+  /// No description provided for @packageGroupAndroidNdk.
+  ///
+  /// In en, this message translates to:
+  /// **'Android NDK'**
+  String get packageGroupAndroidNdk;
+
+  /// No description provided for @packageGroupJavaOpenjdk.
+  ///
+  /// In en, this message translates to:
+  /// **'Java OpenJDK'**
+  String get packageGroupJavaOpenjdk;
+
+  /// No description provided for @packageCategoryBuildTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Build Tools'**
+  String get packageCategoryBuildTools;
+
+  /// No description provided for @packageCategoryLanguages.
+  ///
+  /// In en, this message translates to:
+  /// **'Languages'**
+  String get packageCategoryLanguages;
+
+  /// No description provided for @packageCategoryAiTools.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Tools'**
+  String get packageCategoryAiTools;
+
+  /// No description provided for @packageCategoryIdePlugins.
+  ///
+  /// In en, this message translates to:
+  /// **'IDE Plugins'**
+  String get packageCategoryIdePlugins;
+
+  /// No description provided for @packageCategorySdkPlatforms.
+  ///
+  /// In en, this message translates to:
+  /// **'SDK Platforms'**
+  String get packageCategorySdkPlatforms;
+
+  /// No description provided for @packageCategorySystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get packageCategorySystem;
+
+  /// No description provided for @packageCategoryWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Web'**
+  String get packageCategoryWeb;
+
+  /// No description provided for @packageCategoryTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get packageCategoryTools;
+
+  /// No description provided for @packagesSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search packages…'**
+  String get packagesSearchHint;
+
+  /// No description provided for @noPackagesFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No packages found'**
+  String get noPackagesFound;
+
+  /// Count of installable package versions
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No versions} one{# version} other{# versions}}'**
+  String packageVersionsCount(int count);
+
+  /// No description provided for @installedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed'**
+  String get installedStatus;
+
+  /// Localized display name of package gradle-8.13
+  ///
+  /// In en, this message translates to:
+  /// **'Gradle 8.13 & Build Accelerator'**
+  String get packageNameGradle813;
+
+  /// Localized display name of package cmake-3.31
+  ///
+  /// In en, this message translates to:
+  /// **'CMake 3.31.0 & Ninja (ARM64 Native)'**
+  String get packageNameCmake331;
+
+  /// No description provided for @packageStatusInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed'**
+  String get packageStatusInstalled;
+
+  /// No description provided for @packageStatusNotInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Not installed'**
+  String get packageStatusNotInstalled;
+
+  /// No description provided for @packageSectionAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'ABOUT THIS PACKAGE'**
+  String get packageSectionAbout;
+
+  /// No description provided for @packageSectionBinaries.
+  ///
+  /// In en, this message translates to:
+  /// **'PROVIDED COMMANDS AND BINARIES'**
+  String get packageSectionBinaries;
+
+  /// No description provided for @packageSectionSystemPath.
+  ///
+  /// In en, this message translates to:
+  /// **'SYSTEM LOCATION'**
+  String get packageSectionSystemPath;
+
+  /// No description provided for @packageSectionInstallCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'INSTALL COMMAND'**
+  String get packageSectionInstallCommand;
+
+  /// No description provided for @packageCopiedCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Install command copied to clipboard.'**
+  String get packageCopiedCommand;
+
+  /// No description provided for @packageUpdateReinstallAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Update / reinstall package'**
+  String get packageUpdateReinstallAction;
+
+  /// No description provided for @packageInstallNotDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'The command succeeded, but the installed package was not detected. Check the log and installation paths.'**
+  String get packageInstallNotDetected;
+
+  /// No description provided for @packageRequiresUbuntu.
+  ///
+  /// In en, this message translates to:
+  /// **'This package requires Ubuntu/apt, but the Ubuntu rootfs with root access is not ready. Start or repair Ubuntu PRoot in Environment settings.'**
+  String get packageRequiresUbuntu;
+
+  /// Package installer UI string: packageInstallStarted
+  ///
+  /// In en, this message translates to:
+  /// **'Starting installation: {name}…'**
+  String packageInstallStarted(String name);
+
+  /// Package installer UI string: packageInstallSucceeded
+  ///
+  /// In en, this message translates to:
+  /// **'Package {name} installed successfully.'**
+  String packageInstallSucceeded(String name);
+
+  /// Package installer UI string: packageInstallExitCode
+  ///
+  /// In en, this message translates to:
+  /// **'The process exited with code {code}.'**
+  String packageInstallExitCode(int code);
+
+  /// Package installer UI string: packageInstallingName
+  ///
+  /// In en, this message translates to:
+  /// **'Installing: {name}'**
+  String packageInstallingName(String name);
+
+  /// Package installer UI string: packageUpdatingName
+  ///
+  /// In en, this message translates to:
+  /// **'Updating: {name}'**
+  String packageUpdatingName(String name);
+
+  /// No description provided for @packageRunningStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Running…'**
+  String get packageRunningStatus;
+
+  /// No description provided for @packageErrorStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get packageErrorStatus;
+
+  /// No description provided for @packageStopAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get packageStopAction;
+
+  /// No description provided for @packageRetryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get packageRetryAction;
+
+  /// No description provided for @packageEnvironmentRootfs.
+  ///
+  /// In en, this message translates to:
+  /// **'Environment: Native Root + Ubuntu (apt installation)'**
+  String get packageEnvironmentRootfs;
+
+  /// No description provided for @packageEnvironmentNative.
+  ///
+  /// In en, this message translates to:
+  /// **'Environment: Android Native Root Kernel (without Ubuntu)'**
+  String get packageEnvironmentNative;
+
+  /// No description provided for @packageEnvironmentProot.
+  ///
+  /// In en, this message translates to:
+  /// **'Environment: Android PRoot'**
+  String get packageEnvironmentProot;
+
+  /// Localized package manager UI string: packageCheckUpdatesTooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Check for package and CLI updates'**
+  String get packageCheckUpdatesTooltip;
+
+  /// Localized package manager UI string: packageCheckingUpdates
+  ///
+  /// In en, this message translates to:
+  /// **'Checking packages and CLI agents for updates…'**
+  String get packageCheckingUpdates;
+
+  /// Localized package manager UI string: packageCheckUpdatesComplete
+  ///
+  /// In en, this message translates to:
+  /// **'Package inventory and update check complete.'**
+  String get packageCheckUpdatesComplete;
+
+  /// Localized package manager UI string: packageEnvCurrent
+  ///
+  /// In en, this message translates to:
+  /// **'Linux environment is current (Ubuntu 24.04 / GLIBC {glibc})'**
+  String packageEnvCurrent(String glibc);
+
+  /// Localized package manager UI string: packageEnvSummary
+  ///
+  /// In en, this message translates to:
+  /// **'OS: {os} · GLIBC: {glibc} · Flutter: {flutter}'**
+  String packageEnvSummary(String os, String glibc, String flutter);
+
+  /// Localized package manager UI string: packageBaseImageIncludes
+  ///
+  /// In en, this message translates to:
+  /// **'The base image includes Git, Node.js, Python 3, Clang/CMake, JDK 17, and Flutter.'**
+  String get packageBaseImageIncludes;
+
+  /// Localized package manager UI string: packageMigrationToUbuntuTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Upgrade to Ubuntu 24.04 + Flutter 3.50'**
+  String get packageMigrationToUbuntuTitle;
+
+  /// Localized package manager UI string: packageMigrationStartedTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Updating Linux environment'**
+  String get packageMigrationStartedTitle;
+
+  /// Localized package manager UI string: packageMigrationWhatChanges
+  ///
+  /// In en, this message translates to:
+  /// **'What will change:'**
+  String get packageMigrationWhatChanges;
+
+  /// Localized package manager UI string: packageMigrationUbuntu
+  ///
+  /// In en, this message translates to:
+  /// **'Ubuntu 20.04 → Ubuntu 24.04 LTS'**
+  String get packageMigrationUbuntu;
+
+  /// Localized package manager UI string: packageMigrationGlibc
+  ///
+  /// In en, this message translates to:
+  /// **'GLIBC 2.31 → GLIBC 2.39 (required by Dart 3.14)'**
+  String get packageMigrationGlibc;
+
+  /// Localized package manager UI string: packageMigrationFlutter
+  ///
+  /// In en, this message translates to:
+  /// **'Flutter 3.47.8 → Flutter 3.50.0'**
+  String get packageMigrationFlutter;
+
+  /// Localized package manager UI string: packageMigrationWhatPreserved
+  ///
+  /// In en, this message translates to:
+  /// **'What will be preserved:'**
+  String get packageMigrationWhatPreserved;
+
+  /// Localized package manager UI string: packageMigrationProjectFiles
+  ///
+  /// In en, this message translates to:
+  /// **'Projects (/root/projects), .ssh, .gitconfig, and .gemini'**
+  String get packageMigrationProjectFiles;
+
+  /// Localized package manager UI string: packageMigrationIdeSettings
+  ///
+  /// In en, this message translates to:
+  /// **'IDE settings and open workspace folders'**
+  String get packageMigrationIdeSettings;
+
+  /// Localized package manager UI string: systemCleanerTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Remove system junk'**
+  String get systemCleanerTitle;
+
+  /// Localized package manager UI string: systemCleanerSubtitle
+  ///
+  /// In en, this message translates to:
+  /// **'Gradle, Dart, npm and APT caches, plus temporary files'**
+  String get systemCleanerSubtitle;
+
+  /// Localized package manager UI string: systemCleanAction
+  ///
+  /// In en, this message translates to:
+  /// **'Clean'**
+  String get systemCleanAction;
+
+  /// Localized package manager UI string: systemCleanerDialogTitle
+  ///
+  /// In en, this message translates to:
+  /// **'System cleanup'**
+  String get systemCleanerDialogTitle;
+
+  /// Localized package manager UI string: systemCleanerScanProgress
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning caches and temporary files…'**
+  String get systemCleanerScanProgress;
+
+  /// Localized package manager UI string: systemCleanerScanError
+  ///
+  /// In en, this message translates to:
+  /// **'Scan failed: {error}'**
+  String systemCleanerScanError(String error);
+
+  /// Localized package manager UI string: systemCleanerFreedSpace
+  ///
+  /// In en, this message translates to:
+  /// **'Freed {size}'**
+  String systemCleanerFreedSpace(String size);
+
+  /// Localized package manager UI string: systemCleanerDeleteSelected
+  ///
+  /// In en, this message translates to:
+  /// **'Delete ({size})'**
+  String systemCleanerDeleteSelected(String size);
+
+  /// Localized package manager UI string: systemCleanerNothingSelected
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to delete'**
+  String get systemCleanerNothingSelected;
+
+  /// Localized package manager UI string: packageCliAgentsSubtitle
+  ///
+  /// In en, this message translates to:
+  /// **'Autonomous terminal agents: Antigravity CLI, Claude Code, and DeepSeek Harness'**
+  String get packageCliAgentsSubtitle;
+
+  /// Localized package manager UI string: packageCheckingOfficialCliUpdates
+  ///
+  /// In en, this message translates to:
+  /// **'Checking for official CLI agent updates…'**
+  String get packageCheckingOfficialCliUpdates;
+
+  /// Localized package manager UI string: packageCliChecking
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get packageCliChecking;
+
+  /// Localized package manager UI string: packageCliUpdates
+  ///
+  /// In en, this message translates to:
+  /// **'Updates'**
+  String get packageCliUpdates;
+
+  /// Localized package manager UI string: packageCliUpdateAvailable
+  ///
+  /// In en, this message translates to:
+  /// **'Version v{version} is available. Tap to update.'**
+  String packageCliUpdateAvailable(String version);
+
+  /// Localized package manager UI string: packageCliUpdate
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get packageCliUpdate;
+
+  /// Localized package manager UI string: packageCliUpToDate
+  ///
+  /// In en, this message translates to:
+  /// **'Up to date'**
+  String get packageCliUpToDate;
+
+  /// Localized package manager UI string: packageCliUpdateToVersion
+  ///
+  /// In en, this message translates to:
+  /// **'Update to v{version}'**
+  String packageCliUpdateToVersion(String version);
+
+  /// Localized package manager UI string: packageImageBadge
+  ///
+  /// In en, this message translates to:
+  /// **'In image'**
+  String get packageImageBadge;
+
+  /// Localized package manager UI string: packageDetailsAction
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get packageDetailsAction;
+
+  /// Localized package manager UI string: packageMegabytesFormat
+  ///
+  /// In en, this message translates to:
+  /// **'{size} MB'**
+  String packageMegabytesFormat(String size);
+
+  /// Localized package manager UI string: packageKilobytesFormat
+  ///
+  /// In en, this message translates to:
+  /// **'{size} KB'**
+  String packageKilobytesFormat(String size);
+
+  /// No description provided for @packageCliAgentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Development CLI Agents'**
+  String get packageCliAgentsTitle;
+
+  /// No description provided for @packageInstallStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Installation cancelled by user.'**
+  String get packageInstallStopped;
+
+  /// Localized UI string previously gated by isRu (uiKeyboard62384)
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard'**
+  String get uiKeyboard62384;
+
+  /// Localized UI string previously gated by isRu (uiMoreCommandsPanelSettings8759b)
+  ///
+  /// In en, this message translates to:
+  /// **'More commands & panel settings'**
+  String get uiMoreCommandsPanelSettings8759b;
+
+  /// Localized UI string previously gated by isRu (uiConfigureButtons9a374)
+  ///
+  /// In en, this message translates to:
+  /// **'Configure buttons'**
+  String get uiConfigureButtons9a374;
+
+  /// Localized UI string previously gated by isRu (uiAddTerminalButton47a06)
+  ///
+  /// In en, this message translates to:
+  /// **'Add Terminal Button'**
+  String get uiAddTerminalButton47a06;
+
+  /// Localized UI string previously gated by isRu (uiButtonLabel0195c)
+  ///
+  /// In en, this message translates to:
+  /// **'Button Label'**
+  String get uiButtonLabel0195c;
+
+  /// Localized UI string previously gated by isRu (uiCommand2e689)
+  ///
+  /// In en, this message translates to:
+  /// **'Command'**
+  String get uiCommand2e689;
+
+  /// Localized UI string previously gated by isRu (uiCanceldc4f0)
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get uiCanceldc4f0;
+
+  /// Localized UI string previously gated by isRu (uiAdd9f176)
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get uiAdd9f176;
+
+  /// Localized UI string previously gated by isRu (uiTerminalActionBarSetup17a1f)
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal Action Bar Setup'**
+  String get uiTerminalActionBarSetup17a1f;
+
+  /// Localized UI string previously gated by isRu (uiResetDefaults665e5)
+  ///
+  /// In en, this message translates to:
+  /// **'Reset defaults'**
+  String get uiResetDefaults665e5;
+
+  /// Localized UI string previously gated by isRu (uiShowMoreGridButtona2edf)
+  ///
+  /// In en, this message translates to:
+  /// **'Show \"More\" (Grid) button'**
+  String get uiShowMoreGridButtona2edf;
+
+  /// Localized UI string previously gated by isRu (uiSingleRowCompactMode92ca3)
+  ///
+  /// In en, this message translates to:
+  /// **'Single-row compact mode'**
+  String get uiSingleRowCompactMode92ca3;
+
+  /// Localized UI string previously gated by isRu (uiSingleHorizontalScrollStrip5e672)
+  ///
+  /// In en, this message translates to:
+  /// **'Single horizontal scroll strip'**
+  String get uiSingleHorizontalScrollStrip5e672;
+
+  /// Localized UI string previously gated by isRu (uiAddCustomCommandScript6db3f)
+  ///
+  /// In en, this message translates to:
+  /// **'Add Custom Command / Script'**
+  String get uiAddCustomCommandScript6db3f;
+
+  /// Localized UI string previously gated by isRu (uiKeysListToggleVisibilityDeleteabd7a)
+  ///
+  /// In en, this message translates to:
+  /// **'Keys List (Toggle visibility / Delete):'**
+  String get uiKeysListToggleVisibilityDeleteabd7a;
+
+  /// Localized UI string previously gated by isRu (uiDelete1da4c)
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get uiDelete1da4c;
+
+  /// Localized UI string previously gated by isRu (uiTabAutocomplete12f43)
+  ///
+  /// In en, this message translates to:
+  /// **'Tab / Autocomplete'**
+  String get uiTabAutocomplete12f43;
+
+  /// Localized UI string previously gated by isRu (uiToggleCtrl33dbb)
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle Ctrl'**
+  String get uiToggleCtrl33dbb;
+
+  /// Localized UI string previously gated by isRu (uiToggleAltc76a1)
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle Alt'**
+  String get uiToggleAltc76a1;
+
+  /// Localized UI string previously gated by isRu (uiEnterConfirm5ac42)
+  ///
+  /// In en, this message translates to:
+  /// **'Enter / Confirm'**
+  String get uiEnterConfirm5ac42;
+
+  /// Localized UI string previously gated by isRu (uiInterruptProcessCtrlC56fb7)
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupt process (Ctrl+C)'**
+  String get uiInterruptProcessCtrlC56fb7;
+
+  /// Localized UI string previously gated by isRu (uiToolsAiHubb6905)
+  ///
+  /// In en, this message translates to:
+  /// **'Tools & AI Hub'**
+  String get uiToolsAiHubb6905;
+
+  /// Localized UI string previously gated by isRu (uiInsertFilePathf0308)
+  ///
+  /// In en, this message translates to:
+  /// **'Insert File Path'**
+  String get uiInsertFilePathf0308;
+
+  /// Localized UI string previously gated by isRu (uiPasteFromClipboard2b29e)
+  ///
+  /// In en, this message translates to:
+  /// **'Paste from clipboard'**
+  String get uiPasteFromClipboard2b29e;
+
+  /// Localized UI string previously gated by isRu (uiLeft89404)
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get uiLeft89404;
+
+  /// Localized UI string previously gated by isRu (uiUpa7dd0)
+  ///
+  /// In en, this message translates to:
+  /// **'Up'**
+  String get uiUpa7dd0;
+
+  /// Localized UI string previously gated by isRu (uiDowna7bb5)
+  ///
+  /// In en, this message translates to:
+  /// **'Down'**
+  String get uiDowna7bb5;
+
+  /// Localized UI string previously gated by isRu (uiRightb91a5)
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get uiRightb91a5;
+
+  /// Localized UI string previously gated by isRu (uiToggleShift32db6)
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle Shift'**
+  String get uiToggleShift32db6;
+
+  /// Localized UI string previously gated by isRu (uiKeyboardHoldToConfigureButtons8f18c)
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard (Hold to configure buttons)'**
+  String get uiKeyboardHoldToConfigureButtons8f18c;
+
+  /// Localized UI string previously gated by isRu (uiAllCommandsShortcutsSymbolsb9ee8)
+  ///
+  /// In en, this message translates to:
+  /// **'All commands, shortcuts & symbols'**
+  String get uiAllCommandsShortcutsSymbolsb9ee8;
+
+  /// Localized UI string previously gated by isRu (uiDeleteCharacterBackspaceDelete705cc)
+  ///
+  /// In en, this message translates to:
+  /// **'Delete character (Backspace / Delete)'**
+  String get uiDeleteCharacterBackspaceDelete705cc;
+
+  /// Localized UI string previously gated by isRu (uiUpCommandHistoryeb8c9)
+  ///
+  /// In en, this message translates to:
+  /// **'Up (Command history)'**
+  String get uiUpCommandHistoryeb8c9;
+
+  /// Localized UI string previously gated by isRu (uiEndOfLineEnd71bb5)
+  ///
+  /// In en, this message translates to:
+  /// **'End of line (End)'**
+  String get uiEndOfLineEnd71bb5;
+
+  /// Localized UI string previously gated by isRu (uiToggleKeyboard18f57)
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle keyboard'**
+  String get uiToggleKeyboard18f57;
+
+  /// Localized UI string previously gated by isRu (uiSelectAll10b05)
+  ///
+  /// In en, this message translates to:
+  /// **'Select All'**
+  String get uiSelectAll10b05;
+
+  /// Localized UI string previously gated by isRu (uiCopyAll506de)
+  ///
+  /// In en, this message translates to:
+  /// **'Copy All'**
+  String get uiCopyAll506de;
+
+  /// Localized UI string previously gated by isRu (uiTextSelectione6353)
+  ///
+  /// In en, this message translates to:
+  /// **'Text Selection'**
+  String get uiTextSelectione6353;
+
+  /// Localized UI string previously gated by isRu (uiClearCL03c75)
+  ///
+  /// In en, this message translates to:
+  /// **'Clear (C-L)'**
+  String get uiClearCL03c75;
+
+  /// Localized UI string previously gated by isRu (uiCZSuspendd0ad6)
+  ///
+  /// In en, this message translates to:
+  /// **'C-Z (Suspend)'**
+  String get uiCZSuspendd0ad6;
+
+  /// Localized UI string previously gated by isRu (uiCALineStartc4d32)
+  ///
+  /// In en, this message translates to:
+  /// **'C-A (Line Start)'**
+  String get uiCALineStartc4d32;
+
+  /// Localized UI string previously gated by isRu (uiCELineEnd324f3)
+  ///
+  /// In en, this message translates to:
+  /// **'C-E (Line End)'**
+  String get uiCELineEnd324f3;
+
+  /// Localized UI string previously gated by isRu (uiCUEraseLine3c811)
+  ///
+  /// In en, this message translates to:
+  /// **'C-U (Erase Line)'**
+  String get uiCUEraseLine3c811;
+
+  /// Localized UI string previously gated by isRu (uiCWEraseWord685aa)
+  ///
+  /// In en, this message translates to:
+  /// **'C-W (Erase Word)'**
+  String get uiCWEraseWord685aa;
+
+  /// Localized UI string previously gated by isRu (uiGitLogGraph84767)
+  ///
+  /// In en, this message translates to:
+  /// **'git log (graph)'**
+  String get uiGitLogGraph84767;
+
+  /// Localized UI string previously gated by isRu (uiAdditionalKeysCommands1a7e8)
+  ///
+  /// In en, this message translates to:
+  /// **'Additional Keys & Commands'**
+  String get uiAdditionalKeysCommands1a7e8;
+
+  /// Localized UI string previously gated by isRu (uiConfigureTerminalKeysPluginsd5e7d)
+  ///
+  /// In en, this message translates to:
+  /// **'Configure Terminal Keys & Plugins'**
+  String get uiConfigureTerminalKeysPluginsd5e7d;
+
+  /// Localized UI string previously gated by isRu (uiToggleMoreButtonAddCustomCommandsd8427)
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle \"More\" button, add custom commands, manage plugin keys'**
+  String get uiToggleMoreButtonAddCustomCommandsd8427;
+
+  /// Localized UI string previously gated by isRu (uiNavigationSelectioned302)
+  ///
+  /// In en, this message translates to:
+  /// **'NAVIGATION & SELECTION'**
+  String get uiNavigationSelectioned302;
+
+  /// Localized UI string previously gated by isRu (uiQuickCommandsf08e6)
+  ///
+  /// In en, this message translates to:
+  /// **'QUICK COMMANDS'**
+  String get uiQuickCommandsf08e6;
+
+  /// Localized UI string previously gated by isRu (uiSpecialSymbolsff833)
+  ///
+  /// In en, this message translates to:
+  /// **'SPECIAL SYMBOLS'**
+  String get uiSpecialSymbolsff833;
+
+  /// Localized UI string previously gated by isRu (uiSaveFiledbfef)
+  ///
+  /// In en, this message translates to:
+  /// **'Save File'**
+  String get uiSaveFiledbfef;
+
+  /// Localized UI string previously gated by isRu (uiSaveCurrentActiveFileChangesTod8990)
+  ///
+  /// In en, this message translates to:
+  /// **'Save current active file changes to disk'**
+  String get uiSaveCurrentActiveFileChangesTod8990;
+
+  /// Localized UI string previously gated by isRu (uiFormatDocument1a258)
+  ///
+  /// In en, this message translates to:
+  /// **'Format Document'**
+  String get uiFormatDocument1a258;
+
+  /// Localized UI string previously gated by isRu (uiFormatCodeInTheCurrentActiveb5bb7)
+  ///
+  /// In en, this message translates to:
+  /// **'Format code in the current active document using LSP'**
+  String get uiFormatCodeInTheCurrentActiveb5bb7;
+
+  /// Localized UI string previously gated by isRu (uiToggleWordWrap7d3fb)
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle Word Wrap'**
+  String get uiToggleWordWrap7d3fb;
+
+  /// Localized UI string previously gated by isRu (uiToggleLineWrappingInTheEditor56e99)
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle line wrapping in the editor viewport'**
+  String get uiToggleLineWrappingInTheEditor56e99;
+
+  /// Localized UI string previously gated by isRu (uiToggleLineNumbers5e54e)
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle Line Numbers'**
+  String get uiToggleLineNumbers5e54e;
+
+  /// Localized UI string previously gated by isRu (uiShowOrHideEditorLineNumbers4cb24)
+  ///
+  /// In en, this message translates to:
+  /// **'Show or hide editor line numbers column'**
+  String get uiShowOrHideEditorLineNumbers4cb24;
+
+  /// Localized UI string previously gated by isRu (uiToggleMinimap38a12)
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle Minimap'**
+  String get uiToggleMinimap38a12;
+
+  /// Localized UI string previously gated by isRu (uiShowOrHideTheVisualEditor8467e)
+  ///
+  /// In en, this message translates to:
+  /// **'Show or hide the visual editor code map preview'**
+  String get uiShowOrHideTheVisualEditor8467e;
+
+  /// Localized UI string previously gated by isRu (uiToggleFormatOnSave7f677)
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle Format on Save'**
+  String get uiToggleFormatOnSave7f677;
+
+  /// Localized UI string previously gated by isRu (uiAutomaticallyFormatFilesWheneverTheyAre74794)
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically format files whenever they are saved'**
+  String get uiAutomaticallyFormatFilesWheneverTheyAre74794;
+
+  /// Localized UI string previously gated by isRu (uiRunProject29d45)
+  ///
+  /// In en, this message translates to:
+  /// **'Run Project'**
+  String get uiRunProject29d45;
+
+  /// Localized UI string previously gated by isRu (uiBuildAndRunTheCurrentFlutter2f5f7)
+  ///
+  /// In en, this message translates to:
+  /// **'Build and run the current Flutter/Dart project'**
+  String get uiBuildAndRunTheCurrentFlutter2f5f7;
+
+  /// Localized UI string previously gated by isRu (uiStopRunningProjecta1132)
+  ///
+  /// In en, this message translates to:
+  /// **'Stop Running Project'**
+  String get uiStopRunningProjecta1132;
+
+  /// Localized UI string previously gated by isRu (uiStopTheCurrentlyRunningProjectProcess066a2)
+  ///
+  /// In en, this message translates to:
+  /// **'Stop the currently running project process'**
+  String get uiStopTheCurrentlyRunningProjectProcess066a2;
+
+  /// Localized UI string previously gated by isRu (uiOpenSettingsb138c)
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings'**
+  String get uiOpenSettingsb138c;
+
+  /// Localized UI string previously gated by isRu (uiGoToTheGlobalApplicationSettingsd5510)
+  ///
+  /// In en, this message translates to:
+  /// **'Go to the global application settings screen'**
+  String get uiGoToTheGlobalApplicationSettingsd5510;
+
+  /// Localized UI string previously gated by isRu (uiShowTerminalPanel131cb)
+  ///
+  /// In en, this message translates to:
+  /// **'Show Terminal Panel'**
+  String get uiShowTerminalPanel131cb;
+
+  /// Localized UI string previously gated by isRu (uiOpenTheBottomPanelWithThe2724a)
+  ///
+  /// In en, this message translates to:
+  /// **'Open the bottom panel with the terminal view'**
+  String get uiOpenTheBottomPanelWithThe2724a;
+
+  /// Localized UI string previously gated by isRu (uiCloseCurrentEditorTab12f57)
+  ///
+  /// In en, this message translates to:
+  /// **'Close Current Editor Tab'**
+  String get uiCloseCurrentEditorTab12f57;
+
+  /// Localized UI string previously gated by isRu (uiCloseTheActiveFileAndTab26f3a)
+  ///
+  /// In en, this message translates to:
+  /// **'Close the active file and tab panel'**
+  String get uiCloseTheActiveFileAndTab26f3a;
+
+  /// Localized UI string previously gated by isRu (uiToggleThemeMode537f5)
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle Theme Mode'**
+  String get uiToggleThemeMode537f5;
+
+  /// Localized UI string previously gated by isRu (uiSwitchBetweenLightAndDarkVisual03aec)
+  ///
+  /// In en, this message translates to:
+  /// **'Switch between light and dark visual themes'**
+  String get uiSwitchBetweenLightAndDarkVisual03aec;
+
+  /// Localized UI string previously gated by isRu (uiFindAndReplace06715)
+  ///
+  /// In en, this message translates to:
+  /// **'Find and Replace'**
+  String get uiFindAndReplace06715;
+
+  /// Localized UI string previously gated by isRu (uiOpenFindAndReplacePanelCtrl64b41)
+  ///
+  /// In en, this message translates to:
+  /// **'Open find and replace panel (Ctrl+H)'**
+  String get uiOpenFindAndReplacePanelCtrl64b41;
+
+  /// Localized UI string previously gated by isRu (uiFindInFile1eeed)
+  ///
+  /// In en, this message translates to:
+  /// **'Find in File'**
+  String get uiFindInFile1eeed;
+
+  /// Localized UI string previously gated by isRu (uiOpenFindPanelCtrlF7e5fe)
+  ///
+  /// In en, this message translates to:
+  /// **'Open find panel (Ctrl+F)'**
+  String get uiOpenFindPanelCtrlF7e5fe;
+
+  /// Localized UI string previously gated by isRu (uiCutLine15cab)
+  ///
+  /// In en, this message translates to:
+  /// **'Cut Line'**
+  String get uiCutLine15cab;
+
+  /// Localized UI string previously gated by isRu (uiCutTheCurrentLine334fa)
+  ///
+  /// In en, this message translates to:
+  /// **'Cut the current line'**
+  String get uiCutTheCurrentLine334fa;
+
+  /// Localized UI string previously gated by isRu (uiDuplicateLineaa8ff)
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate Line'**
+  String get uiDuplicateLineaa8ff;
+
+  /// Localized UI string previously gated by isRu (uiDuplicateTheCurrentLineBelowd1f09)
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate the current line below'**
+  String get uiDuplicateTheCurrentLineBelowd1f09;
+
+  /// Localized UI string previously gated by isRu (uiDeleteLine7f02d)
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Line'**
+  String get uiDeleteLine7f02d;
+
+  /// Localized UI string previously gated by isRu (uiDeleteTheCurrentLinef4b3a)
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the current line'**
+  String get uiDeleteTheCurrentLinef4b3a;
+
+  /// Localized UI string previously gated by isRu (uiMoveLineUpc6ad9)
+  ///
+  /// In en, this message translates to:
+  /// **'Move Line Up'**
+  String get uiMoveLineUpc6ad9;
+
+  /// Localized UI string previously gated by isRu (uiMoveTheCurrentLineUpceaab)
+  ///
+  /// In en, this message translates to:
+  /// **'Move the current line up'**
+  String get uiMoveTheCurrentLineUpceaab;
+
+  /// Localized UI string previously gated by isRu (uiMoveLineDown01fee)
+  ///
+  /// In en, this message translates to:
+  /// **'Move Line Down'**
+  String get uiMoveLineDown01fee;
+
+  /// Localized UI string previously gated by isRu (uiMoveTheCurrentLineDownd3235)
+  ///
+  /// In en, this message translates to:
+  /// **'Move the current line down'**
+  String get uiMoveTheCurrentLineDownd3235;
+
+  /// Localized UI string previously gated by isRu (uiSelectAll4a529)
+  ///
+  /// In en, this message translates to:
+  /// **'Select All'**
+  String get uiSelectAll4a529;
+
+  /// Localized UI string previously gated by isRu (uiSelectAllTextInFileaa7c5)
+  ///
+  /// In en, this message translates to:
+  /// **'Select all text in file'**
+  String get uiSelectAllTextInFileaa7c5;
+
+  /// Localized UI string previously gated by isRu (uiMultiCursorAllOccurrences883f5)
+  ///
+  /// In en, this message translates to:
+  /// **'Multi-cursor: All Occurrences'**
+  String get uiMultiCursorAllOccurrences883f5;
+
+  /// Localized UI string previously gated by isRu (uiAddCursorToAllOccurrencesOf9f787)
+  ///
+  /// In en, this message translates to:
+  /// **'Add cursor to all occurrences of selected text'**
+  String get uiAddCursorToAllOccurrencesOf9f787;
+
+  /// Localized UI string previously gated by isRu (uiFoldAll650bc)
+  ///
+  /// In en, this message translates to:
+  /// **'Fold All'**
+  String get uiFoldAll650bc;
+
+  /// Localized UI string previously gated by isRu (uiFoldAllCodeBlocksInFile82e26)
+  ///
+  /// In en, this message translates to:
+  /// **'Fold all code blocks in file'**
+  String get uiFoldAllCodeBlocksInFile82e26;
+
+  /// Localized UI string previously gated by isRu (uiUnfoldAllfc26c)
+  ///
+  /// In en, this message translates to:
+  /// **'Unfold All'**
+  String get uiUnfoldAllfc26c;
+
+  /// Localized UI string previously gated by isRu (uiUnfoldAllFoldedCodeBlocks6a4c5)
+  ///
+  /// In en, this message translates to:
+  /// **'Unfold all folded code blocks'**
+  String get uiUnfoldAllFoldedCodeBlocks6a4c5;
+
+  /// Localized UI string previously gated by isRu (uiRunTests052c8)
+  ///
+  /// In en, this message translates to:
+  /// **'Run Tests'**
+  String get uiRunTests052c8;
+
+  /// Localized UI string previously gated by isRu (uiRunTestsForTheCurrentProjectefe70)
+  ///
+  /// In en, this message translates to:
+  /// **'Run tests for the current project'**
+  String get uiRunTestsForTheCurrentProjectefe70;
+
+  /// Localized UI string previously gated by isRu (uiClearTerminal9f2c2)
+  ///
+  /// In en, this message translates to:
+  /// **'Clear Terminal'**
+  String get uiClearTerminal9f2c2;
+
+  /// Localized UI string previously gated by isRu (uiClearTerminalOutput33d3e)
+  ///
+  /// In en, this message translates to:
+  /// **'Clear terminal output'**
+  String get uiClearTerminalOutput33d3e;
+
+  /// Localized UI string previously gated by isRu (uiTogglePanele75e6)
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle Panel'**
+  String get uiTogglePanele75e6;
+
+  /// Localized UI string previously gated by isRu (uiHideShowBottomPanel99368)
+  ///
+  /// In en, this message translates to:
+  /// **'Hide/show bottom panel'**
+  String get uiHideShowBottomPanel99368;
+
+  /// Localized UI string previously gated by isRu (uiShowProblems5f204)
+  ///
+  /// In en, this message translates to:
+  /// **'Show Problems'**
+  String get uiShowProblems5f204;
+
+  /// Localized UI string previously gated by isRu (uiOpenProblemsPanelErrorsAndWarningse89fc)
+  ///
+  /// In en, this message translates to:
+  /// **'Open problems panel (errors and warnings)'**
+  String get uiOpenProblemsPanelErrorsAndWarningse89fc;
+
+  /// Localized UI string previously gated by isRu (uiTypeACommandc4b0f)
+  ///
+  /// In en, this message translates to:
+  /// **'Type a command...'**
+  String get uiTypeACommandc4b0f;
+
+  /// Localized UI string previously gated by isRu (uiCommandsafff5)
+  ///
+  /// In en, this message translates to:
+  /// **'COMMANDS'**
+  String get uiCommandsafff5;
+
+  /// Localized UI string previously gated by isRu (uiCopyPath9ffa1)
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Path'**
+  String get uiCopyPath9ffa1;
+
+  /// Localized UI string previously gated by isRu (uiShareFile54019)
+  ///
+  /// In en, this message translates to:
+  /// **'Share file'**
+  String get uiShareFile54019;
+
+  /// Localized UI string previously gated by isRu (uiAddTerminalKey0d160)
+  ///
+  /// In en, this message translates to:
+  /// **'Add Terminal Key'**
+  String get uiAddTerminalKey0d160;
+
+  /// Localized UI string previously gated by isRu (uiKeyLabelEGGitRun9cda2)
+  ///
+  /// In en, this message translates to:
+  /// **'Key Label (e.g. Git, Run)'**
+  String get uiKeyLabelEGGitRun9cda2;
+
+  /// Localized UI string previously gated by isRu (uiCommandOrSymbolc316d)
+  ///
+  /// In en, this message translates to:
+  /// **'Command or symbol'**
+  String get uiCommandOrSymbolc316d;
+
+  /// Localized UI string previously gated by isRu (uiRow9f8a4)
+  ///
+  /// In en, this message translates to:
+  /// **'Row:'**
+  String get uiRow9f8a4;
+
+  /// Localized UI string previously gated by isRu (uiRow105c7e)
+  ///
+  /// In en, this message translates to:
+  /// **'Row 1'**
+  String get uiRow105c7e;
+
+  /// Localized UI string previously gated by isRu (uiRow27982b)
+  ///
+  /// In en, this message translates to:
+  /// **'Row 2'**
+  String get uiRow27982b;
+
+  /// Localized UI string previously gated by isRu (uiUiKeypadCustomizer6655b)
+  ///
+  /// In en, this message translates to:
+  /// **'UI & Keypad Customizer'**
+  String get uiUiKeypadCustomizer6655b;
+
+  /// Localized UI string previously gated by isRu (uiResetDefaults384cd)
+  ///
+  /// In en, this message translates to:
+  /// **'Reset defaults'**
+  String get uiResetDefaults384cd;
+
+  /// Localized UI string previously gated by isRu (uiSave0d1a0)
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get uiSave0d1a0;
+
+  /// Localized UI string previously gated by isRu (uiVirtualKeysc3b8c)
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual Keys'**
+  String get uiVirtualKeysc3b8c;
+
+  /// Localized UI string previously gated by isRu (uiTerminalTabsef0e0)
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal Tabs'**
+  String get uiTerminalTabsef0e0;
+
+  /// Localized UI string previously gated by isRu (uiSidebar055e3)
+  ///
+  /// In en, this message translates to:
+  /// **'Sidebar'**
+  String get uiSidebar055e3;
+
+  /// Localized UI string previously gated by isRu (uiBottomNav94f09)
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom Nav'**
+  String get uiBottomNav94f09;
+
+  /// Localized UI string previously gated by isRu (uiAiPromptJson4f27f)
+  ///
+  /// In en, this message translates to:
+  /// **'AI Prompt & JSON'**
+  String get uiAiPromptJson4f27f;
+
+  /// Localized UI string previously gated by isRu (uiLiveKeypadPreviewf1975)
+  ///
+  /// In en, this message translates to:
+  /// **'LIVE KEYPAD PREVIEW:'**
+  String get uiLiveKeypadPreviewf1975;
+
+  /// Localized UI string previously gated by isRu (uiButtonHeight2342f)
+  ///
+  /// In en, this message translates to:
+  /// **'Button Height'**
+  String get uiButtonHeight2342f;
+
+  /// Localized UI string previously gated by isRu (uiFontSize8ed0a)
+  ///
+  /// In en, this message translates to:
+  /// **'Font Size'**
+  String get uiFontSize8ed0a;
+
+  /// Localized UI string previously gated by isRu (uiCompact1RowModebef73)
+  ///
+  /// In en, this message translates to:
+  /// **'Compact 1-row mode'**
+  String get uiCompact1RowModebef73;
+
+  /// Localized UI string previously gated by isRu (uiShowMoreGridButton281ad)
+  ///
+  /// In en, this message translates to:
+  /// **'Show \"More\" (Grid) button'**
+  String get uiShowMoreGridButton281ad;
+
+  /// Localized UI string previously gated by isRu (uiAddCustomKeyCommandb7ac6)
+  ///
+  /// In en, this message translates to:
+  /// **'Add Custom Key / Command'**
+  String get uiAddCustomKeyCommandb7ac6;
+
+  /// Localized UI string previously gated by isRu (uiTerminal04873)
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal'**
+  String get uiTerminal04873;
+
+  /// Localized UI string previously gated by isRu (uiRun495ff)
+  ///
+  /// In en, this message translates to:
+  /// **'Run'**
+  String get uiRun495ff;
+
+  /// Localized UI string previously gated by isRu (uiBuildLogs62f5a)
+  ///
+  /// In en, this message translates to:
+  /// **'Build Logs'**
+  String get uiBuildLogs62f5a;
+
+  /// Localized UI string previously gated by isRu (uiAppLogsAdb6bf9c)
+  ///
+  /// In en, this message translates to:
+  /// **'App Logs & ADB'**
+  String get uiAppLogsAdb6bf9c;
+
+  /// Localized UI string previously gated by isRu (uiProblemsa6e96)
+  ///
+  /// In en, this message translates to:
+  /// **'Problems'**
+  String get uiProblemsa6e96;
+
+  /// Localized UI string previously gated by isRu (uiDebugger320c7)
+  ///
+  /// In en, this message translates to:
+  /// **'Debugger'**
+  String get uiDebugger320c7;
+
+  /// Localized UI string previously gated by isRu (uiScreenUsbeb3a8)
+  ///
+  /// In en, this message translates to:
+  /// **'Screen & USB'**
+  String get uiScreenUsbeb3a8;
+
+  /// Localized UI string previously gated by isRu (uiExplorer13140)
+  ///
+  /// In en, this message translates to:
+  /// **'Explorer'**
+  String get uiExplorer13140;
+
+  /// Localized UI string previously gated by isRu (uiSearchc3592)
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get uiSearchc3592;
+
+  /// Localized UI string previously gated by isRu (uiStructure3acc1)
+  ///
+  /// In en, this message translates to:
+  /// **'Structure'**
+  String get uiStructure3acc1;
+
+  /// Localized UI string previously gated by isRu (uiDiskAnalyzere7b49)
+  ///
+  /// In en, this message translates to:
+  /// **'Disk Analyzer'**
+  String get uiDiskAnalyzere7b49;
+
+  /// Localized UI string previously gated by isRu (uiProblems475df)
+  ///
+  /// In en, this message translates to:
+  /// **'Problems'**
+  String get uiProblems475df;
+
+  /// Localized UI string previously gated by isRu (uiPreview2379f)
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get uiPreview2379f;
+
+  /// Localized UI string previously gated by isRu (uiPackages44da3)
+  ///
+  /// In en, this message translates to:
+  /// **'Packages'**
+  String get uiPackages44da3;
+
+  /// Localized UI string previously gated by isRu (uiRun77b4f)
+  ///
+  /// In en, this message translates to:
+  /// **'Run'**
+  String get uiRun77b4f;
+
+  /// Localized UI string previously gated by isRu (uiBuildApk81122)
+  ///
+  /// In en, this message translates to:
+  /// **'Build APK'**
+  String get uiBuildApk81122;
+
+  /// Localized UI string previously gated by isRu (uiLiveShare69662)
+  ///
+  /// In en, this message translates to:
+  /// **'Live Share'**
+  String get uiLiveShare69662;
+
+  /// Localized UI string previously gated by isRu (uiPlugins14dda)
+  ///
+  /// In en, this message translates to:
+  /// **'Plugins'**
+  String get uiPlugins14dda;
+
+  /// Localized UI string previously gated by isRu (uiIdeLogsa8477)
+  ///
+  /// In en, this message translates to:
+  /// **'IDE Logs'**
+  String get uiIdeLogsa8477;
+
+  /// Localized UI string previously gated by isRu (uiShowMobileBottomNavigationd7bd8)
+  ///
+  /// In en, this message translates to:
+  /// **'Show Mobile Bottom Navigation'**
+  String get uiShowMobileBottomNavigationd7bd8;
+
+  /// Localized UI string previously gated by isRu (uiButtonFilesdabbe)
+  ///
+  /// In en, this message translates to:
+  /// **'Button \"Files\"'**
+  String get uiButtonFilesdabbe;
+
+  /// Localized UI string previously gated by isRu (uiButtonEditora3327)
+  ///
+  /// In en, this message translates to:
+  /// **'Button \"Editor\"'**
+  String get uiButtonEditora3327;
+
+  /// Localized UI string previously gated by isRu (uiButtonTerminale0a43)
+  ///
+  /// In en, this message translates to:
+  /// **'Button \"Terminal\"'**
+  String get uiButtonTerminale0a43;
+
+  /// Localized UI string previously gated by isRu (uiCopyPromptForAiAgentdc01b)
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Prompt for AI Agent'**
+  String get uiCopyPromptForAiAgentdc01b;
+
+  /// Localized UI string previously gated by isRu (uiSort3f40d)
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get uiSort3f40d;
+
+  /// Localized UI string previously gated by locale (uiFullUiCustomizerTabsCodeForAi7289f)
+  ///
+  /// In en, this message translates to:
+  /// **'🎨 Full UI customizer, tabs & code for AI'**
+  String get uiFullUiCustomizerTabsCodeForAi7289f;
+
+  /// Localized UI string previously gated by locale (uiHideToLeaveMoreSpaceForCustom9fa67)
+  ///
+  /// In en, this message translates to:
+  /// **'Hide to leave more space for custom command keys'**
+  String get uiHideToLeaveMoreSpaceForCustom9fa67;
+
+  /// Localized UI string previously gated by locale (uiUiLayoutSavedToQuantumPluginsUic1bc3)
+  ///
+  /// In en, this message translates to:
+  /// **'UI Layout saved to .quantum/plugins/ui_layout.json!'**
+  String get uiUiLayoutSavedToQuantumPluginsUic1bc3;
+
+  /// Localized UI string previously gated by locale (uiPromptAndJsonCopiedPasteIntoInf87e6)
+  ///
+  /// In en, this message translates to:
+  /// **'📋 Prompt and JSON copied! Paste into in-terminal agent.'**
+  String get uiPromptAndJsonCopiedPasteIntoInf87e6;
+
+  /// Localized UI string previously gated by locale (uiLiveTweakUiExportLayoutForAi9b7b3)
+  ///
+  /// In en, this message translates to:
+  /// **'Live tweak UI & export layout for AI agent'**
+  String get uiLiveTweakUiExportLayoutForAi9b7b3;
+
+  /// Localized UI string previously gated by locale (uiReorderToggleKeysDragHandleToReorderc1c30)
+  ///
+  /// In en, this message translates to:
+  /// **'REORDER & TOGGLE KEYS (Drag handle to reorder):'**
+  String get uiReorderToggleKeysDragHandleToReorderc1c30;
+
+  /// Localized UI string previously gated by locale (uiTerminalPanelTabsToggleVisibilityDragTo20305)
+  ///
+  /// In en, this message translates to:
+  /// **'TERMINAL PANEL TABS (Toggle visibility & drag to reorder):'**
+  String get uiTerminalPanelTabsToggleVisibilityDragTo20305;
+
+  /// Localized UI string previously gated by locale (uiSidebarActivityBarToggleVisibilityDragToa0a51)
+  ///
+  /// In en, this message translates to:
+  /// **'SIDEBAR ACTIVITY BAR (Toggle visibility & drag to reorder):'**
+  String get uiSidebarActivityBarToggleVisibilityDragToa0a51;
+
+  /// Localized UI string previously gated by locale (uiQuickSwitcherBarAtTheBottomOf700dd)
+  ///
+  /// In en, this message translates to:
+  /// **'Quick switcher bar at the bottom of the screen'**
+  String get uiQuickSwitcherBarAtTheBottomOf700dd;
+
+  /// Localized UI string previously gated by locale (uiRunAnAgentAgyClaudeInThe65167)
+  ///
+  /// In en, this message translates to:
+  /// **'Run an agent (agy / Claude) in the QuantumIDE terminal and ask it to change the UI — it edits the JSON plugin directly and updates live!'**
+  String get uiRunAnAgentAgyClaudeInThe65167;
+
+  /// Localized UI string previously gated by locale (uiCustomizeButtonsTabs4f9c2)
+  ///
+  /// In en, this message translates to:
+  /// **'Customize buttons & tabs'**
+  String get uiCustomizeButtonsTabs4f9c2;
+
+  /// Localized UI string: uiAgentLayoutPrompt
+  ///
+  /// In en, this message translates to:
+  /// **'# Instruction for In-Terminal AI Agent (agy / Antigravity):\nSave the following JSON UI layout configuration to:\n`.quantum/plugins/ui_layout.json`\n(or to `/root/.quantum/plugins/ui_layout.json`)\n\nQuantumIDE will instantly apply the layout in real time!\n\n```json\n{json}\n```\n'**
+  String uiAgentLayoutPrompt(String json);
+
+  /// Localized UI string: uiLayoutKeyHeightFont
+  ///
+  /// In en, this message translates to:
+  /// **'Height: {height}px | Font: {font}px'**
+  String uiLayoutKeyHeightFont(String height, String font);
+
+  /// Localized UI string: uiActiveKeysCount
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No active keys} one{# active key} other{# active keys}}'**
+  String uiActiveKeysCount(int count);
+
+  /// Localized screen string (scrBackToQuantumide799b18)
+  ///
+  /// In en, this message translates to:
+  /// **'Back to QuantumIDE'**
+  String get scrBackToQuantumide799b18;
+
+  /// Localized screen string (scrBranchConversation681a60)
+  ///
+  /// In en, this message translates to:
+  /// **'Branch conversation'**
+  String get scrBranchConversation681a60;
+
+  /// Localized screen string (scrViewAgentRun2ffcd0)
+  ///
+  /// In en, this message translates to:
+  /// **'View agent run'**
+  String get scrViewAgentRun2ffcd0;
+
+  /// Localized screen string (scrOpenSidebar24d219)
+  ///
+  /// In en, this message translates to:
+  /// **'Open sidebar'**
+  String get scrOpenSidebar24d219;
+
+  /// Localized screen string (scrNewChat364e70)
+  ///
+  /// In en, this message translates to:
+  /// **'New Chat'**
+  String get scrNewChat364e70;
+
+  /// Localized screen string (scrListeningSpeakYourMessage9f5f5f)
+  ///
+  /// In en, this message translates to:
+  /// **'🎙️ Listening... Speak your message'**
+  String get scrListeningSpeakYourMessage9f5f5f;
+
+  /// Localized screen string (scrAttachFiles137135)
+  ///
+  /// In en, this message translates to:
+  /// **'Attach files'**
+  String get scrAttachFiles137135;
+
+  /// Localized screen string (scrSearchChats9ad51d)
+  ///
+  /// In en, this message translates to:
+  /// **'Search chats'**
+  String get scrSearchChats9ad51d;
+
+  /// Localized screen string (scrRenameChat3c1a5c)
+  ///
+  /// In en, this message translates to:
+  /// **'Rename chat'**
+  String get scrRenameChat3c1a5c;
+
+  /// Localized screen string (scrChatTitleebf6ab)
+  ///
+  /// In en, this message translates to:
+  /// **'Chat title'**
+  String get scrChatTitleebf6ab;
+
+  /// Localized screen string (scrTableMarkdownCopiedToClipboardab1079)
+  ///
+  /// In en, this message translates to:
+  /// **'Table markdown copied to clipboard'**
+  String get scrTableMarkdownCopiedToClipboardab1079;
+
+  /// Localized screen string (scrTableCopiedAsCsvExcelFormat5b8991)
+  ///
+  /// In en, this message translates to:
+  /// **'Table copied as CSV (Excel format)'**
+  String get scrTableCopiedAsCsvExcelFormat5b8991;
+
+  /// Localized screen string (scrShareImageeed2ce)
+  ///
+  /// In en, this message translates to:
+  /// **'Share Image'**
+  String get scrShareImageeed2ce;
+
+  /// Localized screen string (scrSaveImage26b59e)
+  ///
+  /// In en, this message translates to:
+  /// **'Save Image'**
+  String get scrSaveImage26b59e;
+
+  /// Localized screen string (scrExpandTable2bc101)
+  ///
+  /// In en, this message translates to:
+  /// **'Expand Table'**
+  String get scrExpandTable2bc101;
+
+  /// Localized screen string (scrCopyTableff4bcd)
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Table'**
+  String get scrCopyTableff4bcd;
+
+  /// Localized screen string (scrSearchWithinTable32a106)
+  ///
+  /// In en, this message translates to:
+  /// **'Search within table…'**
+  String get scrSearchWithinTable32a106;
+
+  /// Localized screen string (scrEditMessage96116a)
+  ///
+  /// In en, this message translates to:
+  /// **'Edit message'**
+  String get scrEditMessage96116a;
+
+  /// Localized screen string (scrMessageCopiedToClipboard06eaef)
+  ///
+  /// In en, this message translates to:
+  /// **'Message copied to clipboard'**
+  String get scrMessageCopiedToClipboard06eaef;
+
+  /// Localized screen string (scrCopyResponse462164)
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Response'**
+  String get scrCopyResponse462164;
+
+  /// Localized screen string (scrParametersCopied1560cd)
+  ///
+  /// In en, this message translates to:
+  /// **'Parameters copied'**
+  String get scrParametersCopied1560cd;
+
+  /// Localized screen string (scrOutputCopied4f221e)
+  ///
+  /// In en, this message translates to:
+  /// **'Output copied'**
+  String get scrOutputCopied4f221e;
+
+  /// Localized screen string (scrEditResend7e7f2d)
+  ///
+  /// In en, this message translates to:
+  /// **'Edit & resend'**
+  String get scrEditResend7e7f2d;
+
+  /// Localized screen string (scrImageDeletedSuccessfullyddd079)
+  ///
+  /// In en, this message translates to:
+  /// **'Image deleted successfully'**
+  String get scrImageDeletedSuccessfullyddd079;
+
+  /// Localized screen string (scrRefreshGallery876b9a)
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh Gallery'**
+  String get scrRefreshGallery876b9a;
+
+  /// Localized screen string (scrQrPreviewbb98ca)
+  ///
+  /// In en, this message translates to:
+  /// **'QR Preview'**
+  String get scrQrPreviewbb98ca;
+
+  /// Localized screen string (scrReloadPage6e41ee)
+  ///
+  /// In en, this message translates to:
+  /// **'Reload Page'**
+  String get scrReloadPage6e41ee;
+
+  /// Localized screen string (scrMobileLivePreviewQre25d8e)
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile Live Preview (QR)'**
+  String get scrMobileLivePreviewQre25d8e;
+
+  /// Localized screen string (scrOpenInBrowser56c8f9)
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Browser'**
+  String get scrOpenInBrowser56c8f9;
+
+  /// Localized screen string (scrNoFileSelectedf76f1c)
+  ///
+  /// In en, this message translates to:
+  /// **'No file selected'**
+  String get scrNoFileSelectedf76f1c;
+
+  /// Localized screen string (scrCopiedUrlToClipboard12c5db)
+  ///
+  /// In en, this message translates to:
+  /// **'Copied URL to clipboard'**
+  String get scrCopiedUrlToClipboard12c5db;
+
+  /// Localized screen string (scrNetworkAdapter79a3f5)
+  ///
+  /// In en, this message translates to:
+  /// **'Network Adapter'**
+  String get scrNetworkAdapter79a3f5;
+
+  /// Localized screen string (scrCopyUrl1ad646)
+  ///
+  /// In en, this message translates to:
+  /// **'Copy URL'**
+  String get scrCopyUrl1ad646;
+
+  /// Localized screen string (scrNoFilesOpenToPreview231b60)
+  ///
+  /// In en, this message translates to:
+  /// **'No files open to preview'**
+  String get scrNoFilesOpenToPreview231b60;
+
+  /// Localized screen string (scrLivePreviewa62da9)
+  ///
+  /// In en, this message translates to:
+  /// **'Live Preview'**
+  String get scrLivePreviewa62da9;
+
+  /// Localized screen string (scrDeviceSimulatorIphoneGalaxyIpada43ef6)
+  ///
+  /// In en, this message translates to:
+  /// **'Device Simulator (iPhone, Galaxy, iPad)'**
+  String get scrDeviceSimulatorIphoneGalaxyIpada43ef6;
+
+  /// Localized screen string (scrGhpXxxxxxxxxxxxGithubPatXxxx888987)
+  ///
+  /// In en, this message translates to:
+  /// **'ghp_xxxxxxxxxxxx / github_pat_xxxx'**
+  String get scrGhpXxxxxxxxxxxxGithubPatXxxx888987;
+
+  /// Localized screen string (scrOpenrouterApiKeySkOrV14cb859)
+  ///
+  /// In en, this message translates to:
+  /// **'OpenRouter API Key (sk-or-v1-...)'**
+  String get scrOpenrouterApiKeySkOrV14cb859;
+
+  /// Localized screen string (scrGoogleGeminiApiKey8b5435)
+  ///
+  /// In en, this message translates to:
+  /// **'Google Gemini API Key'**
+  String get scrGoogleGeminiApiKey8b5435;
+
+  /// Localized screen string (scrDeepseekApiKeyce51a0)
+  ///
+  /// In en, this message translates to:
+  /// **'DeepSeek API Key'**
+  String get scrDeepseekApiKeyce51a0;
+
+  /// Localized screen string (scrOpenaiApiKeyed0504)
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAI API Key'**
+  String get scrOpenaiApiKeyed0504;
+
+  /// Localized screen string (scrAnthropicClaudeApiKeye0b9b6)
+  ///
+  /// In en, this message translates to:
+  /// **'Anthropic Claude API Key'**
+  String get scrAnthropicClaudeApiKeye0b9b6;
+
+  /// Localized screen string (scrGroqApiKey1edb3d)
+  ///
+  /// In en, this message translates to:
+  /// **'Groq API Key'**
+  String get scrGroqApiKey1edb3d;
+
+  /// Localized screen string (scrXaiGrokApiKey055efa)
+  ///
+  /// In en, this message translates to:
+  /// **'xAI (Grok) API Key'**
+  String get scrXaiGrokApiKey055efa;
+
+  /// Localized screen string (scrMistralApiKey81c3ad)
+  ///
+  /// In en, this message translates to:
+  /// **'Mistral API Key'**
+  String get scrMistralApiKey81c3ad;
+
+  /// Localized screen string (scrTabAutocompletef85f02)
+  ///
+  /// In en, this message translates to:
+  /// **'Tab / Autocomplete'**
+  String get scrTabAutocompletef85f02;
+
+  /// Localized screen string (scrHoldCtrl0c459a)
+  ///
+  /// In en, this message translates to:
+  /// **'Hold Ctrl'**
+  String get scrHoldCtrl0c459a;
+
+  /// Localized screen string (scrHoldAlt9544e9)
+  ///
+  /// In en, this message translates to:
+  /// **'Hold Alt'**
+  String get scrHoldAlt9544e9;
+
+  /// Localized screen string (scrHoldShift2f4dec)
+  ///
+  /// In en, this message translates to:
+  /// **'Hold Shift'**
+  String get scrHoldShift2f4dec;
+
+  /// Localized screen string (scrEnterConfirma7e58b)
+  ///
+  /// In en, this message translates to:
+  /// **'Enter / Confirm'**
+  String get scrEnterConfirma7e58b;
+
+  /// Localized screen string (scrPasteFromClipboard361c71)
+  ///
+  /// In en, this message translates to:
+  /// **'Paste from clipboard'**
+  String get scrPasteFromClipboard361c71;
+
+  /// Localized screen string (scrInterruptProcessCtrlC046af5)
+  ///
+  /// In en, this message translates to:
+  /// **'Interrupt process (Ctrl+C)'**
+  String get scrInterruptProcessCtrlC046af5;
+
+  /// Localized screen string (scrUpHistory76d36e)
+  ///
+  /// In en, this message translates to:
+  /// **'Up (History)'**
+  String get scrUpHistory76d36e;
+
+  /// Localized screen string (scrSearchLogs1b1751)
+  ///
+  /// In en, this message translates to:
+  /// **'Search logs...'**
+  String get scrSearchLogs1b1751;
+
+  /// Localized screen string (scrNewTaskCronJob2ce82a)
+  ///
+  /// In en, this message translates to:
+  /// **'New Task / Cron Job'**
+  String get scrNewTaskCronJob2ce82a;
+
+  /// Localized screen string (scrRecurringDailyCronJob06610e)
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring Daily Cron Job'**
+  String get scrRecurringDailyCronJob06610e;
+
+  /// Localized screen string (scrAddTask44e578)
+  ///
+  /// In en, this message translates to:
+  /// **'Add Task'**
+  String get scrAddTask44e578;
+
+  /// Localized screen string (scrNoActiveTasksOrReminders9e9616)
+  ///
+  /// In en, this message translates to:
+  /// **'No Active Tasks or Reminders'**
+  String get scrNoActiveTasksOrReminders9e9616;
+
+  /// Localized screen string (scrTaskTitleEGDrinkWaterbc0391)
+  ///
+  /// In en, this message translates to:
+  /// **'Task Title (e.g. Drink Water)'**
+  String get scrTaskTitleEGDrinkWaterbc0391;
+
+  /// Localized screen string (scrPromptInstructionEGRemindMe42bd2d)
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt / Instruction (e.g. Remind me to drink water)'**
+  String get scrPromptInstructionEGRemindMe42bd2d;
+
+  /// Localized screen string (scrTelegramBridgeConfiguredc1f885)
+  ///
+  /// In en, this message translates to:
+  /// **'Telegram bridge configured!'**
+  String get scrTelegramBridgeConfiguredc1f885;
+
+  /// Localized screen string (scrBotTokenFromBotfather7028e0)
+  ///
+  /// In en, this message translates to:
+  /// **'Bot Token (from @BotFather)'**
+  String get scrBotTokenFromBotfather7028e0;
+
+  /// Localized screen string (scrAllowedChatIdOptionalFilter79d0a1)
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed Chat ID (optional filter)'**
+  String get scrAllowedChatIdOptionalFilter79d0a1;
+
+  /// Localized screen string (scrLeaveBlankToAllowAnyChat92a58a)
+  ///
+  /// In en, this message translates to:
+  /// **'Leave blank to allow any chat, or restrict to your Telegram ID.'**
+  String get scrLeaveBlankToAllowAnyChat92a58a;
+
+  /// Localized screen string (scrMcpMarketplace3cd9c7)
+  ///
+  /// In en, this message translates to:
+  /// **'MCP Marketplace'**
+  String get scrMcpMarketplace3cd9c7;
+
+  /// Localized screen string (scrReconnectAllc27d36)
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect all'**
+  String get scrReconnectAllc27d36;
+
+  /// Localized screen string (scrStorageAccessFrameworkSaf50ac11)
+  ///
+  /// In en, this message translates to:
+  /// **'Storage Access Framework (SAF)'**
+  String get scrStorageAccessFrameworkSaf50ac11;
+
+  /// Localized screen string (scrAgentMemoryRecall2bfa1b)
+  ///
+  /// In en, this message translates to:
+  /// **'Agent Memory & Recall'**
+  String get scrAgentMemoryRecall2bfa1b;
+
+  /// Localized screen string (scrEnableLongTermRagMemoryStore73f349)
+  ///
+  /// In en, this message translates to:
+  /// **'Enable Long-Term RAG Memory Store'**
+  String get scrEnableLongTermRagMemoryStore73f349;
+
+  /// Localized screen string (scr2Threadsf113dd)
+  ///
+  /// In en, this message translates to:
+  /// **'2 threads'**
+  String get scr2Threadsf113dd;
+
+  /// Localized screen string (scr4Threadsa924fa)
+  ///
+  /// In en, this message translates to:
+  /// **'4 threads'**
+  String get scr4Threadsa924fa;
+
+  /// Localized screen string (scr6Threadsf8fb37)
+  ///
+  /// In en, this message translates to:
+  /// **'6 threads'**
+  String get scr6Threadsf8fb37;
+
+  /// Localized screen string (scr8Threads5795d5)
+  ///
+  /// In en, this message translates to:
+  /// **'8 threads'**
+  String get scr8Threads5795d5;
+
+  /// Localized screen string (scrCpu0aa1cde)
+  ///
+  /// In en, this message translates to:
+  /// **'CPU (0)'**
+  String get scrCpu0aa1cde;
+
+  /// Localized screen string (scr8Layers4c8ecb)
+  ///
+  /// In en, this message translates to:
+  /// **'8 Layers'**
+  String get scr8Layers4c8ecb;
+
+  /// Localized screen string (scr16Layers09879c)
+  ///
+  /// In en, this message translates to:
+  /// **'16 Layers'**
+  String get scr16Layers09879c;
+
+  /// Localized screen string (scr24Layers3619b2)
+  ///
+  /// In en, this message translates to:
+  /// **'24 Layers'**
+  String get scr24Layers3619b2;
+
+  /// Localized screen string (scr32Layers81c43f)
+  ///
+  /// In en, this message translates to:
+  /// **'32 Layers'**
+  String get scr32Layers81c43f;
+
+  /// Localized screen string (scr10Fast09026f)
+  ///
+  /// In en, this message translates to:
+  /// **'10 (Fast)'**
+  String get scr10Fast09026f;
+
+  /// Localized screen string (scr20Balancedb48e84)
+  ///
+  /// In en, this message translates to:
+  /// **'20 (Balanced)'**
+  String get scr20Balancedb48e84;
+
+  /// Localized screen string (scr30High257fd3)
+  ///
+  /// In en, this message translates to:
+  /// **'30 (High)'**
+  String get scr30High257fd3;
+
+  /// Localized screen string (scr50Ultra377fcc)
+  ///
+  /// In en, this message translates to:
+  /// **'50 (Ultra)'**
+  String get scr50Ultra377fcc;
+
+  /// Localized screen string (scr11Squarefb20a9)
+  ///
+  /// In en, this message translates to:
+  /// **'1:1 Square'**
+  String get scr11Squarefb20a9;
+
+  /// Localized screen string (scr169Landscapecbee15)
+  ///
+  /// In en, this message translates to:
+  /// **'16:9 Landscape'**
+  String get scr169Landscapecbee15;
+
+  /// Localized screen string (scr916Portrait9942b6)
+  ///
+  /// In en, this message translates to:
+  /// **'9:16 Portrait'**
+  String get scr916Portrait9942b6;
+
+  /// Localized screen string (scrEulerA1c4180)
+  ///
+  /// In en, this message translates to:
+  /// **'Euler A'**
+  String get scrEulerA1c4180;
+
+  /// Localized screen string (scrDpm2m9fb4d2)
+  ///
+  /// In en, this message translates to:
+  /// **'DPM++ 2M'**
+  String get scrDpm2m9fb4d2;
+
+  /// Localized screen string (scrImportGgufModel49311e)
+  ///
+  /// In en, this message translates to:
+  /// **'Import GGUF / Model'**
+  String get scrImportGgufModel49311e;
+
+  /// Localized screen string (scrPersonaName4a8baf)
+  ///
+  /// In en, this message translates to:
+  /// **'Persona Name'**
+  String get scrPersonaName4a8baf;
+
+  /// Localized screen string (scrEGPythonExpert4fca29)
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Python Expert'**
+  String get scrEGPythonExpert4fca29;
+
+  /// Localized screen string (scrSystemPromptInstructions6f7595)
+  ///
+  /// In en, this message translates to:
+  /// **'System Prompt Instructions'**
+  String get scrSystemPromptInstructions6f7595;
+
+  /// Localized screen string (scrYouAreAnExpertPythonEngineerc7c260)
+  ///
+  /// In en, this message translates to:
+  /// **'You are an expert Python engineer...'**
+  String get scrYouAreAnExpertPythonEngineerc7c260;
+
+  /// Localized screen string (scrWipeAllAppDataa3403e)
+  ///
+  /// In en, this message translates to:
+  /// **'Wipe All App Data?'**
+  String get scrWipeAllAppDataa3403e;
+
+  /// Localized screen string (scrWipeEverything68c59b)
+  ///
+  /// In en, this message translates to:
+  /// **'Wipe Everything'**
+  String get scrWipeEverything68c59b;
+
+  /// Localized screen string (scrAllChatHistoryWipedCleanly0d53ed)
+  ///
+  /// In en, this message translates to:
+  /// **'All chat history wiped cleanly.'**
+  String get scrAllChatHistoryWipedCleanly0d53ed;
+
+  /// Localized screen string (scrVersion100Build19ef9ff)
+  ///
+  /// In en, this message translates to:
+  /// **'Version 1.0.0 (Build 1)'**
+  String get scrVersion100Build19ef9ff;
+
+  /// Localized screen string (scrWipeAllLocalData4d16fb)
+  ///
+  /// In en, this message translates to:
+  /// **'Wipe All Local Data'**
+  String get scrWipeAllLocalData4d16fb;
+
+  /// Localized screen string (scrHermesMemoryUpdatedSuccessfully843899)
+  ///
+  /// In en, this message translates to:
+  /// **'Hermes memory updated successfully!'**
+  String get scrHermesMemoryUpdatedSuccessfully843899;
+
+  /// Localized screen string (scrResetEvolutionMemory3ece62)
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Evolution Memory?'**
+  String get scrResetEvolutionMemory3ece62;
+
+  /// Localized screen string (scrMemoryResetToCleanDefaults07ce20)
+  ///
+  /// In en, this message translates to:
+  /// **'Memory reset to clean defaults.'**
+  String get scrMemoryResetToCleanDefaults07ce20;
+
+  /// Localized screen string (scrResetMemoryToDefaultsf56fd0)
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Memory to Defaults'**
+  String get scrResetMemoryToDefaultsf56fd0;
+
+  /// Localized screen string (scrSystemPersonas7d1565)
+  ///
+  /// In en, this message translates to:
+  /// **'System Personas'**
+  String get scrSystemPersonas7d1565;
+
+  /// Localized screen string (scrMakeDefault99e945)
+  ///
+  /// In en, this message translates to:
+  /// **'Make Default'**
+  String get scrMakeDefault99e945;
+
+  /// Localized screen string (scrGenerationParametersSaved461ab5)
+  ///
+  /// In en, this message translates to:
+  /// **'Generation parameters saved!'**
+  String get scrGenerationParametersSaved461ab5;
+
+  /// Localized screen string (scrGlobalSystemPromptOptionalbe8e4d)
+  ///
+  /// In en, this message translates to:
+  /// **'Global System Prompt (optional)'**
+  String get scrGlobalSystemPromptOptionalbe8e4d;
+
+  /// Localized screen string (scrDefaultGlobalInstructionsPrependedToAll00ce2d)
+  ///
+  /// In en, this message translates to:
+  /// **'Default global instructions prepended to all chats...'**
+  String get scrDefaultGlobalInstructionsPrependedToAll00ce2d;
+
+  /// Localized screen string (scrMakeDefaultProvideraed357)
+  ///
+  /// In en, this message translates to:
+  /// **'Make Default Provider'**
+  String get scrMakeDefaultProvideraed357;
+
+  /// Localized screen string (scrProviderTyped67c82)
+  ///
+  /// In en, this message translates to:
+  /// **'Provider Type'**
+  String get scrProviderTyped67c82;
+
+  /// Localized screen string (scrDisplayName8d6b34)
+  ///
+  /// In en, this message translates to:
+  /// **'Display Name'**
+  String get scrDisplayName8d6b34;
+
+  /// Localized screen string (scrBaseUrl1dbd61)
+  ///
+  /// In en, this message translates to:
+  /// **'Base URL'**
+  String get scrBaseUrl1dbd61;
+
+  /// Localized screen string (scrModelNameId66e1ea)
+  ///
+  /// In en, this message translates to:
+  /// **'Model Name / ID'**
+  String get scrModelNameId66e1ea;
+
+  /// Localized screen string (scrEGGpt4oOpencodeZenbf7902)
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. gpt-4o, opencode-zen'**
+  String get scrEGGpt4oOpencodeZenbf7902;
+
+  /// Localized screen string (scrAutoExtractedAccessTokenFromCallback773cab)
+  ///
+  /// In en, this message translates to:
+  /// **'✨ Auto-extracted access token from callback URL!'**
+  String get scrAutoExtractedAccessTokenFromCallback773cab;
+
+  /// Localized screen string (scrFastmcpCalcfa794d)
+  ///
+  /// In en, this message translates to:
+  /// **'FastMCP Calc'**
+  String get scrFastmcpCalcfa794d;
+
+  /// Localized screen string (scrPcToolsSse983c70)
+  ///
+  /// In en, this message translates to:
+  /// **'PC Tools (SSE)'**
+  String get scrPcToolsSse983c70;
+
+  /// Localized screen string (scrNotionMcpfddf9b)
+  ///
+  /// In en, this message translates to:
+  /// **'Notion MCP'**
+  String get scrNotionMcpfddf9b;
+
+  /// Localized screen string (scrGithubMcp8d959f)
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub MCP'**
+  String get scrGithubMcp8d959f;
+
+  /// Localized screen string (scrLinearMcp548d2e)
+  ///
+  /// In en, this message translates to:
+  /// **'Linear MCP'**
+  String get scrLinearMcp548d2e;
+
+  /// Localized screen string (scrLocalMemory1c25a1)
+  ///
+  /// In en, this message translates to:
+  /// **'Local Memory'**
+  String get scrLocalMemory1c25a1;
+
+  /// Localized screen string (scrServerNameOptional44927d)
+  ///
+  /// In en, this message translates to:
+  /// **'Server Name (optional)'**
+  String get scrServerNameOptional44927d;
+
+  /// Localized screen string (scrEGLinearMcpNotionMcp27e6f7)
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Linear MCP / Notion MCP / GitHub MCP'**
+  String get scrEGLinearMcpNotionMcp27e6f7;
+
+  /// Localized screen string (scrServerUrl1d5d1e)
+  ///
+  /// In en, this message translates to:
+  /// **'Server URL'**
+  String get scrServerUrl1d5d1e;
+
+  /// Localized screen string (scrHeaderKeyName981a3b)
+  ///
+  /// In en, this message translates to:
+  /// **'Header Key Name'**
+  String get scrHeaderKeyName981a3b;
+
+  /// Localized screen string (scrEGXApiKeyNotion114800)
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. X-API-Key, Notion-Version'**
+  String get scrEGXApiKeyNotion114800;
+
+  /// Localized screen string (scrPasteTokene4e79a)
+  ///
+  /// In en, this message translates to:
+  /// **'Paste Token'**
+  String get scrPasteTokene4e79a;
+
+  /// Localized screen string (scrOauthAuthorizationUrlPortal502dee)
+  ///
+  /// In en, this message translates to:
+  /// **'OAuth Authorization URL / Portal'**
+  String get scrOauthAuthorizationUrlPortal502dee;
+
+  /// Localized screen string (scrAccessTokenOrRedirectCallbackUrl27da2d)
+  ///
+  /// In en, this message translates to:
+  /// **'Access Token OR Redirect Callback URL'**
+  String get scrAccessTokenOrRedirectCallbackUrl27da2d;
+
+  /// Localized screen string (scrPasteAutoExtractToken52b272)
+  ///
+  /// In en, this message translates to:
+  /// **'Paste & Auto-Extract Token'**
+  String get scrPasteAutoExtractToken52b272;
+
+  /// Localized screen string (scrToggleMcpServers51b281)
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle MCP servers'**
+  String get scrToggleMcpServers51b281;
+
+  /// Localized screen string (scrOpenInEditore7f612)
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Editor'**
+  String get scrOpenInEditore7f612;
+
+  /// Localized screen string (scrFileDoesNotExist45372e)
+  ///
+  /// In en, this message translates to:
+  /// **'File does not exist'**
+  String get scrFileDoesNotExist45372e;
+
+  /// Localized screen string (scrExtractZipe03f9b)
+  ///
+  /// In en, this message translates to:
+  /// **'Extract ZIP'**
+  String get scrExtractZipe03f9b;
+
+  /// Localized screen string (scrCompressToZiped33ff)
+  ///
+  /// In en, this message translates to:
+  /// **'Compress to ZIP'**
+  String get scrCompressToZiped33ff;
+
+  /// Localized screen string (scrClosePreviewed326d)
+  ///
+  /// In en, this message translates to:
+  /// **'Close Preview'**
+  String get scrClosePreviewed326d;
+
+  /// Localized screen string (scrSortFiles0251b8)
+  ///
+  /// In en, this message translates to:
+  /// **'Sort Files'**
+  String get scrSortFiles0251b8;
+
+  /// Localized screen string (scrSearchInFolder463d56)
+  ///
+  /// In en, this message translates to:
+  /// **'Search in folder...'**
+  String get scrSearchInFolder463d56;
+
+  /// Localized screen string (scrScanProject997f01)
+  ///
+  /// In en, this message translates to:
+  /// **'Scan Project'**
+  String get scrScanProject997f01;
+
+  /// Localized screen string (scrPreviousMatch2504a1)
+  ///
+  /// In en, this message translates to:
+  /// **'Previous Match'**
+  String get scrPreviousMatch2504a1;
+
+  /// Localized screen string (scrNextMatch7b9643)
+  ///
+  /// In en, this message translates to:
+  /// **'Next Match'**
+  String get scrNextMatch7b9643;
+
+  /// Localized screen string (scrToggleReplacebcfb9c)
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle Replace'**
+  String get scrToggleReplacebcfb9c;
+
+  /// Localized screen string (scrReplaceCurrentae13d7)
+  ///
+  /// In en, this message translates to:
+  /// **'Replace Current'**
+  String get scrReplaceCurrentae13d7;
+
+  /// Localized screen string (scrReplaceAll9bc1c6)
+  ///
+  /// In en, this message translates to:
+  /// **'Replace All'**
+  String get scrReplaceAll9bc1c6;
+
+  /// Localized screen string (scrOpenAtLeast2FilesTo71f9ee)
+  ///
+  /// In en, this message translates to:
+  /// **'Open at least 2 files to use split view'**
+  String get scrOpenAtLeast2FilesTo71f9ee;
+
+  /// Localized screen string (scrForcePush87477f)
+  ///
+  /// In en, this message translates to:
+  /// **'Force Push'**
+  String get scrForcePush87477f;
+
+  /// Localized screen string (scrOpenASqliteDatabase26ac1f)
+  ///
+  /// In en, this message translates to:
+  /// **'Open a SQLite database'**
+  String get scrOpenASqliteDatabase26ac1f;
+
+  /// Localized screen string (scrBrowseFiles91b808)
+  ///
+  /// In en, this message translates to:
+  /// **'Browse Files'**
+  String get scrBrowseFiles91b808;
+
+  /// Localized screen string (scrSelectFromTableName9c24ea)
+  ///
+  /// In en, this message translates to:
+  /// **'SELECT * FROM table_name'**
+  String get scrSelectFromTableName9c24ea;
+
+  /// Localized screen string (scrRegularExpression469415)
+  ///
+  /// In en, this message translates to:
+  /// **'Regular Expression'**
+  String get scrRegularExpression469415;
+
+  /// Localized screen string (scrICaseInsensitive618b07)
+  ///
+  /// In en, this message translates to:
+  /// **'i (Case-Insensitive)'**
+  String get scrICaseInsensitive618b07;
+
+  /// Localized screen string (scrMMultiLine4c31cd)
+  ///
+  /// In en, this message translates to:
+  /// **'m (Multi-Line)'**
+  String get scrMMultiLine4c31cd;
+
+  /// Localized screen string (scrSDotAll6c8dc6)
+  ///
+  /// In en, this message translates to:
+  /// **'s (Dot-All)'**
+  String get scrSDotAll6c8dc6;
+
+  /// Localized screen string (scrTestStringa5103f)
+  ///
+  /// In en, this message translates to:
+  /// **'Test String'**
+  String get scrTestStringa5103f;
+
+  /// Localized screen string (scrEnterRegexPattern4f16a7)
+  ///
+  /// In en, this message translates to:
+  /// **'Enter regex pattern...'**
+  String get scrEnterRegexPattern4f16a7;
+
+  /// Localized screen string (scrEnterTestStringcc7e1a)
+  ///
+  /// In en, this message translates to:
+  /// **'Enter test string...'**
+  String get scrEnterTestStringcc7e1a;
+
+  /// Localized screen string (scrEnterTextf211cc)
+  ///
+  /// In en, this message translates to:
+  /// **'Enter text...'**
+  String get scrEnterTextf211cc;
+
+  /// Localized screen string (scrRetrySetupbdcb0f)
+  ///
+  /// In en, this message translates to:
+  /// **'Retry Setup'**
+  String get scrRetrySetupbdcb0f;
+
+  /// Localized screen string (scrCopiedToClipboard0e7383)
+  ///
+  /// In en, this message translates to:
+  /// **'Copied to clipboard'**
+  String get scrCopiedToClipboard0e7383;
+
+  /// Localized screen string (scrSendRequest590b37)
+  ///
+  /// In en, this message translates to:
+  /// **'Send Request'**
+  String get scrSendRequest590b37;
+
+  /// Localized screen string (scrRequestBodyJsonf8d74a)
+  ///
+  /// In en, this message translates to:
+  /// **'Request body (JSON)'**
+  String get scrRequestBodyJsonf8d74a;
+
+  /// Localized screen string (scrCopyResponsefab0fa)
+  ///
+  /// In en, this message translates to:
+  /// **'Copy response'**
+  String get scrCopyResponsefab0fa;
+
+  /// Localized screen string (scrCodeCopiedToClipboard7b46fa)
+  ///
+  /// In en, this message translates to:
+  /// **'Code copied to clipboard'**
+  String get scrCodeCopiedToClipboard7b46fa;
+
+  /// Localized screen string (scrОбновитьСтраницу30278b)
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh page'**
+  String get scrAuto30278b;
+
+  /// Localized screen string (scrКлонироватьПоUrlef590d)
+  ///
+  /// In en, this message translates to:
+  /// **'Clone by URL'**
+  String get scrAutoef590d;
+
+  /// Localized screen string (scrСоздатьТокенВБраузере1Кликb3fd71)
+  ///
+  /// In en, this message translates to:
+  /// **'Create token in browser (1 click)'**
+  String get scrAutob3fd71;
+
+  /// Localized screen string (scrКлонироватьПубличныйРепозиторийПоСсылкеa3cf8d)
+  ///
+  /// In en, this message translates to:
+  /// **'Clone public repository by link'**
+  String get scrAutoa3cf8d;
+
+  /// Localized screen string (scrКлонироватьПоUrlOwnerRepo90edc1)
+  ///
+  /// In en, this message translates to:
+  /// **'Clone by URL / owner/repo'**
+  String get scrAuto90edc1;
+
+  /// Localized screen string (scrСкачатьПолностью9da8b4)
+  ///
+  /// In en, this message translates to:
+  /// **'Download all'**
+  String get scrAuto9da8b4;
+
+  /// Localized screen string (scrПоискРепозиториевИлиВставьтеUrl8051f2)
+  ///
+  /// In en, this message translates to:
+  /// **'Search repositories or paste URL…'**
+  String get scrAuto8051f2;
+
+  /// Localized screen string (scrВеткаНеобязательноНапримерMain9b55d0)
+  ///
+  /// In en, this message translates to:
+  /// **'Branch (optional, e.g. main)'**
+  String get scrAuto9b55d0;
+
+  /// Localized screen string (scrВставитьИзБуфераОбменаcb2447)
+  ///
+  /// In en, this message translates to:
+  /// **'Paste from clipboard'**
+  String get scrAutocb2447;
+
+  /// Localized screen string (scrПроверитьОбновленияПакетовaf4603)
+  ///
+  /// In en, this message translates to:
+  /// **'Check for package updates'**
+  String get scrAutoaf4603;
+
+  /// Localized screen string (scrОбновитьПакет22b8b5)
+  ///
+  /// In en, this message translates to:
+  /// **'Update package'**
+  String get scrAuto22b8b5;
+
+  /// Localized screen string (scrСоздатьПлагин35b97b)
+  ///
+  /// In en, this message translates to:
+  /// **'Create plugin'**
+  String get scrAuto35b97b;
+
+  /// Localized screen string (scrРедактироватьКодbd829e)
+  ///
+  /// In en, this message translates to:
+  /// **'Edit code'**
+  String get scrAutobd829e;
+
+  /// Localized screen string (scrУдалитьПлагин3aac83)
+  ///
+  /// In en, this message translates to:
+  /// **'Delete plugin?'**
+  String get scrAuto3aac83;
+
+  /// Localized screen string (scrУдалитьПлагин6331bf)
+  ///
+  /// In en, this message translates to:
+  /// **'Delete plugin'**
+  String get scrAuto6331bf;
+
+  /// Localized screen string (scrНазваниеПлагина5f6218)
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin name'**
+  String get scrAuto5f6218;
+
+  /// Localized screen string (scrMarkdownСкопированВБуферОбменаcf8a38)
+  ///
+  /// In en, this message translates to:
+  /// **'Markdown copied to clipboard'**
+  String get scrAutocf8a38;
+
+  /// Localized screen string (scrОткрытьРедакторf5f69b)
+  ///
+  /// In en, this message translates to:
+  /// **'Open editor'**
+  String get scrAutof5f69b;
+
+  /// Localized screen string (scrКопироватьMarkdownedd9ba)
+  ///
+  /// In en, this message translates to:
+  /// **'Copy Markdown'**
+  String get scrAutoedd9ba;
+
+  /// Localized screen string (scrТекстОшибкиСкопирован780f33)
+  ///
+  /// In en, this message translates to:
+  /// **'Error text copied'**
+  String get scrAuto780f33;
+
+  /// Localized screen string (scrЗаписьСкопирована7f8ef7)
+  ///
+  /// In en, this message translates to:
+  /// **'Entry copied'**
+  String get scrAuto7f8ef7;
+
+  /// Localized screen string (scrФоноваяПамятьОчищена042814)
+  ///
+  /// In en, this message translates to:
+  /// **'Background memory cleared'**
+  String get scrAuto042814;
+
+  /// Localized screen string (scrЛогиСкопированыВБуфер86485c)
+  ///
+  /// In en, this message translates to:
+  /// **'Logs copied to clipboard'**
+  String get scrAuto86485c;
+
+  /// Localized screen string (scrПоискПоЛогамa51b48)
+  ///
+  /// In en, this message translates to:
+  /// **'Search logs…'**
+  String get scrAutoa51b48;
+
+  /// Localized screen string (scrHexСкопированe0dd3d)
+  ///
+  /// In en, this message translates to:
+  /// **'HEX copied'**
+  String get scrAutoe0dd3d;
+
+  /// Localized screen string (scrВставитьHex8341cd)
+  ///
+  /// In en, this message translates to:
+  /// **'Paste HEX'**
+  String get scrAuto8341cd;
+
+  /// Localized screen string (scrВставитьColor051263)
+  ///
+  /// In en, this message translates to:
+  /// **'Paste Color()'**
+  String get scrAuto051263;
+
+  /// Localized screen string (scrСкопироватьHexb9a1cb)
+  ///
+  /// In en, this message translates to:
+  /// **'Copy HEX'**
+  String get scrAutob9a1cb;
+
+  /// Localized screen string (scrShaКоммитаСкопирован1d8f49)
+  ///
+  /// In en, this message translates to:
+  /// **'Commit SHA copied!'**
+  String get scrAuto1d8f49;
+
+  /// Localized screen string (scrDiffИИзмененияВФайлахf671df)
+  ///
+  /// In en, this message translates to:
+  /// **'DIFF AND FILE CHANGES:'**
+  String get scrAutof671df;
+
+  /// Localized screen string (scrGitGraphВсеВеткиcee413)
+  ///
+  /// In en, this message translates to:
+  /// **'Git Graph (All branches)'**
+  String get scrAutocee413;
+
+  /// Localized screen string (scrКоммитыНеНайдены181337)
+  ///
+  /// In en, this message translates to:
+  /// **'No commits found'**
+  String get scrAuto181337;
+
+  /// Localized screen string (scrСкопироватьSha10a0b9)
+  ///
+  /// In en, this message translates to:
+  /// **'Copy SHA'**
+  String get scrAuto10a0b9;
+
+  /// Localized screen string (scrОбновитьДеревоGit6c9b40)
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh Git tree'**
+  String get scrAuto6c9b40;
+
+  /// Localized screen string (scrПоискПоСообщениямАвторуShaИли80a8ba)
+  ///
+  /// In en, this message translates to:
+  /// **'Search by message, author, SHA or branch…'**
+  String get scrAuto80a8ba;
+
+  /// Localized screen string (scrОбновитьДанные198429)
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh data'**
+  String get scrAuto198429;
 }
 
 class _AppLocalizationsDelegate

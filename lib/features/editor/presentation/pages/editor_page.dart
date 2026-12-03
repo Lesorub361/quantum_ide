@@ -1551,9 +1551,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                         color: Color(0xFF94A3B8),
                       ),
                       tooltip:
-                          Localizations.localeOf(context).languageCode == 'ru'
-                          ? 'Настроить кнопки и вкладки'
-                          : 'Customize buttons & tabs',
+                          AppLocalizations.of(context)!.uiCustomizeButtonsTabs4f9c2,
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints.tightFor(
                         width: 26,
@@ -2261,7 +2259,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     if (editorState.openFiles.length < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Open at least 2 files to use split view'),
+          content: Text('AppLocalizations.of(context)!.scrOpenAtLeast2FilesTo71f9ee'),
           backgroundColor: Color(0xFF1E2230),
         ),
       );

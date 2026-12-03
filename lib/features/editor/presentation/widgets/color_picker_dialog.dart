@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
@@ -162,13 +163,13 @@ class _ColorPickerDialogState extends State<ColorPickerDialog> {
                   ),
                   IconButton(
                     icon: const Icon(LucideIcons.copy, size: 14, color: Colors.white60),
-                    tooltip: 'Скопировать HEX',
+                    tooltip: 'AppLocalizations.of(context)!.scrAutob9a1cb',
                     onPressed: () {
                       HapticFeedback.lightImpact();
                       Clipboard.setData(ClipboardData(text: _hexString));
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('HEX скопирован'),
+                          content: Text('AppLocalizations.of(context)!.scrAutoe0dd3d'),
                           duration: Duration(seconds: 1),
                           behavior: SnackBarBehavior.floating,
                         ),
@@ -191,14 +192,14 @@ class _ColorPickerDialogState extends State<ColorPickerDialog> {
             widget.onColorSelected(_hexString, _flutterCode);
             Navigator.of(context).pop();
           },
-          child: const Text('Вставить HEX'),
+          child: Text('AppLocalizations.of(context)!.scrAuto8341cd'),
         ),
         FilledButton(
           onPressed: () {
             widget.onColorSelected(_flutterCode, _flutterCode);
             Navigator.of(context).pop();
           },
-          child: const Text('Вставить Color()'),
+          child: Text('AppLocalizations.of(context)!.scrAuto051263'),
         ),
       ],
     );

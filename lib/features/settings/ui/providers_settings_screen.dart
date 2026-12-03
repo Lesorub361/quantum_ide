@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quantum_ide/app/router.dart';
@@ -128,7 +129,7 @@ class ProvidersSettingsScreen extends ConsumerWidget {
                             if (!config.isDefault)
                               const PopupMenuItem(
                                   value: 'make_default',
-                                  child: Text('Make Default')),
+                                  child: Text('AppLocalizations.of(context)!.scrMakeDefault99e945')),
                             const PopupMenuItem(
                               value: 'delete',
                               child: Text('Delete',

@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -129,7 +130,7 @@ class _MobileCompanionQrDialogState extends State<MobileCompanionQrDialog> {
                       dropdownColor: const Color(0xFF1C1E24),
                       style: GoogleFonts.jetBrainsMono(color: Colors.white70, fontSize: 12),
                       decoration: InputDecoration(
-                        labelText: 'Network Adapter',
+                        labelText: 'AppLocalizations.of(context)!.scrNetworkAdapter79a3f5',
                         labelStyle: GoogleFonts.inter(color: Colors.white38, fontSize: 11),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
@@ -161,14 +162,14 @@ class _MobileCompanionQrDialogState extends State<MobileCompanionQrDialog> {
                         ),
                         IconButton(
                           icon: const Icon(LucideIcons.copy, size: 14, color: Colors.white54),
-                          tooltip: 'Copy URL',
+                          tooltip: 'AppLocalizations.of(context)!.scrCopyUrl1ad646',
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
                           onPressed: () {
                             Clipboard.setData(ClipboardData(text: mobileUrl));
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('Copied URL to clipboard'),
+                                content: Text('AppLocalizations.of(context)!.scrCopiedUrlToClipboard12c5db'),
                                 duration: Duration(seconds: 2),
                               ),
                             );

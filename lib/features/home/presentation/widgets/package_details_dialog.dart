@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:quantum_ide/models/optional_package.dart';
 import 'package:quantum_ide/features/home/presentation/widgets/package_install_dialog.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class PackageDetailsDialog extends ConsumerWidget {
   final OptionalPackage package;
@@ -13,6 +14,20 @@ class PackageDetailsDialog extends ConsumerWidget {
     super.key,
     required this.package,
   });
+
+  static String getPackageCategory(
+    String category,
+    AppLocalizations l10n,
+  ) => switch (category) {
+    'Build Tools' => l10n.packageCategoryBuildTools,
+    'Languages' => l10n.packageCategoryLanguages,
+    'AI Tools' => l10n.packageCategoryAiTools,
+    'IDE Plugins' => l10n.packageCategoryIdePlugins,
+    'SDK Platforms' => l10n.packageCategorySdkPlatforms,
+    'System' => l10n.packageCategorySystem,
+    'Web' => l10n.packageCategoryWeb,
+    _ => l10n.packageCategoryTools,
+  };
 
   static Future<void> show(BuildContext context, OptionalPackage package) {
     return showDialog(
@@ -175,114 +190,127 @@ class PackageDetailsDialog extends ConsumerWidget {
     }
   }
 
-  static String getPackageDescription(OptionalPackage pkg) {
-    switch (pkg.id) {
-      case 'python':
-        return 'Полноценная среда Python 3 с менеджером пакетов pip и поддержкой изолированных виртуальных окружений venv. Необходима для AI-скриптов, ML-моделей и утилит.';
-      case 'nodejs':
-        return 'Современная среда выполнения JavaScript/TypeScript Node.js (LTS) и пакетный менеджер npm. Требуется для работы веб-инструментов, компиляторов и CLI-помощников.';
-      case 'git':
-        return 'Распределенная система контроля версий Git. Позволяет клонировать репозитории, переключать ветки, фиксировать коммиты и работать с GitHub/GitLab.';
-      case 'git-lfs':
-        return 'Расширение Git для работы с большими файлами (веса AI-моделей, медиа-ресурсы, скомпилированные APK/AAB и архивы).';
-      case 'flutter':
-        return 'Официальный Flutter & Dart SDK для сборки мобильных, настольных и веб-приложений. Включает компилятор Dart, devtools и поддержку автодополнения кода.';
-      case 'antigravity-cli':
-        return 'Интеллектуальный агент Antigravity CLI (agy) для автономной генерации кода, анализа проекта и выполнения команд.';
-      case 'claude-code':
-        return 'Официальный терминальный AI-ассистент Claude Code от Anthropic. Позволяет редактировать проект и решать задачи через естественные команды.';
-      case 'deepseek-harness':
-        return 'Высокопроизводительный консольный интерфейс к моделям DeepSeek (dsh) для кодогенерации и рефакторинга.';
-      case 'ollama-cli':
-        return 'Утилита для локального запуска открытых LLM (Llama, DeepSeek, Qwen, Mistral) без обращения к сторонним серверам.';
-      case 'kilocode-cli':
-        return 'Инструмент командной строки KiloCode для интеграции с AI-сервисами и быстрого прототипирования.';
-      case 'opencode-ai':
-        return 'Открытый AI-помощник с открытым исходным кодом для автоматизации написания кода и тестов.';
-      case 'local-ai-qwen':
-        return 'Локальный высокопроизводительный сервер Llama.cpp на C++ для инференса квантованных GGUF-моделей прямо на устройстве.';
-      case 'build-essential':
-        return 'Набор нативных компиляторов GNU C/C++ (gcc, g++, make), системных заголовочных файлов и утилит сборки нативного кода.';
-      case 'android-sdk':
-        return 'Базовый Android SDK: platform-tools (adb), cmdline-tools (sdkmanager), системные образы и Java 17 для сборки Android-приложений.';
-      case 'android-sdk-tools-arm64':
-        return 'Полный набор нативных инструментов ARM64 Android Build-Tools (aapt2, zipalign, adb, aidl) для сборки APK прямо на телефоне и планшете.';
-      case 'build-fix':
-        return 'Комплексный ремонт окружения: исправляет ошибки сборки AAPT2, очищает зависшие флаги памяти Gradle и обновляет пути к SDK.';
-      case 'flutter-release-engine':
-      case 'flutter-release-fix':
-        return 'Эмулятор QEMU x86_64 и glibc-библиотеки для компилятора gen_snapshot. Позволяет собирать релизные Release APK и AAB без ошибок.';
-      case 'vulkan-graphics':
-        return 'Прямое аппаратное 3D-ускорение GPU для PRoot Linux: драйверы Turnip Adreno, Vulkan 1.4 и Zink OpenGL для быстрой отрисовки.';
-      case 'openjdk-21':
-        return 'Современная виртуальная машина Java 21 Long-Term Support (LTS). Рекомендуется для новейших плагинов Gradle, языковых серверов и сборщиков.';
-      case 'gradle-8.13':
-        return 'Автономная система сборки Gradle 8.13. Обеспечивает ускоренную параллельную сборку Android-проектов и кеширование артефактов.';
-      case 'apk-signing-tools':
-        return 'Набор утилит для финальной сборки Android: apksigner (подпись APK ключами), zipalign (выравнивание 4-byte для скорости загрузки) и bundletool (генерация APK из .aab).';
-      case 'protobuf-compiler':
-        return 'Компилятор Protobuf (protoc) и gRPC для генерации Dart/C++/Java/Go классов из .proto схем.';
-      case 'sqlite-dev':
-        return 'Библиотеки и заголовки SQLite3, OpenSSL и FFI для работы локальных реляционных баз данных и криптографических плагинов Flutter.';
-      case 'java-lsp':
-        return 'Языковой сервер Eclipse JDTLS для Java: подсветка синтаксиса, автодополнение, навигация по классам и рефакторинг в редакторе.';
-      case 'kotlin-lsp':
-        return 'Kotlin Language Server для полноценного автодополнения кода на Kotlin, проверки синтаксиса и поиска определений.';
-      case 'typescript-lsp':
-        return 'Языковой сервер TypeScript/JavaScript для мгновенной подсветки типов, умного автодополнения и документации JSDoc/TS.';
-      case 'markdown-lsp':
-        return 'Marksman LSP: интеллектуальная навигация по Markdown-файлам, проверка ссылок, генерация оглавлений и быстрый предпросмотр.';
-      case 'python-lsp':
-        return 'Языковой сервер Pyright от Microsoft: быстрый статический анализ типов и контекстные подсказки для Python.';
-      case 'clangd-lsp':
-        return 'Clangd Language Server для C и C++: анализ кода на базе LLVM, подсветка ошибок в реальном времени и автодополнение.';
-      case 'rust-lsp':
-      case 'rust-arm64':
-        return 'Инструменты Rust (rustc, cargo) и Rust Analyzer для умной работы с исходным кодом на языке Rust с компиляцией под ARM64.';
-      case 'go-lsp':
-        return 'Компилятор Go и языковой сервер gopls для разработки серверных модулей и микросервисов.';
-      case 'ripgrep':
-        return 'Сверхбыстрая консольная утилита поиска по тексту и коду проекта (команда rg), работающая в десятки раз быстрее grep.';
-      case 'gh-cli':
-        return 'Официальный GitHub CLI (gh) для создания pull request, управления issues, репозиториями и релизами прямо из терминала.';
-      case 'uv':
-        return 'Сверхбыстрый менеджер пакетов и резолвер зависимостей для Python, написанный на Rust. Работает в 10-100 раз быстрее стандартного pip.';
-      case 'bun':
-        return 'Сверхбыстрый альтернативный рантайм JavaScript/TypeScript со встроенным бандлером, тест-раннером и пакетным менеджером.';
-      case 'pnpm':
-        return 'Быстрый и экономящий диск менеджер пакетов Node.js с использованием жестких ссылок и общего хранилища зависимостей.';
-      case 'flutter-distributor':
-        return 'Инструмент для автоматической сборки и публикации релизов Flutter приложений в APK, AAB, Web, Linux deb/tar и AppStore/PlayStore.';
-      default:
-        if (pkg.id.startsWith('ndk-')) {
-          final ver = pkg.id.replaceFirst('ndk-', '');
-          return 'Нативный пакет Android NDK версии $ver (ARM64 C/C++ компиляторы Clang, LLVM и заголовочные файлы платформы для сборки библиотек).';
-        }
-        if (pkg.id.startsWith('build-tools-')) {
-          final ver = pkg.id.replaceFirst('build-tools-', '');
-          return 'Набор утилит сборки Android Build-Tools $ver: компилятор ресурсов AAPT2, упаковщик dex (D8) и оптимизатор выравнивания.';
-        }
-        if (pkg.id.startsWith('platform-')) {
-          final ver = pkg.id.replaceFirst('platform-', '');
-          return 'Системные библиотеки целевой платформы Android API $ver (android.jar) для компиляции приложений под данную версию Android.';
-        }
-        if (pkg.id.startsWith('cmake-')) {
-          final ver = pkg.id.replaceFirst('cmake-', '');
-          return 'Система мета-сборки CMake $ver (нативная сборка ARM64) для компиляции C++ библиотек и плагинов.';
-        }
-        return pkg.description;
-    }
+  static String getPackageName(OptionalPackage pkg, AppLocalizations l10n) {
+    return switch (pkg.id) {
+      'flutter' => l10n.packageNameFlutter,
+      'nodejs' => l10n.packageNameNodejs,
+      'python' => l10n.packageNamePython,
+      'rust-arm64' => l10n.packageNameRustArm64,
+      'build-essential' => l10n.packageNameBuildEssential,
+      'go-lsp' => l10n.packageNameGoLsp,
+      'antigravity-cli' => l10n.packageNameAntigravityCli,
+      'claude-code' => l10n.packageNameClaudeCode,
+      'deepseek-harness' => l10n.packageNameDeepseekHarness,
+      'android-sdk' => l10n.packageNameAndroidSdk,
+      'android-sdk-tools-arm64' => l10n.packageNameAndroidSdkToolsArm64,
+      'openjdk-17' => l10n.packageNameOpenjdk17,
+      'openjdk-21' => l10n.packageNameOpenjdk21,
+      'gradle-8.13' => l10n.packageNameGradle813,
+      'apk-signing-tools' => l10n.packageNameApkSigningTools,
+      'build-fix' => l10n.packageNameBuildFix,
+      'flutter-release-engine' => l10n.packageNameFlutterReleaseEngine,
+      'cmake-3.31' => l10n.packageNameCmake331,
+      'ndk-r27b' => l10n.packageNameNdkR27b,
+      'ndk-r28b' => l10n.packageNameNdkR28b,
+      'mold-linker' => l10n.packageNameMoldLinker,
+      'desktop-build-tools' => l10n.packageNameDesktopBuildTools,
+      'platform-android-36' => l10n.packageNamePlatformAndroid36,
+      'platform-android-35' => l10n.packageNamePlatformAndroid35,
+      'platform-android-34' => l10n.packageNamePlatformAndroid34,
+      'typescript-lsp' => l10n.packageNameTypescriptLsp,
+      'html-css-lsp' => l10n.packageNameHtmlCssLsp,
+      'yaml-json-lsp' => l10n.packageNameYamlJsonLsp,
+      'markdown-lsp' => l10n.packageNameMarkdownLsp,
+      'vue-lsp' => l10n.packageNameVueLsp,
+      'php-lsp' => l10n.packageNamePhpLsp,
+      'python-lsp' => l10n.packageNamePythonLsp,
+      'clangd-lsp' => l10n.packageNameClangdLsp,
+      'java-lsp' => l10n.packageNameJavaLsp,
+      'kotlin-lsp' => l10n.packageNameKotlinLsp,
+      'git' => l10n.packageNameGit,
+      'git-lfs' => l10n.packageNameGitLfs,
+      'gh-cli' => l10n.packageNameGhCli,
+      'ripgrep' => l10n.packageNameRipgrep,
+      'bun' => l10n.packageNameBun,
+      'pnpm' => l10n.packageNamePnpm,
+      'uv' => l10n.packageNameUv,
+      'protobuf-compiler' => l10n.packageNameProtobufCompiler,
+      'sqlite-dev' => l10n.packageNameSqliteDev,
+      'box64-emulator' => l10n.packageNameBox64Emulator,
+      'vulkan-graphics' => l10n.packageNameVulkanGraphics,
+      'build-clean' => l10n.packageNameBuildClean,
+      'quantum-ide-update' => l10n.packageNameQuantumIdeUpdate,
+      _ => pkg.name,
+    };
+  }
+
+  static String getPackageDescription(
+    OptionalPackage pkg,
+    AppLocalizations l10n,
+  ) {
+    return switch (pkg.id) {
+      'flutter' => l10n.packageDescriptionFlutter,
+      'nodejs' => l10n.packageDescriptionNodejs,
+      'python' => l10n.packageDescriptionPython,
+      'rust-arm64' => l10n.packageDescriptionRustArm64,
+      'build-essential' => l10n.packageDescriptionBuildEssential,
+      'go-lsp' => l10n.packageDescriptionGoLsp,
+      'antigravity-cli' => l10n.packageDescriptionAntigravityCli,
+      'claude-code' => l10n.packageDescriptionClaudeCode,
+      'deepseek-harness' => l10n.packageDescriptionDeepseekHarness,
+      'android-sdk' => l10n.packageDescriptionAndroidSdk,
+      'android-sdk-tools-arm64' => l10n.packageDescriptionAndroidSdkToolsArm64,
+      'openjdk-17' => l10n.packageDescriptionOpenjdk17,
+      'openjdk-21' => l10n.packageDescriptionOpenjdk21,
+      'gradle-8.13' => l10n.packageDescriptionGradle813,
+      'apk-signing-tools' => l10n.packageDescriptionApkSigningTools,
+      'build-fix' => l10n.packageDescriptionBuildFix,
+      'flutter-release-engine' => l10n.packageDescriptionFlutterReleaseEngine,
+      'cmake-3.31' => l10n.packageDescriptionCmake331,
+      'ndk-r27b' => l10n.packageDescriptionNdkR27b,
+      'ndk-r28b' => l10n.packageDescriptionNdkR28b,
+      'mold-linker' => l10n.packageDescriptionMoldLinker,
+      'desktop-build-tools' => l10n.packageDescriptionDesktopBuildTools,
+      'platform-android-36' => l10n.packageDescriptionPlatformAndroid36,
+      'platform-android-35' => l10n.packageDescriptionPlatformAndroid35,
+      'platform-android-34' => l10n.packageDescriptionPlatformAndroid34,
+      'typescript-lsp' => l10n.packageDescriptionTypescriptLsp,
+      'html-css-lsp' => l10n.packageDescriptionHtmlCssLsp,
+      'yaml-json-lsp' => l10n.packageDescriptionYamlJsonLsp,
+      'markdown-lsp' => l10n.packageDescriptionMarkdownLsp,
+      'vue-lsp' => l10n.packageDescriptionVueLsp,
+      'php-lsp' => l10n.packageDescriptionPhpLsp,
+      'python-lsp' => l10n.packageDescriptionPythonLsp,
+      'clangd-lsp' => l10n.packageDescriptionClangdLsp,
+      'java-lsp' => l10n.packageDescriptionJavaLsp,
+      'kotlin-lsp' => l10n.packageDescriptionKotlinLsp,
+      'git' => l10n.packageDescriptionGit,
+      'git-lfs' => l10n.packageDescriptionGitLfs,
+      'gh-cli' => l10n.packageDescriptionGhCli,
+      'ripgrep' => l10n.packageDescriptionRipgrep,
+      'bun' => l10n.packageDescriptionBun,
+      'pnpm' => l10n.packageDescriptionPnpm,
+      'uv' => l10n.packageDescriptionUv,
+      'protobuf-compiler' => l10n.packageDescriptionProtobufCompiler,
+      'sqlite-dev' => l10n.packageDescriptionSqliteDev,
+      'box64-emulator' => l10n.packageDescriptionBox64Emulator,
+      'vulkan-graphics' => l10n.packageDescriptionVulkanGraphics,
+      'build-clean' => l10n.packageDescriptionBuildClean,
+      'quantum-ide-update' => l10n.packageDescriptionQuantumIdeUpdate,
+      _ => pkg.description,
+    };
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
     final categoryColor = _getCategoryColor(package.category);
     final isInstalled = package.isInstalled;
     final statusColor = isInstalled ? const Color(0xFF10B981) : Colors.white38;
     final binaries = _getBinariesForPackage(package);
     final installPath = _getInstallPath(package);
-    final detailedDesc = getPackageDescription(package);
+    final detailedDesc = getPackageDescription(package, l10n);
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -358,7 +386,7 @@ class PackageDetailsDialog extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            package.name,
+                             getPackageName(package, l10n),
                             style: GoogleFonts.outfit(
                               color: Colors.white,
                               fontSize: 18,
@@ -384,7 +412,7 @@ class PackageDetailsDialog extends ConsumerWidget {
                                   ),
                                 ),
                                 child: Text(
-                                  package.category,
+                                  getPackageCategory(package.category, l10n),
                                   style: GoogleFonts.inter(
                                     color: categoryColor,
                                     fontSize: 10,
@@ -434,7 +462,9 @@ class PackageDetailsDialog extends ConsumerWidget {
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      isInstalled ? 'Установлен' : 'Не установлен',
+                                      isInstalled
+                                          ? l10n.packageStatusInstalled
+                                          : l10n.packageStatusNotInstalled,
                                       style: GoogleFonts.inter(
                                         color: statusColor,
                                         fontSize: 10,
@@ -468,7 +498,7 @@ class PackageDetailsDialog extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // About section
-                      _buildSectionHeader('О ПАКЕТЕ', LucideIcons.info, categoryColor),
+                      _buildSectionHeader(l10n.packageSectionAbout, LucideIcons.info, categoryColor),
                       const SizedBox(height: 8),
                       Container(
                         width: double.infinity,
@@ -491,7 +521,7 @@ class PackageDetailsDialog extends ConsumerWidget {
                       const SizedBox(height: 16),
 
                       // Provided binaries
-                      _buildSectionHeader('ПРЕДОСТАВЛЯЕМЫЕ КОМАНДЫ И БИНАРНИКИ', LucideIcons.terminal, categoryColor),
+                      _buildSectionHeader(l10n.packageSectionBinaries, LucideIcons.terminal, categoryColor),
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,
@@ -526,7 +556,7 @@ class PackageDetailsDialog extends ConsumerWidget {
                       const SizedBox(height: 16),
 
                       // Install path
-                      _buildSectionHeader('РАСПОЛОЖЕНИЕ В СИСТЕМЕ', LucideIcons.folder, categoryColor),
+                      _buildSectionHeader(l10n.packageSectionSystemPath, LucideIcons.folder, categoryColor),
                       const SizedBox(height: 8),
                       Container(
                         width: double.infinity,
@@ -556,7 +586,7 @@ class PackageDetailsDialog extends ConsumerWidget {
                       const SizedBox(height: 16),
 
                       // Installation Command Preview
-                      _buildSectionHeader('КОМАНДА УСТАНОВКИ', LucideIcons.code, categoryColor),
+                      _buildSectionHeader(l10n.packageSectionInstallCommand, LucideIcons.code, categoryColor),
                       const SizedBox(height: 8),
                       Container(
                         width: double.infinity,
@@ -583,9 +613,9 @@ class PackageDetailsDialog extends ConsumerWidget {
                                   onTap: () {
                                     Clipboard.setData(ClipboardData(text: package.command));
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Команда скопирована в буфер обмена'),
-                                        duration: Duration(seconds: 2),
+                                      SnackBar(
+                                        content: Text(l10n.packageCopiedCommand),
+                                        duration: const Duration(seconds: 2),
                                       ),
                                     );
                                   },
@@ -597,7 +627,7 @@ class PackageDetailsDialog extends ConsumerWidget {
                                         const Icon(LucideIcons.copy, size: 12, color: Colors.cyanAccent),
                                         const SizedBox(width: 4),
                                         Text(
-                                          'Скопировать',
+                                          l10n.copyAction,
                                           style: GoogleFonts.inter(
                                             color: Colors.cyanAccent,
                                             fontSize: 10.5,
@@ -651,7 +681,7 @@ class PackageDetailsDialog extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
                         child: Text(
-                          'Закрыть',
+                          l10n.close,
                           style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
                         ),
                       ),
@@ -665,7 +695,9 @@ class PackageDetailsDialog extends ConsumerWidget {
                           size: 15,
                         ),
                         label: Text(
-                          isInstalled ? 'Обновить / Переустановить' : 'Установить пакет',
+                          isInstalled
+                              ? l10n.packageUpdateReinstallAction
+                              : l10n.installAction,
                           style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold),
                         ),
                         onPressed: () {

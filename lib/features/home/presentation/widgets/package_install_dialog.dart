@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:quantum_ide/core/services/package_service.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
+import 'package:quantum_ide/features/home/presentation/widgets/package_details_dialog.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:quantum_ide/models/optional_package.dart';
 
 class PackageInstallDialog extends ConsumerStatefulWidget {
@@ -19,8 +21,8 @@ class PackageInstallDialog extends ConsumerStatefulWidget {
     this.isUpdate = false,
   });
 
-  static Future<void> show(BuildContext context, OptionalPackage package, {bool isUpdate = false}) {
-    return showDialog(
+  static Future<bool?> show(BuildContext context, OptionalPackage package, {bool isUpdate = false}) {
+    return showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => PackageInstallDialog(package: package, isUpdate: isUpdate),
@@ -130,39 +132,61 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
         .replaceAll('/usr/local/bin/', '$nativeBin/')
         .replaceAll('/usr/local/bin', nativeBin);
 
-    // Replace `apt update && apt install ...` or `apt-get install ...` with a Termux/AGY `pkg` or tool-check shim
-    adapted = adapted.replaceAllMapped(
-      RegExp(r'(?:apt-get|apt)\s+update\s*&&\s*(?:apt-get|apt)\s+install\s+(?:--reinstall\s+)?(?:-y\s+)?[^;&|]+'),
-      (_) => '_q_native_pkg_check',
-    );
-    adapted = adapted.replaceAllMapped(
-      RegExp(r'(?:apt-get|apt)\s+install\s+(?:--reinstall\s+)?(?:-y\s+)?(?:--no-install-recommends\s+)?[^;&|]+'),
-      (_) => '_q_native_pkg_check',
-    );
-
+    // Never replace apt operations with a successful no-op. The old shim
+    // returned success when git/curl existed, without installing anything.
     final prelude =
         'mkdir -p "$filesDir/home" "$filesDir/tmp" "$filesDir/bin" 2>/dev/null || true; '
-        'export HOME="$filesDir/home" TMPDIR="$filesDir/tmp" TEMP="$filesDir/tmp"; '
-        '_q_native_pkg_check() { '
-        'if command -v pkg >/dev/null 2>&1; then return 0; fi; '
-        'if command -v git >/dev/null 2>&1 && command -v curl >/dev/null 2>&1; then return 0; fi; '
-        'echo "⚠️ В режиме Native Root Kernel (без Ubuntu) пакетный менеджер apt недоступен."; '
-        'echo "💡 Установите Termux или переключитесь на Ubuntu 24.04 PRoot в настройках среды."; '
-        'return 1; '
-        '}; ';
+        'export HOME="$filesDir/home" TMPDIR="$filesDir/tmp" TEMP="$filesDir/tmp"; ';
 
     return '$prelude$adapted';
   }
 
+  bool _requiresApt(String command) => RegExp(
+        r'\b(?:apt-get|apt)\s+(?:update|install|upgrade|remove|purge|download)\b',
+      ).hasMatch(command);
+
+  Future<bool> _nativeRootCanUseUbuntu(RuntimeService runtime) async {
+    final filesDir = runtime.filesDir;
+    if (filesDir.isEmpty) return false;
+    if (!await File('$filesDir/rootfs/ubuntu/bin/bash').exists() ||
+        !await File('$filesDir/bin/ruri').exists()) {
+      return false;
+    }
+    if (runtime.hasRootAccessCached == true) return true;
+    return runtime.checkRootAccess(forceRefresh: true);
+  }
+
+  Future<void> _recordInstallAndVerify() async {
+    await ref
+        .read(packageServiceProvider.notifier)
+        .markPackageInstalled(widget.package.id);
+    if (!mounted) return;
+
+    final isDetected = ref
+        .read(packageServiceProvider)
+        .any((pkg) => pkg.id == widget.package.id && pkg.isInstalled);
+    if (!isDetected) {
+      final l10n = AppLocalizations.of(context)!;
+      setState(() {
+        _isSuccess = false;
+        _errorMessage = l10n.packageInstallNotDetected;
+        _logs.add('⚠️ $_errorMessage');
+      });
+      _scrollToBottom();
+    }
+  }
+
   Future<void> _startProcess() async {
+    final l10n = AppLocalizations.of(context)!;
+    final packageName = PackageDetailsDialog.getPackageName(widget.package, l10n);
     setState(() {
       _isRunning = true;
       _isSuccess = false;
       _errorMessage = null;
       _logs.clear();
-      _logs.add('🚀 [QuantumIDE] Запуск установки: ${widget.package.name}...');
+      _logs.add('🚀 ${l10n.packageInstallStarted(packageName)}');
       if (widget.isUpdate) {
-        _logs.add('🔄 Режим: Обновление / переустановка пакета');
+        _logs.add('🔄 ${l10n.packageUpdatingName(packageName)}');
       }
     });
 
@@ -208,10 +232,21 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
       if (Platform.isAndroid || Platform.isIOS) {
         final isNativeRoot = Platform.isAndroid && runtime.useNativeRootMode;
         if (isNativeRoot) {
-          command = _adaptCommandForNativeRoot(command, runtime.filesDir);
-          _logs.add('📦 Окружение: Android Native Root Kernel (su)');
+          if (await _nativeRootCanUseUbuntu(runtime)) {
+            // init-host routes this through RURI into Ubuntu when rootfs,
+            // ruri and su are available; keep its /root and apt paths intact.
+            _logs.add('📦 ${l10n.packageEnvironmentRootfs}');
+          } else {
+            if (_requiresApt(command)) {
+              throw StateError(
+                l10n.packageRequiresUbuntu,
+              );
+            }
+            command = _adaptCommandForNativeRoot(command, runtime.filesDir);
+            _logs.add('📦 ${l10n.packageEnvironmentNative}');
+          }
         } else {
-          _logs.add('📦 Окружение: Android PRoot userspace');
+          _logs.add('📦 ${l10n.packageEnvironmentProot}');
         }
         _logs.add('\$ $command\n');
 
@@ -243,17 +278,17 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
             _isRunning = false;
             if (exitCode == 0) {
               _isSuccess = true;
-              _logs.add('✨ [QuantumIDE] Пакет ${widget.package.name} успешно установлен!');
+              _logs.add('✨ ${l10n.packageInstallSucceeded(packageName)}');
             } else {
               _isSuccess = false;
-              _errorMessage = 'Процесс завершился с кодом $exitCode';
+              _errorMessage = l10n.packageInstallExitCode(exitCode);
               _logs.add('❌ Ошибка: $_errorMessage');
             }
           });
           _scrollToBottom();
 
           if (_isSuccess) {
-            await ref.read(packageServiceProvider.notifier).markPackageInstalled(widget.package.id);
+            await _recordInstallAndVerify();
           }
         }
       } else {
@@ -294,12 +329,12 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
           }
           desktopCmd = desktopCmd.replaceAll('apt update', '(sudo apt-get update -o Acquire::Retries=1 2>/dev/null || sudo apt update 2>/dev/null || true)')
                                  .replaceAll('apt install', 'sudo apt install')
-                                 .replaceAll('/root/android-sdk', '~/Android/Sdk')
-                                 .replaceAll('/root/flutter', '~/flutter')
-                                 .replaceAll('/root/.bashrc', '~/.bashrc')
-                                 .replaceAll('/root/.profile', '~/.profile')
-                                 .replaceAll('/root/projects', '~/projects')
-                                 .replaceAll('/root/', '~/')
+                                  .replaceAll('/root/android-sdk', r'$HOME/Android/Sdk')
+                                  .replaceAll('/root/flutter', r'$HOME/flutter')
+                                  .replaceAll('/root/.bashrc', r'$HOME/.bashrc')
+                                  .replaceAll('/root/.profile', r'$HOME/.profile')
+                                  .replaceAll('/root/projects', r'$HOME/projects')
+                                  .replaceAll('/root/', r'$HOME/')
                                  .replaceAll('npm install -g', 'sudo npm install -g')
                                  .replaceAll('npm i -g', 'sudo npm i -g')
                                  .replaceAll('| bash', '| sudo bash')
@@ -360,17 +395,17 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
             _isRunning = false;
             if (exitCode == 0) {
               _isSuccess = true;
-              _logs.add('✨ [QuantumIDE] Пакет ${widget.package.name} успешно установлен!');
+              _logs.add('✨ ${l10n.packageInstallSucceeded(packageName)}');
             } else {
               _isSuccess = false;
-              _errorMessage = 'Процесс завершился с кодом $exitCode';
+              _errorMessage = l10n.packageInstallExitCode(exitCode);
               _logs.add('❌ Ошибка: $_errorMessage');
             }
           });
           _scrollToBottom();
 
           if (_isSuccess) {
-            await ref.read(packageServiceProvider.notifier).markPackageInstalled(widget.package.id);
+            await _recordInstallAndVerify();
           }
         }
       }
@@ -397,12 +432,14 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
     });
     setState(() {
       _isRunning = false;
-      _logs.add('🛑 Установка прервана пользователем.');
+      _logs.add('🛑 ${AppLocalizations.of(context)!.packageInstallStopped}');
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final packageName = PackageDetailsDialog.getPackageName(widget.package, l10n);
     final theme = Theme.of(context);
     final size = MediaQuery.sizeOf(context);
     final isDesktop = size.width >= 720;
@@ -464,7 +501,9 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          widget.isUpdate ? 'Обновление: ${widget.package.name}' : 'Установка: ${widget.package.name}',
+                          widget.isUpdate
+                              ? l10n.packageUpdatingName(packageName)
+                              : l10n.packageInstallingName(packageName),
                           style: GoogleFonts.inter(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
@@ -473,7 +512,7 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          widget.package.description,
+                          PackageDetailsDialog.getPackageDescription(widget.package, l10n),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(fontSize: 11, color: Colors.white60),
@@ -498,7 +537,7 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
                             child: CircularProgressIndicator(strokeWidth: 2, color: Colors.cyanAccent),
                           ),
                           const SizedBox(width: 8),
-                          Text('Выполняется...', style: GoogleFonts.inter(fontSize: 11, color: Colors.cyanAccent, fontWeight: FontWeight.w600)),
+                          Text(l10n.packageRunningStatus, style: GoogleFonts.inter(fontSize: 11, color: Colors.cyanAccent, fontWeight: FontWeight.w600)),
                         ],
                       ),
                     )
@@ -515,7 +554,7 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
                         children: [
                           const Icon(LucideIcons.circle_check, size: 14, color: Colors.greenAccent),
                           const SizedBox(width: 6),
-                          Text('Установлено', style: GoogleFonts.inter(fontSize: 11, color: Colors.greenAccent, fontWeight: FontWeight.bold)),
+                          Text(l10n.packageStatusInstalled, style: GoogleFonts.inter(fontSize: 11, color: Colors.greenAccent, fontWeight: FontWeight.bold)),
                         ],
                       ),
                     )
@@ -532,7 +571,7 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
                         children: [
                           const Icon(LucideIcons.circle_alert, size: 14, color: Colors.redAccent),
                           const SizedBox(width: 6),
-                          Text('Ошибка', style: GoogleFonts.inter(fontSize: 11, color: Colors.redAccent, fontWeight: FontWeight.bold)),
+                          Text(l10n.packageErrorStatus, style: GoogleFonts.inter(fontSize: 11, color: Colors.redAccent, fontWeight: FontWeight.bold)),
                         ],
                       ),
                     ),
@@ -600,13 +639,13 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
                   if (_isRunning)
                     TextButton.icon(
                       icon: const Icon(LucideIcons.square, size: 14, color: Colors.redAccent),
-                      label: Text('Остановить', style: GoogleFonts.inter(fontSize: 12, color: Colors.redAccent, fontWeight: FontWeight.w600)),
+                      label: Text(l10n.packageStopAction, style: GoogleFonts.inter(fontSize: 12, color: Colors.redAccent, fontWeight: FontWeight.w600)),
                       onPressed: _stopProcess,
                     )
                   else if (!_isSuccess)
                     TextButton.icon(
                       icon: const Icon(LucideIcons.rotate_ccw, size: 14, color: Colors.cyanAccent),
-                      label: Text('Повторить', style: GoogleFonts.inter(fontSize: 12, color: Colors.cyanAccent, fontWeight: FontWeight.w600)),
+                      label: Text(l10n.packageRetryAction, style: GoogleFonts.inter(fontSize: 12, color: Colors.cyanAccent, fontWeight: FontWeight.w600)),
                       onPressed: _startProcess,
                     )
                   else
@@ -621,9 +660,9 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
                           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
-                        onPressed: _isRunning ? null : () => Navigator.pop(context),
+                        onPressed: _isRunning ? null : () => Navigator.pop(context, _isSuccess),
                         child: Text(
-                          _isSuccess ? 'Готово' : 'Закрыть',
+                          _isSuccess ? l10n.keyboardDone : l10n.close,
                           style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13),
                         ),
                       ),

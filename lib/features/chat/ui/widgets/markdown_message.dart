@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -626,7 +627,7 @@ class _InteractiveImageCard extends StatelessWidget {
                             ),
                             child: IconButton(
                               icon: const Icon(Icons.share_rounded, color: Color(0xFF38BDF8), size: 18),
-                              tooltip: 'Share Image',
+                              tooltip: 'AppLocalizations.of(context)!.scrShareImageeed2ce',
                               onPressed: () => _shareImage(dialogCtx, file, uriStr),
                             ),
                           ),
@@ -645,7 +646,7 @@ class _InteractiveImageCard extends StatelessWidget {
                           ),
                           child: IconButton(
                             icon: const Icon(Icons.download_rounded, color: Colors.white, size: 20),
-                            tooltip: 'Save Image',
+                            tooltip: 'AppLocalizations.of(context)!.scrSaveImage26b59e',
                             onPressed: () => _downloadImage(dialogCtx, file, uriStr),
                           ),
                         ),
@@ -908,7 +909,7 @@ class _ModernMarkdownTableState extends State<_ModernMarkdownTable> {
                   // Expand Fullscreen Button
                   _TableActionBtn(
                     icon: Icons.open_in_full_rounded,
-                    tooltip: 'Expand Table',
+                    tooltip: 'AppLocalizations.of(context)!.scrExpandTable2bc101',
                     onTap: () {
                       HapticFeedback.selectionClick();
                       _showFullScreenTableDialog(
@@ -923,7 +924,7 @@ class _ModernMarkdownTableState extends State<_ModernMarkdownTable> {
                   // Copy Table Button
                   _TableActionBtn(
                     icon: AppIcons.copy,
-                    tooltip: 'Copy Table',
+                    tooltip: 'AppLocalizations.of(context)!.scrCopyTableff4bcd',
                     onTap: () {
                       HapticFeedback.lightImpact();
                       final tableMd = _generateMarkdownTable(
@@ -933,7 +934,7 @@ class _ModernMarkdownTableState extends State<_ModernMarkdownTable> {
                       Clipboard.setData(ClipboardData(text: tableMd));
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Table markdown copied to clipboard'),
+                          content: Text('AppLocalizations.of(context)!.scrTableMarkdownCopiedToClipboardab1079'),
                           duration: Duration(seconds: 1),
                         ),
                       );
@@ -1293,7 +1294,7 @@ class _FullScreenTableSheetState extends State<_FullScreenTableSheet> {
                   Clipboard.setData(ClipboardData(text: csv));
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Table copied as CSV (Excel format)'),
+                      content: Text('AppLocalizations.of(context)!.scrTableCopiedAsCsvExcelFormat5b8991'),
                       duration: Duration(seconds: 1),
                     ),
                   );
@@ -1321,7 +1322,7 @@ class _FullScreenTableSheetState extends State<_FullScreenTableSheet> {
             onChanged: (val) => setState(() => _searchQuery = val),
             style: const TextStyle(fontSize: 13),
             decoration: InputDecoration(
-              hintText: 'Search within table…',
+              hintText: 'AppLocalizations.of(context)!.scrSearchWithinTable32a106',
               hintStyle: TextStyle(fontSize: 13, color: tokens.textSecondary),
               prefixIcon: Icon(Icons.search_rounded,
                   size: 16, color: tokens.textSecondary),

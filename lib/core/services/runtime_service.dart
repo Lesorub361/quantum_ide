@@ -61,7 +61,6 @@ class RuntimeService extends ChangeNotifier {
 
   static const List<String> _rootfsUrls = [
     ubuntu2404RootfsUrl,
-    'https://github.com/Lesorub361/quantum_ide/releases/download/v1.0.0/pocketdev-core-arm64-2026.09.5.tar.zst',
     'https://github.com/techjarves/Mobile-Harness/releases/download/runtime-2026.09.4/pocketdev-core-arm64-2026.09.5.tar.zst',
   ];
 
@@ -2456,7 +2455,7 @@ fi
       ));
       try {
         final res = await dio.get<List<int>>(
-          'https://github.com/Lesorub361/quantum_ide/releases/download/aapt2/aapt2-arm64.gz',
+          'https://github.com/Lesorub361/quantum_ide/releases/download/native-tools-latest/aapt2-arm64',
           options: Options(responseType: ResponseType.bytes),
         );
         if (res.statusCode == 200 && res.data != null && res.data!.length > 100000) {
@@ -3956,9 +3955,7 @@ else
         X64_LIB_DEST="/lib/x86_64-linux-gnu"
         [ -L /lib ] && X64_LIB_DEST="/usr/lib/x86_64-linux-gnu"
         for deb_url in \
-            "http://archive.ubuntu.com/ubuntu/pool/main/g/glibc/libc6_2.39-0ubuntu8.3_amd64.deb" \
             "http://archive.ubuntu.com/ubuntu/pool/main/g/glibc/libc6_2.39-0ubuntu8_amd64.deb" \
-            "http://archive.ubuntu.com/ubuntu/pool/main/g/glibc/libc6_2.35-0ubuntu3.8_amd64.deb" \
             "http://archive.ubuntu.com/ubuntu/pool/main/g/glibc/libc6_2.31-0ubuntu9.18_amd64.deb" \
             "http://security.ubuntu.com/ubuntu/pool/main/g/glibc/libc6_2.35-0ubuntu3_amd64.deb"; do
             if curl -fsSL --retry 2 "$deb_url" -o "$DEB_DIR/libc6.deb" 2>/dev/null || \

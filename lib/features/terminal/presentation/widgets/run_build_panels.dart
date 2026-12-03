@@ -1667,7 +1667,7 @@ class _BeautifulLogsViewerState extends State<BeautifulLogsViewer> {
                     controller: _searchController,
                     style: GoogleFonts.inter(color: Colors.white, fontSize: 11),
                     decoration: InputDecoration(
-                      hintText: 'Search logs...',
+                      hintText: 'AppLocalizations.of(context)!.scrSearchLogs1b1751',
                       hintStyle: GoogleFonts.inter(color: Colors.white24, fontSize: 11),
                       border: InputBorder.none,
                       prefixIcon: const Icon(LucideIcons.search, size: 12, color: Colors.white38),

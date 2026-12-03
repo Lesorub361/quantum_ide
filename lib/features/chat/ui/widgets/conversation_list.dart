@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -243,7 +244,7 @@ class _ConversationTile extends ConsumerWidget {
                 ListTile(
                   dense: true,
                   leading: const Icon(AppIcons.gitBranch, size: 18),
-                  title: const Text('Branch conversation',
+                  title: Text('AppLocalizations.of(context)!.scrBranchConversation681a60',
                       style: TextStyle(fontSize: 13)),
                   onTap: () async {
                     Navigator.pop(sheetContext);
@@ -281,11 +282,11 @@ class _ConversationTile extends ConsumerWidget {
     return showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Rename chat'),
+        title: Text('AppLocalizations.of(context)!.scrRenameChat3c1a5c'),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'Chat title'),
+          decoration: const InputDecoration(hintText: 'AppLocalizations.of(context)!.scrChatTitleebf6ab'),
           onSubmitted: (v) => Navigator.pop(dialogContext, v),
         ),
         actions: [

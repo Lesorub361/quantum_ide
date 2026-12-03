@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
@@ -107,13 +108,13 @@ class MarkdownPreviewWidget extends ConsumerWidget {
                 // Copy Raw Content Button
                 IconButton(
                   icon: Icon(LucideIcons.copy, size: 14, color: textMutedColor),
-                  tooltip: 'Копировать Markdown',
+                  tooltip: 'AppLocalizations.of(context)!.scrAutoedd9ba',
                   visualDensity: VisualDensity.compact,
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: content));
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('Markdown скопирован в буфер обмена'),
+                        content: Text('AppLocalizations.of(context)!.scrAutocf8a38'),
                         duration: Duration(seconds: 1),
                         behavior: SnackBarBehavior.floating,
                       ),
@@ -166,7 +167,7 @@ class MarkdownPreviewWidget extends ConsumerWidget {
                         ElevatedButton.icon(
                           onPressed: onClose,
                           icon: const Icon(LucideIcons.pencil, size: 14),
-                          label: const Text('Открыть редактор'),
+                          label: Text('AppLocalizations.of(context)!.scrAutof5f69b'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: accentColor.withValues(alpha: 0.15),
                             foregroundColor: accentColor,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/app/theme/glass_tokens.dart';
 import 'package:quantum_ide/shared/widgets/app_icons.dart';
@@ -24,7 +25,7 @@ class McpToggleMenu extends ConsumerWidget {
     final enabledSet = conversation?.enabledMcpServerIds ?? const <String>{};
 
     return PopupMenuButton<String>(
-      tooltip: 'Toggle MCP servers',
+      tooltip: 'AppLocalizations.of(context)!.scrToggleMcpServers51b281',
       icon: Icon(AppIcons.plug, color: tokens.accent),
       onSelected: (serverId) async {
         final next = Set<String>.from(enabledSet);

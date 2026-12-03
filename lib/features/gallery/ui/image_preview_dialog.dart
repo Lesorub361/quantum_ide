@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/app/theme/glass_tokens.dart';
@@ -161,7 +162,7 @@ class _ImagePreviewDialogState extends ConsumerState<ImagePreviewDialog> {
           const SnackBar(
             behavior: SnackBarBehavior.floating,
             backgroundColor: Color(0xFF1E2430),
-            content: Text('Image deleted successfully'),
+            content: Text('AppLocalizations.of(context)!.scrImageDeletedSuccessfullyddd079'),
           ),
         );
       }

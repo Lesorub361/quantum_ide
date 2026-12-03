@@ -45,31 +45,31 @@ class VirtualKeysView extends ConsumerStatefulWidget {
 class _VirtualKeysViewState extends ConsumerState<VirtualKeysView> {
   List<VirtualKey> _getCompactKeys(bool isRu) => [
     const VirtualKey(label: 'ESC', value: '\x1b', tooltip: 'Escape'),
-    VirtualKey(label: 'TAB', value: '\t', tooltip: isRu ? 'Tab / Автодополнение' : 'Tab / Autocomplete'),
-    VirtualKey(label: 'CTRL', value: 'ctrl', isToggle: true, tooltip: isRu ? 'Зажать Ctrl' : 'Toggle Ctrl'),
-    VirtualKey(label: 'ALT', value: 'ALT', isToggle: true, tooltip: isRu ? 'Зажать Alt' : 'Toggle Alt'),
-    VirtualKey(label: 'ENTER', value: '\r', icon: LucideIcons.corner_down_left, tooltip: isRu ? 'Ввод / Подтвердить (Enter)' : 'Enter / Confirm'),
-    VirtualKey(label: 'C-C', value: 'ctrl+c', tooltip: isRu ? 'Прервать процесс (Ctrl+C)' : 'Interrupt process (Ctrl+C)'),
-    VirtualKey(label: 'HUB', value: 'terminal_hub', icon: LucideIcons.sparkles, tooltip: isRu ? 'Инструменты и ИИ' : 'Tools & AI Hub'),
-    VirtualKey(label: 'PATH', value: 'insert_path', icon: LucideIcons.folder, tooltip: isRu ? 'Вставить путь к файлу' : 'Insert File Path'),
-    VirtualKey(label: 'PASTE', value: 'paste', icon: LucideIcons.clipboard_paste, tooltip: isRu ? 'Вставить из буфера' : 'Paste from clipboard'),
-    VirtualKey(label: '←', value: '\x1b[D', icon: LucideIcons.arrow_left, tooltip: isRu ? 'Влево' : 'Left'),
-    VirtualKey(label: '↑', value: '\x1b[A', icon: LucideIcons.arrow_up, tooltip: isRu ? 'Вверх' : 'Up'),
-    VirtualKey(label: '↓', value: '\x1b[B', icon: LucideIcons.arrow_down, tooltip: isRu ? 'Вниз' : 'Down'),
-    VirtualKey(label: '→', value: '\x1b[C', icon: LucideIcons.arrow_right, tooltip: isRu ? 'Вправо' : 'Right'),
+    VirtualKey(label: 'TAB', value: '\t', tooltip: AppLocalizations.of(context)!.uiTabAutocomplete12f43),
+    VirtualKey(label: 'CTRL', value: 'ctrl', isToggle: true, tooltip: AppLocalizations.of(context)!.uiToggleCtrl33dbb),
+    VirtualKey(label: 'ALT', value: 'ALT', isToggle: true, tooltip: AppLocalizations.of(context)!.uiToggleAltc76a1),
+    VirtualKey(label: 'ENTER', value: '\r', icon: LucideIcons.corner_down_left, tooltip: AppLocalizations.of(context)!.uiEnterConfirm5ac42),
+    VirtualKey(label: 'C-C', value: 'ctrl+c', tooltip: AppLocalizations.of(context)!.uiInterruptProcessCtrlC56fb7),
+    VirtualKey(label: 'HUB', value: 'terminal_hub', icon: LucideIcons.sparkles, tooltip: AppLocalizations.of(context)!.uiToolsAiHubb6905),
+    VirtualKey(label: 'PATH', value: 'insert_path', icon: LucideIcons.folder, tooltip: AppLocalizations.of(context)!.uiInsertFilePathf0308),
+    VirtualKey(label: 'PASTE', value: 'paste', icon: LucideIcons.clipboard_paste, tooltip: AppLocalizations.of(context)!.uiPasteFromClipboard2b29e),
+    VirtualKey(label: '←', value: '\x1b[D', icon: LucideIcons.arrow_left, tooltip: AppLocalizations.of(context)!.uiLeft89404),
+    VirtualKey(label: '↑', value: '\x1b[A', icon: LucideIcons.arrow_up, tooltip: AppLocalizations.of(context)!.uiUpa7dd0),
+    VirtualKey(label: '↓', value: '\x1b[B', icon: LucideIcons.arrow_down, tooltip: AppLocalizations.of(context)!.uiDowna7bb5),
+    VirtualKey(label: '→', value: '\x1b[C', icon: LucideIcons.arrow_right, tooltip: AppLocalizations.of(context)!.uiRightb91a5),
   ];
 
   List<VirtualKey> _getRow1Keys(bool isRu) => [
     const VirtualKey(label: 'ESC', value: '\x1b', tooltip: 'Escape'),
-    VirtualKey(label: 'TAB', value: '\t', tooltip: isRu ? 'Tab / Автодополнение' : 'Tab / Autocomplete'),
-    VirtualKey(label: 'CTRL', value: 'ctrl', isToggle: true, tooltip: isRu ? 'Зажать Ctrl' : 'Toggle Ctrl'),
-    VirtualKey(label: 'ALT', value: 'ALT', isToggle: true, tooltip: isRu ? 'Зажать Alt' : 'Toggle Alt'),
-    VirtualKey(label: 'SHIFT', value: 'SHIFT', isToggle: true, tooltip: isRu ? 'Зажать Shift' : 'Toggle Shift'),
-    VirtualKey(label: 'ENTER', value: '\r', icon: LucideIcons.corner_down_left, tooltip: isRu ? 'Ввод / Подтвердить (Enter)' : 'Enter / Confirm'),
-    VirtualKey(label: 'HUB', value: 'terminal_hub', icon: LucideIcons.sparkles, tooltip: isRu ? 'Инструменты и ИИ' : 'Tools & AI Hub'),
-    VirtualKey(label: 'PATH', value: 'insert_path', icon: LucideIcons.folder, tooltip: isRu ? 'Вставить путь к файлу' : 'Insert File Path'),
-    VirtualKey(label: 'PASTE', value: 'paste', icon: LucideIcons.clipboard_paste, tooltip: isRu ? 'Вставить из буфера' : 'Paste from clipboard'),
-    VirtualKey(label: 'C-C', value: 'ctrl+c', tooltip: isRu ? 'Прервать процесс (Ctrl+C)' : 'Interrupt process (Ctrl+C)'),
+    VirtualKey(label: 'TAB', value: '\t', tooltip: AppLocalizations.of(context)!.uiTabAutocomplete12f43),
+    VirtualKey(label: 'CTRL', value: 'ctrl', isToggle: true, tooltip: AppLocalizations.of(context)!.uiToggleCtrl33dbb),
+    VirtualKey(label: 'ALT', value: 'ALT', isToggle: true, tooltip: AppLocalizations.of(context)!.uiToggleAltc76a1),
+    VirtualKey(label: 'SHIFT', value: 'SHIFT', isToggle: true, tooltip: AppLocalizations.of(context)!.uiToggleShift32db6),
+    VirtualKey(label: 'ENTER', value: '\r', icon: LucideIcons.corner_down_left, tooltip: AppLocalizations.of(context)!.uiEnterConfirm5ac42),
+    VirtualKey(label: 'HUB', value: 'terminal_hub', icon: LucideIcons.sparkles, tooltip: AppLocalizations.of(context)!.uiToolsAiHubb6905),
+    VirtualKey(label: 'PATH', value: 'insert_path', icon: LucideIcons.folder, tooltip: AppLocalizations.of(context)!.uiInsertFilePathf0308),
+    VirtualKey(label: 'PASTE', value: 'paste', icon: LucideIcons.clipboard_paste, tooltip: AppLocalizations.of(context)!.uiPasteFromClipboard2b29e),
+    VirtualKey(label: 'C-C', value: 'ctrl+c', tooltip: AppLocalizations.of(context)!.uiInterruptProcessCtrlC56fb7),
   ];
 
   static const List<VirtualKey> _row2Keys = [
@@ -259,7 +259,7 @@ class _VirtualKeysViewState extends ConsumerState<VirtualKeysView> {
         label: kbLabel,
         value: 'toggle_keyboard',
         icon: LucideIcons.keyboard,
-        tooltip: isRu ? 'Клавиатура (удержание — настройки кнопок)' : 'Keyboard (Hold to configure buttons)',
+        tooltip: AppLocalizations.of(context)!.uiKeyboardHoldToConfigureButtons8f18c,
       ),
       isActive: isKeybActive,
       isHighlightedAction: true,
@@ -308,7 +308,7 @@ class _VirtualKeysViewState extends ConsumerState<VirtualKeysView> {
         label: l10n?.keypadMore ?? 'More',
         value: 'more_commands',
         icon: LucideIcons.layout_grid,
-        tooltip: isRu ? 'Все команды, сочетания клавиш и спецсимволы' : 'All commands, shortcuts & symbols',
+        tooltip: AppLocalizations.of(context)!.uiAllCommandsShortcutsSymbolsb9ee8,
       ),
       isActive: false,
       isHighlightedAction: false,
@@ -362,7 +362,7 @@ class _VirtualKeysViewState extends ConsumerState<VirtualKeysView> {
           label: 'DEL',
           value: '\x7f',
           icon: LucideIcons.delete,
-          tooltip: isRu ? 'Удалить символ (Backspace / Delete)' : 'Delete character (Backspace / Delete)',
+          tooltip: AppLocalizations.of(context)!.uiDeleteCharacterBackspaceDelete705cc,
         ),
         isActive: false,
         onTap: () => widget.onKeyTap('\x7f'),
@@ -378,7 +378,7 @@ class _VirtualKeysViewState extends ConsumerState<VirtualKeysView> {
           label: '↑',
           value: '\x1b[A',
           icon: LucideIcons.arrow_up,
-          tooltip: isRu ? 'Вверх (история команд)' : 'Up (Command history)',
+          tooltip: AppLocalizations.of(context)!.uiUpCommandHistoryeb8c9,
         ),
         isActive: false,
         onTap: () => widget.onKeyTap('\x1b[A'),
@@ -393,7 +393,7 @@ class _VirtualKeysViewState extends ConsumerState<VirtualKeysView> {
         keyData: VirtualKey(
           label: 'END',
           value: '\x1b[F',
-          tooltip: isRu ? 'В конец строки (End)' : 'End of line (End)',
+          tooltip: AppLocalizations.of(context)!.uiEndOfLineEnd71bb5,
         ),
         isActive: false,
         onTap: () => widget.onKeyTap('\x1b[F'),
@@ -418,7 +418,7 @@ class _VirtualKeysViewState extends ConsumerState<VirtualKeysView> {
           label: '←',
           value: '\x1b[D',
           icon: LucideIcons.arrow_left,
-          tooltip: isRu ? 'Влево' : 'Left',
+          tooltip: AppLocalizations.of(context)!.uiLeft89404,
         ),
         isActive: false,
         onTap: () => widget.onKeyTap('\x1b[D'),
@@ -434,7 +434,7 @@ class _VirtualKeysViewState extends ConsumerState<VirtualKeysView> {
           label: '↓',
           value: '\x1b[B',
           icon: LucideIcons.arrow_down,
-          tooltip: isRu ? 'Вниз' : 'Down',
+          tooltip: AppLocalizations.of(context)!.uiDowna7bb5,
         ),
         isActive: false,
         onTap: () => widget.onKeyTap('\x1b[B'),
@@ -450,7 +450,7 @@ class _VirtualKeysViewState extends ConsumerState<VirtualKeysView> {
           label: '→',
           value: '\x1b[C',
           icon: LucideIcons.arrow_right,
-          tooltip: isRu ? 'Вправо' : 'Right',
+          tooltip: AppLocalizations.of(context)!.uiRightb91a5,
         ),
         isActive: false,
         onTap: () => widget.onKeyTap('\x1b[C'),
@@ -514,25 +514,25 @@ class _MoreTerminalCommandsSheet extends StatelessWidget {
     required this.onKeyTap,
   });
 
-  List<VirtualKey> _getControlKeys() => [
-    VirtualKey(label: isRu ? 'Клавиатура' : 'Keyboard', value: 'toggle_keyboard', icon: LucideIcons.keyboard, tooltip: isRu ? 'Показать/скрыть клавиатуру' : 'Toggle keyboard'),
-    VirtualKey(label: isRu ? 'Выделить всё' : 'Select All', value: 'select_all', icon: LucideIcons.check_check),
-    VirtualKey(label: isRu ? 'Скопировать всё' : 'Copy All', value: 'copy_all_output', icon: LucideIcons.clipboard_copy),
-    VirtualKey(label: isRu ? 'Окно текста' : 'Text Selection', value: 'selection_mode', icon: LucideIcons.file_text),
-    VirtualKey(label: isRu ? 'Очистить (C-L)' : 'Clear (C-L)', value: 'ctrl+l', icon: LucideIcons.eraser),
+  List<VirtualKey> _getControlKeys(BuildContext context) => [
+    VirtualKey(label: AppLocalizations.of(context)!.uiKeyboard62384, value: 'toggle_keyboard', icon: LucideIcons.keyboard, tooltip: AppLocalizations.of(context)!.uiToggleKeyboard18f57),
+    VirtualKey(label: AppLocalizations.of(context)!.uiSelectAll10b05, value: 'select_all', icon: LucideIcons.check_check),
+    VirtualKey(label: AppLocalizations.of(context)!.uiCopyAll506de, value: 'copy_all_output', icon: LucideIcons.clipboard_copy),
+    VirtualKey(label: AppLocalizations.of(context)!.uiTextSelectione6353, value: 'selection_mode', icon: LucideIcons.file_text),
+    VirtualKey(label: AppLocalizations.of(context)!.uiClearCL03c75, value: 'ctrl+l', icon: LucideIcons.eraser),
     const VirtualKey(label: 'C-D (EOF)', value: 'ctrl+d'),
-    VirtualKey(label: isRu ? 'C-Z (Пауза)' : 'C-Z (Suspend)', value: 'ctrl+z'),
+    VirtualKey(label: AppLocalizations.of(context)!.uiCZSuspendd0ad6, value: 'ctrl+z'),
     const VirtualKey(label: 'HOME', value: '\x1b[H'),
     const VirtualKey(label: 'END', value: '\x1b[F'),
     const VirtualKey(label: 'PGUP', value: '\x1b[5~'),
     const VirtualKey(label: 'PGDN', value: '\x1b[6~'),
-    VirtualKey(label: isRu ? 'C-A (В начало)' : 'C-A (Line Start)', value: '\x01'),
-    VirtualKey(label: isRu ? 'C-E (В конец)' : 'C-E (Line End)', value: '\x05'),
-    VirtualKey(label: isRu ? 'C-U (Стереть строку)' : 'C-U (Erase Line)', value: '\x15'),
-    VirtualKey(label: isRu ? 'C-W (Стереть слово)' : 'C-W (Erase Word)', value: '\x17'),
+    VirtualKey(label: AppLocalizations.of(context)!.uiCALineStartc4d32, value: '\x01'),
+    VirtualKey(label: AppLocalizations.of(context)!.uiCELineEnd324f3, value: '\x05'),
+    VirtualKey(label: AppLocalizations.of(context)!.uiCUEraseLine3c811, value: '\x15'),
+    VirtualKey(label: AppLocalizations.of(context)!.uiCWEraseWord685aa, value: '\x17'),
   ];
 
-  List<Map<String, String>> _getQuickSnippets() => [
+  List<Map<String, String>> _getQuickSnippets(BuildContext context) => [
     {'label': 'flutter pub get', 'cmd': 'flutter pub get\n', 'badge': 'Flutter'},
     {'label': 'flutter run', 'cmd': 'flutter run\n', 'badge': 'Flutter'},
     {'label': 'flutter build apk', 'cmd': 'flutter build apk --release --target-platform android-arm64 --android-skip-build-dependency-validation\n', 'badge': 'Build'},
@@ -541,7 +541,7 @@ class _MoreTerminalCommandsSheet extends StatelessWidget {
     {'label': 'flutter analyze', 'cmd': 'flutter analyze\n', 'badge': 'Check'},
     {'label': 'flutter clean', 'cmd': 'flutter clean\n', 'badge': 'Clean'},
     {'label': 'git status', 'cmd': 'git status\n', 'badge': 'Git'},
-    {'label': isRu ? 'git log (граф)' : 'git log (graph)', 'cmd': 'git log --oneline --graph --decorate -n 20\n', 'badge': 'Git'},
+    {'label': AppLocalizations.of(context)!.uiGitLogGraph84767, 'cmd': 'git log --oneline --graph --decorate -n 20\n', 'badge': 'Git'},
     {'label': 'git pull', 'cmd': 'git pull\n', 'badge': 'Git'},
     {'label': 'git push', 'cmd': 'git push\n', 'badge': 'Git'},
     {'label': 'ls -la', 'cmd': 'ls -la\n', 'badge': 'Shell'},
@@ -584,7 +584,7 @@ class _MoreTerminalCommandsSheet extends StatelessWidget {
                 const Icon(LucideIcons.terminal, size: 16, color: Colors.cyanAccent),
                 const SizedBox(width: 8),
                 Text(
-                  isRu ? 'Дополнительные клавиши и команды' : 'Additional Keys & Commands',
+                  AppLocalizations.of(context)!.uiAdditionalKeysCommands1a7e8,
                   style: GoogleFonts.inter(
                     color: Colors.white,
                     fontSize: 13,
@@ -629,11 +629,11 @@ class _MoreTerminalCommandsSheet extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    isRu ? 'Настроить кнопки и плагины терминала' : 'Configure Terminal Keys & Plugins',
+                                    AppLocalizations.of(context)!.uiConfigureTerminalKeysPluginsd5e7d,
                                     style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.bold, color: Colors.cyanAccent),
                                   ),
                                   Text(
-                                    isRu ? 'Скрыть/добавить кнопки, убрать кнопку «Ещё», свои команды' : 'Toggle "More" button, add custom commands, manage plugin keys',
+                                    AppLocalizations.of(context)!.uiToggleMoreButtonAddCustomCommandsd8427,
                                     style: GoogleFonts.inter(fontSize: 10.5, color: Colors.white60),
                                   ),
                                 ],
@@ -646,12 +646,12 @@ class _MoreTerminalCommandsSheet extends StatelessWidget {
                     ),
                   ),
                 ),
-                _buildSectionHeader(isRu ? 'УПРАВЛЕНИЕ И ВЫДЕЛЕНИЕ' : 'NAVIGATION & SELECTION', LucideIcons.sliders_horizontal),
+                _buildSectionHeader(AppLocalizations.of(context)!.uiNavigationSelectioned302, LucideIcons.sliders_horizontal),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
-                  children: _getControlKeys().map((k) {
+                  children: _getControlKeys(context).map((k) {
                     return _VirtualKeyButton(
                       keyData: k,
                       isActive: false,
@@ -660,12 +660,12 @@ class _MoreTerminalCommandsSheet extends StatelessWidget {
                   }).toList(),
                 ),
                 const SizedBox(height: 16),
-                _buildSectionHeader(isRu ? 'БЫСТРЫЕ КОМАНДЫ В ТЕРМИНАЛ' : 'QUICK COMMANDS', LucideIcons.zap),
+                _buildSectionHeader(AppLocalizations.of(context)!.uiQuickCommandsf08e6, LucideIcons.zap),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
-                  children: _getQuickSnippets().map((item) {
+                  children: _getQuickSnippets(context).map((item) {
                     return InkWell(
                       onTap: () {
                         HapticFeedback.lightImpact();
@@ -713,7 +713,7 @@ class _MoreTerminalCommandsSheet extends StatelessWidget {
                   }).toList(),
                 ),
                 const SizedBox(height: 16),
-                _buildSectionHeader(isRu ? 'СПЕЦСИМВОЛЫ' : 'SPECIAL SYMBOLS', LucideIcons.code),
+                _buildSectionHeader(AppLocalizations.of(context)!.uiSpecialSymbolsff833, LucideIcons.code),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 6,

@@ -56,9 +56,12 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
   Widget _buildPackageList(BuildContext context, WidgetRef ref, String tabType) {
     final allPackages = ref.watch(packageServiceProvider);
     final query = _searchQuery.toLowerCase();
+    final l10n = AppLocalizations.of(context)!;
 
     final filtered = allPackages.where((pkg) {
-      final matchesSearch = pkg.name.toLowerCase().contains(query) ||
+      final displayName = PackageDetailsDialog.getPackageName(pkg, l10n);
+      final matchesSearch = displayName.toLowerCase().contains(query) ||
+          pkg.name.toLowerCase().contains(query) ||
           pkg.description.toLowerCase().contains(query);
       final matchesTab = switch (tabType) {
         'installed' => pkg.isInstalled,
@@ -184,6 +187,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -266,7 +270,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                           color: theme.colorScheme.onSurface.withValues(alpha: 0.03),
                           child: IconButton(
                             icon: Icon(LucideIcons.refresh_cw, color: theme.colorScheme.primary, size: 18),
-                            tooltip: 'Проверить обновления пакетов',
+                             tooltip: l10n.packageCheckUpdatesTooltip,
                             onPressed: () async {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
@@ -274,7 +278,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                                   behavior: SnackBarBehavior.floating,
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                   content: Text(
-                                    'Проверка наличия обновлений для пакетов и CLI-агентов...',
+                                     l10n.packageCheckingUpdates,
                                     style: GoogleFonts.inter(color: theme.colorScheme.onSurface),
                                   ),
                                   duration: const Duration(seconds: 2),
@@ -288,7 +292,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                                     behavior: SnackBarBehavior.floating,
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                     content: Text(
-                                      'Список пакетов проверен и обновлен.',
+                                       l10n.packageCheckUpdatesComplete,
                                       style: GoogleFonts.inter(color: Colors.greenAccent),
                                     ),
                                     duration: const Duration(seconds: 2),
@@ -401,8 +405,9 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
     return FutureBuilder<Map<String, String>>(
       future: _envInfoFuture,
       builder: (context, snapshot) {
+        final l10n = AppLocalizations.of(context)!;
         final env = snapshot.data;
-        final os = env?['os'] ?? 'Проверка среды...';
+        final os = env?['os'] ?? l10n.packageCliChecking;
         final glibc = env?['glibc'] ?? '...';
         final flutter = env?['flutter'] ?? '...';
         final needsUpgrade = env?['needsUpgrade'] == 'true';
@@ -437,8 +442,8 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                   Expanded(
                     child: Text(
                       needsUpgrade
-                          ? 'Доступен переход на Ubuntu 24.04 + Flutter 3.50'
-                          : 'Среда Linux актуальна (Ubuntu 24.04 / GLIBC $glibc)',
+                          ? l10n.linuxEnvUpdateAvailable
+                          : l10n.packageEnvCurrent(glibc),
                       style: GoogleFonts.outfit(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
@@ -450,12 +455,12 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
               ),
               const SizedBox(height: 8),
               Text(
-                'ОС: $os · GLIBC: $glibc · Flutter: $flutter',
+                l10n.currentEnvSummary(os, glibc, flutter),
                 style: GoogleFonts.jetBrainsMono(fontSize: 11.5, color: Colors.white70),
               ),
               const SizedBox(height: 6),
               Text(
-                'В базовый образ уже включены: Git, Node.js, Python 3, Clang/CMake, JDK 17 и Flutter.',
+                l10n.packageBaseImageIncludes,
                 style: GoogleFonts.inter(fontSize: 11.5, color: Colors.white60),
               ),
               if (needsUpgrade) ...[
@@ -465,7 +470,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                   child: FilledButton.icon(
                     onPressed: () => _showMigrationDialog(context, ref),
                     icon: const Icon(LucideIcons.download, size: 16),
-                    label: const Text('Обновить среду до Ubuntu 24.04 + Flutter 3.50'),
+                    label: Text(l10n.updateToUbuntu2404Btn),
                     style: FilledButton.styleFrom(
                       backgroundColor: Colors.amberAccent,
                       foregroundColor: Colors.black,
@@ -491,10 +496,13 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
+          final l10n = AppLocalizations.of(ctx)!;
           final runtime = ref.watch(runtimeServiceProvider);
           return AlertDialog(
             title: Text(
-              started ? 'Обновление среды Linux' : 'Переход на Ubuntu 24.04 + Flutter 3.50',
+              started
+                  ? l10n.packageMigrationStartedTitle
+                  : l10n.packageMigrationToUbuntuTitle,
               style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 17),
             ),
             content: Column(
@@ -503,21 +511,21 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
               children: [
                 if (!started) ...[
                   Text(
-                    'Что изменится в окружении:',
+                    l10n.packageMigrationWhatChanges,
                     style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
                   ),
                   const SizedBox(height: 6),
-                  const Text('• Ubuntu 20.04 → Ubuntu 24.04 LTS', style: TextStyle(fontSize: 12.5)),
-                  const Text('• GLIBC 2.31 → GLIBC 2.39 (нужно для Dart 3.14)', style: TextStyle(fontSize: 12.5)),
-                  const Text('• Flutter 3.47.8 → Flutter 3.50.0', style: TextStyle(fontSize: 12.5)),
+                  Text('• ${l10n.packageMigrationUbuntu}', style: const TextStyle(fontSize: 12.5)),
+                  Text('• ${l10n.packageMigrationGlibc}', style: const TextStyle(fontSize: 12.5)),
+                  Text('• ${l10n.packageMigrationFlutter}', style: const TextStyle(fontSize: 12.5)),
                   const SizedBox(height: 10),
                   Text(
-                    'Что сохранится автоматически:',
+                    l10n.packageMigrationWhatPreserved,
                     style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.greenAccent),
                   ),
                   const SizedBox(height: 6),
-                  const Text('• Все проекты (/root/projects), .ssh, .gitconfig, .gemini', style: TextStyle(fontSize: 12.5)),
-                  const Text('• Настройки IDE и открытые рабочие папки', style: TextStyle(fontSize: 12.5)),
+                  Text('• ${l10n.packageMigrationProjectFiles}', style: const TextStyle(fontSize: 12.5)),
+                  Text('• ${l10n.packageMigrationIdeSettings}', style: const TextStyle(fontSize: 12.5)),
                 ] else ...[
                   LinearProgressIndicator(
                     value: runtime.progress > 0 ? runtime.progress : null,
@@ -539,7 +547,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
               if (!started || errorMsg != null)
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Закрыть'),
+                   child: Text(l10n.close),
                 ),
               if (!started)
                 FilledButton(
@@ -561,7 +569,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                       setDialogState(() => errorMsg = '$e');
                     }
                   },
-                  child: const Text('Скачать и обновить'),
+                   child: Text(l10n.downloadAndInstallBtn),
                 ),
             ],
           );
@@ -571,16 +579,18 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
   }
 
   String _formatKb(int kb) {
+    final l10n = AppLocalizations.of(context)!;
     if (kb >= 1024 * 1024) {
-      return '${(kb / (1024 * 1024)).toStringAsFixed(2)} ГБ';
+      return l10n.gbFormat((kb / (1024 * 1024)).toStringAsFixed(2));
     }
     if (kb >= 1024) {
-      return '${(kb / 1024).toStringAsFixed(1)} МБ';
+      return l10n.packageMegabytesFormat((kb / 1024).toStringAsFixed(1));
     }
-    return '$kb КБ';
+    return l10n.packageKilobytesFormat('$kb');
   }
 
   Widget _buildSystemCleanerCard(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -607,7 +617,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Очистка системы от мусора',
+                  l10n.systemCleanerTitle,
                   style: GoogleFonts.outfit(
                     fontSize: 14.5,
                     fontWeight: FontWeight.bold,
@@ -616,7 +626,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Кэши Gradle, Dart, npm, APT и временные файлы',
+                  l10n.systemCleanerSubtitle,
                   style: GoogleFonts.inter(fontSize: 11.5, color: Colors.white60),
                 ),
               ],
@@ -626,7 +636,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
           FilledButton.icon(
             onPressed: () => _showSystemCleanerDialog(context, ref),
             icon: const Icon(LucideIcons.trash_2, size: 15),
-            label: const Text('Очистить'),
+            label: Text(l10n.systemCleanAction),
             style: FilledButton.styleFrom(
               backgroundColor: Colors.cyanAccent.withValues(alpha: 0.18),
               foregroundColor: Colors.cyanAccent,
@@ -658,6 +668,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
+          final l10n = AppLocalizations.of(ctx)!;
           if (!scanStarted) {
             scanStarted = true;
             runtime.scanSystemJunk(activeProjectGuestPath: activeGuestPath).then((res) {
@@ -687,7 +698,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                 const Icon(LucideIcons.trash_2, size: 20, color: Colors.cyanAccent),
                 const SizedBox(width: 8),
                 Text(
-                  'Очистка системы',
+                  l10n.systemCleanerDialogTitle,
                   style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 17),
                 ),
               ],
@@ -695,19 +706,19 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
             content: SizedBox(
               width: 420,
               child: categories == null && errorMsg == null
-                  ? const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 28),
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 28),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           CircularProgressIndicator(strokeWidth: 2.5),
                           SizedBox(height: 14),
-                          Text('Сканирование кэшей и временных файлов...', style: TextStyle(fontSize: 13)),
+                          Text(l10n.systemCleanerScanProgress, style: const TextStyle(fontSize: 13)),
                         ],
                       ),
                     )
                   : errorMsg != null
-                      ? Text('Ошибка сканирования: $errorMsg', style: const TextStyle(color: Colors.redAccent, fontSize: 12.5))
+                      ? Text(l10n.systemCleanerScanError(errorMsg ?? ''), style: const TextStyle(color: Colors.redAccent, fontSize: 12.5))
                       : SingleChildScrollView(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -762,7 +773,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
               if (!isCleaning)
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Закрыть'),
+                  child: Text(l10n.close),
                 ),
               if (categories != null && !isCleaning)
                 FilledButton.icon(
@@ -777,7 +788,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text('Освобождено ${_formatKb(freedKb)}'),
+                                   content: Text(l10n.systemCleanerFreedSpace(_formatKb(freedKb))),
                                 ),
                               );
                             }
@@ -791,8 +802,8 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                   icon: const Icon(LucideIcons.trash_2, size: 15),
                   label: Text(
                     totalSelectedKb > 0
-                        ? 'Удалить (${_formatKb(totalSelectedKb)})'
-                        : 'Нечего удалять',
+                        ? l10n.systemCleanerDeleteSelected(_formatKb(totalSelectedKb))
+                        : l10n.systemCleanerNothingSelected,
                   ),
                 ),
             ],
@@ -805,6 +816,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
   Widget _buildCliAgentsHeroCard(BuildContext context, WidgetRef ref) {
     final allPackages = ref.watch(packageServiceProvider);
     final cliInstaller = ref.watch(cliInstallerProvider);
+    final l10n = AppLocalizations.of(context)!;
 
     final agyPkg = allPackages.where((p) => p.id == 'antigravity-cli').firstOrNull ??
         defaultPackages.firstWhere((p) => p.id == 'antigravity-cli');
@@ -859,7 +871,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                     Row(
                       children: [
                         Text(
-                          'CLI-Агенты разработки',
+                          l10n.packageCliAgentsTitle,
                           style: GoogleFonts.outfit(
                             fontWeight: FontWeight.bold,
                             fontSize: 18,
@@ -887,7 +899,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Автономные терминальные агенты Antigravity CLI, Claude Code и DeepSeek Harness',
+                      l10n.packageCliAgentsSubtitle,
                       style: GoogleFonts.inter(
                         color: Colors.white70,
                         fontSize: 12,
@@ -902,9 +914,9 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                     ? null
                     : () async {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Проверка официальных обновлений для CLI агентов...'),
-                            duration: Duration(seconds: 2),
+                          SnackBar(
+                            content: Text(l10n.packageCheckingOfficialCliUpdates),
+                            duration: const Duration(seconds: 2),
                           ),
                         );
                         await ref.read(cliInstallerProvider.notifier).checkCliUpdates();
@@ -930,7 +942,9 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                         const Icon(LucideIcons.refresh_cw, size: 12, color: Colors.purpleAccent),
                       const SizedBox(width: 6),
                       Text(
-                        cliInstaller.isCheckingUpdates ? 'Проверка...' : 'Обновления',
+                         cliInstaller.isCheckingUpdates
+                             ? l10n.packageCliChecking
+                             : l10n.packageCliUpdates,
                         style: GoogleFonts.inter(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w600),
                       ),
                     ],
@@ -979,7 +993,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                         Row(
                           children: [
                             Text(
-                              agent.name,
+                               PackageDetailsDialog.getPackageName(agent, l10n),
                               style: GoogleFonts.inter(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -1009,8 +1023,13 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                         const SizedBox(height: 2),
                         Text(
                           hasUpdate
-                              ? 'Доступна новая версия v${updateInfo!.latestVersion}! Нажмите для обновления'
-                              : agent.description,
+                               ? l10n.packageCliUpdateAvailable(
+                                   updateInfo!.latestVersion,
+                                 )
+                               : PackageDetailsDialog.getPackageDescription(
+                                   agent,
+                                   l10n,
+                                 ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
@@ -1042,7 +1061,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                                 const Icon(LucideIcons.sparkles, size: 11, color: Colors.amberAccent),
                                 const SizedBox(width: 4),
                                 Text(
-                                  'Обновить',
+                                   l10n.packageCliUpdate,
                                   style: GoogleFonts.inter(
                                     fontSize: 10,
                                     fontWeight: FontWeight.bold,
@@ -1066,7 +1085,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                                 const Icon(LucideIcons.check, size: 12, color: Colors.greenAccent),
                                 const SizedBox(width: 4),
                                 Text(
-                                  'Актуален',
+                                   l10n.packageCliUpToDate,
                                   style: GoogleFonts.inter(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
@@ -1083,7 +1102,11 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                             size: 15,
                             color: hasUpdate ? Colors.amberAccent : Colors.cyanAccent,
                           ),
-                          tooltip: hasUpdate ? 'Обновить до v${updateInfo!.latestVersion}' : 'Обновить или переустановить',
+                           tooltip: hasUpdate
+                               ? l10n.packageCliUpdateToVersion(
+                                   updateInfo!.latestVersion,
+                                 )
+                               : l10n.packageUpdateReinstallAction,
                           onPressed: () => PackageInstallDialog.show(context, agent, isUpdate: true),
                         ),
                       ],
@@ -1099,7 +1122,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                         elevation: 0,
                       ),
                       child: Text(
-                        'Установить',
+                        l10n.installAction,
                         style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -1216,6 +1239,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
   Widget _buildVulkanHeroCard(BuildContext context, WidgetRef ref) {
     final allPackages = ref.watch(packageServiceProvider);
     final vulkanPkg = _findPackage(allPackages, 'vulkan-graphics');
+    final l10n = AppLocalizations.of(context)!;
 
     if (vulkanPkg == null) return const SizedBox.shrink();
 
@@ -1264,7 +1288,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          'Vulkan 3D & Mesa Turnip',
+                          PackageDetailsDialog.getPackageName(vulkanPkg, l10n),
                           style: GoogleFonts.inter(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
@@ -1290,7 +1314,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Аппаратное GPU-ускорение графики, драйверы Turnip Adreno и Zink OpenGL',
+                      PackageDetailsDialog.getPackageDescription(vulkanPkg, l10n),
                       style: GoogleFonts.inter(
                         fontSize: 12,
                         color: Colors.white.withValues(alpha: 0.8),
@@ -1303,7 +1327,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
           ),
           const SizedBox(height: 14),
           Text(
-            'Обеспечивает прямое аппаратное ускорение GPU планшета для PRoot Linux, поддержку Vulkan 1.4 в Box64 и высокую скорость 3D графики.',
+            PackageDetailsDialog.getPackageDescription(vulkanPkg, l10n),
             style: GoogleFonts.inter(
               fontSize: 13,
               height: 1.4,
@@ -1322,7 +1346,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
               ),
               icon: const Icon(LucideIcons.download, size: 16),
               label: Text(
-                'Установить Vulkan 3D Stack',
+                l10n.installAction,
                 style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13),
               ),
               onPressed: () {
@@ -1438,10 +1462,10 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
     final theme = Theme.of(context);
     final allPackages = ref.watch(packageServiceProvider);
     final enginePkg = _findPackage(allPackages, 'flutter-release-engine');
+    final l10n = AppLocalizations.of(context)!;
 
     if (enginePkg == null || enginePkg.isInstalled) return const SizedBox.shrink();
 
-    final isRu = Localizations.localeOf(context).languageCode == 'ru';
     const cardColor = Color(0xFF1E1B4B); // Deep indigo
     const accentColor = Color(0xFF818CF8); // Indigo accent
     const onCardColor = Colors.white;
@@ -1480,7 +1504,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      isRu ? 'Сборка Release APK (Flutter Engine)' : 'Flutter Release Build Engine',
+                      PackageDetailsDialog.getPackageName(enginePkg, l10n),
                       style: GoogleFonts.outfit(
                         color: onCardColor,
                         fontWeight: FontWeight.bold,
@@ -1489,7 +1513,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      isRu ? 'QEMU x86_64 + x64 GLIBC для gen_snapshot' : 'QEMU x86_64 + x64 GLIBC runtime for gen_snapshot',
+                      enginePkg.version ?? '',
                       style: GoogleFonts.inter(
                         color: accentColor,
                         fontSize: 13,
@@ -1503,9 +1527,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
           ),
           const SizedBox(height: 18),
           Text(
-            isRu
-                ? 'Для компиляции Release APK на ARM64 Android устройствах необходим эмулятор QEMU x86_64 и glibc библиотеки для запуска официального компилятора gen_snapshot. Устраняет ошибку "Cannot open file app.so (No such file or directory)".'
-                : 'Enables Flutter Release APK builds on ARM64 Android devices by running Flutter\'s official gen_snapshot via QEMU x86_64 emulator and x64 GLIBC runtime. Prevents app.so missing errors.',
+            PackageDetailsDialog.getPackageDescription(enginePkg, l10n),
             style: GoogleFonts.inter(
               color: onCardColor.withValues(alpha: 0.85),
               fontSize: 13,
@@ -1527,7 +1549,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                 elevation: 0,
               ),
               child: Text(
-                isRu ? 'Установить движок Release APK (1-Click)' : 'Install Release APK Engine (1-Click)',
+                l10n.installAction,
                 style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13),
               ),
             ),
@@ -1540,7 +1562,10 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
   Widget _buildPackageCard(BuildContext context, WidgetRef ref, OptionalPackage pkg) {
     final theme = Theme.of(context);
     final Color accentColor = pkg.isInstalled ? const Color(0xFF10B981) : theme.colorScheme.primary;
-    final description = PackageDetailsDialog.getPackageDescription(pkg);
+    final description = PackageDetailsDialog.getPackageDescription(
+      pkg,
+      AppLocalizations.of(context)!,
+    );
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isCompact = screenWidth < 500;
 
@@ -1601,7 +1626,10 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              pkg.name,
+                               PackageDetailsDialog.getPackageName(
+                                 pkg,
+                                 AppLocalizations.of(context)!,
+                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.inter(
@@ -1624,7 +1652,10 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                                     border: Border.all(color: Colors.white.withValues(alpha: 0.12), width: 0.6),
                                   ),
                                   child: Text(
-                                    pkg.category,
+                                     PackageDetailsDialog.getPackageCategory(
+                                       pkg.category,
+                                       AppLocalizations.of(context)!,
+                                     ),
                                     style: GoogleFonts.inter(
                                       fontSize: 10,
                                       fontWeight: FontWeight.w600,
@@ -1659,7 +1690,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                                       border: Border.all(color: Colors.greenAccent.withValues(alpha: 0.35), width: 0.6),
                                     ),
                                     child: Text(
-                                      'В образе',
+                                      AppLocalizations.of(context)!.packageImageBadge,
                                       style: GoogleFonts.inter(
                                         fontSize: 9.5,
                                         fontWeight: FontWeight.w600,
@@ -1702,7 +1733,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                           onPressed: () => PackageDetailsDialog.show(context, pkg),
                           icon: const Icon(LucideIcons.info, size: 14, color: Color(0xFF94A3B8)),
                           label: Text(
-                            'Подробнее',
+                            AppLocalizations.of(context)!.packageDetailsAction,
                             style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF94A3B8)),
                           ),
                           style: TextButton.styleFrom(
@@ -1726,6 +1757,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
 
   Widget _buildInstallButton(BuildContext context, WidgetRef ref, OptionalPackage pkg) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
     if (pkg.isInstalled) {
       return Row(
         mainAxisSize: MainAxisSize.min,
@@ -1743,7 +1775,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                 const Icon(LucideIcons.check, size: 12, color: Colors.greenAccent),
                 const SizedBox(width: 4),
                 Text(
-                  'Установлен',
+                  l10n.packageStatusInstalled,
                   style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.greenAccent),
                 ),
               ],
@@ -1752,7 +1784,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
           const SizedBox(width: 4),
           IconButton(
             icon: Icon(LucideIcons.refresh_cw, color: theme.colorScheme.primary, size: 15),
-            tooltip: 'Обновить или переустановить',
+             tooltip: l10n.packageUpdateReinstallAction,
             onPressed: () => PackageInstallDialog.show(context, pkg, isUpdate: true),
           ),
         ],
@@ -1777,7 +1809,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
           label: Text(
-            'Очистить',
+             l10n.systemCleanAction,
             style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
           ),
         ),

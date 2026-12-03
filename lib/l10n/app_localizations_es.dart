@@ -16,10 +16,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get explorer => 'Explorador';
 
   @override
-  String get newFile => 'New File';
+  String get newFile => 'Nuevo archivo';
 
   @override
-  String get newFolder => 'New Folder';
+  String get newFolder => 'Nueva carpeta';
 
   @override
   String get refresh => 'Actualizar';
@@ -82,7 +82,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get copy => 'Copiar';
 
   @override
-  String get stop => 'Stop';
+  String get stop => 'Detener';
 
   @override
   String get hotReload => 'Recarga rápida';
@@ -94,7 +94,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get runProject => 'Ejecutar proyecto';
 
   @override
-  String get pubGet => 'Pub Get';
+  String get pubGet => 'Pub Obtener';
 
   @override
   String get setupSdk => 'Configurar SDK';
@@ -214,7 +214,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get localRemoteHosts => 'Servidores locales/remotos';
 
   @override
-  String get system => 'System';
+  String get system => 'Sistema';
 
   @override
   String get showHiddenFiles => 'Mostrar archivos ocultos';
@@ -238,7 +238,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get selectPalette => 'Seleccionar paleta';
 
   @override
-  String get close => 'Close';
+  String get close => 'Cerca';
 
   @override
   String get resetToDefault => 'Restablecer valores predeterminados';
@@ -373,10 +373,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get running => 'Ejecutando...';
 
   @override
-  String get chat => 'Chat';
+  String get chat => 'Charlar';
 
   @override
-  String get agents => 'Agents';
+  String get agents => 'Agentes';
 
   @override
   String askAiHint(String provider) {
@@ -423,7 +423,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get decline => 'Rechazar';
 
   @override
-  String get apply => 'Apply';
+  String get apply => 'Aplicar';
 
   @override
   String get showChanges => 'Mostrar cambios';
@@ -523,10 +523,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get send => 'Enviar';
 
   @override
-  String get acceptAll => 'Accept all';
+  String get acceptAll => 'aceptar todo';
 
   @override
-  String get rejectAll => 'Reject all';
+  String get rejectAll => 'Rechazar todo';
 
   @override
   String get projectAnalysis => 'Análisis del proyecto';
@@ -627,7 +627,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get column => 'Columna';
 
   @override
-  String get info => 'Info';
+  String get info => 'Información';
 
   @override
   String get ok => 'Aceptar';
@@ -802,7 +802,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get signApkButton => 'Firmar APK';
 
   @override
-  String get install => 'Install';
+  String get install => 'Instalar';
 
   @override
   String get refreshProjectFiles => 'Actualizar archivos del proyecto';
@@ -1643,113 +1643,114 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get mcpServersTitle => 'AI Modules: MCP Servers';
+  String get mcpServersTitle => 'Módulos de IA: servidores MCP';
 
   @override
   String activeServers(int count) {
-    return 'Active Servers ($count)';
+    return 'Servidores activos ($count)';
   }
 
   @override
-  String get repository => 'Repository';
+  String get repository => 'Repositorio';
 
   @override
-  String get noMcpServers => 'No MCP servers added';
+  String get noMcpServers => 'No se agregaron servidores MCP';
 
   @override
-  String get goToRepository => 'Go to Repository';
+  String get goToRepository => 'Ir al repositorio';
 
   @override
-  String get addManually => 'Add Manually';
+  String get addManually => 'Agregar manualmente';
 
   @override
-  String get addServerManually => 'Add Server Manually';
+  String get addServerManually => 'Agregar servidor manualmente';
 
   @override
-  String get installed => 'INSTALLED';
+  String get installed => 'INSTALADO';
 
   @override
   String packageDetail(String detail) {
-    return 'Package: $detail';
+    return 'Paquete: $detail';
   }
 
   @override
   String authParam(String key) {
-    return 'Auth parameter: $key';
+    return 'Parámetro de autenticación: $key';
   }
 
   @override
   String enterValueFor(String key) {
-    return 'Enter value for $key';
+    return 'Introduzca el valor para $key';
   }
 
   @override
   String enterLabel(String label) {
-    return 'Enter $label';
+    return 'Ingrese $label';
   }
 
   @override
   String installPreset(String name) {
-    return 'Install: $name';
+    return 'Instalar: $name';
   }
 
   @override
-  String get serverName => 'Server Name';
+  String get serverName => 'Nombre del servidor';
 
   @override
-  String get exampleLocalSearch => 'For example: local-search';
+  String get exampleLocalSearch => 'Por ejemplo: búsqueda local';
 
   @override
-  String get connectionType => 'Connection Type';
+  String get connectionType => 'Tipo de conexión';
 
   @override
-  String get stdioLocal => 'Stdio (Local process)';
+  String get stdioLocal => 'Stdio (proceso local)';
 
   @override
-  String get sseHttp => 'SSE (HTTP stream)';
+  String get sseHttp => 'SSE (transmisión HTTP)';
 
   @override
-  String get startCommand => 'Start Command';
+  String get startCommand => 'Comando de inicio';
 
   @override
-  String get exampleStartCommand => 'For example: node or npx or python3';
+  String get exampleStartCommand => 'Por ejemplo: nodo o npx o python3';
 
   @override
-  String get argsSpace => 'Arguments (separated by space)';
+  String get argsSpace => 'Argumentos (separados por espacio)';
 
   @override
-  String get searchFilesHint => 'Search files... (type \"#\" for symbols)';
+  String get searchFilesHint =>
+      'Buscar archivos... (escriba \"#\" para símbolos)';
 
   @override
-  String get searchSymbolsHint => 'Search symbols in code...';
+  String get searchSymbolsHint => 'Buscar símbolos en el código...';
 
   @override
-  String get modeFiles => 'MODE: FILES';
+  String get modeFiles => 'MODO: ARCHIVOS';
 
   @override
-  String get modeSymbols => 'MODE: SYMBOLS';
+  String get modeSymbols => 'MODO: SÍMBOLOS';
 
   @override
   String resultsCount(int count) {
-    return 'Results: $count';
+    return 'Resultados: $count';
   }
 
   @override
-  String get noResults => 'No results found';
+  String get noResults => 'No se encontraron resultados';
 
   @override
   String confirmDeleteMultiple(int count) {
-    return 'Are you sure you want to delete $count items?';
+    return '¿Está seguro de que desea eliminar elementos $count?';
   }
 
   @override
-  String get archiveExtracted => 'Archive successfully extracted!';
+  String get archiveExtracted => '¡Archivo extraído exitosamente!';
 
   @override
-  String get archiveCreated => 'Archive successfully created!';
+  String get archiveCreated => '¡Archivo creado exitosamente!';
 
   @override
-  String get compressToZip => 'Compress to ZIP';
+  String get compressToZip => 'Comprimir a ZIP';
 
   @override
   String folderLabel(String name) {
@@ -1758,98 +1759,100 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String fileLabel(String name) {
-    return 'File: $name';
+    return 'Archivo: $name';
   }
 
   @override
-  String get whatShouldAiDoFolder => 'What should AI do with this folder?';
+  String get whatShouldAiDoFolder =>
+      '¿Qué debería hacer la IA con esta carpeta?';
 
   @override
-  String get whatShouldAiDoFile => 'What should AI do with this file?';
+  String get whatShouldAiDoFile => '¿Qué debería hacer la IA con este archivo?';
 
   @override
-  String get askAi => 'Ask AI';
+  String get askAi => 'Pregúntale a la IA';
 
   @override
-  String get askAiDesc => 'Interactive chat with AI assistant';
+  String get askAiDesc => 'Chat interactivo con asistente de IA';
 
   @override
-  String get explainStructure => 'AI: Explain Structure';
+  String get explainStructure => 'IA: explicar la estructura';
 
   @override
-  String get explainStructureDesc => 'Detailed summary of code or folders';
+  String get explainStructureDesc => 'Resumen detallado de código o carpetas.';
 
   @override
-  String get addDoc => 'AI: Add Documentation';
+  String get addDoc => 'AI: agregar documentación';
 
   @override
-  String get addDocDesc => 'Generate docstrings and comments';
+  String get addDocDesc => 'Generar cadenas de documentos y comentarios';
 
   @override
-  String get generateTests => 'AI: Generate Tests';
+  String get generateTests => 'IA: generar pruebas';
 
   @override
-  String get generateTestsDesc => 'Write unit tests for the code';
+  String get generateTestsDesc => 'Escribir pruebas unitarias para el código.';
 
   @override
-  String get optimizeCode => 'AI: Optimize';
+  String get optimizeCode => 'IA: optimizar';
 
   @override
-  String get optimizeCodeDesc => 'Suggest performance improvements';
+  String get optimizeCodeDesc => 'Sugerir mejoras de rendimiento';
 
   @override
-  String get newFileDesc => 'Create a file in this folder';
+  String get newFileDesc => 'Crear un archivo en esta carpeta';
 
   @override
-  String get newFolderDesc => 'Create a subfolder';
+  String get newFolderDesc => 'Crear una subcarpeta';
 
   @override
-  String get removeFromBookmarks => 'Remove from Bookmarks';
+  String get removeFromBookmarks => 'Quitar de Marcadores';
 
   @override
-  String get removeFromBookmarksDesc => 'Remove file from quick access';
+  String get removeFromBookmarksDesc => 'Eliminar archivo del acceso rápido';
 
   @override
-  String get addToBookmarks => 'Add to Bookmarks';
+  String get addToBookmarks => 'Agregar a favoritos';
 
   @override
-  String get addToBookmarksDesc => 'Pin file for quick access';
+  String get addToBookmarksDesc => 'Anclar archivo para acceso rápido';
 
   @override
-  String get copyDesc => 'Add to clipboard';
+  String get copyDesc => 'Añadir al portapapeles';
 
   @override
-  String get cutDesc => 'Move files';
+  String get cutDesc => 'Mover archivos';
 
   @override
-  String get pasteDesc => 'Paste copied items';
+  String get pasteDesc => 'Pegar elementos copiados';
 
   @override
-  String get renameDesc => 'Change item name';
+  String get renameDesc => 'Cambiar nombre del elemento';
 
   @override
-  String get extractZip => 'Extract ZIP';
+  String get extractZip => 'Extraer ZIP';
 
   @override
-  String get extractZipDesc => 'Extract files from archive';
+  String get extractZipDesc => 'Extraer archivos del archivo';
 
   @override
-  String get compressZip => 'Compress to ZIP';
+  String get compressZip => 'Comprimir a ZIP';
 
   @override
-  String get compressZipDesc => 'Create ZIP archive';
+  String get compressZipDesc => 'Crear archivo ZIP';
 
   @override
-  String get compressSelectedZip => 'Compress selected to ZIP';
+  String get compressSelectedZip => 'Comprimir seleccionado a ZIP';
 
   @override
-  String get compressSelectedZipDesc => 'Create archive from selected items';
+  String get compressSelectedZipDesc =>
+      'Crear archivo a partir de elementos seleccionados';
 
   @override
-  String get deleteDesc => 'Permanent delete';
+  String get deleteDesc => 'Eliminación permanente';
 
   @override
-  String get empty => 'empty';
+  String get empty => 'vacío';
 
   @override
   String get nameFolderHint => 'folder_name';
@@ -1858,182 +1861,184 @@ class AppLocalizationsEs extends AppLocalizations {
   String get nameFileHint => 'file_name.txt';
 
   @override
-  String get itemMoved => 'Item successfully moved';
+  String get itemMoved => 'Artículo movido correctamente';
 
   @override
   String moveError(String error) {
-    return 'Move error: $error';
+    return 'Error de movimiento: $error';
   }
 
   @override
-  String get image => 'IMAGE';
+  String get image => 'IMAGEN';
 
   @override
-  String get document => 'DOCUMENT';
+  String get document => 'DOCUMENTO';
 
   @override
-  String get failedToLoadImage => 'Failed to load image';
+  String get failedToLoadImage => 'No se pudo cargar la imagen';
 
   @override
   String failedToReadFile(String error) {
-    return 'Failed to read file: $error';
+    return 'No se pudo leer el archivo: $error';
   }
 
   @override
-  String get aiSettings => 'AI Settings';
+  String get aiSettings => 'Configuración de IA';
 
   @override
-  String get provider => 'Provider';
+  String get provider => 'Proveedor';
 
   @override
-  String get model => 'Model';
+  String get model => 'Modelo';
 
   @override
-  String get apiKey => 'API Key';
+  String get apiKey => 'Clave API';
 
   @override
-  String get customBaseUrl => 'Custom Base URL';
+  String get customBaseUrl => 'URL base personalizada';
 
   @override
   String defaultHint(String url) {
-    return 'Default: $url';
+    return 'Predeterminado: $url';
   }
 
   @override
-  String get chatWithAi => 'CHAT WITH AI';
+  String get chatWithAi => 'CHATEAR CON IA';
 
   @override
-  String get chatHistory => 'Chat History';
+  String get chatHistory => 'Historial de chat';
 
   @override
-  String get newChat => 'New Chat';
+  String get newChat => 'Nuevo chat';
 
   @override
-  String get internetAccess => 'Internet Access';
+  String get internetAccess => 'Acceso a Internet';
 
   @override
-  String get mcpServers => 'MCP Servers';
+  String get mcpServers => 'Servidores MCP';
 
   @override
-  String get manualMode => 'Manual Mode';
+  String get manualMode => 'Modo Manual';
 
   @override
-  String get safeAutopilot => 'Safe Autopilot';
+  String get safeAutopilot => 'Piloto automático seguro';
 
   @override
-  String get fullAutonomy => 'Full Autonomy';
+  String get fullAutonomy => 'Autonomía total';
 
   @override
-  String get agentsNotInstalled => 'Agents not installed';
+  String get agentsNotInstalled => 'Agentes no instalados';
 
   @override
-  String get installGeminiCliInSettings => 'Install gemini-cli in settings';
+  String get installGeminiCliInSettings =>
+      'Instale gemini-cli en la configuración';
 
   @override
-  String get stopAgent => 'STOP AGENT';
+  String get stopAgent => 'DETENER AGENTE';
 
   @override
-  String get withChanges => 'with changes';
+  String get withChanges => 'con cambios';
 
   @override
-  String get attachOpenFile => 'Attach open file';
+  String get attachOpenFile => 'Adjuntar archivo abierto';
 
   @override
-  String get noHistoryFound => 'No history found';
+  String get noHistoryFound => 'No se encontró ningún historial';
 
   @override
-  String get untitled => 'Untitled';
+  String get untitled => 'Intitulado';
 
   @override
   String messagesCount(int count) {
-    return '$count messages';
+    return 'Mensajes $count';
   }
 
   @override
-  String get systemEnv => 'System Environment';
+  String get systemEnv => 'Entorno del sistema';
 
   @override
-  String get fixEnvironmentArm64 => 'Fix Environment (ARM64)';
+  String get fixEnvironmentArm64 => 'Reparar entorno (ARM64)';
 
   @override
-  String get environment => 'Environment';
+  String get environment => 'Ambiente';
 
   @override
-  String get collapseAll => 'Collapse All';
+  String get collapseAll => 'Contraer todo';
 
   @override
-  String get elementMovedToRoot => 'Element moved to root';
+  String get elementMovedToRoot => 'Elemento movido a la raíz';
 
   @override
-  String get bookmarks => 'Bookmarks';
+  String get bookmarks => 'Marcadores';
 
   @override
-  String get noActiveWasmPlugins => 'No active WASM plugins';
+  String get noActiveWasmPlugins => 'No hay complementos WASM activos';
 
   @override
-  String get selectPluginAction => 'Select Plugin Action';
+  String get selectPluginAction => 'Seleccionar acción de complemento';
 
   @override
-  String get noSelection => 'No selection';
+  String get noSelection => 'Sin selección';
 
   @override
-  String get applyPluginToFile => 'Apply plugin action to the entire file?';
+  String get applyPluginToFile =>
+      '¿Aplicar la acción del complemento a todo el archivo?';
 
   @override
-  String get pluginExecutedSuccess => 'Plugin executed successfully';
+  String get pluginExecutedSuccess => 'Complemento ejecutado exitosamente';
 
   @override
   String executionError(String error) {
-    return 'Execution error: $error';
+    return 'Error de ejecución: $error';
   }
 
   @override
-  String get quickSearch => 'Quick Search (Ctrl+P)';
+  String get quickSearch => 'Búsqueda rápida (Ctrl+P)';
 
   @override
-  String get saveTooltip => 'Save';
+  String get saveTooltip => 'Ahorrar';
 
   @override
-  String get runWasmPlugin => 'Run WASM Plugin';
+  String get runWasmPlugin => 'Ejecute el complemento WASM';
 
   @override
-  String get aiChat => 'AI Chat';
+  String get aiChat => 'Chat de IA';
 
   @override
-  String get home => 'Home';
+  String get home => 'Hogar';
 
   @override
-  String get pendingDiff => 'Pending Diff';
+  String get pendingDiff => 'Diferencia pendiente';
 
   @override
-  String get keep => 'Keep';
+  String get keep => 'Mantener';
 
   @override
-  String get reject => 'Reject';
+  String get reject => 'Rechazar';
 
   @override
-  String get keepAll => 'Keep all';
+  String get keepAll => 'mantener todo';
 
   @override
   String ranAction(String content) {
-    return 'Ran: $content';
+    return 'Corrió: $content';
   }
 
   @override
-  String get created => 'Created';
+  String get created => 'Creado';
 
   @override
-  String get deleted => 'Deleted';
+  String get deleted => 'Eliminado';
 
   @override
-  String get edited => 'Edited';
+  String get edited => 'Editado';
 
   @override
-  String get taskExecution => 'Task Execution';
+  String get taskExecution => 'Ejecución de tareas';
 
   @override
   String stepNumber(int step, int total) {
-    return 'Step $step/$total';
+    return 'Paso $step/$total';
   }
 
   @override
@@ -2043,73 +2048,74 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String commandsExecutedCount(int count) {
-    return 'Executed $count commands';
+    return 'Comandos $count ejecutados';
   }
 
   @override
-  String get changesAccepted => 'Changes accepted and stashed';
+  String get changesAccepted => 'Cambios aceptados y guardados.';
 
   @override
   String undoneChanges(int count) {
-    return 'Undid $count file changes';
+    return 'Deshizo los cambios en el archivo $count';
   }
 
   @override
   String discardedFileChanges(String file) {
-    return 'Discarded changes in $file';
+    return 'Cambios descartados en $file';
   }
 
   @override
-  String get thinking => 'Thinking...';
+  String get thinking => 'Pensamiento...';
 
   @override
-  String get planner => 'PLANNER';
+  String get planner => 'PLANIFICADOR';
 
   @override
-  String get coder => 'CODER';
+  String get coder => 'DESCIFRADOR';
 
   @override
-  String get validator => 'VALIDATOR';
+  String get validator => 'VALIDADOR';
 
   @override
-  String get aiAgentRole => 'AI-AGENT';
+  String get aiAgentRole => 'AGENTE AI';
 
   @override
-  String get resubmit => 'Resubmit';
+  String get resubmit => 'Reenviar';
 
   @override
-  String get rollbackHistoryToStep => 'Rollback history and code to this step';
+  String get rollbackHistoryToStep =>
+      'Revertir el historial y el código a este paso';
 
   @override
-  String get confirmRollback => 'Confirm Rollback';
+  String get confirmRollback => 'Confirmar reversión';
 
   @override
   String get rollbackConfirmationText =>
-      'All code changes made after this message will be reverted, and subsequent messages deleted. Continue?';
+      'Todos los cambios de código realizados después de este mensaje se revertirán y los mensajes posteriores se eliminarán. ¿Continuar?';
 
   @override
-  String get yesRollback => 'Yes, rollback';
+  String get yesRollback => 'Sí, revertir';
 
   @override
-  String get changesApplied => 'Changes applied';
+  String get changesApplied => 'Cambios aplicados';
 
   @override
-  String get codeCopied => 'Code copied to clipboard';
+  String get codeCopied => 'Código copiado al portapapeles';
 
   @override
-  String get outOfScope => 'Out of scope!';
+  String get outOfScope => '¡Fuera de alcance!';
 
   @override
-  String get low => 'Low';
+  String get low => 'Bajo';
 
   @override
-  String get medium => 'Medium';
+  String get medium => 'Medio';
 
   @override
-  String get high => 'High';
+  String get high => 'Alto';
 
   @override
-  String get applied => 'Applied';
+  String get applied => 'Aplicado';
 
   @override
   String get resolveConflictTooltip => 'Resolver conflicto';
@@ -2121,26 +2127,26 @@ class AppLocalizationsEs extends AppLocalizations {
   String get panel2 => 'PANEL 2';
 
   @override
-  String get localWebServer => 'Local Web Server';
+  String get localWebServer => 'Servidor web local';
 
   @override
   String get webServerDesc =>
-      'Start web server to preview your project\'s build results right inside the IDE.';
+      'Inicie el servidor web para obtener una vista previa de los resultados de la compilación de su proyecto directamente dentro del IDE.';
 
   @override
-  String get startWebServer => 'Start Web Server';
+  String get startWebServer => 'Iniciar servidor web';
 
   @override
-  String get stopWebServer => 'Stop Web Server';
+  String get stopWebServer => 'Detener el servidor web';
 
   @override
-  String get copyAll => 'Copy All';
+  String get copyAll => 'Copiar todo';
 
   @override
-  String get clearTerminal => 'Clear Terminal';
+  String get clearTerminal => 'Borrar terminal';
 
   @override
-  String get openInExternalBrowser => 'Open in external browser';
+  String get openInExternalBrowser => 'Abrir en navegador externo';
 
   @override
   String get search => 'Buscar';
@@ -2152,7 +2158,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get disk => 'Disco';
 
   @override
-  String get plugins => 'Plugins';
+  String get plugins => 'Complementos';
 
   @override
   String get added => 'añadido';
@@ -2304,7 +2310,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String gbFormat(String size) {
-    return '$size GB';
+    return '$size ES';
   }
 
   @override
@@ -2770,7 +2776,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get callStack => 'Pila de llamadas';
 
   @override
-  String get variables => 'Variables';
+  String get variables => 'variables';
 
   @override
   String get breakpoints => 'Puntos de interrupción';
@@ -2821,43 +2827,46 @@ class AppLocalizationsEs extends AppLocalizations {
   String get attachImage => 'Adjuntar imagen';
 
   @override
-  String get modeChat => 'Chat';
+  String get modeChat => 'Charlar';
 
   @override
-  String get modeRefactor => 'Refactor';
+  String get modeRefactor => 'Refactorizar';
 
   @override
-  String get modeAutopilot => 'Autopilot';
+  String get modeAutopilot => 'Piloto automático';
 
   @override
-  String get quickPromptRefactor => 'Refactor';
+  String get quickPromptRefactor => 'Refactorizar';
 
   @override
-  String get quickPromptRefactorText => 'Refactor this code';
+  String get quickPromptRefactorText => 'Refactorizar este código';
 
   @override
-  String get quickPromptExplain => 'Explain';
+  String get quickPromptExplain => 'Explicar';
 
   @override
-  String get quickPromptExplainText => 'Explain how this code works';
+  String get quickPromptExplainText => 'Explica cómo funciona este código.';
 
   @override
-  String get quickPromptFixErrors => 'Fix Errors';
+  String get quickPromptFixErrors => 'Corregir errores';
 
   @override
-  String get quickPromptFixErrorsText => 'Find and fix errors in this code';
+  String get quickPromptFixErrorsText =>
+      'Encuentre y corrija errores en este código';
 
   @override
-  String get quickPromptOptimize => 'Optimize';
+  String get quickPromptOptimize => 'Optimizar';
 
   @override
-  String get quickPromptOptimizeText => 'Optimize performance of this code';
+  String get quickPromptOptimizeText =>
+      'Optimizar el rendimiento de este código.';
 
   @override
-  String get quickPromptWriteTests => 'Write Tests';
+  String get quickPromptWriteTests => 'Escribir pruebas';
 
   @override
-  String get quickPromptWriteTestsText => 'Write unit tests for this code';
+  String get quickPromptWriteTestsText =>
+      'Escribe pruebas unitarias para este código.';
 
   @override
   String get actionReadingFile => 'Leyendo archivo';
@@ -3590,7 +3599,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get filterWarnings => 'Avisos';
 
   @override
-  String get filterInfo => 'Info';
+  String get filterInfo => 'Información';
 
   @override
   String get errorCopied => 'Error copiado';
@@ -3599,7 +3608,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get webStatic => 'Web (Estático)';
 
   @override
-  String get autoReloadLabel => 'Auto-Reload';
+  String get autoReloadLabel => 'Recarga automática';
 
   @override
   String get browserLabel => 'Navegador';
@@ -3656,7 +3665,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get buildProfileSafe => 'Seguro';
 
   @override
-  String get buildProfileTurboDesc => 'Turbo (ccache+mold)';
+  String get buildProfileTurboDesc => 'Turbo (ccache+molde)';
 
   @override
   String get buildProfileSafeDesc => 'Seguro (Anti-Crash)';
@@ -3883,10 +3892,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get logcatWarningsLevel => 'Avisos (W)';
 
   @override
-  String get logcatInfoLevel => 'Info (I)';
+  String get logcatInfoLevel => 'Información (yo)';
 
   @override
-  String get logcatDebugLevel => 'Debug (D)';
+  String get logcatDebugLevel => 'Depurar (D)';
 
   @override
   String get stopLiveStreamTooltip => 'Detener flujo en vivo';
@@ -4005,7 +4014,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String workersCountLabel(int count) {
-    return '$count workers';
+    return 'Trabajadores $count';
   }
 
   @override
@@ -4044,7 +4053,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'APK Release con compresión completa R8 de código y recursos para Android moderno.';
 
   @override
-  String get targetArm64R8Badge => 'R8 Release · 4-8 min';
+  String get targetArm64R8Badge => 'Liberación R8 · 4-8 min';
 
   @override
   String get targetAabD8Title => 'AppBundle AAB con D8 (Rápido · sin R8)';
@@ -4054,7 +4063,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Compilación rápida de AAB para Google Play con D8 puro sin esperar a R8 (2x más rápida).';
 
   @override
-  String get targetAabD8Badge => '⚡ Google Play D8 · 4 min';
+  String get targetAabD8Badge => '⚡Google Play D8 · 4 min';
 
   @override
   String get targetAabR8Title =>
@@ -4065,7 +4074,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Paquete para Google Play Store con compresión y minificación R8 completas.';
 
   @override
-  String get targetArm32Title => 'APK ARMv7 (32-bit)';
+  String get targetArm32Title => 'APK ARMv7 (32 bits)';
 
   @override
   String get targetArm32Desc =>
@@ -4093,7 +4102,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Compilación de depuración para pruebas rápidas con hot reload.';
 
   @override
-  String get targetDebugBadge => 'Debug';
+  String get targetDebugBadge => 'Depurar';
 
   @override
   String get hubTabAiAssistant => 'Asistente IA';
@@ -4732,7 +4741,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String commitStagedBtn(int count) {
-    return 'Commit ($count)';
+    return 'Confirmar ($count)';
   }
 
   @override
@@ -4741,7 +4750,7 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get commitAndPushBtn => 'Commit + Push';
+  String get commitAndPushBtn => 'Comprometerse + Empujar';
 
   @override
   String get filterChangedFilesHint => 'Filtrar archivos modificados...';
@@ -4939,7 +4948,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String stashStorageHeader(int count) {
-    return 'STASH ($count)';
+    return 'ALijo ($count)';
   }
 
   @override
@@ -5317,7 +5326,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Acceso dinámico a la documentación y código fuente de cualquier repositorio de GitHub bajo demanda.';
 
   @override
-  String get mcpNameGithubToken => 'GitHub MCP (Token)';
+  String get mcpNameGithubToken => 'MCP de GitHub (token)';
 
   @override
   String get mcpDescGithubToken =>
@@ -5420,7 +5429,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Comando (ej. dart mcp-server o npx -y ...)';
 
   @override
-  String get mcpHttpUrlLabel => 'URL (Streamable HTTP / SSE)';
+  String get mcpHttpUrlLabel => 'URL (HTTP/SSE transmitible)';
 
   @override
   String get mcpEnvVarsLabel => 'Variables de entorno (KEY=VALUE, opcional)';
@@ -5950,7 +5959,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get filterAllProjects => 'Todos los proyectos';
 
   @override
-  String get filterRustScripts => 'Rust / Scripts';
+  String get filterRustScripts => 'Óxido / Guiones';
 
   @override
   String get devToolPackagesTitle => 'Paquetes y SDK (Market)';
@@ -6068,4 +6077,1825 @@ class AppLocalizationsEs extends AppLocalizations {
   String errorPrefix(String message) {
     return 'Error: $message';
   }
+
+  @override
+  String get packageDescriptionFlutter =>
+      'Kit de herramientas de Google para crear aplicaciones nativas con Dart y Flutter. El instalador elige una versión compatible con la imagen de Ubuntu.';
+
+  @override
+  String get packageDescriptionNodejs =>
+      'Tiempo de ejecución de JavaScript y administrador de paquetes npm para herramientas, servidores y CLI modernos';
+
+  @override
+  String get packageDescriptionPython =>
+      'Lenguaje de programación de propósito general (python3, pip, venv)';
+
+  @override
+  String get packageDescriptionRustArm64 =>
+      'Compilador Rust, Cargo y rust-analyzer para desarrollar y compilar aplicaciones Android ARM64.';
+
+  @override
+  String get packageDescriptionBuildEssential =>
+      'GCC, G++, Make y encabezados esenciales para C/C++ y compilación de complementos nativos';
+
+  @override
+  String get packageDescriptionGoLsp =>
+      'Compilador de Google Go y servidor oficial de idiomas gopls para soporte completo del idioma Go';
+
+  @override
+  String get packageDescriptionAntigravityCli =>
+      'Herramienta CLI oficial para modelos de IA antigravedad de Google y orquestación de agentes autónomos';
+
+  @override
+  String get packageDescriptionClaudeCode =>
+      'CLI del asistente de codificación autónomo de Anthropic con ejecución completa de terminal y edición de archivos';
+
+  @override
+  String get packageDescriptionDeepseekHarness =>
+      'Ejecutor de agente autónomo DeepSeek para refactorización, razonamiento y generación de pruebas complejas';
+
+  @override
+  String get packageDescriptionAndroidSdk =>
+      'Base esencial para compilaciones de Android (Java 17, cmdline-tools, platform-tools, Android 34)';
+
+  @override
+  String get packageDescriptionAndroidSdkToolsArm64 =>
+      'Paquete completo de herramientas de compilación nativas para Android ARM64 (34.0.0, 35.0.0, 35.0.1, 36.0.0), aapt2, aapt, zipalign, Aidl y ADB';
+
+  @override
+  String get packageDescriptionOpenjdk17 =>
+      'Java 17 JDK estándar para compilaciones de Android/Flutter Gradle (preinstalado en la imagen de Ubuntu 24.04; se puede cambiar de forma predeterminada)';
+
+  @override
+  String get packageDescriptionOpenjdk21 =>
+      'Se requiere Java 21 JDK moderno para Android Gradle Plugin 8.5+, Gradle 8.10+ y compilaciones modernas de Flutter';
+
+  @override
+  String get packageDescriptionApkSigningTools =>
+      'Herramientas para firmar APK de lanzamiento, alinear archivos binarios y convertir paquetes de aplicaciones AAB en APK universal';
+
+  @override
+  String get packageDescriptionBuildFix =>
+      'Corrige errores del demonio AAPT2, repara archivos binarios AAPT/zipalign, limpia indicadores de VM heredados, habilita AndroidX/Jetifier y aplica parches NDK e IPv4 para Gradle';
+
+  @override
+  String get packageDescriptionFlutterReleaseEngine =>
+      'Entorno QEMU x86_64 y bibliotecas glibc para ejecutar gen_snapshot en ARM64 y compilar APK/AAB de lanzamiento.';
+
+  @override
+  String get packageDescriptionNdkR27b =>
+      'Kit de desarrollo nativo de Android con ARM64 Clang/LLVM y ndk-build (predeterminado de Flutter)';
+
+  @override
+  String get packageDescriptionNdkR28b =>
+      'Android NDK r28b para ARM64 con alineación de páginas de 16 KB. Necesario para complementos modernos de Flutter, como cámara y voz.';
+
+  @override
+  String get packageDescriptionMoldLinker =>
+      'Vinculador de alto rendimiento (hasta 4 veces más rápido que LLD) para una compilación rápida de C/C++ en ARM';
+
+  @override
+  String get packageDescriptionDesktopBuildTools =>
+      'Bibliotecas y herramientas esenciales de C++ (clang, cmake, ninja, GTK 3, libsecret) necesarias para compilar aplicaciones de Flutter Desktop';
+
+  @override
+  String get packageDescriptionPlatformAndroid36 =>
+      'Android 16.0 API nivel 36 (último estable)';
+
+  @override
+  String get packageDescriptionPlatformAndroid35 => 'Android 15.0 API nivel 35';
+
+  @override
+  String get packageDescriptionPlatformAndroid34 =>
+      'Android 14.0 API nivel 34 (recomendado)';
+
+  @override
+  String get packageDescriptionTypescriptLsp =>
+      'Proporciona autocompletar, desplazamiento, diagnóstico y esquema de código para proyectos de JavaScript y TypeScript.';
+
+  @override
+  String get packageDescriptionHtmlCssLsp =>
+      'Proporciona autocompletar, ayuda de etiquetas y validación de CSS para archivos HTML y CSS.';
+
+  @override
+  String get packageDescriptionYamlJsonLsp =>
+      'Proporciona soporte de autocompletar, validación y esquema para archivos de configuración (YAML, JSON, Pubspec)';
+
+  @override
+  String get packageDescriptionMarkdownLsp =>
+      'Proporciona autocompletado inteligente, seguimiento de enlaces, compatibilidad con enlaces wiki y formato para documentos Markdown.';
+
+  @override
+  String get packageDescriptionVueLsp =>
+      'Proporciona autocompletar, formateo, diagnóstico y verificación de plantillas de Vue 3 (servidor de idiomas Volar)';
+
+  @override
+  String get packageDescriptionPhpLsp =>
+      'Proporciona autocompletar PHP, ayuda para firmas, diagnóstico de código y formato (Intelephense)';
+
+  @override
+  String get packageDescriptionPythonLsp =>
+      'Proporciona verificación de tipos, importaciones automáticas, autocompletados y diagnósticos para proyectos de Python (Pyright)';
+
+  @override
+  String get packageDescriptionClangdLsp =>
+      'Proporciona autocompletado rápido, errores de compilación, definición de ir a y refactorización para C y C++.';
+
+  @override
+  String get packageDescriptionJavaLsp =>
+      'Eclipse JDT Language Server para finalización, errores y análisis de código Java';
+
+  @override
+  String get packageDescriptionKotlinLsp =>
+      'Kotlin Language Server para autocompletado de código, diagnóstico e información sobre el desplazamiento';
+
+  @override
+  String get packageDescriptionGit =>
+      'Sistema de control de versiones distribuido';
+
+  @override
+  String get packageDescriptionGitLfs =>
+      'Extensión de Git para versionar activos grandes, APK y pesos de modelos de IA';
+
+  @override
+  String get packageDescriptionGhCli =>
+      'Herramienta oficial de línea de comandos para problemas de GitHub, solicitudes de extracción y clonación de repositorios';
+
+  @override
+  String get packageDescriptionRipgrep =>
+      'Utilidad de búsqueda recursiva ultrarrápida para búsqueda instantánea de símbolos y texto en el espacio de trabajo';
+
+  @override
+  String get packageDescriptionBun =>
+      'Tiempo de ejecución, agrupación y administrador de paquetes de JavaScript y TypeScript todo en uno increíblemente rápidos';
+
+  @override
+  String get packageDescriptionPnpm =>
+      'Administrador de paquetes rápido y eficiente en espacio en disco para proyectos web modernos';
+
+  @override
+  String get packageDescriptionUv =>
+      'Instalador y solucionador de paquetes Python extremadamente rápido escrito en Rust';
+
+  @override
+  String get packageDescriptionProtobufCompiler =>
+      'Compilador de búferes de protocolo y encabezados para compilaciones de gRPC y serialización binaria';
+
+  @override
+  String get packageDescriptionSqliteDev =>
+      'Encabezados y bibliotecas nativos (libsqlite3-dev, libssl-dev, libffi-dev) para compilaciones Drift, SQLite y FFI';
+
+  @override
+  String get packageDescriptionBox64Emulator =>
+      'Permite ejecutar ejecutables de Linux x86_64 con Vulkan 1.4 completo y aceleración de hardware OpenGL en ARM64 Android';
+
+  @override
+  String get packageDescriptionVulkanGraphics =>
+      'Aceleración 3D por GPU en PRoot Linux: Vulkan, controladores Turnip para Adreno y la capa Zink OpenGL.';
+
+  @override
+  String get packageDescriptionBuildClean =>
+      'Limpia el proyecto con flutter clean y restablece la caché de Gradle y el estado de compilación.';
+
+  @override
+  String get packageDescriptionQuantumIdeUpdate =>
+      'Actualiza Quantum IDE desde GitHub, repara dependencias y comprueba el entorno de desarrollo.';
+
+  @override
+  String get packageDescriptionGradle813 =>
+      'Instala la distribución Gradle 8.13 y el contenedor de caché previo para compilaciones rápidas de APK en línea y sin conexión';
+
+  @override
+  String get packageDescriptionCmake331 =>
+      'Herramienta de compilación nativa ARM64 para C++ moderno y NDK de Android';
+
+  @override
+  String get packageNameFlutter => 'SDK de Flutter y Dart (3.47.8 / 3.50.0)';
+
+  @override
+  String get packageNameNodejs => 'Node.js y npm (LTS)';
+
+  @override
+  String get packageNamePython => 'Pitón 3';
+
+  @override
+  String get packageNameRustArm64 => 'Óxido y carga (Android ARM64)';
+
+  @override
+  String get packageNameBuildEssential =>
+      'Herramientas de compilación de C++ (GCC/Clang)';
+
+  @override
+  String get packageNameGoLsp => 'Servidor de idiomas Go & Gopls';
+
+  @override
+  String get packageNameAntigravityCli => 'CLI antigravedad (agy)';
+
+  @override
+  String get packageNameClaudeCode => 'Claude Código CLI (claude)';
+
+  @override
+  String get packageNameDeepseekHarness => 'CLI del arnés DeepSeek (dsh)';
+
+  @override
+  String get packageNameAndroidSdk => 'SDK de Android y Java 17';
+
+  @override
+  String get packageNameAndroidSdkToolsArm64 =>
+      'Conjunto de herramientas de compilación SDK (ARM64)';
+
+  @override
+  String get packageNameOpenjdk17 => 'Java OpenJDK 17 (LTS)';
+
+  @override
+  String get packageNameOpenjdk21 => 'Java OpenJDK 21 (LTS)';
+
+  @override
+  String get packageNameApkSigningTools =>
+      'Firmante de APK, Zipalign y Bundletool';
+
+  @override
+  String get packageNameBuildFix => 'Corrección del entorno de compilación';
+
+  @override
+  String get packageNameFlutterReleaseEngine =>
+      'Motor de compilación de lanzamiento de Flutter (QEMU x86_64)';
+
+  @override
+  String get packageNameNdkR27b => 'NDK r27b (ARM64 LTS)';
+
+  @override
+  String get packageNameNdkR28b => 'NDK r28b (28.2.13676358 LTS)';
+
+  @override
+  String get packageNameMoldLinker => 'Enlazador de molde de alta velocidad';
+
+  @override
+  String get packageNameDesktopBuildTools =>
+      'Herramientas de compilación de escritorio (PC) de Linux';
+
+  @override
+  String get packageNamePlatformAndroid36 => 'Plataforma SDK de Android 36';
+
+  @override
+  String get packageNamePlatformAndroid35 => 'Plataforma SDK de Android 35';
+
+  @override
+  String get packageNamePlatformAndroid34 => 'Plataforma SDK de Android 34';
+
+  @override
+  String get packageNameTypescriptLsp =>
+      'Complemento IDE de JavaScript y TypeScript';
+
+  @override
+  String get packageNameHtmlCssLsp => 'Complemento IDE HTML y CSS';
+
+  @override
+  String get packageNameYamlJsonLsp => 'Complemento IDE YAML y JSON';
+
+  @override
+  String get packageNameMarkdownLsp => 'Complemento IDE Markdown (Marksman)';
+
+  @override
+  String get packageNameVueLsp => 'Complemento IDE de Vue.js';
+
+  @override
+  String get packageNamePhpLsp => 'Complemento PHP IDE';
+
+  @override
+  String get packageNamePythonLsp => 'Complemento IDE de Python';
+
+  @override
+  String get packageNameClangdLsp => 'Servidor de lenguaje C/C++ (Clangd)';
+
+  @override
+  String get packageNameJavaLsp => 'Servidor de lenguaje Java (JDTLS)';
+
+  @override
+  String get packageNameKotlinLsp => 'Servidor de idiomas Kotlin';
+
+  @override
+  String get packageNameGit => 'git';
+
+  @override
+  String get packageNameGitLfs =>
+      'Git LFS (almacenamiento de archivos grandes)';
+
+  @override
+  String get packageNameGhCli => 'CLI de GitHub (gh)';
+
+  @override
+  String get packageNameRipgrep => 'Ripgrep (rg)';
+
+  @override
+  String get packageNameBun => 'Bun (tiempo de ejecución rápido de JS/TS)';
+
+  @override
+  String get packageNamePnpm => 'pnpm (Administrador rápido de paquetes)';
+
+  @override
+  String get packageNameUv => 'uv (cadena de herramientas rápida de Python)';
+
+  @override
+  String get packageNameProtobufCompiler =>
+      'Compilador Protobuf y gRPC (protocolo)';
+
+  @override
+  String get packageNameSqliteDev =>
+      'Bibliotecas de desarrollo SQLite3, OpenSSL y FFI';
+
+  @override
+  String get packageNameBox64Emulator => 'Box64 (emulador x86_64)';
+
+  @override
+  String get packageNameVulkanGraphics =>
+      'Controladores Vulkan 3D y Mesa Turnip';
+
+  @override
+  String get packageNameBuildClean => 'Limpiar y reparar construcción';
+
+  @override
+  String get packageNameQuantumIdeUpdate =>
+      'Actualizador de Quantum IDE y reparación del SDK';
+
+  @override
+  String get packageGroupAndroidPlatform => 'Plataforma del SDK de Android';
+
+  @override
+  String get packageGroupAndroidNdk => 'NDK de Android';
+
+  @override
+  String get packageGroupJavaOpenjdk => 'Java OpenJDK';
+
+  @override
+  String get packageCategoryBuildTools => 'Herramientas de compilación';
+
+  @override
+  String get packageCategoryLanguages => 'Lenguajes';
+
+  @override
+  String get packageCategoryAiTools => 'Herramientas de IA';
+
+  @override
+  String get packageCategoryIdePlugins => 'Complementos del IDE';
+
+  @override
+  String get packageCategorySdkPlatforms => 'Plataformas del SDK';
+
+  @override
+  String get packageCategorySystem => 'Sistema';
+
+  @override
+  String get packageCategoryWeb => 'Web';
+
+  @override
+  String get packageCategoryTools => 'Herramientas';
+
+  @override
+  String get packagesSearchHint => 'Buscar paquetes…';
+
+  @override
+  String get noPackagesFound => 'No se encontraron paquetes';
+
+  @override
+  String packageVersionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '# versiones',
+      one: '# versión',
+      zero: 'Sin versiones',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get installedStatus => 'Instalado';
+
+  @override
+  String get packageNameGradle813 => 'Gradle 8.13 y acelerador de compilación';
+
+  @override
+  String get packageNameCmake331 => 'CMake 3.31.0 y Ninja (ARM64 nativo)';
+
+  @override
+  String get packageStatusInstalled => 'Instalado';
+
+  @override
+  String get packageStatusNotInstalled => 'No instalado';
+
+  @override
+  String get packageSectionAbout => 'ACERCA DE ESTE PAQUETE';
+
+  @override
+  String get packageSectionBinaries => 'COMANDOS Y BINARIOS INCLUIDOS';
+
+  @override
+  String get packageSectionSystemPath => 'UBICACIÓN DEL SISTEMA';
+
+  @override
+  String get packageSectionInstallCommand => 'COMANDO DE INSTALACIÓN';
+
+  @override
+  String get packageCopiedCommand =>
+      'Comando de instalación copiado al portapapeles.';
+
+  @override
+  String get packageUpdateReinstallAction => 'Actualizar / reinstalar paquete';
+
+  @override
+  String get packageInstallNotDetected =>
+      'El comando terminó correctamente, pero no se detectó el paquete. Revisa el registro y las rutas de instalación.';
+
+  @override
+  String get packageRequiresUbuntu =>
+      'Este paquete requiere Ubuntu/apt, pero el rootfs de Ubuntu con acceso root no está listo. Inicia o repara Ubuntu PRoot en los ajustes del entorno.';
+
+  @override
+  String packageInstallStarted(String name) {
+    return 'Iniciando instalación: $name…';
+  }
+
+  @override
+  String packageInstallSucceeded(String name) {
+    return 'El paquete $name se instaló correctamente.';
+  }
+
+  @override
+  String packageInstallExitCode(int code) {
+    return 'El proceso terminó con el código $code.';
+  }
+
+  @override
+  String packageInstallingName(String name) {
+    return 'Instalando: $name';
+  }
+
+  @override
+  String packageUpdatingName(String name) {
+    return 'Actualizando: $name';
+  }
+
+  @override
+  String get packageRunningStatus => 'En ejecución…';
+
+  @override
+  String get packageErrorStatus => 'Error';
+
+  @override
+  String get packageStopAction => 'Detener';
+
+  @override
+  String get packageRetryAction => 'Reintentar';
+
+  @override
+  String get packageEnvironmentRootfs =>
+      'Entorno: Native Root + Ubuntu (instalación mediante apt)';
+
+  @override
+  String get packageEnvironmentNative =>
+      'Entorno: Android Native Root Kernel (sin Ubuntu)';
+
+  @override
+  String get packageEnvironmentProot => 'Entorno: Android PRoot';
+
+  @override
+  String get packageCheckUpdatesTooltip =>
+      'Busque actualizaciones de paquetes y CLI';
+
+  @override
+  String get packageCheckingUpdates =>
+      'Comprobando paquetes y agentes CLI en busca de actualizaciones...';
+
+  @override
+  String get packageCheckUpdatesComplete =>
+      'Inventario de paquetes y verificación de actualización completadas.';
+
+  @override
+  String packageEnvCurrent(String glibc) {
+    return 'El entorno Linux es actual (Ubuntu 24.04 / GLIBC $glibc)';
+  }
+
+  @override
+  String packageEnvSummary(String os, String glibc, String flutter) {
+    return 'SO: $os · GLIBC: $glibc · Flutter: $flutter';
+  }
+
+  @override
+  String get packageBaseImageIncludes =>
+      'La imagen base incluye Git, Node.js, Python 3, Clang/CMake, JDK 17 y Flutter.';
+
+  @override
+  String get packageMigrationToUbuntuTitle =>
+      'Actualice a Ubuntu 24.04 + Flutter 3.50';
+
+  @override
+  String get packageMigrationStartedTitle => 'Actualización del entorno Linux';
+
+  @override
+  String get packageMigrationWhatChanges => 'Qué cambiará:';
+
+  @override
+  String get packageMigrationUbuntu => 'Ubuntu 20.04 → Ubuntu 24.04 LTS';
+
+  @override
+  String get packageMigrationGlibc =>
+      'GLIBC 2.31 → GLIBC 2.39 (requerido por Dart 3.14)';
+
+  @override
+  String get packageMigrationFlutter => 'Aleteo 3.47.8 → Aleteo 3.50.0';
+
+  @override
+  String get packageMigrationWhatPreserved => 'Qué se preservará:';
+
+  @override
+  String get packageMigrationProjectFiles =>
+      'Proyectos (/root/projects), .ssh, .gitconfig y .gemini';
+
+  @override
+  String get packageMigrationIdeSettings =>
+      'Configuración de IDE y carpetas abiertas del espacio de trabajo';
+
+  @override
+  String get systemCleanerTitle => 'Eliminar basura del sistema';
+
+  @override
+  String get systemCleanerSubtitle =>
+      'Cachés Gradle, Dart, npm y APT, además de archivos temporales';
+
+  @override
+  String get systemCleanAction => 'Limpio';
+
+  @override
+  String get systemCleanerDialogTitle => 'Limpieza del sistema';
+
+  @override
+  String get systemCleanerScanProgress =>
+      'Escaneando cachés y archivos temporales...';
+
+  @override
+  String systemCleanerScanError(String error) {
+    return 'Error de escaneo: $error';
+  }
+
+  @override
+  String systemCleanerFreedSpace(String size) {
+    return 'Liberado $size';
+  }
+
+  @override
+  String systemCleanerDeleteSelected(String size) {
+    return 'Eliminar ($size)';
+  }
+
+  @override
+  String get systemCleanerNothingSelected => 'Nada que borrar';
+
+  @override
+  String get packageCliAgentsSubtitle =>
+      'Agentes terminales autónomos: Antigravity CLI, Claude Code y DeepSeek Harness';
+
+  @override
+  String get packageCheckingOfficialCliUpdates =>
+      'Buscando actualizaciones oficiales del agente CLI...';
+
+  @override
+  String get packageCliChecking => 'De cheques…';
+
+  @override
+  String get packageCliUpdates => 'Actualizaciones';
+
+  @override
+  String packageCliUpdateAvailable(String version) {
+    return 'La versión v$version está disponible. Toque para actualizar.';
+  }
+
+  @override
+  String get packageCliUpdate => 'Actualizar';
+
+  @override
+  String get packageCliUpToDate => 'A hoy';
+
+  @override
+  String packageCliUpdateToVersion(String version) {
+    return 'Actualización a v$version';
+  }
+
+  @override
+  String get packageImageBadge => 'En imagen';
+
+  @override
+  String get packageDetailsAction => 'Detalles';
+
+  @override
+  String packageMegabytesFormat(String size) {
+    return '${size}MB';
+  }
+
+  @override
+  String packageKilobytesFormat(String size) {
+    return '${size}KB';
+  }
+
+  @override
+  String get packageCliAgentsTitle => 'Agentes CLI de desarrollo';
+
+  @override
+  String get packageInstallStopped => 'Instalación cancelada por el usuario.';
+
+  @override
+  String get uiKeyboard62384 => 'Teclado';
+
+  @override
+  String get uiMoreCommandsPanelSettings8759b =>
+      'Más comandos y configuraciones del panel';
+
+  @override
+  String get uiConfigureButtons9a374 => 'Configurar botones';
+
+  @override
+  String get uiAddTerminalButton47a06 => 'Botón Agregar terminal';
+
+  @override
+  String get uiButtonLabel0195c => 'Etiqueta del botón';
+
+  @override
+  String get uiCommand2e689 => 'Dominio';
+
+  @override
+  String get uiCanceldc4f0 => 'Cancelar';
+
+  @override
+  String get uiAdd9f176 => 'Agregar';
+
+  @override
+  String get uiTerminalActionBarSetup17a1f =>
+      'Configuración de la barra de acciones del terminal';
+
+  @override
+  String get uiResetDefaults665e5 => 'Restablecer valores predeterminados';
+
+  @override
+  String get uiShowMoreGridButtona2edf =>
+      'Mostrar el botón \"Más\" (Cuadrícula)';
+
+  @override
+  String get uiSingleRowCompactMode92ca3 => 'Modo compacto de una sola fila';
+
+  @override
+  String get uiSingleHorizontalScrollStrip5e672 =>
+      'Tira de desplazamiento horizontal única';
+
+  @override
+  String get uiAddCustomCommandScript6db3f =>
+      'Agregar comando/script personalizado';
+
+  @override
+  String get uiKeysListToggleVisibilityDeleteabd7a =>
+      'Lista de claves (alternar visibilidad/eliminar):';
+
+  @override
+  String get uiDelete1da4c => 'Borrar';
+
+  @override
+  String get uiTabAutocomplete12f43 => 'Pestaña / Autocompletar';
+
+  @override
+  String get uiToggleCtrl33dbb => 'Alternar control';
+
+  @override
+  String get uiToggleAltc76a1 => 'Alternar Alt';
+
+  @override
+  String get uiEnterConfirm5ac42 => 'Ingresar / Confirmar';
+
+  @override
+  String get uiInterruptProcessCtrlC56fb7 => 'Interrumpir proceso (Ctrl+C)';
+
+  @override
+  String get uiToolsAiHubb6905 =>
+      'Centro de herramientas e inteligencia artificial';
+
+  @override
+  String get uiInsertFilePathf0308 => 'Insertar ruta de archivo';
+
+  @override
+  String get uiPasteFromClipboard2b29e => 'Pegar desde el portapapeles';
+
+  @override
+  String get uiLeft89404 => 'Izquierda';
+
+  @override
+  String get uiUpa7dd0 => 'Arriba';
+
+  @override
+  String get uiDowna7bb5 => 'Abajo';
+
+  @override
+  String get uiRightb91a5 => 'Bien';
+
+  @override
+  String get uiToggleShift32db6 => 'Alternar cambio';
+
+  @override
+  String get uiKeyboardHoldToConfigureButtons8f18c =>
+      'Teclado (Mantenga presionado para configurar los botones)';
+
+  @override
+  String get uiAllCommandsShortcutsSymbolsb9ee8 =>
+      'Todos los comandos, atajos y símbolos';
+
+  @override
+  String get uiDeleteCharacterBackspaceDelete705cc =>
+      'Eliminar carácter (Retroceso / Eliminar)';
+
+  @override
+  String get uiUpCommandHistoryeb8c9 => 'Arriba (historial de comandos)';
+
+  @override
+  String get uiEndOfLineEnd71bb5 => 'Fin de línea (Fin)';
+
+  @override
+  String get uiToggleKeyboard18f57 => 'Alternar teclado';
+
+  @override
+  String get uiSelectAll10b05 => 'Seleccionar todo';
+
+  @override
+  String get uiCopyAll506de => 'Copiar todo';
+
+  @override
+  String get uiTextSelectione6353 => 'Selección de texto';
+
+  @override
+  String get uiClearCL03c75 => 'Borrar (C-L)';
+
+  @override
+  String get uiCZSuspendd0ad6 => 'C-Z (Suspender)';
+
+  @override
+  String get uiCALineStartc4d32 => 'C-A (Inicio de línea)';
+
+  @override
+  String get uiCELineEnd324f3 => 'C-E (final de línea)';
+
+  @override
+  String get uiCUEraseLine3c811 => 'C-U (Borrar línea)';
+
+  @override
+  String get uiCWEraseWord685aa => 'C-W (borrar palabra)';
+
+  @override
+  String get uiGitLogGraph84767 => 'git log (gráfico)';
+
+  @override
+  String get uiAdditionalKeysCommands1a7e8 => 'Teclas y comandos adicionales';
+
+  @override
+  String get uiConfigureTerminalKeysPluginsd5e7d =>
+      'Configurar claves y complementos de terminal';
+
+  @override
+  String get uiToggleMoreButtonAddCustomCommandsd8427 =>
+      'Alternar el botón \"Más\", agregar comandos personalizados, administrar claves de complementos';
+
+  @override
+  String get uiNavigationSelectioned302 => 'NAVEGACIÓN Y SELECCIÓN';
+
+  @override
+  String get uiQuickCommandsf08e6 => 'COMANDOS RÁPIDOS';
+
+  @override
+  String get uiSpecialSymbolsff833 => 'SÍMBOLOS ESPECIALES';
+
+  @override
+  String get uiSaveFiledbfef => 'Guardar archivo';
+
+  @override
+  String get uiSaveCurrentActiveFileChangesTod8990 =>
+      'Guarde los cambios del archivo activo actual en el disco';
+
+  @override
+  String get uiFormatDocument1a258 => 'Dar formato al documento';
+
+  @override
+  String get uiFormatCodeInTheCurrentActiveb5bb7 =>
+      'Formatear el código en el documento activo actual usando LSP';
+
+  @override
+  String get uiToggleWordWrap7d3fb => 'Alternar ajuste de palabras';
+
+  @override
+  String get uiToggleLineWrappingInTheEditor56e99 =>
+      'Alternar ajuste de línea en la ventana gráfica del editor';
+
+  @override
+  String get uiToggleLineNumbers5e54e => 'Alternar números de línea';
+
+  @override
+  String get uiShowOrHideEditorLineNumbers4cb24 =>
+      'Mostrar u ocultar la columna de números de línea del editor';
+
+  @override
+  String get uiToggleMinimap38a12 => 'Alternar minimapa';
+
+  @override
+  String get uiShowOrHideTheVisualEditor8467e =>
+      'Mostrar u ocultar la vista previa del mapa de código del editor visual';
+
+  @override
+  String get uiToggleFormatOnSave7f677 => 'Alternar formato al guardar';
+
+  @override
+  String get uiAutomaticallyFormatFilesWheneverTheyAre74794 =>
+      'Formatee archivos automáticamente cada vez que se guarden';
+
+  @override
+  String get uiRunProject29d45 => 'Ejecutar proyecto';
+
+  @override
+  String get uiBuildAndRunTheCurrentFlutter2f5f7 =>
+      'Construya y ejecute el proyecto Flutter/Dart actual';
+
+  @override
+  String get uiStopRunningProjecta1132 => 'Dejar de ejecutar el proyecto';
+
+  @override
+  String get uiStopTheCurrentlyRunningProjectProcess066a2 =>
+      'Detener el proceso del proyecto actualmente en ejecución';
+
+  @override
+  String get uiOpenSettingsb138c => 'Abrir configuración';
+
+  @override
+  String get uiGoToTheGlobalApplicationSettingsd5510 =>
+      'Vaya a la pantalla de configuración global de la aplicación';
+
+  @override
+  String get uiShowTerminalPanel131cb => 'Mostrar panel de terminales';
+
+  @override
+  String get uiOpenTheBottomPanelWithThe2724a =>
+      'Abra el panel inferior con la vista de terminal';
+
+  @override
+  String get uiCloseCurrentEditorTab12f57 =>
+      'Cerrar la pestaña del editor actual';
+
+  @override
+  String get uiCloseTheActiveFileAndTab26f3a =>
+      'Cerrar el archivo activo y el panel de pestañas';
+
+  @override
+  String get uiToggleThemeMode537f5 => 'Alternar modo de tema';
+
+  @override
+  String get uiSwitchBetweenLightAndDarkVisual03aec =>
+      'Cambiar entre temas visuales claros y oscuros';
+
+  @override
+  String get uiFindAndReplace06715 => 'Buscar y reemplazar';
+
+  @override
+  String get uiOpenFindAndReplacePanelCtrl64b41 =>
+      'Abrir el panel de buscar y reemplazar (Ctrl+H)';
+
+  @override
+  String get uiFindInFile1eeed => 'Buscar en archivo';
+
+  @override
+  String get uiOpenFindPanelCtrlF7e5fe => 'Abrir panel de búsqueda (Ctrl+F)';
+
+  @override
+  String get uiCutLine15cab => 'Línea de corte';
+
+  @override
+  String get uiCutTheCurrentLine334fa => 'Cortar la línea actual';
+
+  @override
+  String get uiDuplicateLineaa8ff => 'Línea duplicada';
+
+  @override
+  String get uiDuplicateTheCurrentLineBelowd1f09 =>
+      'Duplica la línea actual a continuación';
+
+  @override
+  String get uiDeleteLine7f02d => 'Eliminar línea';
+
+  @override
+  String get uiDeleteTheCurrentLinef4b3a => 'Eliminar la línea actual';
+
+  @override
+  String get uiMoveLineUpc6ad9 => 'Mover alineación';
+
+  @override
+  String get uiMoveTheCurrentLineUpceaab =>
+      'Mover la alineación actual hacia arriba';
+
+  @override
+  String get uiMoveLineDown01fee => 'Mover línea hacia abajo';
+
+  @override
+  String get uiMoveTheCurrentLineDownd3235 =>
+      'Mover la línea actual hacia abajo';
+
+  @override
+  String get uiSelectAll4a529 => 'Seleccionar todo';
+
+  @override
+  String get uiSelectAllTextInFileaa7c5 =>
+      'Seleccionar todo el texto en el archivo';
+
+  @override
+  String get uiMultiCursorAllOccurrences883f5 =>
+      'Cursor múltiple: todas las apariciones';
+
+  @override
+  String get uiAddCursorToAllOccurrencesOf9f787 =>
+      'Agregar cursor a todas las apariciones del texto seleccionado';
+
+  @override
+  String get uiFoldAll650bc => 'Doblar todo';
+
+  @override
+  String get uiFoldAllCodeBlocksInFile82e26 =>
+      'Doblar todos los bloques de código en un archivo';
+
+  @override
+  String get uiUnfoldAllfc26c => 'Desplegar todo';
+
+  @override
+  String get uiUnfoldAllFoldedCodeBlocks6a4c5 =>
+      'Despliegue todos los bloques de código plegados';
+
+  @override
+  String get uiRunTests052c8 => 'Ejecutar pruebas';
+
+  @override
+  String get uiRunTestsForTheCurrentProjectefe70 =>
+      'Ejecutar pruebas para el proyecto actual.';
+
+  @override
+  String get uiClearTerminal9f2c2 => 'Borrar terminal';
+
+  @override
+  String get uiClearTerminalOutput33d3e => 'Borrar salida del terminal';
+
+  @override
+  String get uiTogglePanele75e6 => 'Panel de alternancia';
+
+  @override
+  String get uiHideShowBottomPanel99368 => 'Ocultar/mostrar panel inferior';
+
+  @override
+  String get uiShowProblems5f204 => 'Mostrar problemas';
+
+  @override
+  String get uiOpenProblemsPanelErrorsAndWarningse89fc =>
+      'Abrir panel de problemas (errores y advertencias)';
+
+  @override
+  String get uiTypeACommandc4b0f => 'Escribe un comando...';
+
+  @override
+  String get uiCommandsafff5 => 'COMANDOS';
+
+  @override
+  String get uiCopyPath9ffa1 => 'Copiar ruta';
+
+  @override
+  String get uiShareFile54019 => 'compartir archivo';
+
+  @override
+  String get uiAddTerminalKey0d160 => 'Agregar clave de terminal';
+
+  @override
+  String get uiKeyLabelEGGitRun9cda2 =>
+      'Etiqueta de clave (por ejemplo, Git, Ejecutar)';
+
+  @override
+  String get uiCommandOrSymbolc316d => 'Comando o símbolo';
+
+  @override
+  String get uiRow9f8a4 => 'Fila:';
+
+  @override
+  String get uiRow105c7e => 'Fila 1';
+
+  @override
+  String get uiRow27982b => 'Fila 2';
+
+  @override
+  String get uiUiKeypadCustomizer6655b =>
+      'Personalizador de interfaz de usuario y teclado';
+
+  @override
+  String get uiResetDefaults384cd => 'Restablecer valores predeterminados';
+
+  @override
+  String get uiSave0d1a0 => 'Ahorrar';
+
+  @override
+  String get uiVirtualKeysc3b8c => 'Claves virtuales';
+
+  @override
+  String get uiTerminalTabsef0e0 => 'Pestañas de terminales';
+
+  @override
+  String get uiSidebar055e3 => 'Barra lateral';
+
+  @override
+  String get uiBottomNav94f09 => 'Navegación inferior';
+
+  @override
+  String get uiAiPromptJson4f27f => 'Aviso de IA y JSON';
+
+  @override
+  String get uiLiveKeypadPreviewf1975 => 'VISTA PREVIA DEL TECLADO EN VIVO:';
+
+  @override
+  String get uiButtonHeight2342f => 'Altura del botón';
+
+  @override
+  String get uiFontSize8ed0a => 'Tamaño de fuente';
+
+  @override
+  String get uiCompact1RowModebef73 => 'Modo compacto de 1 fila';
+
+  @override
+  String get uiShowMoreGridButton281ad =>
+      'Mostrar el botón \"Más\" (Cuadrícula)';
+
+  @override
+  String get uiAddCustomKeyCommandb7ac6 =>
+      'Agregar clave/comando personalizado';
+
+  @override
+  String get uiTerminal04873 => 'Terminal';
+
+  @override
+  String get uiRun495ff => 'Correr';
+
+  @override
+  String get uiBuildLogs62f5a => 'Crear registros';
+
+  @override
+  String get uiAppLogsAdb6bf9c => 'Registros de aplicaciones y ADB';
+
+  @override
+  String get uiProblemsa6e96 => 'Problemas';
+
+  @override
+  String get uiDebugger320c7 => 'Depurador';
+
+  @override
+  String get uiScreenUsbeb3a8 => 'Pantalla y USB';
+
+  @override
+  String get uiExplorer13140 => 'Explorador';
+
+  @override
+  String get uiSearchc3592 => 'Buscar';
+
+  @override
+  String get uiStructure3acc1 => 'Estructura';
+
+  @override
+  String get uiDiskAnalyzere7b49 => 'Analizador de discos';
+
+  @override
+  String get uiProblems475df => 'Problemas';
+
+  @override
+  String get uiPreview2379f => 'Avance';
+
+  @override
+  String get uiPackages44da3 => 'Paquetes';
+
+  @override
+  String get uiRun77b4f => 'Correr';
+
+  @override
+  String get uiBuildApk81122 => 'Construir APK';
+
+  @override
+  String get uiLiveShare69662 => 'Compartir en vivo';
+
+  @override
+  String get uiPlugins14dda => 'Complementos';
+
+  @override
+  String get uiIdeLogsa8477 => 'Registros IDE';
+
+  @override
+  String get uiShowMobileBottomNavigationd7bd8 =>
+      'Mostrar navegación inferior móvil';
+
+  @override
+  String get uiButtonFilesdabbe => 'Botón \"Archivos\"';
+
+  @override
+  String get uiButtonEditora3327 => 'Botón \"Editor\"';
+
+  @override
+  String get uiButtonTerminale0a43 => 'Botón \"Terminal\"';
+
+  @override
+  String get uiCopyPromptForAiAgentdc01b =>
+      'Solicitud de copia para el agente AI';
+
+  @override
+  String get uiSort3f40d => 'Clasificar';
+
+  @override
+  String get uiFullUiCustomizerTabsCodeForAi7289f =>
+      '🎨 Personalizador de interfaz de usuario completo, pestañas y código para IA';
+
+  @override
+  String get uiHideToLeaveMoreSpaceForCustom9fa67 =>
+      'Ocultar para dejar más espacio para teclas de comando personalizadas';
+
+  @override
+  String get uiUiLayoutSavedToQuantumPluginsUic1bc3 =>
+      '¡Diseño de interfaz de usuario guardado en .quantum/plugins/ui_layout.json!';
+
+  @override
+  String get uiPromptAndJsonCopiedPasteIntoInf87e6 =>
+      '📋 ¡Aviso y JSON copiado! Pegar en el agente de la terminal.';
+
+  @override
+  String get uiLiveTweakUiExportLayoutForAi9b7b3 =>
+      'Ajuste en vivo la interfaz de usuario y exporte el diseño para el agente de IA';
+
+  @override
+  String get uiReorderToggleKeysDragHandleToReorderc1c30 =>
+      'REORDENAR Y ALTERNAR TECLAS (Arrastre el controlador para reordenar):';
+
+  @override
+  String get uiTerminalPanelTabsToggleVisibilityDragTo20305 =>
+      'PESTAÑAS DEL PANEL DE TERMINALES (Alternar visibilidad y arrastrar para reordenar):';
+
+  @override
+  String get uiSidebarActivityBarToggleVisibilityDragToa0a51 =>
+      'BARRA DE ACTIVIDAD DE LA BARRA LATERAL (alternar visibilidad y arrastrar para reordenar):';
+
+  @override
+  String get uiQuickSwitcherBarAtTheBottomOf700dd =>
+      'Barra de cambio rápido en la parte inferior de la pantalla';
+
+  @override
+  String get uiRunAnAgentAgyClaudeInThe65167 =>
+      'Ejecute un agente (agy / Claude) en la terminal QuantumIDE y pídale que cambie la interfaz de usuario: edita el complemento JSON directamente y lo actualiza en vivo.';
+
+  @override
+  String get uiCustomizeButtonsTabs4f9c2 => 'Personalizar botones y pestañas';
+
+  @override
+  String uiAgentLayoutPrompt(String json) {
+    return '# Instrucción para el agente de IA en la terminal (agy/Antigravity):\nGuarde la siguiente configuración de diseño de interfaz de usuario JSON en:\n`.quantum/plugins/ui_layout.json`\n(o en `/root/.quantum/plugins/ui_layout.json`)\nQZLINEBREAK ¡QuantumIDE aplicará instantáneamente el diseño en tiempo real!\nQZLINEBREAK ```json\n$json\n``` QZLINEBREAK';
+  }
+
+  @override
+  String uiLayoutKeyHeightFont(String height, String font) {
+    return 'Altura: ${height}px | Fuente: ${font}px';
+  }
+
+  @override
+  String uiActiveKeysCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '# teclas activas',
+      one: '# tecla activa',
+      zero: 'Sin teclas activas',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get scrBackToQuantumide799b18 => 'Volver a QuantumIDE';
+
+  @override
+  String get scrBranchConversation681a60 => 'Conversación de rama';
+
+  @override
+  String get scrViewAgentRun2ffcd0 => 'Ver ejecución del agente';
+
+  @override
+  String get scrOpenSidebar24d219 => 'Abrir barra lateral';
+
+  @override
+  String get scrNewChat364e70 => 'Nuevo chat';
+
+  @override
+  String get scrListeningSpeakYourMessage9f5f5f =>
+      '🎙️ Escuchando... Di tu mensaje';
+
+  @override
+  String get scrAttachFiles137135 => 'Adjuntar archivos';
+
+  @override
+  String get scrSearchChats9ad51d => 'Buscar chats';
+
+  @override
+  String get scrRenameChat3c1a5c => 'Cambiar el nombre del chat';
+
+  @override
+  String get scrChatTitleebf6ab => 'Título del chat';
+
+  @override
+  String get scrTableMarkdownCopiedToClipboardab1079 =>
+      'Rebaja de tabla copiada al portapapeles';
+
+  @override
+  String get scrTableCopiedAsCsvExcelFormat5b8991 =>
+      'Tabla copiada como CSV (formato Excel)';
+
+  @override
+  String get scrShareImageeed2ce => 'Compartir imagen';
+
+  @override
+  String get scrSaveImage26b59e => 'Salvar el imagen';
+
+  @override
+  String get scrExpandTable2bc101 => 'Expandir tabla';
+
+  @override
+  String get scrCopyTableff4bcd => 'Copiar tabla';
+
+  @override
+  String get scrSearchWithinTable32a106 => 'Buscar dentro de la tabla…';
+
+  @override
+  String get scrEditMessage96116a => 'Editar mensaje';
+
+  @override
+  String get scrMessageCopiedToClipboard06eaef =>
+      'Mensaje copiado al portapapeles';
+
+  @override
+  String get scrCopyResponse462164 => 'Copiar respuesta';
+
+  @override
+  String get scrParametersCopied1560cd => 'Parámetros copiados';
+
+  @override
+  String get scrOutputCopied4f221e => 'Salida copiada';
+
+  @override
+  String get scrEditResend7e7f2d => 'Editar y reenviar';
+
+  @override
+  String get scrImageDeletedSuccessfullyddd079 =>
+      'Imagen eliminada exitosamente';
+
+  @override
+  String get scrRefreshGallery876b9a => 'Actualizar galería';
+
+  @override
+  String get scrQrPreviewbb98ca => 'Vista previa QR';
+
+  @override
+  String get scrReloadPage6e41ee => 'Recargar página';
+
+  @override
+  String get scrMobileLivePreviewQre25d8e => 'Vista previa móvil en vivo (QR)';
+
+  @override
+  String get scrOpenInBrowser56c8f9 => 'Abrir en el navegador';
+
+  @override
+  String get scrNoFileSelectedf76f1c => 'Ningún archivo seleccionado';
+
+  @override
+  String get scrCopiedUrlToClipboard12c5db => 'URL copiada al portapapeles';
+
+  @override
+  String get scrNetworkAdapter79a3f5 => 'Adaptador de red';
+
+  @override
+  String get scrCopyUrl1ad646 => 'Copiar URL';
+
+  @override
+  String get scrNoFilesOpenToPreview231b60 =>
+      'No hay archivos abiertos para obtener una vista previa';
+
+  @override
+  String get scrLivePreviewa62da9 => 'Vista previa en vivo';
+
+  @override
+  String get scrDeviceSimulatorIphoneGalaxyIpada43ef6 =>
+      'Simulador de dispositivo (iPhone, Galaxy, iPad)';
+
+  @override
+  String get scrGhpXxxxxxxxxxxxGithubPatXxxx888987 =>
+      'ghp_xxxxxxxxxxxx / github_pat_xxxx';
+
+  @override
+  String get scrOpenrouterApiKeySkOrV14cb859 =>
+      'Clave API de OpenRouter (sk-or-v1-...)';
+
+  @override
+  String get scrGoogleGeminiApiKey8b5435 => 'Clave API de Google Géminis';
+
+  @override
+  String get scrDeepseekApiKeyce51a0 => 'Clave API de DeepSeek';
+
+  @override
+  String get scrOpenaiApiKeyed0504 => 'Clave API de OpenAI';
+
+  @override
+  String get scrAnthropicClaudeApiKeye0b9b6 => 'Clave API de Claude antrópico';
+
+  @override
+  String get scrGroqApiKey1edb3d => 'Clave API de Groq';
+
+  @override
+  String get scrXaiGrokApiKey055efa => 'Clave API xAI (Grok)';
+
+  @override
+  String get scrMistralApiKey81c3ad => 'Clave API Mistral';
+
+  @override
+  String get scrTabAutocompletef85f02 => 'Pestaña / Autocompletar';
+
+  @override
+  String get scrHoldCtrl0c459a => 'Mantenga presionada la tecla Ctrl';
+
+  @override
+  String get scrHoldAlt9544e9 => 'Mantenga presionada la tecla Alt';
+
+  @override
+  String get scrHoldShift2f4dec => 'Mantenga presionada la tecla Mayús';
+
+  @override
+  String get scrEnterConfirma7e58b => 'Ingresar / Confirmar';
+
+  @override
+  String get scrPasteFromClipboard361c71 => 'Pegar desde el portapapeles';
+
+  @override
+  String get scrInterruptProcessCtrlC046af5 => 'Interrumpir proceso (Ctrl+C)';
+
+  @override
+  String get scrUpHistory76d36e => 'Arriba (Historia)';
+
+  @override
+  String get scrSearchLogs1b1751 => 'Buscar registros...';
+
+  @override
+  String get scrNewTaskCronJob2ce82a => 'Nueva tarea/trabajo cron';
+
+  @override
+  String get scrRecurringDailyCronJob06610e => 'Trabajo cron diario recurrente';
+
+  @override
+  String get scrAddTask44e578 => 'Agregar tarea';
+
+  @override
+  String get scrNoActiveTasksOrReminders9e9616 =>
+      'Sin tareas activas ni recordatorios';
+
+  @override
+  String get scrTaskTitleEGDrinkWaterbc0391 =>
+      'Título de la tarea (por ejemplo, beber agua)';
+
+  @override
+  String get scrPromptInstructionEGRemindMe42bd2d =>
+      'Aviso/Instrucción (por ejemplo, recordarme que beba agua)';
+
+  @override
+  String get scrTelegramBridgeConfiguredc1f885 =>
+      '¡Puente de Telegram configurado!';
+
+  @override
+  String get scrBotTokenFromBotfather7028e0 => 'Token de robot (de @BotFather)';
+
+  @override
+  String get scrAllowedChatIdOptionalFilter79d0a1 =>
+      'ID de chat permitido (filtro opcional)';
+
+  @override
+  String get scrLeaveBlankToAllowAnyChat92a58a =>
+      'Déjelo en blanco para permitir cualquier chat o restringirlo a su ID de Telegram.';
+
+  @override
+  String get scrMcpMarketplace3cd9c7 => 'Mercado MCP';
+
+  @override
+  String get scrReconnectAllc27d36 => 'Reconectar todo';
+
+  @override
+  String get scrStorageAccessFrameworkSaf50ac11 =>
+      'Marco de acceso al almacenamiento (SAF)';
+
+  @override
+  String get scrAgentMemoryRecall2bfa1b => 'Memoria y recuperación del agente';
+
+  @override
+  String get scrEnableLongTermRagMemoryStore73f349 =>
+      'Habilitar el almacenamiento de memoria RAG a largo plazo';
+
+  @override
+  String get scr2Threadsf113dd => '2 hilos';
+
+  @override
+  String get scr4Threadsa924fa => '4 hilos';
+
+  @override
+  String get scr6Threadsf8fb37 => '6 hilos';
+
+  @override
+  String get scr8Threads5795d5 => '8 hilos';
+
+  @override
+  String get scrCpu0aa1cde => 'procesador (0)';
+
+  @override
+  String get scr8Layers4c8ecb => '8 capas';
+
+  @override
+  String get scr16Layers09879c => '16 capas';
+
+  @override
+  String get scr24Layers3619b2 => '24 capas';
+
+  @override
+  String get scr32Layers81c43f => '32 capas';
+
+  @override
+  String get scr10Fast09026f => '10 (rápido)';
+
+  @override
+  String get scr20Balancedb48e84 => '20 (equilibrado)';
+
+  @override
+  String get scr30High257fd3 => '30 (alto)';
+
+  @override
+  String get scr50Ultra377fcc => '50 (ultra)';
+
+  @override
+  String get scr11Squarefb20a9 => 'Cuadrado 1:1';
+
+  @override
+  String get scr169Landscapecbee15 => '16:9 Paisaje';
+
+  @override
+  String get scr916Portrait9942b6 => '9:16 Retrato';
+
+  @override
+  String get scrEulerA1c4180 => 'Euler A.';
+
+  @override
+  String get scrDpm2m9fb4d2 => 'DPM++ 2M';
+
+  @override
+  String get scrImportGgufModel49311e => 'Importar GGUF / Modelo';
+
+  @override
+  String get scrPersonaName4a8baf => 'Nombre de persona';
+
+  @override
+  String get scrEGPythonExpert4fca29 => 'p.ej. Experto en Python';
+
+  @override
+  String get scrSystemPromptInstructions6f7595 =>
+      'Instrucciones de aviso del sistema';
+
+  @override
+  String get scrYouAreAnExpertPythonEngineerc7c260 =>
+      'Eres un ingeniero experto en Python...';
+
+  @override
+  String get scrWipeAllAppDataa3403e =>
+      '¿Borrar todos los datos de la aplicación?';
+
+  @override
+  String get scrWipeEverything68c59b => 'Limpiar todo';
+
+  @override
+  String get scrAllChatHistoryWipedCleanly0d53ed =>
+      'Todo el historial de chat se borró limpiamente.';
+
+  @override
+  String get scrVersion100Build19ef9ff => 'Versión 1.0.0 (compilación 1)';
+
+  @override
+  String get scrWipeAllLocalData4d16fb => 'Borrar todos los datos locales';
+
+  @override
+  String get scrHermesMemoryUpdatedSuccessfully843899 =>
+      '¡La memoria de Hermes se actualizó exitosamente!';
+
+  @override
+  String get scrResetEvolutionMemory3ece62 =>
+      '¿Restablecer la memoria de evolución?';
+
+  @override
+  String get scrMemoryResetToCleanDefaults07ce20 =>
+      'Restablecimiento de memoria para limpiar los valores predeterminados.';
+
+  @override
+  String get scrResetMemoryToDefaultsf56fd0 =>
+      'Restablecer la memoria a los valores predeterminados';
+
+  @override
+  String get scrSystemPersonas7d1565 => 'Personas del sistema';
+
+  @override
+  String get scrMakeDefault99e945 => 'Establecer como predeterminado';
+
+  @override
+  String get scrGenerationParametersSaved461ab5 =>
+      '¡Parámetros de generación guardados!';
+
+  @override
+  String get scrGlobalSystemPromptOptionalbe8e4d =>
+      'Aviso del sistema global (opcional)';
+
+  @override
+  String get scrDefaultGlobalInstructionsPrependedToAll00ce2d =>
+      'Instrucciones globales predeterminadas antepuestas a todos los chats...';
+
+  @override
+  String get scrMakeDefaultProvideraed357 => 'Hacer proveedor predeterminado';
+
+  @override
+  String get scrProviderTyped67c82 => 'Tipo de proveedor';
+
+  @override
+  String get scrDisplayName8d6b34 => 'Nombre para mostrar';
+
+  @override
+  String get scrBaseUrl1dbd61 => 'URL base';
+
+  @override
+  String get scrModelNameId66e1ea => 'Nombre/identificación del modelo';
+
+  @override
+  String get scrEGGpt4oOpencodeZenbf7902 => 'p.ej. gpt-4o, código abierto-zen';
+
+  @override
+  String get scrAutoExtractedAccessTokenFromCallback773cab =>
+      '✨ ¡Token de acceso extraído automáticamente de la URL de devolución de llamada!';
+
+  @override
+  String get scrFastmcpCalcfa794d => 'Cálculo FastMCP';
+
+  @override
+  String get scrPcToolsSse983c70 => 'Herramientas de PC (SSE)';
+
+  @override
+  String get scrNotionMcpfddf9b => 'Noción MCP';
+
+  @override
+  String get scrGithubMcp8d959f => 'MCP de GitHub';
+
+  @override
+  String get scrLinearMcp548d2e => 'MCP lineal';
+
+  @override
+  String get scrLocalMemory1c25a1 => 'Memoria Local';
+
+  @override
+  String get scrServerNameOptional44927d => 'Nombre del servidor (opcional)';
+
+  @override
+  String get scrEGLinearMcpNotionMcp27e6f7 =>
+      'p.ej. MCP lineal / Notion MCP / GitHub MCP';
+
+  @override
+  String get scrServerUrl1d5d1e => 'URL del servidor';
+
+  @override
+  String get scrHeaderKeyName981a3b => 'Nombre de la clave del encabezado';
+
+  @override
+  String get scrEGXApiKeyNotion114800 => 'p.ej. X-API-Key, versión de Notion';
+
+  @override
+  String get scrPasteTokene4e79a => 'Pegar ficha';
+
+  @override
+  String get scrOauthAuthorizationUrlPortal502dee =>
+      'URL/Portal de autorización de OAuth';
+
+  @override
+  String get scrAccessTokenOrRedirectCallbackUrl27da2d =>
+      'Token de acceso O URL de devolución de llamada de redireccionamiento';
+
+  @override
+  String get scrPasteAutoExtractToken52b272 =>
+      'Pegar y extraer token automáticamente';
+
+  @override
+  String get scrToggleMcpServers51b281 => 'Alternar servidores MCP';
+
+  @override
+  String get scrOpenInEditore7f612 => 'Abrir en el editor';
+
+  @override
+  String get scrFileDoesNotExist45372e => 'El archivo no existe';
+
+  @override
+  String get scrExtractZipe03f9b => 'Extraer ZIP';
+
+  @override
+  String get scrCompressToZiped33ff => 'Comprimir a ZIP';
+
+  @override
+  String get scrClosePreviewed326d => 'Cerrar vista previa';
+
+  @override
+  String get scrSortFiles0251b8 => 'Ordenar archivos';
+
+  @override
+  String get scrSearchInFolder463d56 => 'Buscar en carpeta...';
+
+  @override
+  String get scrScanProject997f01 => 'Proyecto de escaneo';
+
+  @override
+  String get scrPreviousMatch2504a1 => 'Partido anterior';
+
+  @override
+  String get scrNextMatch7b9643 => 'Próximo partido';
+
+  @override
+  String get scrToggleReplacebcfb9c => 'Alternar reemplazar';
+
+  @override
+  String get scrReplaceCurrentae13d7 => 'Reemplazar actual';
+
+  @override
+  String get scrReplaceAll9bc1c6 => 'Reemplazar todo';
+
+  @override
+  String get scrOpenAtLeast2FilesTo71f9ee =>
+      'Abra al menos 2 archivos para usar la vista dividida';
+
+  @override
+  String get scrForcePush87477f => 'Empuje forzado';
+
+  @override
+  String get scrOpenASqliteDatabase26ac1f => 'Abrir una base de datos SQLite';
+
+  @override
+  String get scrBrowseFiles91b808 => 'Explorar archivos';
+
+  @override
+  String get scrSelectFromTableName9c24ea => 'SELECCIONAR * DESDE nombre_tabla';
+
+  @override
+  String get scrRegularExpression469415 => 'Expresión regular';
+
+  @override
+  String get scrICaseInsensitive618b07 =>
+      'i (no distingue entre mayúsculas y minúsculas)';
+
+  @override
+  String get scrMMultiLine4c31cd => 'm (varias líneas)';
+
+  @override
+  String get scrSDotAll6c8dc6 => 's (punto-todo)';
+
+  @override
+  String get scrTestStringa5103f => 'Cadena de prueba';
+
+  @override
+  String get scrEnterRegexPattern4f16a7 =>
+      'Ingrese el patrón de expresiones regulares...';
+
+  @override
+  String get scrEnterTestStringcc7e1a => 'Introduzca la cadena de prueba...';
+
+  @override
+  String get scrEnterTextf211cc => 'Introduzca texto...';
+
+  @override
+  String get scrRetrySetupbdcb0f => 'Reintentar configuración';
+
+  @override
+  String get scrCopiedToClipboard0e7383 => 'Copiado al portapapeles';
+
+  @override
+  String get scrSendRequest590b37 => 'Enviar solicitud';
+
+  @override
+  String get scrRequestBodyJsonf8d74a => 'Cuerpo de la solicitud (JSON)';
+
+  @override
+  String get scrCopyResponsefab0fa => 'Copiar respuesta';
+
+  @override
+  String get scrCodeCopiedToClipboard7b46fa => 'Código copiado al portapapeles';
+
+  @override
+  String get scrAuto30278b => 'Actualizar página';
+
+  @override
+  String get scrAutoef590d => 'Clonar por URL';
+
+  @override
+  String get scrAutob3fd71 => 'Crear un token en el navegador (1 clic)';
+
+  @override
+  String get scrAutoa3cf8d => 'Clonar un repositorio público usando un enlace';
+
+  @override
+  String get scrAuto90edc1 => 'Clonar a URL/propietario/repositorio';
+
+  @override
+  String get scrAuto9da8b4 => 'Descargar completo';
+
+  @override
+  String get scrAuto8051f2 => 'Buscar repositorios o pegar URL...';
+
+  @override
+  String get scrAuto9b55d0 => 'Sucursal (opcional, por ejemplo principal)';
+
+  @override
+  String get scrAutocb2447 => 'Pegar desde el portapapeles';
+
+  @override
+  String get scrAutoaf4603 => 'Verificar actualizaciones de paquetes';
+
+  @override
+  String get scrAuto22b8b5 => 'Paquete de actualización';
+
+  @override
+  String get scrAuto35b97b => 'Crear un complemento';
+
+  @override
+  String get scrAutobd829e => 'Editar código';
+
+  @override
+  String get scrAuto3aac83 => '¿Eliminar el complemento?';
+
+  @override
+  String get scrAuto6331bf => 'Eliminar complemento';
+
+  @override
+  String get scrAuto5f6218 => 'Nombre del complemento';
+
+  @override
+  String get scrAutocf8a38 => 'Markdown copiado al portapapeles';
+
+  @override
+  String get scrAutof5f69b => 'editor abierto';
+
+  @override
+  String get scrAutoedd9ba => 'Copiar rebajas';
+
+  @override
+  String get scrAuto780f33 => 'Texto de error copiado';
+
+  @override
+  String get scrAuto7f8ef7 => 'Entrada copiada';
+
+  @override
+  String get scrAuto042814 => 'Memoria de fondo borrada';
+
+  @override
+  String get scrAuto86485c => 'Registros copiados al búfer';
+
+  @override
+  String get scrAutoa51b48 => 'Buscar por registros...';
+
+  @override
+  String get scrAutoe0dd3d => 'copiado HEX';
+
+  @override
+  String get scrAuto8341cd => 'Insertar hexagonal';
+
+  @override
+  String get scrAuto051263 => 'Insertar color()';
+
+  @override
+  String get scrAutob9a1cb => 'Copiar hexadecimal';
+
+  @override
+  String get scrAuto1d8f49 => '¡Se ha copiado el SHA de confirmación!';
+
+  @override
+  String get scrAutof671df => 'DIFERENCIAS Y CAMBIOS EN ARCHIVOS:';
+
+  @override
+  String get scrAutocee413 => 'Git Graph (todas las ramas)';
+
+  @override
+  String get scrAuto181337 => 'No se encontraron confirmaciones';
+
+  @override
+  String get scrAuto10a0b9 => 'Copiar SHA';
+
+  @override
+  String get scrAuto6c9b40 => 'Actualizar el árbol de Git';
+
+  @override
+  String get scrAuto80a8ba => 'Buscar por mensaje, autor, SHA o hilo...';
+
+  @override
+  String get scrAuto198429 => 'Actualizar datos';
 }

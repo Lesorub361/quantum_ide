@@ -85,7 +85,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get stop => 'Стоп';
 
   @override
-  String get hotReload => 'Hot Reload';
+  String get hotReload => 'Горячая перезагрузка';
 
   @override
   String get clear => 'Очистить';
@@ -94,7 +94,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get runProject => 'Запустить проект';
 
   @override
-  String get pubGet => 'Pub Get';
+  String get pubGet => 'Паб Get';
 
   @override
   String get setupSdk => 'Настроить SDK';
@@ -133,7 +133,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get colorPalette => 'Цветовая палитра';
 
   @override
-  String get customColor => 'Custom Color';
+  String get customColor => 'Пользовательский цвет';
 
   @override
   String get accentColor => 'Акцентный цвет';
@@ -248,10 +248,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Мобильная IDE с поддержкой AI, созданная на Flutter.\n© 2026 Quantum IDE';
 
   @override
-  String get ubuntuDarkPurple => 'Ubuntu Dark Purple';
+  String get ubuntuDarkPurple => 'Ubuntu Темно-фиолетовый';
 
   @override
-  String get pureDark => 'Pure Dark';
+  String get pureDark => 'Чистая тьма';
 
   @override
   String get searchProjects => 'Поиск проектов...';
@@ -3879,7 +3879,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get logcatInfoLevel => 'Инфо (I)';
 
   @override
-  String get logcatDebugLevel => 'Debug (D)';
+  String get logcatDebugLevel => 'Отладка (Д)';
 
   @override
   String get stopLiveStreamTooltip => 'Остановить live-поток';
@@ -5407,7 +5407,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Команда (напр. dart mcp-server или npx -y ...)';
 
   @override
-  String get mcpHttpUrlLabel => 'URL (Streamable HTTP / SSE)';
+  String get mcpHttpUrlLabel => 'URL-адрес (потоковая передача HTTP/SSE)';
 
   @override
   String get mcpEnvVarsLabel => 'Переменные окружения (KEY=VALUE, опционально)';
@@ -5590,7 +5590,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String cpuLoadIdle(String total, String ide) {
-    return 'CPU $total% · IDE $ide%';
+    return 'ЦП $total% · IDE $ide%';
   }
 
   @override
@@ -6050,4 +6050,1817 @@ class AppLocalizationsRu extends AppLocalizations {
   String errorPrefix(String message) {
     return 'Ошибка: $message';
   }
+
+  @override
+  String get packageDescriptionFlutter =>
+      'Инструментарий Google для создания нативных приложений на Dart и Flutter. Версия автоматически подбирается с учётом совместимости образа Ubuntu.';
+
+  @override
+  String get packageDescriptionNodejs =>
+      'Среда выполнения JavaScript и менеджер пакетов npm для современных инструментов, серверов и интерфейса командной строки.';
+
+  @override
+  String get packageDescriptionPython =>
+      'Язык программирования общего назначения (python3, pip, venv)';
+
+  @override
+  String get packageDescriptionRustArm64 =>
+      'Компилятор Rust, Cargo и rust-analyzer для разработки и кросс-компиляции приложений под Android ARM64.';
+
+  @override
+  String get packageDescriptionBuildEssential =>
+      'GCC, G++, Make и основные заголовки для компиляции C/C++ и собственных плагинов.';
+
+  @override
+  String get packageDescriptionGoLsp =>
+      'Компилятор Google Go и официальный языковой сервер gopls для полной поддержки языка Go.';
+
+  @override
+  String get packageDescriptionAntigravityCli =>
+      'Официальный инструмент CLI для моделей искусственного интеллекта Google Antigravity и автономной оркестровки агентов.';
+
+  @override
+  String get packageDescriptionClaudeCode =>
+      'Автономный помощник по кодированию CLI от Anthropic с полным выполнением функций терминала и редактированием файлов.';
+
+  @override
+  String get packageDescriptionDeepseekHarness =>
+      'Автономный агент DeepSeek для сложного рефакторинга, рассуждений и генерации тестов.';
+
+  @override
+  String get packageDescriptionAndroidSdk =>
+      'Необходимая база для сборок Android (Java 17, cmdline-tools, Platform-tools, Android 34)';
+
+  @override
+  String get packageDescriptionAndroidSdkToolsArm64 =>
+      'Полный набор инструментов для сборки Android ARM64 (34.0.0, 35.0.0, 35.0.1, 36.0.0), aapt2, aapt, zipalign, AIDL и ADB.';
+
+  @override
+  String get packageDescriptionOpenjdk17 =>
+      'Стандартный Java 17 JDK для сборок Android/Flutter Gradle (предварительно установлен в образе Ubuntu 24.04; можно переключить по умолчанию)';
+
+  @override
+  String get packageDescriptionOpenjdk21 =>
+      'Для плагина Android Gradle 8.5+, Gradle 8.10+ и современных сборок Flutter требуется современный Java 21 JDK.';
+
+  @override
+  String get packageDescriptionApkSigningTools =>
+      'Инструменты для подписания релизных APK-файлов, согласования двоичных файлов и преобразования пакетов приложений AAB в универсальный APK';
+
+  @override
+  String get packageDescriptionBuildFix =>
+      'Исправляет ошибки демона AAPT2, восстанавливает двоичные файлы AAPT/zipalign, очищает устаревшие флаги виртуальных машин, включает AndroidX/Jetifier и применяет исправления Gradle NDK и IPv4.';
+
+  @override
+  String get packageDescriptionFlutterReleaseEngine =>
+      'Среда QEMU x86_64 и библиотеки glibc для запуска gen_snapshot на ARM64 и сборки релизных APK/AAB.';
+
+  @override
+  String get packageDescriptionNdkR27b =>
+      'Собственный комплект разработки Android с ARM64 Clang/LLVM и ndk-build (по умолчанию Flutter)';
+
+  @override
+  String get packageDescriptionNdkR28b =>
+      'Android NDK r28b для ARM64 с выравниванием страниц памяти 16 КБ. Нужен современным плагинам Flutter, включая камеру и распознавание речи.';
+
+  @override
+  String get packageDescriptionMoldLinker =>
+      'Высокопроизводительный компоновщик (до 4 раз быстрее, чем LLD) для быстрой компиляции C/C++ на ARM.';
+
+  @override
+  String get packageDescriptionDesktopBuildTools =>
+      'Основные библиотеки и инструменты C++ (clang, cmake, ninja, GTK 3, libsecret), необходимые для компиляции приложений Flutter Desktop.';
+
+  @override
+  String get packageDescriptionPlatformAndroid36 =>
+      'Android 16.0 API уровня 36 (последняя стабильная версия)';
+
+  @override
+  String get packageDescriptionPlatformAndroid35 =>
+      'Android 15.0 API уровня 35';
+
+  @override
+  String get packageDescriptionPlatformAndroid34 =>
+      'Android 14.0 API уровня 34 (рекомендуется)';
+
+  @override
+  String get packageDescriptionTypescriptLsp =>
+      'Обеспечивает автозаполнение, наведение курсора, диагностику и структуру кода для проектов JavaScript и TypeScript.';
+
+  @override
+  String get packageDescriptionHtmlCssLsp =>
+      'Обеспечивает автозаполнение, помощник по тегам и проверку CSS для файлов HTML и CSS.';
+
+  @override
+  String get packageDescriptionYamlJsonLsp =>
+      'Обеспечивает автозаполнение, проверку и поддержку схемы для файлов конфигурации (YAML, JSON, Pubspec).';
+
+  @override
+  String get packageDescriptionMarkdownLsp =>
+      'Обеспечивает интеллектуальное автозаполнение, отслеживание ссылок, поддержку вики-ссылок и форматирование документов Markdown.';
+
+  @override
+  String get packageDescriptionVueLsp =>
+      'Обеспечивает автозаполнение Vue 3, форматирование, диагностику и проверку шаблонов (языковой сервер Volar).';
+
+  @override
+  String get packageDescriptionPhpLsp =>
+      'Обеспечивает автозаполнение PHP, помощь по подписи, диагностику кода и форматирование (Intelephense).';
+
+  @override
+  String get packageDescriptionPythonLsp =>
+      'Обеспечивает проверку типов, автоматический импорт, автодополнение и диагностику для проектов Python (Pyright).';
+
+  @override
+  String get packageDescriptionClangdLsp =>
+      'Обеспечивает быстрое автодополнение, ошибки компиляции, определение перехода и рефакторинг для C и C++.';
+
+  @override
+  String get packageDescriptionJavaLsp =>
+      'Eclipse JDT Language Server для завершения кода Java, ошибок и анализа';
+
+  @override
+  String get packageDescriptionKotlinLsp =>
+      'Языковой сервер Kotlin для автозаполнения кода, диагностики и информации при наведении';
+
+  @override
+  String get packageDescriptionGit => 'Распределенная система контроля версий';
+
+  @override
+  String get packageDescriptionGitLfs =>
+      'Расширение Git для управления версиями больших ресурсов, APK-файлов и весов моделей искусственного интеллекта.';
+
+  @override
+  String get packageDescriptionGhCli =>
+      'Официальный инструмент командной строки для решения проблем GitHub, запросов на включение и клонирования репозитория.';
+
+  @override
+  String get packageDescriptionRipgrep =>
+      'Сверхбыстрая утилита рекурсивного поиска для мгновенного поиска символов и текста в рабочей области.';
+
+  @override
+  String get packageDescriptionBun =>
+      'Невероятно быстрая универсальная среда выполнения JavaScript и TypeScript, упаковщик и менеджер пакетов.';
+
+  @override
+  String get packageDescriptionPnpm =>
+      'Быстрый и экономичный менеджер пакетов для современных веб-проектов.';
+
+  @override
+  String get packageDescriptionUv =>
+      'Чрезвычайно быстрый установщик и преобразователь пакетов Python, написанный на Rust.';
+
+  @override
+  String get packageDescriptionProtobufCompiler =>
+      'Компилятор протокольных буферов и заголовки для сборок gRPC и двоичной сериализации.';
+
+  @override
+  String get packageDescriptionSqliteDev =>
+      'Собственные заголовки и библиотеки (libsqlite3-dev, libssl-dev, libffi-dev) для сборок Drift, SQLite и FFI.';
+
+  @override
+  String get packageDescriptionBox64Emulator =>
+      'Позволяет запускать исполняемые файлы Linux x86_64 с полным аппаратным ускорением Vulkan 1.4 и OpenGL на ARM64 Android.';
+
+  @override
+  String get packageDescriptionVulkanGraphics =>
+      'Аппаратное 3D-ускорение GPU в PRoot Linux: Vulkan, драйверы Turnip для Adreno и слой Zink OpenGL.';
+
+  @override
+  String get packageDescriptionBuildClean =>
+      'Очищает проект командой flutter clean и сбрасывает кэш Gradle и состояние сборки.';
+
+  @override
+  String get packageDescriptionQuantumIdeUpdate =>
+      'Утилита обновляет Quantum IDE с GitHub, исправляет зависимости и проверяет среду разработки.';
+
+  @override
+  String get packageDescriptionGradle813 =>
+      'Устанавливает дистрибутив Gradle 8.13 и оболочку предварительного кэширования для быстрой автономной и онлайн-сборки APK.';
+
+  @override
+  String get packageDescriptionCmake331 =>
+      'Собственный инструмент сборки ARM64 для современного C++ и Android NDK';
+
+  @override
+  String get packageNameFlutter => 'Flutter & Dart SDK (3.47.8/3.50.0)';
+
+  @override
+  String get packageNameNodejs => 'Node.js и npm (LTS)';
+
+  @override
+  String get packageNamePython => 'Питон 3';
+
+  @override
+  String get packageNameRustArm64 => 'Ржавчина и груз (Android ARM64)';
+
+  @override
+  String get packageNameBuildEssential => 'Инструменты сборки C++ (GCC/Clang)';
+
+  @override
+  String get packageNameGoLsp => 'Языковой сервер Go и Gopls';
+
+  @override
+  String get packageNameAntigravityCli =>
+      'Антигравитационный интерфейс командной строки (Agy)';
+
+  @override
+  String get packageNameClaudeCode => 'CLI Код Клода (claude)';
+
+  @override
+  String get packageNameDeepseekHarness =>
+      'Интерфейс командной строки DeepSeek Harness (dsh)';
+
+  @override
+  String get packageNameAndroidSdk => 'Android SDK и Java 17';
+
+  @override
+  String get packageNameAndroidSdkToolsArm64 =>
+      'Пакет инструментов для сборки SDK (ARM64)';
+
+  @override
+  String get packageNameOpenjdk17 => 'Java OpenJDK 17 (LTS)';
+
+  @override
+  String get packageNameOpenjdk21 => 'Java OpenJDK 21 (LTS)';
+
+  @override
+  String get packageNameApkSigningTools => 'APK Signer, Zipalign и Bundletool';
+
+  @override
+  String get packageNameBuildFix => 'Исправление среды сборки';
+
+  @override
+  String get packageNameFlutterReleaseEngine =>
+      'Механизм сборки выпуска Flutter (QEMU x86_64)';
+
+  @override
+  String get packageNameNdkR27b => 'НДК r27b (ARM64 LTS)';
+
+  @override
+  String get packageNameNdkR28b => 'НДК r28b (28.2.13676358 ЛТС)';
+
+  @override
+  String get packageNameMoldLinker => 'Высокоскоростной линкер для пресс-форм';
+
+  @override
+  String get packageNameDesktopBuildTools =>
+      'Инструменты сборки Linux для настольных компьютеров (ПК)';
+
+  @override
+  String get packageNamePlatformAndroid36 => 'Платформа Android SDK 36';
+
+  @override
+  String get packageNamePlatformAndroid35 => 'Платформа Android SDK 35';
+
+  @override
+  String get packageNamePlatformAndroid34 => 'Платформа Android SDK 34';
+
+  @override
+  String get packageNameTypescriptLsp =>
+      'Плагин IDE для JavaScript и TypeScript';
+
+  @override
+  String get packageNameHtmlCssLsp => 'Плагин HTML и CSS IDE';
+
+  @override
+  String get packageNameYamlJsonLsp => 'Плагин YAML и JSON IDE';
+
+  @override
+  String get packageNameMarkdownLsp => 'Плагин Markdown IDE (Стрелок)';
+
+  @override
+  String get packageNameVueLsp => 'Плагин Vue.js IDE';
+
+  @override
+  String get packageNamePhpLsp => 'Плагин PHP IDE';
+
+  @override
+  String get packageNamePythonLsp => 'Плагин Python IDE';
+
+  @override
+  String get packageNameClangdLsp => 'Языковой сервер C/C++ (Clangd)';
+
+  @override
+  String get packageNameJavaLsp => 'Языковой сервер Java (JDTLS)';
+
+  @override
+  String get packageNameKotlinLsp => 'Языковой сервер Котлин';
+
+  @override
+  String get packageNameGit => 'Гит';
+
+  @override
+  String get packageNameGitLfs => 'Git LFS (хранилище больших файлов)';
+
+  @override
+  String get packageNameGhCli => 'Интерфейс командной строки GitHub (г)';
+
+  @override
+  String get packageNameRipgrep => 'Рипгреп (рг)';
+
+  @override
+  String get packageNameBun => 'Бун (быстрая среда выполнения JS/TS)';
+
+  @override
+  String get packageNamePnpm => 'pnpm (быстрый менеджер пакетов)';
+
+  @override
+  String get packageNameUv => 'uv (Fast Python Toolchain)';
+
+  @override
+  String get packageNameProtobufCompiler =>
+      'Компилятор Protobuf и gRPC (протокол)';
+
+  @override
+  String get packageNameSqliteDev =>
+      'Библиотеки разработчиков SQLite3, OpenSSL и FFI';
+
+  @override
+  String get packageNameBox64Emulator => 'Box64 (эмулятор x86_64)';
+
+  @override
+  String get packageNameVulkanGraphics => 'Драйверы Vulkan 3D и Mesa Turnip';
+
+  @override
+  String get packageNameBuildClean => 'Очистка и ремонт сборки';
+
+  @override
+  String get packageNameQuantumIdeUpdate =>
+      'Обновление Quantum IDE и восстановление SDK';
+
+  @override
+  String get packageGroupAndroidPlatform => 'Платформа Android SDK';
+
+  @override
+  String get packageGroupAndroidNdk => 'Android НДК';
+
+  @override
+  String get packageGroupJavaOpenjdk => 'Java OpenJDK';
+
+  @override
+  String get packageCategoryBuildTools => 'Инструменты сборки';
+
+  @override
+  String get packageCategoryLanguages => 'Языки';
+
+  @override
+  String get packageCategoryAiTools => 'Инструменты ИИ';
+
+  @override
+  String get packageCategoryIdePlugins => 'Плагины IDE';
+
+  @override
+  String get packageCategorySdkPlatforms => 'Платформы SDK';
+
+  @override
+  String get packageCategorySystem => 'Система';
+
+  @override
+  String get packageCategoryWeb => 'Веб';
+
+  @override
+  String get packageCategoryTools => 'Инструменты';
+
+  @override
+  String get packagesSearchHint => 'Поиск пакетов…';
+
+  @override
+  String get noPackagesFound => 'Пакеты не найдены';
+
+  @override
+  String packageVersionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '# версии',
+      many: '# версий',
+      few: '# версии',
+      one: '# версия',
+      zero: 'Нет версий',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get installedStatus => 'Установлено';
+
+  @override
+  String get packageNameGradle813 => 'Gradle 8.13 и ускоритель сборки';
+
+  @override
+  String get packageNameCmake331 => 'CMake 3.31.0 и ниндзя (родной ARM64)';
+
+  @override
+  String get packageStatusInstalled => 'Установлен';
+
+  @override
+  String get packageStatusNotInstalled => 'Не установлен';
+
+  @override
+  String get packageSectionAbout => 'О ПАКЕТЕ';
+
+  @override
+  String get packageSectionBinaries =>
+      'ПРЕДОСТАВЛЯЕМЫЕ КОМАНДЫ И БИНАРНЫЕ ФАЙЛЫ';
+
+  @override
+  String get packageSectionSystemPath => 'РАСПОЛОЖЕНИЕ В СИСТЕМЕ';
+
+  @override
+  String get packageSectionInstallCommand => 'КОМАНДА УСТАНОВКИ';
+
+  @override
+  String get packageCopiedCommand =>
+      'Команда установки скопирована в буфер обмена.';
+
+  @override
+  String get packageUpdateReinstallAction => 'Обновить / переустановить пакет';
+
+  @override
+  String get packageInstallNotDetected =>
+      'Команда завершилась успешно, но установленный пакет не найден. Проверьте журнал и пути установки.';
+
+  @override
+  String get packageRequiresUbuntu =>
+      'Для этого пакета требуется Ubuntu/apt, но Ubuntu rootfs с root-доступом не готов. Запустите или восстановите Ubuntu PRoot в настройках среды.';
+
+  @override
+  String packageInstallStarted(String name) {
+    return 'Запуск установки: $name…';
+  }
+
+  @override
+  String packageInstallSucceeded(String name) {
+    return 'Пакет $name успешно установлен.';
+  }
+
+  @override
+  String packageInstallExitCode(int code) {
+    return 'Процесс завершился с кодом $code.';
+  }
+
+  @override
+  String packageInstallingName(String name) {
+    return 'Установка: $name';
+  }
+
+  @override
+  String packageUpdatingName(String name) {
+    return 'Обновление: $name';
+  }
+
+  @override
+  String get packageRunningStatus => 'Выполняется…';
+
+  @override
+  String get packageErrorStatus => 'Ошибка';
+
+  @override
+  String get packageStopAction => 'Остановить';
+
+  @override
+  String get packageRetryAction => 'Повторить';
+
+  @override
+  String get packageEnvironmentRootfs =>
+      'Среда: Native Root + Ubuntu (установка через apt)';
+
+  @override
+  String get packageEnvironmentNative =>
+      'Среда: Android Native Root Kernel (без Ubuntu)';
+
+  @override
+  String get packageEnvironmentProot => 'Среда: Android PRoot';
+
+  @override
+  String get packageCheckUpdatesTooltip =>
+      'Проверьте наличие обновлений пакета и CLI.';
+
+  @override
+  String get packageCheckingUpdates =>
+      'Проверка пакетов и агентов CLI на наличие обновлений…';
+
+  @override
+  String get packageCheckUpdatesComplete =>
+      'Инвентаризация пакетов и проверка обновлений завершены.';
+
+  @override
+  String packageEnvCurrent(String glibc) {
+    return 'Среда Linux актуальна (Ubuntu 24.04/GLIBC $glibc)';
+  }
+
+  @override
+  String packageEnvSummary(String os, String glibc, String flutter) {
+    return 'ОС: $os · GLIBC: $glibc · Flutter: $flutter';
+  }
+
+  @override
+  String get packageBaseImageIncludes =>
+      'Базовый образ включает Git, Node.js, Python 3, Clang/CMake, JDK 17 и Flutter.';
+
+  @override
+  String get packageMigrationToUbuntuTitle =>
+      'Обновление до Ubuntu 24.04 + Flutter 3.50';
+
+  @override
+  String get packageMigrationStartedTitle => 'Обновление среды Linux';
+
+  @override
+  String get packageMigrationWhatChanges => 'Что изменится:';
+
+  @override
+  String get packageMigrationUbuntu => 'Убунту 20.04 → Убунту 24.04 ЛТС';
+
+  @override
+  String get packageMigrationGlibc =>
+      'GLIBC 2.31 → GLIBC 2.39 (требуется Dart 3.14)';
+
+  @override
+  String get packageMigrationFlutter => 'Флаттер 3.47.8 → Флаттер 3.50.0';
+
+  @override
+  String get packageMigrationWhatPreserved => 'Что сохранится:';
+
+  @override
+  String get packageMigrationProjectFiles =>
+      'Проекты (/root/projects), .ssh, .gitconfig и .gemini.';
+
+  @override
+  String get packageMigrationIdeSettings =>
+      'Настройки IDE и открытые папки рабочей области';
+
+  @override
+  String get systemCleanerTitle => 'Удалить системный мусор';
+
+  @override
+  String get systemCleanerSubtitle =>
+      'Кеши Gradle, Dart, npm и APT, а также временные файлы';
+
+  @override
+  String get systemCleanAction => 'Чистый';
+
+  @override
+  String get systemCleanerDialogTitle => 'Очистка системы';
+
+  @override
+  String get systemCleanerScanProgress =>
+      'Сканирование кешей и временных файлов…';
+
+  @override
+  String systemCleanerScanError(String error) {
+    return 'Сканирование не удалось: $error';
+  }
+
+  @override
+  String systemCleanerFreedSpace(String size) {
+    return 'Фрид $size';
+  }
+
+  @override
+  String systemCleanerDeleteSelected(String size) {
+    return 'Удалить ($size)';
+  }
+
+  @override
+  String get systemCleanerNothingSelected => 'Ничего удалять';
+
+  @override
+  String get packageCliAgentsSubtitle =>
+      'Автономные терминальные агенты: Antigravity CLI, Claude Code и DeepSeek Harness.';
+
+  @override
+  String get packageCheckingOfficialCliUpdates =>
+      'Проверка официальных обновлений агента CLI…';
+
+  @override
+  String get packageCliChecking => 'Проверка…';
+
+  @override
+  String get packageCliUpdates => 'Обновления';
+
+  @override
+  String packageCliUpdateAvailable(String version) {
+    return 'Доступна версия v$version. Нажмите, чтобы обновить.';
+  }
+
+  @override
+  String get packageCliUpdate => 'Обновлять';
+
+  @override
+  String get packageCliUpToDate => 'До настоящего времени';
+
+  @override
+  String packageCliUpdateToVersion(String version) {
+    return 'Обновление до v$version';
+  }
+
+  @override
+  String get packageImageBadge => 'На изображении';
+
+  @override
+  String get packageDetailsAction => 'Подробности';
+
+  @override
+  String packageMegabytesFormat(String size) {
+    return '$size МБ';
+  }
+
+  @override
+  String packageKilobytesFormat(String size) {
+    return '$size КБ';
+  }
+
+  @override
+  String get packageCliAgentsTitle => 'Агенты CLI разработки';
+
+  @override
+  String get packageInstallStopped => 'Установка отменена пользователем.';
+
+  @override
+  String get uiKeyboard62384 => 'Клавиатура';
+
+  @override
+  String get uiMoreCommandsPanelSettings8759b =>
+      'Все команды и настройки панели';
+
+  @override
+  String get uiConfigureButtons9a374 => 'Настроить кнопки';
+
+  @override
+  String get uiAddTerminalButton47a06 => 'Добавить кнопку в терминал';
+
+  @override
+  String get uiButtonLabel0195c => 'Название кнопки (например: Git, Run, Cls)';
+
+  @override
+  String get uiCommand2e689 => 'Команда (например: git status, ls -la)';
+
+  @override
+  String get uiCanceldc4f0 => 'Отмена';
+
+  @override
+  String get uiAdd9f176 => 'Добавить';
+
+  @override
+  String get uiTerminalActionBarSetup17a1f => 'Конфигурация кнопок терминала';
+
+  @override
+  String get uiResetDefaults665e5 => 'Сброс по умолчанию';
+
+  @override
+  String get uiShowMoreGridButtona2edf =>
+      'Отображать кнопку «Ещё» (Все команды)';
+
+  @override
+  String get uiSingleRowCompactMode92ca3 => 'Однострочный компактный режим';
+
+  @override
+  String get uiSingleHorizontalScrollStrip5e672 =>
+      '1 ряд клавиш вместо классических 2 рядов';
+
+  @override
+  String get uiAddCustomCommandScript6db3f => 'Добавить свою команду / скрипт';
+
+  @override
+  String get uiKeysListToggleVisibilityDeleteabd7a =>
+      'Список кнопок (Включить / Выключить / Удалить):';
+
+  @override
+  String get uiDelete1da4c => 'Удалить';
+
+  @override
+  String get uiTabAutocomplete12f43 => 'Tab / Автодополнение';
+
+  @override
+  String get uiToggleCtrl33dbb => 'Зажать Ctrl';
+
+  @override
+  String get uiToggleAltc76a1 => 'Зажать Alt';
+
+  @override
+  String get uiEnterConfirm5ac42 => 'Ввод / Подтвердить (Enter)';
+
+  @override
+  String get uiInterruptProcessCtrlC56fb7 => 'Прервать процесс (Ctrl+C)';
+
+  @override
+  String get uiToolsAiHubb6905 => 'Инструменты и ИИ';
+
+  @override
+  String get uiInsertFilePathf0308 => 'Вставить путь к файлу';
+
+  @override
+  String get uiPasteFromClipboard2b29e => 'Вставить из буфера';
+
+  @override
+  String get uiLeft89404 => 'Влево';
+
+  @override
+  String get uiUpa7dd0 => 'Вверх';
+
+  @override
+  String get uiDowna7bb5 => 'Вниз';
+
+  @override
+  String get uiRightb91a5 => 'Вправо';
+
+  @override
+  String get uiToggleShift32db6 => 'Зажать Shift';
+
+  @override
+  String get uiKeyboardHoldToConfigureButtons8f18c =>
+      'Клавиатура (удержание — настройки кнопок)';
+
+  @override
+  String get uiAllCommandsShortcutsSymbolsb9ee8 =>
+      'Все команды, сочетания клавиш и спецсимволы';
+
+  @override
+  String get uiDeleteCharacterBackspaceDelete705cc =>
+      'Удалить символ (Backspace / Delete)';
+
+  @override
+  String get uiUpCommandHistoryeb8c9 => 'Вверх (история команд)';
+
+  @override
+  String get uiEndOfLineEnd71bb5 => 'В конец строки (End)';
+
+  @override
+  String get uiToggleKeyboard18f57 => 'Показать/скрыть клавиатуру';
+
+  @override
+  String get uiSelectAll10b05 => 'Выделить всё';
+
+  @override
+  String get uiCopyAll506de => 'Скопировать всё';
+
+  @override
+  String get uiTextSelectione6353 => 'Окно текста';
+
+  @override
+  String get uiClearCL03c75 => 'Очистить (C-L)';
+
+  @override
+  String get uiCZSuspendd0ad6 => 'C-Z (Пауза)';
+
+  @override
+  String get uiCALineStartc4d32 => 'C-A (В начало)';
+
+  @override
+  String get uiCELineEnd324f3 => 'C-E (В конец)';
+
+  @override
+  String get uiCUEraseLine3c811 => 'C-U (Стереть строку)';
+
+  @override
+  String get uiCWEraseWord685aa => 'C-W (Стереть слово)';
+
+  @override
+  String get uiGitLogGraph84767 => 'git log (граф)';
+
+  @override
+  String get uiAdditionalKeysCommands1a7e8 =>
+      'Дополнительные клавиши и команды';
+
+  @override
+  String get uiConfigureTerminalKeysPluginsd5e7d =>
+      'Настроить кнопки и плагины терминала';
+
+  @override
+  String get uiToggleMoreButtonAddCustomCommandsd8427 =>
+      'Скрыть/добавить кнопки, убрать кнопку «Ещё», свои команды';
+
+  @override
+  String get uiNavigationSelectioned302 => 'УПРАВЛЕНИЕ И ВЫДЕЛЕНИЕ';
+
+  @override
+  String get uiQuickCommandsf08e6 => 'БЫСТРЫЕ КОМАНДЫ В ТЕРМИНАЛ';
+
+  @override
+  String get uiSpecialSymbolsff833 => 'СПЕЦСИМВОЛЫ';
+
+  @override
+  String get uiSaveFiledbfef => 'Сохранить файл';
+
+  @override
+  String get uiSaveCurrentActiveFileChangesTod8990 =>
+      'Сохранить текущие изменения файла на диск';
+
+  @override
+  String get uiFormatDocument1a258 => 'Форматировать документ';
+
+  @override
+  String get uiFormatCodeInTheCurrentActiveb5bb7 =>
+      'Форматировать код active-документа через LSP';
+
+  @override
+  String get uiToggleWordWrap7d3fb => 'Переключить перенос строк';
+
+  @override
+  String get uiToggleLineWrappingInTheEditor56e99 =>
+      'Включить или выключить автоматический перенос длинных строк';
+
+  @override
+  String get uiToggleLineNumbers5e54e => 'Переключить номера строк';
+
+  @override
+  String get uiShowOrHideEditorLineNumbers4cb24 =>
+      'Показать или скрыть левую колонку с номерами строк';
+
+  @override
+  String get uiToggleMinimap38a12 => 'Переключить миникарту';
+
+  @override
+  String get uiShowOrHideTheVisualEditor8467e =>
+      'Показать или скрыть визуальную карту кода справа';
+
+  @override
+  String get uiToggleFormatOnSave7f677 =>
+      'Переключить форматирование при сохранении';
+
+  @override
+  String get uiAutomaticallyFormatFilesWheneverTheyAre74794 =>
+      'Включить или отключить автоформатирование файлов при сохранении';
+
+  @override
+  String get uiRunProject29d45 => 'Запустить проект';
+
+  @override
+  String get uiBuildAndRunTheCurrentFlutter2f5f7 =>
+      'Собрать и запустить текущий проект Flutter/Dart';
+
+  @override
+  String get uiStopRunningProjecta1132 => 'Остановить выполнение проекта';
+
+  @override
+  String get uiStopTheCurrentlyRunningProjectProcess066a2 =>
+      'Прервать active-процесс выполнения проекта в терминале';
+
+  @override
+  String get uiOpenSettingsb138c => 'Открыть настройки';
+
+  @override
+  String get uiGoToTheGlobalApplicationSettingsd5510 =>
+      'Перейти в экран глобальных настроек приложения';
+
+  @override
+  String get uiShowTerminalPanel131cb => 'Показать панель терминала';
+
+  @override
+  String get uiOpenTheBottomPanelWithThe2724a =>
+      'Открыть нижнюю панель с консолью терминала';
+
+  @override
+  String get uiCloseCurrentEditorTab12f57 => 'Закрыть текущую вкладку';
+
+  @override
+  String get uiCloseTheActiveFileAndTab26f3a =>
+      'Закрыть активный файл в панели редактора';
+
+  @override
+  String get uiToggleThemeMode537f5 => 'Переключить тему оформления';
+
+  @override
+  String get uiSwitchBetweenLightAndDarkVisual03aec =>
+      'Переключить визуальную тему (Тёмная/Светлая)';
+
+  @override
+  String get uiFindAndReplace06715 => 'Найти и заменить';
+
+  @override
+  String get uiOpenFindAndReplacePanelCtrl64b41 =>
+      'Открыть панель поиска и замены (Ctrl+H)';
+
+  @override
+  String get uiFindInFile1eeed => 'Найти в файле';
+
+  @override
+  String get uiOpenFindPanelCtrlF7e5fe => 'Открыть панель поиска (Ctrl+F)';
+
+  @override
+  String get uiCutLine15cab => 'Вырезать строку';
+
+  @override
+  String get uiCutTheCurrentLine334fa => 'Вырезать текущую строку';
+
+  @override
+  String get uiDuplicateLineaa8ff => 'Дублировать строку';
+
+  @override
+  String get uiDuplicateTheCurrentLineBelowd1f09 =>
+      'Дублировать текущую строку вниз';
+
+  @override
+  String get uiDeleteLine7f02d => 'Удалить строку';
+
+  @override
+  String get uiDeleteTheCurrentLinef4b3a => 'Удалить текущую строку';
+
+  @override
+  String get uiMoveLineUpc6ad9 => 'Переместить строку вверх';
+
+  @override
+  String get uiMoveTheCurrentLineUpceaab => 'Переместить текущую строку вверх';
+
+  @override
+  String get uiMoveLineDown01fee => 'Переместить строку вниз';
+
+  @override
+  String get uiMoveTheCurrentLineDownd3235 => 'Переместить текущую строку вниз';
+
+  @override
+  String get uiSelectAll4a529 => 'Выделить всё на экране';
+
+  @override
+  String get uiSelectAllTextInFileaa7c5 => 'Выделить весь текст в файле';
+
+  @override
+  String get uiMultiCursorAllOccurrences883f5 => 'Мульти-курсор: все вхождения';
+
+  @override
+  String get uiAddCursorToAllOccurrencesOf9f787 =>
+      'Добавить курсор ко всем вхождениям выделенного текста';
+
+  @override
+  String get uiFoldAll650bc => 'Свернуть все блоки';
+
+  @override
+  String get uiFoldAllCodeBlocksInFile82e26 =>
+      'Свернуть все блоки кода в файле';
+
+  @override
+  String get uiUnfoldAllfc26c => 'Развернуть все блоки';
+
+  @override
+  String get uiUnfoldAllFoldedCodeBlocks6a4c5 =>
+      'Развернуть все свёрнутые блоки кода';
+
+  @override
+  String get uiRunTests052c8 => 'Запустить тесты';
+
+  @override
+  String get uiRunTestsForTheCurrentProjectefe70 =>
+      'Запустить тесты текущего проекта';
+
+  @override
+  String get uiClearTerminal9f2c2 => 'Очистить консоль';
+
+  @override
+  String get uiClearTerminalOutput33d3e => 'Очистить вывод терминала';
+
+  @override
+  String get uiTogglePanele75e6 => 'Переключить панель';
+
+  @override
+  String get uiHideShowBottomPanel99368 => 'Скрыть/показать нижнюю панель';
+
+  @override
+  String get uiShowProblems5f204 => 'Показать проблемы';
+
+  @override
+  String get uiOpenProblemsPanelErrorsAndWarningse89fc =>
+      'Открыть панель проблем (ошибки и предупреждения)';
+
+  @override
+  String get uiTypeACommandc4b0f => 'Введите команду...';
+
+  @override
+  String get uiCommandsafff5 => 'КОМАНДЫ';
+
+  @override
+  String get uiCopyPath9ffa1 => 'Копировать путь';
+
+  @override
+  String get uiShareFile54019 => 'Поделиться файлом';
+
+  @override
+  String get uiAddTerminalKey0d160 => 'Добавить клавишу в терминал';
+
+  @override
+  String get uiKeyLabelEGGitRun9cda2 =>
+      'Название кнопки (например: Git, Run, Cls)';
+
+  @override
+  String get uiCommandOrSymbolc316d =>
+      'Команда или символ (например: git status)';
+
+  @override
+  String get uiRow9f8a4 => 'Ряд:';
+
+  @override
+  String get uiRow105c7e => 'Ряд 1 (верх)';
+
+  @override
+  String get uiRow27982b => 'Ряд 2 (низ)';
+
+  @override
+  String get uiUiKeypadCustomizer6655b => 'Кастомизация UI и кнопок';
+
+  @override
+  String get uiResetDefaults384cd => 'Сбросить по умолчанию';
+
+  @override
+  String get uiSave0d1a0 => 'Сохранить';
+
+  @override
+  String get uiVirtualKeysc3b8c => 'Клавиши';
+
+  @override
+  String get uiTerminalTabsef0e0 => 'Терминал';
+
+  @override
+  String get uiSidebar055e3 => 'Боковая панель';
+
+  @override
+  String get uiBottomNav94f09 => 'Навигация';
+
+  @override
+  String get uiAiPromptJson4f27f => 'ИИ & JSON';
+
+  @override
+  String get uiLiveKeypadPreviewf1975 => 'ЖИВОЙ ПРЕДПРОСМОТР КЛАВИШ:';
+
+  @override
+  String get uiButtonHeight2342f => 'Высота кнопок';
+
+  @override
+  String get uiFontSize8ed0a => 'Размер шрифта';
+
+  @override
+  String get uiCompact1RowModebef73 => 'Компактный 1-рядный режим';
+
+  @override
+  String get uiShowMoreGridButton281ad => 'Кнопка «Ещё» (Сетка всех команд)';
+
+  @override
+  String get uiAddCustomKeyCommandb7ac6 => 'Добавить свою клавишу / команду';
+
+  @override
+  String get uiTerminal04873 => 'Терминал';
+
+  @override
+  String get uiRun495ff => 'Запуск (Run)';
+
+  @override
+  String get uiBuildLogs62f5a => 'Сборка APK / PC';
+
+  @override
+  String get uiAppLogsAdb6bf9c => 'Логи приложения & ADB';
+
+  @override
+  String get uiProblemsa6e96 => 'Проблемы и Ошибки';
+
+  @override
+  String get uiDebugger320c7 => 'Отладчик';
+
+  @override
+  String get uiScreenUsbeb3a8 => 'Экран и USB';
+
+  @override
+  String get uiExplorer13140 => 'Проводник файлов';
+
+  @override
+  String get uiSearchc3592 => 'Поиск в проекте';
+
+  @override
+  String get uiStructure3acc1 => 'Структура классов';
+
+  @override
+  String get uiDiskAnalyzere7b49 => 'Анализ диска';
+
+  @override
+  String get uiProblems475df => 'Диагностика ошибок';
+
+  @override
+  String get uiPreview2379f => 'Веб-превью';
+
+  @override
+  String get uiPackages44da3 => 'Менеджер пакетов';
+
+  @override
+  String get uiRun77b4f => 'Быстрый запуск';
+
+  @override
+  String get uiBuildApk81122 => 'Сборка APK';
+
+  @override
+  String get uiLiveShare69662 => 'Совместная разработка';
+
+  @override
+  String get uiPlugins14dda => 'Плагины & Расширения';
+
+  @override
+  String get uiIdeLogsa8477 => 'Логи IDE';
+
+  @override
+  String get uiShowMobileBottomNavigationd7bd8 =>
+      'Показывать нижнюю панель навигации';
+
+  @override
+  String get uiButtonFilesdabbe => 'Кнопка «Файлы» (Files)';
+
+  @override
+  String get uiButtonEditora3327 => 'Кнопка «Редактор» (Editor)';
+
+  @override
+  String get uiButtonTerminale0a43 => 'Кнопка «Терминал» (Terminal)';
+
+  @override
+  String get uiCopyPromptForAiAgentdc01b => 'Скопировать промпт для ИИ-агента';
+
+  @override
+  String get uiSort3f40d => 'Сортировка';
+
+  @override
+  String get uiFullUiCustomizerTabsCodeForAi7289f =>
+      '🎨 Полная кастомизация UI, вкладок и код для ИИ';
+
+  @override
+  String get uiHideToLeaveMoreSpaceForCustom9fa67 =>
+      'Если выключено, освободится место для полезных кнопок';
+
+  @override
+  String get uiUiLayoutSavedToQuantumPluginsUic1bc3 =>
+      'Раскладка UI сохранена в .quantum/plugins/ui_layout.json!';
+
+  @override
+  String get uiPromptAndJsonCopiedPasteIntoInf87e6 =>
+      '📋 Промпт и JSON скопированы! Вставьте агенту в терминал.';
+
+  @override
+  String get uiLiveTweakUiExportLayoutForAi9b7b3 =>
+      'Изменяйте интерфейс, кнопки и передавайте код ИИ';
+
+  @override
+  String get uiReorderToggleKeysDragHandleToReorderc1c30 =>
+      'ПОРЯДОК И ПЕРЕКЛЮЧАТЕЛИ КЛАВИШ (Перетаскивайте для смены порядка):';
+
+  @override
+  String get uiTerminalPanelTabsToggleVisibilityDragTo20305 =>
+      'ВКЛАДКИ НИЖНЕЙ ПАНЕЛИ ТЕРМИНАЛА (Включить / Выключить / Порядок):';
+
+  @override
+  String get uiSidebarActivityBarToggleVisibilityDragToa0a51 =>
+      'РАЗДЕЛЫ БОКОВОЙ ПАНЕЛИ (Включить / Выключить / Порядок):';
+
+  @override
+  String get uiQuickSwitcherBarAtTheBottomOf700dd =>
+      'Быстрые кнопки переключения внизу экрана смартфона';
+
+  @override
+  String get uiRunAnAgentAgyClaudeInThe65167 =>
+      'Вы можете запустить агента (agy / Claude) в терминале QuantumIDE и сказать ему, что хотите изменить — агент напрямую отредактирует JSON-плагин, и интерфейс обновится мгновенно!';
+
+  @override
+  String get uiCustomizeButtonsTabs4f9c2 => 'Настроить кнопки и вкладки';
+
+  @override
+  String uiAgentLayoutPrompt(String json) {
+    return '# Инструкция для ИИ-агента в терминале (agy / Antigravity / Claude):\nСохрани следующую JSON-конфигурацию интерфейса в файл:\n`.quantum/plugins/ui_layout.json`\n(или в `/root/.quantum/plugins/ui_layout.json`)\n\nQuantumIDE автоматически применит все изменения интерфейса на лету!\n\n```json\n$json\n```\n';
+  }
+
+  @override
+  String uiLayoutKeyHeightFont(String height, String font) {
+    return 'Высота: ${height}px | Шрифт: ${font}px';
+  }
+
+  @override
+  String uiActiveKeysCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '# активной кнопки',
+      many: '# активных кнопок',
+      few: '# активные кнопки',
+      one: '# активная кнопка',
+      zero: 'Нет активных кнопок',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get scrBackToQuantumide799b18 => 'Вернуться в QuantumIDE';
+
+  @override
+  String get scrBranchConversation681a60 => 'Разговор ветки';
+
+  @override
+  String get scrViewAgentRun2ffcd0 => 'Посмотреть запуск агента';
+
+  @override
+  String get scrOpenSidebar24d219 => 'Открыть боковую панель';
+
+  @override
+  String get scrNewChat364e70 => 'Новый чат';
+
+  @override
+  String get scrListeningSpeakYourMessage9f5f5f =>
+      '🎙️ Слушаю... Произнесите свое сообщение';
+
+  @override
+  String get scrAttachFiles137135 => 'Прикрепить файлы';
+
+  @override
+  String get scrSearchChats9ad51d => 'Поиск чатов';
+
+  @override
+  String get scrRenameChat3c1a5c => 'Переименовать чат';
+
+  @override
+  String get scrChatTitleebf6ab => 'Название чата';
+
+  @override
+  String get scrTableMarkdownCopiedToClipboardab1079 =>
+      'Уценка таблицы скопирована в буфер обмена.';
+
+  @override
+  String get scrTableCopiedAsCsvExcelFormat5b8991 =>
+      'Таблица скопирована в формате CSV (формат Excel)';
+
+  @override
+  String get scrShareImageeed2ce => 'Поделиться изображением';
+
+  @override
+  String get scrSaveImage26b59e => 'Сохранить изображение';
+
+  @override
+  String get scrExpandTable2bc101 => 'Развернуть таблицу';
+
+  @override
+  String get scrCopyTableff4bcd => 'Копировать таблицу';
+
+  @override
+  String get scrSearchWithinTable32a106 => 'Искать в таблице…';
+
+  @override
+  String get scrEditMessage96116a => 'Редактировать сообщение';
+
+  @override
+  String get scrMessageCopiedToClipboard06eaef =>
+      'Сообщение скопировано в буфер обмена';
+
+  @override
+  String get scrCopyResponse462164 => 'Копировать ответ';
+
+  @override
+  String get scrParametersCopied1560cd => 'Параметры скопированы';
+
+  @override
+  String get scrOutputCopied4f221e => 'Вывод скопирован';
+
+  @override
+  String get scrEditResend7e7f2d => 'Изменить и отправить повторно';
+
+  @override
+  String get scrImageDeletedSuccessfullyddd079 => 'Изображение успешно удалено';
+
+  @override
+  String get scrRefreshGallery876b9a => 'Обновить галерею';
+
+  @override
+  String get scrQrPreviewbb98ca => 'QR-предварительный просмотр';
+
+  @override
+  String get scrReloadPage6e41ee => 'Обновить страницу';
+
+  @override
+  String get scrMobileLivePreviewQre25d8e =>
+      'Предварительный просмотр на мобильном телефоне (QR)';
+
+  @override
+  String get scrOpenInBrowser56c8f9 => 'Открыть в браузере';
+
+  @override
+  String get scrNoFileSelectedf76f1c => 'Файл не выбран';
+
+  @override
+  String get scrCopiedUrlToClipboard12c5db =>
+      'URL-адрес скопирован в буфер обмена.';
+
+  @override
+  String get scrNetworkAdapter79a3f5 => 'Сетевой адаптер';
+
+  @override
+  String get scrCopyUrl1ad646 => 'Копировать URL';
+
+  @override
+  String get scrNoFilesOpenToPreview231b60 =>
+      'Нет файлов, открытых для предварительного просмотра';
+
+  @override
+  String get scrLivePreviewa62da9 => 'Живой просмотр';
+
+  @override
+  String get scrDeviceSimulatorIphoneGalaxyIpada43ef6 =>
+      'Симулятор устройства (iPhone, Galaxy, iPad)';
+
+  @override
+  String get scrGhpXxxxxxxxxxxxGithubPatXxxx888987 =>
+      'ghp_xxxxxxxxxxxx/github_pat_xxxx';
+
+  @override
+  String get scrOpenrouterApiKeySkOrV14cb859 =>
+      'Ключ API OpenRouter (sk-or-v1-...)';
+
+  @override
+  String get scrGoogleGeminiApiKey8b5435 => 'Ключ API Google Gemini';
+
+  @override
+  String get scrDeepseekApiKeyce51a0 => 'API-ключ DeepSeek';
+
+  @override
+  String get scrOpenaiApiKeyed0504 => 'API-ключ OpenAI';
+
+  @override
+  String get scrAnthropicClaudeApiKeye0b9b6 => 'API-ключ Антропного Клода';
+
+  @override
+  String get scrGroqApiKey1edb3d => 'Groq API-ключ';
+
+  @override
+  String get scrXaiGrokApiKey055efa => 'API-ключ xAI (Grok)';
+
+  @override
+  String get scrMistralApiKey81c3ad => 'Мистраль API-ключ';
+
+  @override
+  String get scrTabAutocompletef85f02 => 'Вкладка/Автозаполнение';
+
+  @override
+  String get scrHoldCtrl0c459a => 'Удерживайте Ctrl';
+
+  @override
+  String get scrHoldAlt9544e9 => 'Удерживайте Альт';
+
+  @override
+  String get scrHoldShift2f4dec => 'Удерживайте Shift';
+
+  @override
+  String get scrEnterConfirma7e58b => 'Войти / Подтвердить';
+
+  @override
+  String get scrPasteFromClipboard361c71 => 'Вставить из буфера обмена';
+
+  @override
+  String get scrInterruptProcessCtrlC046af5 => 'Прервать процесс (Ctrl+C)';
+
+  @override
+  String get scrUpHistory76d36e => 'Вверх (История)';
+
+  @override
+  String get scrSearchLogs1b1751 => 'Поиск в журналах...';
+
+  @override
+  String get scrNewTaskCronJob2ce82a => 'Новая задача/задание Cron';
+
+  @override
+  String get scrRecurringDailyCronJob06610e =>
+      'Повторяющееся ежедневное задание Cron';
+
+  @override
+  String get scrAddTask44e578 => 'Добавить задачу';
+
+  @override
+  String get scrNoActiveTasksOrReminders9e9616 =>
+      'Нет активных задач и напоминаний';
+
+  @override
+  String get scrTaskTitleEGDrinkWaterbc0391 =>
+      'Название задачи (например, «Пейте воду»)';
+
+  @override
+  String get scrPromptInstructionEGRemindMe42bd2d =>
+      'Подсказка/инструкция (например, «Напомнить мне выпить воды»)';
+
+  @override
+  String get scrTelegramBridgeConfiguredc1f885 => 'Телеграм-мост настроен!';
+
+  @override
+  String get scrBotTokenFromBotfather7028e0 => 'Токен бота (от @BotFather)';
+
+  @override
+  String get scrAllowedChatIdOptionalFilter79d0a1 =>
+      'Разрешенный идентификатор чата (необязательный фильтр)';
+
+  @override
+  String get scrLeaveBlankToAllowAnyChat92a58a =>
+      'Оставьте поле пустым, чтобы разрешить любой чат, или ограничьте свой идентификатор Telegram.';
+
+  @override
+  String get scrMcpMarketplace3cd9c7 => 'Торговая площадка MCP';
+
+  @override
+  String get scrReconnectAllc27d36 => 'Переподключить все';
+
+  @override
+  String get scrStorageAccessFrameworkSaf50ac11 =>
+      'Платформа доступа к хранилищу (SAF)';
+
+  @override
+  String get scrAgentMemoryRecall2bfa1b => 'Память и вызов агента';
+
+  @override
+  String get scrEnableLongTermRagMemoryStore73f349 =>
+      'Включить долговременное хранилище памяти RAG';
+
+  @override
+  String get scr2Threadsf113dd => '2 темы';
+
+  @override
+  String get scr4Threadsa924fa => '4 темы';
+
+  @override
+  String get scr6Threadsf8fb37 => '6 тем';
+
+  @override
+  String get scr8Threads5795d5 => '8 тем';
+
+  @override
+  String get scrCpu0aa1cde => 'ЦП (0)';
+
+  @override
+  String get scr8Layers4c8ecb => '8 слоев';
+
+  @override
+  String get scr16Layers09879c => '16 слоев';
+
+  @override
+  String get scr24Layers3619b2 => '24 слоя';
+
+  @override
+  String get scr32Layers81c43f => '32 слоя';
+
+  @override
+  String get scr10Fast09026f => '10 (быстро)';
+
+  @override
+  String get scr20Balancedb48e84 => '20 (сбалансированный)';
+
+  @override
+  String get scr30High257fd3 => '30 (Высокий)';
+
+  @override
+  String get scr50Ultra377fcc => '50 (Ультра)';
+
+  @override
+  String get scr11Squarefb20a9 => '1:1 Квадрат';
+
+  @override
+  String get scr169Landscapecbee15 => '16:9 Пейзаж';
+
+  @override
+  String get scr916Portrait9942b6 => '9:16 Портрет';
+
+  @override
+  String get scrEulerA1c4180 => 'Эйлер А';
+
+  @override
+  String get scrDpm2m9fb4d2 => 'ДПМ++ 2М';
+
+  @override
+  String get scrImportGgufModel49311e => 'Импортировать GGUF/модель';
+
+  @override
+  String get scrPersonaName4a8baf => 'Имя Персоны';
+
+  @override
+  String get scrEGPythonExpert4fca29 => 'например Эксперт по Python';
+
+  @override
+  String get scrSystemPromptInstructions6f7595 => 'Системные подсказки';
+
+  @override
+  String get scrYouAreAnExpertPythonEngineerc7c260 =>
+      'Вы опытный инженер Python...';
+
+  @override
+  String get scrWipeAllAppDataa3403e => 'Удалить все данные приложения?';
+
+  @override
+  String get scrWipeEverything68c59b => 'Протрите все';
+
+  @override
+  String get scrAllChatHistoryWipedCleanly0d53ed =>
+      'Вся история чатов удалена.';
+
+  @override
+  String get scrVersion100Build19ef9ff => 'Версия 1.0.0 (сборка 1)';
+
+  @override
+  String get scrWipeAllLocalData4d16fb => 'Удалить все локальные данные';
+
+  @override
+  String get scrHermesMemoryUpdatedSuccessfully843899 =>
+      'Память Гермеса успешно обновлена!';
+
+  @override
+  String get scrResetEvolutionMemory3ece62 => 'Сбросить память эволюции?';
+
+  @override
+  String get scrMemoryResetToCleanDefaults07ce20 =>
+      'Сброс памяти для очистки настроек по умолчанию.';
+
+  @override
+  String get scrResetMemoryToDefaultsf56fd0 =>
+      'Сброс памяти к настройкам по умолчанию';
+
+  @override
+  String get scrSystemPersonas7d1565 => 'Системные персонажи';
+
+  @override
+  String get scrMakeDefault99e945 => 'Сделать по умолчанию';
+
+  @override
+  String get scrGenerationParametersSaved461ab5 =>
+      'Параметры генерации сохранены!';
+
+  @override
+  String get scrGlobalSystemPromptOptionalbe8e4d =>
+      'Глобальная системная подсказка (необязательно)';
+
+  @override
+  String get scrDefaultGlobalInstructionsPrependedToAll00ce2d =>
+      'Глобальные инструкции по умолчанию добавляются ко всем чатам...';
+
+  @override
+  String get scrMakeDefaultProvideraed357 => 'Сделать поставщиком по умолчанию';
+
+  @override
+  String get scrProviderTyped67c82 => 'Тип поставщика';
+
+  @override
+  String get scrDisplayName8d6b34 => 'Отображаемое имя';
+
+  @override
+  String get scrBaseUrl1dbd61 => 'Базовый URL';
+
+  @override
+  String get scrModelNameId66e1ea => 'Название/идентификатор модели';
+
+  @override
+  String get scrEGGpt4oOpencodeZenbf7902 =>
+      'например gpt-4o, открытый код-дзен';
+
+  @override
+  String get scrAutoExtractedAccessTokenFromCallback773cab =>
+      '✨ Токен доступа автоматически извлекается из URL-адреса обратного вызова!';
+
+  @override
+  String get scrFastmcpCalcfa794d => 'FastMCP Калькулятор';
+
+  @override
+  String get scrPcToolsSse983c70 => 'Инструменты для ПК (SSE)';
+
+  @override
+  String get scrNotionMcpfddf9b => 'Понятие МКП';
+
+  @override
+  String get scrGithubMcp8d959f => 'GitHub MCP';
+
+  @override
+  String get scrLinearMcp548d2e => 'Линейный МКП';
+
+  @override
+  String get scrLocalMemory1c25a1 => 'Локальная память';
+
+  @override
+  String get scrServerNameOptional44927d => 'Имя сервера (необязательно)';
+
+  @override
+  String get scrEGLinearMcpNotionMcp27e6f7 =>
+      'например Линейный MCP / Notion MCP / GitHub MCP';
+
+  @override
+  String get scrServerUrl1d5d1e => 'URL-адрес сервера';
+
+  @override
+  String get scrHeaderKeyName981a3b => 'Имя ключа заголовка';
+
+  @override
+  String get scrEGXApiKeyNotion114800 => 'например X-API-Ключ, Понятие-Версия';
+
+  @override
+  String get scrPasteTokene4e79a => 'Вставить токен';
+
+  @override
+  String get scrOauthAuthorizationUrlPortal502dee =>
+      'URL-адрес авторизации OAuth/портал';
+
+  @override
+  String get scrAccessTokenOrRedirectCallbackUrl27da2d =>
+      'Токен доступа ИЛИ URL-адрес обратного вызова перенаправления';
+
+  @override
+  String get scrPasteAutoExtractToken52b272 =>
+      'Вставка и автоматическое извлечение токена';
+
+  @override
+  String get scrToggleMcpServers51b281 => 'Переключить серверы MCP';
+
+  @override
+  String get scrOpenInEditore7f612 => 'Открыть в редакторе';
+
+  @override
+  String get scrFileDoesNotExist45372e => 'Файл не существует';
+
+  @override
+  String get scrExtractZipe03f9b => 'Извлечь ZIP-архив';
+
+  @override
+  String get scrCompressToZiped33ff => 'Сжать в ZIP';
+
+  @override
+  String get scrClosePreviewed326d => 'Закрыть предварительный просмотр';
+
+  @override
+  String get scrSortFiles0251b8 => 'Сортировать файлы';
+
+  @override
+  String get scrSearchInFolder463d56 => 'Искать в папке...';
+
+  @override
+  String get scrScanProject997f01 => 'Сканировать проект';
+
+  @override
+  String get scrPreviousMatch2504a1 => 'Предыдущий матч';
+
+  @override
+  String get scrNextMatch7b9643 => 'Следующий матч';
+
+  @override
+  String get scrToggleReplacebcfb9c => 'Переключить замену';
+
+  @override
+  String get scrReplaceCurrentae13d7 => 'Заменить ток';
+
+  @override
+  String get scrReplaceAll9bc1c6 => 'Заменить все';
+
+  @override
+  String get scrOpenAtLeast2FilesTo71f9ee =>
+      'Откройте хотя бы 2 файла, чтобы использовать разделенный режим просмотра.';
+
+  @override
+  String get scrForcePush87477f => 'Силовой толчок';
+
+  @override
+  String get scrOpenASqliteDatabase26ac1f => 'Откройте базу данных SQLite';
+
+  @override
+  String get scrBrowseFiles91b808 => 'Просмотр файлов';
+
+  @override
+  String get scrSelectFromTableName9c24ea => 'ВЫБРАТЬ * ИЗ имя_таблицы';
+
+  @override
+  String get scrRegularExpression469415 => 'Регулярное выражение';
+
+  @override
+  String get scrICaseInsensitive618b07 => 'я (регистронезависимо)';
+
+  @override
+  String get scrMMultiLine4c31cd => 'м (многострочный)';
+
+  @override
+  String get scrSDotAll6c8dc6 => 's (точка-все)';
+
+  @override
+  String get scrTestStringa5103f => 'Тестовая строка';
+
+  @override
+  String get scrEnterRegexPattern4f16a7 =>
+      'Введите шаблон регулярного выражения...';
+
+  @override
+  String get scrEnterTestStringcc7e1a => 'Введите тестовую строку...';
+
+  @override
+  String get scrEnterTextf211cc => 'Введите текст...';
+
+  @override
+  String get scrRetrySetupbdcb0f => 'Повторить настройку';
+
+  @override
+  String get scrCopiedToClipboard0e7383 => 'Скопировано в буфер обмена';
+
+  @override
+  String get scrSendRequest590b37 => 'Отправить запрос';
+
+  @override
+  String get scrRequestBodyJsonf8d74a => 'Тело запроса (JSON)';
+
+  @override
+  String get scrCopyResponsefab0fa => 'Копировать ответ';
+
+  @override
+  String get scrCodeCopiedToClipboard7b46fa => 'Код скопирован в буфер обмена';
+
+  @override
+  String get scrAuto30278b => 'Обновить страницу';
+
+  @override
+  String get scrAutoef590d => 'Клонировать по URL';
+
+  @override
+  String get scrAutob3fd71 => 'Создать токен в браузере (1 клик)';
+
+  @override
+  String get scrAutoa3cf8d => 'Клонировать публичный репозиторий по ссылке';
+
+  @override
+  String get scrAuto90edc1 => 'Клонировать по URL / owner/repo';
+
+  @override
+  String get scrAuto9da8b4 => 'Скачать полностью';
+
+  @override
+  String get scrAuto8051f2 => 'Поиск репозиториев или вставьте URL...';
+
+  @override
+  String get scrAuto9b55d0 => 'Ветка (необязательно, например main)';
+
+  @override
+  String get scrAutocb2447 => 'Вставить из буфера обмена';
+
+  @override
+  String get scrAutoaf4603 => 'Проверить обновления пакетов';
+
+  @override
+  String get scrAuto22b8b5 => 'Обновить пакет';
+
+  @override
+  String get scrAuto35b97b => 'Создать плагин';
+
+  @override
+  String get scrAutobd829e => 'Редактировать код';
+
+  @override
+  String get scrAuto3aac83 => 'Удалить плагин?';
+
+  @override
+  String get scrAuto6331bf => 'Удалить плагин';
+
+  @override
+  String get scrAuto5f6218 => 'Название плагина';
+
+  @override
+  String get scrAutocf8a38 => 'Markdown скопирован в буфер обмена';
+
+  @override
+  String get scrAutof5f69b => 'Открыть редактор';
+
+  @override
+  String get scrAutoedd9ba => 'Копировать Markdown';
+
+  @override
+  String get scrAuto780f33 => 'Текст ошибки скопирован';
+
+  @override
+  String get scrAuto7f8ef7 => 'Запись скопирована';
+
+  @override
+  String get scrAuto042814 => 'Фоновая память очищена';
+
+  @override
+  String get scrAuto86485c => 'Логи скопированы в буфер';
+
+  @override
+  String get scrAutoa51b48 => 'Поиск по логам...';
+
+  @override
+  String get scrAutoe0dd3d => 'HEX скопирован';
+
+  @override
+  String get scrAuto8341cd => 'Вставить HEX';
+
+  @override
+  String get scrAuto051263 => 'Вставить Color()';
+
+  @override
+  String get scrAutob9a1cb => 'Скопировать HEX';
+
+  @override
+  String get scrAuto1d8f49 => 'SHA коммита скопирован!';
+
+  @override
+  String get scrAutof671df => 'DIFF И ИЗМЕНЕНИЯ В ФАЙЛАХ:';
+
+  @override
+  String get scrAutocee413 => 'Git Graph (Все ветки)';
+
+  @override
+  String get scrAuto181337 => 'Коммиты не найдены';
+
+  @override
+  String get scrAuto10a0b9 => 'Скопировать SHA';
+
+  @override
+  String get scrAuto6c9b40 => 'Обновить дерево Git';
+
+  @override
+  String get scrAuto80a8ba => 'Поиск по сообщениям, автору, SHA или веткам...';
+
+  @override
+  String get scrAuto198429 => 'Обновить данные';
 }

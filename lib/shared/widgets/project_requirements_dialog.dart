@@ -6,6 +6,8 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../core/services/project_requirements_service.dart';
 import '../../core/services/project_detector.dart';
 import '../../core/utils/adaptive_dialog_helper.dart';
+import '../../features/home/presentation/widgets/package_install_dialog.dart';
+import '../../features/home/presentation/widgets/package_details_dialog.dart';
 import '../../l10n/app_localizations.dart';
 
 class ProjectRequirementsDialog extends ConsumerWidget {
@@ -147,7 +149,7 @@ class ProjectRequirementsDialog extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              pkg.name,
+                              PackageDetailsDialog.getPackageName(pkg, l10n),
                               style: GoogleFonts.inter(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -156,7 +158,10 @@ class ProjectRequirementsDialog extends ConsumerWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              pkg.description,
+                              PackageDetailsDialog.getPackageDescription(
+                                pkg,
+                                l10n,
+                              ),
                               style: GoogleFonts.inter(
                                 fontSize: 11,
                                 color: Colors.white38,
@@ -217,36 +222,16 @@ class ProjectRequirementsDialog extends ConsumerWidget {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  onPressed: () {
-                    Navigator.pop(context);
-                    ref
-                        .read(projectRequirementsServiceProvider)
-                        .installMissingPackages(result.missingPackages);
-
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Row(
-                          children: [
-                            const Icon(
-                              LucideIcons.terminal,
-                              color: Colors.cyanAccent,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                l10n.installingComponentsTerminal(
-                                  result.missingPackages.length,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        behavior: SnackBarBehavior.floating,
-                        backgroundColor: const Color(0xFF1E293B),
-                        duration: const Duration(seconds: 5),
-                      ),
-                    );
+                  onPressed: () async {
+                    // Reuse the same streaming installer and verify every
+                    // package before moving to the next one.
+                    for (final package in result.missingPackages) {
+                      if (!context.mounted) return;
+                      final installed =
+                          await PackageInstallDialog.show(context, package);
+                      if (installed != true) return;
+                    }
+                    if (context.mounted) Navigator.pop(context);
                   },
                 ),
               ),

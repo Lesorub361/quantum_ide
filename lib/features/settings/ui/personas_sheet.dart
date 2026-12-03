@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/app/theme/glass_tokens.dart';
@@ -165,7 +166,7 @@ class PersonasSheet extends ConsumerWidget {
             children: [
               Icon(AppIcons.brain, color: tokens.accent, size: 20),
               const SizedBox(width: 8),
-              Text('System Personas', style: theme.textTheme.titleMedium?.copyWith(fontSize: 16)),
+              Text('AppLocalizations.of(context)!.scrSystemPersonas7d1565', style: theme.textTheme.titleMedium?.copyWith(fontSize: 16)),
               const Spacer(),
               IconButton(
                 icon: const Icon(Icons.close, size: 20),

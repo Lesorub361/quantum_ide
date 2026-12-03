@@ -123,15 +123,15 @@ class QuantumTerminalBarNotifier extends StateNotifier<QuantumTerminalBarState> 
   static List<TerminalActionKey> getDefaultKeys() => [
         // Ряд 1: Основные клавиши управления и модификаторы
         const TerminalActionKey(id: 'esc', label: 'ESC', value: '\x1b', tooltip: 'Escape'),
-        const TerminalActionKey(id: 'tab', label: 'TAB', value: '\t', tooltip: 'Tab / Autocomplete'),
-        const TerminalActionKey(id: 'ctrl', label: 'CTRL', value: 'ctrl', isToggle: true, tooltip: 'Hold Ctrl'),
-        const TerminalActionKey(id: 'alt', label: 'ALT', value: 'ALT', isToggle: true, tooltip: 'Hold Alt'),
-        const TerminalActionKey(id: 'shift', label: 'SHIFT', value: 'SHIFT', isToggle: true, tooltip: 'Hold Shift'),
-        const TerminalActionKey(id: 'enter', label: 'ENTER', value: '\r', iconName: 'corner_down_left', tooltip: 'Enter / Confirm'),
-        const TerminalActionKey(id: 'paste', label: 'PASTE', value: 'paste', iconName: 'clipboard_paste', tooltip: 'Paste from clipboard'),
-        const TerminalActionKey(id: 'cc', label: 'C-C', value: 'ctrl+c', tooltip: 'Interrupt process (Ctrl+C)'),
+        const TerminalActionKey(id: 'tab', label: 'TAB', value: '\t', tooltip: 'AppLocalizations.of(context)!.scrTabAutocompletef85f02'),
+        const TerminalActionKey(id: 'ctrl', label: 'CTRL', value: 'ctrl', isToggle: true, tooltip: 'AppLocalizations.of(context)!.scrHoldCtrl0c459a'),
+        const TerminalActionKey(id: 'alt', label: 'ALT', value: 'ALT', isToggle: true, tooltip: 'AppLocalizations.of(context)!.scrHoldAlt9544e9'),
+        const TerminalActionKey(id: 'shift', label: 'SHIFT', value: 'SHIFT', isToggle: true, tooltip: 'AppLocalizations.of(context)!.scrHoldShift2f4dec'),
+        const TerminalActionKey(id: 'enter', label: 'ENTER', value: '\r', iconName: 'corner_down_left', tooltip: 'AppLocalizations.of(context)!.scrEnterConfirma7e58b'),
+        const TerminalActionKey(id: 'paste', label: 'PASTE', value: 'paste', iconName: 'clipboard_paste', tooltip: 'AppLocalizations.of(context)!.scrPasteFromClipboard361c71'),
+        const TerminalActionKey(id: 'cc', label: 'C-C', value: 'ctrl+c', tooltip: 'AppLocalizations.of(context)!.scrInterruptProcessCtrlC046af5'),
         const TerminalActionKey(id: 'del', label: 'DEL', value: '\x7f', iconName: 'delete', tooltip: 'Delete'),
-        const TerminalActionKey(id: 'arr_u', label: '↑', value: '\x1b[A', iconName: 'arrow_up', tooltip: 'Up (History)'),
+        const TerminalActionKey(id: 'arr_u', label: '↑', value: '\x1b[A', iconName: 'arrow_up', tooltip: 'AppLocalizations.of(context)!.scrUpHistory76d36e'),
         const TerminalActionKey(id: 'end', label: 'END', value: '\x1b[F', tooltip: 'End'),
 
         // Ряд 2: Спецсимволы и стрелки навигации
@@ -350,7 +350,7 @@ class QuantumTerminalActionBarView extends ConsumerWidget {
       fixedWidth: 46,
       label: kbLabel,
       icon: LucideIcons.keyboard,
-      tooltip: isRu ? 'Клавиатура' : 'Keyboard',
+      tooltip: AppLocalizations.of(context)!.uiKeyboard62384,
       isActive: isKeybActive,
       isHighlighted: true,
       onTap: () => onKeyTap('toggle_keyboard'),
@@ -361,7 +361,7 @@ class QuantumTerminalActionBarView extends ConsumerWidget {
             fixedWidth: 46,
             label: l10n?.keypadMore ?? 'More',
             icon: LucideIcons.layout_grid,
-            tooltip: isRu ? 'Все команды и настройки панели' : 'More commands & panel settings',
+            tooltip: AppLocalizations.of(context)!.uiMoreCommandsPanelSettings8759b,
             isActive: false,
             onTap: () => _showCustomizerSheet(context, ref, isRu),
           )
@@ -371,7 +371,7 @@ class QuantumTerminalActionBarView extends ConsumerWidget {
       fixedWidth: 38,
       label: '',
       icon: LucideIcons.settings_2,
-      tooltip: isRu ? 'Настроить кнопки' : 'Configure buttons',
+      tooltip: AppLocalizations.of(context)!.uiConfigureButtons9a374,
       isActive: false,
       onTap: () => _showCustomizerSheet(context, ref, isRu),
     );
@@ -679,7 +679,7 @@ class _TerminalBarCustomizerSheetState extends ConsumerState<TerminalBarCustomiz
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF141722),
         title: Text(
-          widget.isRu ? 'Добавить кнопку в терминал' : 'Add Terminal Button',
+          AppLocalizations.of(context)!.uiAddTerminalButton47a06,
           style: GoogleFonts.inter(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
         ),
         content: Column(
@@ -690,7 +690,7 @@ class _TerminalBarCustomizerSheetState extends ConsumerState<TerminalBarCustomiz
               autofocus: true,
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
-                labelText: widget.isRu ? 'Название кнопки (например: Git, Run, Cls)' : 'Button Label',
+                labelText: AppLocalizations.of(context)!.uiButtonLabel0195c,
                 labelStyle: const TextStyle(color: Colors.white60),
                 enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
               ),
@@ -700,7 +700,7 @@ class _TerminalBarCustomizerSheetState extends ConsumerState<TerminalBarCustomiz
               controller: _cmdValueController,
               style: GoogleFonts.jetBrainsMono(color: Colors.cyanAccent),
               decoration: InputDecoration(
-                labelText: widget.isRu ? 'Команда (например: git status, ls -la)' : 'Command',
+                labelText: AppLocalizations.of(context)!.uiCommand2e689,
                 labelStyle: const TextStyle(color: Colors.white60),
                 enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
               ),
@@ -710,7 +710,7 @@ class _TerminalBarCustomizerSheetState extends ConsumerState<TerminalBarCustomiz
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(widget.isRu ? 'Отмена' : 'Cancel'),
+            child: Text(AppLocalizations.of(context)!.uiCanceldc4f0),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.cyanAccent),
@@ -728,7 +728,7 @@ class _TerminalBarCustomizerSheetState extends ConsumerState<TerminalBarCustomiz
               }
             },
             child: Text(
-              widget.isRu ? 'Добавить' : 'Add',
+              AppLocalizations.of(context)!.uiAdd9f176,
               style: const TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
             ),
           ),
@@ -775,14 +775,14 @@ class _TerminalBarCustomizerSheetState extends ConsumerState<TerminalBarCustomiz
                       const Icon(LucideIcons.sliders_horizontal, size: 18, color: Colors.cyanAccent),
                       const SizedBox(width: 8),
                       Text(
-                        widget.isRu ? 'Конфигурация кнопок терминала' : 'Terminal Action Bar Setup',
+                        AppLocalizations.of(context)!.uiTerminalActionBarSetup17a1f,
                         style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
                       ),
                     ],
                   ),
                   IconButton(
                     icon: const Icon(LucideIcons.rotate_ccw, size: 16, color: Colors.white60),
-                    tooltip: widget.isRu ? 'Сброс по умолчанию' : 'Reset defaults',
+                    tooltip: AppLocalizations.of(context)!.uiResetDefaults665e5,
                     onPressed: () => notifier.resetToDefaults(),
                   ),
                 ],
@@ -814,9 +814,7 @@ class _TerminalBarCustomizerSheetState extends ConsumerState<TerminalBarCustomiz
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          widget.isRu
-                              ? '🎨 Полная кастомизация UI, вкладок и код для ИИ'
-                              : '🎨 Full UI customizer, tabs & code for AI',
+                          AppLocalizations.of(context)!.uiFullUiCustomizerTabsCodeForAi7289f,
                           style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
                         ),
                       ),
@@ -840,13 +838,11 @@ class _TerminalBarCustomizerSheetState extends ConsumerState<TerminalBarCustomiz
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
                       title: Text(
-                        widget.isRu ? 'Отображать кнопку «Ещё» (Все команды)' : 'Show "More" (Grid) button',
+                        AppLocalizations.of(context)!.uiShowMoreGridButtona2edf,
                         style: GoogleFonts.inter(fontSize: 13, color: Colors.white, fontWeight: FontWeight.w500),
                       ),
                       subtitle: Text(
-                        widget.isRu
-                            ? 'Если выключено, освободится место для полезных кнопок'
-                            : 'Hide to leave more space for custom command keys',
+                        AppLocalizations.of(context)!.uiHideToLeaveMoreSpaceForCustom9fa67,
                         style: GoogleFonts.inter(fontSize: 11, color: Colors.white54),
                       ),
                       value: barState.showMoreButton,
@@ -858,11 +854,11 @@ class _TerminalBarCustomizerSheetState extends ConsumerState<TerminalBarCustomiz
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
                       title: Text(
-                        widget.isRu ? 'Однострочный компактный режим' : 'Single-row compact mode',
+                        AppLocalizations.of(context)!.uiSingleRowCompactMode92ca3,
                         style: GoogleFonts.inter(fontSize: 13, color: Colors.white, fontWeight: FontWeight.w500),
                       ),
                       subtitle: Text(
-                        widget.isRu ? '1 ряд клавиш вместо классических 2 рядов' : 'Single horizontal scroll strip',
+                        AppLocalizations.of(context)!.uiSingleHorizontalScrollStrip5e672,
                         style: GoogleFonts.inter(fontSize: 11, color: Colors.white54),
                       ),
                       value: barState.isCompact,
@@ -887,7 +883,7 @@ class _TerminalBarCustomizerSheetState extends ConsumerState<TerminalBarCustomiz
                   ),
                   icon: const Icon(LucideIcons.plus, size: 16),
                   label: Text(
-                    widget.isRu ? 'Добавить свою команду / скрипт' : 'Add Custom Command / Script',
+                    AppLocalizations.of(context)!.uiAddCustomCommandScript6db3f,
                     style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                   onPressed: _showAddCommandDialog,
@@ -896,7 +892,7 @@ class _TerminalBarCustomizerSheetState extends ConsumerState<TerminalBarCustomiz
               const SizedBox(height: 12),
 
               Text(
-                widget.isRu ? 'Список кнопок (Включить / Выключить / Удалить):' : 'Keys List (Toggle visibility / Delete):',
+                AppLocalizations.of(context)!.uiKeysListToggleVisibilityDeleteabd7a,
                 style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white70),
               ),
               const SizedBox(height: 6),
@@ -981,7 +977,7 @@ class _TerminalBarCustomizerSheetState extends ConsumerState<TerminalBarCustomiz
                           if (isCustom)
                             IconButton(
                               icon: const Icon(LucideIcons.trash_2, size: 15, color: Colors.redAccent),
-                              tooltip: widget.isRu ? 'Удалить' : 'Delete',
+                              tooltip: AppLocalizations.of(context)!.uiDelete1da4c,
                               onPressed: () => notifier.removeKey(key.id),
                             ),
                         ],

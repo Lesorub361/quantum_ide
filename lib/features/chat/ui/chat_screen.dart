@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -160,7 +161,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           builder: (drawerContext) => Center(
             child: _GlassIconButton(
               icon: Icons.menu_rounded,
-              tooltip: 'Open sidebar',
+              tooltip: 'AppLocalizations.of(context)!.scrOpenSidebar24d219',
               onPressed: () => Scaffold.of(drawerContext).openDrawer(),
             ),
           ),
@@ -223,12 +224,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 itemBuilder: (context) => [
                   const PopupMenuItem(
                     value: 'branch',
-                    child: Text('Branch conversation'),
+                    child: Text('AppLocalizations.of(context)!.scrBranchConversation681a60'),
                   ),
                   if (chatState.runId != null)
                     const PopupMenuItem(
                       value: 'run',
-                      child: Text('View agent run'),
+                      child: Text('AppLocalizations.of(context)!.scrViewAgentRun2ffcd0'),
                     ),
                 ],
               ),
@@ -239,7 +240,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             child: _GlassIconButton(
               icon: AppIcons.plus,
               accent: true,
-              tooltip: 'New Chat',
+              tooltip: 'AppLocalizations.of(context)!.scrNewChat364e70',
               onPressed: () {
                 HapticFeedback.lightImpact();
                 ref.read(currentConversationIdProvider.notifier).state = null;

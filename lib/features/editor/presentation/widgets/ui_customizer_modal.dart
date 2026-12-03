@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -231,9 +232,7 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
               Icon(LucideIcons.circle_check, color: Colors.white, size: 18),
               const SizedBox(width: 8),
               Text(
-                widget.isRu
-                    ? 'Раскладка UI сохранена в .quantum/plugins/ui_layout.json!'
-                    : 'UI Layout saved to .quantum/plugins/ui_layout.json!',
+                AppLocalizations.of(context)!.uiUiLayoutSavedToQuantumPluginsUic1bc3,
                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
               ),
             ],
@@ -274,29 +273,7 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
     const encoder = JsonEncoder.withIndent('  ');
     final jsonStr = encoder.convert(payload);
 
-    return widget.isRu
-        ? '''# Инструкция для ИИ-агента в терминале (agy / Antigravity / Claude):
-Сохрани следующую JSON-конфигурацию интерфейса в файл:
-`.quantum/plugins/ui_layout.json`
-(или в `/root/.quantum/plugins/ui_layout.json`)
-
-QuantumIDE автоматически применит все изменения интерфейса на лету!
-
-```json
-$jsonStr
-```
-'''
-        : '''# Instruction for In-Terminal AI Agent (agy / Antigravity):
-Save the following JSON UI layout configuration to:
-`.quantum/plugins/ui_layout.json`
-(or to `/root/.quantum/plugins/ui_layout.json`)
-
-QuantumIDE will instantly apply the layout in real time!
-
-```json
-$jsonStr
-```
-''';
+    return AppLocalizations.of(context)!.uiAgentLayoutPrompt(jsonStr);
   }
 
   void _copyPromptForAgent() {
@@ -312,9 +289,7 @@ $jsonStr
             Icon(LucideIcons.clipboard_check, color: Colors.white, size: 18),
             const SizedBox(width: 8),
             Text(
-              widget.isRu
-                  ? '📋 Промпт и JSON скопированы! Вставьте агенту в терминал.'
-                  : '📋 Prompt and JSON copied! Paste into in-terminal agent.',
+              AppLocalizations.of(context)!.uiPromptAndJsonCopiedPasteIntoInf87e6,
               style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
             ),
           ],
@@ -353,7 +328,7 @@ $jsonStr
           backgroundColor: _cardBg,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Text(
-            widget.isRu ? 'Добавить клавишу в терминал' : 'Add Terminal Key',
+            AppLocalizations.of(context)!.uiAddTerminalKey0d160,
             style: GoogleFonts.inter(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
           ),
           content: Column(
@@ -363,7 +338,7 @@ $jsonStr
                 controller: labelCtrl,
                 style: TextStyle(color: Colors.white),
                 decoration: InputDecoration(
-                  labelText: widget.isRu ? 'Название кнопки (например: Git, Run, Cls)' : 'Key Label (e.g. Git, Run)',
+                  labelText: AppLocalizations.of(context)!.uiKeyLabelEGGitRun9cda2,
                   labelStyle: TextStyle(color: Colors.white60),
                   enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
                 ),
@@ -373,7 +348,7 @@ $jsonStr
                 controller: cmdCtrl,
                 style: GoogleFonts.jetBrainsMono(color: _accent),
                 decoration: InputDecoration(
-                  labelText: widget.isRu ? 'Команда или символ (например: git status)' : 'Command or symbol',
+                  labelText: AppLocalizations.of(context)!.uiCommandOrSymbolc316d,
                   labelStyle: TextStyle(color: Colors.white60),
                   enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
                 ),
@@ -382,18 +357,18 @@ $jsonStr
               Row(
                 children: [
                   Text(
-                    widget.isRu ? 'Ряд:' : 'Row:',
+                    AppLocalizations.of(context)!.uiRow9f8a4,
                     style: TextStyle(color: Colors.white70, fontSize: 13),
                   ),
                   const SizedBox(width: 12),
                   ChoiceChip(
-                    label: Text(widget.isRu ? 'Ряд 1 (верх)' : 'Row 1'),
+                    label: Text(AppLocalizations.of(context)!.uiRow105c7e),
                     selected: targetRow == 1,
                     onSelected: (val) => setDlgState(() => targetRow = 1),
                   ),
                   const SizedBox(width: 8),
                   ChoiceChip(
-                    label: Text(widget.isRu ? 'Ряд 2 (низ)' : 'Row 2'),
+                    label: Text(AppLocalizations.of(context)!.uiRow27982b),
                     selected: targetRow == 2,
                     onSelected: (val) => setDlgState(() => targetRow = 2),
                   ),
@@ -404,7 +379,7 @@ $jsonStr
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: Text(widget.isRu ? 'Отмена' : 'Cancel'),
+              child: Text(AppLocalizations.of(context)!.uiCanceldc4f0),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: _accent),
@@ -428,7 +403,7 @@ $jsonStr
                 }
               },
               child: Text(
-                widget.isRu ? 'Добавить' : 'Add',
+                AppLocalizations.of(context)!.uiAdd9f176,
                 style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
               ),
             ),
@@ -483,7 +458,7 @@ $jsonStr
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        widget.isRu ? 'Кастомизация UI и кнопок' : 'UI & Keypad Customizer',
+                        AppLocalizations.of(context)!.uiUiKeypadCustomizer6655b,
                         style: GoogleFonts.inter(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -491,9 +466,7 @@ $jsonStr
                         ),
                       ),
                       Text(
-                        widget.isRu
-                            ? 'Изменяйте интерфейс, кнопки и передавайте код ИИ'
-                            : 'Live tweak UI & export layout for AI agent',
+                        AppLocalizations.of(context)!.uiLiveTweakUiExportLayoutForAi9b7b3,
                         style: GoogleFonts.inter(fontSize: 11, color: Colors.white54),
                       ),
                     ],
@@ -501,7 +474,7 @@ $jsonStr
                 ),
                 IconButton(
                   icon: Icon(LucideIcons.rotate_ccw, size: 18, color: _muted),
-                  tooltip: widget.isRu ? 'Сбросить по умолчанию' : 'Reset defaults',
+                  tooltip: AppLocalizations.of(context)!.uiResetDefaults384cd,
                   onPressed: _resetToDefaults,
                 ),
                 ElevatedButton.icon(
@@ -513,7 +486,7 @@ $jsonStr
                   ),
                   icon: Icon(LucideIcons.save, size: 15),
                   label: Text(
-                    widget.isRu ? 'Сохранить' : 'Save',
+                    AppLocalizations.of(context)!.uiSave0d1a0,
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                   ),
                   onPressed: _saveChanges,
@@ -542,23 +515,23 @@ $jsonStr
               tabs: [
                 Tab(
                   icon: Icon(LucideIcons.keyboard, size: 14),
-                  text: widget.isRu ? 'Клавиши' : 'Virtual Keys',
+                  text: AppLocalizations.of(context)!.uiVirtualKeysc3b8c,
                 ),
                 Tab(
                   icon: Icon(LucideIcons.layout_grid, size: 14),
-                  text: widget.isRu ? 'Терминал' : 'Terminal Tabs',
+                  text: AppLocalizations.of(context)!.uiTerminalTabsef0e0,
                 ),
                 Tab(
                   icon: Icon(LucideIcons.panel_left, size: 14),
-                  text: widget.isRu ? 'Боковая панель' : 'Sidebar',
+                  text: AppLocalizations.of(context)!.uiSidebar055e3,
                 ),
                 Tab(
                   icon: Icon(LucideIcons.navigation, size: 14),
-                  text: widget.isRu ? 'Навигация' : 'Bottom Nav',
+                  text: AppLocalizations.of(context)!.uiBottomNav94f09,
                 ),
                 Tab(
                   icon: Icon(LucideIcons.bot, size: 14),
-                  text: widget.isRu ? 'ИИ & JSON' : 'AI Prompt & JSON',
+                  text: AppLocalizations.of(context)!.uiAiPromptJson4f27f,
                 ),
               ],
             ),
@@ -592,7 +565,7 @@ $jsonStr
       children: [
         // Live Preview Box
         Text(
-          widget.isRu ? 'ЖИВОЙ ПРЕДПРОСМОТР КЛАВИШ:' : 'LIVE KEYPAD PREVIEW:',
+          AppLocalizations.of(context)!.uiLiveKeypadPreviewf1975,
           style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: _accent, letterSpacing: 1),
         ),
         const SizedBox(height: 6),
@@ -649,13 +622,16 @@ $jsonStr
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    widget.isRu
-                        ? 'Высота: ${_keyHeight.round()}px | Шрифт: ${_keyFontSize.toStringAsFixed(1)}px'
-                        : 'Height: ${_keyHeight.round()}px | Font: ${_keyFontSize.toStringAsFixed(1)}px',
+                    AppLocalizations.of(context)!.uiLayoutKeyHeightFont(
+                      '${_keyHeight.round()}',
+                      _keyFontSize.toStringAsFixed(1),
+                    ),
                     style: GoogleFonts.inter(fontSize: 10, color: Colors.white38),
                   ),
                   Text(
-                    '${enabledKeys.length} ${widget.isRu ? "активных кнопок" : "active keys"}',
+                    AppLocalizations.of(context)!.uiActiveKeysCount(
+                      enabledKeys.length,
+                    ),
                     style: GoogleFonts.inter(fontSize: 10, color: _accent),
                   ),
                 ],
@@ -681,7 +657,7 @@ $jsonStr
                   Icon(LucideIcons.move_vertical, size: 16, color: _accent),
                   const SizedBox(width: 8),
                   Text(
-                    widget.isRu ? 'Высота кнопок' : 'Button Height',
+                    AppLocalizations.of(context)!.uiButtonHeight2342f,
                     style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
                   ),
                   const Spacer(),
@@ -709,7 +685,7 @@ $jsonStr
                   Icon(LucideIcons.type, size: 16, color: _secondaryAccent),
                   const SizedBox(width: 8),
                   Text(
-                    widget.isRu ? 'Размер шрифта' : 'Font Size',
+                    AppLocalizations.of(context)!.uiFontSize8ed0a,
                     style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
                   ),
                   const Spacer(),
@@ -737,7 +713,7 @@ $jsonStr
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  widget.isRu ? 'Компактный 1-рядный режим' : 'Compact 1-row mode',
+                  AppLocalizations.of(context)!.uiCompact1RowModebef73,
                   style: GoogleFonts.inter(fontSize: 13, color: Colors.white, fontWeight: FontWeight.w500),
                 ),
                 value: _isCompact,
@@ -752,7 +728,7 @@ $jsonStr
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  widget.isRu ? 'Кнопка «Ещё» (Сетка всех команд)' : 'Show "More" (Grid) button',
+                  AppLocalizations.of(context)!.uiShowMoreGridButton281ad,
                   style: GoogleFonts.inter(fontSize: 13, color: Colors.white, fontWeight: FontWeight.w500),
                 ),
                 value: _showMoreButton,
@@ -777,7 +753,7 @@ $jsonStr
           ),
           icon: Icon(LucideIcons.plus, size: 16),
           label: Text(
-            widget.isRu ? 'Добавить свою клавишу / команду' : 'Add Custom Key / Command',
+            AppLocalizations.of(context)!.uiAddCustomKeyCommandb7ac6,
             style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
           ),
           onPressed: _showAddCustomKeyDialog,
@@ -785,9 +761,7 @@ $jsonStr
         const SizedBox(height: 12),
 
         Text(
-          widget.isRu
-              ? 'ПОРЯДОК И ПЕРЕКЛЮЧАТЕЛИ КЛАВИШ (Перетаскивайте для смены порядка):'
-              : 'REORDER & TOGGLE KEYS (Drag handle to reorder):',
+          AppLocalizations.of(context)!.uiReorderToggleKeysDragHandleToReorderc1c30,
           style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.white60),
         ),
         const SizedBox(height: 6),
@@ -902,14 +876,14 @@ $jsonStr
   Widget _buildTerminalTabsTab() {
     String getTabName(String id) {
       switch (id) {
-        case 'terminal': return widget.isRu ? 'Терминал' : 'Terminal';
-        case 'run': return widget.isRu ? 'Запуск (Run)' : 'Run';
-        case 'buildLogs': return widget.isRu ? 'Сборка APK / PC' : 'Build Logs';
-        case 'appLogs': return widget.isRu ? 'Логи приложения & ADB' : 'App Logs & ADB';
-        case 'problems': return widget.isRu ? 'Проблемы и Ошибки' : 'Problems';
+        case 'terminal': return AppLocalizations.of(context)!.uiTerminal04873;
+        case 'run': return AppLocalizations.of(context)!.uiRun495ff;
+        case 'buildLogs': return AppLocalizations.of(context)!.uiBuildLogs62f5a;
+        case 'appLogs': return AppLocalizations.of(context)!.uiAppLogsAdb6bf9c;
+        case 'problems': return AppLocalizations.of(context)!.uiProblemsa6e96;
         case 'git': return 'Git';
-        case 'debug': return widget.isRu ? 'Отладчик' : 'Debugger';
-        case 'deviceMirror': return widget.isRu ? 'Экран и USB' : 'Screen & USB';
+        case 'debug': return AppLocalizations.of(context)!.uiDebugger320c7;
+        case 'deviceMirror': return AppLocalizations.of(context)!.uiScreenUsbeb3a8;
         case 'aiAgent': return 'Quantum AI Агент';
         default: return id;
       }
@@ -934,9 +908,7 @@ $jsonStr
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       children: [
         Text(
-          widget.isRu
-              ? 'ВКЛАДКИ НИЖНЕЙ ПАНЕЛИ ТЕРМИНАЛА (Включить / Выключить / Порядок):'
-              : 'TERMINAL PANEL TABS (Toggle visibility & drag to reorder):',
+          AppLocalizations.of(context)!.uiTerminalPanelTabsToggleVisibilityDragTo20305,
           style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _accent),
         ),
         const SizedBox(height: 8),
@@ -1014,19 +986,19 @@ $jsonStr
   Widget _buildSidebarTab() {
     String getSectionName(String id) {
       switch (id) {
-        case 'explorer': return widget.isRu ? 'Проводник файлов' : 'Explorer';
-        case 'search': return widget.isRu ? 'Поиск в проекте' : 'Search';
-        case 'structure': return widget.isRu ? 'Структура классов' : 'Structure';
-        case 'disk': return widget.isRu ? 'Анализ диска' : 'Disk Analyzer';
-        case 'problems': return widget.isRu ? 'Диагностика ошибок' : 'Problems';
+        case 'explorer': return AppLocalizations.of(context)!.uiExplorer13140;
+        case 'search': return AppLocalizations.of(context)!.uiSearchc3592;
+        case 'structure': return AppLocalizations.of(context)!.uiStructure3acc1;
+        case 'disk': return AppLocalizations.of(context)!.uiDiskAnalyzere7b49;
+        case 'problems': return AppLocalizations.of(context)!.uiProblems475df;
         case 'git': return 'Git';
-        case 'preview': return widget.isRu ? 'Веб-превью' : 'Preview';
-        case 'packages': return widget.isRu ? 'Менеджер пакетов' : 'Packages';
-        case 'run': return widget.isRu ? 'Быстрый запуск' : 'Run';
-        case 'build': return widget.isRu ? 'Сборка APK' : 'Build APK';
-        case 'liveShare': return widget.isRu ? 'Совместная разработка' : 'Live Share';
-        case 'plugins': return widget.isRu ? 'Плагины & Расширения' : 'Plugins';
-        case 'appLogs': return widget.isRu ? 'Логи IDE' : 'IDE Logs';
+        case 'preview': return AppLocalizations.of(context)!.uiPreview2379f;
+        case 'packages': return AppLocalizations.of(context)!.uiPackages44da3;
+        case 'run': return AppLocalizations.of(context)!.uiRun77b4f;
+        case 'build': return AppLocalizations.of(context)!.uiBuildApk81122;
+        case 'liveShare': return AppLocalizations.of(context)!.uiLiveShare69662;
+        case 'plugins': return AppLocalizations.of(context)!.uiPlugins14dda;
+        case 'appLogs': return AppLocalizations.of(context)!.uiIdeLogsa8477;
         default: return id;
       }
     }
@@ -1054,9 +1026,7 @@ $jsonStr
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       children: [
         Text(
-          widget.isRu
-              ? 'РАЗДЕЛЫ БОКОВОЙ ПАНЕЛИ (Включить / Выключить / Порядок):'
-              : 'SIDEBAR ACTIVITY BAR (Toggle visibility & drag to reorder):',
+          AppLocalizations.of(context)!.uiSidebarActivityBarToggleVisibilityDragToa0a51,
           style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _secondaryAccent),
         ),
         const SizedBox(height: 8),
@@ -1148,13 +1118,11 @@ $jsonStr
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  widget.isRu ? 'Показывать нижнюю панель навигации' : 'Show Mobile Bottom Navigation',
+                  AppLocalizations.of(context)!.uiShowMobileBottomNavigationd7bd8,
                   style: GoogleFonts.inter(fontSize: 13, color: Colors.white, fontWeight: FontWeight.bold),
                 ),
                 subtitle: Text(
-                  widget.isRu
-                      ? 'Быстрые кнопки переключения внизу экрана смартфона'
-                      : 'Quick switcher bar at the bottom of the screen',
+                  AppLocalizations.of(context)!.uiQuickSwitcherBarAtTheBottomOf700dd,
                   style: GoogleFonts.inter(fontSize: 11, color: Colors.white54),
                 ),
                 value: _showBottomNav,
@@ -1168,7 +1136,7 @@ $jsonStr
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  widget.isRu ? 'Кнопка «Файлы» (Files)' : 'Button "Files"',
+                  AppLocalizations.of(context)!.uiButtonFilesdabbe,
                   style: TextStyle(color: Colors.white, fontSize: 12),
                 ),
                 value: !_disabledBottomNavButtons.contains('files'),
@@ -1185,7 +1153,7 @@ $jsonStr
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  widget.isRu ? 'Кнопка «Редактор» (Editor)' : 'Button "Editor"',
+                  AppLocalizations.of(context)!.uiButtonEditora3327,
                   style: TextStyle(color: Colors.white, fontSize: 12),
                 ),
                 value: !_disabledBottomNavButtons.contains('editor'),
@@ -1202,7 +1170,7 @@ $jsonStr
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  widget.isRu ? 'Кнопка «Терминал» (Terminal)' : 'Button "Terminal"',
+                  AppLocalizations.of(context)!.uiButtonTerminale0a43,
                   style: TextStyle(color: Colors.white, fontSize: 12),
                 ),
                 value: !_disabledBottomNavButtons.contains('terminal'),
@@ -1244,7 +1212,7 @@ $jsonStr
                   ),
                   icon: Icon(LucideIcons.clipboard_copy, size: 16),
                   label: Text(
-                    widget.isRu ? 'Скопировать промпт для ИИ-агента' : 'Copy Prompt for AI Agent',
+                    AppLocalizations.of(context)!.uiCopyPromptForAiAgentdc01b,
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
                   ),
                   onPressed: _copyPromptForAgent,
@@ -1254,9 +1222,7 @@ $jsonStr
           ),
           const SizedBox(height: 8),
           Text(
-            widget.isRu
-                ? 'Вы можете запустить агента (agy / Claude) в терминале QuantumIDE и сказать ему, что хотите изменить — агент напрямую отредактирует JSON-плагин, и интерфейс обновится мгновенно!'
-                : 'Run an agent (agy / Claude) in the QuantumIDE terminal and ask it to change the UI — it edits the JSON plugin directly and updates live!',
+            AppLocalizations.of(context)!.uiRunAnAgentAgyClaudeInThe65167,
             style: GoogleFonts.inter(fontSize: 11, color: Colors.white60),
           ),
           const SizedBox(height: 10),

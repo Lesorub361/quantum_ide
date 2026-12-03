@@ -3435,7 +3435,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         controller: openRouterCtrl,
                         obscureText: true,
                         decoration: const InputDecoration(
-                          labelText: 'OpenRouter API Key (sk-or-v1-...)',
+                          labelText: 'AppLocalizations.of(context)!.scrOpenrouterApiKeySkOrV14cb859',
                           isDense: true,
                           border: OutlineInputBorder(),
                         ),
@@ -3644,7 +3644,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         controller: geminiCtrl,
                         obscureText: true,
                         decoration: const InputDecoration(
-                          labelText: 'Google Gemini API Key',
+                          labelText: 'AppLocalizations.of(context)!.scrGoogleGeminiApiKey8b5435',
                           isDense: true,
                           border: OutlineInputBorder(),
                         ),
@@ -3654,7 +3654,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         controller: deepseekCtrl,
                         obscureText: true,
                         decoration: const InputDecoration(
-                          labelText: 'DeepSeek API Key',
+                          labelText: 'AppLocalizations.of(context)!.scrDeepseekApiKeyce51a0',
                           isDense: true,
                           border: OutlineInputBorder(),
                         ),
@@ -3664,7 +3664,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         controller: openaiCtrl,
                         obscureText: true,
                         decoration: const InputDecoration(
-                          labelText: 'OpenAI API Key',
+                          labelText: 'AppLocalizations.of(context)!.scrOpenaiApiKeyed0504',
                           isDense: true,
                           border: OutlineInputBorder(),
                         ),
@@ -3674,7 +3674,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         controller: anthropicCtrl,
                         obscureText: true,
                         decoration: const InputDecoration(
-                          labelText: 'Anthropic Claude API Key',
+                          labelText: 'AppLocalizations.of(context)!.scrAnthropicClaudeApiKeye0b9b6',
                           isDense: true,
                           border: OutlineInputBorder(),
                         ),
@@ -3684,7 +3684,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         controller: groqCtrl,
                         obscureText: true,
                         decoration: const InputDecoration(
-                          labelText: 'Groq API Key',
+                          labelText: 'AppLocalizations.of(context)!.scrGroqApiKey1edb3d',
                           isDense: true,
                           border: OutlineInputBorder(),
                         ),
@@ -3694,7 +3694,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         controller: xaiCtrl,
                         obscureText: true,
                         decoration: const InputDecoration(
-                          labelText: 'xAI (Grok) API Key',
+                          labelText: 'AppLocalizations.of(context)!.scrXaiGrokApiKey055efa',
                           isDense: true,
                           border: OutlineInputBorder(),
                         ),
@@ -3704,7 +3704,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         controller: mistralCtrl,
                         obscureText: true,
                         decoration: const InputDecoration(
-                          labelText: 'Mistral API Key',
+                          labelText: 'AppLocalizations.of(context)!.scrMistralApiKey81c3ad',
                           isDense: true,
                           border: OutlineInputBorder(),
                         ),

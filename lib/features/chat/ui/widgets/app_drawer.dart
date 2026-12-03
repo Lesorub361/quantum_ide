@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -311,7 +312,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                             .bodyMedium
                             ?.copyWith(fontSize: 12),
                         decoration: InputDecoration(
-                          hintText: 'Search chats',
+                          hintText: 'AppLocalizations.of(context)!.scrSearchChats9ad51d',
                           hintStyle: TextStyle(
                               color: tokens.textSecondary, fontSize: 11.5),
                           prefixIcon: Icon(AppIcons.search,

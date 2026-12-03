@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
@@ -172,11 +173,11 @@ class _DatabaseViewerPageState extends ConsumerState<DatabaseViewerPage> {
         children: [
           Icon(LucideIcons.database, size: 64, color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3)),
           const SizedBox(height: 16),
-          Text('Open a SQLite database', style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 16)),
+          Text('AppLocalizations.of(context)!.scrOpenASqliteDatabase26ac1f', style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 16)),
           const SizedBox(height: 8),
           FilledButton.tonal(
             onPressed: _pickDatabase,
-            child: const Text('Browse Files'),
+            child: Text('AppLocalizations.of(context)!.scrBrowseFiles91b808'),
           ),
         ],
       ),
@@ -232,7 +233,7 @@ class _DatabaseViewerPageState extends ConsumerState<DatabaseViewerPage> {
                   maxLines: null,
                   expands: true,
                   decoration: const InputDecoration(
-                    hintText: 'SELECT * FROM table_name',
+                    hintText: 'AppLocalizations.of(context)!.scrSelectFromTableName9c24ea',
                     border: InputBorder.none,
                     contentPadding: EdgeInsets.all(8),
                   ),

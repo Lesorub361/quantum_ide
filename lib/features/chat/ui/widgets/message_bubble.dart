@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/app/theme/app_theme.dart';
@@ -231,7 +232,7 @@ class MessageBubble extends ConsumerWidget {
                   ),
                   _ActionIcon(
                     icon: AppIcons.edit,
-                    tooltip: 'Edit & resend',
+                    tooltip: 'AppLocalizations.of(context)!.scrEditResend7e7f2d',
                     onTap: () => _editAndResend(context, ref),
                   ),
                 ],
@@ -285,7 +286,7 @@ class MessageBubble extends ConsumerWidget {
     final newText = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Edit message'),
+        title: Text('AppLocalizations.of(context)!.scrEditMessage96116a'),
         content: TextField(
           controller: controller,
           maxLines: null,
@@ -359,7 +360,7 @@ class _MessageTopMenu extends ConsumerWidget {
               Clipboard.setData(ClipboardData(text: message.content));
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Message copied to clipboard'),
+                  content: Text('AppLocalizations.of(context)!.scrMessageCopiedToClipboard06eaef'),
                   duration: Duration(seconds: 1),
                 ),
               );
@@ -396,7 +397,7 @@ class _MessageTopMenu extends ConsumerWidget {
               children: [
                 Icon(AppIcons.copy, size: 14),
                 SizedBox(width: 8),
-                Text('Copy Response', style: TextStyle(fontSize: 12)),
+                Text('AppLocalizations.of(context)!.scrCopyResponse462164', style: TextStyle(fontSize: 12)),
               ],
             ),
           ),
@@ -618,7 +619,7 @@ class _ToolInspectorSheet extends StatelessWidget {
                                     ClipboardData(text: tool.argumentsJson));
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
-                                    content: Text('Parameters copied'),
+                                    content: Text('AppLocalizations.of(context)!.scrParametersCopied1560cd'),
                                     duration: Duration(seconds: 1),
                                   ),
                                 );
@@ -679,7 +680,7 @@ class _ToolInspectorSheet extends StatelessWidget {
                                     ClipboardData(text: tool.result!));
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
-                                    content: Text('Output copied'),
+                                    content: Text('AppLocalizations.of(context)!.scrOutputCopied4f221e'),
                                     duration: Duration(seconds: 1),
                                   ),
                                 );

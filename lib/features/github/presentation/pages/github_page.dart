@@ -102,7 +102,7 @@ class _GitHubPageState extends ConsumerState<GitHubPage> {
             TextButton.icon(
               onPressed: () => _showCloneByUrlDialog(context),
               icon: const Icon(LucideIcons.link, size: 14, color: Colors.cyanAccent),
-              label: const Text('Клонировать по URL', style: TextStyle(color: Colors.cyanAccent, fontSize: 12)),
+              label: Text('AppLocalizations.of(context)!.scrAutoef590d', style: TextStyle(color: Colors.cyanAccent, fontSize: 12)),
             ),
           ],
         ),
@@ -159,7 +159,7 @@ class _GitHubPageState extends ConsumerState<GitHubPage> {
                       await launchUrl(uri, mode: LaunchMode.externalApplication);
                     },
                     icon: const Icon(LucideIcons.external_link, size: 14),
-                    label: const Text('Создать токен в браузере (1 клик)'),
+                    label: Text('AppLocalizations.of(context)!.scrAutob3fd71'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.cyanAccent,
                       side: const BorderSide(color: Colors.cyanAccent, width: 0.8),
@@ -171,7 +171,7 @@ class _GitHubPageState extends ConsumerState<GitHubPage> {
                   TextButton.icon(
                     onPressed: () => _showCloneByUrlDialog(context),
                     icon: const Icon(LucideIcons.download, size: 14, color: Colors.white70),
-                    label: const Text('Клонировать публичный репозиторий по ссылке', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                    label: Text('AppLocalizations.of(context)!.scrAutoa3cf8d', style: TextStyle(color: Colors.white70, fontSize: 12)),
                   ),
                 ],
               ),
@@ -216,7 +216,7 @@ class _GitHubPageState extends ConsumerState<GitHubPage> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Клонировать по URL',
+            tooltip: 'AppLocalizations.of(context)!.scrAutoef590d',
             icon: const Icon(LucideIcons.link, size: 18, color: Colors.cyanAccent),
             onPressed: () => _showCloneByUrlDialog(context),
           ),
@@ -256,7 +256,7 @@ class _GitHubPageState extends ConsumerState<GitHubPage> {
                 autofocus: true,
                 style: GoogleFonts.inter(color: Colors.white, fontSize: 13),
                 decoration: InputDecoration(
-                  hintText: 'Поиск репозиториев или вставьте URL...',
+                  hintText: 'AppLocalizations.of(context)!.scrAuto8051f2',
                   hintStyle: GoogleFonts.inter(color: Colors.white38, fontSize: 13),
                   isDense: true,
                   filled: true,
@@ -309,7 +309,7 @@ class _GitHubPageState extends ConsumerState<GitHubPage> {
                             OutlinedButton.icon(
                               onPressed: () => _showCloneByUrlDialog(context),
                               icon: const Icon(LucideIcons.link, size: 14),
-                              label: const Text('Клонировать по URL / owner/repo'),
+                              label: Text('AppLocalizations.of(context)!.scrAuto90edc1'),
                               style: OutlinedButton.styleFrom(foregroundColor: Colors.cyanAccent),
                             ),
                           ],
@@ -504,7 +504,7 @@ class _GitHubPageState extends ConsumerState<GitHubPage> {
                 controller: branchController,
                 style: GoogleFonts.jetBrainsMono(color: Colors.white, fontSize: 12),
                 decoration: InputDecoration(
-                  hintText: 'Ветка (необязательно, например main)',
+                  hintText: 'AppLocalizations.of(context)!.scrAuto9b55d0',
                   hintStyle: GoogleFonts.jetBrainsMono(color: Colors.white24, fontSize: 11.5),
                   filled: true,
                   fillColor: Colors.black.withValues(alpha: 0.4),
@@ -537,7 +537,7 @@ class _GitHubPageState extends ConsumerState<GitHubPage> {
                 }, explicitBranch: branch.isNotEmpty ? branch : null);
               },
               icon: const Icon(LucideIcons.download, size: 14),
-              label: const Text('Скачать полностью'),
+              label: Text('AppLocalizations.of(context)!.scrAuto9da8b4'),
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFF238636),
                 foregroundColor: Colors.white,
@@ -582,7 +582,7 @@ class _GitHubPageState extends ConsumerState<GitHubPage> {
                 obscureText: true,
                 style: GoogleFonts.jetBrainsMono(color: Colors.white, fontSize: 12.5),
                 decoration: InputDecoration(
-                  hintText: 'ghp_xxxxxxxxxxxx / github_pat_xxxx',
+                  hintText: 'AppLocalizations.of(context)!.scrGhpXxxxxxxxxxxxGithubPatXxxx888987',
                   hintStyle: GoogleFonts.jetBrainsMono(color: Colors.white24, fontSize: 12),
                   filled: true,
                   fillColor: Colors.black.withValues(alpha: 0.4),
@@ -590,7 +590,7 @@ class _GitHubPageState extends ConsumerState<GitHubPage> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   suffixIcon: IconButton(
                     icon: const Icon(LucideIcons.clipboard_paste, size: 16, color: Colors.cyanAccent),
-                    tooltip: 'Вставить из буфера обмена',
+                    tooltip: 'AppLocalizations.of(context)!.scrAutocb2447',
                     onPressed: () => _pasteInto(tokenController),
                   ),
                 ),

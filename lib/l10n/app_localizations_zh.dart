@@ -93,7 +93,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get runProject => '运行项目';
 
   @override
-  String get pubGet => 'Pub Get';
+  String get pubGet => '酒吧获取';
 
   @override
   String get setupSdk => '设置 SDK';
@@ -2263,7 +2263,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String gbFormat(String size) {
-    return '$size GB';
+    return '$size 国标';
   }
 
   @override
@@ -2738,43 +2738,43 @@ class AppLocalizationsZh extends AppLocalizations {
   String get attachImage => '附加图片';
 
   @override
-  String get modeChat => 'Chat';
+  String get modeChat => '聊天';
 
   @override
-  String get modeRefactor => 'Refactor';
+  String get modeRefactor => '重构';
 
   @override
-  String get modeAutopilot => 'Autopilot';
+  String get modeAutopilot => '自动驾驶仪';
 
   @override
-  String get quickPromptRefactor => 'Refactor';
+  String get quickPromptRefactor => '重构';
 
   @override
-  String get quickPromptRefactorText => 'Refactor this code';
+  String get quickPromptRefactorText => '重构这段代码';
 
   @override
-  String get quickPromptExplain => 'Explain';
+  String get quickPromptExplain => '解释';
 
   @override
-  String get quickPromptExplainText => 'Explain how this code works';
+  String get quickPromptExplainText => '解释一下这段代码是如何工作的';
 
   @override
-  String get quickPromptFixErrors => 'Fix Errors';
+  String get quickPromptFixErrors => '修复错误';
 
   @override
-  String get quickPromptFixErrorsText => 'Find and fix errors in this code';
+  String get quickPromptFixErrorsText => '查找并修复此代码中的错误';
 
   @override
-  String get quickPromptOptimize => 'Optimize';
+  String get quickPromptOptimize => '优化';
 
   @override
-  String get quickPromptOptimizeText => 'Optimize performance of this code';
+  String get quickPromptOptimizeText => '优化此代码的性能';
 
   @override
-  String get quickPromptWriteTests => 'Write Tests';
+  String get quickPromptWriteTests => '编写测试';
 
   @override
-  String get quickPromptWriteTestsText => 'Write unit tests for this code';
+  String get quickPromptWriteTestsText => '为这段代码编写单元测试';
 
   @override
   String get actionReadingFile => '正在读取文件';
@@ -5243,7 +5243,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpStdioCommandLabel => '命令（例如 dart mcp-server 或 npx -y ...）';
 
   @override
-  String get mcpHttpUrlLabel => 'URL (Streamable HTTP / SSE)';
+  String get mcpHttpUrlLabel => 'URL（流式 HTTP/SSE）';
 
   @override
   String get mcpEnvVarsLabel => '环境变量（KEY=VALUE，可选）';
@@ -5855,4 +5855,1704 @@ class AppLocalizationsZh extends AppLocalizations {
   String errorPrefix(String message) {
     return '错误：$message';
   }
+
+  @override
+  String get packageDescriptionFlutter =>
+      'Google 提供的 Dart 和 Flutter 原生应用开发工具包。安装程序会自动选择与 Ubuntu 镜像兼容的版本。';
+
+  @override
+  String get packageDescriptionNodejs =>
+      '适用于现代工具、服务器和 CLI 的 JavaScript 运行时和 npm 包管理器';
+
+  @override
+  String get packageDescriptionPython => '通用编程语言（python3、pip、venv）';
+
+  @override
+  String get packageDescriptionRustArm64 =>
+      'Rust 编译器、Cargo 和 rust-analyzer，用于开发及交叉编译 Android ARM64 应用。';
+
+  @override
+  String get packageDescriptionBuildEssential =>
+      'GCC、G++、Make 以及 C/C++ 和本机插件编译的基本标头';
+
+  @override
+  String get packageDescriptionGoLsp =>
+      'Google Go 编译器和官方 gopls 语言服务器提供完整的 Go 语言支持';
+
+  @override
+  String get packageDescriptionAntigravityCli =>
+      '用于 Google 反重力 AI 模型和自主代理编排的官方 CLI 工具';
+
+  @override
+  String get packageDescriptionClaudeCode =>
+      'Anthropic 的自主编码助手 CLI，具有完整的终端执行和文件编辑功能';
+
+  @override
+  String get packageDescriptionDeepseekHarness =>
+      'DeepSeek 自主代理运行器，用于复杂的重构、推理和测试生成';
+
+  @override
+  String get packageDescriptionAndroidSdk =>
+      'Android 构建的基本基础（Java 17、cmdline-tools、platform-tools、Android 34）';
+
+  @override
+  String get packageDescriptionAndroidSdkToolsArm64 =>
+      '完整的原生 ARM64 Android 构建工具套件（34.0.0、35.0.0、35.0.1、36.0.0）、aapt2、aapt、zipalign、aidl 和 ADB';
+
+  @override
+  String get packageDescriptionOpenjdk17 =>
+      '适用于 Android/Flutter Gradle 构建的标准 Java 17 JDK（预安装在 Ubuntu 24.04 映像中；可以切换为默认值）';
+
+  @override
+  String get packageDescriptionOpenjdk21 =>
+      'Android Gradle Plugin 8.5+、Gradle 8.10+ 和现代 Flutter 构建需要现代 Java 21 JDK';
+
+  @override
+  String get packageDescriptionApkSigningTools =>
+      '用于签署发布 APK、对齐二进制文件以及将 AAB App Bundle 转换为通用 APK 的工具';
+
+  @override
+  String get packageDescriptionBuildFix =>
+      '修复 AAPT2 守护程序错误，修复 AAPT/zipalign 二进制文件，清理旧版 VM 标志，启用 AndroidX/Jetifier，并应用 NDK 和 IPv4 Gradle 补丁';
+
+  @override
+  String get packageDescriptionFlutterReleaseEngine =>
+      '提供 QEMU x86_64 环境和 glibc 库，让 ARM64 设备能够运行 gen_snapshot 并构建发布版 APK/AAB。';
+
+  @override
+  String get packageDescriptionNdkR27b =>
+      '带有 ARM64 Clang/LLVM 和 ndk-build 的 Android 本机开发套件（Flutter 默认）';
+
+  @override
+  String get packageDescriptionNdkR28b =>
+      '适用于 ARM64 的 Android NDK r28b，支持 16 KB 内存页对齐。新版 Flutter 插件（如相机和语音识别）需要此版本。';
+
+  @override
+  String get packageDescriptionMoldLinker =>
+      '高性能链接器（比 LLD 快 4 倍），可在 ARM 上进行快速 C/C++ 编译';
+
+  @override
+  String get packageDescriptionDesktopBuildTools =>
+      '编译 Flutter 桌面应用程序所需的基本 C++ 库和工具（clang、cmake、ninja、GTK 3、libsecret）';
+
+  @override
+  String get packageDescriptionPlatformAndroid36 =>
+      'Android 16.0 API 级别 36（最新稳定版）';
+
+  @override
+  String get packageDescriptionPlatformAndroid35 => 'Android 15.0 API 级别 35';
+
+  @override
+  String get packageDescriptionPlatformAndroid34 =>
+      'Android 14.0 API 级别 34（推荐）';
+
+  @override
+  String get packageDescriptionTypescriptLsp =>
+      '为 JavaScript 和 TypeScript 项目提供自动完成、悬停、诊断和代码大纲';
+
+  @override
+  String get packageDescriptionHtmlCssLsp =>
+      '为 HTML 和 CSS 文件提供自动完成、标签帮助程序和 CSS 验证';
+
+  @override
+  String get packageDescriptionYamlJsonLsp =>
+      '为配置文件（YAML、JSON、Pubspec）提供自动完成、验证和模式支持';
+
+  @override
+  String get packageDescriptionMarkdownLsp =>
+      '提供智能自动完成、链接跟踪、wiki 链接支持以及 Markdown 文档格式设置';
+
+  @override
+  String get packageDescriptionVueLsp =>
+      '提供 Vue 3 自动完成、格式化、诊断和模板检查（Volar 语言服务器）';
+
+  @override
+  String get packageDescriptionPhpLsp =>
+      '提供 PHP 自动完成、签名帮助、代码诊断和格式化 (Intelephense)';
+
+  @override
+  String get packageDescriptionPythonLsp =>
+      '为 Python 项目提供类型检查、自动导入、自动完成和诊断 (Pyright)';
+
+  @override
+  String get packageDescriptionClangdLsp => '为 C 和 C++ 提供快速自动完成、编译错误、转到定义和重构';
+
+  @override
+  String get packageDescriptionJavaLsp =>
+      '用于 Java 代码补全、错误和分析的 Eclipse JDT 语言服务器';
+
+  @override
+  String get packageDescriptionKotlinLsp => '用于代码自动完成、诊断和悬停信息的 Kotlin 语言服务器';
+
+  @override
+  String get packageDescriptionGit => '分布式版本控制系统';
+
+  @override
+  String get packageDescriptionGitLfs => '用于对大型资产、APK 和 AI 模型权重进行版本控制的 Git 扩展';
+
+  @override
+  String get packageDescriptionGhCli => '用于 GitHub 问题、拉取请求和存储库克隆的官方命令行工具';
+
+  @override
+  String get packageDescriptionRipgrep => '用于即时工作区符号和文本搜索的超快速递归搜索实用程序';
+
+  @override
+  String get packageDescriptionBun =>
+      '速度极快的一体化 JavaScript 和 TypeScript 运行时、捆绑器和包管理器';
+
+  @override
+  String get packageDescriptionPnpm => '适用于现代 Web 项目的快速、磁盘空间高效的包管理器';
+
+  @override
+  String get packageDescriptionUv => '用 Rust 编写的极其快速的 Python 包安装程序和解析器';
+
+  @override
+  String get packageDescriptionProtobufCompiler =>
+      '用于 gRPC 和二进制序列化构建的 Protocol Buffers 编译器和标头';
+
+  @override
+  String get packageDescriptionSqliteDev =>
+      '用于 Drift、SQLite 和 FFI 构建的本机头文件和库（libsqlite3-dev、libssl-dev、libffi-dev）';
+
+  @override
+  String get packageDescriptionBox64Emulator =>
+      '支持在 ARM64 Android 上运行具有完整 Vulkan 1.4 和 OpenGL 硬件加速的 x86_64 Linux 可执行文件';
+
+  @override
+  String get packageDescriptionVulkanGraphics =>
+      '在 PRoot Linux 中启用 GPU 硬件 3D 加速：Vulkan、Adreno Turnip 驱动和 Zink OpenGL 层。';
+
+  @override
+  String get packageDescriptionBuildClean =>
+      '运行 flutter clean 清理项目，并重置 Gradle 缓存和构建状态。';
+
+  @override
+  String get packageDescriptionQuantumIdeUpdate =>
+      '从 GitHub 更新 Quantum IDE、修复依赖项并检查开发环境。';
+
+  @override
+  String get packageDescriptionGradle813 =>
+      '安装 Gradle 8.13 发行版和预缓存包装器，以实现快速离线/在线 APK 构建';
+
+  @override
+  String get packageDescriptionCmake331 =>
+      '适用于现代 C++ 和 Android NDK 的本机 ARM64 构建工具';
+
+  @override
+  String get packageNameFlutter => 'Flutter 和 Dart SDK (3.47.8 / 3.50.0)';
+
+  @override
+  String get packageNameNodejs => 'Node.js 和 npm (LTS)';
+
+  @override
+  String get packageNamePython => '蟒蛇3';
+
+  @override
+  String get packageNameRustArm64 => 'Rust 和 Cargo (Android ARM64)';
+
+  @override
+  String get packageNameBuildEssential => 'C++ 构建工具 (GCC / Clang)';
+
+  @override
+  String get packageNameGoLsp => 'Go 和 Gopls 语言服务器';
+
+  @override
+  String get packageNameAntigravityCli => '反重力 CLI (agy)';
+
+  @override
+  String get packageNameClaudeCode => '克劳德代码 CLI (克劳德)';
+
+  @override
+  String get packageNameDeepseekHarness => 'DeepSeek 线束 CLI (dsh)';
+
+  @override
+  String get packageNameAndroidSdk => 'Android SDK 和 Java 17';
+
+  @override
+  String get packageNameAndroidSdkToolsArm64 => 'SDK 构建工具套件 (ARM64)';
+
+  @override
+  String get packageNameOpenjdk17 => 'Java OpenJDK 17 (LTS)';
+
+  @override
+  String get packageNameOpenjdk21 => 'Java OpenJDK 21 (LTS)';
+
+  @override
+  String get packageNameApkSigningTools => 'APK 签名者、Zipalign 和 Bundletool';
+
+  @override
+  String get packageNameBuildFix => '构建环境修复';
+
+  @override
+  String get packageNameFlutterReleaseEngine => 'Flutter 发布构建引擎 (QEMU x86_64)';
+
+  @override
+  String get packageNameNdkR27b => 'NDK r27b (ARM64 LTS)';
+
+  @override
+  String get packageNameNdkR28b => 'NDK r28b (28.2.13676358 LTS)';
+
+  @override
+  String get packageNameMoldLinker => '模具高速连接器';
+
+  @override
+  String get packageNameDesktopBuildTools => 'Linux 桌面 (PC) 构建工具';
+
+  @override
+  String get packageNamePlatformAndroid36 => 'Android SDK平台 36';
+
+  @override
+  String get packageNamePlatformAndroid35 => 'Android SDK平台 35';
+
+  @override
+  String get packageNamePlatformAndroid34 => 'Android SDK 平台 34';
+
+  @override
+  String get packageNameTypescriptLsp => 'JavaScript 和 TypeScript IDE 插件';
+
+  @override
+  String get packageNameHtmlCssLsp => 'HTML 和 CSS IDE 插件';
+
+  @override
+  String get packageNameYamlJsonLsp => 'YAML 和 JSON IDE 插件';
+
+  @override
+  String get packageNameMarkdownLsp => 'Markdown IDE 插件 (Marksman)';
+
+  @override
+  String get packageNameVueLsp => 'Vue.js IDE 插件';
+
+  @override
+  String get packageNamePhpLsp => 'PHP IDE 插件';
+
+  @override
+  String get packageNamePythonLsp => 'Python IDE 插件';
+
+  @override
+  String get packageNameClangdLsp => 'C/C++ 语言服务器 (Clangd)';
+
+  @override
+  String get packageNameJavaLsp => 'Java 语言服务器 (JDTLS)';
+
+  @override
+  String get packageNameKotlinLsp => 'Kotlin 语言服务器';
+
+  @override
+  String get packageNameGit => 'git';
+
+  @override
+  String get packageNameGitLfs => 'Git LFS（大文件存储）';
+
+  @override
+  String get packageNameGhCli => 'GitHub CLI (gh)';
+
+  @override
+  String get packageNameRipgrep => 'Ripgrep (rg)';
+
+  @override
+  String get packageNameBun => 'Bun（快速 JS/TS 运行时）';
+
+  @override
+  String get packageNamePnpm => 'pnpm（快速包管理器）';
+
+  @override
+  String get packageNameUv => 'uv（快速 Python 工具链）';
+
+  @override
+  String get packageNameProtobufCompiler => 'Protobuf 和 gRPC 编译器 (protoc)';
+
+  @override
+  String get packageNameSqliteDev => 'SQLite3、OpenSSL 和 FFI 开发库';
+
+  @override
+  String get packageNameBox64Emulator => 'Box64（x86_64 模拟器）';
+
+  @override
+  String get packageNameVulkanGraphics => 'Vulkan 3D 和 Mesa Turnip 驱动程序';
+
+  @override
+  String get packageNameBuildClean => '清洁和修复构建';
+
+  @override
+  String get packageNameQuantumIdeUpdate => 'Quantum IDE 更新与 SDK 修复';
+
+  @override
+  String get packageGroupAndroidPlatform => 'Android SDK 平台';
+
+  @override
+  String get packageGroupAndroidNdk => '安卓NDK';
+
+  @override
+  String get packageGroupJavaOpenjdk => 'Java OpenJDK';
+
+  @override
+  String get packageCategoryBuildTools => '构建工具';
+
+  @override
+  String get packageCategoryLanguages => '编程语言';
+
+  @override
+  String get packageCategoryAiTools => 'AI 工具';
+
+  @override
+  String get packageCategoryIdePlugins => 'IDE 插件';
+
+  @override
+  String get packageCategorySdkPlatforms => 'SDK 平台';
+
+  @override
+  String get packageCategorySystem => '系统';
+
+  @override
+  String get packageCategoryWeb => '网络';
+
+  @override
+  String get packageCategoryTools => '工具';
+
+  @override
+  String get packagesSearchHint => '搜索软件包…';
+
+  @override
+  String get noPackagesFound => '未找到软件包';
+
+  @override
+  String packageVersionsCount(int count) {
+    return '$count 个版本';
+  }
+
+  @override
+  String get installedStatus => '已安装';
+
+  @override
+  String get packageNameGradle813 => 'Gradle 8.13 和构建加速器';
+
+  @override
+  String get packageNameCmake331 => 'CMake 3.31.0 和 Ninja（ARM64 本机）';
+
+  @override
+  String get packageStatusInstalled => '已安装';
+
+  @override
+  String get packageStatusNotInstalled => '未安装';
+
+  @override
+  String get packageSectionAbout => '软件包说明';
+
+  @override
+  String get packageSectionBinaries => '提供的命令和二进制文件';
+
+  @override
+  String get packageSectionSystemPath => '系统位置';
+
+  @override
+  String get packageSectionInstallCommand => '安装命令';
+
+  @override
+  String get packageCopiedCommand => '安装命令已复制到剪贴板。';
+
+  @override
+  String get packageUpdateReinstallAction => '更新 / 重新安装软件包';
+
+  @override
+  String get packageInstallNotDetected => '命令执行成功，但未检测到已安装的软件包。请检查日志和安装路径。';
+
+  @override
+  String get packageRequiresUbuntu =>
+      '此软件包需要 Ubuntu/apt，但具有 root 权限的 Ubuntu rootfs 尚未就绪。请在环境设置中启动或修复 Ubuntu PRoot。';
+
+  @override
+  String packageInstallStarted(String name) {
+    return '开始安装：$name…';
+  }
+
+  @override
+  String packageInstallSucceeded(String name) {
+    return '软件包 $name 已成功安装。';
+  }
+
+  @override
+  String packageInstallExitCode(int code) {
+    return '进程以代码 $code 退出。';
+  }
+
+  @override
+  String packageInstallingName(String name) {
+    return '正在安装：$name';
+  }
+
+  @override
+  String packageUpdatingName(String name) {
+    return '正在更新：$name';
+  }
+
+  @override
+  String get packageRunningStatus => '正在运行…';
+
+  @override
+  String get packageErrorStatus => '错误';
+
+  @override
+  String get packageStopAction => '停止';
+
+  @override
+  String get packageRetryAction => '重试';
+
+  @override
+  String get packageEnvironmentRootfs => '环境：Native Root + Ubuntu（通过 apt 安装）';
+
+  @override
+  String get packageEnvironmentNative =>
+      '环境：Android Native Root Kernel（无 Ubuntu）';
+
+  @override
+  String get packageEnvironmentProot => '环境：Android PRoot';
+
+  @override
+  String get packageCheckUpdatesTooltip => '检查软件包和 CLI 更新';
+
+  @override
+  String get packageCheckingUpdates => '检查软件包和 CLI 代理的更新...';
+
+  @override
+  String get packageCheckUpdatesComplete => '包装清单和更新检查完成。';
+
+  @override
+  String packageEnvCurrent(String glibc) {
+    return '当前 Linux 环境（Ubuntu 24.04 / GLIBC $glibc）';
+  }
+
+  @override
+  String packageEnvSummary(String os, String glibc, String flutter) {
+    return '操作系统：$os · GLIBC：$glibc · 颤振：$flutter';
+  }
+
+  @override
+  String get packageBaseImageIncludes =>
+      '基础镜像包括 Git、Node.js、Python 3、Clang/CMake、JDK 17 和 Flutter。';
+
+  @override
+  String get packageMigrationToUbuntuTitle => '升级到Ubuntu 24.04 + Flutter 3.50';
+
+  @override
+  String get packageMigrationStartedTitle => '更新Linux环境';
+
+  @override
+  String get packageMigrationWhatChanges => '将会改变什么：';
+
+  @override
+  String get packageMigrationUbuntu => 'Ubuntu 20.04 → Ubuntu 24.04 LTS';
+
+  @override
+  String get packageMigrationGlibc => 'GLIBC 2.31 → GLIBC 2.39（Dart 3.14 要求）';
+
+  @override
+  String get packageMigrationFlutter => '颤振 3.47.8 → 颤振 3.50.0';
+
+  @override
+  String get packageMigrationWhatPreserved => '将保留什么：';
+
+  @override
+  String get packageMigrationProjectFiles =>
+      '项目 (/root/projects)、.ssh、.gitconfig 和 .gemini';
+
+  @override
+  String get packageMigrationIdeSettings => 'IDE 设置和打开工作区文件夹';
+
+  @override
+  String get systemCleanerTitle => '清除系统垃圾';
+
+  @override
+  String get systemCleanerSubtitle => 'Gradle、Dart、npm 和 APT 缓存以及临时文件';
+
+  @override
+  String get systemCleanAction => '干净的';
+
+  @override
+  String get systemCleanerDialogTitle => '系统清理';
+
+  @override
+  String get systemCleanerScanProgress => '扫描缓存和临时文件...';
+
+  @override
+  String systemCleanerScanError(String error) {
+    return '扫描失败：$error';
+  }
+
+  @override
+  String systemCleanerFreedSpace(String size) {
+    return '释放$size';
+  }
+
+  @override
+  String systemCleanerDeleteSelected(String size) {
+    return '删除（$size）';
+  }
+
+  @override
+  String get systemCleanerNothingSelected => '没有什么可删除的';
+
+  @override
+  String get packageCliAgentsSubtitle =>
+      '自主终端代理：Antigravity CLI、Claude Code 和 DeepSeek Harness';
+
+  @override
+  String get packageCheckingOfficialCliUpdates => '正在检查官方 CLI 代理更新...';
+
+  @override
+  String get packageCliChecking => '检查…';
+
+  @override
+  String get packageCliUpdates => '更新';
+
+  @override
+  String packageCliUpdateAvailable(String version) {
+    return '版本 v$version 可用。点击即可更新。';
+  }
+
+  @override
+  String get packageCliUpdate => '更新';
+
+  @override
+  String get packageCliUpToDate => '最新';
+
+  @override
+  String packageCliUpdateToVersion(String version) {
+    return '更新至 v$version';
+  }
+
+  @override
+  String get packageImageBadge => '在图像中';
+
+  @override
+  String get packageDetailsAction => '细节';
+
+  @override
+  String packageMegabytesFormat(String size) {
+    return '$size MB';
+  }
+
+  @override
+  String packageKilobytesFormat(String size) {
+    return '$size KB';
+  }
+
+  @override
+  String get packageCliAgentsTitle => '开发 CLI 代理';
+
+  @override
+  String get packageInstallStopped => '安装被用户取消。';
+
+  @override
+  String get uiKeyboard62384 => '键盘';
+
+  @override
+  String get uiMoreCommandsPanelSettings8759b => '更多命令和面板设置';
+
+  @override
+  String get uiConfigureButtons9a374 => '配置按钮';
+
+  @override
+  String get uiAddTerminalButton47a06 => '添加终端按钮';
+
+  @override
+  String get uiButtonLabel0195c => '按钮标签';
+
+  @override
+  String get uiCommand2e689 => '命令';
+
+  @override
+  String get uiCanceldc4f0 => '取消';
+
+  @override
+  String get uiAdd9f176 => '添加';
+
+  @override
+  String get uiTerminalActionBarSetup17a1f => '终端操作栏设置';
+
+  @override
+  String get uiResetDefaults665e5 => '重置默认值';
+
+  @override
+  String get uiShowMoreGridButtona2edf => '显示“更多”（网格）按钮';
+
+  @override
+  String get uiSingleRowCompactMode92ca3 => '单排紧凑模式';
+
+  @override
+  String get uiSingleHorizontalScrollStrip5e672 => '单水平滚动条';
+
+  @override
+  String get uiAddCustomCommandScript6db3f => '添加自定义命令/脚本';
+
+  @override
+  String get uiKeysListToggleVisibilityDeleteabd7a => '键列表（切换可见性/删除）：';
+
+  @override
+  String get uiDelete1da4c => '删除';
+
+  @override
+  String get uiTabAutocomplete12f43 => '选项卡/自动完成';
+
+  @override
+  String get uiToggleCtrl33dbb => '切换 Ctrl';
+
+  @override
+  String get uiToggleAltc76a1 => '切换 Alt';
+
+  @override
+  String get uiEnterConfirm5ac42 => '输入/确认';
+
+  @override
+  String get uiInterruptProcessCtrlC56fb7 => '中断进程（Ctrl+C）';
+
+  @override
+  String get uiToolsAiHubb6905 => '工具和人工智能中心';
+
+  @override
+  String get uiInsertFilePathf0308 => '插入文件路径';
+
+  @override
+  String get uiPasteFromClipboard2b29e => '从剪贴板粘贴';
+
+  @override
+  String get uiLeft89404 => '左边';
+
+  @override
+  String get uiUpa7dd0 => '向上';
+
+  @override
+  String get uiDowna7bb5 => '向下';
+
+  @override
+  String get uiRightb91a5 => '正确的';
+
+  @override
+  String get uiToggleShift32db6 => '切换档位';
+
+  @override
+  String get uiKeyboardHoldToConfigureButtons8f18c => '键盘（按住可配置按钮）';
+
+  @override
+  String get uiAllCommandsShortcutsSymbolsb9ee8 => '所有命令、快捷键和符号';
+
+  @override
+  String get uiDeleteCharacterBackspaceDelete705cc => '删除字符（退格/删除）';
+
+  @override
+  String get uiUpCommandHistoryeb8c9 => '向上（命令历史记录）';
+
+  @override
+  String get uiEndOfLineEnd71bb5 => '行尾（结束）';
+
+  @override
+  String get uiToggleKeyboard18f57 => '切换键盘';
+
+  @override
+  String get uiSelectAll10b05 => '选择全部';
+
+  @override
+  String get uiCopyAll506de => '全部复制';
+
+  @override
+  String get uiTextSelectione6353 => '文本选择';
+
+  @override
+  String get uiClearCL03c75 => '清除 (C-L)';
+
+  @override
+  String get uiCZSuspendd0ad6 => 'C-Z（暂停）';
+
+  @override
+  String get uiCALineStartc4d32 => 'C-A（行开始）';
+
+  @override
+  String get uiCELineEnd324f3 => 'C-E（线路末端）';
+
+  @override
+  String get uiCUEraseLine3c811 => 'C-U（擦除线）';
+
+  @override
+  String get uiCWEraseWord685aa => 'C-W（删除字）';
+
+  @override
+  String get uiGitLogGraph84767 => 'git 日志（图表）';
+
+  @override
+  String get uiAdditionalKeysCommands1a7e8 => '附加按键和命令';
+
+  @override
+  String get uiConfigureTerminalKeysPluginsd5e7d => '配置终端键和插件';
+
+  @override
+  String get uiToggleMoreButtonAddCustomCommandsd8427 =>
+      '切换“更多”按钮，添加自定义命令，管理插件密钥';
+
+  @override
+  String get uiNavigationSelectioned302 => '导航与选择';
+
+  @override
+  String get uiQuickCommandsf08e6 => '快速命令';
+
+  @override
+  String get uiSpecialSymbolsff833 => '特殊符号';
+
+  @override
+  String get uiSaveFiledbfef => '保存文件';
+
+  @override
+  String get uiSaveCurrentActiveFileChangesTod8990 => '将当前活动文件更改保存到磁盘';
+
+  @override
+  String get uiFormatDocument1a258 => '格式化文档';
+
+  @override
+  String get uiFormatCodeInTheCurrentActiveb5bb7 => '使用 LSP 设置当前活动文档中的代码格式';
+
+  @override
+  String get uiToggleWordWrap7d3fb => '切换自动换行';
+
+  @override
+  String get uiToggleLineWrappingInTheEditor56e99 => '在编辑器视口中切换换行';
+
+  @override
+  String get uiToggleLineNumbers5e54e => '切换行号';
+
+  @override
+  String get uiShowOrHideEditorLineNumbers4cb24 => '显示或隐藏编辑器行号列';
+
+  @override
+  String get uiToggleMinimap38a12 => '切换小地图';
+
+  @override
+  String get uiShowOrHideTheVisualEditor8467e => '显示或隐藏可视化编辑器代码图预览';
+
+  @override
+  String get uiToggleFormatOnSave7f677 => '保存时切换格式';
+
+  @override
+  String get uiAutomaticallyFormatFilesWheneverTheyAre74794 => '保存文件时自动格式化文件';
+
+  @override
+  String get uiRunProject29d45 => '运行项目';
+
+  @override
+  String get uiBuildAndRunTheCurrentFlutter2f5f7 => '构建并运行当前的 Flutter/Dart 项目';
+
+  @override
+  String get uiStopRunningProjecta1132 => '停止运行项目';
+
+  @override
+  String get uiStopTheCurrentlyRunningProjectProcess066a2 => '停止当前正在运行的项目进程';
+
+  @override
+  String get uiOpenSettingsb138c => '打开设置';
+
+  @override
+  String get uiGoToTheGlobalApplicationSettingsd5510 => '转到全局应用程序设置屏幕';
+
+  @override
+  String get uiShowTerminalPanel131cb => '显示终端面板';
+
+  @override
+  String get uiOpenTheBottomPanelWithThe2724a => '使用终端视图打开底部面板';
+
+  @override
+  String get uiCloseCurrentEditorTab12f57 => '关闭当前编辑器选项卡';
+
+  @override
+  String get uiCloseTheActiveFileAndTab26f3a => '关闭活动文件和选项卡面板';
+
+  @override
+  String get uiToggleThemeMode537f5 => '切换主题模式';
+
+  @override
+  String get uiSwitchBetweenLightAndDarkVisual03aec => '在浅色和深色视觉主题之间切换';
+
+  @override
+  String get uiFindAndReplace06715 => '查找和替换';
+
+  @override
+  String get uiOpenFindAndReplacePanelCtrl64b41 => '打开查找和替换面板（Ctrl+H）';
+
+  @override
+  String get uiFindInFile1eeed => '在文件中查找';
+
+  @override
+  String get uiOpenFindPanelCtrlF7e5fe => '打开查找面板（Ctrl+F）';
+
+  @override
+  String get uiCutLine15cab => '切割线';
+
+  @override
+  String get uiCutTheCurrentLine334fa => '剪切当前行';
+
+  @override
+  String get uiDuplicateLineaa8ff => '重复行';
+
+  @override
+  String get uiDuplicateTheCurrentLineBelowd1f09 => '复制下面的当前行';
+
+  @override
+  String get uiDeleteLine7f02d => '删除行';
+
+  @override
+  String get uiDeleteTheCurrentLinef4b3a => '删除当前行';
+
+  @override
+  String get uiMoveLineUpc6ad9 => '向上移动队列';
+
+  @override
+  String get uiMoveTheCurrentLineUpceaab => '将当前行上移';
+
+  @override
+  String get uiMoveLineDown01fee => '下移线';
+
+  @override
+  String get uiMoveTheCurrentLineDownd3235 => '将当前行下移';
+
+  @override
+  String get uiSelectAll4a529 => '选择全部';
+
+  @override
+  String get uiSelectAllTextInFileaa7c5 => '选择文件中的所有文本';
+
+  @override
+  String get uiMultiCursorAllOccurrences883f5 => '多光标：所有出现的情况';
+
+  @override
+  String get uiAddCursorToAllOccurrencesOf9f787 => '将光标添加到所选文本的所有出现处';
+
+  @override
+  String get uiFoldAll650bc => '全部折叠';
+
+  @override
+  String get uiFoldAllCodeBlocksInFile82e26 => '折叠文件中的所有代码块';
+
+  @override
+  String get uiUnfoldAllfc26c => '全部展开';
+
+  @override
+  String get uiUnfoldAllFoldedCodeBlocks6a4c5 => '展开所有折叠的代码块';
+
+  @override
+  String get uiRunTests052c8 => '运行测试';
+
+  @override
+  String get uiRunTestsForTheCurrentProjectefe70 => '为当前项目运行测试';
+
+  @override
+  String get uiClearTerminal9f2c2 => '清除终端';
+
+  @override
+  String get uiClearTerminalOutput33d3e => '清除终端输出';
+
+  @override
+  String get uiTogglePanele75e6 => '切换面板';
+
+  @override
+  String get uiHideShowBottomPanel99368 => '隐藏/显示底部面板';
+
+  @override
+  String get uiShowProblems5f204 => '显示问题';
+
+  @override
+  String get uiOpenProblemsPanelErrorsAndWarningse89fc => '打开问题面板（错误和警告）';
+
+  @override
+  String get uiTypeACommandc4b0f => '输入命令...';
+
+  @override
+  String get uiCommandsafff5 => '命令';
+
+  @override
+  String get uiCopyPath9ffa1 => '复制路径';
+
+  @override
+  String get uiShareFile54019 => '共享文件';
+
+  @override
+  String get uiAddTerminalKey0d160 => '添加终端密钥';
+
+  @override
+  String get uiKeyLabelEGGitRun9cda2 => '键标签（例如 Git、Run）';
+
+  @override
+  String get uiCommandOrSymbolc316d => '命令或符号';
+
+  @override
+  String get uiRow9f8a4 => '排：';
+
+  @override
+  String get uiRow105c7e => '第 1 行';
+
+  @override
+  String get uiRow27982b => '第 2 行';
+
+  @override
+  String get uiUiKeypadCustomizer6655b => 'UI 和键盘定制器';
+
+  @override
+  String get uiResetDefaults384cd => '重置默认值';
+
+  @override
+  String get uiSave0d1a0 => '节省';
+
+  @override
+  String get uiVirtualKeysc3b8c => '虚拟按键';
+
+  @override
+  String get uiTerminalTabsef0e0 => '终端选项卡';
+
+  @override
+  String get uiSidebar055e3 => '侧边栏';
+
+  @override
+  String get uiBottomNav94f09 => '底部导航';
+
+  @override
+  String get uiAiPromptJson4f27f => 'AI提示&JSON';
+
+  @override
+  String get uiLiveKeypadPreviewf1975 => '实时键盘预览：';
+
+  @override
+  String get uiButtonHeight2342f => '按钮高度';
+
+  @override
+  String get uiFontSize8ed0a => '字体大小';
+
+  @override
+  String get uiCompact1RowModebef73 => '紧凑 1 行模式';
+
+  @override
+  String get uiShowMoreGridButton281ad => '显示“更多”（网格）按钮';
+
+  @override
+  String get uiAddCustomKeyCommandb7ac6 => '添加自定义按键/命令';
+
+  @override
+  String get uiTerminal04873 => '终端';
+
+  @override
+  String get uiRun495ff => '跑步';
+
+  @override
+  String get uiBuildLogs62f5a => '构建日志';
+
+  @override
+  String get uiAppLogsAdb6bf9c => '应用程序日志和 ADB';
+
+  @override
+  String get uiProblemsa6e96 => '问题';
+
+  @override
+  String get uiDebugger320c7 => '调试器';
+
+  @override
+  String get uiScreenUsbeb3a8 => '屏幕和USB';
+
+  @override
+  String get uiExplorer13140 => '探险家';
+
+  @override
+  String get uiSearchc3592 => '搜索';
+
+  @override
+  String get uiStructure3acc1 => '结构';
+
+  @override
+  String get uiDiskAnalyzere7b49 => '磁盘分析仪';
+
+  @override
+  String get uiProblems475df => '问题';
+
+  @override
+  String get uiPreview2379f => '预览';
+
+  @override
+  String get uiPackages44da3 => '套餐';
+
+  @override
+  String get uiRun77b4f => '跑步';
+
+  @override
+  String get uiBuildApk81122 => '构建APK';
+
+  @override
+  String get uiLiveShare69662 => '实时分享';
+
+  @override
+  String get uiPlugins14dda => '插件';
+
+  @override
+  String get uiIdeLogsa8477 => 'IDE日志';
+
+  @override
+  String get uiShowMobileBottomNavigationd7bd8 => '显示移动底部导航';
+
+  @override
+  String get uiButtonFilesdabbe => '“文件”按钮';
+
+  @override
+  String get uiButtonEditora3327 => '“编辑器”按钮';
+
+  @override
+  String get uiButtonTerminale0a43 => '“终端”按钮';
+
+  @override
+  String get uiCopyPromptForAiAgentdc01b => '复制AI代理提示';
+
+  @override
+  String get uiSort3f40d => '种类';
+
+  @override
+  String get uiFullUiCustomizerTabsCodeForAi7289f => '🎨 完整的 UI 定制器、选项卡和 AI 代码';
+
+  @override
+  String get uiHideToLeaveMoreSpaceForCustom9fa67 => '隐藏以为自定义命令键留出更多空间';
+
+  @override
+  String get uiUiLayoutSavedToQuantumPluginsUic1bc3 =>
+      'UI 布局已保存到 .quantum/plugins/ui_layout.json！';
+
+  @override
+  String get uiPromptAndJsonCopiedPasteIntoInf87e6 => '📋 提示并复制 JSON！粘贴到终端代理中。';
+
+  @override
+  String get uiLiveTweakUiExportLayoutForAi9b7b3 => '实时调整 AI 代理的 UI 和导出布局';
+
+  @override
+  String get uiReorderToggleKeysDragHandleToReorderc1c30 =>
+      '重新排序和切换键（拖动手柄进行重新排序）：';
+
+  @override
+  String get uiTerminalPanelTabsToggleVisibilityDragTo20305 =>
+      '终端面板选项卡（切换可见性并拖动以重新排序）：';
+
+  @override
+  String get uiSidebarActivityBarToggleVisibilityDragToa0a51 =>
+      '侧边栏活动栏（切换可见性并拖动以重新排序）：';
+
+  @override
+  String get uiQuickSwitcherBarAtTheBottomOf700dd => '屏幕底部的快速切换栏';
+
+  @override
+  String get uiRunAnAgentAgyClaudeInThe65167 =>
+      '在 QuantumIDE 终端中运行代理 (agy / Claude) 并要求它更改 UI — 它直接编辑 JSON 插件并实时更新！';
+
+  @override
+  String get uiCustomizeButtonsTabs4f9c2 => '自定义按钮和选项卡';
+
+  @override
+  String uiAgentLayoutPrompt(String json) {
+    return '# 终端内 AI 代理（agy / Antigravity）说明：\n将以下 JSON UI 布局配置保存到：\n`.quantum/plugins/ui_layout.json`\n（或到 `/root/.quantum/plugins/ui_layout.json`）\nQZLINEBREAK QuantumIDE 将立即实时应用布局！\nQZLINEBREAK ```json\n$json\n``` QZLINEBREAK';
+  }
+
+  @override
+  String uiLayoutKeyHeightFont(String height, String font) {
+    return '高度：${height}px | 字体：${font}px';
+  }
+
+  @override
+  String uiActiveKeysCount(int count) {
+    return '$count 个激活的按键';
+  }
+
+  @override
+  String get scrBackToQuantumide799b18 => '返回 QuantumIDE';
+
+  @override
+  String get scrBranchConversation681a60 => '分行谈话';
+
+  @override
+  String get scrViewAgentRun2ffcd0 => '查看代理运行';
+
+  @override
+  String get scrOpenSidebar24d219 => '打开侧边栏';
+
+  @override
+  String get scrNewChat364e70 => '新聊天';
+
+  @override
+  String get scrListeningSpeakYourMessage9f5f5f => '🎙️ 聆听...说出您的信息';
+
+  @override
+  String get scrAttachFiles137135 => '附加文件';
+
+  @override
+  String get scrSearchChats9ad51d => '搜索聊天记录';
+
+  @override
+  String get scrRenameChat3c1a5c => '重命名聊天';
+
+  @override
+  String get scrChatTitleebf6ab => '聊天标题';
+
+  @override
+  String get scrTableMarkdownCopiedToClipboardab1079 => '表降价已复制到剪贴板';
+
+  @override
+  String get scrTableCopiedAsCsvExcelFormat5b8991 => '表格复制为 CSV（Excel 格式）';
+
+  @override
+  String get scrShareImageeed2ce => '分享图片';
+
+  @override
+  String get scrSaveImage26b59e => '保存图像';
+
+  @override
+  String get scrExpandTable2bc101 => '展开表格';
+
+  @override
+  String get scrCopyTableff4bcd => '复制表';
+
+  @override
+  String get scrSearchWithinTable32a106 => '在表内搜索...';
+
+  @override
+  String get scrEditMessage96116a => '编辑留言';
+
+  @override
+  String get scrMessageCopiedToClipboard06eaef => '消息已复制到剪贴板';
+
+  @override
+  String get scrCopyResponse462164 => '复制回复';
+
+  @override
+  String get scrParametersCopied1560cd => '复制参数';
+
+  @override
+  String get scrOutputCopied4f221e => '输出已复制';
+
+  @override
+  String get scrEditResend7e7f2d => '编辑并重新发送';
+
+  @override
+  String get scrImageDeletedSuccessfullyddd079 => '图片删除成功';
+
+  @override
+  String get scrRefreshGallery876b9a => '刷新图库';
+
+  @override
+  String get scrQrPreviewbb98ca => '二维码预览';
+
+  @override
+  String get scrReloadPage6e41ee => '重新加载页面';
+
+  @override
+  String get scrMobileLivePreviewQre25d8e => '移动实时预览 (QR)';
+
+  @override
+  String get scrOpenInBrowser56c8f9 => '在浏览器中打开';
+
+  @override
+  String get scrNoFileSelectedf76f1c => '未选择文件';
+
+  @override
+  String get scrCopiedUrlToClipboard12c5db => '已将 URL 复制到剪贴板';
+
+  @override
+  String get scrNetworkAdapter79a3f5 => '网络适​​配器';
+
+  @override
+  String get scrCopyUrl1ad646 => '复制网址';
+
+  @override
+  String get scrNoFilesOpenToPreview231b60 => '没有文件可打开预览';
+
+  @override
+  String get scrLivePreviewa62da9 => '实时预览';
+
+  @override
+  String get scrDeviceSimulatorIphoneGalaxyIpada43ef6 =>
+      '设备模拟器（iPhone、Galaxy、iPad）';
+
+  @override
+  String get scrGhpXxxxxxxxxxxxGithubPatXxxx888987 =>
+      'ghp_xxxxxxxxxxxx / github_pat_xxxx';
+
+  @override
+  String get scrOpenrouterApiKeySkOrV14cb859 =>
+      'OpenRouter API 密钥（sk-or-v1-...）';
+
+  @override
+  String get scrGoogleGeminiApiKey8b5435 => '谷歌双子座 API 密钥';
+
+  @override
+  String get scrDeepseekApiKeyce51a0 => 'DeepSeek API 密钥';
+
+  @override
+  String get scrOpenaiApiKeyed0504 => 'OpenAI API 密钥';
+
+  @override
+  String get scrAnthropicClaudeApiKeye0b9b6 => '人类克劳德 API 密钥';
+
+  @override
+  String get scrGroqApiKey1edb3d => 'Groq API 密钥';
+
+  @override
+  String get scrXaiGrokApiKey055efa => 'xAI (Grok) API 密钥';
+
+  @override
+  String get scrMistralApiKey81c3ad => '米斯特拉尔 API 密钥';
+
+  @override
+  String get scrTabAutocompletef85f02 => '选项卡/自动完成';
+
+  @override
+  String get scrHoldCtrl0c459a => '按住Ctrl键';
+
+  @override
+  String get scrHoldAlt9544e9 => '按住 Alt';
+
+  @override
+  String get scrHoldShift2f4dec => '按住Shift键';
+
+  @override
+  String get scrEnterConfirma7e58b => '输入/确认';
+
+  @override
+  String get scrPasteFromClipboard361c71 => '从剪贴板粘贴';
+
+  @override
+  String get scrInterruptProcessCtrlC046af5 => '中断进程（Ctrl+C）';
+
+  @override
+  String get scrUpHistory76d36e => '向上（历史）';
+
+  @override
+  String get scrSearchLogs1b1751 => '搜索日志...';
+
+  @override
+  String get scrNewTaskCronJob2ce82a => '新任务/Cron 作业';
+
+  @override
+  String get scrRecurringDailyCronJob06610e => '每日重复的 Cron 作业';
+
+  @override
+  String get scrAddTask44e578 => '添加任务';
+
+  @override
+  String get scrNoActiveTasksOrReminders9e9616 => '没有活动任务或提醒';
+
+  @override
+  String get scrTaskTitleEGDrinkWaterbc0391 => '任务标题（例如喝水）';
+
+  @override
+  String get scrPromptInstructionEGRemindMe42bd2d => '提示/指示（例如提醒我喝水）';
+
+  @override
+  String get scrTelegramBridgeConfiguredc1f885 => '电报桥已配置！';
+
+  @override
+  String get scrBotTokenFromBotfather7028e0 => '机器人令牌（来自@BotFather）';
+
+  @override
+  String get scrAllowedChatIdOptionalFilter79d0a1 => '允许的聊天 ID（可选过滤器）';
+
+  @override
+  String get scrLeaveBlankToAllowAnyChat92a58a =>
+      '留空以允许任何聊天，或限制为您的 Telegram ID。';
+
+  @override
+  String get scrMcpMarketplace3cd9c7 => 'MCP 市场';
+
+  @override
+  String get scrReconnectAllc27d36 => '重新连接所有';
+
+  @override
+  String get scrStorageAccessFrameworkSaf50ac11 => '存储访问框架 (SAF)';
+
+  @override
+  String get scrAgentMemoryRecall2bfa1b => '特工记忆与回忆';
+
+  @override
+  String get scrEnableLongTermRagMemoryStore73f349 => '启用长期 RAG 内存存储';
+
+  @override
+  String get scr2Threadsf113dd => '2 线程';
+
+  @override
+  String get scr4Threadsa924fa => '4 线程';
+
+  @override
+  String get scr6Threadsf8fb37 => '6 线程';
+
+  @override
+  String get scr8Threads5795d5 => '8 线程';
+
+  @override
+  String get scrCpu0aa1cde => '中央处理器 (0)';
+
+  @override
+  String get scr8Layers4c8ecb => '8层';
+
+  @override
+  String get scr16Layers09879c => '16层';
+
+  @override
+  String get scr24Layers3619b2 => '24层';
+
+  @override
+  String get scr32Layers81c43f => '32层';
+
+  @override
+  String get scr10Fast09026f => '10（快速）';
+
+  @override
+  String get scr20Balancedb48e84 => '20（平衡）';
+
+  @override
+  String get scr30High257fd3 => '30（高）';
+
+  @override
+  String get scr50Ultra377fcc => '50（超）';
+
+  @override
+  String get scr11Squarefb20a9 => '1:1 方形';
+
+  @override
+  String get scr169Landscapecbee15 => '16:9 风景';
+
+  @override
+  String get scr916Portrait9942b6 => '9:16 肖像';
+
+  @override
+  String get scrEulerA1c4180 => '欧拉A';
+
+  @override
+  String get scrDpm2m9fb4d2 => 'DPM++ 2M';
+
+  @override
+  String get scrImportGgufModel49311e => '导入 GGUF/模型';
+
+  @override
+  String get scrPersonaName4a8baf => '角色名称';
+
+  @override
+  String get scrEGPythonExpert4fca29 => '例如Python专家';
+
+  @override
+  String get scrSystemPromptInstructions6f7595 => '系统提示说明';
+
+  @override
+  String get scrYouAreAnExpertPythonEngineerc7c260 =>
+      '你是一位专业的 Python 工程师......';
+
+  @override
+  String get scrWipeAllAppDataa3403e => '擦除所有应用程序数据？';
+
+  @override
+  String get scrWipeEverything68c59b => '擦拭一切';
+
+  @override
+  String get scrAllChatHistoryWipedCleanly0d53ed => '所有聊天记录都被清除干净。';
+
+  @override
+  String get scrVersion100Build19ef9ff => '版本 1.0.0（构建 1）';
+
+  @override
+  String get scrWipeAllLocalData4d16fb => '擦除所有本地数据';
+
+  @override
+  String get scrHermesMemoryUpdatedSuccessfully843899 => 'Hermes内存更新成功！';
+
+  @override
+  String get scrResetEvolutionMemory3ece62 => '重置进化记忆？';
+
+  @override
+  String get scrMemoryResetToCleanDefaults07ce20 => '内存重置为干净的默认值。';
+
+  @override
+  String get scrResetMemoryToDefaultsf56fd0 => '将内存重置为默认值';
+
+  @override
+  String get scrSystemPersonas7d1565 => '系统角色';
+
+  @override
+  String get scrMakeDefault99e945 => '设为默认';
+
+  @override
+  String get scrGenerationParametersSaved461ab5 => '生成参数已保存！';
+
+  @override
+  String get scrGlobalSystemPromptOptionalbe8e4d => '全局系统提示（可选）';
+
+  @override
+  String get scrDefaultGlobalInstructionsPrependedToAll00ce2d =>
+      '默认全局指令添加到所有聊天中...';
+
+  @override
+  String get scrMakeDefaultProvideraed357 => '设为默认提供商';
+
+  @override
+  String get scrProviderTyped67c82 => '提供商类型';
+
+  @override
+  String get scrDisplayName8d6b34 => '显示名称';
+
+  @override
+  String get scrBaseUrl1dbd61 => '基本网址';
+
+  @override
+  String get scrModelNameId66e1ea => '型号名称/ID';
+
+  @override
+  String get scrEGGpt4oOpencodeZenbf7902 => '例如gpt-4o、opencode-zen';
+
+  @override
+  String get scrAutoExtractedAccessTokenFromCallback773cab =>
+      '✨ 从回调 URL 自动提取访问令牌！';
+
+  @override
+  String get scrFastmcpCalcfa794d => 'FastMCP 计算';
+
+  @override
+  String get scrPcToolsSse983c70 => '电脑工具（SSE）';
+
+  @override
+  String get scrNotionMcpfddf9b => '概念MCP';
+
+  @override
+  String get scrGithubMcp8d959f => 'GitHub MCP';
+
+  @override
+  String get scrLinearMcp548d2e => '线性MCP';
+
+  @override
+  String get scrLocalMemory1c25a1 => '本地内存';
+
+  @override
+  String get scrServerNameOptional44927d => '服务器名称（可选）';
+
+  @override
+  String get scrEGLinearMcpNotionMcp27e6f7 => '例如线性 MCP / 概念 MCP / GitHub MCP';
+
+  @override
+  String get scrServerUrl1d5d1e => '服务器地址';
+
+  @override
+  String get scrHeaderKeyName981a3b => '标题键名称';
+
+  @override
+  String get scrEGXApiKeyNotion114800 => '例如X-API-密钥，概念版本';
+
+  @override
+  String get scrPasteTokene4e79a => '粘贴令牌';
+
+  @override
+  String get scrOauthAuthorizationUrlPortal502dee => 'OAuth 授权 URL/门户';
+
+  @override
+  String get scrAccessTokenOrRedirectCallbackUrl27da2d => '访问令牌或重定向回调 URL';
+
+  @override
+  String get scrPasteAutoExtractToken52b272 => '粘贴和自动提取令牌';
+
+  @override
+  String get scrToggleMcpServers51b281 => '切换 MCP 服务器';
+
+  @override
+  String get scrOpenInEditore7f612 => '在编辑器中打开';
+
+  @override
+  String get scrFileDoesNotExist45372e => '文件不存在';
+
+  @override
+  String get scrExtractZipe03f9b => '提取邮政编码';
+
+  @override
+  String get scrCompressToZiped33ff => '压缩为 ZIP';
+
+  @override
+  String get scrClosePreviewed326d => '关闭预览';
+
+  @override
+  String get scrSortFiles0251b8 => '对文件进行排序';
+
+  @override
+  String get scrSearchInFolder463d56 => '在文件夹中搜索...';
+
+  @override
+  String get scrScanProject997f01 => '扫描项目';
+
+  @override
+  String get scrPreviousMatch2504a1 => '上一场比赛';
+
+  @override
+  String get scrNextMatch7b9643 => '下一场比赛';
+
+  @override
+  String get scrToggleReplacebcfb9c => '切换替换';
+
+  @override
+  String get scrReplaceCurrentae13d7 => '替换当前';
+
+  @override
+  String get scrReplaceAll9bc1c6 => '全部替换';
+
+  @override
+  String get scrOpenAtLeast2FilesTo71f9ee => '至少打开 2 个文件才能使用拆分视图';
+
+  @override
+  String get scrForcePush87477f => '强力推';
+
+  @override
+  String get scrOpenASqliteDatabase26ac1f => '打开 SQLite 数据库';
+
+  @override
+  String get scrBrowseFiles91b808 => '浏览文件';
+
+  @override
+  String get scrSelectFromTableName9c24ea => 'SELECT * FROM 表名';
+
+  @override
+  String get scrRegularExpression469415 => '正则表达式';
+
+  @override
+  String get scrICaseInsensitive618b07 => 'i（不区分大小写）';
+
+  @override
+  String get scrMMultiLine4c31cd => 'm（多线）';
+
+  @override
+  String get scrSDotAll6c8dc6 => 's（点全）';
+
+  @override
+  String get scrTestStringa5103f => '测试串';
+
+  @override
+  String get scrEnterRegexPattern4f16a7 => '输入正则表达式模式...';
+
+  @override
+  String get scrEnterTestStringcc7e1a => '输入测试字符串...';
+
+  @override
+  String get scrEnterTextf211cc => '输入文字...';
+
+  @override
+  String get scrRetrySetupbdcb0f => '重试设置';
+
+  @override
+  String get scrCopiedToClipboard0e7383 => '已复制到剪贴板';
+
+  @override
+  String get scrSendRequest590b37 => '发送请求';
+
+  @override
+  String get scrRequestBodyJsonf8d74a => '请求正文 (JSON)';
+
+  @override
+  String get scrCopyResponsefab0fa => '复制回复';
+
+  @override
+  String get scrCodeCopiedToClipboard7b46fa => '代码已复制到剪贴板';
+
+  @override
+  String get scrAuto30278b => '刷新页面';
+
+  @override
+  String get scrAutoef590d => '通过 URL 克隆';
+
+  @override
+  String get scrAutob3fd71 => '在浏览器中创建令牌（1次点击）';
+
+  @override
+  String get scrAutoa3cf8d => '使用链接克隆公共存储库';
+
+  @override
+  String get scrAuto90edc1 => '克隆到 URL/owner/repo';
+
+  @override
+  String get scrAuto9da8b4 => '完整下载';
+
+  @override
+  String get scrAuto8051f2 => '搜索存储库或粘贴 URL...';
+
+  @override
+  String get scrAuto9b55d0 => '分支（可选，例如主分支）';
+
+  @override
+  String get scrAutocb2447 => '从剪贴板粘贴';
+
+  @override
+  String get scrAutoaf4603 => '检查包更新';
+
+  @override
+  String get scrAuto22b8b5 => '更新包';
+
+  @override
+  String get scrAuto35b97b => '创建一个插件';
+
+  @override
+  String get scrAutobd829e => '编辑代码';
+
+  @override
+  String get scrAuto3aac83 => '删除插件？';
+
+  @override
+  String get scrAuto6331bf => '删除插件';
+
+  @override
+  String get scrAuto5f6218 => '插件名称';
+
+  @override
+  String get scrAutocf8a38 => 'Markdown 已复制到剪贴板';
+
+  @override
+  String get scrAutof5f69b => '打开编辑器';
+
+  @override
+  String get scrAutoedd9ba => '复制 Markdown';
+
+  @override
+  String get scrAuto780f33 => '复制错误文本';
+
+  @override
+  String get scrAuto7f8ef7 => '已复制条目';
+
+  @override
+  String get scrAuto042814 => '后台内存已清除';
+
+  @override
+  String get scrAuto86485c => '日志复制到缓冲区';
+
+  @override
+  String get scrAutoa51b48 => '按日志搜索...';
+
+  @override
+  String get scrAutoe0dd3d => '十六进制复制';
+
+  @override
+  String get scrAuto8341cd => '插入十六进制';
+
+  @override
+  String get scrAuto051263 => '插入颜色()';
+
+  @override
+  String get scrAutob9a1cb => '复制十六进制';
+
+  @override
+  String get scrAuto1d8f49 => '提交 SHA 已被复制！';
+
+  @override
+  String get scrAutof671df => '文件的差异和变化：';
+
+  @override
+  String get scrAutocee413 => 'Git Graph（所有分支）';
+
+  @override
+  String get scrAuto181337 => '未找到提交';
+
+  @override
+  String get scrAuto10a0b9 => '复制SHA';
+
+  @override
+  String get scrAuto6c9b40 => '更新 Git 树';
+
+  @override
+  String get scrAuto80a8ba => '按消息、作者、SHA 或主题搜索...';
+
+  @override
+  String get scrAuto198429 => '更新数据';
 }

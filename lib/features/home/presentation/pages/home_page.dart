@@ -20,6 +20,7 @@ import 'package:quantum_ide/core/services/app_update_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:quantum_ide/core/services/package_service.dart';
 import 'package:quantum_ide/models/optional_package.dart';
+import 'package:quantum_ide/features/home/presentation/widgets/package_details_dialog.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -1921,7 +1922,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        pkg.name,
+                                        PackageDetailsDialog.getPackageName(
+                                          pkg,
+                                          AppLocalizations.of(context)!,
+                                        ),
                                         style: GoogleFonts.inter(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
@@ -1930,7 +1934,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        pkg.description,
+                                        PackageDetailsDialog.getPackageDescription(
+                                          pkg,
+                                          AppLocalizations.of(context)!,
+                                        ),
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         style: GoogleFonts.inter(

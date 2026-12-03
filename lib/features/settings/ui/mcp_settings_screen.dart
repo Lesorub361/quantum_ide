@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/app/theme/glass_tokens.dart';
 import 'package:quantum_ide/shared/widgets/app_icons.dart';
@@ -27,7 +28,7 @@ class McpSettingsScreen extends ConsumerWidget {
         actions: [
           IconButton(
             icon: const Icon(AppIcons.sparkles, size: 20),
-            tooltip: 'MCP Marketplace',
+            tooltip: 'AppLocalizations.of(context)!.scrMcpMarketplace3cd9c7',
             onPressed: () => McpMarketplaceSheet.show(context),
           ),
           // Top right corner "+ Connect MCP" action button
@@ -52,7 +53,7 @@ class McpSettingsScreen extends ConsumerWidget {
           if (servers.isNotEmpty)
             IconButton(
               icon: const Icon(AppIcons.rotateCcw, size: 18),
-              tooltip: 'Reconnect all',
+              tooltip: 'AppLocalizations.of(context)!.scrReconnectAllc27d36',
               onPressed: () {
                 ref
                     .read(mcpConnectionsProvider.notifier)

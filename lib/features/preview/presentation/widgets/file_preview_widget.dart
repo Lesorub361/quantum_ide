@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/utils/file_type_detector.dart';
@@ -62,7 +63,7 @@ class _FilePreviewWidgetState extends State<FilePreviewWidget> {
   @override
   Widget build(BuildContext context) {
     if (widget.filePath.isEmpty) {
-      return const Center(child: Text('No file selected'));
+      return const Center(child: Text('AppLocalizations.of(context)!.scrNoFileSelectedf76f1c'));
     }
 
     if (_exists == null) {

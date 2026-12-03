@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -153,7 +154,7 @@ class _AppLogsPanelState extends ConsumerState<AppLogsPanel> {
               if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Запись скопирована'),
+                  content: Text('AppLocalizations.of(context)!.scrAuto7f8ef7'),
                   duration: Duration(seconds: 1),
                 ),
               );
@@ -251,7 +252,7 @@ class _AppLogsPanelState extends ConsumerState<AppLogsPanel> {
                       if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Фоновая память очищена'),
+                          content: Text('AppLocalizations.of(context)!.scrAuto042814'),
                           duration: Duration(seconds: 1),
                         ),
                       );
@@ -302,7 +303,7 @@ class _AppLogsPanelState extends ConsumerState<AppLogsPanel> {
                       Clipboard.setData(ClipboardData(text: text));
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Логи скопированы в буфер'),
+                          content: Text('AppLocalizations.of(context)!.scrAuto86485c'),
                           duration: Duration(seconds: 1),
                         ),
                       );
@@ -421,7 +422,7 @@ class _AppLogsPanelState extends ConsumerState<AppLogsPanel> {
                   color: Colors.white,
                 ),
                 decoration: InputDecoration(
-                  hintText: 'Поиск по логам...',
+                  hintText: 'AppLocalizations.of(context)!.scrAutoa51b48',
                   hintStyle: GoogleFonts.inter(
                     fontSize: 10.5,
                     color: Colors.white30,

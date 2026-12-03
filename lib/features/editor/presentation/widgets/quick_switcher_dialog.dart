@@ -127,12 +127,11 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         editorState.activeTabIndex >= 0 &&
         editorState.activeTabIndex < editorState.openFiles.length;
 
-    final isRu = Localizations.localeOf(context).languageCode == 'ru';
 
     return [
       IDECommand(
-        title: isRu ? 'Сохранить файл' : 'Save File',
-        description: isRu ? 'Сохранить текущие изменения файла на диск' : 'Save current active file changes to disk',
+        title: AppLocalizations.of(context)!.uiSaveFiledbfef,
+        description: AppLocalizations.of(context)!.uiSaveCurrentActiveFileChangesTod8990,
         icon: LucideIcons.save,
         iconColor: Colors.blueAccent,
         action: () {
@@ -142,8 +141,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Форматировать документ' : 'Format Document',
-        description: isRu ? 'Форматировать код active-документа через LSP' : 'Format code in the current active document using LSP',
+        title: AppLocalizations.of(context)!.uiFormatDocument1a258,
+        description: AppLocalizations.of(context)!.uiFormatCodeInTheCurrentActiveb5bb7,
         icon: LucideIcons.file_code,
         iconColor: Colors.cyanAccent,
         action: () {
@@ -153,8 +152,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Переключить перенос строк' : 'Toggle Word Wrap',
-        description: isRu ? 'Включить или выключить автоматический перенос длинных строк' : 'Toggle line wrapping in the editor viewport',
+        title: AppLocalizations.of(context)!.uiToggleWordWrap7d3fb,
+        description: AppLocalizations.of(context)!.uiToggleLineWrappingInTheEditor56e99,
         icon: LucideIcons.code,
         iconColor: Colors.tealAccent,
         action: () {
@@ -162,8 +161,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Переключить номера строк' : 'Toggle Line Numbers',
-        description: isRu ? 'Показать или скрыть левую колонку с номерами строк' : 'Show or hide editor line numbers column',
+        title: AppLocalizations.of(context)!.uiToggleLineNumbers5e54e,
+        description: AppLocalizations.of(context)!.uiShowOrHideEditorLineNumbers4cb24,
         icon: LucideIcons.list_ordered,
         iconColor: Colors.amberAccent,
         action: () {
@@ -171,8 +170,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Переключить миникарту' : 'Toggle Minimap',
-        description: isRu ? 'Показать или скрыть визуальную карту кода справа' : 'Show or hide the visual editor code map preview',
+        title: AppLocalizations.of(context)!.uiToggleMinimap38a12,
+        description: AppLocalizations.of(context)!.uiShowOrHideTheVisualEditor8467e,
         icon: LucideIcons.map,
         iconColor: Colors.purpleAccent,
         action: () {
@@ -180,8 +179,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Переключить форматирование при сохранении' : 'Toggle Format on Save',
-        description: isRu ? 'Включить или отключить автоформатирование файлов при сохранении' : 'Automatically format files whenever they are saved',
+        title: AppLocalizations.of(context)!.uiToggleFormatOnSave7f677,
+        description: AppLocalizations.of(context)!.uiAutomaticallyFormatFilesWheneverTheyAre74794,
         icon: LucideIcons.circle_check_big,
         iconColor: Colors.greenAccent,
         action: () {
@@ -190,8 +189,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
       ),
       if (currentProject != null) ...[
         IDECommand(
-          title: isRu ? 'Запустить проект' : 'Run Project',
-          description: isRu ? 'Собрать и запустить текущий проект Flutter/Dart' : 'Build and run the current Flutter/Dart project',
+          title: AppLocalizations.of(context)!.uiRunProject29d45,
+          description: AppLocalizations.of(context)!.uiBuildAndRunTheCurrentFlutter2f5f7,
           icon: LucideIcons.play,
           iconColor: Colors.lightGreenAccent,
           action: () {
@@ -202,8 +201,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         ),
       ],
       IDECommand(
-        title: isRu ? 'Остановить выполнение проекта' : 'Stop Running Project',
-        description: isRu ? 'Прервать active-процесс выполнения проекта в терминале' : 'Stop the currently running project process',
+        title: AppLocalizations.of(context)!.uiStopRunningProjecta1132,
+        description: AppLocalizations.of(context)!.uiStopTheCurrentlyRunningProjectProcess066a2,
         icon: LucideIcons.square,
         iconColor: Colors.redAccent,
         action: () {
@@ -211,8 +210,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Открыть настройки' : 'Open Settings',
-        description: isRu ? 'Перейти в экран глобальных настроек приложения' : 'Go to the global application settings screen',
+        title: AppLocalizations.of(context)!.uiOpenSettingsb138c,
+        description: AppLocalizations.of(context)!.uiGoToTheGlobalApplicationSettingsd5510,
         icon: LucideIcons.settings,
         iconColor: Colors.grey,
         action: () {
@@ -220,8 +219,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Показать панель терминала' : 'Show Terminal Panel',
-        description: isRu ? 'Открыть нижнюю панель с консолью терминала' : 'Open the bottom panel with the terminal view',
+        title: AppLocalizations.of(context)!.uiShowTerminalPanel131cb,
+        description: AppLocalizations.of(context)!.uiOpenTheBottomPanelWithThe2724a,
         icon: LucideIcons.terminal,
         iconColor: Colors.blue,
         action: () {
@@ -230,8 +229,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Закрыть текущую вкладку' : 'Close Current Editor Tab',
-        description: isRu ? 'Закрыть активный файл в панели редактора' : 'Close the active file and tab panel',
+        title: AppLocalizations.of(context)!.uiCloseCurrentEditorTab12f57,
+        description: AppLocalizations.of(context)!.uiCloseTheActiveFileAndTab26f3a,
         icon: LucideIcons.x,
         iconColor: Colors.orangeAccent,
         action: () {
@@ -241,8 +240,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Переключить тему оформления' : 'Toggle Theme Mode',
-        description: isRu ? 'Переключить визуальную тему (Тёмная/Светлая)' : 'Switch between light and dark visual themes',
+        title: AppLocalizations.of(context)!.uiToggleThemeMode537f5,
+        description: AppLocalizations.of(context)!.uiSwitchBetweenLightAndDarkVisual03aec,
         icon: LucideIcons.sun,
         iconColor: Colors.yellowAccent,
         action: () {
@@ -250,8 +249,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Найти и заменить' : 'Find and Replace',
-        description: isRu ? 'Открыть панель поиска и замены (Ctrl+H)' : 'Open find and replace panel (Ctrl+H)',
+        title: AppLocalizations.of(context)!.uiFindAndReplace06715,
+        description: AppLocalizations.of(context)!.uiOpenFindAndReplacePanelCtrl64b41,
         icon: LucideIcons.replace,
         iconColor: Colors.cyanAccent,
         action: () {
@@ -261,8 +260,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Найти в файле' : 'Find in File',
-        description: isRu ? 'Открыть панель поиска (Ctrl+F)' : 'Open find panel (Ctrl+F)',
+        title: AppLocalizations.of(context)!.uiFindInFile1eeed,
+        description: AppLocalizations.of(context)!.uiOpenFindPanelCtrlF7e5fe,
         icon: LucideIcons.search,
         iconColor: Colors.cyanAccent,
         action: () {
@@ -272,8 +271,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Вырезать строку' : 'Cut Line',
-        description: isRu ? 'Вырезать текущую строку' : 'Cut the current line',
+        title: AppLocalizations.of(context)!.uiCutLine15cab,
+        description: AppLocalizations.of(context)!.uiCutTheCurrentLine334fa,
         icon: LucideIcons.scissors,
         iconColor: Colors.redAccent,
         action: () {
@@ -283,8 +282,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Дублировать строку' : 'Duplicate Line',
-        description: isRu ? 'Дублировать текущую строку вниз' : 'Duplicate the current line below',
+        title: AppLocalizations.of(context)!.uiDuplicateLineaa8ff,
+        description: AppLocalizations.of(context)!.uiDuplicateTheCurrentLineBelowd1f09,
         icon: LucideIcons.copy,
         iconColor: Colors.blueAccent,
         action: () {
@@ -304,8 +303,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Удалить строку' : 'Delete Line',
-        description: isRu ? 'Удалить текущую строку' : 'Delete the current line',
+        title: AppLocalizations.of(context)!.uiDeleteLine7f02d,
+        description: AppLocalizations.of(context)!.uiDeleteTheCurrentLinef4b3a,
         icon: LucideIcons.trash_2,
         iconColor: Colors.redAccent,
         action: () {
@@ -315,8 +314,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Переместить строку вверх' : 'Move Line Up',
-        description: isRu ? 'Переместить текущую строку вверх' : 'Move the current line up',
+        title: AppLocalizations.of(context)!.uiMoveLineUpc6ad9,
+        description: AppLocalizations.of(context)!.uiMoveTheCurrentLineUpceaab,
         icon: LucideIcons.arrow_up,
         iconColor: Colors.greenAccent,
         action: () {
@@ -326,8 +325,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Переместить строку вниз' : 'Move Line Down',
-        description: isRu ? 'Переместить текущую строку вниз' : 'Move the current line down',
+        title: AppLocalizations.of(context)!.uiMoveLineDown01fee,
+        description: AppLocalizations.of(context)!.uiMoveTheCurrentLineDownd3235,
         icon: LucideIcons.arrow_down,
         iconColor: Colors.greenAccent,
         action: () {
@@ -337,8 +336,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Выделить всё на экране' : 'Select All',
-        description: isRu ? 'Выделить весь текст в файле' : 'Select all text in file',
+        title: AppLocalizations.of(context)!.uiSelectAll4a529,
+        description: AppLocalizations.of(context)!.uiSelectAllTextInFileaa7c5,
         icon: LucideIcons.lasso_select,
         iconColor: Colors.purpleAccent,
         action: () {
@@ -348,8 +347,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Мульти-курсор: все вхождения' : 'Multi-cursor: All Occurrences',
-        description: isRu ? 'Добавить курсор ко всем вхождениям выделенного текста' : 'Add cursor to all occurrences of selected text',
+        title: AppLocalizations.of(context)!.uiMultiCursorAllOccurrences883f5,
+        description: AppLocalizations.of(context)!.uiAddCursorToAllOccurrencesOf9f787,
         icon: LucideIcons.mouse_pointer_click,
         iconColor: Colors.cyanAccent,
         action: () {
@@ -360,8 +359,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Свернуть все блоки' : 'Fold All',
-        description: isRu ? 'Свернуть все блоки кода в файле' : 'Fold all code blocks in file',
+        title: AppLocalizations.of(context)!.uiFoldAll650bc,
+        description: AppLocalizations.of(context)!.uiFoldAllCodeBlocksInFile82e26,
         icon: LucideIcons.minimize_2,
         iconColor: Colors.tealAccent,
         action: () {
@@ -386,8 +385,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Развернуть все блоки' : 'Unfold All',
-        description: isRu ? 'Развернуть все свёрнутые блоки кода' : 'Unfold all folded code blocks',
+        title: AppLocalizations.of(context)!.uiUnfoldAllfc26c,
+        description: AppLocalizations.of(context)!.uiUnfoldAllFoldedCodeBlocks6a4c5,
         icon: LucideIcons.maximize_2,
         iconColor: Colors.tealAccent,
         action: () {
@@ -400,8 +399,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Запустить тесты' : 'Run Tests',
-        description: isRu ? 'Запустить тесты текущего проекта' : 'Run tests for the current project',
+        title: AppLocalizations.of(context)!.uiRunTests052c8,
+        description: AppLocalizations.of(context)!.uiRunTestsForTheCurrentProjectefe70,
         icon: LucideIcons.flask_conical,
         iconColor: Colors.greenAccent,
         action: () {
@@ -412,8 +411,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Очистить консоль' : 'Clear Terminal',
-        description: isRu ? 'Очистить вывод терминала' : 'Clear terminal output',
+        title: AppLocalizations.of(context)!.uiClearTerminal9f2c2,
+        description: AppLocalizations.of(context)!.uiClearTerminalOutput33d3e,
         icon: LucideIcons.eraser,
         iconColor: Colors.grey,
         action: () {
@@ -421,8 +420,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Переключить панель' : 'Toggle Panel',
-        description: isRu ? 'Скрыть/показать нижнюю панель' : 'Hide/show bottom panel',
+        title: AppLocalizations.of(context)!.uiTogglePanele75e6,
+        description: AppLocalizations.of(context)!.uiHideShowBottomPanel99368,
         icon: LucideIcons.maximize,
         iconColor: Colors.purpleAccent,
         action: () {
@@ -430,8 +429,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         },
       ),
       IDECommand(
-        title: isRu ? 'Показать проблемы' : 'Show Problems',
-        description: isRu ? 'Открыть панель проблем (ошибки и предупреждения)' : 'Open problems panel (errors and warnings)',
+        title: AppLocalizations.of(context)!.uiShowProblems5f204,
+        description: AppLocalizations.of(context)!.uiOpenProblemsPanelErrorsAndWarningse89fc,
         icon: LucideIcons.circle_alert,
         iconColor: Colors.redAccent,
         action: () {
@@ -601,7 +600,7 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
                         ? l10n.searchFilesHint
                         : (_mode == SwitcherMode.symbols 
                             ? l10n.searchSymbolsHint 
-                            : (Localizations.localeOf(context).languageCode == 'ru' ? 'Введите команду...' : 'Type a command...')),
+                            : (AppLocalizations.of(context)!.uiTypeACommandc4b0f)),
                     hintStyle: GoogleFonts.inter(color: Colors.white24, fontSize: 12),
                     filled: true,
                     fillColor: Colors.black26,
@@ -629,7 +628,7 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
                           ? l10n.modeFiles
                           : (_mode == SwitcherMode.symbols 
                               ? l10n.modeSymbols 
-                              : (Localizations.localeOf(context).languageCode == 'ru' ? 'КОМАНДЫ' : 'COMMANDS')),
+                              : (AppLocalizations.of(context)!.uiCommandsafff5)),
                       style: GoogleFonts.inter(
                         fontSize: 8.5,
                         fontWeight: FontWeight.w800,

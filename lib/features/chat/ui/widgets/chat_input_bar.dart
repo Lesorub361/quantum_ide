@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -79,7 +80,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
       _focusNode.requestFocus();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('🎙️ Listening... Speak your message'),
+          content: Text('AppLocalizations.of(context)!.scrListeningSpeakYourMessage9f5f5f'),
           duration: Duration(seconds: 2),
         ),
       );
@@ -479,7 +480,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               IconButton(
-                tooltip: 'Attach files',
+                tooltip: 'AppLocalizations.of(context)!.scrAttachFiles137135',
                 icon: Icon(AppIcons.paperclip,
                     size: 20, color: tokens.textSecondary),
                 onPressed: widget.enabled ? _pickFiles : null,

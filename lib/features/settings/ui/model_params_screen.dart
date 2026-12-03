@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/app/theme/glass_tokens.dart';
 import 'package:quantum_ide/core/storage/prefs_provider.dart';
@@ -49,7 +50,7 @@ class _ModelParamsScreenState extends ConsumerState<ModelParamsScreen> {
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Generation parameters saved!')),
+        const SnackBar(content: Text('AppLocalizations.of(context)!.scrGenerationParametersSaved461ab5')),
       );
     }
   }
@@ -129,8 +130,8 @@ class _ModelParamsScreenState extends ConsumerState<ModelParamsScreen> {
             controller: _systemPromptController,
             maxLines: 4,
             decoration: InputDecoration(
-              labelText: 'Global System Prompt (optional)',
-              hintText: 'Default global instructions prepended to all chats...',
+              labelText: 'AppLocalizations.of(context)!.scrGlobalSystemPromptOptionalbe8e4d',
+              hintText: 'AppLocalizations.of(context)!.scrDefaultGlobalInstructionsPrependedToAll00ce2d',
               filled: true,
               fillColor: tokens.glassColor,
               border: OutlineInputBorder(

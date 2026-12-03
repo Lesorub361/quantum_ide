@@ -170,8 +170,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
     required bool isTouchLayout,
   }) {
     final l10n = AppLocalizations.of(context)!;
-    final isRu = Localizations.localeOf(context).languageCode == 'ru';
-    final sortLabel = isRu ? 'Сортировка' : 'Sort';
+    final sortLabel = l10n.uiSort3f40d;
     final buttonSize = isTouchLayout ? 34.0 : 26.0;
     final iconSize = isTouchLayout ? 16.0 : 14.0;
     final itemHeight = isTouchLayout ? 40.0 : 32.0;

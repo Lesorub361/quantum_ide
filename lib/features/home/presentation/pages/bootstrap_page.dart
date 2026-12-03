@@ -1064,7 +1064,7 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
               backgroundColor: theme.colorScheme.error,
               foregroundColor: theme.colorScheme.onError,
             ),
-            child: const Text('Retry Setup'),
+            child: Text('AppLocalizations.of(context)!.scrRetrySetupbdcb0f'),
           ),
         ],
       ],

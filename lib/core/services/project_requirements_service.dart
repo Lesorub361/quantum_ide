@@ -6,7 +6,6 @@ import '../../models/optional_package.dart';
 import '../../models/project_model.dart';
 import 'project_detector.dart';
 import 'package_service.dart';
-import '../../features/terminal/presentation/notifiers/terminal_tabs_notifier.dart';
 
 class ProjectRequirementsResult {
   final String projectPath;
@@ -226,43 +225,6 @@ class ProjectRequirementsService {
     return false;
   }
 
-  /// Installs all missing packages in one click by running their commands in sequence
-  void installMissingPackages(List<OptionalPackage> packages) {
-    if (packages.isEmpty) return;
-
-    final terminal = _ref.read(terminalTabsProvider.notifier);
-    final packageService = _ref.read(packageServiceProvider.notifier);
-
-    // Mark packages as installing in UI and persist in preferences
-    for (final pkg in packages) {
-      pkg.isInstalling = true;
-      packageService.markPackageInstalled(pkg.id);
-    }
-
-    final commands = <String>[];
-    commands.add('echo "=== Установка необходимых пакетов для проекта (${packages.length} шт.) ==="');
-
-    for (final pkg in packages) {
-      commands.add('echo ">>> Установка: ${pkg.name}..."');
-      String cmd = pkg.command;
-      if (!Platform.isAndroid) {
-        cmd = cmd.replaceAll('apt install', 'sudo apt install');
-      }
-      commands.add('($cmd)');
-    }
-
-    commands.add('echo "=== Все необходимые пакеты успешно установлены! ==="');
-
-    final fullCommand = commands.join(' && ');
-    terminal.sendCommand(fullCommand);
-
-    // Refresh status after installation progresses/completes
-    for (final delaySec in [10, 30, 60, 120]) {
-      Future.delayed(Duration(seconds: delaySec), () {
-        packageService.checkActualInstallation();
-      });
-    }
-  }
 }
 
 final projectRequirementsServiceProvider = Provider<ProjectRequirementsService>((ref) {

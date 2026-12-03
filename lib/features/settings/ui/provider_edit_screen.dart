@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quantum_ide/app/theme/glass_tokens.dart';
@@ -330,7 +331,7 @@ class _ProviderEditScreenState extends ConsumerState<ProviderEditScreen> {
           DropdownButtonFormField<ProviderType>(
             initialValue: _selectedType,
             decoration: InputDecoration(
-              labelText: 'Provider Type',
+              labelText: 'AppLocalizations.of(context)!.scrProviderTyped67c82',
               filled: true,
               fillColor: tokens.glassColor,
               border: OutlineInputBorder(
@@ -364,7 +365,7 @@ class _ProviderEditScreenState extends ConsumerState<ProviderEditScreen> {
           TextField(
             controller: _nameController,
             decoration: InputDecoration(
-              labelText: 'Display Name',
+              labelText: 'AppLocalizations.of(context)!.scrDisplayName8d6b34',
               filled: true,
               fillColor: tokens.glassColor,
               border: OutlineInputBorder(
@@ -398,7 +399,7 @@ class _ProviderEditScreenState extends ConsumerState<ProviderEditScreen> {
           TextField(
             controller: _urlController,
             decoration: InputDecoration(
-              labelText: 'Base URL',
+              labelText: 'AppLocalizations.of(context)!.scrBaseUrl1dbd61',
               hintText: _selectedType.defaultBaseUrl,
               filled: true,
               fillColor: tokens.glassColor,
@@ -418,8 +419,8 @@ class _ProviderEditScreenState extends ConsumerState<ProviderEditScreen> {
                 child: TextField(
                   controller: _modelController,
                   decoration: InputDecoration(
-                    labelText: 'Model Name / ID',
-                    hintText: 'e.g. gpt-4o, opencode-zen',
+                    labelText: 'AppLocalizations.of(context)!.scrModelNameId66e1ea',
+                    hintText: 'AppLocalizations.of(context)!.scrEGGpt4oOpencodeZenbf7902',
                     filled: true,
                     fillColor: tokens.glassColor,
                     border: OutlineInputBorder(
@@ -457,7 +458,7 @@ class _ProviderEditScreenState extends ConsumerState<ProviderEditScreen> {
           const SizedBox(height: 14),
 
           SwitchListTile(
-            title: const Text('Make Default Provider'),
+            title: Text('AppLocalizations.of(context)!.scrMakeDefaultProvideraed357'),
             value: _makeDefault,
             onChanged: (val) => setState(() => _makeDefault = val),
           ),

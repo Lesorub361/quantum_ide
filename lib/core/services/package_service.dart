@@ -202,12 +202,13 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
     );
     translated = translated.replaceAll('apt install', 'sudo apt install');
 
-    translated = translated.replaceAll('/root/android-sdk', '~/Android/Sdk');
-    translated = translated.replaceAll('/root/flutter', '~/flutter');
-    translated = translated.replaceAll('/root/.bashrc', '~/.bashrc');
-    translated = translated.replaceAll('/root/.profile', '~/.profile');
-    translated = translated.replaceAll('/root/projects', '~/projects');
-    translated = translated.replaceAll('/root/', '~/');
+    // `$HOME` also expands inside double-quoted paths; `~/...` does not.
+    translated = translated.replaceAll('/root/android-sdk', r'$HOME/Android/Sdk');
+    translated = translated.replaceAll('/root/flutter', r'$HOME/flutter');
+    translated = translated.replaceAll('/root/.bashrc', r'$HOME/.bashrc');
+    translated = translated.replaceAll('/root/.profile', r'$HOME/.profile');
+    translated = translated.replaceAll('/root/projects', r'$HOME/projects');
+    translated = translated.replaceAll('/root/', r'$HOME/');
 
     final arch = Platform.version.toLowerCase();
     if (!arch.contains('arm') && !arch.contains('aarch64')) {
@@ -338,28 +339,31 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
 
         if (pkg.id.startsWith('platform-android-')) {
           final version = pkg.id.replaceFirst('platform-android-', '');
-          exists = await Directory(p.join(sdkPath, 'platforms', 'android-$version')).exists() ||
-              (isAndroid && await hasRootfsEntity(p.join('root', 'android-sdk', 'platforms', 'android-$version')));
+          exists = await File(p.join(sdkPath, 'platforms', 'android-$version', 'android.jar')).exists() ||
+              (isAndroid && await hasRootfsEntity(p.join('root', 'android-sdk', 'platforms', 'android-$version', 'android.jar')));
         } else if (pkg.id.startsWith('build-tools-')) {
           final version = pkg.id.replaceFirst('build-tools-', '');
-          exists = await Directory(p.join(sdkPath, 'build-tools', version)).exists() ||
-              (isAndroid && await hasRootfsEntity(p.join('root', 'android-sdk', 'build-tools', version)));
+          exists = await File(p.join(sdkPath, 'build-tools', version, 'aapt2')).exists() &&
+              await File(p.join(sdkPath, 'build-tools', version, 'zipalign')).exists() ||
+              (isAndroid &&
+                  await hasRootfsEntity(p.join('root', 'android-sdk', 'build-tools', version, 'aapt2')) &&
+                  await hasRootfsEntity(p.join('root', 'android-sdk', 'build-tools', version, 'zipalign')));
         } else if (pkg.id.startsWith('cmake-')) {
           final version = pkg.id.replaceFirst('cmake-', '');
           final dirName = cmakeDirNames[version] ?? version;
-          exists = await Directory(p.join(sdkPath, 'cmake', dirName)).exists() ||
-              (isAndroid && await hasRootfsEntity(p.join('root', 'android-sdk', 'cmake', dirName))) ||
-              (isAndroid ? await hasRootfsBin('cmake') : await hasCmd('cmake'));
+          exists = await File(p.join(sdkPath, 'cmake', dirName, 'bin', 'cmake')).exists() ||
+              (isAndroid && await hasRootfsEntity(p.join('root', 'android-sdk', 'cmake', dirName, 'bin', 'cmake'))) ||
+              (!isAndroid && await File('/opt/cmake-$version/bin/cmake').exists());
         } else if (pkg.id.startsWith('ndk-')) {
           final version = pkg.id.replaceFirst('ndk-', '');
           final dirName = ndkDirNames[version] ?? version;
-          exists = await Directory(p.join(sdkPath, 'ndk', dirName)).exists() ||
-              await Directory(p.join(sdkPath, 'ndk', version)).exists() ||
-              await Directory(p.join(sdkPath, 'ndk', 'android-ndk-$version')).exists() ||
+          exists = await File(p.join(sdkPath, 'ndk', dirName, 'source.properties')).exists() ||
+              await File(p.join(sdkPath, 'ndk', version, 'source.properties')).exists() ||
+              await File(p.join(sdkPath, 'ndk', 'android-ndk-$version', 'source.properties')).exists() ||
               (isAndroid &&
-                  (await hasRootfsEntity(p.join('root', 'android-sdk', 'ndk', dirName)) ||
-                      await hasRootfsEntity(p.join('root', 'android-sdk', 'ndk', version)) ||
-                      await hasRootfsEntity(p.join('root', 'android-sdk', 'ndk', 'android-ndk-$version'))));
+                  (await hasRootfsEntity(p.join('root', 'android-sdk', 'ndk', dirName, 'source.properties')) ||
+                      await hasRootfsEntity(p.join('root', 'android-sdk', 'ndk', version, 'source.properties')) ||
+                      await hasRootfsEntity(p.join('root', 'android-sdk', 'ndk', 'android-ndk-$version', 'source.properties'))));
         } else if (!isAndroid) {
           switch (pkg.id) {
             case 'android-sdk-tools-arm64':
@@ -416,7 +420,12 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
               exists = await hasCmd('gcc') || await hasCmd('g++');
               break;
             case 'android-sdk':
-              exists = await Directory(sdkPath).exists() || await hasCmd('sdkmanager');
+              exists = await File(p.join(sdkPath, 'cmdline-tools', 'latest', 'bin', 'sdkmanager')).exists() ||
+                  await hasCmd('sdkmanager');
+              break;
+            case 'openjdk-17':
+              exists = await Directory('/usr/lib/jvm/java-17-openjdk-arm64').exists() ||
+                  await Directory('/usr/lib/jvm/java-17-openjdk-amd64').exists();
               break;
             case 'openjdk-21':
               exists = await Directory('/usr/lib/jvm/java-21-openjdk-arm64').exists() ||
@@ -436,33 +445,25 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
                   (await File('/usr/include/sqlite3.h').exists() || installedIds.contains('sqlite-dev'));
               break;
             case 'build-fix':
-              final homeDir = Platform.environment['HOME'] ?? '/root';
-              final marker = File(p.join(homeDir, '.quantum_build_fix_installed'));
-              final rootMarker = File('/root/.quantum_build_fix_installed');
               final hasAapt = await hasCmd('aapt') || await hasCmd('aapt2');
-              exists = await marker.exists() || await rootMarker.exists() || hasAapt || installedIds.contains('build-fix');
+              exists = hasAapt;
               break;
             case 'flutter-release-engine':
-              exists = true;
+              exists = await hasCmd('qemu-x86_64-static') || await hasCmd('box64');
               break;
             case 'flutter-release-fix':
-              final homeDir = Platform.environment['HOME'] ?? '/root';
-              final marker = File(p.join(homeDir, '.quantum_flutter_release_fix_installed'));
-              final rootMarker = File('/root/.quantum_flutter_release_fix_installed');
               final hasLd = await File('/lib64/ld-linux-x86-64.so.2').exists() ||
                   await File('/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2').exists();
-              exists = await marker.exists() || await rootMarker.exists() || hasLd || installedIds.contains('flutter-release-fix');
+              exists = hasLd;
               break;
             case 'box64-emulator':
               exists = await hasCmd('box64') ||
                   await File('/usr/local/bin/box64').exists() ||
-                  await File('/usr/bin/box64').exists() ||
-                  installedIds.contains('box64-emulator');
+                  await File('/usr/bin/box64').exists();
               break;
             case 'vulkan-graphics':
               exists = await hasCmd('vulkaninfo') ||
-                  await File('/usr/bin/vulkaninfo').exists() ||
-                  installedIds.contains('vulkan-graphics');
+                  await File('/usr/bin/vulkaninfo').exists();
               break;
             case 'build-clean':
               exists = installedIds.contains('build-clean');
@@ -603,6 +604,15 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
                   await hasRootfsBin('sdkmanager');
               exists = hasJava && hasSdkManager;
               break;
+            case 'openjdk-17':
+              exists =
+                  await Directory(
+                    p.join(rootfsPath, 'usr', 'lib', 'jvm', 'java-17-openjdk-arm64'),
+                  ).exists() ||
+                  await Directory(
+                    p.join(rootfsPath, 'usr', 'lib', 'jvm', 'java-17-openjdk-amd64'),
+                  ).exists();
+              break;
             case 'openjdk-21':
               exists = await Directory(p.join(rootfsPath, 'usr', 'lib', 'jvm', 'java-21-openjdk-arm64')).exists() ||
                   await Directory(p.join(rootfsPath, 'usr', 'lib', 'jvm', 'java-21-openjdk-amd64')).exists();
@@ -642,12 +652,10 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
                   await File(p.join(rootfsPath, 'usr', 'include', 'sqlite3.h')).exists();
               break;
             case 'build-fix':
-              final marker = File(p.join(rootfsPath, 'root', '.quantum_build_fix_installed'));
               final hasAapt = await hasRootfsBin('aapt') || await hasRootfsBin('aapt2');
-              exists = (await marker.exists()) || hasAapt || installedIds.contains('build-fix');
+              exists = hasAapt;
               break;
             case 'flutter-release-engine':
-              final marker = File(p.join(rootfsPath, 'root', '.quantum_flutter_release_engine_installed'));
               final hasQemu = await hasRootfsBin('qemu-x86_64-static') ||
                   await hasRootfsBin('box64') ||
                   await hasRootfsEntity(p.join('usr', 'bin', 'qemu-x86_64-static')) ||
@@ -656,25 +664,22 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
               final hasLd = await hasRootfsEntity(p.join('lib64', 'ld-linux-x86-64.so.2')) ||
                   await hasRootfsEntity(p.join('lib', 'x86_64-linux-gnu', 'ld-linux-x86-64.so.2')) ||
                   await hasRootfsEntity(p.join('lib', 'x86_64-linux-gnu', 'libc.so.6'));
-              exists = (await marker.exists()) || (hasQemu && hasLd) || installedIds.contains('flutter-release-engine');
+              exists = hasQemu && hasLd;
               break;
             case 'flutter-release-fix':
-              final marker = File(p.join(rootfsPath, 'root', '.quantum_flutter_release_fix_installed'));
               final hasLd = await hasRootfsEntity(p.join('lib64', 'ld-linux-x86-64.so.2')) ||
                   await hasRootfsEntity(p.join('lib', 'x86_64-linux-gnu', 'ld-linux-x86-64.so.2')) ||
                   await hasRootfsEntity(p.join('lib', 'x86_64-linux-gnu', 'libc.so.6'));
-              exists = (await marker.exists()) || hasLd || installedIds.contains('flutter-release-fix');
+              exists = hasLd;
               break;
             case 'box64-emulator':
               exists = await hasRootfsBin('box64') ||
                   await File(p.join(rootfsPath, 'usr', 'local', 'bin', 'box64')).exists() ||
-                  await File(p.join(rootfsPath, 'usr', 'bin', 'box64')).exists() ||
-                  installedIds.contains('box64-emulator');
+                  await File(p.join(rootfsPath, 'usr', 'bin', 'box64')).exists();
               break;
             case 'vulkan-graphics':
               exists = await hasRootfsBin('vulkaninfo') ||
-                  await File(p.join(rootfsPath, 'usr', 'bin', 'vulkaninfo')).exists() ||
-                  installedIds.contains('vulkan-graphics');
+                  await File(p.join(rootfsPath, 'usr', 'bin', 'vulkaninfo')).exists();
               break;
             case 'build-clean':
               exists = installedIds.contains('build-clean');
@@ -754,16 +759,8 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
 
         const stickyIds = {
           'build-clean',
-          'build-fix',
-          'flutter-release-engine',
-          'flutter-release-fix',
-          'ndk-r28b',
-          'box64-emulator',
-          'vulkan-graphics',
-          'antigravity-cli',
-          'claude-code',
-          'deepseek-harness',
           'flutter-upgrade-3.47',
+          'quantum-ide-update',
         };
         if (exists || (installedIds.contains(pkg.id) && stickyIds.contains(pkg.id))) {
           pkg.isInstalled = true;

@@ -3857,5 +3857,2155 @@
         "type": "String"
       }
     }
-  }
+  },
+  "packageDescriptionFlutter": "Google's UI toolkit for building natively compiled Dart and Flutter applications. Automatically selects 3.50.0 on Ubuntu 24.04 (GLIBC 2.34+) or 3.47.8 on older rootfs.",
+  "packageDescriptionNodejs": "JavaScript runtime and npm package manager for modern tools, servers and CLI",
+  "packageDescriptionPython": "General-purpose programming language (python3, pip, venv)",
+  "packageDescriptionRustArm64": "Rust compiler, Cargo package manager, and rust-analyzer with Android cross-compilation targets",
+  "packageDescriptionBuildEssential": "GCC, G++, Make, and essential headers for C/C++ and native plugin compilation",
+  "packageDescriptionGoLsp": "Google Go compiler and official gopls language server for full Go language support",
+  "packageDescriptionAntigravityCli": "Official CLI tool for Google Antigravity AI models and autonomous agent orchestration",
+  "packageDescriptionClaudeCode": "Anthropic's autonomous coding assistant CLI with full terminal execution and file editing",
+  "packageDescriptionDeepseekHarness": "DeepSeek autonomous agent runner for complex refactoring, reasoning, and test generation",
+  "packageDescriptionAndroidSdk": "Essential base for Android builds (Java 17, cmdline-tools, platform-tools, Android 34)",
+  "packageDescriptionAndroidSdkToolsArm64": "Complete native ARM64 Android Build-Tools suite (34.0.0, 35.0.0, 35.0.1, 36.0.0), aapt2, aapt, zipalign, aidl, and ADB",
+  "packageDescriptionOpenjdk17": "Standard Java 17 JDK for Android/Flutter Gradle builds (pre-installed in Ubuntu 24.04 image; can be switched as default)",
+  "packageDescriptionOpenjdk21": "Modern Java 21 JDK required for Android Gradle Plugin 8.5+, Gradle 8.10+, and modern Flutter builds",
+  "packageDescriptionApkSigningTools": "Tools for signing release APKs, aligning binaries, and converting AAB App Bundles to universal APK",
+  "packageDescriptionBuildFix": "Fixes AAPT2 daemon errors, repairs AAPT/zipalign binaries, cleans legacy VM flags, enables AndroidX/Jetifier, and applies NDK & IPv4 Gradle patches",
+  "packageDescriptionFlutterReleaseEngine": "Enables Flutter Release APK builds on ARM64 by running gen_snapshot through QEMU x86_64 emulator and x64 GLIBC runtime. Prevents app.so missing errors.",
+  "packageDescriptionNdkR27b": "Android Native Development Kit with ARM64 Clang/LLVM and ndk-build (Flutter Default)",
+  "packageDescriptionNdkR28b": "Android Native Development Kit r28b with 16KB page alignment. Required by Speech-to-Text, Camera, and modern Flutter plugins.",
+  "packageDescriptionMoldLinker": "High-performance linker (up to 4x faster than LLD) for rapid C/C++ compilation on ARM",
+  "packageDescriptionDesktopBuildTools": "Essential C++ libraries and tools (clang, cmake, ninja, GTK 3, libsecret) required to compile Flutter Desktop apps",
+  "packageDescriptionPlatformAndroid36": "Android 16.0 API Level 36 (Latest Stable)",
+  "packageDescriptionPlatformAndroid35": "Android 15.0 API Level 35",
+  "packageDescriptionPlatformAndroid34": "Android 14.0 API Level 34 (Recommended)",
+  "packageDescriptionTypescriptLsp": "Provides autocomplete, hover, diagnostics, and code outline for JavaScript and TypeScript projects",
+  "packageDescriptionHtmlCssLsp": "Provides autocomplete, tags helper, and CSS validation for HTML and CSS files",
+  "packageDescriptionYamlJsonLsp": "Provides autocomplete, validation, and schema support for configuration files (YAML, JSON, Pubspec)",
+  "packageDescriptionMarkdownLsp": "Provides smart autocomplete, link tracking, wiki-link support, and formatting for Markdown documents",
+  "packageDescriptionVueLsp": "Provides Vue 3 autocomplete, formatting, diagnostics, and template checking (Volar language server)",
+  "packageDescriptionPhpLsp": "Provides PHP autocomplete, signature help, code diagnostics, and formatting (Intelephense)",
+  "packageDescriptionPythonLsp": "Provides type checking, auto-imports, autocompletions, and diagnostics for Python projects (Pyright)",
+  "packageDescriptionClangdLsp": "Provides fast autocompletion, compile errors, goto definition, and refactoring for C and C++",
+  "packageDescriptionJavaLsp": "Eclipse JDT Language Server for Java code completion, errors, and analysis",
+  "packageDescriptionKotlinLsp": "Kotlin Language Server for code autocompletion, diagnostics, and hover information",
+  "packageDescriptionGit": "Distributed version control system",
+  "packageDescriptionGitLfs": "Git extension for versioning large assets, APKs, and AI model weights",
+  "packageDescriptionGhCli": "Official command-line tool for GitHub issues, pull requests, and repository cloning",
+  "packageDescriptionRipgrep": "Ultra-fast recursive search utility for instant workspace symbol and text search",
+  "packageDescriptionBun": "Incredibly fast all-in-one JavaScript and TypeScript runtime, bundler, and package manager",
+  "packageDescriptionPnpm": "Fast, disk space efficient package manager for modern web projects",
+  "packageDescriptionUv": "Extremely fast Python package installer and resolver written in Rust",
+  "packageDescriptionProtobufCompiler": "Protocol Buffers compiler and headers for gRPC and binary serialization builds",
+  "packageDescriptionSqliteDev": "Native headers and libraries (libsqlite3-dev, libssl-dev, libffi-dev) for Drift, SQLite, and FFI builds",
+  "packageDescriptionBox64Emulator": "Enables running x86_64 Linux executables with full Vulkan 1.4 and OpenGL hardware acceleration on ARM64 Android",
+  "packageDescriptionVulkanGraphics": "Hardware GPU 3D acceleration for ARM64 Android. Installs Vulkan loader, tools, Turnip Adreno drivers, and Zink",
+  "packageDescriptionBuildClean": "Runs flutter clean, removes gradle caches, and resets build state",
+  "packageDescriptionQuantumIdeUpdate": "One-click Quantum IDE updater that fetches the latest GitHub release, repairs dependencies, and checks the development environment.",
+  "@packageDescriptionFlutter": {
+    "description": "Localized description for optional package flutter"
+  },
+  "@packageDescriptionNodejs": {
+    "description": "Localized description for optional package nodejs"
+  },
+  "@packageDescriptionPython": {
+    "description": "Localized description for optional package python"
+  },
+  "@packageDescriptionRustArm64": {
+    "description": "Localized description for optional package rust-arm64"
+  },
+  "@packageDescriptionBuildEssential": {
+    "description": "Localized description for optional package build-essential"
+  },
+  "@packageDescriptionGoLsp": {
+    "description": "Localized description for optional package go-lsp"
+  },
+  "@packageDescriptionAntigravityCli": {
+    "description": "Localized description for optional package antigravity-cli"
+  },
+  "@packageDescriptionClaudeCode": {
+    "description": "Localized description for optional package claude-code"
+  },
+  "@packageDescriptionDeepseekHarness": {
+    "description": "Localized description for optional package deepseek-harness"
+  },
+  "@packageDescriptionAndroidSdk": {
+    "description": "Localized description for optional package android-sdk"
+  },
+  "@packageDescriptionAndroidSdkToolsArm64": {
+    "description": "Localized description for optional package android-sdk-tools-arm64"
+  },
+  "@packageDescriptionOpenjdk17": {
+    "description": "Localized description for optional package openjdk-17"
+  },
+  "@packageDescriptionOpenjdk21": {
+    "description": "Localized description for optional package openjdk-21"
+  },
+  "@packageDescriptionApkSigningTools": {
+    "description": "Localized description for optional package apk-signing-tools"
+  },
+  "@packageDescriptionBuildFix": {
+    "description": "Localized description for optional package build-fix"
+  },
+  "@packageDescriptionFlutterReleaseEngine": {
+    "description": "Localized description for optional package flutter-release-engine"
+  },
+  "@packageDescriptionNdkR27b": {
+    "description": "Localized description for optional package ndk-r27b"
+  },
+  "@packageDescriptionNdkR28b": {
+    "description": "Localized description for optional package ndk-r28b"
+  },
+  "@packageDescriptionMoldLinker": {
+    "description": "Localized description for optional package mold-linker"
+  },
+  "@packageDescriptionDesktopBuildTools": {
+    "description": "Localized description for optional package desktop-build-tools"
+  },
+  "@packageDescriptionPlatformAndroid36": {
+    "description": "Localized description for optional package platform-android-36"
+  },
+  "@packageDescriptionPlatformAndroid35": {
+    "description": "Localized description for optional package platform-android-35"
+  },
+  "@packageDescriptionPlatformAndroid34": {
+    "description": "Localized description for optional package platform-android-34"
+  },
+  "@packageDescriptionTypescriptLsp": {
+    "description": "Localized description for optional package typescript-lsp"
+  },
+  "@packageDescriptionHtmlCssLsp": {
+    "description": "Localized description for optional package html-css-lsp"
+  },
+  "@packageDescriptionYamlJsonLsp": {
+    "description": "Localized description for optional package yaml-json-lsp"
+  },
+  "@packageDescriptionMarkdownLsp": {
+    "description": "Localized description for optional package markdown-lsp"
+  },
+  "@packageDescriptionVueLsp": {
+    "description": "Localized description for optional package vue-lsp"
+  },
+  "@packageDescriptionPhpLsp": {
+    "description": "Localized description for optional package php-lsp"
+  },
+  "@packageDescriptionPythonLsp": {
+    "description": "Localized description for optional package python-lsp"
+  },
+  "@packageDescriptionClangdLsp": {
+    "description": "Localized description for optional package clangd-lsp"
+  },
+  "@packageDescriptionJavaLsp": {
+    "description": "Localized description for optional package java-lsp"
+  },
+  "@packageDescriptionKotlinLsp": {
+    "description": "Localized description for optional package kotlin-lsp"
+  },
+  "@packageDescriptionGit": {
+    "description": "Localized description for optional package git"
+  },
+  "@packageDescriptionGitLfs": {
+    "description": "Localized description for optional package git-lfs"
+  },
+  "@packageDescriptionGhCli": {
+    "description": "Localized description for optional package gh-cli"
+  },
+  "@packageDescriptionRipgrep": {
+    "description": "Localized description for optional package ripgrep"
+  },
+  "@packageDescriptionBun": {
+    "description": "Localized description for optional package bun"
+  },
+  "@packageDescriptionPnpm": {
+    "description": "Localized description for optional package pnpm"
+  },
+  "@packageDescriptionUv": {
+    "description": "Localized description for optional package uv"
+  },
+  "@packageDescriptionProtobufCompiler": {
+    "description": "Localized description for optional package protobuf-compiler"
+  },
+  "@packageDescriptionSqliteDev": {
+    "description": "Localized description for optional package sqlite-dev"
+  },
+  "@packageDescriptionBox64Emulator": {
+    "description": "Localized description for optional package box64-emulator"
+  },
+  "@packageDescriptionVulkanGraphics": {
+    "description": "Localized description for optional package vulkan-graphics"
+  },
+  "@packageDescriptionBuildClean": {
+    "description": "Localized description for optional package build-clean"
+  },
+  "@packageDescriptionQuantumIdeUpdate": {
+    "description": "Localized description for optional package quantum-ide-update"
+  },
+  "packageDescriptionGradle813": "Installs Gradle 8.13 distribution and pre-caches wrapper for fast offline/online APK builds",
+  "@packageDescriptionGradle813": {
+    "description": "Localized description for optional package gradle-8.13"
+  },
+  "packageDescriptionCmake331": "Native ARM64 build tool for modern C++ and Android NDK",
+  "@packageDescriptionCmake331": {
+    "description": "Localized description for optional package cmake-3.31"
+  },
+  "packageNameFlutter": "Flutter & Dart SDK (3.47.8 / 3.50.0)",
+  "packageNameNodejs": "Node.js & npm (LTS)",
+  "packageNamePython": "Python 3",
+  "packageNameRustArm64": "Rust & Cargo (Android ARM64)",
+  "packageNameBuildEssential": "C++ Build Tools (GCC / Clang)",
+  "packageNameGoLsp": "Go & Gopls Language Server",
+  "packageNameAntigravityCli": "Antigravity CLI (agy)",
+  "packageNameClaudeCode": "Claude Code CLI (claude)",
+  "packageNameDeepseekHarness": "DeepSeek Harness CLI (dsh)",
+  "packageNameAndroidSdk": "Android SDK & Java 17",
+  "packageNameAndroidSdkToolsArm64": "SDK Build-Tools Suite (ARM64)",
+  "packageNameOpenjdk17": "Java OpenJDK 17 (LTS)",
+  "packageNameOpenjdk21": "Java OpenJDK 21 (LTS)",
+  "packageNameApkSigningTools": "APK Signer, Zipalign & Bundletool",
+  "packageNameBuildFix": "Build Environment Fix",
+  "packageNameFlutterReleaseEngine": "Flutter Release Build Engine (QEMU x86_64)",
+  "packageNameNdkR27b": "NDK r27b (ARM64 LTS)",
+  "packageNameNdkR28b": "NDK r28b (28.2.13676358 LTS)",
+  "packageNameMoldLinker": "Mold High-Speed Linker",
+  "packageNameDesktopBuildTools": "Linux Desktop (PC) Build Tools",
+  "packageNamePlatformAndroid36": "Android SDK Platform 36",
+  "packageNamePlatformAndroid35": "Android SDK Platform 35",
+  "packageNamePlatformAndroid34": "Android SDK Platform 34",
+  "packageNameTypescriptLsp": "JavaScript & TypeScript IDE Plugin",
+  "packageNameHtmlCssLsp": "HTML & CSS IDE Plugin",
+  "packageNameYamlJsonLsp": "YAML & JSON IDE Plugin",
+  "packageNameMarkdownLsp": "Markdown IDE Plugin (Marksman)",
+  "packageNameVueLsp": "Vue.js IDE Plugin",
+  "packageNamePhpLsp": "PHP IDE Plugin",
+  "packageNamePythonLsp": "Python IDE Plugin",
+  "packageNameClangdLsp": "C/C++ Language Server (Clangd)",
+  "packageNameJavaLsp": "Java Language Server (JDTLS)",
+  "packageNameKotlinLsp": "Kotlin Language Server",
+  "packageNameGit": "Git",
+  "packageNameGitLfs": "Git LFS (Large File Storage)",
+  "packageNameGhCli": "GitHub CLI (gh)",
+  "packageNameRipgrep": "Ripgrep (rg)",
+  "packageNameBun": "Bun (Fast JS/TS Runtime)",
+  "packageNamePnpm": "pnpm (Fast Package Manager)",
+  "packageNameUv": "uv (Fast Python Toolchain)",
+  "packageNameProtobufCompiler": "Protobuf & gRPC Compiler (protoc)",
+  "packageNameSqliteDev": "SQLite3, OpenSSL & FFI Dev Libraries",
+  "packageNameBox64Emulator": "Box64 (x86_64 Emulator)",
+  "packageNameVulkanGraphics": "Vulkan 3D & Mesa Turnip Drivers",
+  "packageNameBuildClean": "Clean & Repair Build",
+  "packageNameQuantumIdeUpdate": "Quantum IDE Updater & SDK Repair",
+  "packageGroupAndroidPlatform": "Android SDK Platform",
+  "packageGroupAndroidNdk": "Android NDK",
+  "packageGroupJavaOpenjdk": "Java OpenJDK",
+  "packageCategoryBuildTools": "Build Tools",
+  "packageCategoryLanguages": "Languages",
+  "packageCategoryAiTools": "AI Tools",
+  "packageCategoryIdePlugins": "IDE Plugins",
+  "packageCategorySdkPlatforms": "SDK Platforms",
+  "packageCategorySystem": "System",
+  "packageCategoryWeb": "Web",
+  "packageCategoryTools": "Tools",
+  "packagesSearchHint": "Search packages…",
+  "noPackagesFound": "No packages found",
+  "packageVersionsCount": "{count, plural, =0{No versions} one{# version} other{# versions}}",
+  "installedStatus": "Installed",
+  "@packageNameFlutter": {
+    "description": "Localized display name of package flutter"
+  },
+  "@packageNameNodejs": {
+    "description": "Localized display name of package nodejs"
+  },
+  "@packageNamePython": {
+    "description": "Localized display name of package python"
+  },
+  "@packageNameRustArm64": {
+    "description": "Localized display name of package rust-arm64"
+  },
+  "@packageNameBuildEssential": {
+    "description": "Localized display name of package build-essential"
+  },
+  "@packageNameGoLsp": {
+    "description": "Localized display name of package go-lsp"
+  },
+  "@packageNameAntigravityCli": {
+    "description": "Localized display name of package antigravity-cli"
+  },
+  "@packageNameClaudeCode": {
+    "description": "Localized display name of package claude-code"
+  },
+  "@packageNameDeepseekHarness": {
+    "description": "Localized display name of package deepseek-harness"
+  },
+  "@packageNameAndroidSdk": {
+    "description": "Localized display name of package android-sdk"
+  },
+  "@packageNameAndroidSdkToolsArm64": {
+    "description": "Localized display name of package android-sdk-tools-arm64"
+  },
+  "@packageNameOpenjdk17": {
+    "description": "Localized display name of package openjdk-17"
+  },
+  "@packageNameOpenjdk21": {
+    "description": "Localized display name of package openjdk-21"
+  },
+  "@packageDescriptionGradle8.13": {
+    "description": "Localized description for optional package gradle-8.13"
+  },
+  "@packageNameApkSigningTools": {
+    "description": "Localized display name of package apk-signing-tools"
+  },
+  "@packageNameBuildFix": {
+    "description": "Localized display name of package build-fix"
+  },
+  "@packageNameFlutterReleaseEngine": {
+    "description": "Localized display name of package flutter-release-engine"
+  },
+  "@packageDescriptionCmake3.31": {
+    "description": "Localized description for optional package cmake-3.31"
+  },
+  "@packageNameNdkR27b": {
+    "description": "Localized display name of package ndk-r27b"
+  },
+  "@packageNameNdkR28b": {
+    "description": "Localized display name of package ndk-r28b"
+  },
+  "@packageNameMoldLinker": {
+    "description": "Localized display name of package mold-linker"
+  },
+  "@packageNameDesktopBuildTools": {
+    "description": "Localized display name of package desktop-build-tools"
+  },
+  "@packageNamePlatformAndroid36": {
+    "description": "Localized display name of package platform-android-36"
+  },
+  "@packageNamePlatformAndroid35": {
+    "description": "Localized display name of package platform-android-35"
+  },
+  "@packageNamePlatformAndroid34": {
+    "description": "Localized display name of package platform-android-34"
+  },
+  "@packageNameTypescriptLsp": {
+    "description": "Localized display name of package typescript-lsp"
+  },
+  "@packageNameHtmlCssLsp": {
+    "description": "Localized display name of package html-css-lsp"
+  },
+  "@packageNameYamlJsonLsp": {
+    "description": "Localized display name of package yaml-json-lsp"
+  },
+  "@packageNameMarkdownLsp": {
+    "description": "Localized display name of package markdown-lsp"
+  },
+  "@packageNameVueLsp": {
+    "description": "Localized display name of package vue-lsp"
+  },
+  "@packageNamePhpLsp": {
+    "description": "Localized display name of package php-lsp"
+  },
+  "@packageNamePythonLsp": {
+    "description": "Localized display name of package python-lsp"
+  },
+  "@packageNameClangdLsp": {
+    "description": "Localized display name of package clangd-lsp"
+  },
+  "@packageNameJavaLsp": {
+    "description": "Localized display name of package java-lsp"
+  },
+  "@packageNameKotlinLsp": {
+    "description": "Localized display name of package kotlin-lsp"
+  },
+  "@packageNameGit": {
+    "description": "Localized display name of package git"
+  },
+  "@packageNameGitLfs": {
+    "description": "Localized display name of package git-lfs"
+  },
+  "@packageNameGhCli": {
+    "description": "Localized display name of package gh-cli"
+  },
+  "@packageNameRipgrep": {
+    "description": "Localized display name of package ripgrep"
+  },
+  "@packageNameBun": {
+    "description": "Localized display name of package bun"
+  },
+  "@packageNamePnpm": {
+    "description": "Localized display name of package pnpm"
+  },
+  "@packageNameUv": {
+    "description": "Localized display name of package uv"
+  },
+  "@packageNameProtobufCompiler": {
+    "description": "Localized display name of package protobuf-compiler"
+  },
+  "@packageNameSqliteDev": {
+    "description": "Localized display name of package sqlite-dev"
+  },
+  "@packageNameBox64Emulator": {
+    "description": "Localized display name of package box64-emulator"
+  },
+  "@packageNameVulkanGraphics": {
+    "description": "Localized display name of package vulkan-graphics"
+  },
+  "@packageNameBuildClean": {
+    "description": "Localized display name of package build-clean"
+  },
+  "@packageNameQuantumIdeUpdate": {
+    "description": "Localized display name of package quantum-ide-update"
+  },
+  "@packageVersionsCount": {
+    "description": "Count of installable package versions",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "packageNameGradle813": "Gradle 8.13 & Build Accelerator",
+  "@packageNameGradle813": {
+    "description": "Localized display name of package gradle-8.13"
+  },
+  "packageNameCmake331": "CMake 3.31.0 & Ninja (ARM64 Native)",
+  "@packageNameCmake331": {
+    "description": "Localized display name of package cmake-3.31"
+  },
+  "packageStatusInstalled": "Installed",
+  "packageStatusNotInstalled": "Not installed",
+  "packageSectionAbout": "ABOUT THIS PACKAGE",
+  "packageSectionBinaries": "PROVIDED COMMANDS AND BINARIES",
+  "packageSectionSystemPath": "SYSTEM LOCATION",
+  "packageSectionInstallCommand": "INSTALL COMMAND",
+  "packageCopiedCommand": "Install command copied to clipboard.",
+  "packageUpdateReinstallAction": "Update / reinstall package",
+  "packageInstallNotDetected": "The command succeeded, but the installed package was not detected. Check the log and installation paths.",
+  "packageRequiresUbuntu": "This package requires Ubuntu/apt, but the Ubuntu rootfs with root access is not ready. Start or repair Ubuntu PRoot in Environment settings.",
+  "packageInstallStarted": "Starting installation: {name}…",
+  "packageInstallSucceeded": "Package {name} installed successfully.",
+  "packageInstallExitCode": "The process exited with code {code}.",
+  "packageInstallingName": "Installing: {name}",
+  "packageUpdatingName": "Updating: {name}",
+  "packageRunningStatus": "Running…",
+  "packageErrorStatus": "Error",
+  "packageStopAction": "Stop",
+  "packageRetryAction": "Retry",
+  "packageEnvironmentRootfs": "Environment: Native Root + Ubuntu (apt installation)",
+  "packageEnvironmentNative": "Environment: Android Native Root Kernel (without Ubuntu)",
+  "packageEnvironmentProot": "Environment: Android PRoot",
+  "@packageInstallStarted": {
+    "description": "Package installer UI string: packageInstallStarted",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@packageInstallSucceeded": {
+    "description": "Package installer UI string: packageInstallSucceeded",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@packageInstallExitCode": {
+    "description": "Package installer UI string: packageInstallExitCode",
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "@packageInstallingName": {
+    "description": "Package installer UI string: packageInstallingName",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@packageUpdatingName": {
+    "description": "Package installer UI string: packageUpdatingName",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "packageCheckUpdatesTooltip": "Check for package and CLI updates",
+  "packageCheckingUpdates": "Checking packages and CLI agents for updates…",
+  "packageCheckUpdatesComplete": "Package inventory and update check complete.",
+  "packageEnvCurrent": "Linux environment is current (Ubuntu 24.04 / GLIBC {glibc})",
+  "packageEnvSummary": "OS: {os} · GLIBC: {glibc} · Flutter: {flutter}",
+  "packageBaseImageIncludes": "The base image includes Git, Node.js, Python 3, Clang/CMake, JDK 17, and Flutter.",
+  "packageMigrationToUbuntuTitle": "Upgrade to Ubuntu 24.04 + Flutter 3.50",
+  "packageMigrationStartedTitle": "Updating Linux environment",
+  "packageMigrationWhatChanges": "What will change:",
+  "packageMigrationUbuntu": "Ubuntu 20.04 → Ubuntu 24.04 LTS",
+  "packageMigrationGlibc": "GLIBC 2.31 → GLIBC 2.39 (required by Dart 3.14)",
+  "packageMigrationFlutter": "Flutter 3.47.8 → Flutter 3.50.0",
+  "packageMigrationWhatPreserved": "What will be preserved:",
+  "packageMigrationProjectFiles": "Projects (/root/projects), .ssh, .gitconfig, and .gemini",
+  "packageMigrationIdeSettings": "IDE settings and open workspace folders",
+  "systemCleanerTitle": "Remove system junk",
+  "systemCleanerSubtitle": "Gradle, Dart, npm and APT caches, plus temporary files",
+  "systemCleanAction": "Clean",
+  "systemCleanerDialogTitle": "System cleanup",
+  "systemCleanerScanProgress": "Scanning caches and temporary files…",
+  "systemCleanerScanError": "Scan failed: {error}",
+  "systemCleanerFreedSpace": "Freed {size}",
+  "systemCleanerDeleteSelected": "Delete ({size})",
+  "systemCleanerNothingSelected": "Nothing to delete",
+  "packageCliAgentsSubtitle": "Autonomous terminal agents: Antigravity CLI, Claude Code, and DeepSeek Harness",
+  "packageCheckingOfficialCliUpdates": "Checking for official CLI agent updates…",
+  "packageCliChecking": "Checking…",
+  "packageCliUpdates": "Updates",
+  "packageCliUpdateAvailable": "Version v{version} is available. Tap to update.",
+  "packageCliUpdate": "Update",
+  "packageCliUpToDate": "Up to date",
+  "packageCliUpdateToVersion": "Update to v{version}",
+  "packageImageBadge": "In image",
+  "packageDetailsAction": "Details",
+  "@packageCheckUpdatesTooltip": {
+    "description": "Localized package manager UI string: packageCheckUpdatesTooltip"
+  },
+  "@packageCheckingUpdates": {
+    "description": "Localized package manager UI string: packageCheckingUpdates"
+  },
+  "@packageCheckUpdatesComplete": {
+    "description": "Localized package manager UI string: packageCheckUpdatesComplete"
+  },
+  "@packageEnvCurrent": {
+    "description": "Localized package manager UI string: packageEnvCurrent",
+    "placeholders": {
+      "glibc": {
+        "type": "String"
+      }
+    }
+  },
+  "@packageEnvSummary": {
+    "description": "Localized package manager UI string: packageEnvSummary",
+    "placeholders": {
+      "os": {
+        "type": "String"
+      },
+      "glibc": {
+        "type": "String"
+      },
+      "flutter": {
+        "type": "String"
+      }
+    }
+  },
+  "@packageBaseImageIncludes": {
+    "description": "Localized package manager UI string: packageBaseImageIncludes"
+  },
+  "@packageMigrationToUbuntuTitle": {
+    "description": "Localized package manager UI string: packageMigrationToUbuntuTitle"
+  },
+  "@packageMigrationStartedTitle": {
+    "description": "Localized package manager UI string: packageMigrationStartedTitle"
+  },
+  "@packageMigrationWhatChanges": {
+    "description": "Localized package manager UI string: packageMigrationWhatChanges"
+  },
+  "@packageMigrationUbuntu": {
+    "description": "Localized package manager UI string: packageMigrationUbuntu"
+  },
+  "@packageMigrationGlibc": {
+    "description": "Localized package manager UI string: packageMigrationGlibc"
+  },
+  "@packageMigrationFlutter": {
+    "description": "Localized package manager UI string: packageMigrationFlutter"
+  },
+  "@packageMigrationWhatPreserved": {
+    "description": "Localized package manager UI string: packageMigrationWhatPreserved"
+  },
+  "@packageMigrationProjectFiles": {
+    "description": "Localized package manager UI string: packageMigrationProjectFiles"
+  },
+  "@packageMigrationIdeSettings": {
+    "description": "Localized package manager UI string: packageMigrationIdeSettings"
+  },
+  "@systemCleanerTitle": {
+    "description": "Localized package manager UI string: systemCleanerTitle"
+  },
+  "@systemCleanerSubtitle": {
+    "description": "Localized package manager UI string: systemCleanerSubtitle"
+  },
+  "@systemCleanAction": {
+    "description": "Localized package manager UI string: systemCleanAction"
+  },
+  "@systemCleanerDialogTitle": {
+    "description": "Localized package manager UI string: systemCleanerDialogTitle"
+  },
+  "@systemCleanerScanProgress": {
+    "description": "Localized package manager UI string: systemCleanerScanProgress"
+  },
+  "@systemCleanerScanError": {
+    "description": "Localized package manager UI string: systemCleanerScanError",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@systemCleanerFreedSpace": {
+    "description": "Localized package manager UI string: systemCleanerFreedSpace",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "@systemCleanerDeleteSelected": {
+    "description": "Localized package manager UI string: systemCleanerDeleteSelected",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "@systemCleanerNothingSelected": {
+    "description": "Localized package manager UI string: systemCleanerNothingSelected"
+  },
+  "@packageCliAgentsSubtitle": {
+    "description": "Localized package manager UI string: packageCliAgentsSubtitle"
+  },
+  "@packageCheckingOfficialCliUpdates": {
+    "description": "Localized package manager UI string: packageCheckingOfficialCliUpdates"
+  },
+  "@packageCliChecking": {
+    "description": "Localized package manager UI string: packageCliChecking"
+  },
+  "@packageCliUpdates": {
+    "description": "Localized package manager UI string: packageCliUpdates"
+  },
+  "@packageCliUpdateAvailable": {
+    "description": "Localized package manager UI string: packageCliUpdateAvailable",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "@packageCliUpdate": {
+    "description": "Localized package manager UI string: packageCliUpdate"
+  },
+  "@packageCliUpToDate": {
+    "description": "Localized package manager UI string: packageCliUpToDate"
+  },
+  "@packageCliUpdateToVersion": {
+    "description": "Localized package manager UI string: packageCliUpdateToVersion",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "@packageImageBadge": {
+    "description": "Localized package manager UI string: packageImageBadge"
+  },
+  "@packageDetailsAction": {
+    "description": "Localized package manager UI string: packageDetailsAction"
+  },
+  "packageMegabytesFormat": "{size} MB",
+  "packageKilobytesFormat": "{size} KB",
+  "packageCliAgentsTitle": "Development CLI Agents",
+  "packageInstallStopped": "Installation cancelled by user.",
+  "@packageMegabytesFormat": {
+    "description": "Localized package manager UI string: packageMegabytesFormat",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "@packageKilobytesFormat": {
+    "description": "Localized package manager UI string: packageKilobytesFormat",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "uiKeyboard62384": "Keyboard",
+  "uiMoreCommandsPanelSettings8759b": "More commands & panel settings",
+  "uiConfigureButtons9a374": "Configure buttons",
+  "uiAddTerminalButton47a06": "Add Terminal Button",
+  "uiButtonLabel0195c": "Button Label",
+  "uiCommand2e689": "Command",
+  "uiCanceldc4f0": "Cancel",
+  "uiAdd9f176": "Add",
+  "uiTerminalActionBarSetup17a1f": "Terminal Action Bar Setup",
+  "uiResetDefaults665e5": "Reset defaults",
+  "uiShowMoreGridButtona2edf": "Show \"More\" (Grid) button",
+  "uiSingleRowCompactMode92ca3": "Single-row compact mode",
+  "uiSingleHorizontalScrollStrip5e672": "Single horizontal scroll strip",
+  "uiAddCustomCommandScript6db3f": "Add Custom Command / Script",
+  "uiKeysListToggleVisibilityDeleteabd7a": "Keys List (Toggle visibility / Delete):",
+  "uiDelete1da4c": "Delete",
+  "uiTabAutocomplete12f43": "Tab / Autocomplete",
+  "uiToggleCtrl33dbb": "Toggle Ctrl",
+  "uiToggleAltc76a1": "Toggle Alt",
+  "uiEnterConfirm5ac42": "Enter / Confirm",
+  "uiInterruptProcessCtrlC56fb7": "Interrupt process (Ctrl+C)",
+  "uiToolsAiHubb6905": "Tools & AI Hub",
+  "uiInsertFilePathf0308": "Insert File Path",
+  "uiPasteFromClipboard2b29e": "Paste from clipboard",
+  "uiLeft89404": "Left",
+  "uiUpa7dd0": "Up",
+  "uiDowna7bb5": "Down",
+  "uiRightb91a5": "Right",
+  "uiToggleShift32db6": "Toggle Shift",
+  "uiKeyboardHoldToConfigureButtons8f18c": "Keyboard (Hold to configure buttons)",
+  "uiAllCommandsShortcutsSymbolsb9ee8": "All commands, shortcuts & symbols",
+  "uiDeleteCharacterBackspaceDelete705cc": "Delete character (Backspace / Delete)",
+  "uiUpCommandHistoryeb8c9": "Up (Command history)",
+  "uiEndOfLineEnd71bb5": "End of line (End)",
+  "uiToggleKeyboard18f57": "Toggle keyboard",
+  "uiSelectAll10b05": "Select All",
+  "uiCopyAll506de": "Copy All",
+  "uiTextSelectione6353": "Text Selection",
+  "uiClearCL03c75": "Clear (C-L)",
+  "uiCZSuspendd0ad6": "C-Z (Suspend)",
+  "uiCALineStartc4d32": "C-A (Line Start)",
+  "uiCELineEnd324f3": "C-E (Line End)",
+  "uiCUEraseLine3c811": "C-U (Erase Line)",
+  "uiCWEraseWord685aa": "C-W (Erase Word)",
+  "uiGitLogGraph84767": "git log (graph)",
+  "uiAdditionalKeysCommands1a7e8": "Additional Keys & Commands",
+  "uiConfigureTerminalKeysPluginsd5e7d": "Configure Terminal Keys & Plugins",
+  "uiToggleMoreButtonAddCustomCommandsd8427": "Toggle \"More\" button, add custom commands, manage plugin keys",
+  "uiNavigationSelectioned302": "NAVIGATION & SELECTION",
+  "uiQuickCommandsf08e6": "QUICK COMMANDS",
+  "uiSpecialSymbolsff833": "SPECIAL SYMBOLS",
+  "uiSaveFiledbfef": "Save File",
+  "uiSaveCurrentActiveFileChangesTod8990": "Save current active file changes to disk",
+  "uiFormatDocument1a258": "Format Document",
+  "uiFormatCodeInTheCurrentActiveb5bb7": "Format code in the current active document using LSP",
+  "uiToggleWordWrap7d3fb": "Toggle Word Wrap",
+  "uiToggleLineWrappingInTheEditor56e99": "Toggle line wrapping in the editor viewport",
+  "uiToggleLineNumbers5e54e": "Toggle Line Numbers",
+  "uiShowOrHideEditorLineNumbers4cb24": "Show or hide editor line numbers column",
+  "uiToggleMinimap38a12": "Toggle Minimap",
+  "uiShowOrHideTheVisualEditor8467e": "Show or hide the visual editor code map preview",
+  "uiToggleFormatOnSave7f677": "Toggle Format on Save",
+  "uiAutomaticallyFormatFilesWheneverTheyAre74794": "Automatically format files whenever they are saved",
+  "uiRunProject29d45": "Run Project",
+  "uiBuildAndRunTheCurrentFlutter2f5f7": "Build and run the current Flutter/Dart project",
+  "uiStopRunningProjecta1132": "Stop Running Project",
+  "uiStopTheCurrentlyRunningProjectProcess066a2": "Stop the currently running project process",
+  "uiOpenSettingsb138c": "Open Settings",
+  "uiGoToTheGlobalApplicationSettingsd5510": "Go to the global application settings screen",
+  "uiShowTerminalPanel131cb": "Show Terminal Panel",
+  "uiOpenTheBottomPanelWithThe2724a": "Open the bottom panel with the terminal view",
+  "uiCloseCurrentEditorTab12f57": "Close Current Editor Tab",
+  "uiCloseTheActiveFileAndTab26f3a": "Close the active file and tab panel",
+  "uiToggleThemeMode537f5": "Toggle Theme Mode",
+  "uiSwitchBetweenLightAndDarkVisual03aec": "Switch between light and dark visual themes",
+  "uiFindAndReplace06715": "Find and Replace",
+  "uiOpenFindAndReplacePanelCtrl64b41": "Open find and replace panel (Ctrl+H)",
+  "uiFindInFile1eeed": "Find in File",
+  "uiOpenFindPanelCtrlF7e5fe": "Open find panel (Ctrl+F)",
+  "uiCutLine15cab": "Cut Line",
+  "uiCutTheCurrentLine334fa": "Cut the current line",
+  "uiDuplicateLineaa8ff": "Duplicate Line",
+  "uiDuplicateTheCurrentLineBelowd1f09": "Duplicate the current line below",
+  "uiDeleteLine7f02d": "Delete Line",
+  "uiDeleteTheCurrentLinef4b3a": "Delete the current line",
+  "uiMoveLineUpc6ad9": "Move Line Up",
+  "uiMoveTheCurrentLineUpceaab": "Move the current line up",
+  "uiMoveLineDown01fee": "Move Line Down",
+  "uiMoveTheCurrentLineDownd3235": "Move the current line down",
+  "uiSelectAll4a529": "Select All",
+  "uiSelectAllTextInFileaa7c5": "Select all text in file",
+  "uiMultiCursorAllOccurrences883f5": "Multi-cursor: All Occurrences",
+  "uiAddCursorToAllOccurrencesOf9f787": "Add cursor to all occurrences of selected text",
+  "uiFoldAll650bc": "Fold All",
+  "uiFoldAllCodeBlocksInFile82e26": "Fold all code blocks in file",
+  "uiUnfoldAllfc26c": "Unfold All",
+  "uiUnfoldAllFoldedCodeBlocks6a4c5": "Unfold all folded code blocks",
+  "uiRunTests052c8": "Run Tests",
+  "uiRunTestsForTheCurrentProjectefe70": "Run tests for the current project",
+  "uiClearTerminal9f2c2": "Clear Terminal",
+  "uiClearTerminalOutput33d3e": "Clear terminal output",
+  "uiTogglePanele75e6": "Toggle Panel",
+  "uiHideShowBottomPanel99368": "Hide/show bottom panel",
+  "uiShowProblems5f204": "Show Problems",
+  "uiOpenProblemsPanelErrorsAndWarningse89fc": "Open problems panel (errors and warnings)",
+  "uiTypeACommandc4b0f": "Type a command...",
+  "uiCommandsafff5": "COMMANDS",
+  "uiCopyPath9ffa1": "Copy Path",
+  "uiShareFile54019": "Share file",
+  "uiAddTerminalKey0d160": "Add Terminal Key",
+  "uiKeyLabelEGGitRun9cda2": "Key Label (e.g. Git, Run)",
+  "uiCommandOrSymbolc316d": "Command or symbol",
+  "uiRow9f8a4": "Row:",
+  "uiRow105c7e": "Row 1",
+  "uiRow27982b": "Row 2",
+  "uiUiKeypadCustomizer6655b": "UI & Keypad Customizer",
+  "uiResetDefaults384cd": "Reset defaults",
+  "uiSave0d1a0": "Save",
+  "uiVirtualKeysc3b8c": "Virtual Keys",
+  "uiTerminalTabsef0e0": "Terminal Tabs",
+  "uiSidebar055e3": "Sidebar",
+  "uiBottomNav94f09": "Bottom Nav",
+  "uiAiPromptJson4f27f": "AI Prompt & JSON",
+  "uiLiveKeypadPreviewf1975": "LIVE KEYPAD PREVIEW:",
+  "uiButtonHeight2342f": "Button Height",
+  "uiFontSize8ed0a": "Font Size",
+  "uiCompact1RowModebef73": "Compact 1-row mode",
+  "uiShowMoreGridButton281ad": "Show \"More\" (Grid) button",
+  "uiAddCustomKeyCommandb7ac6": "Add Custom Key / Command",
+  "uiTerminal04873": "Terminal",
+  "uiRun495ff": "Run",
+  "uiBuildLogs62f5a": "Build Logs",
+  "uiAppLogsAdb6bf9c": "App Logs & ADB",
+  "uiProblemsa6e96": "Problems",
+  "uiDebugger320c7": "Debugger",
+  "uiScreenUsbeb3a8": "Screen & USB",
+  "uiExplorer13140": "Explorer",
+  "uiSearchc3592": "Search",
+  "uiStructure3acc1": "Structure",
+  "uiDiskAnalyzere7b49": "Disk Analyzer",
+  "uiProblems475df": "Problems",
+  "uiPreview2379f": "Preview",
+  "uiPackages44da3": "Packages",
+  "uiRun77b4f": "Run",
+  "uiBuildApk81122": "Build APK",
+  "uiLiveShare69662": "Live Share",
+  "uiPlugins14dda": "Plugins",
+  "uiIdeLogsa8477": "IDE Logs",
+  "uiShowMobileBottomNavigationd7bd8": "Show Mobile Bottom Navigation",
+  "uiButtonFilesdabbe": "Button \"Files\"",
+  "uiButtonEditora3327": "Button \"Editor\"",
+  "uiButtonTerminale0a43": "Button \"Terminal\"",
+  "uiCopyPromptForAiAgentdc01b": "Copy Prompt for AI Agent",
+  "uiSort3f40d": "Sort",
+  "@uiKeyboard62384": {
+    "description": "Localized UI string previously gated by isRu (uiKeyboard62384)"
+  },
+  "@uiMoreCommandsPanelSettings8759b": {
+    "description": "Localized UI string previously gated by isRu (uiMoreCommandsPanelSettings8759b)"
+  },
+  "@uiConfigureButtons9a374": {
+    "description": "Localized UI string previously gated by isRu (uiConfigureButtons9a374)"
+  },
+  "@uiAddTerminalButton47a06": {
+    "description": "Localized UI string previously gated by isRu (uiAddTerminalButton47a06)"
+  },
+  "@uiButtonLabel0195c": {
+    "description": "Localized UI string previously gated by isRu (uiButtonLabel0195c)"
+  },
+  "@uiCommand2e689": {
+    "description": "Localized UI string previously gated by isRu (uiCommand2e689)"
+  },
+  "@uiCanceldc4f0": {
+    "description": "Localized UI string previously gated by isRu (uiCanceldc4f0)"
+  },
+  "@uiAdd9f176": {
+    "description": "Localized UI string previously gated by isRu (uiAdd9f176)"
+  },
+  "@uiTerminalActionBarSetup17a1f": {
+    "description": "Localized UI string previously gated by isRu (uiTerminalActionBarSetup17a1f)"
+  },
+  "@uiResetDefaults665e5": {
+    "description": "Localized UI string previously gated by isRu (uiResetDefaults665e5)"
+  },
+  "@uiShowMoreGridButtona2edf": {
+    "description": "Localized UI string previously gated by isRu (uiShowMoreGridButtona2edf)"
+  },
+  "@uiSingleRowCompactMode92ca3": {
+    "description": "Localized UI string previously gated by isRu (uiSingleRowCompactMode92ca3)"
+  },
+  "@uiSingleHorizontalScrollStrip5e672": {
+    "description": "Localized UI string previously gated by isRu (uiSingleHorizontalScrollStrip5e672)"
+  },
+  "@uiAddCustomCommandScript6db3f": {
+    "description": "Localized UI string previously gated by isRu (uiAddCustomCommandScript6db3f)"
+  },
+  "@uiKeysListToggleVisibilityDeleteabd7a": {
+    "description": "Localized UI string previously gated by isRu (uiKeysListToggleVisibilityDeleteabd7a)"
+  },
+  "@uiDelete1da4c": {
+    "description": "Localized UI string previously gated by isRu (uiDelete1da4c)"
+  },
+  "@uiTabAutocomplete12f43": {
+    "description": "Localized UI string previously gated by isRu (uiTabAutocomplete12f43)"
+  },
+  "@uiToggleCtrl33dbb": {
+    "description": "Localized UI string previously gated by isRu (uiToggleCtrl33dbb)"
+  },
+  "@uiToggleAltc76a1": {
+    "description": "Localized UI string previously gated by isRu (uiToggleAltc76a1)"
+  },
+  "@uiEnterConfirm5ac42": {
+    "description": "Localized UI string previously gated by isRu (uiEnterConfirm5ac42)"
+  },
+  "@uiInterruptProcessCtrlC56fb7": {
+    "description": "Localized UI string previously gated by isRu (uiInterruptProcessCtrlC56fb7)"
+  },
+  "@uiToolsAiHubb6905": {
+    "description": "Localized UI string previously gated by isRu (uiToolsAiHubb6905)"
+  },
+  "@uiInsertFilePathf0308": {
+    "description": "Localized UI string previously gated by isRu (uiInsertFilePathf0308)"
+  },
+  "@uiPasteFromClipboard2b29e": {
+    "description": "Localized UI string previously gated by isRu (uiPasteFromClipboard2b29e)"
+  },
+  "@uiLeft89404": {
+    "description": "Localized UI string previously gated by isRu (uiLeft89404)"
+  },
+  "@uiUpa7dd0": {
+    "description": "Localized UI string previously gated by isRu (uiUpa7dd0)"
+  },
+  "@uiDowna7bb5": {
+    "description": "Localized UI string previously gated by isRu (uiDowna7bb5)"
+  },
+  "@uiRightb91a5": {
+    "description": "Localized UI string previously gated by isRu (uiRightb91a5)"
+  },
+  "@uiToggleShift32db6": {
+    "description": "Localized UI string previously gated by isRu (uiToggleShift32db6)"
+  },
+  "@uiKeyboardHoldToConfigureButtons8f18c": {
+    "description": "Localized UI string previously gated by isRu (uiKeyboardHoldToConfigureButtons8f18c)"
+  },
+  "@uiAllCommandsShortcutsSymbolsb9ee8": {
+    "description": "Localized UI string previously gated by isRu (uiAllCommandsShortcutsSymbolsb9ee8)"
+  },
+  "@uiDeleteCharacterBackspaceDelete705cc": {
+    "description": "Localized UI string previously gated by isRu (uiDeleteCharacterBackspaceDelete705cc)"
+  },
+  "@uiUpCommandHistoryeb8c9": {
+    "description": "Localized UI string previously gated by isRu (uiUpCommandHistoryeb8c9)"
+  },
+  "@uiEndOfLineEnd71bb5": {
+    "description": "Localized UI string previously gated by isRu (uiEndOfLineEnd71bb5)"
+  },
+  "@uiToggleKeyboard18f57": {
+    "description": "Localized UI string previously gated by isRu (uiToggleKeyboard18f57)"
+  },
+  "@uiSelectAll10b05": {
+    "description": "Localized UI string previously gated by isRu (uiSelectAll10b05)"
+  },
+  "@uiCopyAll506de": {
+    "description": "Localized UI string previously gated by isRu (uiCopyAll506de)"
+  },
+  "@uiTextSelectione6353": {
+    "description": "Localized UI string previously gated by isRu (uiTextSelectione6353)"
+  },
+  "@uiClearCL03c75": {
+    "description": "Localized UI string previously gated by isRu (uiClearCL03c75)"
+  },
+  "@uiCZSuspendd0ad6": {
+    "description": "Localized UI string previously gated by isRu (uiCZSuspendd0ad6)"
+  },
+  "@uiCALineStartc4d32": {
+    "description": "Localized UI string previously gated by isRu (uiCALineStartc4d32)"
+  },
+  "@uiCELineEnd324f3": {
+    "description": "Localized UI string previously gated by isRu (uiCELineEnd324f3)"
+  },
+  "@uiCUEraseLine3c811": {
+    "description": "Localized UI string previously gated by isRu (uiCUEraseLine3c811)"
+  },
+  "@uiCWEraseWord685aa": {
+    "description": "Localized UI string previously gated by isRu (uiCWEraseWord685aa)"
+  },
+  "@uiGitLogGraph84767": {
+    "description": "Localized UI string previously gated by isRu (uiGitLogGraph84767)"
+  },
+  "@uiAdditionalKeysCommands1a7e8": {
+    "description": "Localized UI string previously gated by isRu (uiAdditionalKeysCommands1a7e8)"
+  },
+  "@uiConfigureTerminalKeysPluginsd5e7d": {
+    "description": "Localized UI string previously gated by isRu (uiConfigureTerminalKeysPluginsd5e7d)"
+  },
+  "@uiToggleMoreButtonAddCustomCommandsd8427": {
+    "description": "Localized UI string previously gated by isRu (uiToggleMoreButtonAddCustomCommandsd8427)"
+  },
+  "@uiNavigationSelectioned302": {
+    "description": "Localized UI string previously gated by isRu (uiNavigationSelectioned302)"
+  },
+  "@uiQuickCommandsf08e6": {
+    "description": "Localized UI string previously gated by isRu (uiQuickCommandsf08e6)"
+  },
+  "@uiSpecialSymbolsff833": {
+    "description": "Localized UI string previously gated by isRu (uiSpecialSymbolsff833)"
+  },
+  "@uiSaveFiledbfef": {
+    "description": "Localized UI string previously gated by isRu (uiSaveFiledbfef)"
+  },
+  "@uiSaveCurrentActiveFileChangesTod8990": {
+    "description": "Localized UI string previously gated by isRu (uiSaveCurrentActiveFileChangesTod8990)"
+  },
+  "@uiFormatDocument1a258": {
+    "description": "Localized UI string previously gated by isRu (uiFormatDocument1a258)"
+  },
+  "@uiFormatCodeInTheCurrentActiveb5bb7": {
+    "description": "Localized UI string previously gated by isRu (uiFormatCodeInTheCurrentActiveb5bb7)"
+  },
+  "@uiToggleWordWrap7d3fb": {
+    "description": "Localized UI string previously gated by isRu (uiToggleWordWrap7d3fb)"
+  },
+  "@uiToggleLineWrappingInTheEditor56e99": {
+    "description": "Localized UI string previously gated by isRu (uiToggleLineWrappingInTheEditor56e99)"
+  },
+  "@uiToggleLineNumbers5e54e": {
+    "description": "Localized UI string previously gated by isRu (uiToggleLineNumbers5e54e)"
+  },
+  "@uiShowOrHideEditorLineNumbers4cb24": {
+    "description": "Localized UI string previously gated by isRu (uiShowOrHideEditorLineNumbers4cb24)"
+  },
+  "@uiToggleMinimap38a12": {
+    "description": "Localized UI string previously gated by isRu (uiToggleMinimap38a12)"
+  },
+  "@uiShowOrHideTheVisualEditor8467e": {
+    "description": "Localized UI string previously gated by isRu (uiShowOrHideTheVisualEditor8467e)"
+  },
+  "@uiToggleFormatOnSave7f677": {
+    "description": "Localized UI string previously gated by isRu (uiToggleFormatOnSave7f677)"
+  },
+  "@uiAutomaticallyFormatFilesWheneverTheyAre74794": {
+    "description": "Localized UI string previously gated by isRu (uiAutomaticallyFormatFilesWheneverTheyAre74794)"
+  },
+  "@uiRunProject29d45": {
+    "description": "Localized UI string previously gated by isRu (uiRunProject29d45)"
+  },
+  "@uiBuildAndRunTheCurrentFlutter2f5f7": {
+    "description": "Localized UI string previously gated by isRu (uiBuildAndRunTheCurrentFlutter2f5f7)"
+  },
+  "@uiStopRunningProjecta1132": {
+    "description": "Localized UI string previously gated by isRu (uiStopRunningProjecta1132)"
+  },
+  "@uiStopTheCurrentlyRunningProjectProcess066a2": {
+    "description": "Localized UI string previously gated by isRu (uiStopTheCurrentlyRunningProjectProcess066a2)"
+  },
+  "@uiOpenSettingsb138c": {
+    "description": "Localized UI string previously gated by isRu (uiOpenSettingsb138c)"
+  },
+  "@uiGoToTheGlobalApplicationSettingsd5510": {
+    "description": "Localized UI string previously gated by isRu (uiGoToTheGlobalApplicationSettingsd5510)"
+  },
+  "@uiShowTerminalPanel131cb": {
+    "description": "Localized UI string previously gated by isRu (uiShowTerminalPanel131cb)"
+  },
+  "@uiOpenTheBottomPanelWithThe2724a": {
+    "description": "Localized UI string previously gated by isRu (uiOpenTheBottomPanelWithThe2724a)"
+  },
+  "@uiCloseCurrentEditorTab12f57": {
+    "description": "Localized UI string previously gated by isRu (uiCloseCurrentEditorTab12f57)"
+  },
+  "@uiCloseTheActiveFileAndTab26f3a": {
+    "description": "Localized UI string previously gated by isRu (uiCloseTheActiveFileAndTab26f3a)"
+  },
+  "@uiToggleThemeMode537f5": {
+    "description": "Localized UI string previously gated by isRu (uiToggleThemeMode537f5)"
+  },
+  "@uiSwitchBetweenLightAndDarkVisual03aec": {
+    "description": "Localized UI string previously gated by isRu (uiSwitchBetweenLightAndDarkVisual03aec)"
+  },
+  "@uiFindAndReplace06715": {
+    "description": "Localized UI string previously gated by isRu (uiFindAndReplace06715)"
+  },
+  "@uiOpenFindAndReplacePanelCtrl64b41": {
+    "description": "Localized UI string previously gated by isRu (uiOpenFindAndReplacePanelCtrl64b41)"
+  },
+  "@uiFindInFile1eeed": {
+    "description": "Localized UI string previously gated by isRu (uiFindInFile1eeed)"
+  },
+  "@uiOpenFindPanelCtrlF7e5fe": {
+    "description": "Localized UI string previously gated by isRu (uiOpenFindPanelCtrlF7e5fe)"
+  },
+  "@uiCutLine15cab": {
+    "description": "Localized UI string previously gated by isRu (uiCutLine15cab)"
+  },
+  "@uiCutTheCurrentLine334fa": {
+    "description": "Localized UI string previously gated by isRu (uiCutTheCurrentLine334fa)"
+  },
+  "@uiDuplicateLineaa8ff": {
+    "description": "Localized UI string previously gated by isRu (uiDuplicateLineaa8ff)"
+  },
+  "@uiDuplicateTheCurrentLineBelowd1f09": {
+    "description": "Localized UI string previously gated by isRu (uiDuplicateTheCurrentLineBelowd1f09)"
+  },
+  "@uiDeleteLine7f02d": {
+    "description": "Localized UI string previously gated by isRu (uiDeleteLine7f02d)"
+  },
+  "@uiDeleteTheCurrentLinef4b3a": {
+    "description": "Localized UI string previously gated by isRu (uiDeleteTheCurrentLinef4b3a)"
+  },
+  "@uiMoveLineUpc6ad9": {
+    "description": "Localized UI string previously gated by isRu (uiMoveLineUpc6ad9)"
+  },
+  "@uiMoveTheCurrentLineUpceaab": {
+    "description": "Localized UI string previously gated by isRu (uiMoveTheCurrentLineUpceaab)"
+  },
+  "@uiMoveLineDown01fee": {
+    "description": "Localized UI string previously gated by isRu (uiMoveLineDown01fee)"
+  },
+  "@uiMoveTheCurrentLineDownd3235": {
+    "description": "Localized UI string previously gated by isRu (uiMoveTheCurrentLineDownd3235)"
+  },
+  "@uiSelectAll4a529": {
+    "description": "Localized UI string previously gated by isRu (uiSelectAll4a529)"
+  },
+  "@uiSelectAllTextInFileaa7c5": {
+    "description": "Localized UI string previously gated by isRu (uiSelectAllTextInFileaa7c5)"
+  },
+  "@uiMultiCursorAllOccurrences883f5": {
+    "description": "Localized UI string previously gated by isRu (uiMultiCursorAllOccurrences883f5)"
+  },
+  "@uiAddCursorToAllOccurrencesOf9f787": {
+    "description": "Localized UI string previously gated by isRu (uiAddCursorToAllOccurrencesOf9f787)"
+  },
+  "@uiFoldAll650bc": {
+    "description": "Localized UI string previously gated by isRu (uiFoldAll650bc)"
+  },
+  "@uiFoldAllCodeBlocksInFile82e26": {
+    "description": "Localized UI string previously gated by isRu (uiFoldAllCodeBlocksInFile82e26)"
+  },
+  "@uiUnfoldAllfc26c": {
+    "description": "Localized UI string previously gated by isRu (uiUnfoldAllfc26c)"
+  },
+  "@uiUnfoldAllFoldedCodeBlocks6a4c5": {
+    "description": "Localized UI string previously gated by isRu (uiUnfoldAllFoldedCodeBlocks6a4c5)"
+  },
+  "@uiRunTests052c8": {
+    "description": "Localized UI string previously gated by isRu (uiRunTests052c8)"
+  },
+  "@uiRunTestsForTheCurrentProjectefe70": {
+    "description": "Localized UI string previously gated by isRu (uiRunTestsForTheCurrentProjectefe70)"
+  },
+  "@uiClearTerminal9f2c2": {
+    "description": "Localized UI string previously gated by isRu (uiClearTerminal9f2c2)"
+  },
+  "@uiClearTerminalOutput33d3e": {
+    "description": "Localized UI string previously gated by isRu (uiClearTerminalOutput33d3e)"
+  },
+  "@uiTogglePanele75e6": {
+    "description": "Localized UI string previously gated by isRu (uiTogglePanele75e6)"
+  },
+  "@uiHideShowBottomPanel99368": {
+    "description": "Localized UI string previously gated by isRu (uiHideShowBottomPanel99368)"
+  },
+  "@uiShowProblems5f204": {
+    "description": "Localized UI string previously gated by isRu (uiShowProblems5f204)"
+  },
+  "@uiOpenProblemsPanelErrorsAndWarningse89fc": {
+    "description": "Localized UI string previously gated by isRu (uiOpenProblemsPanelErrorsAndWarningse89fc)"
+  },
+  "@uiTypeACommandc4b0f": {
+    "description": "Localized UI string previously gated by isRu (uiTypeACommandc4b0f)"
+  },
+  "@uiCommandsafff5": {
+    "description": "Localized UI string previously gated by isRu (uiCommandsafff5)"
+  },
+  "@uiCopyPath9ffa1": {
+    "description": "Localized UI string previously gated by isRu (uiCopyPath9ffa1)"
+  },
+  "@uiShareFile54019": {
+    "description": "Localized UI string previously gated by isRu (uiShareFile54019)"
+  },
+  "@uiAddTerminalKey0d160": {
+    "description": "Localized UI string previously gated by isRu (uiAddTerminalKey0d160)"
+  },
+  "@uiKeyLabelEGGitRun9cda2": {
+    "description": "Localized UI string previously gated by isRu (uiKeyLabelEGGitRun9cda2)"
+  },
+  "@uiCommandOrSymbolc316d": {
+    "description": "Localized UI string previously gated by isRu (uiCommandOrSymbolc316d)"
+  },
+  "@uiRow9f8a4": {
+    "description": "Localized UI string previously gated by isRu (uiRow9f8a4)"
+  },
+  "@uiRow105c7e": {
+    "description": "Localized UI string previously gated by isRu (uiRow105c7e)"
+  },
+  "@uiRow27982b": {
+    "description": "Localized UI string previously gated by isRu (uiRow27982b)"
+  },
+  "@uiUiKeypadCustomizer6655b": {
+    "description": "Localized UI string previously gated by isRu (uiUiKeypadCustomizer6655b)"
+  },
+  "@uiResetDefaults384cd": {
+    "description": "Localized UI string previously gated by isRu (uiResetDefaults384cd)"
+  },
+  "@uiSave0d1a0": {
+    "description": "Localized UI string previously gated by isRu (uiSave0d1a0)"
+  },
+  "@uiVirtualKeysc3b8c": {
+    "description": "Localized UI string previously gated by isRu (uiVirtualKeysc3b8c)"
+  },
+  "@uiTerminalTabsef0e0": {
+    "description": "Localized UI string previously gated by isRu (uiTerminalTabsef0e0)"
+  },
+  "@uiSidebar055e3": {
+    "description": "Localized UI string previously gated by isRu (uiSidebar055e3)"
+  },
+  "@uiBottomNav94f09": {
+    "description": "Localized UI string previously gated by isRu (uiBottomNav94f09)"
+  },
+  "@uiAiPromptJson4f27f": {
+    "description": "Localized UI string previously gated by isRu (uiAiPromptJson4f27f)"
+  },
+  "@uiLiveKeypadPreviewf1975": {
+    "description": "Localized UI string previously gated by isRu (uiLiveKeypadPreviewf1975)"
+  },
+  "@uiButtonHeight2342f": {
+    "description": "Localized UI string previously gated by isRu (uiButtonHeight2342f)"
+  },
+  "@uiFontSize8ed0a": {
+    "description": "Localized UI string previously gated by isRu (uiFontSize8ed0a)"
+  },
+  "@uiCompact1RowModebef73": {
+    "description": "Localized UI string previously gated by isRu (uiCompact1RowModebef73)"
+  },
+  "@uiShowMoreGridButton281ad": {
+    "description": "Localized UI string previously gated by isRu (uiShowMoreGridButton281ad)"
+  },
+  "@uiAddCustomKeyCommandb7ac6": {
+    "description": "Localized UI string previously gated by isRu (uiAddCustomKeyCommandb7ac6)"
+  },
+  "@uiTerminal04873": {
+    "description": "Localized UI string previously gated by isRu (uiTerminal04873)"
+  },
+  "@uiRun495ff": {
+    "description": "Localized UI string previously gated by isRu (uiRun495ff)"
+  },
+  "@uiBuildLogs62f5a": {
+    "description": "Localized UI string previously gated by isRu (uiBuildLogs62f5a)"
+  },
+  "@uiAppLogsAdb6bf9c": {
+    "description": "Localized UI string previously gated by isRu (uiAppLogsAdb6bf9c)"
+  },
+  "@uiProblemsa6e96": {
+    "description": "Localized UI string previously gated by isRu (uiProblemsa6e96)"
+  },
+  "@uiDebugger320c7": {
+    "description": "Localized UI string previously gated by isRu (uiDebugger320c7)"
+  },
+  "@uiScreenUsbeb3a8": {
+    "description": "Localized UI string previously gated by isRu (uiScreenUsbeb3a8)"
+  },
+  "@uiExplorer13140": {
+    "description": "Localized UI string previously gated by isRu (uiExplorer13140)"
+  },
+  "@uiSearchc3592": {
+    "description": "Localized UI string previously gated by isRu (uiSearchc3592)"
+  },
+  "@uiStructure3acc1": {
+    "description": "Localized UI string previously gated by isRu (uiStructure3acc1)"
+  },
+  "@uiDiskAnalyzere7b49": {
+    "description": "Localized UI string previously gated by isRu (uiDiskAnalyzere7b49)"
+  },
+  "@uiProblems475df": {
+    "description": "Localized UI string previously gated by isRu (uiProblems475df)"
+  },
+  "@uiPreview2379f": {
+    "description": "Localized UI string previously gated by isRu (uiPreview2379f)"
+  },
+  "@uiPackages44da3": {
+    "description": "Localized UI string previously gated by isRu (uiPackages44da3)"
+  },
+  "@uiRun77b4f": {
+    "description": "Localized UI string previously gated by isRu (uiRun77b4f)"
+  },
+  "@uiBuildApk81122": {
+    "description": "Localized UI string previously gated by isRu (uiBuildApk81122)"
+  },
+  "@uiLiveShare69662": {
+    "description": "Localized UI string previously gated by isRu (uiLiveShare69662)"
+  },
+  "@uiPlugins14dda": {
+    "description": "Localized UI string previously gated by isRu (uiPlugins14dda)"
+  },
+  "@uiIdeLogsa8477": {
+    "description": "Localized UI string previously gated by isRu (uiIdeLogsa8477)"
+  },
+  "@uiShowMobileBottomNavigationd7bd8": {
+    "description": "Localized UI string previously gated by isRu (uiShowMobileBottomNavigationd7bd8)"
+  },
+  "@uiButtonFilesdabbe": {
+    "description": "Localized UI string previously gated by isRu (uiButtonFilesdabbe)"
+  },
+  "@uiButtonEditora3327": {
+    "description": "Localized UI string previously gated by isRu (uiButtonEditora3327)"
+  },
+  "@uiButtonTerminale0a43": {
+    "description": "Localized UI string previously gated by isRu (uiButtonTerminale0a43)"
+  },
+  "@uiCopyPromptForAiAgentdc01b": {
+    "description": "Localized UI string previously gated by isRu (uiCopyPromptForAiAgentdc01b)"
+  },
+  "@uiSort3f40d": {
+    "description": "Localized UI string previously gated by isRu (uiSort3f40d)"
+  },
+  "uiFullUiCustomizerTabsCodeForAi7289f": "🎨 Full UI customizer, tabs & code for AI",
+  "uiHideToLeaveMoreSpaceForCustom9fa67": "Hide to leave more space for custom command keys",
+  "uiUiLayoutSavedToQuantumPluginsUic1bc3": "UI Layout saved to .quantum/plugins/ui_layout.json!",
+  "uiPromptAndJsonCopiedPasteIntoInf87e6": "📋 Prompt and JSON copied! Paste into in-terminal agent.",
+  "uiLiveTweakUiExportLayoutForAi9b7b3": "Live tweak UI & export layout for AI agent",
+  "uiReorderToggleKeysDragHandleToReorderc1c30": "REORDER & TOGGLE KEYS (Drag handle to reorder):",
+  "uiTerminalPanelTabsToggleVisibilityDragTo20305": "TERMINAL PANEL TABS (Toggle visibility & drag to reorder):",
+  "uiSidebarActivityBarToggleVisibilityDragToa0a51": "SIDEBAR ACTIVITY BAR (Toggle visibility & drag to reorder):",
+  "uiQuickSwitcherBarAtTheBottomOf700dd": "Quick switcher bar at the bottom of the screen",
+  "uiRunAnAgentAgyClaudeInThe65167": "Run an agent (agy / Claude) in the QuantumIDE terminal and ask it to change the UI — it edits the JSON plugin directly and updates live!",
+  "uiCustomizeButtonsTabs4f9c2": "Customize buttons & tabs",
+  "@uiFullUiCustomizerTabsCodeForAi7289f": {
+    "description": "Localized UI string previously gated by locale (uiFullUiCustomizerTabsCodeForAi7289f)"
+  },
+  "@uiHideToLeaveMoreSpaceForCustom9fa67": {
+    "description": "Localized UI string previously gated by locale (uiHideToLeaveMoreSpaceForCustom9fa67)"
+  },
+  "@uiUiLayoutSavedToQuantumPluginsUic1bc3": {
+    "description": "Localized UI string previously gated by locale (uiUiLayoutSavedToQuantumPluginsUic1bc3)"
+  },
+  "@uiPromptAndJsonCopiedPasteIntoInf87e6": {
+    "description": "Localized UI string previously gated by locale (uiPromptAndJsonCopiedPasteIntoInf87e6)"
+  },
+  "@uiLiveTweakUiExportLayoutForAi9b7b3": {
+    "description": "Localized UI string previously gated by locale (uiLiveTweakUiExportLayoutForAi9b7b3)"
+  },
+  "@uiReorderToggleKeysDragHandleToReorderc1c30": {
+    "description": "Localized UI string previously gated by locale (uiReorderToggleKeysDragHandleToReorderc1c30)"
+  },
+  "@uiTerminalPanelTabsToggleVisibilityDragTo20305": {
+    "description": "Localized UI string previously gated by locale (uiTerminalPanelTabsToggleVisibilityDragTo20305)"
+  },
+  "@uiSidebarActivityBarToggleVisibilityDragToa0a51": {
+    "description": "Localized UI string previously gated by locale (uiSidebarActivityBarToggleVisibilityDragToa0a51)"
+  },
+  "@uiQuickSwitcherBarAtTheBottomOf700dd": {
+    "description": "Localized UI string previously gated by locale (uiQuickSwitcherBarAtTheBottomOf700dd)"
+  },
+  "@uiRunAnAgentAgyClaudeInThe65167": {
+    "description": "Localized UI string previously gated by locale (uiRunAnAgentAgyClaudeInThe65167)"
+  },
+  "@uiCustomizeButtonsTabs4f9c2": {
+    "description": "Localized UI string previously gated by locale (uiCustomizeButtonsTabs4f9c2)"
+  },
+  "uiAgentLayoutPrompt": "# Instruction for In-Terminal AI Agent (agy / Antigravity):\nSave the following JSON UI layout configuration to:\n`.quantum/plugins/ui_layout.json`\n(or to `/root/.quantum/plugins/ui_layout.json`)\n\nQuantumIDE will instantly apply the layout in real time!\n\n```json\n{json}\n```\n",
+  "uiLayoutKeyHeightFont": "Height: {height}px | Font: {font}px",
+  "uiActiveKeysCount": "{count, plural, =0{No active keys} one{# active key} other{# active keys}}",
+  "@uiAgentLayoutPrompt": {
+    "description": "Localized UI string: uiAgentLayoutPrompt",
+    "placeholders": {
+      "json": {
+        "type": "String"
+      }
+    }
+  },
+  "@uiLayoutKeyHeightFont": {
+    "description": "Localized UI string: uiLayoutKeyHeightFont",
+    "placeholders": {
+      "height": {
+        "type": "String"
+      },
+      "font": {
+        "type": "String"
+      }
+    }
+  },
+  "@uiActiveKeysCount": {
+    "description": "Localized UI string: uiActiveKeysCount",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scrBackToQuantumide799b18": "Back to QuantumIDE",
+  "scrBranchConversation681a60": "Branch conversation",
+  "scrViewAgentRun2ffcd0": "View agent run",
+  "scrOpenSidebar24d219": "Open sidebar",
+  "scrNewChat364e70": "New Chat",
+  "scrListeningSpeakYourMessage9f5f5f": "🎙️ Listening... Speak your message",
+  "scrAttachFiles137135": "Attach files",
+  "scrSearchChats9ad51d": "Search chats",
+  "scrRenameChat3c1a5c": "Rename chat",
+  "scrChatTitleebf6ab": "Chat title",
+  "scrTableMarkdownCopiedToClipboardab1079": "Table markdown copied to clipboard",
+  "scrTableCopiedAsCsvExcelFormat5b8991": "Table copied as CSV (Excel format)",
+  "scrShareImageeed2ce": "Share Image",
+  "scrSaveImage26b59e": "Save Image",
+  "scrExpandTable2bc101": "Expand Table",
+  "scrCopyTableff4bcd": "Copy Table",
+  "scrSearchWithinTable32a106": "Search within table…",
+  "scrEditMessage96116a": "Edit message",
+  "scrMessageCopiedToClipboard06eaef": "Message copied to clipboard",
+  "scrCopyResponse462164": "Copy Response",
+  "scrParametersCopied1560cd": "Parameters copied",
+  "scrOutputCopied4f221e": "Output copied",
+  "scrEditResend7e7f2d": "Edit & resend",
+  "scrImageDeletedSuccessfullyddd079": "Image deleted successfully",
+  "scrRefreshGallery876b9a": "Refresh Gallery",
+  "scrQrPreviewbb98ca": "QR Preview",
+  "scrReloadPage6e41ee": "Reload Page",
+  "scrMobileLivePreviewQre25d8e": "Mobile Live Preview (QR)",
+  "scrOpenInBrowser56c8f9": "Open in Browser",
+  "@scrAuto30278b": {
+    "description": "Localized screen string (scrОбновитьСтраницу30278b)"
+  },
+  "scrNoFileSelectedf76f1c": "No file selected",
+  "scrCopiedUrlToClipboard12c5db": "Copied URL to clipboard",
+  "scrNetworkAdapter79a3f5": "Network Adapter",
+  "scrCopyUrl1ad646": "Copy URL",
+  "scrNoFilesOpenToPreview231b60": "No files open to preview",
+  "scrLivePreviewa62da9": "Live Preview",
+  "scrDeviceSimulatorIphoneGalaxyIpada43ef6": "Device Simulator (iPhone, Galaxy, iPad)",
+  "@scrAutoef590d": {
+    "description": "Localized screen string (scrКлонироватьПоUrlef590d)"
+  },
+  "@scrAutob3fd71": {
+    "description": "Localized screen string (scrСоздатьТокенВБраузере1Кликb3fd71)"
+  },
+  "@scrAutoa3cf8d": {
+    "description": "Localized screen string (scrКлонироватьПубличныйРепозиторийПоСсылкеa3cf8d)"
+  },
+  "@scrAuto90edc1": {
+    "description": "Localized screen string (scrКлонироватьПоUrlOwnerRepo90edc1)"
+  },
+  "@scrAuto9da8b4": {
+    "description": "Localized screen string (scrСкачатьПолностью9da8b4)"
+  },
+  "@scrAuto8051f2": {
+    "description": "Localized screen string (scrПоискРепозиториевИлиВставьтеUrl8051f2)"
+  },
+  "@scrAuto9b55d0": {
+    "description": "Localized screen string (scrВеткаНеобязательноНапримерMain9b55d0)"
+  },
+  "scrGhpXxxxxxxxxxxxGithubPatXxxx888987": "ghp_xxxxxxxxxxxx / github_pat_xxxx",
+  "@scrAutocb2447": {
+    "description": "Localized screen string (scrВставитьИзБуфераОбменаcb2447)"
+  },
+  "scrOpenrouterApiKeySkOrV14cb859": "OpenRouter API Key (sk-or-v1-...)",
+  "scrGoogleGeminiApiKey8b5435": "Google Gemini API Key",
+  "scrDeepseekApiKeyce51a0": "DeepSeek API Key",
+  "scrOpenaiApiKeyed0504": "OpenAI API Key",
+  "scrAnthropicClaudeApiKeye0b9b6": "Anthropic Claude API Key",
+  "scrGroqApiKey1edb3d": "Groq API Key",
+  "scrXaiGrokApiKey055efa": "xAI (Grok) API Key",
+  "scrMistralApiKey81c3ad": "Mistral API Key",
+  "scrTabAutocompletef85f02": "Tab / Autocomplete",
+  "scrHoldCtrl0c459a": "Hold Ctrl",
+  "scrHoldAlt9544e9": "Hold Alt",
+  "scrHoldShift2f4dec": "Hold Shift",
+  "scrEnterConfirma7e58b": "Enter / Confirm",
+  "scrPasteFromClipboard361c71": "Paste from clipboard",
+  "scrInterruptProcessCtrlC046af5": "Interrupt process (Ctrl+C)",
+  "scrUpHistory76d36e": "Up (History)",
+  "scrSearchLogs1b1751": "Search logs...",
+  "@scrAutoaf4603": {
+    "description": "Localized screen string (scrПроверитьОбновленияПакетовaf4603)"
+  },
+  "@scrAuto22b8b5": {
+    "description": "Localized screen string (scrОбновитьПакет22b8b5)"
+  },
+  "scrNewTaskCronJob2ce82a": "New Task / Cron Job",
+  "scrRecurringDailyCronJob06610e": "Recurring Daily Cron Job",
+  "scrAddTask44e578": "Add Task",
+  "scrNoActiveTasksOrReminders9e9616": "No Active Tasks or Reminders",
+  "scrTaskTitleEGDrinkWaterbc0391": "Task Title (e.g. Drink Water)",
+  "scrPromptInstructionEGRemindMe42bd2d": "Prompt / Instruction (e.g. Remind me to drink water)",
+  "scrTelegramBridgeConfiguredc1f885": "Telegram bridge configured!",
+  "scrBotTokenFromBotfather7028e0": "Bot Token (from @BotFather)",
+  "scrAllowedChatIdOptionalFilter79d0a1": "Allowed Chat ID (optional filter)",
+  "scrLeaveBlankToAllowAnyChat92a58a": "Leave blank to allow any chat, or restrict to your Telegram ID.",
+  "scrMcpMarketplace3cd9c7": "MCP Marketplace",
+  "scrReconnectAllc27d36": "Reconnect all",
+  "scrStorageAccessFrameworkSaf50ac11": "Storage Access Framework (SAF)",
+  "scrAgentMemoryRecall2bfa1b": "Agent Memory & Recall",
+  "scrEnableLongTermRagMemoryStore73f349": "Enable Long-Term RAG Memory Store",
+  "scr2Threadsf113dd": "2 threads",
+  "scr4Threadsa924fa": "4 threads",
+  "scr6Threadsf8fb37": "6 threads",
+  "scr8Threads5795d5": "8 threads",
+  "scrCpu0aa1cde": "CPU (0)",
+  "scr8Layers4c8ecb": "8 Layers",
+  "scr16Layers09879c": "16 Layers",
+  "scr24Layers3619b2": "24 Layers",
+  "scr32Layers81c43f": "32 Layers",
+  "scr10Fast09026f": "10 (Fast)",
+  "scr20Balancedb48e84": "20 (Balanced)",
+  "scr30High257fd3": "30 (High)",
+  "scr50Ultra377fcc": "50 (Ultra)",
+  "scr11Squarefb20a9": "1:1 Square",
+  "scr169Landscapecbee15": "16:9 Landscape",
+  "scr916Portrait9942b6": "9:16 Portrait",
+  "scrEulerA1c4180": "Euler A",
+  "scrDpm2m9fb4d2": "DPM++ 2M",
+  "scrImportGgufModel49311e": "Import GGUF / Model",
+  "scrPersonaName4a8baf": "Persona Name",
+  "scrEGPythonExpert4fca29": "e.g. Python Expert",
+  "scrSystemPromptInstructions6f7595": "System Prompt Instructions",
+  "scrYouAreAnExpertPythonEngineerc7c260": "You are an expert Python engineer...",
+  "scrWipeAllAppDataa3403e": "Wipe All App Data?",
+  "scrWipeEverything68c59b": "Wipe Everything",
+  "scrAllChatHistoryWipedCleanly0d53ed": "All chat history wiped cleanly.",
+  "scrVersion100Build19ef9ff": "Version 1.0.0 (Build 1)",
+  "scrWipeAllLocalData4d16fb": "Wipe All Local Data",
+  "scrHermesMemoryUpdatedSuccessfully843899": "Hermes memory updated successfully!",
+  "scrResetEvolutionMemory3ece62": "Reset Evolution Memory?",
+  "scrMemoryResetToCleanDefaults07ce20": "Memory reset to clean defaults.",
+  "scrResetMemoryToDefaultsf56fd0": "Reset Memory to Defaults",
+  "scrSystemPersonas7d1565": "System Personas",
+  "scrMakeDefault99e945": "Make Default",
+  "scrGenerationParametersSaved461ab5": "Generation parameters saved!",
+  "scrGlobalSystemPromptOptionalbe8e4d": "Global System Prompt (optional)",
+  "scrDefaultGlobalInstructionsPrependedToAll00ce2d": "Default global instructions prepended to all chats...",
+  "scrMakeDefaultProvideraed357": "Make Default Provider",
+  "scrProviderTyped67c82": "Provider Type",
+  "scrDisplayName8d6b34": "Display Name",
+  "scrBaseUrl1dbd61": "Base URL",
+  "scrModelNameId66e1ea": "Model Name / ID",
+  "scrEGGpt4oOpencodeZenbf7902": "e.g. gpt-4o, opencode-zen",
+  "scrAutoExtractedAccessTokenFromCallback773cab": "✨ Auto-extracted access token from callback URL!",
+  "scrFastmcpCalcfa794d": "FastMCP Calc",
+  "scrPcToolsSse983c70": "PC Tools (SSE)",
+  "scrNotionMcpfddf9b": "Notion MCP",
+  "scrGithubMcp8d959f": "GitHub MCP",
+  "scrLinearMcp548d2e": "Linear MCP",
+  "scrLocalMemory1c25a1": "Local Memory",
+  "scrServerNameOptional44927d": "Server Name (optional)",
+  "scrEGLinearMcpNotionMcp27e6f7": "e.g. Linear MCP / Notion MCP / GitHub MCP",
+  "scrServerUrl1d5d1e": "Server URL",
+  "scrHeaderKeyName981a3b": "Header Key Name",
+  "scrEGXApiKeyNotion114800": "e.g. X-API-Key, Notion-Version",
+  "scrPasteTokene4e79a": "Paste Token",
+  "scrOauthAuthorizationUrlPortal502dee": "OAuth Authorization URL / Portal",
+  "scrAccessTokenOrRedirectCallbackUrl27da2d": "Access Token OR Redirect Callback URL",
+  "scrPasteAutoExtractToken52b272": "Paste & Auto-Extract Token",
+  "scrToggleMcpServers51b281": "Toggle MCP servers",
+  "scrOpenInEditore7f612": "Open in Editor",
+  "scrFileDoesNotExist45372e": "File does not exist",
+  "scrExtractZipe03f9b": "Extract ZIP",
+  "scrCompressToZiped33ff": "Compress to ZIP",
+  "scrClosePreviewed326d": "Close Preview",
+  "scrSortFiles0251b8": "Sort Files",
+  "scrSearchInFolder463d56": "Search in folder...",
+  "@scrAuto35b97b": {
+    "description": "Localized screen string (scrСоздатьПлагин35b97b)"
+  },
+  "@scrAutobd829e": {
+    "description": "Localized screen string (scrРедактироватьКодbd829e)"
+  },
+  "@scrAuto3aac83": {
+    "description": "Localized screen string (scrУдалитьПлагин3aac83)"
+  },
+  "scrScanProject997f01": "Scan Project",
+  "@scrAuto6331bf": {
+    "description": "Localized screen string (scrУдалитьПлагин6331bf)"
+  },
+  "@scrAuto5f6218": {
+    "description": "Localized screen string (scrНазваниеПлагина5f6218)"
+  },
+  "scrPreviousMatch2504a1": "Previous Match",
+  "scrNextMatch7b9643": "Next Match",
+  "scrToggleReplacebcfb9c": "Toggle Replace",
+  "scrReplaceCurrentae13d7": "Replace Current",
+  "scrReplaceAll9bc1c6": "Replace All",
+  "@scrAutocf8a38": {
+    "description": "Localized screen string (scrMarkdownСкопированВБуферОбменаcf8a38)"
+  },
+  "@scrAutof5f69b": {
+    "description": "Localized screen string (scrОткрытьРедакторf5f69b)"
+  },
+  "@scrAutoedd9ba": {
+    "description": "Localized screen string (scrКопироватьMarkdownedd9ba)"
+  },
+  "@scrAuto780f33": {
+    "description": "Localized screen string (scrТекстОшибкиСкопирован780f33)"
+  },
+  "@scrAuto7f8ef7": {
+    "description": "Localized screen string (scrЗаписьСкопирована7f8ef7)"
+  },
+  "@scrAuto042814": {
+    "description": "Localized screen string (scrФоноваяПамятьОчищена042814)"
+  },
+  "@scrAuto86485c": {
+    "description": "Localized screen string (scrЛогиСкопированыВБуфер86485c)"
+  },
+  "@scrAutoa51b48": {
+    "description": "Localized screen string (scrПоискПоЛогамa51b48)"
+  },
+  "@scrAutoe0dd3d": {
+    "description": "Localized screen string (scrHexСкопированe0dd3d)"
+  },
+  "@scrAuto8341cd": {
+    "description": "Localized screen string (scrВставитьHex8341cd)"
+  },
+  "@scrAuto051263": {
+    "description": "Localized screen string (scrВставитьColor051263)"
+  },
+  "@scrAutob9a1cb": {
+    "description": "Localized screen string (scrСкопироватьHexb9a1cb)"
+  },
+  "scrOpenAtLeast2FilesTo71f9ee": "Open at least 2 files to use split view",
+  "scrForcePush87477f": "Force Push",
+  "@scrAuto1d8f49": {
+    "description": "Localized screen string (scrShaКоммитаСкопирован1d8f49)"
+  },
+  "@scrAutof671df": {
+    "description": "Localized screen string (scrDiffИИзмененияВФайлахf671df)"
+  },
+  "@scrAutocee413": {
+    "description": "Localized screen string (scrGitGraphВсеВеткиcee413)"
+  },
+  "@scrAuto181337": {
+    "description": "Localized screen string (scrКоммитыНеНайдены181337)"
+  },
+  "@scrAuto10a0b9": {
+    "description": "Localized screen string (scrСкопироватьSha10a0b9)"
+  },
+  "@scrAuto6c9b40": {
+    "description": "Localized screen string (scrОбновитьДеревоGit6c9b40)"
+  },
+  "@scrAuto80a8ba": {
+    "description": "Localized screen string (scrПоискПоСообщениямАвторуShaИли80a8ba)"
+  },
+  "scrOpenASqliteDatabase26ac1f": "Open a SQLite database",
+  "scrBrowseFiles91b808": "Browse Files",
+  "scrSelectFromTableName9c24ea": "SELECT * FROM table_name",
+  "scrRegularExpression469415": "Regular Expression",
+  "scrICaseInsensitive618b07": "i (Case-Insensitive)",
+  "scrMMultiLine4c31cd": "m (Multi-Line)",
+  "scrSDotAll6c8dc6": "s (Dot-All)",
+  "scrTestStringa5103f": "Test String",
+  "scrEnterRegexPattern4f16a7": "Enter regex pattern...",
+  "scrEnterTestStringcc7e1a": "Enter test string...",
+  "scrEnterTextf211cc": "Enter text...",
+  "scrRetrySetupbdcb0f": "Retry Setup",
+  "scrCopiedToClipboard0e7383": "Copied to clipboard",
+  "scrSendRequest590b37": "Send Request",
+  "scrRequestBodyJsonf8d74a": "Request body (JSON)",
+  "scrCopyResponsefab0fa": "Copy response",
+  "@scrAuto198429": {
+    "description": "Localized screen string (scrОбновитьДанные198429)"
+  },
+  "scrCodeCopiedToClipboard7b46fa": "Code copied to clipboard",
+  "@scrBackToQuantumide799b18": {
+    "description": "Localized screen string (scrBackToQuantumide799b18)"
+  },
+  "@scrBranchConversation681a60": {
+    "description": "Localized screen string (scrBranchConversation681a60)"
+  },
+  "@scrViewAgentRun2ffcd0": {
+    "description": "Localized screen string (scrViewAgentRun2ffcd0)"
+  },
+  "@scrOpenSidebar24d219": {
+    "description": "Localized screen string (scrOpenSidebar24d219)"
+  },
+  "@scrNewChat364e70": {
+    "description": "Localized screen string (scrNewChat364e70)"
+  },
+  "@scrListeningSpeakYourMessage9f5f5f": {
+    "description": "Localized screen string (scrListeningSpeakYourMessage9f5f5f)"
+  },
+  "@scrAttachFiles137135": {
+    "description": "Localized screen string (scrAttachFiles137135)"
+  },
+  "@scrSearchChats9ad51d": {
+    "description": "Localized screen string (scrSearchChats9ad51d)"
+  },
+  "@scrRenameChat3c1a5c": {
+    "description": "Localized screen string (scrRenameChat3c1a5c)"
+  },
+  "@scrChatTitleebf6ab": {
+    "description": "Localized screen string (scrChatTitleebf6ab)"
+  },
+  "@scrTableMarkdownCopiedToClipboardab1079": {
+    "description": "Localized screen string (scrTableMarkdownCopiedToClipboardab1079)"
+  },
+  "@scrTableCopiedAsCsvExcelFormat5b8991": {
+    "description": "Localized screen string (scrTableCopiedAsCsvExcelFormat5b8991)"
+  },
+  "@scrShareImageeed2ce": {
+    "description": "Localized screen string (scrShareImageeed2ce)"
+  },
+  "@scrSaveImage26b59e": {
+    "description": "Localized screen string (scrSaveImage26b59e)"
+  },
+  "@scrExpandTable2bc101": {
+    "description": "Localized screen string (scrExpandTable2bc101)"
+  },
+  "@scrCopyTableff4bcd": {
+    "description": "Localized screen string (scrCopyTableff4bcd)"
+  },
+  "@scrSearchWithinTable32a106": {
+    "description": "Localized screen string (scrSearchWithinTable32a106)"
+  },
+  "@scrEditMessage96116a": {
+    "description": "Localized screen string (scrEditMessage96116a)"
+  },
+  "@scrMessageCopiedToClipboard06eaef": {
+    "description": "Localized screen string (scrMessageCopiedToClipboard06eaef)"
+  },
+  "@scrCopyResponse462164": {
+    "description": "Localized screen string (scrCopyResponse462164)"
+  },
+  "@scrParametersCopied1560cd": {
+    "description": "Localized screen string (scrParametersCopied1560cd)"
+  },
+  "@scrOutputCopied4f221e": {
+    "description": "Localized screen string (scrOutputCopied4f221e)"
+  },
+  "@scrEditResend7e7f2d": {
+    "description": "Localized screen string (scrEditResend7e7f2d)"
+  },
+  "@scrImageDeletedSuccessfullyddd079": {
+    "description": "Localized screen string (scrImageDeletedSuccessfullyddd079)"
+  },
+  "@scrRefreshGallery876b9a": {
+    "description": "Localized screen string (scrRefreshGallery876b9a)"
+  },
+  "@scrQrPreviewbb98ca": {
+    "description": "Localized screen string (scrQrPreviewbb98ca)"
+  },
+  "@scrReloadPage6e41ee": {
+    "description": "Localized screen string (scrReloadPage6e41ee)"
+  },
+  "@scrMobileLivePreviewQre25d8e": {
+    "description": "Localized screen string (scrMobileLivePreviewQre25d8e)"
+  },
+  "@scrOpenInBrowser56c8f9": {
+    "description": "Localized screen string (scrOpenInBrowser56c8f9)"
+  },
+  "@scrNoFileSelectedf76f1c": {
+    "description": "Localized screen string (scrNoFileSelectedf76f1c)"
+  },
+  "@scrCopiedUrlToClipboard12c5db": {
+    "description": "Localized screen string (scrCopiedUrlToClipboard12c5db)"
+  },
+  "@scrNetworkAdapter79a3f5": {
+    "description": "Localized screen string (scrNetworkAdapter79a3f5)"
+  },
+  "@scrCopyUrl1ad646": {
+    "description": "Localized screen string (scrCopyUrl1ad646)"
+  },
+  "@scrNoFilesOpenToPreview231b60": {
+    "description": "Localized screen string (scrNoFilesOpenToPreview231b60)"
+  },
+  "@scrLivePreviewa62da9": {
+    "description": "Localized screen string (scrLivePreviewa62da9)"
+  },
+  "@scrDeviceSimulatorIphoneGalaxyIpada43ef6": {
+    "description": "Localized screen string (scrDeviceSimulatorIphoneGalaxyIpada43ef6)"
+  },
+  "@scrGhpXxxxxxxxxxxxGithubPatXxxx888987": {
+    "description": "Localized screen string (scrGhpXxxxxxxxxxxxGithubPatXxxx888987)"
+  },
+  "@scrOpenrouterApiKeySkOrV14cb859": {
+    "description": "Localized screen string (scrOpenrouterApiKeySkOrV14cb859)"
+  },
+  "@scrGoogleGeminiApiKey8b5435": {
+    "description": "Localized screen string (scrGoogleGeminiApiKey8b5435)"
+  },
+  "@scrDeepseekApiKeyce51a0": {
+    "description": "Localized screen string (scrDeepseekApiKeyce51a0)"
+  },
+  "@scrOpenaiApiKeyed0504": {
+    "description": "Localized screen string (scrOpenaiApiKeyed0504)"
+  },
+  "@scrAnthropicClaudeApiKeye0b9b6": {
+    "description": "Localized screen string (scrAnthropicClaudeApiKeye0b9b6)"
+  },
+  "@scrGroqApiKey1edb3d": {
+    "description": "Localized screen string (scrGroqApiKey1edb3d)"
+  },
+  "@scrXaiGrokApiKey055efa": {
+    "description": "Localized screen string (scrXaiGrokApiKey055efa)"
+  },
+  "@scrMistralApiKey81c3ad": {
+    "description": "Localized screen string (scrMistralApiKey81c3ad)"
+  },
+  "@scrTabAutocompletef85f02": {
+    "description": "Localized screen string (scrTabAutocompletef85f02)"
+  },
+  "@scrHoldCtrl0c459a": {
+    "description": "Localized screen string (scrHoldCtrl0c459a)"
+  },
+  "@scrHoldAlt9544e9": {
+    "description": "Localized screen string (scrHoldAlt9544e9)"
+  },
+  "@scrHoldShift2f4dec": {
+    "description": "Localized screen string (scrHoldShift2f4dec)"
+  },
+  "@scrEnterConfirma7e58b": {
+    "description": "Localized screen string (scrEnterConfirma7e58b)"
+  },
+  "@scrPasteFromClipboard361c71": {
+    "description": "Localized screen string (scrPasteFromClipboard361c71)"
+  },
+  "@scrInterruptProcessCtrlC046af5": {
+    "description": "Localized screen string (scrInterruptProcessCtrlC046af5)"
+  },
+  "@scrUpHistory76d36e": {
+    "description": "Localized screen string (scrUpHistory76d36e)"
+  },
+  "@scrSearchLogs1b1751": {
+    "description": "Localized screen string (scrSearchLogs1b1751)"
+  },
+  "@scrNewTaskCronJob2ce82a": {
+    "description": "Localized screen string (scrNewTaskCronJob2ce82a)"
+  },
+  "@scrRecurringDailyCronJob06610e": {
+    "description": "Localized screen string (scrRecurringDailyCronJob06610e)"
+  },
+  "@scrAddTask44e578": {
+    "description": "Localized screen string (scrAddTask44e578)"
+  },
+  "@scrNoActiveTasksOrReminders9e9616": {
+    "description": "Localized screen string (scrNoActiveTasksOrReminders9e9616)"
+  },
+  "@scrTaskTitleEGDrinkWaterbc0391": {
+    "description": "Localized screen string (scrTaskTitleEGDrinkWaterbc0391)"
+  },
+  "@scrPromptInstructionEGRemindMe42bd2d": {
+    "description": "Localized screen string (scrPromptInstructionEGRemindMe42bd2d)"
+  },
+  "@scrTelegramBridgeConfiguredc1f885": {
+    "description": "Localized screen string (scrTelegramBridgeConfiguredc1f885)"
+  },
+  "@scrBotTokenFromBotfather7028e0": {
+    "description": "Localized screen string (scrBotTokenFromBotfather7028e0)"
+  },
+  "@scrAllowedChatIdOptionalFilter79d0a1": {
+    "description": "Localized screen string (scrAllowedChatIdOptionalFilter79d0a1)"
+  },
+  "@scrLeaveBlankToAllowAnyChat92a58a": {
+    "description": "Localized screen string (scrLeaveBlankToAllowAnyChat92a58a)"
+  },
+  "@scrMcpMarketplace3cd9c7": {
+    "description": "Localized screen string (scrMcpMarketplace3cd9c7)"
+  },
+  "@scrReconnectAllc27d36": {
+    "description": "Localized screen string (scrReconnectAllc27d36)"
+  },
+  "@scrStorageAccessFrameworkSaf50ac11": {
+    "description": "Localized screen string (scrStorageAccessFrameworkSaf50ac11)"
+  },
+  "@scrAgentMemoryRecall2bfa1b": {
+    "description": "Localized screen string (scrAgentMemoryRecall2bfa1b)"
+  },
+  "@scrEnableLongTermRagMemoryStore73f349": {
+    "description": "Localized screen string (scrEnableLongTermRagMemoryStore73f349)"
+  },
+  "@scr2Threadsf113dd": {
+    "description": "Localized screen string (scr2Threadsf113dd)"
+  },
+  "@scr4Threadsa924fa": {
+    "description": "Localized screen string (scr4Threadsa924fa)"
+  },
+  "@scr6Threadsf8fb37": {
+    "description": "Localized screen string (scr6Threadsf8fb37)"
+  },
+  "@scr8Threads5795d5": {
+    "description": "Localized screen string (scr8Threads5795d5)"
+  },
+  "@scrCpu0aa1cde": {
+    "description": "Localized screen string (scrCpu0aa1cde)"
+  },
+  "@scr8Layers4c8ecb": {
+    "description": "Localized screen string (scr8Layers4c8ecb)"
+  },
+  "@scr16Layers09879c": {
+    "description": "Localized screen string (scr16Layers09879c)"
+  },
+  "@scr24Layers3619b2": {
+    "description": "Localized screen string (scr24Layers3619b2)"
+  },
+  "@scr32Layers81c43f": {
+    "description": "Localized screen string (scr32Layers81c43f)"
+  },
+  "@scr10Fast09026f": {
+    "description": "Localized screen string (scr10Fast09026f)"
+  },
+  "@scr20Balancedb48e84": {
+    "description": "Localized screen string (scr20Balancedb48e84)"
+  },
+  "@scr30High257fd3": {
+    "description": "Localized screen string (scr30High257fd3)"
+  },
+  "@scr50Ultra377fcc": {
+    "description": "Localized screen string (scr50Ultra377fcc)"
+  },
+  "@scr11Squarefb20a9": {
+    "description": "Localized screen string (scr11Squarefb20a9)"
+  },
+  "@scr169Landscapecbee15": {
+    "description": "Localized screen string (scr169Landscapecbee15)"
+  },
+  "@scr916Portrait9942b6": {
+    "description": "Localized screen string (scr916Portrait9942b6)"
+  },
+  "@scrEulerA1c4180": {
+    "description": "Localized screen string (scrEulerA1c4180)"
+  },
+  "@scrDpm2m9fb4d2": {
+    "description": "Localized screen string (scrDpm2m9fb4d2)"
+  },
+  "@scrImportGgufModel49311e": {
+    "description": "Localized screen string (scrImportGgufModel49311e)"
+  },
+  "@scrPersonaName4a8baf": {
+    "description": "Localized screen string (scrPersonaName4a8baf)"
+  },
+  "@scrEGPythonExpert4fca29": {
+    "description": "Localized screen string (scrEGPythonExpert4fca29)"
+  },
+  "@scrSystemPromptInstructions6f7595": {
+    "description": "Localized screen string (scrSystemPromptInstructions6f7595)"
+  },
+  "@scrYouAreAnExpertPythonEngineerc7c260": {
+    "description": "Localized screen string (scrYouAreAnExpertPythonEngineerc7c260)"
+  },
+  "@scrWipeAllAppDataa3403e": {
+    "description": "Localized screen string (scrWipeAllAppDataa3403e)"
+  },
+  "@scrWipeEverything68c59b": {
+    "description": "Localized screen string (scrWipeEverything68c59b)"
+  },
+  "@scrAllChatHistoryWipedCleanly0d53ed": {
+    "description": "Localized screen string (scrAllChatHistoryWipedCleanly0d53ed)"
+  },
+  "@scrVersion100Build19ef9ff": {
+    "description": "Localized screen string (scrVersion100Build19ef9ff)"
+  },
+  "@scrWipeAllLocalData4d16fb": {
+    "description": "Localized screen string (scrWipeAllLocalData4d16fb)"
+  },
+  "@scrHermesMemoryUpdatedSuccessfully843899": {
+    "description": "Localized screen string (scrHermesMemoryUpdatedSuccessfully843899)"
+  },
+  "@scrResetEvolutionMemory3ece62": {
+    "description": "Localized screen string (scrResetEvolutionMemory3ece62)"
+  },
+  "@scrMemoryResetToCleanDefaults07ce20": {
+    "description": "Localized screen string (scrMemoryResetToCleanDefaults07ce20)"
+  },
+  "@scrResetMemoryToDefaultsf56fd0": {
+    "description": "Localized screen string (scrResetMemoryToDefaultsf56fd0)"
+  },
+  "@scrSystemPersonas7d1565": {
+    "description": "Localized screen string (scrSystemPersonas7d1565)"
+  },
+  "@scrMakeDefault99e945": {
+    "description": "Localized screen string (scrMakeDefault99e945)"
+  },
+  "@scrGenerationParametersSaved461ab5": {
+    "description": "Localized screen string (scrGenerationParametersSaved461ab5)"
+  },
+  "@scrGlobalSystemPromptOptionalbe8e4d": {
+    "description": "Localized screen string (scrGlobalSystemPromptOptionalbe8e4d)"
+  },
+  "@scrDefaultGlobalInstructionsPrependedToAll00ce2d": {
+    "description": "Localized screen string (scrDefaultGlobalInstructionsPrependedToAll00ce2d)"
+  },
+  "@scrMakeDefaultProvideraed357": {
+    "description": "Localized screen string (scrMakeDefaultProvideraed357)"
+  },
+  "@scrProviderTyped67c82": {
+    "description": "Localized screen string (scrProviderTyped67c82)"
+  },
+  "@scrDisplayName8d6b34": {
+    "description": "Localized screen string (scrDisplayName8d6b34)"
+  },
+  "@scrBaseUrl1dbd61": {
+    "description": "Localized screen string (scrBaseUrl1dbd61)"
+  },
+  "@scrModelNameId66e1ea": {
+    "description": "Localized screen string (scrModelNameId66e1ea)"
+  },
+  "@scrEGGpt4oOpencodeZenbf7902": {
+    "description": "Localized screen string (scrEGGpt4oOpencodeZenbf7902)"
+  },
+  "@scrAutoExtractedAccessTokenFromCallback773cab": {
+    "description": "Localized screen string (scrAutoExtractedAccessTokenFromCallback773cab)"
+  },
+  "@scrFastmcpCalcfa794d": {
+    "description": "Localized screen string (scrFastmcpCalcfa794d)"
+  },
+  "@scrPcToolsSse983c70": {
+    "description": "Localized screen string (scrPcToolsSse983c70)"
+  },
+  "@scrNotionMcpfddf9b": {
+    "description": "Localized screen string (scrNotionMcpfddf9b)"
+  },
+  "@scrGithubMcp8d959f": {
+    "description": "Localized screen string (scrGithubMcp8d959f)"
+  },
+  "@scrLinearMcp548d2e": {
+    "description": "Localized screen string (scrLinearMcp548d2e)"
+  },
+  "@scrLocalMemory1c25a1": {
+    "description": "Localized screen string (scrLocalMemory1c25a1)"
+  },
+  "@scrServerNameOptional44927d": {
+    "description": "Localized screen string (scrServerNameOptional44927d)"
+  },
+  "@scrEGLinearMcpNotionMcp27e6f7": {
+    "description": "Localized screen string (scrEGLinearMcpNotionMcp27e6f7)"
+  },
+  "@scrServerUrl1d5d1e": {
+    "description": "Localized screen string (scrServerUrl1d5d1e)"
+  },
+  "@scrHeaderKeyName981a3b": {
+    "description": "Localized screen string (scrHeaderKeyName981a3b)"
+  },
+  "@scrEGXApiKeyNotion114800": {
+    "description": "Localized screen string (scrEGXApiKeyNotion114800)"
+  },
+  "@scrPasteTokene4e79a": {
+    "description": "Localized screen string (scrPasteTokene4e79a)"
+  },
+  "@scrOauthAuthorizationUrlPortal502dee": {
+    "description": "Localized screen string (scrOauthAuthorizationUrlPortal502dee)"
+  },
+  "@scrAccessTokenOrRedirectCallbackUrl27da2d": {
+    "description": "Localized screen string (scrAccessTokenOrRedirectCallbackUrl27da2d)"
+  },
+  "@scrPasteAutoExtractToken52b272": {
+    "description": "Localized screen string (scrPasteAutoExtractToken52b272)"
+  },
+  "@scrToggleMcpServers51b281": {
+    "description": "Localized screen string (scrToggleMcpServers51b281)"
+  },
+  "@scrOpenInEditore7f612": {
+    "description": "Localized screen string (scrOpenInEditore7f612)"
+  },
+  "@scrFileDoesNotExist45372e": {
+    "description": "Localized screen string (scrFileDoesNotExist45372e)"
+  },
+  "@scrExtractZipe03f9b": {
+    "description": "Localized screen string (scrExtractZipe03f9b)"
+  },
+  "@scrCompressToZiped33ff": {
+    "description": "Localized screen string (scrCompressToZiped33ff)"
+  },
+  "@scrClosePreviewed326d": {
+    "description": "Localized screen string (scrClosePreviewed326d)"
+  },
+  "@scrSortFiles0251b8": {
+    "description": "Localized screen string (scrSortFiles0251b8)"
+  },
+  "@scrSearchInFolder463d56": {
+    "description": "Localized screen string (scrSearchInFolder463d56)"
+  },
+  "@scrScanProject997f01": {
+    "description": "Localized screen string (scrScanProject997f01)"
+  },
+  "@scrPreviousMatch2504a1": {
+    "description": "Localized screen string (scrPreviousMatch2504a1)"
+  },
+  "@scrNextMatch7b9643": {
+    "description": "Localized screen string (scrNextMatch7b9643)"
+  },
+  "@scrToggleReplacebcfb9c": {
+    "description": "Localized screen string (scrToggleReplacebcfb9c)"
+  },
+  "@scrReplaceCurrentae13d7": {
+    "description": "Localized screen string (scrReplaceCurrentae13d7)"
+  },
+  "@scrReplaceAll9bc1c6": {
+    "description": "Localized screen string (scrReplaceAll9bc1c6)"
+  },
+  "@scrOpenAtLeast2FilesTo71f9ee": {
+    "description": "Localized screen string (scrOpenAtLeast2FilesTo71f9ee)"
+  },
+  "@scrForcePush87477f": {
+    "description": "Localized screen string (scrForcePush87477f)"
+  },
+  "@scrOpenASqliteDatabase26ac1f": {
+    "description": "Localized screen string (scrOpenASqliteDatabase26ac1f)"
+  },
+  "@scrBrowseFiles91b808": {
+    "description": "Localized screen string (scrBrowseFiles91b808)"
+  },
+  "@scrSelectFromTableName9c24ea": {
+    "description": "Localized screen string (scrSelectFromTableName9c24ea)"
+  },
+  "@scrRegularExpression469415": {
+    "description": "Localized screen string (scrRegularExpression469415)"
+  },
+  "@scrICaseInsensitive618b07": {
+    "description": "Localized screen string (scrICaseInsensitive618b07)"
+  },
+  "@scrMMultiLine4c31cd": {
+    "description": "Localized screen string (scrMMultiLine4c31cd)"
+  },
+  "@scrSDotAll6c8dc6": {
+    "description": "Localized screen string (scrSDotAll6c8dc6)"
+  },
+  "@scrTestStringa5103f": {
+    "description": "Localized screen string (scrTestStringa5103f)"
+  },
+  "@scrEnterRegexPattern4f16a7": {
+    "description": "Localized screen string (scrEnterRegexPattern4f16a7)"
+  },
+  "@scrEnterTestStringcc7e1a": {
+    "description": "Localized screen string (scrEnterTestStringcc7e1a)"
+  },
+  "@scrEnterTextf211cc": {
+    "description": "Localized screen string (scrEnterTextf211cc)"
+  },
+  "@scrRetrySetupbdcb0f": {
+    "description": "Localized screen string (scrRetrySetupbdcb0f)"
+  },
+  "@scrCopiedToClipboard0e7383": {
+    "description": "Localized screen string (scrCopiedToClipboard0e7383)"
+  },
+  "@scrSendRequest590b37": {
+    "description": "Localized screen string (scrSendRequest590b37)"
+  },
+  "@scrRequestBodyJsonf8d74a": {
+    "description": "Localized screen string (scrRequestBodyJsonf8d74a)"
+  },
+  "@scrCopyResponsefab0fa": {
+    "description": "Localized screen string (scrCopyResponsefab0fa)"
+  },
+  "@scrCodeCopiedToClipboard7b46fa": {
+    "description": "Localized screen string (scrCodeCopiedToClipboard7b46fa)"
+  },
+  "scrAuto30278b": "Refresh page",
+  "scrAutoef590d": "Clone by URL",
+  "scrAutob3fd71": "Create token in browser (1 click)",
+  "scrAutoa3cf8d": "Clone public repository by link",
+  "scrAuto90edc1": "Clone by URL / owner/repo",
+  "scrAuto9da8b4": "Download all",
+  "scrAuto8051f2": "Search repositories or paste URL…",
+  "scrAuto9b55d0": "Branch (optional, e.g. main)",
+  "scrAutocb2447": "Paste from clipboard",
+  "scrAutoaf4603": "Check for package updates",
+  "scrAuto22b8b5": "Update package",
+  "scrAuto35b97b": "Create plugin",
+  "scrAutobd829e": "Edit code",
+  "scrAuto3aac83": "Delete plugin?",
+  "scrAuto6331bf": "Delete plugin",
+  "scrAuto5f6218": "Plugin name",
+  "scrAutocf8a38": "Markdown copied to clipboard",
+  "scrAutof5f69b": "Open editor",
+  "scrAutoedd9ba": "Copy Markdown",
+  "scrAuto780f33": "Error text copied",
+  "scrAuto7f8ef7": "Entry copied",
+  "scrAuto042814": "Background memory cleared",
+  "scrAuto86485c": "Logs copied to clipboard",
+  "scrAutoa51b48": "Search logs…",
+  "scrAutoe0dd3d": "HEX copied",
+  "scrAuto8341cd": "Paste HEX",
+  "scrAuto051263": "Paste Color()",
+  "scrAutob9a1cb": "Copy HEX",
+  "scrAuto1d8f49": "Commit SHA copied!",
+  "scrAutof671df": "DIFF AND FILE CHANGES:",
+  "scrAutocee413": "Git Graph (All branches)",
+  "scrAuto181337": "No commits found",
+  "scrAuto10a0b9": "Copy SHA",
+  "scrAuto6c9b40": "Refresh Git tree",
+  "scrAuto80a8ba": "Search by message, author, SHA or branch…",
+  "scrAuto198429": "Refresh data"
 }

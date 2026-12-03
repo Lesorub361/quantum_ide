@@ -29,7 +29,7 @@ class _PreviewPageState extends ConsumerState<PreviewPage> {
     if (openFiles.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: Text(l10n.preview)),
-        body: const Center(child: Text('No files open to preview')),
+        body: const Center(child: Text('AppLocalizations.of(context)!.scrNoFilesOpenToPreview231b60')),
       );
     }
 
@@ -39,10 +39,10 @@ class _PreviewPageState extends ConsumerState<PreviewPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Live Preview'),
+        title: Text('AppLocalizations.of(context)!.scrLivePreviewa62da9'),
         actions: [
           IconButton(
-            tooltip: 'Device Simulator (iPhone, Galaxy, iPad)',
+            tooltip: 'AppLocalizations.of(context)!.scrDeviceSimulatorIphoneGalaxyIpada43ef6',
             icon: const Icon(LucideIcons.smartphone, color: Colors.cyanAccent),
             onPressed: () {
               DeviceSimulatorDialog.show(context, htmlContent: content);

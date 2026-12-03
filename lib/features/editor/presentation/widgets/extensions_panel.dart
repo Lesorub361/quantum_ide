@@ -169,7 +169,7 @@ class _ExtensionsPanelState extends ConsumerState<ExtensionsPanel> {
                 child: FilledButton.icon(
                   onPressed: () => _showAddPluginDialog(context),
                   icon: const Icon(LucideIcons.plus, size: 13),
-                  label: const Text('Создать плагин', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                  label: Text('AppLocalizations.of(context)!.scrAuto35b97b', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
                   style: FilledButton.styleFrom(
                     backgroundColor: accent,
                     foregroundColor: ThemeData.estimateBrightnessForColor(accent) == Brightness.dark
@@ -377,11 +377,11 @@ class _ExtensionsPanelState extends ConsumerState<ExtensionsPanel> {
                             );
                           },
                           icon: Icon(LucideIcons.file_code, size: 13, color: accent),
-                          label: Text('Редактировать код', style: TextStyle(fontSize: 11, color: accent)),
+                          label: Text('AppLocalizations.of(context)!.scrAutobd829e', style: TextStyle(fontSize: 11, color: accent)),
                         ),
                       IconButton(
                         icon: const Icon(LucideIcons.trash_2, size: 13, color: Colors.redAccent),
-                        tooltip: 'Удалить плагин',
+                        tooltip: 'AppLocalizations.of(context)!.scrAuto6331bf',
                         onPressed: () => _confirmDeletePlugin(plugin.id, plugin.name),
                       ),
                     ],
@@ -423,7 +423,7 @@ class _ExtensionsPanelState extends ConsumerState<ExtensionsPanel> {
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF141822),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        title: const Text('Удалить плагин?', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
+        title: Text('AppLocalizations.of(context)!.scrAuto3aac83', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
         content: Text('Вы действительно хотите удалить плагин "$pluginName"?', style: const TextStyle(color: Colors.white70, fontSize: 12)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Отмена', style: TextStyle(color: Colors.white60))),
@@ -531,7 +531,7 @@ class _ExtensionsPanelState extends ConsumerState<ExtensionsPanel> {
                     controller: nameController,
                     style: GoogleFonts.inter(fontSize: 12, color: Colors.white),
                     decoration: InputDecoration(
-                      labelText: 'Название плагина',
+                      labelText: 'AppLocalizations.of(context)!.scrAuto5f6218',
                       labelStyle: const TextStyle(color: Color(0xFFC084FC), fontSize: 11),
                       filled: true,
                       fillColor: Colors.black26,
@@ -808,7 +808,7 @@ class _ExtensionsPanelState extends ConsumerState<ExtensionsPanel> {
                       children: [
                         const Icon(LucideIcons.refresh_cw, size: 12, color: Colors.amberAccent),
                         const SizedBox(width: 6),
-                        Text('Scan Project', style: GoogleFonts.inter(color: Colors.amberAccent, fontSize: 11, fontWeight: FontWeight.w600)),
+                        Text('AppLocalizations.of(context)!.scrScanProject997f01', style: GoogleFonts.inter(color: Colors.amberAccent, fontSize: 11, fontWeight: FontWeight.w600)),
                       ],
                     ),
                   ),

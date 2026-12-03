@@ -6022,4 +6022,1786 @@ class AppLocalizationsEn extends AppLocalizations {
   String errorPrefix(String message) {
     return 'Error: $message';
   }
+
+  @override
+  String get packageDescriptionFlutter =>
+      'Google\'s UI toolkit for building natively compiled Dart and Flutter applications. Automatically selects 3.50.0 on Ubuntu 24.04 (GLIBC 2.34+) or 3.47.8 on older rootfs.';
+
+  @override
+  String get packageDescriptionNodejs =>
+      'JavaScript runtime and npm package manager for modern tools, servers and CLI';
+
+  @override
+  String get packageDescriptionPython =>
+      'General-purpose programming language (python3, pip, venv)';
+
+  @override
+  String get packageDescriptionRustArm64 =>
+      'Rust compiler, Cargo package manager, and rust-analyzer with Android cross-compilation targets';
+
+  @override
+  String get packageDescriptionBuildEssential =>
+      'GCC, G++, Make, and essential headers for C/C++ and native plugin compilation';
+
+  @override
+  String get packageDescriptionGoLsp =>
+      'Google Go compiler and official gopls language server for full Go language support';
+
+  @override
+  String get packageDescriptionAntigravityCli =>
+      'Official CLI tool for Google Antigravity AI models and autonomous agent orchestration';
+
+  @override
+  String get packageDescriptionClaudeCode =>
+      'Anthropic\'s autonomous coding assistant CLI with full terminal execution and file editing';
+
+  @override
+  String get packageDescriptionDeepseekHarness =>
+      'DeepSeek autonomous agent runner for complex refactoring, reasoning, and test generation';
+
+  @override
+  String get packageDescriptionAndroidSdk =>
+      'Essential base for Android builds (Java 17, cmdline-tools, platform-tools, Android 34)';
+
+  @override
+  String get packageDescriptionAndroidSdkToolsArm64 =>
+      'Complete native ARM64 Android Build-Tools suite (34.0.0, 35.0.0, 35.0.1, 36.0.0), aapt2, aapt, zipalign, aidl, and ADB';
+
+  @override
+  String get packageDescriptionOpenjdk17 =>
+      'Standard Java 17 JDK for Android/Flutter Gradle builds (pre-installed in Ubuntu 24.04 image; can be switched as default)';
+
+  @override
+  String get packageDescriptionOpenjdk21 =>
+      'Modern Java 21 JDK required for Android Gradle Plugin 8.5+, Gradle 8.10+, and modern Flutter builds';
+
+  @override
+  String get packageDescriptionApkSigningTools =>
+      'Tools for signing release APKs, aligning binaries, and converting AAB App Bundles to universal APK';
+
+  @override
+  String get packageDescriptionBuildFix =>
+      'Fixes AAPT2 daemon errors, repairs AAPT/zipalign binaries, cleans legacy VM flags, enables AndroidX/Jetifier, and applies NDK & IPv4 Gradle patches';
+
+  @override
+  String get packageDescriptionFlutterReleaseEngine =>
+      'Enables Flutter Release APK builds on ARM64 by running gen_snapshot through QEMU x86_64 emulator and x64 GLIBC runtime. Prevents app.so missing errors.';
+
+  @override
+  String get packageDescriptionNdkR27b =>
+      'Android Native Development Kit with ARM64 Clang/LLVM and ndk-build (Flutter Default)';
+
+  @override
+  String get packageDescriptionNdkR28b =>
+      'Android Native Development Kit r28b with 16KB page alignment. Required by Speech-to-Text, Camera, and modern Flutter plugins.';
+
+  @override
+  String get packageDescriptionMoldLinker =>
+      'High-performance linker (up to 4x faster than LLD) for rapid C/C++ compilation on ARM';
+
+  @override
+  String get packageDescriptionDesktopBuildTools =>
+      'Essential C++ libraries and tools (clang, cmake, ninja, GTK 3, libsecret) required to compile Flutter Desktop apps';
+
+  @override
+  String get packageDescriptionPlatformAndroid36 =>
+      'Android 16.0 API Level 36 (Latest Stable)';
+
+  @override
+  String get packageDescriptionPlatformAndroid35 => 'Android 15.0 API Level 35';
+
+  @override
+  String get packageDescriptionPlatformAndroid34 =>
+      'Android 14.0 API Level 34 (Recommended)';
+
+  @override
+  String get packageDescriptionTypescriptLsp =>
+      'Provides autocomplete, hover, diagnostics, and code outline for JavaScript and TypeScript projects';
+
+  @override
+  String get packageDescriptionHtmlCssLsp =>
+      'Provides autocomplete, tags helper, and CSS validation for HTML and CSS files';
+
+  @override
+  String get packageDescriptionYamlJsonLsp =>
+      'Provides autocomplete, validation, and schema support for configuration files (YAML, JSON, Pubspec)';
+
+  @override
+  String get packageDescriptionMarkdownLsp =>
+      'Provides smart autocomplete, link tracking, wiki-link support, and formatting for Markdown documents';
+
+  @override
+  String get packageDescriptionVueLsp =>
+      'Provides Vue 3 autocomplete, formatting, diagnostics, and template checking (Volar language server)';
+
+  @override
+  String get packageDescriptionPhpLsp =>
+      'Provides PHP autocomplete, signature help, code diagnostics, and formatting (Intelephense)';
+
+  @override
+  String get packageDescriptionPythonLsp =>
+      'Provides type checking, auto-imports, autocompletions, and diagnostics for Python projects (Pyright)';
+
+  @override
+  String get packageDescriptionClangdLsp =>
+      'Provides fast autocompletion, compile errors, goto definition, and refactoring for C and C++';
+
+  @override
+  String get packageDescriptionJavaLsp =>
+      'Eclipse JDT Language Server for Java code completion, errors, and analysis';
+
+  @override
+  String get packageDescriptionKotlinLsp =>
+      'Kotlin Language Server for code autocompletion, diagnostics, and hover information';
+
+  @override
+  String get packageDescriptionGit => 'Distributed version control system';
+
+  @override
+  String get packageDescriptionGitLfs =>
+      'Git extension for versioning large assets, APKs, and AI model weights';
+
+  @override
+  String get packageDescriptionGhCli =>
+      'Official command-line tool for GitHub issues, pull requests, and repository cloning';
+
+  @override
+  String get packageDescriptionRipgrep =>
+      'Ultra-fast recursive search utility for instant workspace symbol and text search';
+
+  @override
+  String get packageDescriptionBun =>
+      'Incredibly fast all-in-one JavaScript and TypeScript runtime, bundler, and package manager';
+
+  @override
+  String get packageDescriptionPnpm =>
+      'Fast, disk space efficient package manager for modern web projects';
+
+  @override
+  String get packageDescriptionUv =>
+      'Extremely fast Python package installer and resolver written in Rust';
+
+  @override
+  String get packageDescriptionProtobufCompiler =>
+      'Protocol Buffers compiler and headers for gRPC and binary serialization builds';
+
+  @override
+  String get packageDescriptionSqliteDev =>
+      'Native headers and libraries (libsqlite3-dev, libssl-dev, libffi-dev) for Drift, SQLite, and FFI builds';
+
+  @override
+  String get packageDescriptionBox64Emulator =>
+      'Enables running x86_64 Linux executables with full Vulkan 1.4 and OpenGL hardware acceleration on ARM64 Android';
+
+  @override
+  String get packageDescriptionVulkanGraphics =>
+      'Hardware GPU 3D acceleration for ARM64 Android. Installs Vulkan loader, tools, Turnip Adreno drivers, and Zink';
+
+  @override
+  String get packageDescriptionBuildClean =>
+      'Runs flutter clean, removes gradle caches, and resets build state';
+
+  @override
+  String get packageDescriptionQuantumIdeUpdate =>
+      'One-click Quantum IDE updater that fetches the latest GitHub release, repairs dependencies, and checks the development environment.';
+
+  @override
+  String get packageDescriptionGradle813 =>
+      'Installs Gradle 8.13 distribution and pre-caches wrapper for fast offline/online APK builds';
+
+  @override
+  String get packageDescriptionCmake331 =>
+      'Native ARM64 build tool for modern C++ and Android NDK';
+
+  @override
+  String get packageNameFlutter => 'Flutter & Dart SDK (3.47.8 / 3.50.0)';
+
+  @override
+  String get packageNameNodejs => 'Node.js & npm (LTS)';
+
+  @override
+  String get packageNamePython => 'Python 3';
+
+  @override
+  String get packageNameRustArm64 => 'Rust & Cargo (Android ARM64)';
+
+  @override
+  String get packageNameBuildEssential => 'C++ Build Tools (GCC / Clang)';
+
+  @override
+  String get packageNameGoLsp => 'Go & Gopls Language Server';
+
+  @override
+  String get packageNameAntigravityCli => 'Antigravity CLI (agy)';
+
+  @override
+  String get packageNameClaudeCode => 'Claude Code CLI (claude)';
+
+  @override
+  String get packageNameDeepseekHarness => 'DeepSeek Harness CLI (dsh)';
+
+  @override
+  String get packageNameAndroidSdk => 'Android SDK & Java 17';
+
+  @override
+  String get packageNameAndroidSdkToolsArm64 => 'SDK Build-Tools Suite (ARM64)';
+
+  @override
+  String get packageNameOpenjdk17 => 'Java OpenJDK 17 (LTS)';
+
+  @override
+  String get packageNameOpenjdk21 => 'Java OpenJDK 21 (LTS)';
+
+  @override
+  String get packageNameApkSigningTools => 'APK Signer, Zipalign & Bundletool';
+
+  @override
+  String get packageNameBuildFix => 'Build Environment Fix';
+
+  @override
+  String get packageNameFlutterReleaseEngine =>
+      'Flutter Release Build Engine (QEMU x86_64)';
+
+  @override
+  String get packageNameNdkR27b => 'NDK r27b (ARM64 LTS)';
+
+  @override
+  String get packageNameNdkR28b => 'NDK r28b (28.2.13676358 LTS)';
+
+  @override
+  String get packageNameMoldLinker => 'Mold High-Speed Linker';
+
+  @override
+  String get packageNameDesktopBuildTools => 'Linux Desktop (PC) Build Tools';
+
+  @override
+  String get packageNamePlatformAndroid36 => 'Android SDK Platform 36';
+
+  @override
+  String get packageNamePlatformAndroid35 => 'Android SDK Platform 35';
+
+  @override
+  String get packageNamePlatformAndroid34 => 'Android SDK Platform 34';
+
+  @override
+  String get packageNameTypescriptLsp => 'JavaScript & TypeScript IDE Plugin';
+
+  @override
+  String get packageNameHtmlCssLsp => 'HTML & CSS IDE Plugin';
+
+  @override
+  String get packageNameYamlJsonLsp => 'YAML & JSON IDE Plugin';
+
+  @override
+  String get packageNameMarkdownLsp => 'Markdown IDE Plugin (Marksman)';
+
+  @override
+  String get packageNameVueLsp => 'Vue.js IDE Plugin';
+
+  @override
+  String get packageNamePhpLsp => 'PHP IDE Plugin';
+
+  @override
+  String get packageNamePythonLsp => 'Python IDE Plugin';
+
+  @override
+  String get packageNameClangdLsp => 'C/C++ Language Server (Clangd)';
+
+  @override
+  String get packageNameJavaLsp => 'Java Language Server (JDTLS)';
+
+  @override
+  String get packageNameKotlinLsp => 'Kotlin Language Server';
+
+  @override
+  String get packageNameGit => 'Git';
+
+  @override
+  String get packageNameGitLfs => 'Git LFS (Large File Storage)';
+
+  @override
+  String get packageNameGhCli => 'GitHub CLI (gh)';
+
+  @override
+  String get packageNameRipgrep => 'Ripgrep (rg)';
+
+  @override
+  String get packageNameBun => 'Bun (Fast JS/TS Runtime)';
+
+  @override
+  String get packageNamePnpm => 'pnpm (Fast Package Manager)';
+
+  @override
+  String get packageNameUv => 'uv (Fast Python Toolchain)';
+
+  @override
+  String get packageNameProtobufCompiler => 'Protobuf & gRPC Compiler (protoc)';
+
+  @override
+  String get packageNameSqliteDev => 'SQLite3, OpenSSL & FFI Dev Libraries';
+
+  @override
+  String get packageNameBox64Emulator => 'Box64 (x86_64 Emulator)';
+
+  @override
+  String get packageNameVulkanGraphics => 'Vulkan 3D & Mesa Turnip Drivers';
+
+  @override
+  String get packageNameBuildClean => 'Clean & Repair Build';
+
+  @override
+  String get packageNameQuantumIdeUpdate => 'Quantum IDE Updater & SDK Repair';
+
+  @override
+  String get packageGroupAndroidPlatform => 'Android SDK Platform';
+
+  @override
+  String get packageGroupAndroidNdk => 'Android NDK';
+
+  @override
+  String get packageGroupJavaOpenjdk => 'Java OpenJDK';
+
+  @override
+  String get packageCategoryBuildTools => 'Build Tools';
+
+  @override
+  String get packageCategoryLanguages => 'Languages';
+
+  @override
+  String get packageCategoryAiTools => 'AI Tools';
+
+  @override
+  String get packageCategoryIdePlugins => 'IDE Plugins';
+
+  @override
+  String get packageCategorySdkPlatforms => 'SDK Platforms';
+
+  @override
+  String get packageCategorySystem => 'System';
+
+  @override
+  String get packageCategoryWeb => 'Web';
+
+  @override
+  String get packageCategoryTools => 'Tools';
+
+  @override
+  String get packagesSearchHint => 'Search packages…';
+
+  @override
+  String get noPackagesFound => 'No packages found';
+
+  @override
+  String packageVersionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '# versions',
+      one: '# version',
+      zero: 'No versions',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get installedStatus => 'Installed';
+
+  @override
+  String get packageNameGradle813 => 'Gradle 8.13 & Build Accelerator';
+
+  @override
+  String get packageNameCmake331 => 'CMake 3.31.0 & Ninja (ARM64 Native)';
+
+  @override
+  String get packageStatusInstalled => 'Installed';
+
+  @override
+  String get packageStatusNotInstalled => 'Not installed';
+
+  @override
+  String get packageSectionAbout => 'ABOUT THIS PACKAGE';
+
+  @override
+  String get packageSectionBinaries => 'PROVIDED COMMANDS AND BINARIES';
+
+  @override
+  String get packageSectionSystemPath => 'SYSTEM LOCATION';
+
+  @override
+  String get packageSectionInstallCommand => 'INSTALL COMMAND';
+
+  @override
+  String get packageCopiedCommand => 'Install command copied to clipboard.';
+
+  @override
+  String get packageUpdateReinstallAction => 'Update / reinstall package';
+
+  @override
+  String get packageInstallNotDetected =>
+      'The command succeeded, but the installed package was not detected. Check the log and installation paths.';
+
+  @override
+  String get packageRequiresUbuntu =>
+      'This package requires Ubuntu/apt, but the Ubuntu rootfs with root access is not ready. Start or repair Ubuntu PRoot in Environment settings.';
+
+  @override
+  String packageInstallStarted(String name) {
+    return 'Starting installation: $name…';
+  }
+
+  @override
+  String packageInstallSucceeded(String name) {
+    return 'Package $name installed successfully.';
+  }
+
+  @override
+  String packageInstallExitCode(int code) {
+    return 'The process exited with code $code.';
+  }
+
+  @override
+  String packageInstallingName(String name) {
+    return 'Installing: $name';
+  }
+
+  @override
+  String packageUpdatingName(String name) {
+    return 'Updating: $name';
+  }
+
+  @override
+  String get packageRunningStatus => 'Running…';
+
+  @override
+  String get packageErrorStatus => 'Error';
+
+  @override
+  String get packageStopAction => 'Stop';
+
+  @override
+  String get packageRetryAction => 'Retry';
+
+  @override
+  String get packageEnvironmentRootfs =>
+      'Environment: Native Root + Ubuntu (apt installation)';
+
+  @override
+  String get packageEnvironmentNative =>
+      'Environment: Android Native Root Kernel (without Ubuntu)';
+
+  @override
+  String get packageEnvironmentProot => 'Environment: Android PRoot';
+
+  @override
+  String get packageCheckUpdatesTooltip => 'Check for package and CLI updates';
+
+  @override
+  String get packageCheckingUpdates =>
+      'Checking packages and CLI agents for updates…';
+
+  @override
+  String get packageCheckUpdatesComplete =>
+      'Package inventory and update check complete.';
+
+  @override
+  String packageEnvCurrent(String glibc) {
+    return 'Linux environment is current (Ubuntu 24.04 / GLIBC $glibc)';
+  }
+
+  @override
+  String packageEnvSummary(String os, String glibc, String flutter) {
+    return 'OS: $os · GLIBC: $glibc · Flutter: $flutter';
+  }
+
+  @override
+  String get packageBaseImageIncludes =>
+      'The base image includes Git, Node.js, Python 3, Clang/CMake, JDK 17, and Flutter.';
+
+  @override
+  String get packageMigrationToUbuntuTitle =>
+      'Upgrade to Ubuntu 24.04 + Flutter 3.50';
+
+  @override
+  String get packageMigrationStartedTitle => 'Updating Linux environment';
+
+  @override
+  String get packageMigrationWhatChanges => 'What will change:';
+
+  @override
+  String get packageMigrationUbuntu => 'Ubuntu 20.04 → Ubuntu 24.04 LTS';
+
+  @override
+  String get packageMigrationGlibc =>
+      'GLIBC 2.31 → GLIBC 2.39 (required by Dart 3.14)';
+
+  @override
+  String get packageMigrationFlutter => 'Flutter 3.47.8 → Flutter 3.50.0';
+
+  @override
+  String get packageMigrationWhatPreserved => 'What will be preserved:';
+
+  @override
+  String get packageMigrationProjectFiles =>
+      'Projects (/root/projects), .ssh, .gitconfig, and .gemini';
+
+  @override
+  String get packageMigrationIdeSettings =>
+      'IDE settings and open workspace folders';
+
+  @override
+  String get systemCleanerTitle => 'Remove system junk';
+
+  @override
+  String get systemCleanerSubtitle =>
+      'Gradle, Dart, npm and APT caches, plus temporary files';
+
+  @override
+  String get systemCleanAction => 'Clean';
+
+  @override
+  String get systemCleanerDialogTitle => 'System cleanup';
+
+  @override
+  String get systemCleanerScanProgress =>
+      'Scanning caches and temporary files…';
+
+  @override
+  String systemCleanerScanError(String error) {
+    return 'Scan failed: $error';
+  }
+
+  @override
+  String systemCleanerFreedSpace(String size) {
+    return 'Freed $size';
+  }
+
+  @override
+  String systemCleanerDeleteSelected(String size) {
+    return 'Delete ($size)';
+  }
+
+  @override
+  String get systemCleanerNothingSelected => 'Nothing to delete';
+
+  @override
+  String get packageCliAgentsSubtitle =>
+      'Autonomous terminal agents: Antigravity CLI, Claude Code, and DeepSeek Harness';
+
+  @override
+  String get packageCheckingOfficialCliUpdates =>
+      'Checking for official CLI agent updates…';
+
+  @override
+  String get packageCliChecking => 'Checking…';
+
+  @override
+  String get packageCliUpdates => 'Updates';
+
+  @override
+  String packageCliUpdateAvailable(String version) {
+    return 'Version v$version is available. Tap to update.';
+  }
+
+  @override
+  String get packageCliUpdate => 'Update';
+
+  @override
+  String get packageCliUpToDate => 'Up to date';
+
+  @override
+  String packageCliUpdateToVersion(String version) {
+    return 'Update to v$version';
+  }
+
+  @override
+  String get packageImageBadge => 'In image';
+
+  @override
+  String get packageDetailsAction => 'Details';
+
+  @override
+  String packageMegabytesFormat(String size) {
+    return '$size MB';
+  }
+
+  @override
+  String packageKilobytesFormat(String size) {
+    return '$size KB';
+  }
+
+  @override
+  String get packageCliAgentsTitle => 'Development CLI Agents';
+
+  @override
+  String get packageInstallStopped => 'Installation cancelled by user.';
+
+  @override
+  String get uiKeyboard62384 => 'Keyboard';
+
+  @override
+  String get uiMoreCommandsPanelSettings8759b =>
+      'More commands & panel settings';
+
+  @override
+  String get uiConfigureButtons9a374 => 'Configure buttons';
+
+  @override
+  String get uiAddTerminalButton47a06 => 'Add Terminal Button';
+
+  @override
+  String get uiButtonLabel0195c => 'Button Label';
+
+  @override
+  String get uiCommand2e689 => 'Command';
+
+  @override
+  String get uiCanceldc4f0 => 'Cancel';
+
+  @override
+  String get uiAdd9f176 => 'Add';
+
+  @override
+  String get uiTerminalActionBarSetup17a1f => 'Terminal Action Bar Setup';
+
+  @override
+  String get uiResetDefaults665e5 => 'Reset defaults';
+
+  @override
+  String get uiShowMoreGridButtona2edf => 'Show \"More\" (Grid) button';
+
+  @override
+  String get uiSingleRowCompactMode92ca3 => 'Single-row compact mode';
+
+  @override
+  String get uiSingleHorizontalScrollStrip5e672 =>
+      'Single horizontal scroll strip';
+
+  @override
+  String get uiAddCustomCommandScript6db3f => 'Add Custom Command / Script';
+
+  @override
+  String get uiKeysListToggleVisibilityDeleteabd7a =>
+      'Keys List (Toggle visibility / Delete):';
+
+  @override
+  String get uiDelete1da4c => 'Delete';
+
+  @override
+  String get uiTabAutocomplete12f43 => 'Tab / Autocomplete';
+
+  @override
+  String get uiToggleCtrl33dbb => 'Toggle Ctrl';
+
+  @override
+  String get uiToggleAltc76a1 => 'Toggle Alt';
+
+  @override
+  String get uiEnterConfirm5ac42 => 'Enter / Confirm';
+
+  @override
+  String get uiInterruptProcessCtrlC56fb7 => 'Interrupt process (Ctrl+C)';
+
+  @override
+  String get uiToolsAiHubb6905 => 'Tools & AI Hub';
+
+  @override
+  String get uiInsertFilePathf0308 => 'Insert File Path';
+
+  @override
+  String get uiPasteFromClipboard2b29e => 'Paste from clipboard';
+
+  @override
+  String get uiLeft89404 => 'Left';
+
+  @override
+  String get uiUpa7dd0 => 'Up';
+
+  @override
+  String get uiDowna7bb5 => 'Down';
+
+  @override
+  String get uiRightb91a5 => 'Right';
+
+  @override
+  String get uiToggleShift32db6 => 'Toggle Shift';
+
+  @override
+  String get uiKeyboardHoldToConfigureButtons8f18c =>
+      'Keyboard (Hold to configure buttons)';
+
+  @override
+  String get uiAllCommandsShortcutsSymbolsb9ee8 =>
+      'All commands, shortcuts & symbols';
+
+  @override
+  String get uiDeleteCharacterBackspaceDelete705cc =>
+      'Delete character (Backspace / Delete)';
+
+  @override
+  String get uiUpCommandHistoryeb8c9 => 'Up (Command history)';
+
+  @override
+  String get uiEndOfLineEnd71bb5 => 'End of line (End)';
+
+  @override
+  String get uiToggleKeyboard18f57 => 'Toggle keyboard';
+
+  @override
+  String get uiSelectAll10b05 => 'Select All';
+
+  @override
+  String get uiCopyAll506de => 'Copy All';
+
+  @override
+  String get uiTextSelectione6353 => 'Text Selection';
+
+  @override
+  String get uiClearCL03c75 => 'Clear (C-L)';
+
+  @override
+  String get uiCZSuspendd0ad6 => 'C-Z (Suspend)';
+
+  @override
+  String get uiCALineStartc4d32 => 'C-A (Line Start)';
+
+  @override
+  String get uiCELineEnd324f3 => 'C-E (Line End)';
+
+  @override
+  String get uiCUEraseLine3c811 => 'C-U (Erase Line)';
+
+  @override
+  String get uiCWEraseWord685aa => 'C-W (Erase Word)';
+
+  @override
+  String get uiGitLogGraph84767 => 'git log (graph)';
+
+  @override
+  String get uiAdditionalKeysCommands1a7e8 => 'Additional Keys & Commands';
+
+  @override
+  String get uiConfigureTerminalKeysPluginsd5e7d =>
+      'Configure Terminal Keys & Plugins';
+
+  @override
+  String get uiToggleMoreButtonAddCustomCommandsd8427 =>
+      'Toggle \"More\" button, add custom commands, manage plugin keys';
+
+  @override
+  String get uiNavigationSelectioned302 => 'NAVIGATION & SELECTION';
+
+  @override
+  String get uiQuickCommandsf08e6 => 'QUICK COMMANDS';
+
+  @override
+  String get uiSpecialSymbolsff833 => 'SPECIAL SYMBOLS';
+
+  @override
+  String get uiSaveFiledbfef => 'Save File';
+
+  @override
+  String get uiSaveCurrentActiveFileChangesTod8990 =>
+      'Save current active file changes to disk';
+
+  @override
+  String get uiFormatDocument1a258 => 'Format Document';
+
+  @override
+  String get uiFormatCodeInTheCurrentActiveb5bb7 =>
+      'Format code in the current active document using LSP';
+
+  @override
+  String get uiToggleWordWrap7d3fb => 'Toggle Word Wrap';
+
+  @override
+  String get uiToggleLineWrappingInTheEditor56e99 =>
+      'Toggle line wrapping in the editor viewport';
+
+  @override
+  String get uiToggleLineNumbers5e54e => 'Toggle Line Numbers';
+
+  @override
+  String get uiShowOrHideEditorLineNumbers4cb24 =>
+      'Show or hide editor line numbers column';
+
+  @override
+  String get uiToggleMinimap38a12 => 'Toggle Minimap';
+
+  @override
+  String get uiShowOrHideTheVisualEditor8467e =>
+      'Show or hide the visual editor code map preview';
+
+  @override
+  String get uiToggleFormatOnSave7f677 => 'Toggle Format on Save';
+
+  @override
+  String get uiAutomaticallyFormatFilesWheneverTheyAre74794 =>
+      'Automatically format files whenever they are saved';
+
+  @override
+  String get uiRunProject29d45 => 'Run Project';
+
+  @override
+  String get uiBuildAndRunTheCurrentFlutter2f5f7 =>
+      'Build and run the current Flutter/Dart project';
+
+  @override
+  String get uiStopRunningProjecta1132 => 'Stop Running Project';
+
+  @override
+  String get uiStopTheCurrentlyRunningProjectProcess066a2 =>
+      'Stop the currently running project process';
+
+  @override
+  String get uiOpenSettingsb138c => 'Open Settings';
+
+  @override
+  String get uiGoToTheGlobalApplicationSettingsd5510 =>
+      'Go to the global application settings screen';
+
+  @override
+  String get uiShowTerminalPanel131cb => 'Show Terminal Panel';
+
+  @override
+  String get uiOpenTheBottomPanelWithThe2724a =>
+      'Open the bottom panel with the terminal view';
+
+  @override
+  String get uiCloseCurrentEditorTab12f57 => 'Close Current Editor Tab';
+
+  @override
+  String get uiCloseTheActiveFileAndTab26f3a =>
+      'Close the active file and tab panel';
+
+  @override
+  String get uiToggleThemeMode537f5 => 'Toggle Theme Mode';
+
+  @override
+  String get uiSwitchBetweenLightAndDarkVisual03aec =>
+      'Switch between light and dark visual themes';
+
+  @override
+  String get uiFindAndReplace06715 => 'Find and Replace';
+
+  @override
+  String get uiOpenFindAndReplacePanelCtrl64b41 =>
+      'Open find and replace panel (Ctrl+H)';
+
+  @override
+  String get uiFindInFile1eeed => 'Find in File';
+
+  @override
+  String get uiOpenFindPanelCtrlF7e5fe => 'Open find panel (Ctrl+F)';
+
+  @override
+  String get uiCutLine15cab => 'Cut Line';
+
+  @override
+  String get uiCutTheCurrentLine334fa => 'Cut the current line';
+
+  @override
+  String get uiDuplicateLineaa8ff => 'Duplicate Line';
+
+  @override
+  String get uiDuplicateTheCurrentLineBelowd1f09 =>
+      'Duplicate the current line below';
+
+  @override
+  String get uiDeleteLine7f02d => 'Delete Line';
+
+  @override
+  String get uiDeleteTheCurrentLinef4b3a => 'Delete the current line';
+
+  @override
+  String get uiMoveLineUpc6ad9 => 'Move Line Up';
+
+  @override
+  String get uiMoveTheCurrentLineUpceaab => 'Move the current line up';
+
+  @override
+  String get uiMoveLineDown01fee => 'Move Line Down';
+
+  @override
+  String get uiMoveTheCurrentLineDownd3235 => 'Move the current line down';
+
+  @override
+  String get uiSelectAll4a529 => 'Select All';
+
+  @override
+  String get uiSelectAllTextInFileaa7c5 => 'Select all text in file';
+
+  @override
+  String get uiMultiCursorAllOccurrences883f5 =>
+      'Multi-cursor: All Occurrences';
+
+  @override
+  String get uiAddCursorToAllOccurrencesOf9f787 =>
+      'Add cursor to all occurrences of selected text';
+
+  @override
+  String get uiFoldAll650bc => 'Fold All';
+
+  @override
+  String get uiFoldAllCodeBlocksInFile82e26 => 'Fold all code blocks in file';
+
+  @override
+  String get uiUnfoldAllfc26c => 'Unfold All';
+
+  @override
+  String get uiUnfoldAllFoldedCodeBlocks6a4c5 =>
+      'Unfold all folded code blocks';
+
+  @override
+  String get uiRunTests052c8 => 'Run Tests';
+
+  @override
+  String get uiRunTestsForTheCurrentProjectefe70 =>
+      'Run tests for the current project';
+
+  @override
+  String get uiClearTerminal9f2c2 => 'Clear Terminal';
+
+  @override
+  String get uiClearTerminalOutput33d3e => 'Clear terminal output';
+
+  @override
+  String get uiTogglePanele75e6 => 'Toggle Panel';
+
+  @override
+  String get uiHideShowBottomPanel99368 => 'Hide/show bottom panel';
+
+  @override
+  String get uiShowProblems5f204 => 'Show Problems';
+
+  @override
+  String get uiOpenProblemsPanelErrorsAndWarningse89fc =>
+      'Open problems panel (errors and warnings)';
+
+  @override
+  String get uiTypeACommandc4b0f => 'Type a command...';
+
+  @override
+  String get uiCommandsafff5 => 'COMMANDS';
+
+  @override
+  String get uiCopyPath9ffa1 => 'Copy Path';
+
+  @override
+  String get uiShareFile54019 => 'Share file';
+
+  @override
+  String get uiAddTerminalKey0d160 => 'Add Terminal Key';
+
+  @override
+  String get uiKeyLabelEGGitRun9cda2 => 'Key Label (e.g. Git, Run)';
+
+  @override
+  String get uiCommandOrSymbolc316d => 'Command or symbol';
+
+  @override
+  String get uiRow9f8a4 => 'Row:';
+
+  @override
+  String get uiRow105c7e => 'Row 1';
+
+  @override
+  String get uiRow27982b => 'Row 2';
+
+  @override
+  String get uiUiKeypadCustomizer6655b => 'UI & Keypad Customizer';
+
+  @override
+  String get uiResetDefaults384cd => 'Reset defaults';
+
+  @override
+  String get uiSave0d1a0 => 'Save';
+
+  @override
+  String get uiVirtualKeysc3b8c => 'Virtual Keys';
+
+  @override
+  String get uiTerminalTabsef0e0 => 'Terminal Tabs';
+
+  @override
+  String get uiSidebar055e3 => 'Sidebar';
+
+  @override
+  String get uiBottomNav94f09 => 'Bottom Nav';
+
+  @override
+  String get uiAiPromptJson4f27f => 'AI Prompt & JSON';
+
+  @override
+  String get uiLiveKeypadPreviewf1975 => 'LIVE KEYPAD PREVIEW:';
+
+  @override
+  String get uiButtonHeight2342f => 'Button Height';
+
+  @override
+  String get uiFontSize8ed0a => 'Font Size';
+
+  @override
+  String get uiCompact1RowModebef73 => 'Compact 1-row mode';
+
+  @override
+  String get uiShowMoreGridButton281ad => 'Show \"More\" (Grid) button';
+
+  @override
+  String get uiAddCustomKeyCommandb7ac6 => 'Add Custom Key / Command';
+
+  @override
+  String get uiTerminal04873 => 'Terminal';
+
+  @override
+  String get uiRun495ff => 'Run';
+
+  @override
+  String get uiBuildLogs62f5a => 'Build Logs';
+
+  @override
+  String get uiAppLogsAdb6bf9c => 'App Logs & ADB';
+
+  @override
+  String get uiProblemsa6e96 => 'Problems';
+
+  @override
+  String get uiDebugger320c7 => 'Debugger';
+
+  @override
+  String get uiScreenUsbeb3a8 => 'Screen & USB';
+
+  @override
+  String get uiExplorer13140 => 'Explorer';
+
+  @override
+  String get uiSearchc3592 => 'Search';
+
+  @override
+  String get uiStructure3acc1 => 'Structure';
+
+  @override
+  String get uiDiskAnalyzere7b49 => 'Disk Analyzer';
+
+  @override
+  String get uiProblems475df => 'Problems';
+
+  @override
+  String get uiPreview2379f => 'Preview';
+
+  @override
+  String get uiPackages44da3 => 'Packages';
+
+  @override
+  String get uiRun77b4f => 'Run';
+
+  @override
+  String get uiBuildApk81122 => 'Build APK';
+
+  @override
+  String get uiLiveShare69662 => 'Live Share';
+
+  @override
+  String get uiPlugins14dda => 'Plugins';
+
+  @override
+  String get uiIdeLogsa8477 => 'IDE Logs';
+
+  @override
+  String get uiShowMobileBottomNavigationd7bd8 =>
+      'Show Mobile Bottom Navigation';
+
+  @override
+  String get uiButtonFilesdabbe => 'Button \"Files\"';
+
+  @override
+  String get uiButtonEditora3327 => 'Button \"Editor\"';
+
+  @override
+  String get uiButtonTerminale0a43 => 'Button \"Terminal\"';
+
+  @override
+  String get uiCopyPromptForAiAgentdc01b => 'Copy Prompt for AI Agent';
+
+  @override
+  String get uiSort3f40d => 'Sort';
+
+  @override
+  String get uiFullUiCustomizerTabsCodeForAi7289f =>
+      '🎨 Full UI customizer, tabs & code for AI';
+
+  @override
+  String get uiHideToLeaveMoreSpaceForCustom9fa67 =>
+      'Hide to leave more space for custom command keys';
+
+  @override
+  String get uiUiLayoutSavedToQuantumPluginsUic1bc3 =>
+      'UI Layout saved to .quantum/plugins/ui_layout.json!';
+
+  @override
+  String get uiPromptAndJsonCopiedPasteIntoInf87e6 =>
+      '📋 Prompt and JSON copied! Paste into in-terminal agent.';
+
+  @override
+  String get uiLiveTweakUiExportLayoutForAi9b7b3 =>
+      'Live tweak UI & export layout for AI agent';
+
+  @override
+  String get uiReorderToggleKeysDragHandleToReorderc1c30 =>
+      'REORDER & TOGGLE KEYS (Drag handle to reorder):';
+
+  @override
+  String get uiTerminalPanelTabsToggleVisibilityDragTo20305 =>
+      'TERMINAL PANEL TABS (Toggle visibility & drag to reorder):';
+
+  @override
+  String get uiSidebarActivityBarToggleVisibilityDragToa0a51 =>
+      'SIDEBAR ACTIVITY BAR (Toggle visibility & drag to reorder):';
+
+  @override
+  String get uiQuickSwitcherBarAtTheBottomOf700dd =>
+      'Quick switcher bar at the bottom of the screen';
+
+  @override
+  String get uiRunAnAgentAgyClaudeInThe65167 =>
+      'Run an agent (agy / Claude) in the QuantumIDE terminal and ask it to change the UI — it edits the JSON plugin directly and updates live!';
+
+  @override
+  String get uiCustomizeButtonsTabs4f9c2 => 'Customize buttons & tabs';
+
+  @override
+  String uiAgentLayoutPrompt(String json) {
+    return '# Instruction for In-Terminal AI Agent (agy / Antigravity):\nSave the following JSON UI layout configuration to:\n`.quantum/plugins/ui_layout.json`\n(or to `/root/.quantum/plugins/ui_layout.json`)\n\nQuantumIDE will instantly apply the layout in real time!\n\n```json\n$json\n```\n';
+  }
+
+  @override
+  String uiLayoutKeyHeightFont(String height, String font) {
+    return 'Height: ${height}px | Font: ${font}px';
+  }
+
+  @override
+  String uiActiveKeysCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '# active keys',
+      one: '# active key',
+      zero: 'No active keys',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get scrBackToQuantumide799b18 => 'Back to QuantumIDE';
+
+  @override
+  String get scrBranchConversation681a60 => 'Branch conversation';
+
+  @override
+  String get scrViewAgentRun2ffcd0 => 'View agent run';
+
+  @override
+  String get scrOpenSidebar24d219 => 'Open sidebar';
+
+  @override
+  String get scrNewChat364e70 => 'New Chat';
+
+  @override
+  String get scrListeningSpeakYourMessage9f5f5f =>
+      '🎙️ Listening... Speak your message';
+
+  @override
+  String get scrAttachFiles137135 => 'Attach files';
+
+  @override
+  String get scrSearchChats9ad51d => 'Search chats';
+
+  @override
+  String get scrRenameChat3c1a5c => 'Rename chat';
+
+  @override
+  String get scrChatTitleebf6ab => 'Chat title';
+
+  @override
+  String get scrTableMarkdownCopiedToClipboardab1079 =>
+      'Table markdown copied to clipboard';
+
+  @override
+  String get scrTableCopiedAsCsvExcelFormat5b8991 =>
+      'Table copied as CSV (Excel format)';
+
+  @override
+  String get scrShareImageeed2ce => 'Share Image';
+
+  @override
+  String get scrSaveImage26b59e => 'Save Image';
+
+  @override
+  String get scrExpandTable2bc101 => 'Expand Table';
+
+  @override
+  String get scrCopyTableff4bcd => 'Copy Table';
+
+  @override
+  String get scrSearchWithinTable32a106 => 'Search within table…';
+
+  @override
+  String get scrEditMessage96116a => 'Edit message';
+
+  @override
+  String get scrMessageCopiedToClipboard06eaef => 'Message copied to clipboard';
+
+  @override
+  String get scrCopyResponse462164 => 'Copy Response';
+
+  @override
+  String get scrParametersCopied1560cd => 'Parameters copied';
+
+  @override
+  String get scrOutputCopied4f221e => 'Output copied';
+
+  @override
+  String get scrEditResend7e7f2d => 'Edit & resend';
+
+  @override
+  String get scrImageDeletedSuccessfullyddd079 => 'Image deleted successfully';
+
+  @override
+  String get scrRefreshGallery876b9a => 'Refresh Gallery';
+
+  @override
+  String get scrQrPreviewbb98ca => 'QR Preview';
+
+  @override
+  String get scrReloadPage6e41ee => 'Reload Page';
+
+  @override
+  String get scrMobileLivePreviewQre25d8e => 'Mobile Live Preview (QR)';
+
+  @override
+  String get scrOpenInBrowser56c8f9 => 'Open in Browser';
+
+  @override
+  String get scrNoFileSelectedf76f1c => 'No file selected';
+
+  @override
+  String get scrCopiedUrlToClipboard12c5db => 'Copied URL to clipboard';
+
+  @override
+  String get scrNetworkAdapter79a3f5 => 'Network Adapter';
+
+  @override
+  String get scrCopyUrl1ad646 => 'Copy URL';
+
+  @override
+  String get scrNoFilesOpenToPreview231b60 => 'No files open to preview';
+
+  @override
+  String get scrLivePreviewa62da9 => 'Live Preview';
+
+  @override
+  String get scrDeviceSimulatorIphoneGalaxyIpada43ef6 =>
+      'Device Simulator (iPhone, Galaxy, iPad)';
+
+  @override
+  String get scrGhpXxxxxxxxxxxxGithubPatXxxx888987 =>
+      'ghp_xxxxxxxxxxxx / github_pat_xxxx';
+
+  @override
+  String get scrOpenrouterApiKeySkOrV14cb859 =>
+      'OpenRouter API Key (sk-or-v1-...)';
+
+  @override
+  String get scrGoogleGeminiApiKey8b5435 => 'Google Gemini API Key';
+
+  @override
+  String get scrDeepseekApiKeyce51a0 => 'DeepSeek API Key';
+
+  @override
+  String get scrOpenaiApiKeyed0504 => 'OpenAI API Key';
+
+  @override
+  String get scrAnthropicClaudeApiKeye0b9b6 => 'Anthropic Claude API Key';
+
+  @override
+  String get scrGroqApiKey1edb3d => 'Groq API Key';
+
+  @override
+  String get scrXaiGrokApiKey055efa => 'xAI (Grok) API Key';
+
+  @override
+  String get scrMistralApiKey81c3ad => 'Mistral API Key';
+
+  @override
+  String get scrTabAutocompletef85f02 => 'Tab / Autocomplete';
+
+  @override
+  String get scrHoldCtrl0c459a => 'Hold Ctrl';
+
+  @override
+  String get scrHoldAlt9544e9 => 'Hold Alt';
+
+  @override
+  String get scrHoldShift2f4dec => 'Hold Shift';
+
+  @override
+  String get scrEnterConfirma7e58b => 'Enter / Confirm';
+
+  @override
+  String get scrPasteFromClipboard361c71 => 'Paste from clipboard';
+
+  @override
+  String get scrInterruptProcessCtrlC046af5 => 'Interrupt process (Ctrl+C)';
+
+  @override
+  String get scrUpHistory76d36e => 'Up (History)';
+
+  @override
+  String get scrSearchLogs1b1751 => 'Search logs...';
+
+  @override
+  String get scrNewTaskCronJob2ce82a => 'New Task / Cron Job';
+
+  @override
+  String get scrRecurringDailyCronJob06610e => 'Recurring Daily Cron Job';
+
+  @override
+  String get scrAddTask44e578 => 'Add Task';
+
+  @override
+  String get scrNoActiveTasksOrReminders9e9616 =>
+      'No Active Tasks or Reminders';
+
+  @override
+  String get scrTaskTitleEGDrinkWaterbc0391 => 'Task Title (e.g. Drink Water)';
+
+  @override
+  String get scrPromptInstructionEGRemindMe42bd2d =>
+      'Prompt / Instruction (e.g. Remind me to drink water)';
+
+  @override
+  String get scrTelegramBridgeConfiguredc1f885 => 'Telegram bridge configured!';
+
+  @override
+  String get scrBotTokenFromBotfather7028e0 => 'Bot Token (from @BotFather)';
+
+  @override
+  String get scrAllowedChatIdOptionalFilter79d0a1 =>
+      'Allowed Chat ID (optional filter)';
+
+  @override
+  String get scrLeaveBlankToAllowAnyChat92a58a =>
+      'Leave blank to allow any chat, or restrict to your Telegram ID.';
+
+  @override
+  String get scrMcpMarketplace3cd9c7 => 'MCP Marketplace';
+
+  @override
+  String get scrReconnectAllc27d36 => 'Reconnect all';
+
+  @override
+  String get scrStorageAccessFrameworkSaf50ac11 =>
+      'Storage Access Framework (SAF)';
+
+  @override
+  String get scrAgentMemoryRecall2bfa1b => 'Agent Memory & Recall';
+
+  @override
+  String get scrEnableLongTermRagMemoryStore73f349 =>
+      'Enable Long-Term RAG Memory Store';
+
+  @override
+  String get scr2Threadsf113dd => '2 threads';
+
+  @override
+  String get scr4Threadsa924fa => '4 threads';
+
+  @override
+  String get scr6Threadsf8fb37 => '6 threads';
+
+  @override
+  String get scr8Threads5795d5 => '8 threads';
+
+  @override
+  String get scrCpu0aa1cde => 'CPU (0)';
+
+  @override
+  String get scr8Layers4c8ecb => '8 Layers';
+
+  @override
+  String get scr16Layers09879c => '16 Layers';
+
+  @override
+  String get scr24Layers3619b2 => '24 Layers';
+
+  @override
+  String get scr32Layers81c43f => '32 Layers';
+
+  @override
+  String get scr10Fast09026f => '10 (Fast)';
+
+  @override
+  String get scr20Balancedb48e84 => '20 (Balanced)';
+
+  @override
+  String get scr30High257fd3 => '30 (High)';
+
+  @override
+  String get scr50Ultra377fcc => '50 (Ultra)';
+
+  @override
+  String get scr11Squarefb20a9 => '1:1 Square';
+
+  @override
+  String get scr169Landscapecbee15 => '16:9 Landscape';
+
+  @override
+  String get scr916Portrait9942b6 => '9:16 Portrait';
+
+  @override
+  String get scrEulerA1c4180 => 'Euler A';
+
+  @override
+  String get scrDpm2m9fb4d2 => 'DPM++ 2M';
+
+  @override
+  String get scrImportGgufModel49311e => 'Import GGUF / Model';
+
+  @override
+  String get scrPersonaName4a8baf => 'Persona Name';
+
+  @override
+  String get scrEGPythonExpert4fca29 => 'e.g. Python Expert';
+
+  @override
+  String get scrSystemPromptInstructions6f7595 => 'System Prompt Instructions';
+
+  @override
+  String get scrYouAreAnExpertPythonEngineerc7c260 =>
+      'You are an expert Python engineer...';
+
+  @override
+  String get scrWipeAllAppDataa3403e => 'Wipe All App Data?';
+
+  @override
+  String get scrWipeEverything68c59b => 'Wipe Everything';
+
+  @override
+  String get scrAllChatHistoryWipedCleanly0d53ed =>
+      'All chat history wiped cleanly.';
+
+  @override
+  String get scrVersion100Build19ef9ff => 'Version 1.0.0 (Build 1)';
+
+  @override
+  String get scrWipeAllLocalData4d16fb => 'Wipe All Local Data';
+
+  @override
+  String get scrHermesMemoryUpdatedSuccessfully843899 =>
+      'Hermes memory updated successfully!';
+
+  @override
+  String get scrResetEvolutionMemory3ece62 => 'Reset Evolution Memory?';
+
+  @override
+  String get scrMemoryResetToCleanDefaults07ce20 =>
+      'Memory reset to clean defaults.';
+
+  @override
+  String get scrResetMemoryToDefaultsf56fd0 => 'Reset Memory to Defaults';
+
+  @override
+  String get scrSystemPersonas7d1565 => 'System Personas';
+
+  @override
+  String get scrMakeDefault99e945 => 'Make Default';
+
+  @override
+  String get scrGenerationParametersSaved461ab5 =>
+      'Generation parameters saved!';
+
+  @override
+  String get scrGlobalSystemPromptOptionalbe8e4d =>
+      'Global System Prompt (optional)';
+
+  @override
+  String get scrDefaultGlobalInstructionsPrependedToAll00ce2d =>
+      'Default global instructions prepended to all chats...';
+
+  @override
+  String get scrMakeDefaultProvideraed357 => 'Make Default Provider';
+
+  @override
+  String get scrProviderTyped67c82 => 'Provider Type';
+
+  @override
+  String get scrDisplayName8d6b34 => 'Display Name';
+
+  @override
+  String get scrBaseUrl1dbd61 => 'Base URL';
+
+  @override
+  String get scrModelNameId66e1ea => 'Model Name / ID';
+
+  @override
+  String get scrEGGpt4oOpencodeZenbf7902 => 'e.g. gpt-4o, opencode-zen';
+
+  @override
+  String get scrAutoExtractedAccessTokenFromCallback773cab =>
+      '✨ Auto-extracted access token from callback URL!';
+
+  @override
+  String get scrFastmcpCalcfa794d => 'FastMCP Calc';
+
+  @override
+  String get scrPcToolsSse983c70 => 'PC Tools (SSE)';
+
+  @override
+  String get scrNotionMcpfddf9b => 'Notion MCP';
+
+  @override
+  String get scrGithubMcp8d959f => 'GitHub MCP';
+
+  @override
+  String get scrLinearMcp548d2e => 'Linear MCP';
+
+  @override
+  String get scrLocalMemory1c25a1 => 'Local Memory';
+
+  @override
+  String get scrServerNameOptional44927d => 'Server Name (optional)';
+
+  @override
+  String get scrEGLinearMcpNotionMcp27e6f7 =>
+      'e.g. Linear MCP / Notion MCP / GitHub MCP';
+
+  @override
+  String get scrServerUrl1d5d1e => 'Server URL';
+
+  @override
+  String get scrHeaderKeyName981a3b => 'Header Key Name';
+
+  @override
+  String get scrEGXApiKeyNotion114800 => 'e.g. X-API-Key, Notion-Version';
+
+  @override
+  String get scrPasteTokene4e79a => 'Paste Token';
+
+  @override
+  String get scrOauthAuthorizationUrlPortal502dee =>
+      'OAuth Authorization URL / Portal';
+
+  @override
+  String get scrAccessTokenOrRedirectCallbackUrl27da2d =>
+      'Access Token OR Redirect Callback URL';
+
+  @override
+  String get scrPasteAutoExtractToken52b272 => 'Paste & Auto-Extract Token';
+
+  @override
+  String get scrToggleMcpServers51b281 => 'Toggle MCP servers';
+
+  @override
+  String get scrOpenInEditore7f612 => 'Open in Editor';
+
+  @override
+  String get scrFileDoesNotExist45372e => 'File does not exist';
+
+  @override
+  String get scrExtractZipe03f9b => 'Extract ZIP';
+
+  @override
+  String get scrCompressToZiped33ff => 'Compress to ZIP';
+
+  @override
+  String get scrClosePreviewed326d => 'Close Preview';
+
+  @override
+  String get scrSortFiles0251b8 => 'Sort Files';
+
+  @override
+  String get scrSearchInFolder463d56 => 'Search in folder...';
+
+  @override
+  String get scrScanProject997f01 => 'Scan Project';
+
+  @override
+  String get scrPreviousMatch2504a1 => 'Previous Match';
+
+  @override
+  String get scrNextMatch7b9643 => 'Next Match';
+
+  @override
+  String get scrToggleReplacebcfb9c => 'Toggle Replace';
+
+  @override
+  String get scrReplaceCurrentae13d7 => 'Replace Current';
+
+  @override
+  String get scrReplaceAll9bc1c6 => 'Replace All';
+
+  @override
+  String get scrOpenAtLeast2FilesTo71f9ee =>
+      'Open at least 2 files to use split view';
+
+  @override
+  String get scrForcePush87477f => 'Force Push';
+
+  @override
+  String get scrOpenASqliteDatabase26ac1f => 'Open a SQLite database';
+
+  @override
+  String get scrBrowseFiles91b808 => 'Browse Files';
+
+  @override
+  String get scrSelectFromTableName9c24ea => 'SELECT * FROM table_name';
+
+  @override
+  String get scrRegularExpression469415 => 'Regular Expression';
+
+  @override
+  String get scrICaseInsensitive618b07 => 'i (Case-Insensitive)';
+
+  @override
+  String get scrMMultiLine4c31cd => 'm (Multi-Line)';
+
+  @override
+  String get scrSDotAll6c8dc6 => 's (Dot-All)';
+
+  @override
+  String get scrTestStringa5103f => 'Test String';
+
+  @override
+  String get scrEnterRegexPattern4f16a7 => 'Enter regex pattern...';
+
+  @override
+  String get scrEnterTestStringcc7e1a => 'Enter test string...';
+
+  @override
+  String get scrEnterTextf211cc => 'Enter text...';
+
+  @override
+  String get scrRetrySetupbdcb0f => 'Retry Setup';
+
+  @override
+  String get scrCopiedToClipboard0e7383 => 'Copied to clipboard';
+
+  @override
+  String get scrSendRequest590b37 => 'Send Request';
+
+  @override
+  String get scrRequestBodyJsonf8d74a => 'Request body (JSON)';
+
+  @override
+  String get scrCopyResponsefab0fa => 'Copy response';
+
+  @override
+  String get scrCodeCopiedToClipboard7b46fa => 'Code copied to clipboard';
+
+  @override
+  String get scrAuto30278b => 'Refresh page';
+
+  @override
+  String get scrAutoef590d => 'Clone by URL';
+
+  @override
+  String get scrAutob3fd71 => 'Create token in browser (1 click)';
+
+  @override
+  String get scrAutoa3cf8d => 'Clone public repository by link';
+
+  @override
+  String get scrAuto90edc1 => 'Clone by URL / owner/repo';
+
+  @override
+  String get scrAuto9da8b4 => 'Download all';
+
+  @override
+  String get scrAuto8051f2 => 'Search repositories or paste URL…';
+
+  @override
+  String get scrAuto9b55d0 => 'Branch (optional, e.g. main)';
+
+  @override
+  String get scrAutocb2447 => 'Paste from clipboard';
+
+  @override
+  String get scrAutoaf4603 => 'Check for package updates';
+
+  @override
+  String get scrAuto22b8b5 => 'Update package';
+
+  @override
+  String get scrAuto35b97b => 'Create plugin';
+
+  @override
+  String get scrAutobd829e => 'Edit code';
+
+  @override
+  String get scrAuto3aac83 => 'Delete plugin?';
+
+  @override
+  String get scrAuto6331bf => 'Delete plugin';
+
+  @override
+  String get scrAuto5f6218 => 'Plugin name';
+
+  @override
+  String get scrAutocf8a38 => 'Markdown copied to clipboard';
+
+  @override
+  String get scrAutof5f69b => 'Open editor';
+
+  @override
+  String get scrAutoedd9ba => 'Copy Markdown';
+
+  @override
+  String get scrAuto780f33 => 'Error text copied';
+
+  @override
+  String get scrAuto7f8ef7 => 'Entry copied';
+
+  @override
+  String get scrAuto042814 => 'Background memory cleared';
+
+  @override
+  String get scrAuto86485c => 'Logs copied to clipboard';
+
+  @override
+  String get scrAutoa51b48 => 'Search logs…';
+
+  @override
+  String get scrAutoe0dd3d => 'HEX copied';
+
+  @override
+  String get scrAuto8341cd => 'Paste HEX';
+
+  @override
+  String get scrAuto051263 => 'Paste Color()';
+
+  @override
+  String get scrAutob9a1cb => 'Copy HEX';
+
+  @override
+  String get scrAuto1d8f49 => 'Commit SHA copied!';
+
+  @override
+  String get scrAutof671df => 'DIFF AND FILE CHANGES:';
+
+  @override
+  String get scrAutocee413 => 'Git Graph (All branches)';
+
+  @override
+  String get scrAuto181337 => 'No commits found';
+
+  @override
+  String get scrAuto10a0b9 => 'Copy SHA';
+
+  @override
+  String get scrAuto6c9b40 => 'Refresh Git tree';
+
+  @override
+  String get scrAuto80a8ba => 'Search by message, author, SHA or branch…';
+
+  @override
+  String get scrAuto198429 => 'Refresh data';
 }
