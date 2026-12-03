@@ -103,10 +103,16 @@ Future<void> _captureRepaintKey(GlobalKey key, List<String> outputPaths) async {
     final bytes = byteData.buffer.asUint8List();
 
     for (final path in outputPaths) {
-      final f = File(path);
-      await f.parent.create(recursive: true);
-      await f.writeAsBytes(bytes);
-      debugPrint('Saved screenshot: $path (${bytes.length} bytes)');
+      // Artifact locations are environment-specific; a missing/unwritable
+      // directory must not fail the capture test.
+      try {
+        final f = File(path);
+        await f.parent.create(recursive: true);
+        await f.writeAsBytes(bytes);
+        debugPrint('Saved screenshot: $path (${bytes.length} bytes)');
+      } catch (e) {
+        debugPrint('Skipped screenshot $path: $e');
+      }
     }
   } catch (e, st) {
     debugPrint('Error saving screenshot: $e\n$st');
@@ -141,6 +147,7 @@ void main() {
     });
 
     final runtime = RuntimeService();
+    final prefs = await SharedPreferences.getInstance();
     final settings = SettingsState(
       openrouterApiKey: 'demo-key',
     );
@@ -295,13 +302,13 @@ void main() {
       overrides: [
         quantumAiAgentServiceProvider.overrideWith((ref) => agent),
         settingsProvider.overrideWith((ref) {
-          final s = SettingsService();
+          final s = SettingsService(prefs);
           s.state = settings;
           return s;
         }),
         workspaceProvider.overrideWith(
-          (ref) => WorkspaceNotifier(ref)
-            ..setWorkspace('/root/projects/quantum_ide'),
+          (ref) => WorkspaceNotifier(ref, prefs)
+            ..setWorkspace(Directory.current.path),
         ),
       ],
       child: MaterialApp(

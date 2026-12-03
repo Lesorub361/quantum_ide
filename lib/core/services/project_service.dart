@@ -1521,24 +1521,36 @@ fi
     } catch (_) {}
   }
 
+  /// `Directory.existsSync()` throws a `FileSystemException` when the path is
+  /// unreadable (e.g. `/root` for a non-root user), so every probe is guarded.
+  bool _dirExists(String path) {
+    try {
+      return Directory(path).existsSync();
+    } catch (_) {
+      return false;
+    }
+  }
+
   String _getAndroidSdkPath() {
     if (Platform.isAndroid) {
       return '/root/android-sdk';
     }
-    if (Directory('/root/android-sdk').existsSync()) {
-      return '/root/android-sdk';
-    }
-    if (Directory('/usr/lib/android-sdk').existsSync()) {
-      return '/usr/lib/android-sdk';
+    const candidates = <String>[
+      '/root/android-sdk',
+      '/usr/lib/android-sdk',
+    ];
+    for (final candidate in candidates) {
+      if (_dirExists(candidate)) return candidate;
     }
     final home = Platform.environment['HOME'] ?? '/root';
     final userSdk = p.join(home, 'Android', 'Sdk');
-    if (Directory(userSdk).existsSync()) {
+    if (_dirExists(userSdk)) {
       return userSdk;
     }
-    return Platform.environment['ANDROID_HOME'] ?? 
-           Platform.environment['ANDROID_SDK_ROOT'] ?? 
-           p.join(home, 'android-sdk');
+    final envSdk = Platform.environment['ANDROID_HOME'] ??
+        Platform.environment['ANDROID_SDK_ROOT'];
+    if (envSdk != null && envSdk.isNotEmpty) return envSdk;
+    return p.join(home, 'android-sdk');
   }
 
   Future<void> _createFile(String path, String content) async {

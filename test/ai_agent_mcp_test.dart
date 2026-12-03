@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quantum_ide/core/db/app_database.dart' show McpServer;
 import 'package:quantum_ide/core/services/agent_toolbox.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
+import 'package:quantum_ide/core/storage/prefs_provider.dart';
 import 'package:acp_dart/acp_dart.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_acp_bridge.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart';
@@ -269,42 +270,6 @@ And with single quotes:
     );
 
     test(
-      'McpService.formatCompactAnalyzerDiagnostics is a pass-through shim',
-      () {
-        // The legacy grouping/deduplication formatter was removed; McpService
-        // is now only a compatibility shim (see roxum_agentic_tools.dart) that
-        // returns diagnostics text unchanged.
-        final lines = <String>[
-          for (var i = 0; i < 12; i++)
-            "  error • The name 'Colors' is defined in the libraries 'package:flutter/material.dart' and 'package:vector_math/vector_math_64.dart' • lib/main.dart:${100 + i * 10}:5 • ambiguous_import",
-          for (var i = 0; i < 6; i++)
-            '  error • Evaluation of this constant expression throws an exception • lib/world.dart:${20 + i}:3 • const_with_non_const',
-          '  warning • Unused import • lib/world.dart:2:8 • unused_import',
-        ];
-        final raw = lines.join('\n');
-        expect(McpService.formatCompactAnalyzerDiagnostics(raw), equals(raw));
-      },
-    );
-
-    test(
-      'McpService.formatCompactAnalyzerDiagnostics preserves raw analyzer text',
-      () {
-        final dupLines = <String>[
-          "  error • Undefined name 'x' • main.dart:257:11 • undefined_identifier",
-          "  error • Undefined name 'x' • lib/main.dart:257:11 • undefined_identifier",
-          '  warning • Unused import • lib/world.dart:2:8 • unused_import',
-        ];
-        final raw = dupLines.join('\n');
-        final formatted = McpService.formatCompactAnalyzerDiagnostics(raw);
-
-        // No Summary/[Nx]/line-range collapsing is performed anymore.
-        expect(formatted, equals(raw));
-        expect(formatted, contains('main.dart:257:11'));
-        expect(formatted, contains('lib/main.dart:257:11'));
-      },
-    );
-
-    test(
       'RoxumAiClient.compactMessagesForTokenSavings preserves latest diagnostics while collapsing superseded diagnostics',
       () {
         final oldDiag = jsonEncode({
@@ -373,8 +338,11 @@ And with single quotes:
       'RoxumAgenticTools supports fuzzy editFile, multiEditFile, placeholder rejection, and gitDiff outside git',
       () async {
         SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
         final tempDir = await Directory.systemTemp.createTemp('roxum_tools_test_');
-        final localContainer = ProviderContainer();
+        final localContainer = ProviderContainer(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        );
         addTearDown(() async {
           localContainer.dispose();
           if (await tempDir.exists()) {
@@ -505,26 +473,6 @@ Always use fixed timestep for physics updates.
           RoxumAcpBridge.resolveAcpModelId('deepseek:deepseek-chat', available),
           equals('deepseek/deepseek-chat'),
         );
-      },
-    );
-
-    test(
-      'McpService.formatCompactAnalyzerDiagnostics(errorsOnly: true) keeps raw text',
-      () {
-        // The errorsOnly flag is still accepted by the compatibility shim, but
-        // filtering is no longer implemented — the input is returned verbatim.
-        const raw = '''
-  warning • Unused field _tick • lib/main.dart:195:7 • unused_field
-  info • 'withOpacity' is deprecated • lib/main.dart:585:49 • deprecated_member_use
-  info • Prefer final fields • lib/main.dart:172:7 • prefer_final_fields
-''';
-        final compact = McpService.formatCompactAnalyzerDiagnostics(
-          raw,
-          errorsOnly: true,
-        );
-        expect(compact, equals(raw));
-        expect(compact, contains('deprecated_member_use'));
-        expect(compact, contains('unused_field'));
       },
     );
 

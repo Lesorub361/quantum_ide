@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -80,7 +81,7 @@ class AppDatabase extends _$AppDatabase {
       ]);
     });
     // ignore: avoid_print
-    print('Seeded default personas at $now');
+    debugPrint('Seeded default personas at $now');
   }
 }
 

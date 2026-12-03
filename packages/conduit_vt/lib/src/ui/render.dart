@@ -3,6 +3,7 @@ import 'dart:math' show max, min;
 import 'dart:ui';
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/widgets.dart';
 import 'package:conduit_vt/src/core/buffer/cell_offset.dart';
 import 'package:conduit_vt/src/core/buffer/range.dart';
@@ -466,8 +467,17 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
       size.height.round(),
     );
     if (attached) {
-      markNeedsLayout();
       markNeedsPaint();
+      // `_applyTerminalResize` is also reached from `performLayout`; calling
+      // `markNeedsLayout` there re-dirties the render object mid-layout and
+      // triggers "mutated in its own performLayout". Only request a layout when
+      // we are outside the layout/paint phase, otherwise paint is enough.
+      final phase = SchedulerBinding.instance.schedulerPhase;
+      if (phase == SchedulerPhase.persistentCallbacks) {
+        markNeedsPaint();
+      } else {
+        markNeedsLayout();
+      }
     }
   }
 

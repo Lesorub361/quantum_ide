@@ -870,16 +870,8 @@ class RoxumAgenticTools {
         workingDirectory: workspacePath,
         timeout: const Duration(seconds: 75),
       );
-      final compact = McpService.formatCompactAnalyzerDiagnostics(
-        res.combined,
-        errorsOnly: true,
-      );
-      final withSnippets = await McpService.appendErrorSourceSnippets(
-        workspacePath,
-        compact,
-      );
-      if (withSnippets.trim().isNotEmpty) {
-        return RoxumToolExecutionResult(success: true, output: withSnippets);
+      if (res.combined.trim().isNotEmpty) {
+        return RoxumToolExecutionResult(success: true, output: res.combined);
       }
     } else if (await tsconfig.exists()) {
       final res = await runtime.runCommandDetailed(
@@ -887,13 +879,12 @@ class RoxumAgenticTools {
         workingDirectory: workspacePath,
         timeout: const Duration(seconds: 60),
       );
-      final compact = McpService.formatCompactAnalyzerDiagnostics(
-        res.combined,
-        errorsOnly: true,
-      );
+      final compact = res.combined;
       return RoxumToolExecutionResult(
         success: true,
-        output: compact.isEmpty ? 'Summary: 0 error(s). No issues found.' : compact,
+        output: compact.trim().isEmpty
+            ? 'Summary: 0 error(s). No issues found.'
+            : compact,
       );
     }
 
@@ -1074,16 +1065,7 @@ class RoxumAgenticTools {
                 timeout: const Duration(seconds: 30),
               );
               if (res.combined.trim().isNotEmpty) {
-                final compact = McpService.formatCompactAnalyzerDiagnostics(
-                  res.combined,
-                  errorsOnly: true,
-                );
-                final fullDiag = await McpService.appendErrorSourceSnippets(
-                  workspacePath,
-                  compact,
-                  maxSnippets: 8,
-                );
-                notes.write('\n\n[Diagnostics for $rel]\n$fullDiag');
+                notes.write('\n\n[Diagnostics for $rel]\n${res.combined}');
               }
             }
           } catch (_) {}
@@ -2103,19 +2085,3 @@ done
   }
 }
 
-
-/// Compatibility shim for the removed legacy MCP service. Diagnostics helpers
-/// are pass-through now; MCP is handled by PocketStrike's manager.
-class McpService {
-  static String formatCompactAnalyzerDiagnostics(
-    String text, {
-    bool errorsOnly = false,
-  }) =>
-      text;
-  static Future<String> appendErrorSourceSnippets(
-    String workspacePath,
-    String text, {
-    int maxSnippets = 6,
-  }) async =>
-      text;
-}

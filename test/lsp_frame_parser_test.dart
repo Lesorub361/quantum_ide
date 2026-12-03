@@ -34,7 +34,11 @@ void main() {
       const second = '{"id":2,"text":"Второй"}';
       final combined = [..._encodeLspFrame(first), ..._encodeLspFrame(second)];
 
-      final splitAt = combined.length ~/ 2;
+      // Split *inside* the first frame's body: `combined.length ~/ 2` can land
+      // exactly on the frame boundary, which trivially passes without ever
+      // exercising partial-frame buffering.
+      final splitAt = _encodeLspFrame(first).length - 1;
+      expect(combined.length ~/ 2, isNot(splitAt));
       expect(parser.addBytes(combined.sublist(0, splitAt)), isEmpty);
       final rest = parser.addBytes(combined.sublist(splitAt));
 

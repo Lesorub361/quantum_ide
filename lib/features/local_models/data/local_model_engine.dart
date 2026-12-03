@@ -217,7 +217,7 @@ class LocalLlamaNativeService {
     final file = File(effectivePath);
     if (!file.existsSync()) {
       if (kDebugMode) {
-        print('[LocalLlama] File does not exist: $effectivePath');
+        debugPrint('[LocalLlama] File does not exist: $effectivePath');
       }
       return false;
     }
@@ -260,7 +260,7 @@ class LocalLlamaNativeService {
         );
       } catch (loadErr) {
         if (kDebugMode) {
-          print(
+          debugPrint(
               '[LocalLlama] First attempt failed ($loadErr), retrying with minimal config');
         }
         await newController.loadModel(
@@ -276,13 +276,13 @@ class LocalLlamaNativeService {
       await clearContext();
 
       if (kDebugMode) {
-        print(
+        debugPrint(
             '[LocalLlama] Successfully loaded GGUF model: $effectivePath');
       }
       return true;
     } catch (e) {
       if (kDebugMode) {
-        print('[LocalLlama] Error loading model: $e');
+        debugPrint('[LocalLlama] Error loading model: $e');
       }
       return false;
     } finally {

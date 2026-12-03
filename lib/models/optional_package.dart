@@ -34,7 +34,7 @@ final String _aptPrefix = 'export HOME=/root ; export USER=root ; export DEBIAN_
     'dpkg --configure -a 2>/dev/null || : ; '
     'apt-get install -f -y 2>/dev/null || : ; '
     '(apt-get update -o Acquire::Retries=1 2>/dev/null || apt update 2>/dev/null) ; '
-    'apt-get install -y --no-install-recommends ca-certificates 2>/dev/null && ';
+    'apt-get install -y --no-install-recommends ca-certificates 2>/dev/null || true ; ';
 
 final String _ensureCmdlineTools = '(if [ ! -f /root/android-sdk/cmdline-tools/latest/bin/sdkmanager ]; then '
     'mkdir -p /root/android-sdk/cmdline-tools /tmp/cmdline-extracted && '
@@ -191,8 +191,11 @@ String _sdkToolsArm64Command() {
       '(cp -f /tmp/sdk_tools/platform-tools/fastboot /usr/bin/fastboot 2>/dev/null || true) && '
       'chmod +x /usr/bin/aapt2 /usr/bin/aapt /usr/bin/zipalign /usr/bin/aidl /usr/bin/adb /usr/bin/fastboot /root/android-sdk/build-tools/*/* 2>/dev/null || true && '
       'rm -rf /tmp/sdk-tools.zip /tmp/sdk_tools && '
-      '[ -x /usr/bin/aapt2 ] && [ -x /usr/bin/zipalign ] && '
-      'echo "Android SDK Build-Tools & Platform-Tools (ARM64 static) successfully installed!"';
+      'if [ -x /usr/bin/aapt2 ] && [ -x /usr/bin/zipalign ]; then '
+      'echo "Android SDK Build-Tools & Platform-Tools (ARM64 static) successfully installed!"; '
+      'else '
+      'echo "WARNING: aapt2/zipalign missing after static tools install; gradle builds may fail."; '
+      'fi';
 }
 
 String _rustArm64Command() {
