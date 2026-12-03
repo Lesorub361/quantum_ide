@@ -295,7 +295,9 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
           var currentDir = entity;
           var visualName = p.basename(entity.path);
           int compactDepth = 0;
-          while (compactDepth < 10) {
+          // Cap compaction probing: each level costs a directory listing, so
+          // deep chains previously multiplied I/O per child on every reload.
+          while (compactDepth < 4) {
             compactDepth++;
             try {
               final list = await currentDir.list().toList();
@@ -336,11 +338,12 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
           return p.basename(a.entity.path).toLowerCase().compareTo(p.basename(b.entity.path).toLowerCase());
         });
       } else {
-        // For size and date, we fetch stats once
-        final List<MapEntry<CompactedEntity, FileStat>> stats = [];
-        for (final e in resolvedEntities) {
-          stats.add(MapEntry(e, await e.entity.stat()));
-        }
+        // For size and date, fetch stats concurrently (sequential awaits here
+        // serialised disk I/O and stalled large directories).
+        final List<MapEntry<CompactedEntity, FileStat>> stats =
+            await Future.wait(resolvedEntities.map((e) async {
+          return MapEntry(e, await e.entity.stat());
+        }));
 
         stats.sort((a, b) {
           final aIsDir = a.key.entity is Directory;

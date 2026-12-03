@@ -1191,27 +1191,9 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
             width: double.infinity,
             child: ElevatedButton(
               onPressed: () {
-                ref.read(packageServiceProvider.notifier).installPackage(sdkPkg!);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    backgroundColor: theme.colorScheme.surfaceContainerHigh,
-                    behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    content: Text(
-                      AppLocalizations.of(context)!.initializingDevEnvironment,
-                      style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontWeight: FontWeight.w500),
-                    ),
-                    action: SnackBarAction(
-                      label: AppLocalizations.of(context)!.viewAction,
-                      textColor: theme.colorScheme.primary,
-                      onPressed: () {
-                        if (context.mounted) {
-                          context.push('/terminal');
-                        }
-                      },
-                    ),
-                  ),
-                );
+                // Use the streaming install dialog (real exit-code + error UI)
+                // instead of fire-and-forget terminal dispatch.
+                PackageInstallDialog.show(context, sdkPkg!);
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: theme.colorScheme.onPrimary,
@@ -1432,27 +1414,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
             width: double.infinity,
             child: ElevatedButton(
               onPressed: () {
-                ref.read(packageServiceProvider.notifier).installPackage(fixPkg!);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    backgroundColor: theme.colorScheme.surfaceContainerHigh,
-                    behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    content: Text(
-                      AppLocalizations.of(context)!.runningWrenchFix,
-                      style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontWeight: FontWeight.w500),
-                    ),
-                    action: SnackBarAction(
-                      label: AppLocalizations.of(context)!.viewAction,
-                      textColor: theme.colorScheme.primary,
-                      onPressed: () {
-                        if (context.mounted) {
-                          context.push('/terminal');
-                        }
-                      },
-                    ),
-                  ),
-                );
+                PackageInstallDialog.show(context, fixPkg!);
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: onCardColor,
@@ -1555,27 +1517,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
             width: double.infinity,
             child: ElevatedButton(
               onPressed: () {
-                ref.read(packageServiceProvider.notifier).installPackage(enginePkg!);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    backgroundColor: theme.colorScheme.surfaceContainerHigh,
-                    behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    content: Text(
-                      isRu ? 'Настройка Flutter Release Build Engine...' : 'Configuring Flutter Release Build Engine...',
-                      style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontWeight: FontWeight.w500),
-                    ),
-                    action: SnackBarAction(
-                      label: AppLocalizations.of(context)!.viewAction,
-                      textColor: theme.colorScheme.primary,
-                      onPressed: () {
-                        if (context.mounted) {
-                          context.push('/terminal');
-                        }
-                      },
-                    ),
-                  ),
-                );
+                PackageInstallDialog.show(context, enginePkg!);
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: accentColor,

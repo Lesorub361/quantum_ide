@@ -210,10 +210,32 @@ class AgentEngine {
         for (final call in toolCalls) {
           yield AgentToolCallStartedEvent(call);
         }
+        // Loop guard for the parallel path too: normalise read-like calls and
+        // flag any call that would be the 3rd consecutive identical target.
+        final batchSignatures = <String>[
+          for (final call in toolCalls)
+            _loopSignature(call.name, call.argumentsJson),
+        ];
+        final batchLooping = <bool>[];
+        final probe = List<String>.from(recentSignatures);
+        for (final sig in batchSignatures) {
+          probe.add(sig);
+          if (probe.length > 3) probe.removeAt(0);
+          batchLooping.add(probe.length == 3 && probe.every((s) => s == sig));
+        }
         final results = await Future.wait(
           List.generate(toolCalls.length, (i) async {
             final call = toolCalls[i];
             final tool = resolvedTools[i]!;
+            if (batchLooping[i]) {
+              return (
+                observation:
+                    'Loop detected: "${tool.name}" was called 3 times in a row '
+                    'for the same target. Use the content already in the '
+                    'conversation instead of re-reading it.',
+                isError: true,
+              );
+            }
             final decoded = _decodeArgsStrict(call.argumentsJson);
             if (decoded.error != null) {
               return (
@@ -237,7 +259,7 @@ class AgentEngine {
         for (var i = 0; i < toolCalls.length; i++) {
           final call = toolCalls[i];
           final res = results[i];
-          recentSignatures.add('${call.name}::${call.argumentsJson.trim()}');
+          recentSignatures.add(batchSignatures[i]);
           if (recentSignatures.length > 3) {
             recentSignatures.removeAt(0);
           }

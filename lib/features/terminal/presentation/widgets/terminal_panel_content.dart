@@ -2172,8 +2172,10 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
     bool isSecondary = false,
     bool autoResize = true,
   }) {
-    final terminalFontSize = ref.watch(settingsProvider).terminalFontSize;
-    final terminalThemeName = ref.watch(settingsProvider).terminalTheme;
+    final terminalFontSize =
+        ref.watch(settingsProvider.select((s) => s.terminalFontSize));
+    final terminalThemeName =
+        ref.watch(settingsProvider.select((s) => s.terminalTheme));
     final theme = _getTerminalTheme(terminalThemeName);
     final isMobile =
         Platform.isAndroid ||
