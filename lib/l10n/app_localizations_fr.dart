@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -485,7 +486,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get findModels => 'Trouver des modèles';
 
   @override
-  String get searchModelHint => 'Rechercher par nom de modèle...';
+  String get searchModelHint => 'Rechercher un modèle (qwen, gemini, free...)';
 
   @override
   String get customModelHint => 'Ou saisissez le nom du modèle manuellement...';
@@ -1753,7 +1754,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String folderLabel(String name) {
-    return 'Folder: $name';
+    return 'Dossier';
   }
 
   @override
@@ -2037,8 +2038,8 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String filesChangedCount(int count, int additions, int deletions) {
-    return 'Files changed: $count (+$additions -$deletions)';
+  String filesChangedCount(int count) {
+    return '$count fichier(s)';
   }
 
   @override
@@ -2112,7 +2113,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get applied => 'Applied';
 
   @override
-  String get resolveConflictTooltip => 'Resolve conflict';
+  String get resolveConflictTooltip => 'Résoudre le conflit';
 
   @override
   String get panel1 => 'PANEL 1';
@@ -3103,7 +3104,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get revertFile => 'Annuler les modifications';
 
   @override
-  String conduitPreviewTitle(String label) => 'Aperçu : $label';
+  String conduitPreviewTitle(String label) {
+    return 'Aperçu : $label';
+  }
 
   @override
   String get conduitTabTerminal => 'Terminal';
@@ -3125,7 +3128,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get conduitQuickPresets => 'Préréglages rapides (1 clic)';
 
   @override
-  String conduitFontSizeLabel(String size) => 'Taille de police : $size';
+  String conduitFontSizeLabel(String size) {
+    return 'Taille de police : $size';
+  }
 
   @override
   String get conduitFontLabel => 'Police';
@@ -3139,8 +3144,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Pour claviers USB / Bluetooth : ne pas afficher le clavier virtuel Android au toucher';
 
   @override
-  String conduitPaletteAndBg(int count) =>
-      'Palette et fond du terminal ($count)';
+  String conduitPaletteAndBg(int count) {
+    return 'Palette et fond du terminal ($count)';
+  }
 
   @override
   String get keyboardSoundAndHaptic => 'Son et haptique';
@@ -3247,56 +3253,71 @@ class AppLocalizationsFr extends AppLocalizations {
       'Pont USB-OTG actif ! Confirmez le débogage (clé RSA) sur l\'autre téléphone.';
 
   @override
-  String adbUsbOtgError(String error) => 'Erreur USB OTG : $error';
+  String adbUsbOtgError(String error) {
+    return 'Erreur USB OTG : $error';
+  }
 
   @override
   String get adbProtocolFault =>
       'Erreur de protocole ADB :\n1. Désactivez le VPN sur le téléphone.\n2. Sous Android 11+, utilisez d\'abord « Appairer par code ».\n3. Le serveur ADB a été redémarré.';
 
   @override
-  String adbConnectFailedDetail(String target) =>
-      'Échec de connexion à $target :\n1. Désactivez le VPN.\n2. Vérifiez que les deux téléphones sont sur le même Wi-Fi.\n3. Vérifiez que le débogage sans fil est actif.';
+  String adbConnectFailedDetail(String target) {
+    return 'Échec de connexion à $target :\n1. Désactivez le VPN.\n2. Vérifiez que les deux téléphones sont sur le même Wi-Fi.\n3. Vérifiez que le débogage sans fil est actif.';
+  }
 
   @override
   String get adbOutdatedNoPair =>
       'ADB obsolète (sans commande \'pair\' pour Android 11+). Mettez à jour ADB ci-dessous.';
 
   @override
-  String adbUpgradeSuccess(String version) =>
-      '✅ ADB mis à jour avec succès :\n$version';
+  String adbUpgradeSuccess(String version) {
+    return '✅ ADB mis à jour avec succès :\n$version';
+  }
 
   @override
-  String adbUpgradeError(String error) => 'Erreur de mise à jour ADB : $error';
+  String adbUpgradeError(String error) {
+    return 'Erreur de mise à jour ADB : $error';
+  }
 
   @override
-  String get adbEnterIpPort => 'Indiquez l\'IP et le port (ex. 192.168.1.15:5555)';
+  String get adbEnterIpPort =>
+      'Indiquez l\'IP et le port (ex. 192.168.1.15:5555)';
 
   @override
-  String adbWifiTimeout(String target) =>
-      'Délai dépassé pour $target. Vérifiez l\'IP, le port et l\'isolation AP.';
+  String adbWifiTimeout(String target) {
+    return 'Délai dépassé pour $target. Vérifiez l\'IP, le port et l\'isolation AP.';
+  }
 
   @override
-  String adbResponsePrefix(String res) => 'Réponse ADB : $res';
+  String adbResponsePrefix(String res) {
+    return 'Réponse ADB : $res';
+  }
 
   @override
-  String get adbEnterIpPortAndCode => 'Indiquez IP:port et le code à 6 chiffres';
+  String get adbEnterIpPortAndCode =>
+      'Indiquez IP:port et le code à 6 chiffres';
 
   @override
   String get adbPairedSuccess =>
       '✅ Appareil appairé ! Passez en « Connexion directe » et saisissez le port principal.';
 
   @override
-  String adbPairTimeout(String target) =>
-      'Aucune réponse de $target lors de l\'appairage. Gardez la fenêtre du code ouverte.';
+  String adbPairTimeout(String target) {
+    return 'Aucune réponse de $target lors de l\'appairage. Gardez la fenêtre du code ouverte.';
+  }
 
   @override
-  String adbReconnectDone(String id) => 'Reconnexion de $id effectuée';
+  String adbReconnectDone(String id) {
+    return 'Reconnexion de $id effectuée';
+  }
 
   @override
   String get adbServerRestarted => 'Serveur ADB redémarré avec succès';
 
   @override
-  String get adbNoTargetDevice => 'Aucun appareil cible sélectionné ou connecté';
+  String get adbNoTargetDevice =>
+      'Aucun appareil cible sélectionné ou connecté';
 
   @override
   String get adbXiaomiRestricted =>
@@ -3307,14 +3328,19 @@ class AppLocalizationsFr extends AppLocalizations {
       'L\'installation locale d\'APK n\'est prise en charge que sur Android';
 
   @override
-  String adbHostInstallLaunched(String path) =>
-      'Installateur système Android lancé pour $path';
+  String adbHostInstallLaunched(String path) {
+    return 'Installateur système Android lancé pour $path';
+  }
 
   @override
-  String adbEnvChecked(String version) => '✅ ADB vérifié et prêt :\n$version';
+  String adbEnvChecked(String version) {
+    return '✅ ADB vérifié et prêt :\n$version';
+  }
 
   @override
-  String devtoolsMatchesCount(int count) => '$count correspondances';
+  String devtoolsMatchesCount(int count) {
+    return '$count correspondances';
+  }
 
   @override
   String get devtoolsMatchesFound => 'Correspondances trouvées :';
@@ -3329,25 +3355,31 @@ class AppLocalizationsFr extends AppLocalizations {
   String get devtoolsJsonMinified => '⚡ JSON minifié sur une seule ligne';
 
   @override
-  String devtoolsJsonSyntaxError(String error) =>
-      '❌ Erreur de syntaxe JSON : $error';
+  String devtoolsJsonSyntaxError(String error) {
+    return '❌ Erreur de syntaxe JSON : $error';
+  }
 
   @override
   String get devtoolsJwtInvalidFormat =>
       'Format JWT invalide (3 parties séparées par des points attendues).';
 
   @override
-  String devtoolsJwtDecodeError(String error) =>
-      'Erreur de décodage du jeton : $error';
+  String devtoolsJwtDecodeError(String error) {
+    return 'Erreur de décodage du jeton : $error';
+  }
 
   @override
   String get devtoolsJwtPasteHint => 'Coller le jeton JWT';
 
   @override
-  String devtoolsJwtExpired(String date) => 'Jeton EXPIRÉ : $date';
+  String devtoolsJwtExpired(String date) {
+    return 'Jeton EXPIRÉ : $date';
+  }
 
   @override
-  String devtoolsJwtActiveUntil(String date) => 'Jeton ACTIF jusqu\'au : $date';
+  String devtoolsJwtActiveUntil(String date) {
+    return 'Jeton ACTIF jusqu\'au : $date';
+  }
 
   @override
   String get devtoolsSourceText => 'Texte source';
@@ -3359,11 +3391,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sftpEnterHost => 'Saisissez l\'adresse du serveur (Hôte / IP)';
 
   @override
-  String sftpConnectError(String error) =>
-      'Erreur de connexion SSH/SFTP : $error';
+  String sftpConnectError(String error) {
+    return 'Erreur de connexion SSH/SFTP : $error';
+  }
 
   @override
-  String sftpNavigateError(String error) => 'Erreur de navigation : $error';
+  String sftpNavigateError(String error) {
+    return 'Erreur de navigation : $error';
+  }
 
   @override
   String get sftpDisconnect => 'Déconnecter';
@@ -3384,7 +3419,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sftpFolder => 'Dossier';
 
   @override
-  String sftpFileInfo(String name, String size) => 'Fichier : $name ($size)';
+  String sftpFileInfo(String name, String size) {
+    return 'Fichier : $name ($size)';
+  }
 
   @override
   String get commandPalette => 'Palette de commandes';
@@ -3408,13 +3445,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get aiChatAgent => 'Agent de chat IA';
 
   @override
-  String get saveCloseGoHome => 'Enregistrer, fermer le projet et revenir à l\'accueil';
+  String get saveCloseGoHome =>
+      'Enregistrer, fermer le projet et revenir à l\'accueil';
 
   @override
   String get screenAndUsb => 'Écran et USB';
 
   @override
-  String get nextGenIdeSubtitle => 'Environnement de développement nouvelle génération';
+  String get nextGenIdeSubtitle =>
+      'Environnement de développement nouvelle génération';
 
   @override
   String get systemMonitoring => 'SURVEILLANCE SYSTÈME';
@@ -3429,19 +3468,27 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gitStatusHeader => 'STATUT GIT';
 
   @override
-  String branchLabel(String branch) => 'Branche : $branch';
+  String branchLabel(String branch) {
+    return 'Branche : $branch';
+  }
 
   @override
-  String changedFilesCount(int count) => 'Fichiers modifiés : $count';
+  String changedFilesCount(int count) {
+    return 'Fichiers modifiés : $count';
+  }
 
   @override
-  String pathCopied(String name) => 'Chemin copié : $name';
+  String pathCopied(String name) {
+    return 'Chemin copié : $name';
+  }
 
   @override
   String get quickSnippets => 'Extraits de code rapides';
 
   @override
-  String goToLineRange(int total) => 'Aller à la ligne (1–$total)';
+  String goToLineRange(int total) {
+    return 'Aller à la ligne (1–$total)';
+  }
 
   @override
   String get lineNumberHint => 'Numéro de ligne...';
@@ -3474,11 +3521,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get cleanBuildCacheTitle => 'Nettoyer le cache de build ?';
 
   @override
-  String cleanBuildCacheConfirm(String size) =>
-      'Seuls les dossiers temporaires (build, .dart_tool, android/.gradle, android/app/build) seront supprimés.\n\nEspace libéré : $size\nLe code source du projet ne sera pas affecté.';
+  String cleanBuildCacheConfirm(String size) {
+    return 'Seuls les dossiers temporaires (build, .dart_tool, android/.gradle, android/app/build) seront supprimés.\n\nEspace libéré : $size\nLe code source du projet ne sera pas affecté.';
+  }
 
   @override
-  String cleanBuildCacheDone(String size) => 'Cache de build nettoyé ($size)';
+  String cleanBuildCacheDone(String size) {
+    return 'Cache de build nettoyé ($size)';
+  }
 
   @override
   String get downloadFromGitMenu => 'Télécharger depuis Git (fichier/dossier)';
@@ -3525,7 +3575,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Quantum Terminal Hub (IA, Chemins, Processus)';
 
   @override
-  String selectedCharsCount(int count) => 'Caractères sélectionnés : $count';
+  String selectedCharsCount(int count) {
+    return 'Caractères sélectionnés : $count';
+  }
 
   @override
   String get selectTextHint =>
@@ -3566,23 +3618,27 @@ class AppLocalizationsFr extends AppLocalizations {
   String get apkOutdatedTitle => 'APK obsolète';
 
   @override
-  String apkOutdatedMessage(String fileName) =>
-      'Les fichiers du projet ont été modifiés depuis le dernier build APK ($fileName).\n\nIl est recommandé de recompiler. Installer l\'APK existant quand même ?';
+  String apkOutdatedMessage(String fileName) {
+    return 'Les fichiers du projet ont été modifiés depuis le dernier build APK ($fileName).\n\nIl est recommandé de recompiler. Installer l\'APK existant quand même ?';
+  }
 
   @override
   String get installAnyway => 'Installer quand même';
 
   @override
-  String installingApkWithoutAdb(String fileName, String size) =>
-      'Installation de $fileName ($size)...';
+  String installingApkWithoutAdb(String fileName, String size) {
+    return 'Installation de $fileName ($size)...';
+  }
 
   @override
-  String installStartedNatively(String method) =>
-      'Installation démarrée nativement ($method)';
+  String installStartedNatively(String method) {
+    return 'Installation démarrée nativement ($method)';
+  }
 
   @override
-  String installErrorMsg(String message) =>
-      'Erreur d\'installation : $message';
+  String installErrorMsg(String message) {
+    return 'Erreur d\'installation : $message';
+  }
 
   @override
   String get buildDoctorLabel => 'Docteur SDK';
@@ -3615,10 +3671,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get buildWebToApk => 'Compiler APK (Web→APK)';
 
   @override
-  String errorDiagnosticsCount(int count) => 'Diagnostic d\'erreurs ($count)';
+  String errorDiagnosticsCount(int count) {
+    return 'Diagnostic d\'erreurs ($count)';
+  }
 
   @override
-  String tipPrefix(String tip) => '💡 Conseil : $tip';
+  String tipPrefix(String tip) {
+    return '💡 Conseil : $tip';
+  }
 
   @override
   String get sendTextToPhoneTitle => 'Envoyer du texte au téléphone';
@@ -3641,16 +3701,19 @@ class AppLocalizationsFr extends AppLocalizations {
       'Sélectionnez un fichier à installer via USB/ADB :';
 
   @override
-  String installingApkOnDevice(String name, String device) =>
-      'Installation de $name sur $device...';
+  String installingApkOnDevice(String name, String device) {
+    return 'Installation de $name sur $device...';
+  }
 
   @override
-  String noLogcatEntriesForFilter(String level) =>
-      'Aucune entrée logcat pour le filtre $level';
+  String noLogcatEntriesForFilter(String level) {
+    return 'Aucune entrée logcat pour le filtre $level';
+  }
 
   @override
-  String logcatFetchError(String error) =>
-      'Erreur de récupération logcat : $error';
+  String logcatFetchError(String error) {
+    return 'Erreur de récupération logcat : $error';
+  }
 
   @override
   String get wifiAdbConnectTitle => 'Connexion ADB Wi-Fi';
@@ -3684,11 +3747,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get pairingInProgress => 'Appairage en cours...';
 
   @override
-  String connectingToTarget(String target) => 'Connexion à $target...';
+  String connectingToTarget(String target) {
+    return 'Connexion à $target...';
+  }
 
   @override
-  String pairingNextStepHint(String result) =>
-      '$result\nEntrez maintenant le port principal de débogage Wi-Fi et appuyez sur « Connecter ».';
+  String pairingNextStepHint(String result) {
+    return '$result\nEntrez maintenant le port principal de débogage Wi-Fi et appuyez sur « Connecter ».';
+  }
 
   @override
   String get pairAction => 'Appairer';
@@ -3709,7 +3775,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get connectWifiTooltip => 'Connecter en Wi-Fi';
 
   @override
-  String get installBuiltApkTooltip => 'Installer l\'APK compilé sur le téléphone';
+  String get installBuiltApkTooltip =>
+      'Installer l\'APK compilé sur le téléphone';
 
   @override
   String get fixAdbTooltip => 'Réparer et vérifier ADB';
@@ -3742,7 +3809,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get checkStatusAction => 'Vérifier le statut';
 
   @override
-  String deviceOfflineTitle(String id) => 'Téléphone hors ligne ($id)';
+  String deviceOfflineTitle(String id) {
+    return 'Téléphone hors ligne ($id)';
+  }
 
   @override
   String get deviceOfflineInstructions =>
@@ -3752,7 +3821,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get reconnectUsbAction => 'Reconnecter USB';
 
   @override
-  String capturingScreen(String title) => 'Capture d\'écran $title...';
+  String capturingScreen(String title) {
+    return 'Capture d\'écran $title...';
+  }
 
   @override
   String get pauseStreamTooltip => 'Mettre en pause';
@@ -3764,10 +3835,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get takeScreenshotTooltip => 'Enregistrer une capture dans le projet';
 
   @override
-  String screenshotSaved(String path) => 'Capture enregistrée :\n$path';
+  String screenshotSaved(String path) {
+    return 'Capture enregistrée :\n$path';
+  }
 
   @override
-  String screenshotError(String error) => 'Erreur de capture : $error';
+  String screenshotError(String error) {
+    return 'Erreur de capture : $error';
+  }
 
   @override
   String get refreshRateTooltip => 'Fréquence de rafraîchissement';
@@ -3827,15 +3902,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get startLiveStreamTooltip => 'Démarrer le flux en direct';
 
   @override
-  String get clearDeviceLogsTooltip =>
-      'Effacer les journaux (adb logcat -c)';
+  String get clearDeviceLogsTooltip => 'Effacer les journaux (adb logcat -c)';
 
   @override
   String get copyAllLogsTooltip => 'Copier tous les journaux';
 
   @override
-  String get logsCopiedToClipboard =>
-      'Journaux copiés dans le presse-papiers';
+  String get logsCopiedToClipboard => 'Journaux copiés dans le presse-papiers';
 
   @override
   String get waitingForNewLogs => 'En attente de nouveaux journaux...';
@@ -3854,8 +3927,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get buildInProgressTitle => 'Build en cours…';
 
   @override
-  String gradleQuietHeartbeat(int seconds) =>
-      'Gradle travaille, aucune sortie depuis ${seconds}s — normal pour les longues étapes';
+  String gradleQuietHeartbeat(int seconds) {
+    return 'Gradle travaille, aucune sortie depuis ${seconds}s — normal pour les longues étapes';
+  }
 
   @override
   String get sizeInspectorLabel => 'Inspecteur de taille';
@@ -3868,8 +3942,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Sélectionnez un fichier de clé valide (.jks)';
 
   @override
-  String keyCopiedToAndroid(String fileName) =>
-      '✓ Clé $fileName copiée dans android/ et android/app/';
+  String keyCopiedToAndroid(String fileName) {
+    return '✓ Clé $fileName copiée dans android/ et android/app/';
+  }
 
   @override
   String get keyPropertiesCreated =>
@@ -3880,12 +3955,14 @@ class AppLocalizationsFr extends AppLocalizations {
       '✓ Le projet est prêt pour les builds Release APK automatiques !';
 
   @override
-  String keyConfiguredInProject(String fileName) =>
-      '✓ Clé $fileName configurée dans le projet !';
+  String keyConfiguredInProject(String fileName) {
+    return '✓ Clé $fileName configurée dans le projet !';
+  }
 
   @override
-  String keyConfigError(String error) =>
-      'Erreur de configuration de clé : $error';
+  String keyConfigError(String error) {
+    return 'Erreur de configuration de clé : $error';
+  }
 
   @override
   String get applyKeyToProjectButton =>
@@ -3895,7 +3972,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get buildTargetDialogTitle => 'Cible de build et ressources';
 
   @override
-  String projectLabel(String name) => 'Projet : $name';
+  String projectLabel(String name) {
+    return 'Projet : $name';
+  }
 
   @override
   String get buildTargetDialogSubtitle =>
@@ -3905,21 +3984,25 @@ class AppLocalizationsFr extends AppLocalizations {
   String get deviceHardwareResources => 'Ressources matérielles de l\'appareil';
 
   @override
-  String cpuCoresCount(int count) => '$count cœurs CPU';
+  String cpuCoresCount(int count) {
+    return '$count cœurs CPU';
+  }
 
   @override
   String get memoryLabel => 'Mémoire';
 
   @override
-  String memoryFreeOfTotal(int free, int total) =>
-      '$free MB libres / $total MB';
+  String memoryFreeOfTotal(int free, int total) {
+    return '$free MB libres / $total MB';
+  }
 
   @override
   String get gradleWorkersLabel => 'Workers Gradle';
 
   @override
-  String workersOfCoresJvm(int workers, int cores, int heapMb) =>
-      '$workers sur $cores cœurs (JVM ${heapMb}M)';
+  String workersOfCoresJvm(int workers, int cores, int heapMb) {
+    return '$workers sur $cores cœurs (JVM ${heapMb}M)';
+  }
 
   @override
   String get performanceProfileLabel => 'Profil de performance :';
@@ -3928,7 +4011,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get build4xFaster => 'Build 4x plus rapide';
 
   @override
-  String workersCountLabel(int count) => '$count workers';
+  String workersCountLabel(int count) {
+    return '$count workers';
+  }
 
   @override
   String get modeTurboMax => 'Turbo (Max)';
@@ -4051,9 +4136,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get searchProjectFilesHint => 'Rechercher des fichiers du projet...';
 
   @override
-  String get noFilesFound => 'Aucun fichier trouvé';
-
-  @override
   String get insertIntoTerminal => 'Insérer dans le terminal';
 
   @override
@@ -4142,15 +4224,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String get installedSuccessCheck => '✓ Installé avec succès';
 
   @override
-  String installErrorWithMsg(String message) =>
-      'Erreur d\'installation : $message';
+  String installErrorWithMsg(String message) {
+    return 'Erreur d\'installation : $message';
+  }
 
   @override
-  String shareBuildText(String fileName) => 'Build QuantumIDE : $fileName';
+  String shareBuildText(String fileName) {
+    return 'Build QuantumIDE : $fileName';
+  }
 
   @override
-  String shareFileError(String error) =>
-      'Impossible de partager le fichier : $error';
+  String shareFileError(String error) {
+    return 'Impossible de partager le fichier : $error';
+  }
 
   @override
   String get appBundleReadyTitle => 'Google Play AppBundle prêt';
@@ -4159,10 +4245,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get apkBuildFinishedTitle => 'Compilation APK terminée';
 
   @override
-  String sizeStatLabel(String size) => 'Taille : $size';
+  String sizeStatLabel(String size) {
+    return 'Taille : $size';
+  }
 
   @override
-  String timeStatLabel(String duration) => 'Durée : $duration';
+  String timeStatLabel(String duration) {
+    return 'Durée : $duration';
+  }
 
   @override
   String get pathCopiedToClipboard => 'Chemin copié dans le presse-papiers';
@@ -4233,34 +4323,42 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible de charger le contenu du dépôt';
 
   @override
-  String downloadingFileProgress(String fileName) =>
-      'Téléchargement de $fileName...';
+  String downloadingFileProgress(String fileName) {
+    return 'Téléchargement de $fileName...';
+  }
 
   @override
-  String fileSavedInSubdir(String fileName, String subDir) =>
-      '✓ Fichier $fileName enregistré dans $subDir/ !';
+  String fileSavedInSubdir(String fileName, String subDir) {
+    return '✓ Fichier $fileName enregistré dans $subDir/ !';
+  }
 
   @override
-  String downloadErrorMsg(String error) => 'Erreur de téléchargement : $error';
+  String downloadErrorMsg(String error) {
+    return 'Erreur de téléchargement : $error';
+  }
 
   @override
   String get couldNotDownload => 'Téléchargement impossible';
 
   @override
-  String downloadingFolderProgress(String folderName) =>
-      'Téléchargement du dossier $folderName...';
+  String downloadingFolderProgress(String folderName) {
+    return 'Téléchargement du dossier $folderName...';
+  }
 
   @override
-  String downloadedFilesProgress(int count, String current) =>
-      '$count fichiers téléchargés ($current)...';
+  String downloadedFilesProgress(int count, String current) {
+    return '$count fichiers téléchargés ($current)...';
+  }
 
   @override
-  String folderSavedSuccess(String folderName, int count) =>
-      '✓ Dossier $folderName ($count fichiers) enregistré !';
+  String folderSavedSuccess(String folderName, int count) {
+    return '✓ Dossier $folderName ($count fichiers) enregistré !';
+  }
 
   @override
-  String folderDownloadError(String error) =>
-      'Erreur de téléchargement du dossier : $error';
+  String folderDownloadError(String error) {
+    return 'Erreur de téléchargement du dossier : $error';
+  }
 
   @override
   String get folderEmptyOrNetworkError => 'Dossier vide ou erreur réseau';
@@ -4305,20 +4403,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get folderEmptyOrNotLoaded => 'Dossier vide ou fichiers non chargés';
 
   @override
-  String get folderLabel => 'Dossier';
-
-  @override
   String get downloadFolderBtn => 'Dossier';
 
   @override
   String get downloadFileBtn => 'Fichier';
 
   @override
-  String get chatExportedCopied =>
-      'Chat complet, raisonnement et logs copiés';
+  String get chatExportedCopied => 'Chat complet, raisonnement et logs copiés';
 
   @override
-  String attachFileFailed(String error) => 'Échec de la pièce jointe : $error';
+  String attachFileFailed(String error) {
+    return 'Échec de la pièce jointe : $error';
+  }
 
   @override
   String get scrollToBottomLabel => 'Bas';
@@ -4360,7 +4456,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get describeTaskForAgentHint => 'Décrivez une tâche pour l\'agent...';
 
   @override
-  String get askAboutCodeHint => 'Posez une question sur le code ou le projet...';
+  String get askAboutCodeHint =>
+      'Posez une question sur le code ou le projet...';
 
   @override
   String get attachFileTooltip => 'Joindre un fichier';
@@ -4404,16 +4501,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sessionCostLabel => 'Coût de la session';
 
   @override
-  String spentTotalAndToday(String total, String daily) =>
-      'Dépensé total : \$$total • Aujourd\'hui : \$$daily';
+  String spentTotalAndToday(String total, String daily) {
+    return 'Dépensé total : \$$total • Aujourd\'hui : \$$daily';
+  }
 
   @override
-  String remainingLimitLabel(String remaining) =>
-      'Limite restante : \$$remaining';
+  String remainingLimitLabel(String remaining) {
+    return 'Limite restante : \$$remaining';
+  }
 
   @override
-  String freeRequestsTodayLabel(int remaining, int limit) =>
-      'Requêtes gratuites aujourd\'hui : $remaining / $limit';
+  String freeRequestsTodayLabel(int remaining, int limit) {
+    return 'Requêtes gratuites aujourd\'hui : $remaining / $limit';
+  }
 
   @override
   String get selectModelTitle => 'Choisir un modèle';
@@ -4422,19 +4522,17 @@ class AppLocalizationsFr extends AppLocalizations {
   String get refreshModelsTooltip => 'Actualiser la liste des modèles';
 
   @override
-  String get searchModelHint => 'Rechercher un modèle (qwen, gemini, free...)';
+  String allModelsCount(int count) {
+    return 'Tous ($count)';
+  }
 
   @override
-  String allModelsCount(int count) => 'Tous ($count)';
-
-  @override
-  String freeModelsCount(int count) => 'Gratuits ($count)';
+  String freeModelsCount(int count) {
+    return 'Gratuits ($count)';
+  }
 
   @override
   String get configureApiButton => 'Configurer l\'API';
-
-  @override
-  String filesChangedCount(int count) => '$count fichier(s)';
 
   @override
   String get undoAction => 'Annuler';
@@ -4467,9 +4565,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Répond aux questions sur le code et l\'architecture sans modifier les fichiers.';
 
   @override
-  String get actionsTooltip => 'Actions';
-
-  @override
   String get copyAction => 'Copier';
 
   @override
@@ -4479,7 +4574,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get retryAction => 'Réessayer';
 
   @override
-  String appliedToFile(String fileName) => 'Appliqué à $fileName';
+  String appliedToFile(String fileName) {
+    return 'Appliqué à $fileName';
+  }
 
   @override
   String get continueExecutionPrompt =>
@@ -4511,7 +4608,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'Accès Root (su) non détecté, mais le mode Noyau propre est activé.';
 
   @override
-  String get customKernelRootTitle => 'Noyau propre (Root — sans télécharger Ubuntu)';
+  String get customKernelRootTitle =>
+      'Noyau propre (Root — sans télécharger Ubuntu)';
 
   @override
   String get customKernelActiveDesc =>
@@ -4528,7 +4626,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get extraToolsHeader => 'OUTILS SUPPLÉMENTAIRES';
 
   @override
-  String messagesCountSubtitle(int count) => '$count messages';
+  String messagesCountSubtitle(int count) {
+    return '$count messages';
+  }
 
   @override
   String get deleteChatTooltip => 'Supprimer le chat';
@@ -4540,7 +4640,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get checkLimitsBtn => 'Vérifier les limites';
 
   @override
-  String keyLabel(String label) => 'Clé : $label';
+  String keyLabel(String label) {
+    return 'Clé : $label';
+  }
 
   @override
   String get localAiCustomOpenAiTitle => 'IA Locale / Custom OpenAI';
@@ -4601,7 +4703,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get syncActionTooltip => 'Pull + Push en une action';
 
   @override
-  String get fetchActionTooltip => 'Vérifier les mises à jour distantes (git fetch)';
+  String get fetchActionTooltip =>
+      'Vérifier les mises à jour distantes (git fetch)';
 
   @override
   String get pullActionTooltip =>
@@ -4624,8 +4727,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gitTabReleases => 'Versions';
 
   @override
-  String commitMsgStagedHint(int count) =>
-      'Message de commit ($count indexés)...';
+  String commitMsgStagedHint(int count) {
+    return 'Message de commit ($count indexés)...';
+  }
 
   @override
   String get commitMsgAutoHint =>
@@ -4635,10 +4739,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get generateCommitMsgTooltip => 'Générer un message de commit';
 
   @override
-  String commitStagedBtn(int count) => 'Commit ($count)';
+  String commitStagedBtn(int count) {
+    return 'Commit ($count)';
+  }
 
   @override
-  String commitAllBtn(int count) => 'Commit tout ($count)';
+  String commitAllBtn(int count) {
+    return 'Commit tout ($count)';
+  }
 
   @override
   String get commitAndPushBtn => 'Commit + Push';
@@ -4647,16 +4755,17 @@ class AppLocalizationsFr extends AppLocalizations {
   String get filterChangedFilesHint => 'Filtrer les fichiers modifiés...';
 
   @override
-  String mergeConflictsHeader(int count) => 'CONFLITS DE FUSION ($count)';
-
-  @override
-  String get resolveConflictTooltip => 'Résoudre le conflit';
+  String mergeConflictsHeader(int count) {
+    return 'CONFLITS DE FUSION ($count)';
+  }
 
   @override
   String get markResolvedTooltip => 'Marquer résolu (git add)';
 
   @override
-  String stagedHeader(int count) => 'INDEXÉS ($count)';
+  String stagedHeader(int count) {
+    return 'INDEXÉS ($count)';
+  }
 
   @override
   String get unstageAllBtn => 'Tout désindexer';
@@ -4672,7 +4781,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get unstageTooltip => 'Désindexer (Unstage)';
 
   @override
-  String workingChangesHeader(int count) => 'MODIFICATIONS ($count)';
+  String workingChangesHeader(int count) {
+    return 'MODIFICATIONS ($count)';
+  }
 
   @override
   String get discardAllTooltip => 'Annuler toutes les modifications';
@@ -4690,24 +4801,32 @@ class AppLocalizationsFr extends AppLocalizations {
   String get stageFileTooltip => 'Indexer le fichier (Stage)';
 
   @override
-  String showing150OfFiles(int count) =>
-      'Affichage de 150 sur $count fichiers. Ajoutez build/ et .dart_tool/ à .gitignore';
+  String showing150OfFiles(int count) {
+    return 'Affichage de 150 sur $count fichiers. Ajoutez build/ et .dart_tool/ à .gitignore';
+  }
 
   @override
   String get workingTreeCleanTitle => 'Arbre de travail propre';
 
   @override
-  String noUncommittedChangesOnBranch(String branch) =>
-      'Aucune modification non validée sur la branche « $branch ».';
+  String noUncommittedChangesOnBranch(String branch) {
+    return 'Aucune modification non validée sur la branche « $branch ».';
+  }
 
   @override
-  String pushCommitsCount(int count) => 'Pousser $count commit(s)';
+  String pushCommitsCount(int count) {
+    return 'Pousser $count commit(s)';
+  }
 
   @override
-  String pullCommitsCount(int count) => 'Tirer $count commit(s)';
+  String pullCommitsCount(int count) {
+    return 'Tirer $count commit(s)';
+  }
 
   @override
-  String popStashCount(int count) => 'Appliquer Stash ($count)';
+  String popStashCount(int count) {
+    return 'Appliquer Stash ($count)';
+  }
 
   @override
   String get newBranchBtn => 'Nouvelle branche';
@@ -4728,7 +4847,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get copyRelativePathAction => 'Copier le chemin relatif';
 
   @override
-  String pathCopiedValue(String path) => 'Chemin copié : $path';
+  String pathCopiedValue(String path) {
+    return 'Chemin copié : $path';
+  }
 
   @override
   String get searchCommitsHint => 'Rechercher commits, SHA, auteur, tags...';
@@ -4758,7 +4879,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get resetToCommitLabel => 'Reset vers le commit...';
 
   @override
-  String affectedFilesHeader(int count) => 'FICHIERS AFFECTÉS ($count)';
+  String affectedFilesHeader(int count) {
+    return 'FICHIERS AFFECTÉS ($count)';
+  }
 
   @override
   String get fullCommitDiffHeader => 'DIFF COMPLET DU COMMIT';
@@ -4779,7 +4902,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get renameCurrentBranchTooltip => 'Renommer la branche actuelle';
 
   @override
-  String pushCountBtn(int count) => 'Pousser ($count)';
+  String pushCountBtn(int count) {
+    return 'Pousser ($count)';
+  }
 
   @override
   String get pushBranchBtn => 'Pousser la branche';
@@ -4788,7 +4913,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get branchTreeBtn => 'Arbre des branches';
 
   @override
-  String localBranchesHeader(int count) => 'BRANCHES LOCALES ($count)';
+  String localBranchesHeader(int count) {
+    return 'BRANCHES LOCALES ($count)';
+  }
 
   @override
   String get branchesNotFound => 'Aucune branche trouvée';
@@ -4803,24 +4930,33 @@ class AppLocalizationsFr extends AppLocalizations {
   String get switchBranchBtn => 'Basculer';
 
   @override
-  String mergeIntoCurrentTooltip(String branch, String current) =>
-      'Fusionner $branch dans la branche actuelle ($current)';
+  String mergeIntoCurrentTooltip(String branch, String current) {
+    return 'Fusionner $branch dans la branche actuelle ($current)';
+  }
 
   @override
-  String deleteBranchTooltip(String branch) => 'Supprimer la branche $branch';
+  String deleteBranchTooltip(String branch) {
+    return 'Supprimer la branche $branch';
+  }
 
   @override
-  String remoteBranchesHeader(int count) => 'BRANCHES DISTANTES ($count)';
+  String remoteBranchesHeader(int count) {
+    return 'BRANCHES DISTANTES ($count)';
+  }
 
   @override
-  String stashStorageHeader(int count) => 'STASH ($count)';
+  String stashStorageHeader(int count) {
+    return 'STASH ($count)';
+  }
 
   @override
   String get stashEmptyDesc =>
       'Le Stash est vide. Permet de mettre de côté des modifications avant de changer de branche.';
 
   @override
-  String onBranchLabel(String branch) => 'sur $branch';
+  String onBranchLabel(String branch) {
+    return 'sur $branch';
+  }
 
   @override
   String get remoteOriginTitle => 'Dépôt distant (Origin)';
@@ -4833,10 +4969,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Origin distant non défini. Appuyez sur « Modifier » pour connecter GitHub.';
 
   @override
-  String authorLabel(String name, String email) => 'Auteur : $name <$email>';
+  String authorLabel(String name, String email) {
+    return 'Auteur : $name <$email>';
+  }
 
   @override
-  String githubConnectedUser(String user) => 'GitHub connecté$user';
+  String githubConnectedUser(String user) {
+    return 'GitHub connecté$user';
+  }
 
   @override
   String get githubTokenNotConnected => 'Jeton GitHub non connecté';
@@ -4858,13 +4998,17 @@ class AppLocalizationsFr extends AppLocalizations {
   String get addTagBtn => '+ Tag';
 
   @override
-  String versionTagsHeader(int count) => 'TAGS DE VERSION ($count)';
+  String versionTagsHeader(int count) {
+    return 'TAGS DE VERSION ($count)';
+  }
 
   @override
   String get noTagsCreatedYet => 'Aucun tag créé';
 
   @override
-  String deleteTagTooltip(String tag) => 'Supprimer le tag $tag';
+  String deleteTagTooltip(String tag) {
+    return 'Supprimer le tag $tag';
+  }
 
   @override
   String get switchAndMergeBranchesTitle => 'Changer et fusionner les branches';
@@ -4876,7 +5020,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get mergeIntoCurrentBtn => 'Merge dans l\'actuelle';
 
   @override
-  String newBranchFromRefTitle(String ref) => 'Nouvelle branche depuis $ref';
+  String newBranchFromRefTitle(String ref) {
+    return 'Nouvelle branche depuis $ref';
+  }
 
   @override
   String get createNewBranchTitle => 'Créer une nouvelle branche';
@@ -4894,8 +5040,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get renameBtn => 'Renommer';
 
   @override
-  String deleteBranchQuestion(String branch) =>
-      'Supprimer la branche $branch ?';
+  String deleteBranchQuestion(String branch) {
+    return 'Supprimer la branche $branch ?';
+  }
 
   @override
   String get localBranchWillBeDeleted => 'La branche locale sera supprimée.';
@@ -4904,7 +5051,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get deleteBtn => 'Supprimer';
 
   @override
-  String resetToCommitTitle(String hash) => 'Reset vers le commit $hash';
+  String resetToCommitTitle(String hash) {
+    return 'Reset vers le commit $hash';
+  }
 
   @override
   String get resetSoftSubtitle =>
@@ -4950,7 +5099,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get pasteFromClipboardTooltip => 'Coller du presse-papiers';
 
   @override
-  String tokenValidMsg(String login) => '✓ Jeton valide (@$login)';
+  String tokenValidMsg(String login) {
+    return '✓ Jeton valide (@$login)';
+  }
 
   @override
   String get tokenCheckWarning => '⚠ Échec de vérification du jeton';
@@ -4983,8 +5134,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get publicRepoDesc => 'Ouvert à tous sur internet.';
 
   @override
-  String get remoteUrlOriginLabel =>
-      'Dépôt distant (Remote URL origin) :';
+  String get remoteUrlOriginLabel => 'Dépôt distant (Remote URL origin) :';
 
   @override
   String get remoteUrlHint => 'https://github.com/utilisateur/depot.git';
@@ -5003,8 +5153,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get enterRepoNameError => 'Saisissez le nom du dépôt';
 
   @override
-  String repoCreatedAndPushed(String name, String visibility) =>
-      '✓ Dépôt « $name » ($visibility) créé et poussé sur GitHub !';
+  String repoCreatedAndPushed(String name, String visibility) {
+    return '✓ Dépôt « $name » ($visibility) créé et poussé sur GitHub !';
+  }
 
   @override
   String get failedToCreateGithubRepo =>
@@ -5014,7 +5165,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get creatingEllipsis => 'Création...';
 
   @override
-  String createAndPushBtn(String visibility) => 'Créer et Push ($visibility)';
+  String createAndPushBtn(String visibility) {
+    return 'Créer et Push ($visibility)';
+  }
 
   @override
   String get saveBtn => 'Enregistrer';
@@ -5033,8 +5186,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get discardFileQuestion => 'Annuler les modifications du fichier ?';
 
   @override
-  String discardFileDesc(String file) =>
-      'Toutes les modifications non enregistrées dans « $file » seront annulées.';
+  String discardFileDesc(String file) {
+    return 'Toutes les modifications non enregistrées dans « $file » seront annulées.';
+  }
 
   @override
   String get discardBtn => 'Annuler';
@@ -5059,7 +5213,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get descriptionLabel => 'Description';
 
   @override
-  String get pushTagToGithubLabel => 'Pousser le tag sur GitHub (git push --tags)';
+  String get pushTagToGithubLabel =>
+      'Pousser le tag sur GitHub (git push --tags)';
 
   @override
   String get createTagBtn => 'Créer le tag';
@@ -5085,16 +5240,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get gitGuideModalBody =>
-      '1. Copie de travail → Index (Staged) :\n'
-      '   • Les fichiers modifiés (M) et nouveaux (U) s\'affichent dans « Modifications ».\n'
-      '   • Appuyez sur un fichier pour voir le Diff ou « + » pour l\'indexer.\n\n'
-      '2. Commit & Conventional Commits :\n'
-      '   • Choisissez un préfixe (feat:, fix:, refactor:) ou « ✨ AI ».\n'
-      '   • « Amend » complète le dernier commit.\n\n'
-      '3. Historique et graphe :\n'
-      '   • Appuyez sur un commit pour voir le patch, Cherry-pick, Revert ou Reset.\n\n'
-      '4. Branches et Stash :\n'
-      '   • Changez de branche, fusionnez et gérez le Stash dans « Branches ».';
+      '1. Copie de travail → Index (Staged) :\n   • Les fichiers modifiés (M) et nouveaux (U) s\'affichent dans « Modifications ».\n   • Appuyez sur un fichier pour voir le Diff ou « + » pour l\'indexer.\n\n2. Commit & Conventional Commits :\n   • Choisissez un préfixe (feat:, fix:, refactor:) ou « ✨ AI ».\n   • « Amend » complète le dernier commit.\n\n3. Historique et graphe :\n   • Appuyez sur un commit pour voir le patch, Cherry-pick, Revert ou Reset.\n\n4. Branches et Stash :\n   • Changez de branche, fusionnez et gérez le Stash dans « Branches ».';
 
   @override
   String get gitRepoNotInitialized => 'Dépôt Git non initialisé';
@@ -5209,8 +5355,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get mcpDartBuiltInPkg => 'dart mcp-server (intégré au SDK Flutter)';
 
   @override
-  String mcpCheckComponentsFailed(String error) =>
-      'Impossible de vérifier les composants : $error';
+  String mcpCheckComponentsFailed(String error) {
+    return 'Impossible de vérifier les composants : $error';
+  }
 
   @override
   String get mcpInstallingStack =>
@@ -5220,35 +5367,49 @@ class AppLocalizationsFr extends AppLocalizations {
   String get mcpStackInstalled => 'Pile MCP installée avec succès ✓';
 
   @override
-  String mcpInstallErrorCode(int code, String output) =>
-      'Erreur d\'installation (code $code) : $output';
+  String mcpInstallErrorCode(int code, String output) {
+    return 'Erreur d\'installation (code $code) : $output';
+  }
 
   @override
-  String mcpInstallError(String error) => 'Erreur d\'installation : $error';
+  String mcpInstallError(String error) {
+    return 'Erreur d\'installation : $error';
+  }
 
   @override
-  String mcpInstallingSingle(String name) => 'Installation de $name…';
+  String mcpInstallingSingle(String name) {
+    return 'Installation de $name…';
+  }
 
   @override
-  String mcpSingleInstalled(String name) => '$name installé ✓';
+  String mcpSingleInstalled(String name) {
+    return '$name installé ✓';
+  }
 
   @override
-  String mcpSingleInstallErrorCode(String name, int code, String output) =>
-      'Erreur d\'installation de $name (code $code) : $output';
+  String mcpSingleInstallErrorCode(String name, int code, String output) {
+    return 'Erreur d\'installation de $name (code $code) : $output';
+  }
 
   @override
-  String mcpSingleInstallError(String name, String error) =>
-      'Erreur d\'installation de $name : $error';
+  String mcpSingleInstallError(String name, String error) {
+    return 'Erreur d\'installation de $name : $error';
+  }
 
   @override
-  String mcpKeyForTitle(String name) => 'Clé pour $name';
+  String mcpKeyForTitle(String name) {
+    return 'Clé pour $name';
+  }
 
   @override
-  String mcpSpecifyEnvVar(String key) =>
-      'Indiquez la variable d\'environnement $key :';
+  String mcpSpecifyEnvVar(String key) {
+    return 'Indiquez la variable d\'environnement $key :';
+  }
 
   @override
-  String mcpSpecifyHttpHeader(String key) => 'Indiquez l\'en-tête HTTP $key :';
+  String mcpSpecifyHttpHeader(String key) {
+    return 'Indiquez l\'en-tête HTTP $key :';
+  }
 
   @override
   String get mcpConnectBtn => 'Connecter';
@@ -5281,8 +5442,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get mcpCatalogAndServersTitle => 'Catalogue et serveurs MCP';
 
   @override
-  String mcpActiveToolsSummary(int connected, int tools) =>
-      '$connected actifs • $tools outils';
+  String mcpActiveToolsSummary(int connected, int tools) {
+    return '$connected actifs • $tools outils';
+  }
 
   @override
   String get mcpNotConnectedBadge => 'Non connecté';
@@ -5315,7 +5477,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get mcpStatusDisconnected => 'Déconnecté';
 
   @override
-  String mcpStatusConnectedTools(int count) => 'Activé • $count outils';
+  String mcpStatusConnectedTools(int count) {
+    return 'Activé • $count outils';
+  }
 
   @override
   String get mcpStatusConnecting => 'Connexion…';
@@ -5354,26 +5518,37 @@ class AppLocalizationsFr extends AppLocalizations {
   String get roxumThinking => 'Réflexion...';
 
   @override
-  String roxumThoughtFor(String duration) => 'A réfléchi $duration';
+  String roxumThoughtFor(String duration) {
+    return 'A réfléchi $duration';
+  }
 
   @override
   String get roxumThought => 'Réflexion';
 
   @override
-  String roxumGroupAnalyzed(int count) => '$count fichiers analysés';
+  String roxumGroupAnalyzed(int count) {
+    return '$count fichiers analysés';
+  }
 
   @override
-  String roxumGroupSearched(int count) => '$count recherches effectuées';
+  String roxumGroupSearched(int count) {
+    return '$count recherches effectuées';
+  }
 
   @override
-  String roxumGroupExplored(int count) => '$count chemins explorés';
+  String roxumGroupExplored(int count) {
+    return '$count chemins explorés';
+  }
 
   @override
-  String roxumCompletedSteps(int total) => '$total étapes terminées';
+  String roxumCompletedSteps(int total) {
+    return '$total étapes terminées';
+  }
 
   @override
-  String roxumCompletedStepsFailed(int total, int failed) =>
-      '$total étapes terminées · $failed en erreur';
+  String roxumCompletedStepsFailed(int total, int failed) {
+    return '$total étapes terminées · $failed en erreur';
+  }
 
   @override
   String get roxumOutputTruncated => '[… tronqué …]';
@@ -5418,7 +5593,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get roxumNewFileCreated => 'Nouveau fichier créé';
 
   @override
-  String roxumShowMoreLines(int count) => 'Afficher $count lignes de plus';
+  String roxumShowMoreLines(int count) {
+    return 'Afficher $count lignes de plus';
+  }
 
   @override
   String get roxumCollapse => 'Réduire';
@@ -5427,22 +5604,32 @@ class AppLocalizationsFr extends AppLocalizations {
   String get roxumCopiedCheck => 'Copié ✓';
 
   @override
-  String cpuLoadWithBuild(String total, String build, String ide) => 'CPU $total% · build $build% · IDE $ide%';
+  String cpuLoadWithBuild(String total, String build, String ide) {
+    return 'CPU $total% · build $build% · IDE $ide%';
+  }
 
   @override
-  String cpuLoadIdle(String total, String ide) => 'CPU $total% · IDE $ide%';
+  String cpuLoadIdle(String total, String ide) {
+    return 'CPU $total% · IDE $ide%';
+  }
 
   @override
-  String buildCoresAndRam(String cores, int totalCores, String ram) => 'Build utilisant $cores sur $totalCores cœurs · RAM $ram';
+  String buildCoresAndRam(String cores, int totalCores, String ram) {
+    return 'Build utilisant $cores sur $totalCores cœurs · RAM $ram';
+  }
 
   @override
   String get requiredComponentsTitle => 'Composants requis';
 
   @override
-  String projectNameTypeLabel(String name, String type) => 'Projet : $name ($type)';
+  String projectNameTypeLabel(String name, String type) {
+    return 'Projet : $name ($type)';
+  }
 
   @override
-  String missingComponentsDesc(int count) => 'Des composants manquants ont été détectés pour le bon fonctionnement et la compilation de ce projet ($count) :';
+  String missingComponentsDesc(int count) {
+    return 'Des composants manquants ont été détectés pour le bon fonctionnement et la compilation de ce projet ($count) :';
+  }
 
   @override
   String get notInstalledLabel => 'Non installé';
@@ -5451,7 +5638,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get installAllOneClick => 'Tout installer en 1 clic';
 
   @override
-  String installingComponentsTerminal(int count) => 'Installation des composants lancée dans le terminal ($count)';
+  String installingComponentsTerminal(int count) {
+    return 'Installation des composants lancée dans le terminal ($count)';
+  }
 
   @override
   String get laterAction => 'Plus tard';
@@ -5469,22 +5658,26 @@ class AppLocalizationsFr extends AppLocalizations {
   String get formatOnSaveTitle => 'Formater à l\'enregistrement';
 
   @override
-  String get formatOnSaveSubtitle => 'Formater automatiquement le code avec LSP lors de l\'enregistrement';
+  String get formatOnSaveSubtitle =>
+      'Formater automatiquement le code avec LSP lors de l\'enregistrement';
 
   @override
   String get keyboardSoundTitle => 'Son du clavier (Switchs ASMR)';
 
   @override
-  String get keyboardSoundSubtitle => 'Choisissez les switchs mécaniques (Cherry Blue, Holy Panda) et le retour';
+  String get keyboardSoundSubtitle =>
+      'Choisissez les switchs mécaniques (Cherry Blue, Holy Panda) et le retour';
 
   @override
   String get terminalApkSdkHeader => 'Terminal, Build APK et SDK';
 
   @override
-  String get customizeUiVirtualKeysTitle => 'Personnaliser l\'UI et les touches virtuelles';
+  String get customizeUiVirtualKeysTitle =>
+      'Personnaliser l\'UI et les touches virtuelles';
 
   @override
-  String get customizeUiVirtualKeysSubtitle => 'Configurer la hauteur des boutons, la police, l\'ordre et les onglets';
+  String get customizeUiVirtualKeysSubtitle =>
+      'Configurer la hauteur des boutons, la police, l\'ordre et les onglets';
 
   @override
   String get terminalFontFamilyTitle => 'Police du terminal';
@@ -5493,7 +5686,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get deviceScreenSimulatorTitle => 'Simulateur d\'écrans';
 
   @override
-  String get deviceScreenSimulatorSubtitle => 'Prévisualiser l\'UI sur différentes tailles de téléphones et tablettes';
+  String get deviceScreenSimulatorSubtitle =>
+      'Prévisualiser l\'UI sur différentes tailles de téléphones et tablettes';
 
   @override
   String get aiAgentApiKeysHeader => 'Agent IA et clés API';
@@ -5505,40 +5699,53 @@ class AppLocalizationsFr extends AppLocalizations {
   String get apiKeyNotSetAllModels => 'Non défini (accès à tous les modèles)';
 
   @override
-  String get freeBackgroundRamTitle => 'Libérer la RAM en arrière-plan (Gradle / LSP)';
+  String get freeBackgroundRamTitle =>
+      'Libérer la RAM en arrière-plan (Gradle / LSP)';
 
   @override
-  String freeBackgroundRamSubtitle(String appRam, String freeGb, String totalGb) => 'Quantum IDE utilise $appRam • Libre sur l\'appareil : $freeGb sur $totalGb Go';
+  String freeBackgroundRamSubtitle(
+    String appRam,
+    String freeGb,
+    String totalGb,
+  ) {
+    return 'Quantum IDE utilise $appRam • Libre sur l\'appareil : $freeGb sur $totalGb Go';
+  }
 
   @override
   String get freeRamBadge => 'LIBÉRER';
 
   @override
-  String get backgroundDaemonsStoppedMsg => 'Démons Gradle/Kotlin arrêtés, mémoire libérée';
+  String get backgroundDaemonsStoppedMsg =>
+      'Démons Gradle/Kotlin arrêtés, mémoire libérée';
 
   @override
-  String get networkInspectorSubtitle => 'Inspecter les requêtes HTTP/REST et exporter en cURL';
+  String get networkInspectorSubtitle =>
+      'Inspecter les requêtes HTTP/REST et exporter en cURL';
 
   @override
   String get systemLogsTitle => 'Journaux système (Talker)';
 
   @override
-  String get systemLogsSubtitle => 'Diagnostics de l\'IDE et journaux d\'exécution';
+  String get systemLogsSubtitle =>
+      'Diagnostics de l\'IDE et journaux d\'exécution';
 
   @override
   String get stackWebSummary => 'Préinstallé : Node.js, npm, Git';
 
   @override
-  String get stackPythonSummary => 'Python 3 préinstallé ; installe : pip, venv';
+  String get stackPythonSummary =>
+      'Python 3 préinstallé ; installe : pip, venv';
 
   @override
-  String get stackAndroidSummary => 'JDK 17 et Flutter préinstallés ; installe si nécessaire';
+  String get stackAndroidSummary =>
+      'JDK 17 et Flutter préinstallés ; installe si nécessaire';
 
   @override
   String get stackJava21Summary => 'Installe : openjdk-21-jdk-headless';
 
   @override
-  String get stackCppSummary => 'Clang/CMake préinstallé ; installe : gcc, g++, make, gdb';
+  String get stackCppSummary =>
+      'Clang/CMake préinstallé ; installe : gcc, g++, make, gdb';
 
   @override
   String get stackGoSummary => 'Installe : golang-go';
@@ -5550,55 +5757,70 @@ class AppLocalizationsFr extends AppLocalizations {
   String get stackPhpSummary => 'Installe : php-cli, composer';
 
   @override
-  String get enablingNativeRootLog => 'Activation de l\'exécution directe sur le noyau (Mode Root)...';
+  String get enablingNativeRootLog =>
+      'Activation de l\'exécution directe sur le noyau (Mode Root)...';
 
   @override
-  String get nativeRootReadyLog => '✓ Environnement noyau natif prêt sans télécharger Ubuntu.';
+  String get nativeRootReadyLog =>
+      '✓ Environnement noyau natif prêt sans télécharger Ubuntu.';
 
   @override
-  String get linuxEnvUpdateAvailable => 'Mise à jour de l\'environnement Linux disponible';
+  String get linuxEnvUpdateAvailable =>
+      'Mise à jour de l\'environnement Linux disponible';
 
   @override
-  String get ubuntu2404UpdateSubtitle => 'Nouvelle image Ubuntu 24.04 LTS + Flutter 3.50.0';
+  String get ubuntu2404UpdateSubtitle =>
+      'Nouvelle image Ubuntu 24.04 LTS + Flutter 3.50.0';
 
   @override
-  String currentEnvSummary(String os, String glibc, String flutter) => 'Environnement actuel : $os · GLIBC $glibc · Flutter $flutter';
+  String currentEnvSummary(String os, String glibc, String flutter) {
+    return 'Environnement actuel : $os · GLIBC $glibc · Flutter $flutter';
+  }
 
   @override
-  String get glibcUpgradeNote => '• GLIBC 2.31 → GLIBC 2.39 (requis pour Dart 3.14 / Flutter 3.50+)';
+  String get glibcUpgradeNote =>
+      '• GLIBC 2.31 → GLIBC 2.39 (requis pour Dart 3.14 / Flutter 3.50+)';
 
   @override
-  String get includedToolsNote => '• Inclus : Git, Node.js, Python 3, Clang/CMake, JDK 17, Flutter 3.50';
+  String get includedToolsNote =>
+      '• Inclus : Git, Node.js, Python 3, Clang/CMake, JDK 17, Flutter 3.50';
 
   @override
-  String get projectsPreservedNote => 'Vos projets (/root/projects), .ssh, .gitconfig, .gemini et paramètres seront conservés automatiquement.';
+  String get projectsPreservedNote =>
+      'Vos projets (/root/projects), .ssh, .gitconfig, .gemini et paramètres seront conservés automatiquement.';
 
   @override
   String get updateToUbuntu2404Btn => 'Mettre à jour vers Ubuntu 24.04';
 
   @override
-  String get nativeRootModeStatus => 'Mode : Exécution directe sur le noyau de l\'appareil (Root / Sans Ubuntu)';
+  String get nativeRootModeStatus =>
+      'Mode : Exécution directe sur le noyau de l\'appareil (Root / Sans Ubuntu)';
 
   @override
   String get executionModeHeader => 'Mode d\'exécution';
 
   @override
-  String get ubuntuProotSubtitle => 'Télécharger le conteneur Ubuntu (sans Root)';
+  String get ubuntuProotSubtitle =>
+      'Télécharger le conteneur Ubuntu (sans Root)';
 
   @override
   String get nativeKernelRootTitle => 'Noyau natif (Root)';
 
   @override
-  String get nativeKernelRootActive => '✓ Root actif : exécuter sans télécharger Ubuntu';
+  String get nativeKernelRootActive =>
+      '✓ Root actif : exécuter sans télécharger Ubuntu';
 
   @override
-  String get nativeKernelRootSubtitle => 'Directement sur le noyau sans télécharger Ubuntu';
+  String get nativeKernelRootSubtitle =>
+      'Directement sur le noyau sans télécharger Ubuntu';
 
   @override
-  String get preinstalledStacksNote => 'Déjà inclus dans l\'image : Git, Node.js, Python 3, Clang/CMake, JDK 17 et Flutter. Sélectionnez les ajouts à installer (déjà installés ignorés) :';
+  String get preinstalledStacksNote =>
+      'Déjà inclus dans l\'image : Git, Node.js, Python 3, Clang/CMake, JDK 17 et Flutter. Sélectionnez les ajouts à installer (déjà installés ignorés) :';
 
   @override
-  String get launchOnNativeKernelBtn => 'Lancer sur le noyau natif (Sans Ubuntu)';
+  String get launchOnNativeKernelBtn =>
+      'Lancer sur le noyau natif (Sans Ubuntu)';
 
   @override
   String get inImageBadge => 'Inclus';
@@ -5607,13 +5829,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sdExportError => 'Erreur d\'exportation sur carte SD';
 
   @override
-  String sdProjectUpdated(String name, int files, String apkPart, String dest) => 'Projet « $name » mis à jour sur SD : $files fichiers$apkPart ($dest)';
+  String sdProjectUpdated(String name, int files, String apkPart, String dest) {
+    return 'Projet « $name » mis à jour sur SD : $files fichiers$apkPart ($dest)';
+  }
 
   @override
-  String sdAllUpdated(int projects, int files, String apkPart, String dest) => 'Mis à jour sur SD : $projects projets, $files fichiers$apkPart ($dest)';
+  String sdAllUpdated(int projects, int files, String apkPart, String dest) {
+    return 'Mis à jour sur SD : $projects projets, $files fichiers$apkPart ($dest)';
+  }
 
   @override
-  String projectOpenedPath(String path) => 'Projet ouvert : $path';
+  String projectOpenedPath(String path) {
+    return 'Projet ouvert : $path';
+  }
 
   @override
   String get gitAndGithubTooltip => 'Git et GitHub (Cloner / Dépôts)';
@@ -5625,7 +5853,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get packagesAndSdkLabel => 'Paquets et SDK';
 
   @override
-  String get devToolsTooltip => 'Outils développeur (SQLite, SFTP, Serveurs, DevTools)';
+  String get devToolsTooltip =>
+      'Outils développeur (SQLite, SFTP, Serveurs, DevTools)';
 
   @override
   String get devToolsTitle => 'Outils développeur';
@@ -5634,25 +5863,33 @@ class AppLocalizationsFr extends AppLocalizations {
   String get updateOnSdTooltip => 'Mettre à jour sur SD';
 
   @override
-  String openFolderInManagerWithPath(String path) => 'Ouvrir le dossier dans le gestionnaire de fichiers ($path)';
+  String openFolderInManagerWithPath(String path) {
+    return 'Ouvrir le dossier dans le gestionnaire de fichiers ($path)';
+  }
 
   @override
-  String get openFolderInManagerTooltip => 'Ouvrir le dossier dans le gestionnaire de fichiers';
+  String get openFolderInManagerTooltip =>
+      'Ouvrir le dossier dans le gestionnaire de fichiers';
 
   @override
-  String get showInFileManagerLabel => 'Afficher dans le gestionnaire de fichiers';
+  String get showInFileManagerLabel =>
+      'Afficher dans le gestionnaire de fichiers';
 
   @override
   String get checkingUpdatesMsg => 'Recherche de mises à jour QuantumIDE...';
 
   @override
-  String upToDateVersionMsg(String version) => 'QuantumIDE v$version • À jour';
+  String upToDateVersionMsg(String version) {
+    return 'QuantumIDE v$version • À jour';
+  }
 
   @override
   String get updateAvailableTitle => 'Mise à jour disponible';
 
   @override
-  String currentVersionOneClick(String version) => 'Version actuelle : v$version • Mise à jour en 1 clic';
+  String currentVersionOneClick(String version) {
+    return 'Version actuelle : v$version • Mise à jour en 1 clic';
+  }
 
   @override
   String get hideTooltip => 'Masquer';
@@ -5673,7 +5910,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get recommendedComponentsSubtitle => 'Vulkan 3D, Box64 et Build APK';
 
   @override
-  String get recommendedComponentsDesc => 'Pour des performances maximales, l\'accélération 3D Vulkan, l\'émulation x86_64 et des builds APK fiables, il est recommandé d\'installer :';
+  String get recommendedComponentsDesc =>
+      'Pour des performances maximales, l\'accélération 3D Vulkan, l\'émulation x86_64 et des builds APK fiables, il est recommandé d\'installer :';
 
   @override
   String get requiredBadge => 'Requis';
@@ -5685,13 +5923,17 @@ class AppLocalizationsFr extends AppLocalizations {
   String get openPackageManagerBtn => 'Ouvrir le Gestionnaire de paquets';
 
   @override
-  String get recommendedEnvComponentsTitle => 'Composants d\'environnement recommandés';
+  String get recommendedEnvComponentsTitle =>
+      'Composants d\'environnement recommandés';
 
   @override
-  String availableCountBadge(int count) => '$count disponibles';
+  String availableCountBadge(int count) {
+    return '$count disponibles';
+  }
 
   @override
-  String get recommendedEnvComponentsDesc => 'Vulkan 3D, Box64, Build Environment Fix et outils de signature APK pour Android.';
+  String get recommendedEnvComponentsDesc =>
+      'Vulkan 3D, Box64, Build Environment Fix et outils de signature APK pour Android.';
 
   @override
   String get configurePackagesBtn => 'Configurer les paquets';
@@ -5700,7 +5942,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get quantumIdeUpdateTitle => 'Mise à jour QuantumIDE';
 
   @override
-  String versionLabel(String version, String size) => 'Version : v$version$size';
+  String versionLabel(String version, String size) {
+    return 'Version : v$version$size';
+  }
 
   @override
   String get whatsNewLabel => 'Nouveautés :';
@@ -5718,55 +5962,65 @@ class AppLocalizationsFr extends AppLocalizations {
   String get devToolPackagesTitle => 'Paquets et SDK (Market)';
 
   @override
-  String get devToolPackagesSubtitle => 'Installer compilateurs, bibliothèques et outils Linux';
+  String get devToolPackagesSubtitle =>
+      'Installer compilateurs, bibliothèques et outils Linux';
 
   @override
   String get devToolServersTitle => 'Serveurs locaux';
 
   @override
-  String get devToolServersSubtitle => 'Gérer les serveurs web actifs et les ports';
+  String get devToolServersSubtitle =>
+      'Gérer les serveurs web actifs et les ports';
 
   @override
   String get devToolSqliteTitle => 'Inspecteur de base de données (SQLite)';
 
   @override
-  String get devToolSqliteSubtitle => 'Parcourir les tables et exécuter des requêtes SQL';
+  String get devToolSqliteSubtitle =>
+      'Parcourir les tables et exécuter des requêtes SQL';
 
   @override
   String get devToolSftpTitle => 'Accès distant (SFTP / SSH)';
 
   @override
-  String get devToolSftpSubtitle => 'Se connecter aux serveurs distants et transférer des fichiers';
+  String get devToolSftpSubtitle =>
+      'Se connecter aux serveurs distants et transférer des fichiers';
 
   @override
   String get devToolUtilsTitle => 'Utilitaires d\'ingénierie (DevTools)';
 
   @override
-  String get devToolUtilsSubtitle => 'Formateur JSON, testeur Regex, générateur de hash et couleurs';
+  String get devToolUtilsSubtitle =>
+      'Formateur JSON, testeur Regex, générateur de hash et couleurs';
 
   @override
   String get devToolRestTitle => 'Client REST API';
 
   @override
-  String get devToolRestSubtitle => 'Envoyer des requêtes HTTP (GET/POST/PUT/DELETE) et voir les réponses';
+  String get devToolRestSubtitle =>
+      'Envoyer des requêtes HTTP (GET/POST/PUT/DELETE) et voir les réponses';
 
   @override
   String get devToolNetworkTitle => 'Inspecteur réseau (Network)';
 
   @override
-  String get devToolNetworkSubtitle => 'Surveiller les requêtes HTTP/API, statuts, en-têtes et latence';
+  String get devToolNetworkSubtitle =>
+      'Surveiller les requêtes HTTP/API, statuts, en-têtes et latence';
 
   @override
   String get devToolFilesTitle => 'Explorateur de fichiers';
 
   @override
-  String get devToolFilesSubtitle => 'Parcourir les répertoires et accéder rapidement aux fichiers';
+  String get devToolFilesSubtitle =>
+      'Parcourir les répertoires et accéder rapidement aux fichiers';
 
   @override
-  String get devToolsSheetSubtitle => 'Les utilitaires supplémentaires sont regroupés ici pour garder l\'espace de travail épuré.';
+  String get devToolsSheetSubtitle =>
+      'Les utilitaires supplémentaires sont regroupés ici pour garder l\'espace de travail épuré.';
 
   @override
-  String get updateProjectsOnSdTooltip => 'Mettre à jour les projets sur carte SD';
+  String get updateProjectsOnSdTooltip =>
+      'Mettre à jour les projets sur carte SD';
 
   @override
   String get sortByNameTooltip => 'Trier : par nom';
@@ -5778,10 +6032,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get tplFlutterSubtitle => 'Android, iOS, Web et Desktop avec Dart';
 
   @override
-  String get tplAndroidKotlinSubtitle => 'Application Android native (Kotlin + Gradle)';
+  String get tplAndroidKotlinSubtitle =>
+      'Application Android native (Kotlin + Gradle)';
 
   @override
-  String get tplAndroidJavaSubtitle => 'Application Android native (Java + Gradle)';
+  String get tplAndroidJavaSubtitle =>
+      'Application Android native (Java + Gradle)';
 
   @override
   String get tplNodeSubtitle => 'REST API, Express et npm';
@@ -5812,4 +6068,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get targetPlatformsSection => 'PLATEFORMES CIBLES';
+
+  @override
+  String get unknown => 'Inconnu';
+
+  @override
+  String errorPrefix(String message) {
+    return 'Erreur : $message';
+  }
 }

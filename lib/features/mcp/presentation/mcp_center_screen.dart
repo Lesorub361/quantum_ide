@@ -1221,7 +1221,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
                 ),
               if (isCustom && onDelete != null)
                 IconButton(
-                  tooltip: l10n.deleteAction,
+                  tooltip: l10n.delete,
                   icon: const Icon(Icons.delete_outline, size: 17),
                   visualDensity: VisualDensity.compact,
                   onPressed: onDelete,

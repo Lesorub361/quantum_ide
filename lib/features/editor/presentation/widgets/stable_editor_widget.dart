@@ -261,7 +261,7 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget>
   // Cached syntax highlight themes map
   static final Map<String, CodeHighlightTheme> _cachedThemes = {};
 
-  static const Map<String, Map<String, TextStyle>> _themeStyles = {
+  static final Map<String, Map<String, TextStyle>> _themeStyles = {
     'atom-one-dark': atomOneDarkTheme,
     'tokyo-night': tokyoNightDarkTheme,
     'dracula': draculaTheme,

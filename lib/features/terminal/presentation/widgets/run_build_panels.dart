@@ -225,7 +225,7 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
         SnackBar(
           content: Text(res.success
               ? l10n.installStartedNatively(res.method ?? 'PackageInstaller')
-              : l10n.installErrorMsg(res.message)),
+              : l10n.installErrorMsg(res.message ?? '')),
           backgroundColor: res.success ? Colors.green : Colors.red,
         ),
       );
@@ -871,7 +871,7 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
         SnackBar(
           content: Text(res.success
               ? l10n.installStartedNatively(res.method ?? 'PackageInstaller')
-              : l10n.installErrorMsg(res.message)),
+              : l10n.installErrorMsg(res.message ?? '')),
           backgroundColor: res.success ? Colors.green : Colors.red,
         ),
       );

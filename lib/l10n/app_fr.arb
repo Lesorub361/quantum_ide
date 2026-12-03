@@ -2189,5 +2189,7 @@
   "projectLocationSection": "DOSSIER D'EMPLACEMENT",
   "chooseFolderTooltip": "Choisir un dossier",
   "domainOrgSection": "DOMAINE (ORG)",
-  "targetPlatformsSection": "PLATEFORMES CIBLES"
+  "targetPlatformsSection": "PLATEFORMES CIBLES",
+  "unknown": "Inconnu",
+  "errorPrefix": "Erreur : {message}"
 }

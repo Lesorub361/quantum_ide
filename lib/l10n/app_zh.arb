@@ -1817,5 +1817,7 @@
   "projectLocationSection": "存储文件夹",
   "chooseFolderTooltip": "选择文件夹",
   "domainOrgSection": "域名（ORG）",
-  "targetPlatformsSection": "目标平台"
+  "targetPlatformsSection": "目标平台",
+  "unknown": "未知",
+  "errorPrefix": "错误：{message}"
 }

@@ -543,7 +543,7 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
                                       ),
                                     ),
                                     subtitle: isDir
-                                        ? Text(l10n.folderLabel, style: TextStyle(fontSize: 10, color: c.subtleForeground))
+                                        ? Text(l10n.folderLabel(''), style: TextStyle(fontSize: 10, color: c.subtleForeground))
                                         : Text(
                                             size > 1024 * 1024
                                                 ? '${(size / (1024 * 1024)).toStringAsFixed(1)} MB'

@@ -150,7 +150,7 @@ class EnvironmentService extends StateNotifier<EnvironmentState> {
   /// Удаляет повреждённые платформы Android SDK и переустанавливает их.
   Future<void> fixAndroidSdk({RuntimeService? runtime}) async {
     final rt = runtime ?? _ref.read(runtimeServiceProvider);
-    if (!rt.isInitialized) return;
+    if (rt == null || !rt.isInitialized) return;
 
     debugPrint('[EnvironmentService] Reinstalling Android SDK platforms...');
     try {

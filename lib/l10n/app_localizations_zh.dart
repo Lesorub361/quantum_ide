@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -482,7 +483,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get findModels => '查找模型';
 
   @override
-  String get searchModelHint => '通过模型名称搜索...';
+  String get searchModelHint => '搜索模型 (qwen, gemini, free...)';
 
   @override
   String get customModelHint => '或手动输入模型名称...';
@@ -1725,7 +1726,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String folderLabel(String name) {
-    return '文件夹: $name';
+    return '文件夹';
   }
 
   @override
@@ -2009,8 +2010,8 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String filesChangedCount(int count, int additions, int deletions) {
-    return '文件已更改: $count (+$additions -$deletions)';
+  String filesChangedCount(int count) {
+    return '$count 个文件';
   }
 
   @override
@@ -3011,7 +3012,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get revertFile => '撤销文件修改';
 
   @override
-  String conduitPreviewTitle(String label) => '预览：$label';
+  String conduitPreviewTitle(String label) {
+    return '预览：$label';
+  }
 
   @override
   String get conduitTabTerminal => '终端';
@@ -3026,14 +3029,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get conduitAppearanceTitle => '终端外观 (Conduit)';
 
   @override
-  String get conduitAppearanceSubtitle =>
-      '选择背景调色板、字体和字号。也支持双指缩放。';
+  String get conduitAppearanceSubtitle => '选择背景调色板、字体和字号。也支持双指缩放。';
 
   @override
   String get conduitQuickPresets => '快速预设（一键）';
 
   @override
-  String conduitFontSizeLabel(String size) => '字号：$size';
+  String conduitFontSizeLabel(String size) {
+    return '字号：$size';
+  }
 
   @override
   String get conduitFontLabel => '字体';
@@ -3046,7 +3050,9 @@ class AppLocalizationsZh extends AppLocalizations {
       '适用于 USB / 蓝牙键盘：点击时不弹出 Android 虚拟键盘';
 
   @override
-  String conduitPaletteAndBg(int count) => '终端调色板与背景 ($count)';
+  String conduitPaletteAndBg(int count) {
+    return '终端调色板与背景 ($count)';
+  }
 
   @override
   String get keyboardSoundAndHaptic => '声音与触觉反馈';
@@ -3139,42 +3145,56 @@ class AppLocalizationsZh extends AppLocalizations {
   String get adbNoUsbDevices => '未检测到物理 USB 设备。请检查 Type-C 线并在设置中开启 OTG。';
 
   @override
-  String get adbUsbDebuggingDisabled => '手机已通过 USB 连接，但对方设备未开启 USB 调试（仅充电/MTP 模式）。';
+  String get adbUsbDebuggingDisabled =>
+      '手机已通过 USB 连接，但对方设备未开启 USB 调试（仅充电/MTP 模式）。';
 
   @override
-  String get adbUsbConfirmPermission => '请确认 Android 的“允许访问 USB 设备”弹窗，然后再次点击“连接 USB”。';
+  String get adbUsbConfirmPermission =>
+      '请确认 Android 的“允许访问 USB 设备”弹窗，然后再次点击“连接 USB”。';
 
   @override
   String get adbUsbOtgActive => 'USB-OTG 桥接已激活！请在另一台手机屏幕上确认调试（RSA 密钥）。';
 
   @override
-  String adbUsbOtgError(String error) => 'USB OTG 错误：$error';
+  String adbUsbOtgError(String error) {
+    return 'USB OTG 错误：$error';
+  }
 
   @override
   String get adbProtocolFault =>
       'ADB 协议故障：\n1. 请关闭手机上的 VPN（VPN 会拦截本地 Wi-Fi 流量）。\n2. Android 11+ 需先执行“2. 配对码配对”。\n3. 已自动重启 ADB 服务。';
 
   @override
-  String adbConnectFailedDetail(String target) =>
-      '无法连接到 $target：\n1. 请关闭 VPN。\n2. 确保两台手机在同一 Wi-Fi 网络。\n3. 确认已开启无线调试且屏幕亮起。';
+  String adbConnectFailedDetail(String target) {
+    return '无法连接到 $target：\n1. 请关闭 VPN。\n2. 确保两台手机在同一 Wi-Fi 网络。\n3. 确认已开启无线调试且屏幕亮起。';
+  }
 
   @override
-  String get adbOutdatedNoPair => '系统中的 ADB 版本过旧（缺少 Android 11+ 的 pair 命令）。请点击下方按钮更新 ADB。';
+  String get adbOutdatedNoPair =>
+      '系统中的 ADB 版本过旧（缺少 Android 11+ 的 pair 命令）。请点击下方按钮更新 ADB。';
 
   @override
-  String adbUpgradeSuccess(String version) => '✅ ADB 已成功更新至最新版本：\n$version';
+  String adbUpgradeSuccess(String version) {
+    return '✅ ADB 已成功更新至最新版本：\n$version';
+  }
 
   @override
-  String adbUpgradeError(String error) => 'ADB 更新失败：$error';
+  String adbUpgradeError(String error) {
+    return 'ADB 更新失败：$error';
+  }
 
   @override
   String get adbEnterIpPort => '请输入 IP 和端口（例如 192.168.1.15:5555）';
 
   @override
-  String adbWifiTimeout(String target) => '连接 $target 超时。请检查 IP、主调试端口以及 Wi-Fi AP 隔离设置。';
+  String adbWifiTimeout(String target) {
+    return '连接 $target 超时。请检查 IP、主调试端口以及 Wi-Fi AP 隔离设置。';
+  }
 
   @override
-  String adbResponsePrefix(String res) => 'ADB 响应：$res';
+  String adbResponsePrefix(String res) {
+    return 'ADB 响应：$res';
+  }
 
   @override
   String get adbEnterIpPortAndCode => '请输入 IP:端口和 6 位配对码';
@@ -3183,10 +3203,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get adbPairedSuccess => '✅ 设备配对成功！请切换到“直接连接”模式并输入无线调试主端口。';
 
   @override
-  String adbPairTimeout(String target) => '配对时 $target 无响应。请保持 6 位配对码窗口开启，并确保 Wi-Fi 未开启 AP 隔离。';
+  String adbPairTimeout(String target) {
+    return '配对时 $target 无响应。请保持 6 位配对码窗口开启，并确保 Wi-Fi 未开启 AP 隔离。';
+  }
 
   @override
-  String adbReconnectDone(String id) => '已重置并重新连接 $id';
+  String adbReconnectDone(String id) {
+    return '已重置并重新连接 $id';
+  }
 
   @override
   String get adbServerRestarted => 'ADB 服务重启成功';
@@ -3201,13 +3225,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get adbHostInstallAndroidOnly => '本地 APK 安装仅支持 Android';
 
   @override
-  String adbHostInstallLaunched(String path) => '已为 {path} 启动 Android 系统安装器'.replaceFirst('{path}', path);
+  String adbHostInstallLaunched(String path) {
+    return '已为 $path 启动 Android 系统安装器';
+  }
 
   @override
-  String adbEnvChecked(String version) => '✅ ADB 已验证就绪：\n$version';
+  String adbEnvChecked(String version) {
+    return '✅ ADB 已验证就绪：\n$version';
+  }
 
   @override
-  String devtoolsMatchesCount(int count) => '$count 个匹配';
+  String devtoolsMatchesCount(int count) {
+    return '$count 个匹配';
+  }
 
   @override
   String get devtoolsMatchesFound => '找到的匹配项：';
@@ -3222,22 +3252,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get devtoolsJsonMinified => '⚡ JSON 已压缩为单行';
 
   @override
-  String devtoolsJsonSyntaxError(String error) => '❌ JSON 语法错误：$error';
+  String devtoolsJsonSyntaxError(String error) {
+    return '❌ JSON 语法错误：$error';
+  }
 
   @override
   String get devtoolsJwtInvalidFormat => 'JWT 格式无效（需要以点分隔的 3 个部分）。';
 
   @override
-  String devtoolsJwtDecodeError(String error) => '令牌解码错误：$error';
+  String devtoolsJwtDecodeError(String error) {
+    return '令牌解码错误：$error';
+  }
 
   @override
   String get devtoolsJwtPasteHint => '粘贴 JWT 令牌';
 
   @override
-  String devtoolsJwtExpired(String date) => '令牌已过期：$date';
+  String devtoolsJwtExpired(String date) {
+    return '令牌已过期：$date';
+  }
 
   @override
-  String devtoolsJwtActiveUntil(String date) => '令牌有效至：$date';
+  String devtoolsJwtActiveUntil(String date) {
+    return '令牌有效至：$date';
+  }
 
   @override
   String get devtoolsSourceText => '源文本';
@@ -3249,10 +3287,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sftpEnterHost => '请输入服务器地址（主机 / IP）';
 
   @override
-  String sftpConnectError(String error) => 'SSH/SFTP 连接错误：$error';
+  String sftpConnectError(String error) {
+    return 'SSH/SFTP 连接错误：$error';
+  }
 
   @override
-  String sftpNavigateError(String error) => '导航错误：$error';
+  String sftpNavigateError(String error) {
+    return '导航错误：$error';
+  }
 
   @override
   String get sftpDisconnect => '断开连接';
@@ -3273,7 +3315,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sftpFolder => '文件夹';
 
   @override
-  String sftpFileInfo(String name, String size) => '文件：$name ($size)';
+  String sftpFileInfo(String name, String size) {
+    return '文件：$name ($size)';
+  }
 
   @override
   String get commandPalette => '命令面板';
@@ -3318,19 +3362,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get gitStatusHeader => 'GIT 状态';
 
   @override
-  String branchLabel(String branch) => '分支：$branch';
+  String branchLabel(String branch) {
+    return '分支：$branch';
+  }
 
   @override
-  String changedFilesCount(int count) => '已更改文件：$count';
+  String changedFilesCount(int count) {
+    return '已更改文件：$count';
+  }
 
   @override
-  String pathCopied(String name) => '已复制路径：$name';
+  String pathCopied(String name) {
+    return '已复制路径：$name';
+  }
 
   @override
   String get quickSnippets => '快速代码片段';
 
   @override
-  String goToLineRange(int total) => '跳转到行 (1–$total)';
+  String goToLineRange(int total) {
+    return '跳转到行 (1–$total)';
+  }
 
   @override
   String get lineNumberHint => '行号...';
@@ -3363,11 +3415,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cleanBuildCacheTitle => '清理构建缓存？';
 
   @override
-  String cleanBuildCacheConfirm(String size) =>
-      '仅删除临时文件夹（build、.dart_tool、android/.gradle、android/app/build）。\n\n将释放：$size\n不会影响项目源代码。';
+  String cleanBuildCacheConfirm(String size) {
+    return '仅删除临时文件夹（build、.dart_tool、android/.gradle、android/app/build）。\n\n将释放：$size\n不会影响项目源代码。';
+  }
 
   @override
-  String cleanBuildCacheDone(String size) => '已清理构建缓存 ($size)';
+  String cleanBuildCacheDone(String size) {
+    return '已清理构建缓存 ($size)';
+  }
 
   @override
   String get downloadFromGitMenu => '从 Git 下载（文件/文件夹）';
@@ -3412,7 +3467,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get terminalHubTooltip => 'Quantum Terminal Hub（AI、路径、进程）';
 
   @override
-  String selectedCharsCount(int count) => '已选择字符：$count';
+  String selectedCharsCount(int count) {
+    return '已选择字符：$count';
+  }
 
   @override
   String get selectTextHint => '直接在终端中选择文本（长按或拖动）';
@@ -3451,21 +3508,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get apkOutdatedTitle => 'APK 已过期';
 
   @override
-  String apkOutdatedMessage(String fileName) =>
-      '自上次构建 APK ($fileName) 以来，项目源文件已修改。\n\n建议重新构建。仍要安装现有 APK 吗？';
+  String apkOutdatedMessage(String fileName) {
+    return '自上次构建 APK ($fileName) 以来，项目源文件已修改。\n\n建议重新构建。仍要安装现有 APK 吗？';
+  }
 
   @override
   String get installAnyway => '仍然安装';
 
   @override
-  String installingApkWithoutAdb(String fileName, String size) =>
-      '正在安装 $fileName ($size)...';
+  String installingApkWithoutAdb(String fileName, String size) {
+    return '正在安装 $fileName ($size)...';
+  }
 
   @override
-  String installStartedNatively(String method) => '已启动原生安装 ($method)';
+  String installStartedNatively(String method) {
+    return '已启动原生安装 ($method)';
+  }
 
   @override
-  String installErrorMsg(String message) => '安装错误：$message';
+  String installErrorMsg(String message) {
+    return '安装错误：$message';
+  }
 
   @override
   String get buildDoctorLabel => 'SDK 诊断';
@@ -3498,10 +3561,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get buildWebToApk => '构建 APK (Web→APK)';
 
   @override
-  String errorDiagnosticsCount(int count) => '错误诊断 ($count)';
+  String errorDiagnosticsCount(int count) {
+    return '错误诊断 ($count)';
+  }
 
   @override
-  String tipPrefix(String tip) => '💡 提示：$tip';
+  String tipPrefix(String tip) {
+    return '💡 提示：$tip';
+  }
 
   @override
   String get sendTextToPhoneTitle => '向手机发送文本';
@@ -3513,8 +3580,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sendAction => '发送';
 
   @override
-  String get noCompiledApksFound =>
-      '未找到已编译的 APK 文件。\n请先在终端中使用“构建 APK”构建项目。';
+  String get noCompiledApksFound => '未找到已编译的 APK 文件。\n请先在终端中使用“构建 APK”构建项目。';
 
   @override
   String get installApkOnPhoneTitle => '在手机上安装 APK';
@@ -3523,15 +3589,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get selectApkToInstallViaAdb => '选择要通过 USB/ADB 安装的文件：';
 
   @override
-  String installingApkOnDevice(String name, String device) =>
-      '正在将 $name 安装到 $device...';
+  String installingApkOnDevice(String name, String device) {
+    return '正在将 $name 安装到 $device...';
+  }
 
   @override
-  String noLogcatEntriesForFilter(String level) =>
-      '筛选器 $level 没有 logcat 条目';
+  String noLogcatEntriesForFilter(String level) {
+    return '筛选器 $level 没有 logcat 条目';
+  }
 
   @override
-  String logcatFetchError(String error) => '获取 logcat 出错：$error';
+  String logcatFetchError(String error) {
+    return '获取 logcat 出错：$error';
+  }
 
   @override
   String get wifiAdbConnectTitle => 'ADB Wi-Fi 连接';
@@ -3564,11 +3634,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pairingInProgress => '正在配对...';
 
   @override
-  String connectingToTarget(String target) => '正在连接到 $target...';
+  String connectingToTarget(String target) {
+    return '正在连接到 $target...';
+  }
 
   @override
-  String pairingNextStepHint(String result) =>
-      '$result\n现在请输入主 Wi-Fi 调试端口并点击“连接”。';
+  String pairingNextStepHint(String result) {
+    return '$result\n现在请输入主 Wi-Fi 调试端口并点击“连接”。';
+  }
 
   @override
   String get pairAction => '配对';
@@ -3621,17 +3694,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get checkStatusAction => '检查状态';
 
   @override
-  String deviceOfflineTitle(String id) => '手机处于离线状态 ($id)';
+  String deviceOfflineTitle(String id) {
+    return '手机处于离线状态 ($id)';
+  }
 
   @override
-  String get deviceOfflineInstructions =>
-      '请重新插拔 Type-C 线或点击重新连接 USB。';
+  String get deviceOfflineInstructions => '请重新插拔 Type-C 线或点击重新连接 USB。';
 
   @override
   String get reconnectUsbAction => '重新连接 USB';
 
   @override
-  String capturingScreen(String title) => '正在捕获 $title 屏幕...';
+  String capturingScreen(String title) {
+    return '正在捕获 $title 屏幕...';
+  }
 
   @override
   String get pauseStreamTooltip => '暂停投屏';
@@ -3643,10 +3719,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get takeScreenshotTooltip => '保存截图到项目';
 
   @override
-  String screenshotSaved(String path) => '截图已保存：\n$path';
+  String screenshotSaved(String path) {
+    return '截图已保存：\n$path';
+  }
 
   @override
-  String screenshotError(String error) => '截图错误：$error';
+  String screenshotError(String error) {
+    return '截图错误：$error';
+  }
 
   @override
   String get refreshRateTooltip => '刷新率';
@@ -3730,8 +3810,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get buildInProgressTitle => '正在构建…';
 
   @override
-  String gradleQuietHeartbeat(int seconds) =>
-      'Gradle 正在运行，$seconds 秒内无输出 — 长时间阶段属正常现象';
+  String gradleQuietHeartbeat(int seconds) {
+    return 'Gradle 正在运行，$seconds 秒内无输出 — 长时间阶段属正常现象';
+  }
 
   @override
   String get sizeInspectorLabel => '体积分析器';
@@ -3743,8 +3824,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get selectValidKeystoreFile => '请选择有效的密钥库文件 (.jks)';
 
   @override
-  String keyCopiedToAndroid(String fileName) =>
-      '✓ 密钥 $fileName 已复制到 android/ 和 android/app/';
+  String keyCopiedToAndroid(String fileName) {
+    return '✓ 密钥 $fileName 已复制到 android/ 和 android/app/';
+  }
 
   @override
   String get keyPropertiesCreated => '✓ 已创建包含密码的 android/key.properties';
@@ -3753,11 +3835,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get projectReadyForReleaseApk => '✓ 项目已准备好自动构建 Release APK！';
 
   @override
-  String keyConfiguredInProject(String fileName) =>
-      '✓ 密钥 $fileName 已在项目中成功配置！';
+  String keyConfiguredInProject(String fileName) {
+    return '✓ 密钥 $fileName 已在项目中成功配置！';
+  }
 
   @override
-  String keyConfigError(String error) => '密钥配置错误：$error';
+  String keyConfigError(String error) {
+    return '密钥配置错误：$error';
+  }
 
   @override
   String get applyKeyToProjectButton => '将密钥应用到项目（配置 key.properties）';
@@ -3766,7 +3851,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get buildTargetDialogTitle => '构建目标与资源配置';
 
   @override
-  String projectLabel(String name) => '项目：$name';
+  String projectLabel(String name) {
+    return '项目：$name';
+  }
 
   @override
   String get buildTargetDialogSubtitle => '配置目标架构与核心优化';
@@ -3775,20 +3862,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deviceHardwareResources => '设备硬件资源';
 
   @override
-  String cpuCoresCount(int count) => '$count 个 CPU 核心';
+  String cpuCoresCount(int count) {
+    return '$count 个 CPU 核心';
+  }
 
   @override
   String get memoryLabel => '内存';
 
   @override
-  String memoryFreeOfTotal(int free, int total) => '$free MB 可用 / $total MB';
+  String memoryFreeOfTotal(int free, int total) {
+    return '$free MB 可用 / $total MB';
+  }
 
   @override
   String get gradleWorkersLabel => 'Gradle 工作线程';
 
   @override
-  String workersOfCoresJvm(int workers, int cores, int heapMb) =>
-      '$workers/$cores 核心 (JVM ${heapMb}M)';
+  String workersOfCoresJvm(int workers, int cores, int heapMb) {
+    return '$workers/$cores 核心 (JVM ${heapMb}M)';
+  }
 
   @override
   String get performanceProfileLabel => '性能配置：';
@@ -3797,7 +3889,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get build4xFaster => '构建提速 4 倍';
 
   @override
-  String workersCountLabel(int count) => '$count 个工作线程';
+  String workersCountLabel(int count) {
+    return '$count 个工作线程';
+  }
 
   @override
   String get modeTurboMax => '极速（最大）';
@@ -3841,8 +3935,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get targetAabD8Title => 'AppBundle AAB (D8 快速 · 无 R8)';
 
   @override
-  String get targetAabD8Desc =>
-      '使用纯 D8 为 Google Play 快速构建 AAB，无需等待 R8（快 2 倍）。';
+  String get targetAabD8Desc => '使用纯 D8 为 Google Play 快速构建 AAB，无需等待 R8（快 2 倍）。';
 
   @override
   String get targetAabD8Badge => '⚡ Google Play D8 · 4 分钟';
@@ -3860,7 +3953,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get targetArm32Desc => '适用于较旧的智能手机和 32 位 ARM 设备。';
 
   @override
-  String get targetX8664Desc => '适用于 Android Studio 模拟器、Genymotion 及 x86 平板/PC。';
+  String get targetX8664Desc =>
+      '适用于 Android Studio 模拟器、Genymotion 及 x86 平板/PC。';
 
   @override
   String get targetX8664Badge => '模拟器';
@@ -3869,8 +3963,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get targetSplitTitle => 'Split APKs（全架构分包）';
 
   @override
-  String get targetSplitDesc =>
-      '在项目根目录生成 3 个独立 APK（arm64、armv7、x86_64）。';
+  String get targetSplitDesc => '在项目根目录生成 3 个独立 APK（arm64、armv7、x86_64）。';
 
   @override
   String get targetSplitBadge => '3 个 APK 文件';
@@ -3912,9 +4005,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get searchProjectFilesHint => '搜索项目文件...';
 
   @override
-  String get noFilesFound => '未找到文件';
-
-  @override
   String get insertIntoTerminal => '插入到终端';
 
   @override
@@ -3933,8 +4023,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get killGradleDaemons => '终止 Gradle 守护进程';
 
   @override
-  String get killGradleDaemonsDesc =>
-      '释放卡住的 Gradle 守护进程占用的 1.5–3 GB 内存';
+  String get killGradleDaemonsDesc => '释放卡住的 Gradle 守护进程占用的 1.5–3 GB 内存';
 
   @override
   String get killNodeProcesses => '终止 Node.js 进程';
@@ -4000,13 +4089,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get installedSuccessCheck => '✓ 安装成功';
 
   @override
-  String installErrorWithMsg(String message) => '安装错误：$message';
+  String installErrorWithMsg(String message) {
+    return '安装错误：$message';
+  }
 
   @override
-  String shareBuildText(String fileName) => 'QuantumIDE 构建：$fileName';
+  String shareBuildText(String fileName) {
+    return 'QuantumIDE 构建：$fileName';
+  }
 
   @override
-  String shareFileError(String error) => '无法分享文件：$error';
+  String shareFileError(String error) {
+    return '无法分享文件：$error';
+  }
 
   @override
   String get appBundleReadyTitle => 'Google Play AppBundle 已就绪';
@@ -4015,10 +4110,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get apkBuildFinishedTitle => 'APK 构建完成';
 
   @override
-  String sizeStatLabel(String size) => '大小：$size';
+  String sizeStatLabel(String size) {
+    return '大小：$size';
+  }
 
   @override
-  String timeStatLabel(String duration) => '耗时：$duration';
+  String timeStatLabel(String duration) {
+    return '耗时：$duration';
+  }
 
   @override
   String get pathCopiedToClipboard => '路径已复制到剪贴板';
@@ -4065,8 +4164,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '在 `build.gradle` 中启用 R8 混淆压缩（`minifyEnabled true`、`shrinkResources true`）以移除未用代码。';
 
   @override
-  String get tipHeavyAssets =>
-      '在 assets/ 中检测到大型模型或资源。建议按需下载或将权重量化为 INT8。';
+  String get tipHeavyAssets => '在 assets/ 中检测到大型模型或资源。建议按需下载或将权重量化为 INT8。';
 
   @override
   String get tipBuildSizeOptimal => '构建体积处于最佳范围内。';
@@ -4084,32 +4182,42 @@ class AppLocalizationsZh extends AppLocalizations {
   String get failedToLoadRepoContents => '无法加载仓库内容';
 
   @override
-  String downloadingFileProgress(String fileName) => '正在下载 $fileName...';
+  String downloadingFileProgress(String fileName) {
+    return '正在下载 $fileName...';
+  }
 
   @override
-  String fileSavedInSubdir(String fileName, String subDir) =>
-      '✓ 文件 $fileName 已保存至 $subDir/！';
+  String fileSavedInSubdir(String fileName, String subDir) {
+    return '✓ 文件 $fileName 已保存至 $subDir/！';
+  }
 
   @override
-  String downloadErrorMsg(String error) => '下载错误：$error';
+  String downloadErrorMsg(String error) {
+    return '下载错误：$error';
+  }
 
   @override
   String get couldNotDownload => '无法下载';
 
   @override
-  String downloadingFolderProgress(String folderName) =>
-      '正在下载文件夹 $folderName...';
+  String downloadingFolderProgress(String folderName) {
+    return '正在下载文件夹 $folderName...';
+  }
 
   @override
-  String downloadedFilesProgress(int count, String current) =>
-      '已下载 $count 个文件（$current）...';
+  String downloadedFilesProgress(int count, String current) {
+    return '已下载 $count 个文件（$current）...';
+  }
 
   @override
-  String folderSavedSuccess(String folderName, int count) =>
-      '✓ 文件夹 $folderName（$count 个文件）已保存！';
+  String folderSavedSuccess(String folderName, int count) {
+    return '✓ 文件夹 $folderName（$count 个文件）已保存！';
+  }
 
   @override
-  String folderDownloadError(String error) => '文件夹下载错误：$error';
+  String folderDownloadError(String error) {
+    return '文件夹下载错误：$error';
+  }
 
   @override
   String get folderEmptyOrNetworkError => '文件夹为空或网络错误';
@@ -4151,9 +4259,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get folderEmptyOrNotLoaded => '文件夹为空或尚未加载';
 
   @override
-  String get folderLabel => '文件夹';
-
-  @override
   String get downloadFolderBtn => '文件夹';
 
   @override
@@ -4163,7 +4268,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatExportedCopied => '已复制完整聊天、推理过程与工具日志';
 
   @override
-  String attachFileFailed(String error) => '附加文件失败：$error';
+  String attachFileFailed(String error) {
+    return '附加文件失败：$error';
+  }
 
   @override
   String get scrollToBottomLabel => '底部';
@@ -4247,15 +4354,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sessionCostLabel => '本会话费用';
 
   @override
-  String spentTotalAndToday(String total, String daily) =>
-      '累计花费：\$$total • 今日：\$$daily';
+  String spentTotalAndToday(String total, String daily) {
+    return '累计花费：\$$total • 今日：\$$daily';
+  }
 
   @override
-  String remainingLimitLabel(String remaining) => '剩余额度：\$$remaining';
+  String remainingLimitLabel(String remaining) {
+    return '剩余额度：\$$remaining';
+  }
 
   @override
-  String freeRequestsTodayLabel(int remaining, int limit) =>
-      '今日免费请求：$remaining / $limit';
+  String freeRequestsTodayLabel(int remaining, int limit) {
+    return '今日免费请求：$remaining / $limit';
+  }
 
   @override
   String get selectModelTitle => '选择模型';
@@ -4264,19 +4375,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get refreshModelsTooltip => '刷新模型列表';
 
   @override
-  String get searchModelHint => '搜索模型 (qwen, gemini, free...)';
+  String allModelsCount(int count) {
+    return '全部 ($count)';
+  }
 
   @override
-  String allModelsCount(int count) => '全部 ($count)';
-
-  @override
-  String freeModelsCount(int count) => '免费 ($count)';
+  String freeModelsCount(int count) {
+    return '免费 ($count)';
+  }
 
   @override
   String get configureApiButton => '配置 API';
-
-  @override
-  String filesChangedCount(int count) => '$count 个文件';
 
   @override
   String get undoAction => '撤销';
@@ -4307,9 +4416,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get roxumAskEmptyDesc => '解答代码与架构问题，不修改任何文件。';
 
   @override
-  String get actionsTooltip => '操作';
-
-  @override
   String get copyAction => '复制';
 
   @override
@@ -4319,7 +4425,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get retryAction => '重试';
 
   @override
-  String appliedToFile(String fileName) => '已应用到 $fileName';
+  String appliedToFile(String fileName) {
+    return '已应用到 $fileName';
+  }
 
   @override
   String get continueExecutionPrompt => '从上次中断处继续执行任务并完成。';
@@ -4346,15 +4454,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get roxumToolsAndKernelTitle => 'Roxum Agent 工具与内核';
 
   @override
-  String get rootAccessNotFoundWarning =>
-      '未检测到 Root 权限 (su)，但已启用自定义内核模式。';
+  String get rootAccessNotFoundWarning => '未检测到 Root 权限 (su)，但已启用自定义内核模式。';
 
   @override
   String get customKernelRootTitle => '自定义内核（Root — 无需下载 Ubuntu）';
 
   @override
-  String get customKernelActiveDesc =>
-      '已启用：命令和终端直接在设备内核上运行 (Root/su)';
+  String get customKernelActiveDesc => '已启用：命令和终端直接在设备内核上运行 (Root/su)';
 
   @override
   String get customKernelDisabledDesc => '已禁用：使用 Ubuntu 24.04 沙盒 (PRoot)';
@@ -4366,7 +4472,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get extraToolsHeader => '扩展工具';
 
   @override
-  String messagesCountSubtitle(int count) => '$count 条消息';
+  String messagesCountSubtitle(int count) {
+    return '$count 条消息';
+  }
 
   @override
   String get deleteChatTooltip => '删除对话';
@@ -4378,14 +4486,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get checkLimitsBtn => '检查限额';
 
   @override
-  String keyLabel(String label) => '密钥：$label';
+  String keyLabel(String label) {
+    return '密钥：$label';
+  }
 
   @override
   String get localAiCustomOpenAiTitle => '本地 AI / Custom OpenAI';
 
   @override
-  String get serverUrlHintLabel =>
-      '服务器 URL（例如 http://10.61.156.225:8080/v1）';
+  String get serverUrlHintLabel => '服务器 URL（例如 http://10.61.156.225:8080/v1）';
 
   @override
   String get bearerTokenLabel => 'Bearer Token / API Key（如需要）';
@@ -4460,7 +4569,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get gitTabReleases => '发布';
 
   @override
-  String commitMsgStagedHint(int count) => '提交信息（$count 个已暂存）...';
+  String commitMsgStagedHint(int count) {
+    return '提交信息（$count 个已暂存）...';
+  }
 
   @override
   String get commitMsgAutoHint => '提交信息（留空将自动生成）...';
@@ -4469,10 +4580,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get generateCommitMsgTooltip => '根据更改生成提交信息';
 
   @override
-  String commitStagedBtn(int count) => '提交 ($count)';
+  String commitStagedBtn(int count) {
+    return '提交 ($count)';
+  }
 
   @override
-  String commitAllBtn(int count) => '全部提交 ($count)';
+  String commitAllBtn(int count) {
+    return '全部提交 ($count)';
+  }
 
   @override
   String get commitAndPushBtn => '提交 + Push';
@@ -4481,16 +4596,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get filterChangedFilesHint => '筛选变更文件...';
 
   @override
-  String mergeConflictsHeader(int count) => '合并冲突 ($count)';
-
-  @override
-  String get resolveConflictTooltip => '解决冲突';
+  String mergeConflictsHeader(int count) {
+    return '合并冲突 ($count)';
+  }
 
   @override
   String get markResolvedTooltip => '标记已解决 (git add)';
 
   @override
-  String stagedHeader(int count) => '已暂存 ($count)';
+  String stagedHeader(int count) {
+    return '已暂存 ($count)';
+  }
 
   @override
   String get unstageAllBtn => '全部取消暂存';
@@ -4505,7 +4621,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get unstageTooltip => '取消暂存 (Unstage)';
 
   @override
-  String workingChangesHeader(int count) => '更改 ($count)';
+  String workingChangesHeader(int count) {
+    return '更改 ($count)';
+  }
 
   @override
   String get discardAllTooltip => '放弃所有更改';
@@ -4523,24 +4641,32 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stageFileTooltip => '暂存文件 (Stage)';
 
   @override
-  String showing150OfFiles(int count) =>
-      '显示 $count 个文件中的 150 个。请将 build/ 和 .dart_tool/ 添加到 .gitignore';
+  String showing150OfFiles(int count) {
+    return '显示 $count 个文件中的 150 个。请将 build/ 和 .dart_tool/ 添加到 .gitignore';
+  }
 
   @override
   String get workingTreeCleanTitle => '工作区干净';
 
   @override
-  String noUncommittedChangesOnBranch(String branch) =>
-      '分支 «$branch» 上没有未提交的更改。';
+  String noUncommittedChangesOnBranch(String branch) {
+    return '分支 «$branch» 上没有未提交的更改。';
+  }
 
   @override
-  String pushCommitsCount(int count) => '推送 $count 个提交';
+  String pushCommitsCount(int count) {
+    return '推送 $count 个提交';
+  }
 
   @override
-  String pullCommitsCount(int count) => '拉取 $count 个提交';
+  String pullCommitsCount(int count) {
+    return '拉取 $count 个提交';
+  }
 
   @override
-  String popStashCount(int count) => '恢复 Stash ($count)';
+  String popStashCount(int count) {
+    return '恢复 Stash ($count)';
+  }
 
   @override
   String get newBranchBtn => '新分支';
@@ -4561,7 +4687,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get copyRelativePathAction => '复制相对路径';
 
   @override
-  String pathCopiedValue(String path) => '路径已复制：$path';
+  String pathCopiedValue(String path) {
+    return '路径已复制：$path';
+  }
 
   @override
   String get searchCommitsHint => '搜索提交、SHA、作者、标签...';
@@ -4591,7 +4719,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get resetToCommitLabel => 'Reset 到此提交...';
 
   @override
-  String affectedFilesHeader(int count) => '受影响的文件 ($count)';
+  String affectedFilesHeader(int count) {
+    return '受影响的文件 ($count)';
+  }
 
   @override
   String get fullCommitDiffHeader => '完整提交 DIFF';
@@ -4612,7 +4742,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get renameCurrentBranchTooltip => '重命名当前分支';
 
   @override
-  String pushCountBtn(int count) => '推送 ($count)';
+  String pushCountBtn(int count) {
+    return '推送 ($count)';
+  }
 
   @override
   String get pushBranchBtn => '推送分支';
@@ -4621,7 +4753,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get branchTreeBtn => '分支树';
 
   @override
-  String localBranchesHeader(int count) => '本地分支 ($count)';
+  String localBranchesHeader(int count) {
+    return '本地分支 ($count)';
+  }
 
   @override
   String get branchesNotFound => '未找到分支';
@@ -4636,23 +4770,32 @@ class AppLocalizationsZh extends AppLocalizations {
   String get switchBranchBtn => '切换';
 
   @override
-  String mergeIntoCurrentTooltip(String branch, String current) =>
-      '将 $branch 合并到当前分支 ($current)';
+  String mergeIntoCurrentTooltip(String branch, String current) {
+    return '将 $branch 合并到当前分支 ($current)';
+  }
 
   @override
-  String deleteBranchTooltip(String branch) => '删除分支 $branch';
+  String deleteBranchTooltip(String branch) {
+    return '删除分支 $branch';
+  }
 
   @override
-  String remoteBranchesHeader(int count) => '远程分支 ($count)';
+  String remoteBranchesHeader(int count) {
+    return '远程分支 ($count)';
+  }
 
   @override
-  String stashStorageHeader(int count) => 'STASH 暂存 ($count)';
+  String stashStorageHeader(int count) {
+    return 'STASH 暂存 ($count)';
+  }
 
   @override
   String get stashEmptyDesc => 'Stash 为空。临时存储可在切换分支前暂存修改。';
 
   @override
-  String onBranchLabel(String branch) => '位于 $branch';
+  String onBranchLabel(String branch) {
+    return '位于 $branch';
+  }
 
   @override
   String get remoteOriginTitle => '远程仓库 (Origin)';
@@ -4661,14 +4804,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get changeActionBtn => '修改';
 
   @override
-  String get remoteOriginNotSet =>
-      '未设置 Origin 远程地址。点击 «修改» 连接 GitHub。';
+  String get remoteOriginNotSet => '未设置 Origin 远程地址。点击 «修改» 连接 GitHub。';
 
   @override
-  String authorLabel(String name, String email) => '作者：$name <$email>';
+  String authorLabel(String name, String email) {
+    return '作者：$name <$email>';
+  }
 
   @override
-  String githubConnectedUser(String user) => '已连接 GitHub$user';
+  String githubConnectedUser(String user) {
+    return '已连接 GitHub$user';
+  }
 
   @override
   String get githubTokenNotConnected => '未连接 GitHub Token';
@@ -4690,13 +4836,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get addTagBtn => '+ 标签';
 
   @override
-  String versionTagsHeader(int count) => '版本标签 ($count)';
+  String versionTagsHeader(int count) {
+    return '版本标签 ($count)';
+  }
 
   @override
   String get noTagsCreatedYet => '尚未创建标签';
 
   @override
-  String deleteTagTooltip(String tag) => '删除标签 $tag';
+  String deleteTagTooltip(String tag) {
+    return '删除标签 $tag';
+  }
 
   @override
   String get switchAndMergeBranchesTitle => '切换与合并分支';
@@ -4708,7 +4858,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mergeIntoCurrentBtn => '合并到当前';
 
   @override
-  String newBranchFromRefTitle(String ref) => '基于 $ref 创建新分支';
+  String newBranchFromRefTitle(String ref) {
+    return '基于 $ref 创建新分支';
+  }
 
   @override
   String get createNewBranchTitle => '创建新分支';
@@ -4726,7 +4878,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get renameBtn => '重命名';
 
   @override
-  String deleteBranchQuestion(String branch) => '删除分支 $branch？';
+  String deleteBranchQuestion(String branch) {
+    return '删除分支 $branch？';
+  }
 
   @override
   String get localBranchWillBeDeleted => '本地分支将被删除。';
@@ -4735,7 +4889,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deleteBtn => '删除';
 
   @override
-  String resetToCommitTitle(String hash) => 'Reset 到提交 $hash';
+  String resetToCommitTitle(String hash) {
+    return 'Reset 到提交 $hash';
+  }
 
   @override
   String get resetSoftSubtitle => '移动 HEAD，保留所有更改在暂存区 (Staged)';
@@ -4777,7 +4933,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pasteFromClipboardTooltip => '从剪贴板粘贴';
 
   @override
-  String tokenValidMsg(String login) => '✓ Token 有效 (@$login)';
+  String tokenValidMsg(String login) {
+    return '✓ Token 有效 (@$login)';
+  }
 
   @override
   String get tokenCheckWarning => '⚠ Token 验证失败';
@@ -4828,8 +4986,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get enterRepoNameError => '请输入仓库名称';
 
   @override
-  String repoCreatedAndPushed(String name, String visibility) =>
-      '✓ 仓库 «$name» ($visibility) 已创建并推送至 GitHub！';
+  String repoCreatedAndPushed(String name, String visibility) {
+    return '✓ 仓库 «$name» ($visibility) 已创建并推送至 GitHub！';
+  }
 
   @override
   String get failedToCreateGithubRepo => '在 GitHub 上创建仓库失败';
@@ -4838,7 +4997,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get creatingEllipsis => '创建中...';
 
   @override
-  String createAndPushBtn(String visibility) => '创建并 Push ($visibility)';
+  String createAndPushBtn(String visibility) {
+    return '创建并 Push ($visibility)';
+  }
 
   @override
   String get saveBtn => '保存';
@@ -4857,8 +5018,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get discardFileQuestion => '放弃文件更改？';
 
   @override
-  String discardFileDesc(String file) =>
-      '«$file» 中所有未保存的修改将恢复为上次提交状态。';
+  String discardFileDesc(String file) {
+    return '«$file» 中所有未保存的修改将恢复为上次提交状态。';
+  }
 
   @override
   String get discardBtn => '放弃';
@@ -4908,16 +5070,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get gitGuideModalBody =>
-      '1. 工作区 → 暂存区 (Staged)：\n'
-      '   • 修改 (M) 和新增 (U) 文件显示在 «更改» 标签页。\n'
-      '   • 点击文件查看 Diff，或点击 «+» 暂存。\n\n'
-      '2. 提交与约定式提交：\n'
-      '   • 选择前缀（feat:、fix:、refactor:）或点击 «✨ AI» 自动生成。\n'
-      '   • «Amend» 可追加到上次提交。\n\n'
-      '3. 历史与分支图：\n'
-      '   • 点击历史中的提交可查看补丁、Cherry-pick、Revert 或 Reset。\n\n'
-      '4. 分支与 Stash：\n'
-      '   • 在 «分支» 标签页切换分支、合并以及管理 Stash。';
+      '1. 工作区 → 暂存区 (Staged)：\n   • 修改 (M) 和新增 (U) 文件显示在 «更改» 标签页。\n   • 点击文件查看 Diff，或点击 «+» 暂存。\n\n2. 提交与约定式提交：\n   • 选择前缀（feat:、fix:、refactor:）或点击 «✨ AI» 自动生成。\n   • «Amend» 可追加到上次提交。\n\n3. 历史与分支图：\n   • 点击历史中的提交可查看补丁、Cherry-pick、Revert 或 Reset。\n\n4. 分支与 Stash：\n   • 在 «分支» 标签页切换分支、合并以及管理 Stash。';
 
   @override
   String get gitRepoNotInitialized => 'Git 仓库未初始化';
@@ -4962,8 +5115,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpDescFlutterSdk => '直接访问 flutter/flutter 文档与源码：组件、API、issues。';
 
   @override
-  String get mcpDescDartSdk =>
-      'dart-lang/sdk 文档与源码：Dart 语言、核心库与分析器。';
+  String get mcpDescDartSdk => 'dart-lang/sdk 文档与源码：Dart 语言、核心库与分析器。';
 
   @override
   String get mcpDescFlutterPackages =>
@@ -4973,16 +5125,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpDescRiverpod => 'Riverpod 文档与源码 — Flutter 状态管理框架。';
 
   @override
-  String get mcpDescSeqThinking =>
-      '用于深度分步逻辑推理、拆解和复杂任务规划的本地服务器。';
+  String get mcpDescSeqThinking => '用于深度分步逻辑推理、拆解和复杂任务规划的本地服务器。';
 
   @override
-  String get mcpDescMemoryGraph =>
-      '用于在会话间持久保存事实、实体和架构决策的知识图谱。';
+  String get mcpDescMemoryGraph => '用于在会话间持久保存事实、实体和架构决策的知识图谱。';
 
   @override
-  String get mcpDescExa =>
-      '无需本地安装即可进行网络、文档和代码示例的实时神经搜索。';
+  String get mcpDescExa => '无需本地安装即可进行网络、文档和代码示例的实时神经搜索。';
 
   @override
   String get mcpDescDeepWiki => '探索任意公开 GitHub 仓库的架构、模块和文档。';
@@ -5001,8 +5150,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '处理 GitHub 上的 PR、issues、分支与代码搜索（需要 GITHUB_PERSONAL_ACCESS_TOKEN）。';
 
   @override
-  String get mcpDescFilesystem =>
-      '对 /root/projects 目录中项目文件的标准本地 MCP 访问。';
+  String get mcpDescFilesystem => '对 /root/projects 目录中项目文件的标准本地 MCP 访问。';
 
   @override
   String get mcpDescFirebase =>
@@ -5027,7 +5175,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpDartBuiltInPkg => 'dart mcp-server（内置于 Flutter SDK）';
 
   @override
-  String mcpCheckComponentsFailed(String error) => '无法检查组件：$error';
+  String mcpCheckComponentsFailed(String error) {
+    return '无法检查组件：$error';
+  }
 
   @override
   String get mcpInstallingStack => '正在通过 npm 安装 MCP 栈（可能需要 1-2 分钟）…';
@@ -5036,34 +5186,49 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpStackInstalled => 'MCP 栈安装成功 ✓';
 
   @override
-  String mcpInstallErrorCode(int code, String output) =>
-      '安装错误（代码 $code）：$output';
+  String mcpInstallErrorCode(int code, String output) {
+    return '安装错误（代码 $code）：$output';
+  }
 
   @override
-  String mcpInstallError(String error) => '安装错误：$error';
+  String mcpInstallError(String error) {
+    return '安装错误：$error';
+  }
 
   @override
-  String mcpInstallingSingle(String name) => '正在安装 $name…';
+  String mcpInstallingSingle(String name) {
+    return '正在安装 $name…';
+  }
 
   @override
-  String mcpSingleInstalled(String name) => '$name 已安装 ✓';
+  String mcpSingleInstalled(String name) {
+    return '$name 已安装 ✓';
+  }
 
   @override
-  String mcpSingleInstallErrorCode(String name, int code, String output) =>
-      '安装 $name 出错（代码 $code）：$output';
+  String mcpSingleInstallErrorCode(String name, int code, String output) {
+    return '安装 $name 出错（代码 $code）：$output';
+  }
 
   @override
-  String mcpSingleInstallError(String name, String error) =>
-      '安装 $name 出错：$error';
+  String mcpSingleInstallError(String name, String error) {
+    return '安装 $name 出错：$error';
+  }
 
   @override
-  String mcpKeyForTitle(String name) => '$name 的密钥';
+  String mcpKeyForTitle(String name) {
+    return '$name 的密钥';
+  }
 
   @override
-  String mcpSpecifyEnvVar(String key) => '请输入环境变量 $key：';
+  String mcpSpecifyEnvVar(String key) {
+    return '请输入环境变量 $key：';
+  }
 
   @override
-  String mcpSpecifyHttpHeader(String key) => '请输入 HTTP 请求头 $key：';
+  String mcpSpecifyHttpHeader(String key) {
+    return '请输入 HTTP 请求头 $key：';
+  }
 
   @override
   String get mcpConnectBtn => '连接';
@@ -5093,8 +5258,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpCatalogAndServersTitle => 'MCP 目录与服务器';
 
   @override
-  String mcpActiveToolsSummary(int connected, int tools) =>
-      '$connected 个已启用 • $tools 个工具';
+  String mcpActiveToolsSummary(int connected, int tools) {
+    return '$connected 个已启用 • $tools 个工具';
+  }
 
   @override
   String get mcpNotConnectedBadge => '未连接';
@@ -5126,7 +5292,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mcpStatusDisconnected => '已断开';
 
   @override
-  String mcpStatusConnectedTools(int count) => '已启用 • $count 个工具';
+  String mcpStatusConnectedTools(int count) {
+    return '已启用 • $count 个工具';
+  }
 
   @override
   String get mcpStatusConnecting => '连接中…';
@@ -5165,26 +5333,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get roxumThinking => '思考中...';
 
   @override
-  String roxumThoughtFor(String duration) => '思考了 $duration';
+  String roxumThoughtFor(String duration) {
+    return '思考了 $duration';
+  }
 
   @override
   String get roxumThought => '已思考';
 
   @override
-  String roxumGroupAnalyzed(int count) => '已分析 $count 个文件';
+  String roxumGroupAnalyzed(int count) {
+    return '已分析 $count 个文件';
+  }
 
   @override
-  String roxumGroupSearched(int count) => '已执行 $count 次搜索';
+  String roxumGroupSearched(int count) {
+    return '已执行 $count 次搜索';
+  }
 
   @override
-  String roxumGroupExplored(int count) => '已探索 $count 个路径';
+  String roxumGroupExplored(int count) {
+    return '已探索 $count 个路径';
+  }
 
   @override
-  String roxumCompletedSteps(int total) => '已完成 $total 个步骤';
+  String roxumCompletedSteps(int total) {
+    return '已完成 $total 个步骤';
+  }
 
   @override
-  String roxumCompletedStepsFailed(int total, int failed) =>
-      '已完成 $total 个步骤 · $failed 个失败';
+  String roxumCompletedStepsFailed(int total, int failed) {
+    return '已完成 $total 个步骤 · $failed 个失败';
+  }
 
   @override
   String get roxumOutputTruncated => '[… 已截断 …]';
@@ -5229,7 +5408,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get roxumNewFileCreated => '已创建新文件';
 
   @override
-  String roxumShowMoreLines(int count) => '再显示 $count 行';
+  String roxumShowMoreLines(int count) {
+    return '再显示 $count 行';
+  }
 
   @override
   String get roxumCollapse => '收起';
@@ -5238,22 +5419,32 @@ class AppLocalizationsZh extends AppLocalizations {
   String get roxumCopiedCheck => '已复制 ✓';
 
   @override
-  String cpuLoadWithBuild(String total, String build, String ide) => 'CPU $total% · 构建 $build% · IDE $ide%';
+  String cpuLoadWithBuild(String total, String build, String ide) {
+    return 'CPU $total% · 构建 $build% · IDE $ide%';
+  }
 
   @override
-  String cpuLoadIdle(String total, String ide) => 'CPU $total% · IDE $ide%';
+  String cpuLoadIdle(String total, String ide) {
+    return 'CPU $total% · IDE $ide%';
+  }
 
   @override
-  String buildCoresAndRam(String cores, int totalCores, String ram) => '构建占用 $cores/$totalCores 核心 · 内存 $ram';
+  String buildCoresAndRam(String cores, int totalCores, String ram) {
+    return '构建占用 $cores/$totalCores 核心 · 内存 $ram';
+  }
 
   @override
   String get requiredComponentsTitle => '所需组件';
 
   @override
-  String projectNameTypeLabel(String name, String type) => '项目：$name ($type)';
+  String projectNameTypeLabel(String name, String type) {
+    return '项目：$name ($type)';
+  }
 
   @override
-  String missingComponentsDesc(int count) => '检测到该项目完整运行与构建缺少以下组件（$count 个）：';
+  String missingComponentsDesc(int count) {
+    return '检测到该项目完整运行与构建缺少以下组件（$count 个）：';
+  }
 
   @override
   String get notInstalledLabel => '未安装';
@@ -5262,7 +5453,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get installAllOneClick => '一键全部安装';
 
   @override
-  String installingComponentsTerminal(int count) => '已在终端开始安装组件（$count 个）';
+  String installingComponentsTerminal(int count) {
+    return '已在终端开始安装组件（$count 个）';
+  }
 
   @override
   String get laterAction => '稍后';
@@ -5319,7 +5512,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get freeBackgroundRamTitle => '释放后台内存（Gradle / LSP）';
 
   @override
-  String freeBackgroundRamSubtitle(String appRam, String freeGb, String totalGb) => 'Quantum IDE 占用 $appRam • 设备可用：$freeGb / $totalGb GB';
+  String freeBackgroundRamSubtitle(
+    String appRam,
+    String freeGb,
+    String totalGb,
+  ) {
+    return 'Quantum IDE 占用 $appRam • 设备可用：$freeGb / $totalGb GB';
+  }
 
   @override
   String get freeRamBadge => '清理内存';
@@ -5370,19 +5569,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get linuxEnvUpdateAvailable => '有可用的 Linux 环境更新';
 
   @override
-  String get ubuntu2404UpdateSubtitle => '新版 Ubuntu 24.04 LTS + Flutter 3.50.0 镜像';
+  String get ubuntu2404UpdateSubtitle =>
+      '新版 Ubuntu 24.04 LTS + Flutter 3.50.0 镜像';
 
   @override
-  String currentEnvSummary(String os, String glibc, String flutter) => '当前环境：$os · GLIBC $glibc · Flutter $flutter';
+  String currentEnvSummary(String os, String glibc, String flutter) {
+    return '当前环境：$os · GLIBC $glibc · Flutter $flutter';
+  }
 
   @override
-  String get glibcUpgradeNote => '• GLIBC 2.31 → GLIBC 2.39（Dart 3.14 / Flutter 3.50+ 所需）';
+  String get glibcUpgradeNote =>
+      '• GLIBC 2.31 → GLIBC 2.39（Dart 3.14 / Flutter 3.50+ 所需）';
 
   @override
-  String get includedToolsNote => '• 已包含：Git、Node.js、Python 3、Clang/CMake、JDK 17、Flutter 3.50';
+  String get includedToolsNote =>
+      '• 已包含：Git、Node.js、Python 3、Clang/CMake、JDK 17、Flutter 3.50';
 
   @override
-  String get projectsPreservedNote => '您的项目（/root/projects）、.ssh、.gitconfig、.gemini 及设置将自动保留。';
+  String get projectsPreservedNote =>
+      '您的项目（/root/projects）、.ssh、.gitconfig、.gemini 及设置将自动保留。';
 
   @override
   String get updateToUbuntu2404Btn => '更新到 Ubuntu 24.04';
@@ -5406,7 +5611,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get nativeKernelRootSubtitle => '直接在设备内核运行，无需下载 Ubuntu';
 
   @override
-  String get preinstalledStacksNote => '镜像已内置：Git、Node.js、Python 3、Clang/CMake、JDK 17 与 Flutter。请选择需要额外安装的工具（已安装的将自动跳过）：';
+  String get preinstalledStacksNote =>
+      '镜像已内置：Git、Node.js、Python 3、Clang/CMake、JDK 17 与 Flutter。请选择需要额外安装的工具（已安装的将自动跳过）：';
 
   @override
   String get launchOnNativeKernelBtn => '在设备内核上启动（无需 Ubuntu）';
@@ -5418,13 +5624,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sdExportError => '导出到 SD 卡失败';
 
   @override
-  String sdProjectUpdated(String name, int files, String apkPart, String dest) => '项目“$name”已更新到 SD 卡：$files 个文件$apkPart（$dest）';
+  String sdProjectUpdated(String name, int files, String apkPart, String dest) {
+    return '项目“$name”已更新到 SD 卡：$files 个文件$apkPart（$dest）';
+  }
 
   @override
-  String sdAllUpdated(int projects, int files, String apkPart, String dest) => '已更新到 SD 卡：$projects 个项目，$files 个文件$apkPart（$dest）';
+  String sdAllUpdated(int projects, int files, String apkPart, String dest) {
+    return '已更新到 SD 卡：$projects 个项目，$files 个文件$apkPart（$dest）';
+  }
 
   @override
-  String projectOpenedPath(String path) => '已打开项目：$path';
+  String projectOpenedPath(String path) {
+    return '已打开项目：$path';
+  }
 
   @override
   String get gitAndGithubTooltip => 'Git 与 GitHub（克隆 / 仓库）';
@@ -5445,7 +5657,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateOnSdTooltip => '更新到 SD 卡';
 
   @override
-  String openFolderInManagerWithPath(String path) => '在文件管理器中打开文件夹（$path）';
+  String openFolderInManagerWithPath(String path) {
+    return '在文件管理器中打开文件夹（$path）';
+  }
 
   @override
   String get openFolderInManagerTooltip => '在文件管理器中打开文件夹';
@@ -5457,13 +5671,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get checkingUpdatesMsg => '正在检查 QuantumIDE 更新...';
 
   @override
-  String upToDateVersionMsg(String version) => 'QuantumIDE v$version • 已是最新版本';
+  String upToDateVersionMsg(String version) {
+    return 'QuantumIDE v$version • 已是最新版本';
+  }
 
   @override
   String get updateAvailableTitle => '有可用更新';
 
   @override
-  String currentVersionOneClick(String version) => '当前版本：v$version • 一键更新';
+  String currentVersionOneClick(String version) {
+    return '当前版本：v$version • 一键更新';
+  }
 
   @override
   String get hideTooltip => '隐藏';
@@ -5484,7 +5702,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recommendedComponentsSubtitle => 'Vulkan 3D、Box64 与 APK 构建';
 
   @override
-  String get recommendedComponentsDesc => '为获得最高速度、硬件 Vulkan 3D 加速、x86_64 模拟及稳定的 APK 构建，建议安装以下软件包：';
+  String get recommendedComponentsDesc =>
+      '为获得最高速度、硬件 Vulkan 3D 加速、x86_64 模拟及稳定的 APK 构建，建议安装以下软件包：';
 
   @override
   String get requiredBadge => '必需';
@@ -5499,10 +5718,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recommendedEnvComponentsTitle => '推荐环境组件';
 
   @override
-  String availableCountBadge(int count) => '$count 个可用';
+  String availableCountBadge(int count) {
+    return '$count 个可用';
+  }
 
   @override
-  String get recommendedEnvComponentsDesc => '用于 Android 的 Vulkan 3D、Box64、Build Environment Fix 与 APK 签名工具。';
+  String get recommendedEnvComponentsDesc =>
+      '用于 Android 的 Vulkan 3D、Box64、Build Environment Fix 与 APK 签名工具。';
 
   @override
   String get configurePackagesBtn => '配置软件包';
@@ -5511,7 +5733,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quantumIdeUpdateTitle => 'QuantumIDE 更新';
 
   @override
-  String versionLabel(String version, String size) => '版本：v$version$size';
+  String versionLabel(String version, String size) {
+    return '版本：v$version$size';
+  }
 
   @override
   String get whatsNewLabel => '更新内容：';
@@ -5623,4 +5847,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get targetPlatformsSection => '目标平台';
+
+  @override
+  String get unknown => '未知';
+
+  @override
+  String errorPrefix(String message) {
+    return '错误：$message';
+  }
 }

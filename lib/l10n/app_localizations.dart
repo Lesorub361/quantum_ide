@@ -1001,7 +1001,7 @@ abstract class AppLocalizations {
   /// No description provided for @searchModelHint.
   ///
   /// In en, this message translates to:
-  /// **'Search by model name...'**
+  /// **'Search model (qwen, gemini, free...)'**
   String get searchModelHint;
 
   /// No description provided for @customModelHint.
@@ -3227,7 +3227,7 @@ abstract class AppLocalizations {
   /// No description provided for @folderLabel.
   ///
   /// In en, this message translates to:
-  /// **'Folder: {name}'**
+  /// **'Folder'**
   String folderLabel(String name);
 
   /// No description provided for @fileLabel.
@@ -3761,8 +3761,8 @@ abstract class AppLocalizations {
   /// No description provided for @filesChangedCount.
   ///
   /// In en, this message translates to:
-  /// **'Files changed: {count} (+{additions} -{deletions})'**
-  String filesChangedCount(int count, int additions, int deletions);
+  /// **'{count} file(s)'**
+  String filesChangedCount(int count);
 
   /// No description provided for @commandsExecutedCount.
   ///
@@ -5762,812 +5762,4821 @@ abstract class AppLocalizations {
   /// **'Empty'**
   String get networkEmpty;
 
+  /// No description provided for @adbUsbCheckDone.
+  ///
+  /// In en, this message translates to:
+  /// **'USB check complete'**
   String get adbUsbCheckDone;
+
+  /// No description provided for @adbNoUsbDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'No physical USB devices found. Check your Type-C cable and enable OTG in settings.'**
   String get adbNoUsbDevices;
+
+  /// No description provided for @adbUsbDebuggingDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone connected via USB, but USB Debugging is disabled on the target device (charging/MTP mode only).'**
   String get adbUsbDebuggingDisabled;
+
+  /// No description provided for @adbUsbConfirmPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve the Android \'Allow USB device access\' dialog and tap \'Connect USB\' again.'**
   String get adbUsbConfirmPermission;
+
+  /// No description provided for @adbUsbOtgActive.
+  ///
+  /// In en, this message translates to:
+  /// **'USB-OTG bridge active! Confirm debugging (RSA key) on the second phone\'s screen.'**
   String get adbUsbOtgActive;
+
+  /// No description provided for @adbUsbOtgError.
+  ///
+  /// In en, this message translates to:
+  /// **'USB OTG error: {error}'**
   String adbUsbOtgError(String error);
+
+  /// No description provided for @adbProtocolFault.
+  ///
+  /// In en, this message translates to:
+  /// **'ADB protocol fault:\n1. Disable VPN on your phone (VPN intercepts local Wi-Fi traffic).\n2. For Android 11+, run \'2. Pair by code\' first (6-digit code).\n3. ADB server was restarted automatically.'**
   String get adbProtocolFault;
+
+  /// No description provided for @adbConnectFailedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to connect to {target}:\n1. Disable VPN.\n2. Ensure both phones are on the same Wi-Fi network.\n3. Ensure Wireless Debugging is active and the screen is on.'**
   String adbConnectFailedDetail(String target);
+
+  /// No description provided for @adbOutdatedNoPair.
+  ///
+  /// In en, this message translates to:
+  /// **'Outdated ADB installed (lacks \'pair\' command for Android 11+). Update ADB using the button below.'**
   String get adbOutdatedNoPair;
+
+  /// No description provided for @adbUpgradeSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'✅ ADB updated to modern version:\n{version}'**
   String adbUpgradeSuccess(String version);
+
+  /// No description provided for @adbUpgradeError.
+  ///
+  /// In en, this message translates to:
+  /// **'ADB update error: {error}'**
   String adbUpgradeError(String error);
+
+  /// No description provided for @adbEnterIpPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter IP and port (e.g. 192.168.1.15:5555)'**
   String get adbEnterIpPort;
+
+  /// No description provided for @adbWifiTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection timeout to {target}. Check IP, main Wi-Fi debugging port, and AP Isolation.'**
   String adbWifiTimeout(String target);
+
+  /// No description provided for @adbResponsePrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'ADB response: {res}'**
   String adbResponsePrefix(String res);
+
+  /// No description provided for @adbEnterIpPortAndCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter IP:port and 6-digit pairing code'**
   String get adbEnterIpPortAndCode;
+
+  /// No description provided for @adbPairedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'✅ Device paired! Switch mode to \'Direct Connect\' and enter the main Wireless Debugging port.'**
   String get adbPairedSuccess;
+
+  /// No description provided for @adbPairTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'No response from {target} while pairing. Keep the 6-digit code dialog open and disable AP Isolation.'**
   String adbPairTimeout(String target);
+
+  /// No description provided for @adbReconnectDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset and reconnected {id}'**
   String adbReconnectDone(String id);
+
+  /// No description provided for @adbServerRestarted.
+  ///
+  /// In en, this message translates to:
+  /// **'ADB server restarted successfully'**
   String get adbServerRestarted;
+
+  /// No description provided for @adbNoTargetDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'No target device selected or connected'**
   String get adbNoTargetDevice;
+
+  /// No description provided for @adbXiaomiRestricted.
+  ///
+  /// In en, this message translates to:
+  /// **'Xiaomi error: enable \'Install via USB\' in Developer Options on the target phone.'**
   String get adbXiaomiRestricted;
+
+  /// No description provided for @adbHostInstallAndroidOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Local APK installation is only supported on Android'**
   String get adbHostInstallAndroidOnly;
+
+  /// No description provided for @adbHostInstallLaunched.
+  ///
+  /// In en, this message translates to:
+  /// **'Android system installer launched for {path}'**
   String adbHostInstallLaunched(String path);
+
+  /// No description provided for @adbEnvChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'✅ ADB verified and ready:\n{version}'**
   String adbEnvChecked(String version);
+
+  /// No description provided for @devtoolsMatchesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} matches'**
   String devtoolsMatchesCount(int count);
+
+  /// No description provided for @devtoolsMatchesFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches found:'**
   String get devtoolsMatchesFound;
+
+  /// No description provided for @devtoolsCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied!'**
   String get devtoolsCopied;
+
+  /// No description provided for @devtoolsJsonFormatted.
+  ///
+  /// In en, this message translates to:
+  /// **'✅ Valid JSON formatted successfully'**
   String get devtoolsJsonFormatted;
+
+  /// No description provided for @devtoolsJsonMinified.
+  ///
+  /// In en, this message translates to:
+  /// **'⚡ JSON minified to a single line'**
   String get devtoolsJsonMinified;
+
+  /// No description provided for @devtoolsJsonSyntaxError.
+  ///
+  /// In en, this message translates to:
+  /// **'❌ JSON syntax error: {error}'**
   String devtoolsJsonSyntaxError(String error);
+
+  /// No description provided for @devtoolsJwtInvalidFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid JWT format (expected 3 dot-separated parts).'**
   String get devtoolsJwtInvalidFormat;
+
+  /// No description provided for @devtoolsJwtDecodeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Token decode error: {error}'**
   String devtoolsJwtDecodeError(String error);
+
+  /// No description provided for @devtoolsJwtPasteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste JWT Token'**
   String get devtoolsJwtPasteHint;
+
+  /// No description provided for @devtoolsJwtExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Token EXPIRED: {date}'**
   String devtoolsJwtExpired(String date);
+
+  /// No description provided for @devtoolsJwtActiveUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Token ACTIVE until: {date}'**
   String devtoolsJwtActiveUntil(String date);
+
+  /// No description provided for @devtoolsSourceText.
+  ///
+  /// In en, this message translates to:
+  /// **'Source text'**
   String get devtoolsSourceText;
+
+  /// No description provided for @serversAndRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Servers & Run'**
   String get serversAndRun;
+
+  /// No description provided for @sftpEnterHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter server address (Host / IP)'**
   String get sftpEnterHost;
+
+  /// No description provided for @sftpConnectError.
+  ///
+  /// In en, this message translates to:
+  /// **'SSH/SFTP connection error: {error}'**
   String sftpConnectError(String error);
+
+  /// No description provided for @sftpNavigateError.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation error: {error}'**
   String sftpNavigateError(String error);
+
+  /// No description provided for @sftpDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
   String get sftpDisconnect;
+
+  /// No description provided for @sftpConnectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'SFTP Connection'**
   String get sftpConnectTitle;
+
+  /// No description provided for @sftpConnectSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote server file management'**
   String get sftpConnectSubtitle;
+
+  /// No description provided for @sftpConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting...'**
   String get sftpConnecting;
+
+  /// No description provided for @sftpConnectButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to Server'**
   String get sftpConnectButton;
+
+  /// No description provided for @sftpFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
   String get sftpFolder;
+
+  /// No description provided for @sftpFileInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'File: {name} ({size})'**
   String sftpFileInfo(String name, String size);
+
+  /// No description provided for @commandPalette.
+  ///
+  /// In en, this message translates to:
+  /// **'Command Palette'**
   String get commandPalette;
+
+  /// No description provided for @formatCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Format Code'**
   String get formatCode;
+
+  /// No description provided for @zenMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Zen Mode'**
   String get zenMode;
+
+  /// No description provided for @exitZenMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit Zen'**
   String get exitZenMode;
+
+  /// No description provided for @editorCodeMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Editor Mode (Code)'**
   String get editorCodeMode;
+
+  /// No description provided for @markdownPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Markdown Preview'**
   String get markdownPreview;
+
+  /// No description provided for @aiChatAgent.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Chat Agent'**
   String get aiChatAgent;
+
+  /// No description provided for @saveCloseGoHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Save, close project and go home'**
   String get saveCloseGoHome;
+
+  /// No description provided for @screenAndUsb.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen & USB'**
   String get screenAndUsb;
+
+  /// No description provided for @nextGenIdeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Next-generation development environment'**
   String get nextGenIdeSubtitle;
+
+  /// No description provided for @systemMonitoring.
+  ///
+  /// In en, this message translates to:
+  /// **'SYSTEM MONITORING'**
   String get systemMonitoring;
+
+  /// No description provided for @recentProjectsHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'RECENT PROJECTS'**
   String get recentProjectsHeader;
+
+  /// No description provided for @noRecentProjects.
+  ///
+  /// In en, this message translates to:
+  /// **'No recent projects'**
   String get noRecentProjects;
+
+  /// No description provided for @gitStatusHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'GIT STATUS'**
   String get gitStatusHeader;
+
+  /// No description provided for @branchLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch: {branch}'**
   String branchLabel(String branch);
+
+  /// No description provided for @changedFilesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed files: {count}'**
   String changedFilesCount(int count);
+
+  /// No description provided for @pathCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Path copied: {name}'**
   String pathCopied(String name);
+
+  /// No description provided for @quickSnippets.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Code Snippets'**
   String get quickSnippets;
+
+  /// No description provided for @goToLineRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to line (1–{total})'**
   String goToLineRange(int total);
+
+  /// No description provided for @lineNumberHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Line number...'**
   String get lineNumberHint;
+
+  /// No description provided for @goToAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Go'**
   String get goToAction;
+
+  /// No description provided for @cursorLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Cursor left'**
   String get cursorLeft;
+
+  /// No description provided for @cursorRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Cursor right'**
   String get cursorRight;
+
+  /// No description provided for @findInFileShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in file (Ctrl+F)'**
   String get findInFileShortcut;
+
+  /// No description provided for @colorPickerTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Color Picker'**
   String get colorPickerTooltip;
+
+  /// No description provided for @keyboardSoundTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard Sound (ASMR)'**
   String get keyboardSoundTooltip;
+
+  /// No description provided for @cleanBuildCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean Build Cache'**
   String get cleanBuildCache;
+
+  /// No description provided for @buildCacheAlreadyEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Build cache is already empty'**
   String get buildCacheAlreadyEmpty;
+
+  /// No description provided for @cleanBuildCacheTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean build cache?'**
   String get cleanBuildCacheTitle;
+
+  /// No description provided for @cleanBuildCacheConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Only temporary folders (build, .dart_tool, android/.gradle, android/app/build) will be deleted.\n\nSpace to free: {size}\nProject source code will not be affected.'**
   String cleanBuildCacheConfirm(String size);
+
+  /// No description provided for @cleanBuildCacheDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Build cache cleaned ({size})'**
   String cleanBuildCacheDone(String size);
+
+  /// No description provided for @downloadFromGitMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Download from Git (file/folder)'**
   String get downloadFromGitMenu;
+
+  /// No description provided for @insertAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert'**
   String get insertAction;
+
+  /// No description provided for @minimizeWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimize'**
   String get minimizeWindow;
+
+  /// No description provided for @restoreWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
   String get restoreWindow;
+
+  /// No description provided for @fullscreenWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Fullscreen'**
   String get fullscreenWindow;
+
+  /// No description provided for @previewScreenMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Full'**
   String get previewScreenMode;
+
+  /// No description provided for @previewPhoneMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone'**
   String get previewPhoneMode;
+
+  /// No description provided for @previewTabletMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Tablet'**
   String get previewTabletMode;
+
+  /// No description provided for @previewRotate.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate'**
   String get previewRotate;
+
+  /// No description provided for @previewAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
   String get previewAuto;
+
+  /// No description provided for @wakelockEnabledMsg.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake lock active (screen stays on during builds/commands)'**
   String get wakelockEnabledMsg;
+
+  /// No description provided for @wakelockDisabledMsg.
+  ///
+  /// In en, this message translates to:
+  /// **'Wake lock disabled'**
   String get wakelockDisabledMsg;
+
+  /// No description provided for @terminalAppearanceTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Background, palette and font'**
   String get terminalAppearanceTooltip;
+
+  /// No description provided for @terminalHubTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantum Terminal Hub (AI, Paths, Processes)'**
   String get terminalHubTooltip;
+
+  /// No description provided for @selectedCharsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected chars: {count}'**
   String selectedCharsCount(int count);
+
+  /// No description provided for @selectTextHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select text directly in terminal (long press or drag)'**
   String get selectTextHint;
+
+  /// No description provided for @emptyTerminalOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'(Empty terminal output)'**
   String get emptyTerminalOutput;
+
+  /// No description provided for @filterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
   String get filterAll;
+
+  /// No description provided for @filterErrors.
+  ///
+  /// In en, this message translates to:
+  /// **'Errors'**
   String get filterErrors;
+
+  /// No description provided for @filterWarnings.
+  ///
+  /// In en, this message translates to:
+  /// **'Warnings'**
   String get filterWarnings;
+
+  /// No description provided for @filterInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Info'**
   String get filterInfo;
+
+  /// No description provided for @errorCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Error copied'**
   String get errorCopied;
+
+  /// No description provided for @webStatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Web (Static)'**
   String get webStatic;
+
+  /// No description provided for @autoReloadLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-Reload'**
   String get autoReloadLabel;
+
+  /// No description provided for @browserLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Browser'**
   String get browserLabel;
+
+  /// No description provided for @apkNotBuiltYet.
+  ///
+  /// In en, this message translates to:
+  /// **'APK is not built yet. Click Build APK first.'**
   String get apkNotBuiltYet;
+
+  /// No description provided for @apkOutdatedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'APK Outdated'**
   String get apkOutdatedTitle;
+
+  /// No description provided for @apkOutdatedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Project files were modified since the last APK build ({fileName}).\n\nRebuilding is recommended. Install existing APK anyway?'**
   String apkOutdatedMessage(String fileName);
+
+  /// No description provided for @installAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Install anyway'**
   String get installAnyway;
+
+  /// No description provided for @installingApkWithoutAdb.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing {fileName} ({size})...'**
   String installingApkWithoutAdb(String fileName, String size);
+
+  /// No description provided for @installStartedNatively.
+  ///
+  /// In en, this message translates to:
+  /// **'Installation started natively ({method})'**
   String installStartedNatively(String method);
+
+  /// No description provided for @installErrorMsg.
+  ///
+  /// In en, this message translates to:
+  /// **'Installation error: {message}'**
   String installErrorMsg(String message);
+
+  /// No description provided for @buildDoctorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Build Doctor'**
   String get buildDoctorLabel;
+
+  /// No description provided for @acceleratorsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Accelerators'**
   String get acceleratorsLabel;
+
+  /// No description provided for @selectBuildLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Build Commands ▾'**
   String get selectBuildLabel;
+
+  /// No description provided for @buildCommandsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Build Commands'**
   String get buildCommandsTitle;
+
+  /// No description provided for @buildProfileTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Build profile'**
   String get buildProfileTooltip;
+
+  /// No description provided for @buildProfileTurbo.
+  ///
+  /// In en, this message translates to:
+  /// **'Turbo'**
   String get buildProfileTurbo;
+
+  /// No description provided for @buildProfileSafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Safe'**
   String get buildProfileSafe;
+
+  /// No description provided for @buildProfileTurboDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Turbo (ccache+mold)'**
   String get buildProfileTurboDesc;
+
+  /// No description provided for @buildProfileSafeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Safe (Anti-Crash)'**
   String get buildProfileSafeDesc;
+
+  /// No description provided for @buildWebToApk.
+  ///
+  /// In en, this message translates to:
+  /// **'Build APK (Web→APK)'**
   String get buildWebToApk;
+
+  /// No description provided for @errorDiagnosticsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Error diagnostics ({count})'**
   String errorDiagnosticsCount(int count);
+
+  /// No description provided for @tipPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'💡 Tip: {tip}'**
   String tipPrefix(String tip);
+
+  /// No description provided for @sendTextToPhoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send text to phone'**
   String get sendTextToPhoneTitle;
+
+  /// No description provided for @enterTextToSendHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter text to send...'**
   String get enterTextToSendHint;
+
+  /// No description provided for @sendAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
   String get sendAction;
+
+  /// No description provided for @noCompiledApksFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No compiled APK files found.\nBuild the project first using \"Build APK\" in the terminal.'**
   String get noCompiledApksFound;
+
+  /// No description provided for @installApkOnPhoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Install APK on phone'**
   String get installApkOnPhoneTitle;
+
+  /// No description provided for @selectApkToInstallViaAdb.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a file to install via USB/ADB:'**
   String get selectApkToInstallViaAdb;
+
+  /// No description provided for @installingApkOnDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing {name} on {device}...'**
   String installingApkOnDevice(String name, String device);
+
+  /// No description provided for @noLogcatEntriesForFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'No logcat entries for filter {level}'**
   String noLogcatEntriesForFilter(String level);
+
+  /// No description provided for @logcatFetchError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error fetching logcat: {error}'**
   String logcatFetchError(String error);
+
+  /// No description provided for @wifiAdbConnectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'ADB Wi-Fi Connection'**
   String get wifiAdbConnectTitle;
+
+  /// No description provided for @directConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct connection'**
   String get directConnection;
+
+  /// No description provided for @pairingAndroid11.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing (Android 11+)'**
   String get pairingAndroid11;
+
+  /// No description provided for @ipAddressLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'IP address'**
   String get ipAddressLabel;
+
+  /// No description provided for @pairingPortLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing port'**
   String get pairingPortLabel;
+
+  /// No description provided for @portLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Port'**
   String get portLabel;
+
+  /// No description provided for @pairingCode6Digits.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing code (6 digits)'**
   String get pairingCode6Digits;
+
+  /// No description provided for @enterIpPortCodeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter IP, pairing port, and 6-digit code'**
   String get enterIpPortCodeError;
+
+  /// No description provided for @enterIpPortError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter IP address and port'**
   String get enterIpPortError;
+
+  /// No description provided for @pairingInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Pairing...'**
   String get pairingInProgress;
+
+  /// No description provided for @connectingToTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to {target}...'**
   String connectingToTarget(String target);
+
+  /// No description provided for @pairingNextStepHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{result}\nNow enter the main Wi-Fi debugging port and tap \"Connect\".'**
   String pairingNextStepHint(String result);
+
+  /// No description provided for @pairAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Pair'**
   String get pairAction;
+
+  /// No description provided for @connectAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
   String get connectAction;
+
+  /// No description provided for @noDevicesConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'No devices connected'**
   String get noDevicesConnected;
+
+  /// No description provided for @selectDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Select device'**
   String get selectDevice;
+
+  /// No description provided for @connectUsbOtgTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect USB (OTG cable)'**
   String get connectUsbOtgTooltip;
+
+  /// No description provided for @connectWifiTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect via Wi-Fi'**
   String get connectWifiTooltip;
+
+  /// No description provided for @installBuiltApkTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Install built APK on phone'**
   String get installBuiltApkTooltip;
+
+  /// No description provided for @fixAdbTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix and check ADB'**
   String get fixAdbTooltip;
+
+  /// No description provided for @refreshDevicesTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh device list'**
   String get refreshDevicesTooltip;
+
+  /// No description provided for @connectPhoneInstructionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect your phone via USB or Wi-Fi'**
   String get connectPhoneInstructionsTitle;
+
+  /// No description provided for @connectPhoneInstructionsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'To mirror the screen, send taps, and install APKs on a second phone:\n\n1. Connect phones with a Type-C (OTG) cable.\n2. Confirm the Android prompt \"Allow access to USB device\".\n3. Enable \"USB debugging\" in Developer Options on the target phone.\n4. Or connect over the same Wi-Fi network.'**
   String get connectPhoneInstructionsBody;
+
+  /// No description provided for @connectViaUsbOtg.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect via USB (OTG)'**
   String get connectViaUsbOtg;
+
+  /// No description provided for @viaWifiAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Via Wi-Fi'**
   String get viaWifiAction;
+
+  /// No description provided for @rsaConfirmationRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'RSA key confirmation required'**
   String get rsaConfirmationRequired;
+
+  /// No description provided for @rsaConfirmationInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock the second phone\'s screen.\nIn the Android prompt, check \"Always allow from this computer\" and tap OK.'**
   String get rsaConfirmationInstructions;
+
+  /// No description provided for @checkStatusAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Check status'**
   String get checkStatusAction;
+
+  /// No description provided for @deviceOfflineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone is Offline ({id})'**
   String deviceOfflineTitle(String id);
+
+  /// No description provided for @deviceOfflineInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect the Type-C cable or tap Reconnect USB.'**
   String get deviceOfflineInstructions;
+
+  /// No description provided for @reconnectUsbAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect USB'**
   String get reconnectUsbAction;
+
+  /// No description provided for @capturingScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Capturing screen {title}...'**
   String capturingScreen(String title);
+
+  /// No description provided for @pauseStreamTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause stream'**
   String get pauseStreamTooltip;
+
+  /// No description provided for @resumeStreamTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume stream'**
   String get resumeStreamTooltip;
+
+  /// No description provided for @takeScreenshotTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Save screenshot to project'**
   String get takeScreenshotTooltip;
+
+  /// No description provided for @screenshotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Screenshot saved:\n{path}'**
   String screenshotSaved(String path);
+
+  /// No description provided for @screenshotError.
+  ///
+  /// In en, this message translates to:
+  /// **'Screenshot error: {error}'**
   String screenshotError(String error);
+
+  /// No description provided for @refreshRateTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh rate'**
   String get refreshRateTooltip;
+
+  /// No description provided for @fpsFast.
+  ///
+  /// In en, this message translates to:
+  /// **'5 FPS (fast)'**
   String get fpsFast;
+
+  /// No description provided for @fpsStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'2 FPS (standard)'**
   String get fpsStandard;
+
+  /// No description provided for @fpsEco.
+  ///
+  /// In en, this message translates to:
+  /// **'1 FPS (eco)'**
   String get fpsEco;
+
+  /// No description provided for @navBackTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
   String get navBackTooltip;
+
+  /// No description provided for @navHomeTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
   String get navHomeTooltip;
+
+  /// No description provided for @navRecentsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Recents'**
   String get navRecentsTooltip;
+
+  /// No description provided for @navTextInputTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Text input'**
   String get navTextInputTooltip;
+
+  /// No description provided for @navVolumeDownTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume -'**
   String get navVolumeDownTooltip;
+
+  /// No description provided for @navVolumeUpTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume +'**
   String get navVolumeUpTooltip;
+
+  /// No description provided for @navPowerTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Power (Screen On/Off)'**
   String get navPowerTooltip;
+
+  /// No description provided for @logcatFilterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by text, tag, or PID...'**
   String get logcatFilterHint;
+
+  /// No description provided for @logcatAllLevels.
+  ///
+  /// In en, this message translates to:
+  /// **'All levels'**
   String get logcatAllLevels;
+
+  /// No description provided for @logcatErrorsLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Errors (E)'**
   String get logcatErrorsLevel;
+
+  /// No description provided for @logcatWarningsLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Warnings (W)'**
   String get logcatWarningsLevel;
+
+  /// No description provided for @logcatInfoLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Info (I)'**
   String get logcatInfoLevel;
+
+  /// No description provided for @logcatDebugLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug (D)'**
   String get logcatDebugLevel;
+
+  /// No description provided for @stopLiveStreamTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop live stream'**
   String get stopLiveStreamTooltip;
+
+  /// No description provided for @startLiveStreamTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Start live stream'**
   String get startLiveStreamTooltip;
+
+  /// No description provided for @clearDeviceLogsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear device logs (adb logcat -c)'**
   String get clearDeviceLogsTooltip;
+
+  /// No description provided for @copyAllLogsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy all logs'**
   String get copyAllLogsTooltip;
+
+  /// No description provided for @logsCopiedToClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs copied to clipboard'**
   String get logsCopiedToClipboard;
+
+  /// No description provided for @waitingForNewLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for new logs...'**
   String get waitingForNewLogs;
+
+  /// No description provided for @logsEmptyTapPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs are empty. Press Play to start.'**
   String get logsEmptyTapPlay;
+
+  /// No description provided for @buildFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Build failed'**
   String get buildFailedTitle;
+
+  /// No description provided for @buildSucceededTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Build ready'**
   String get buildSucceededTitle;
+
+  /// No description provided for @buildInProgressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Building…'**
   String get buildInProgressTitle;
+
+  /// No description provided for @gradleQuietHeartbeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Gradle is working, no output for {seconds}s — normal for long stages'**
   String gradleQuietHeartbeat(int seconds);
+
+  /// No description provided for @sizeInspectorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Size Inspector'**
   String get sizeInspectorLabel;
+
+  /// No description provided for @workspaceDirNotSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspace directory not selected'**
   String get workspaceDirNotSelected;
+
+  /// No description provided for @selectValidKeystoreFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a valid keystore file (.jks)'**
   String get selectValidKeystoreFile;
+
+  /// No description provided for @keyCopiedToAndroid.
+  ///
+  /// In en, this message translates to:
+  /// **'✓ Key {fileName} copied to android/ and android/app/'**
   String keyCopiedToAndroid(String fileName);
+
+  /// No description provided for @keyPropertiesCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'✓ Created android/key.properties with your passwords'**
   String get keyPropertiesCreated;
+
+  /// No description provided for @projectReadyForReleaseApk.
+  ///
+  /// In en, this message translates to:
+  /// **'✓ Project is ready for automatic Release APK builds!'**
   String get projectReadyForReleaseApk;
+
+  /// No description provided for @keyConfiguredInProject.
+  ///
+  /// In en, this message translates to:
+  /// **'✓ Key {fileName} configured in project!'**
   String keyConfiguredInProject(String fileName);
+
+  /// No description provided for @keyConfigError.
+  ///
+  /// In en, this message translates to:
+  /// **'Key configuration error: {error}'**
   String keyConfigError(String error);
+
+  /// No description provided for @applyKeyToProjectButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply key to project (Configure key.properties)'**
   String get applyKeyToProjectButton;
+
+  /// No description provided for @buildTargetDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Build Target & Resources'**
   String get buildTargetDialogTitle;
+
+  /// No description provided for @projectLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Project: {name}'**
   String projectLabel(String name);
+
+  /// No description provided for @buildTargetDialogSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure target architecture and core optimization'**
   String get buildTargetDialogSubtitle;
+
+  /// No description provided for @deviceHardwareResources.
+  ///
+  /// In en, this message translates to:
+  /// **'Device Hardware Resources'**
   String get deviceHardwareResources;
+
+  /// No description provided for @cpuCoresCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} CPU cores'**
   String cpuCoresCount(int count);
+
+  /// No description provided for @memoryLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
   String get memoryLabel;
+
+  /// No description provided for @memoryFreeOfTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'{free} MB free / {total} MB'**
   String memoryFreeOfTotal(int free, int total);
+
+  /// No description provided for @gradleWorkersLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Gradle Workers'**
   String get gradleWorkersLabel;
+
+  /// No description provided for @workersOfCoresJvm.
+  ///
+  /// In en, this message translates to:
+  /// **'{workers} of {cores} cores (JVM {heapMb}M)'**
   String workersOfCoresJvm(int workers, int cores, int heapMb);
+
+  /// No description provided for @performanceProfileLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Performance profile:'**
   String get performanceProfileLabel;
+
+  /// No description provided for @build4xFaster.
+  ///
+  /// In en, this message translates to:
+  /// **'4x faster build'**
   String get build4xFaster;
+
+  /// No description provided for @workersCountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} workers'**
   String workersCountLabel(int count);
+
+  /// No description provided for @modeTurboMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Turbo (Max)'**
   String get modeTurboMax;
+
+  /// No description provided for @modeAutoBalanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto (Balanced)'**
   String get modeAutoBalanced;
+
+  /// No description provided for @modeEco2Cores.
+  ///
+  /// In en, this message translates to:
+  /// **'Eco (2 cores)'**
   String get modeEco2Cores;
+
+  /// No description provided for @targetArchAndFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Target architecture and format:'**
   String get targetArchAndFormat;
+
+  /// No description provided for @commandCopiedToClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Command copied to clipboard'**
   String get commandCopiedToClipboard;
+
+  /// No description provided for @startBuildButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Build'**
   String get startBuildButton;
+
+  /// No description provided for @targetArm64D8Title.
+  ///
+  /// In en, this message translates to:
+  /// **'APK ARM64 with D8 (Fast · no R8)'**
   String get targetArm64D8Title;
+
+  /// No description provided for @targetArm64D8Desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Ultra-fast release APK build using pure D8 without R8 shrinking (2x faster, less RAM).'**
   String get targetArm64D8Desc;
+
+  /// No description provided for @targetArm64D8Badge.
+  ///
+  /// In en, this message translates to:
+  /// **'⚡ D8 Fast · 2.5 min'**
   String get targetArm64D8Badge;
+
+  /// No description provided for @targetArm64R8Title.
+  ///
+  /// In en, this message translates to:
+  /// **'APK ARM64 with R8 (64-bit · shrink)'**
   String get targetArm64R8Title;
+
+  /// No description provided for @targetArm64R8Desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Release APK with full R8 code and resource shrinking for modern Android devices.'**
   String get targetArm64R8Desc;
+
+  /// No description provided for @targetArm64R8Badge.
+  ///
+  /// In en, this message translates to:
+  /// **'R8 Release · 4-8 min'**
   String get targetArm64R8Badge;
+
+  /// No description provided for @targetAabD8Title.
+  ///
+  /// In en, this message translates to:
+  /// **'AppBundle AAB with D8 (Fast · no R8)'**
   String get targetAabD8Title;
+
+  /// No description provided for @targetAabD8Desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast AAB build for Google Play using pure D8 without waiting for R8 (2x faster).'**
   String get targetAabD8Desc;
+
+  /// No description provided for @targetAabD8Badge.
+  ///
+  /// In en, this message translates to:
+  /// **'⚡ Google Play D8 · 4 min'**
   String get targetAabD8Badge;
+
+  /// No description provided for @targetAabR8Title.
+  ///
+  /// In en, this message translates to:
+  /// **'AppBundle AAB with R8 (Google Play · shrink)'**
   String get targetAabR8Title;
+
+  /// No description provided for @targetAabR8Desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Play Store bundle with full R8 shrinking and minification.'**
   String get targetAabR8Desc;
+
+  /// No description provided for @targetArm32Title.
+  ///
+  /// In en, this message translates to:
+  /// **'APK ARMv7 (32-bit)'**
   String get targetArm32Title;
+
+  /// No description provided for @targetArm32Desc.
+  ///
+  /// In en, this message translates to:
+  /// **'For older smartphones and 32-bit ARM devices.'**
   String get targetArm32Desc;
+
+  /// No description provided for @targetX8664Desc.
+  ///
+  /// In en, this message translates to:
+  /// **'For Android Studio emulators, Genymotion, and x86 tablets/PCs.'**
   String get targetX8664Desc;
+
+  /// No description provided for @targetX8664Badge.
+  ///
+  /// In en, this message translates to:
+  /// **'Emulators'**
   String get targetX8664Badge;
+
+  /// No description provided for @targetSplitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Split APKs (all architectures)'**
   String get targetSplitTitle;
+
+  /// No description provided for @targetSplitDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Generates 3 separate APKs (arm64, armv7, x86_64) in the project root.'**
   String get targetSplitDesc;
+
+  /// No description provided for @targetSplitBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'3 APK files'**
   String get targetSplitBadge;
+
+  /// No description provided for @targetDebugDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug build for quick testing with hot reload.'**
   String get targetDebugDesc;
+
+  /// No description provided for @targetDebugBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug'**
   String get targetDebugBadge;
+
+  /// No description provided for @hubTabAiAssistant.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Assistant'**
   String get hubTabAiAssistant;
+
+  /// No description provided for @hubTabInsertPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert Path'**
   String get hubTabInsertPath;
+
+  /// No description provided for @hubTabHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
   String get hubTabHistory;
+
+  /// No description provided for @hubTabProcesses.
+  ///
+  /// In en, this message translates to:
+  /// **'Processes'**
   String get hubTabProcesses;
+
+  /// No description provided for @terminalErrorDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal error detected!'**
   String get terminalErrorDetected;
+
+  /// No description provided for @analyzeWithAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyze with AI'**
   String get analyzeWithAi;
+
+  /// No description provided for @naturalLangCmdGen.
+  ///
+  /// In en, this message translates to:
+  /// **'Natural language command generator:'**
   String get naturalLangCmdGen;
+
+  /// No description provided for @cmdGenHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g.: build apk for all architectures or clean cache...'**
   String get cmdGenHint;
+
+  /// No description provided for @quickSmartScenarios.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick smart scenarios:'**
   String get quickSmartScenarios;
+
+  /// No description provided for @searchProjectFilesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search project files...'**
   String get searchProjectFilesHint;
-  String get noFilesFound;
+
+  /// No description provided for @insertIntoTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert into terminal'**
   String get insertIntoTerminal;
+
+  /// No description provided for @editInMicro.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit in Micro'**
   String get editInMicro;
+
+  /// No description provided for @searchCmdHistoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search command history...'**
   String get searchCmdHistoryHint;
+
+  /// No description provided for @executeCmd.
+  ///
+  /// In en, this message translates to:
+  /// **'Execute'**
   String get executeCmd;
+
+  /// No description provided for @emergencyKillBgTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency kill background tasks:'**
   String get emergencyKillBgTasks;
+
+  /// No description provided for @killGradleDaemons.
+  ///
+  /// In en, this message translates to:
+  /// **'Kill Gradle daemons'**
   String get killGradleDaemons;
+
+  /// No description provided for @killGradleDaemonsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Frees 1.5–3 GB RAM from stuck Gradle Daemons'**
   String get killGradleDaemonsDesc;
+
+  /// No description provided for @killNodeProcesses.
+  ///
+  /// In en, this message translates to:
+  /// **'Kill Node.js processes'**
   String get killNodeProcesses;
+
+  /// No description provided for @killNodeProcessesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Kills stuck local servers and background scripts'**
   String get killNodeProcessesDesc;
+
+  /// No description provided for @cleanRamAndDiskCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean RAM & disk cache'**
   String get cleanRamAndDiskCache;
+
+  /// No description provided for @cleanRamAndDiskCacheDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs sync, drop_caches and apt-get clean'**
   String get cleanRamAndDiskCacheDesc;
+
+  /// No description provided for @interactiveTuiTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Interactive TUI tools:'**
   String get interactiveTuiTools;
+
+  /// No description provided for @touchEditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch editor'**
   String get touchEditor;
+
+  /// No description provided for @cpuMonitor.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU monitor'**
   String get cpuMonitor;
+
+  /// No description provided for @buildApkArm64Chip.
+  ///
+  /// In en, this message translates to:
+  /// **'Build APK ARM64 ⚡ (64-bit)'**
   String get buildApkArm64Chip;
+
+  /// No description provided for @buildApkArmv7Chip.
+  ///
+  /// In en, this message translates to:
+  /// **'Build APK ARMv7 (32-bit)'**
   String get buildApkArmv7Chip;
+
+  /// No description provided for @buildApkX8664Chip.
+  ///
+  /// In en, this message translates to:
+  /// **'Build APK x86_64'**
   String get buildApkX8664Chip;
+
+  /// No description provided for @buildAabChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Build AppBundle (AAB Google Play)'**
   String get buildAabChip;
+
+  /// No description provided for @buildSplitApksChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Build Split APKs (v7/v8/x64)'**
   String get buildSplitApksChip;
+
+  /// No description provided for @visualGitLazygit.
+  ///
+  /// In en, this message translates to:
+  /// **'Visual Git (Lazygit)'**
   String get visualGitLazygit;
+
+  /// No description provided for @touchEditorMicro.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch Editor (Micro)'**
   String get touchEditorMicro;
+
+  /// No description provided for @systemDoctorChip.
+  ///
+  /// In en, this message translates to:
+  /// **'System Doctor'**
   String get systemDoctorChip;
+
+  /// No description provided for @openProjectFilesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open project files'**
   String get openProjectFilesSubtitle;
+
+  /// No description provided for @addFileToProjectSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a file to project'**
   String get addFileToProjectSubtitle;
+
+  /// No description provided for @phoneControlMirrorSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone control & screen mirror'**
   String get phoneControlMirrorSubtitle;
+
+  /// No description provided for @cliAndBuildSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Command line & build'**
   String get cliAndBuildSubtitle;
+
+  /// No description provided for @installingApkEllipsis.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing APK...'**
   String get installingApkEllipsis;
+
+  /// No description provided for @installedSuccessCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'✓ Installed successfully'**
   String get installedSuccessCheck;
+
+  /// No description provided for @installErrorWithMsg.
+  ///
+  /// In en, this message translates to:
+  /// **'Installation error: {message}'**
   String installErrorWithMsg(String message);
+
+  /// No description provided for @shareBuildText.
+  ///
+  /// In en, this message translates to:
+  /// **'QuantumIDE Build: {fileName}'**
   String shareBuildText(String fileName);
+
+  /// No description provided for @shareFileError.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to share file: {error}'**
   String shareFileError(String error);
+
+  /// No description provided for @appBundleReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Play AppBundle Ready'**
   String get appBundleReadyTitle;
+
+  /// No description provided for @apkBuildFinishedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'APK Build Finished'**
   String get apkBuildFinishedTitle;
+
+  /// No description provided for @sizeStatLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Size: {size}'**
   String sizeStatLabel(String size);
+
+  /// No description provided for @timeStatLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Time: {duration}'**
   String timeStatLabel(String duration);
+
+  /// No description provided for @pathCopiedToClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Path copied to clipboard'**
   String get pathCopiedToClipboard;
+
+  /// No description provided for @installingEllipsis.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing...'**
   String get installingEllipsis;
+
+  /// No description provided for @shareAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
   String get shareAction;
+
+  /// No description provided for @appSizeInspectorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'App Size Inspector'**
   String get appSizeInspectorTitle;
+
+  /// No description provided for @analyzingArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyzing archive contents...'**
   String get analyzingArchive;
+
+  /// No description provided for @failedToAnalyzePackage.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to analyze package structure'**
   String get failedToAnalyzePackage;
+
+  /// No description provided for @nativeLibsSo.
+  ///
+  /// In en, this message translates to:
+  /// **'Native libraries (.so)'**
   String get nativeLibsSo;
+
+  /// No description provided for @dexBytecode.
+  ///
+  /// In en, this message translates to:
+  /// **'DEX code (bytecode)'**
   String get dexBytecode;
+
+  /// No description provided for @assetsAndAiModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Assets & AI models'**
   String get assetsAndAiModels;
+
+  /// No description provided for @resourcesUiImages.
+  ///
+  /// In en, this message translates to:
+  /// **'Resources (UI & images)'**
   String get resourcesUiImages;
+
+  /// No description provided for @manifestAndSignature.
+  ///
+  /// In en, this message translates to:
+  /// **'Manifest & signature'**
   String get manifestAndSignature;
+
+  /// No description provided for @largestFilesInArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Largest files inside archive:'**
   String get largestFilesInArchive;
+
+  /// No description provided for @tipSplitPerAbi.
+  ///
+  /// In en, this message translates to:
+  /// **'Split APK by ABI (`flutter build apk --split-per-abi`). This reduces each APK size by 50–65% by excluding unused CPU architectures.'**
   String get tipSplitPerAbi;
+
+  /// No description provided for @tipR8Minify.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable R8 minification (`minifyEnabled true`, `shrinkResources true`) in `build.gradle` to strip unused plugin code.'**
   String get tipR8Minify;
+
+  /// No description provided for @tipHeavyAssets.
+  ///
+  /// In en, this message translates to:
+  /// **'Heavy models or assets detected in assets/. Consider downloading neural networks on demand or quantizing weights to INT8.'**
   String get tipHeavyAssets;
+
+  /// No description provided for @tipBuildSizeOptimal.
+  ///
+  /// In en, this message translates to:
+  /// **'Build size is within optimal limits.'**
   String get tipBuildSizeOptimal;
+
+  /// No description provided for @sizeOptimizationTips.
+  ///
+  /// In en, this message translates to:
+  /// **'Size optimization tips:'**
   String get sizeOptimizationTips;
+
+  /// No description provided for @enterRepoOwnerRepoError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter repository in «owner/repo» format'**
   String get enterRepoOwnerRepoError;
+
+  /// No description provided for @pathIsFileNotFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'The specified path is a file, not a folder'**
   String get pathIsFileNotFolder;
+
+  /// No description provided for @failedToLoadRepoContents.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to load repository contents'**
   String get failedToLoadRepoContents;
+
+  /// No description provided for @downloadingFileProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading {fileName}...'**
   String downloadingFileProgress(String fileName);
+
+  /// No description provided for @fileSavedInSubdir.
+  ///
+  /// In en, this message translates to:
+  /// **'✓ File {fileName} saved to {subDir}/!'**
   String fileSavedInSubdir(String fileName, String subDir);
+
+  /// No description provided for @downloadErrorMsg.
+  ///
+  /// In en, this message translates to:
+  /// **'Download error: {error}'**
   String downloadErrorMsg(String error);
+
+  /// No description provided for @couldNotDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not download'**
   String get couldNotDownload;
+
+  /// No description provided for @downloadingFolderProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading folder {folderName}...'**
   String downloadingFolderProgress(String folderName);
+
+  /// No description provided for @downloadedFilesProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded {count} files ({current})...'**
   String downloadedFilesProgress(int count, String current);
+
+  /// No description provided for @folderSavedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'✓ Folder {folderName} ({count} files) saved successfully!'**
   String folderSavedSuccess(String folderName, int count);
+
+  /// No description provided for @folderDownloadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder download error: {error}'**
   String folderDownloadError(String error);
+
+  /// No description provided for @folderEmptyOrNetworkError.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder is empty or network error'**
   String get folderEmptyOrNetworkError;
+
+  /// No description provided for @downloadFromGitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download from Git (file or folder)'**
   String get downloadFromGitTitle;
+
+  /// No description provided for @repoOwnerRepoLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Repository (owner/repo):'**
   String get repoOwnerRepoLabel;
+
+  /// No description provided for @repoHintExample.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. flutter/flutter or user/repo'**
   String get repoHintExample;
+
+  /// No description provided for @branchFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch:'**
   String get branchFieldLabel;
+
+  /// No description provided for @openAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
   String get openAction;
+
+  /// No description provided for @myReposLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'My repositories: '**
   String get myReposLabel;
+
+  /// No description provided for @saveToProjectFolderLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to project folder: '**
   String get saveToProjectFolderLabel;
+
+  /// No description provided for @projectRootSubdirHint.
+  ///
+  /// In en, this message translates to:
+  /// **'project root (or enter subfolder, e.g. lib/models)'**
   String get projectRootSubdirHint;
+
+  /// No description provided for @backAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
   String get backAction;
+
+  /// No description provided for @loadingGithubFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading files from GitHub...'**
   String get loadingGithubFiles;
+
+  /// No description provided for @enterRepoAndTapOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a repository and tap «Open»'**
   String get enterRepoAndTapOpen;
+
+  /// No description provided for @folderEmptyOrNotLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder is empty or files not loaded yet'**
   String get folderEmptyOrNotLoaded;
-  String get folderLabel;
+
+  /// No description provided for @downloadFolderBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
   String get downloadFolderBtn;
+
+  /// No description provided for @downloadFileBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
   String get downloadFileBtn;
+
+  /// No description provided for @chatExportedCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Full chat, reasoning, and tool logs copied'**
   String get chatExportedCopied;
+
+  /// No description provided for @attachFileFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to attach file: {error}'**
   String attachFileFailed(String error);
+
+  /// No description provided for @scrollToBottomLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom'**
   String get scrollToBottomLabel;
+
+  /// No description provided for @newChatTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'New chat'**
   String get newChatTooltip;
+
+  /// No description provided for @chatHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat History'**
   String get chatHistoryTitle;
+
+  /// No description provided for @moreTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
   String get moreTooltip;
+
+  /// No description provided for @copyFullChatTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy full chat & logs'**
   String get copyFullChatTooltip;
+
+  /// No description provided for @mcpServersLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP servers'**
   String get mcpServersLabel;
+
+  /// No description provided for @apiProvidersLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'API providers'**
   String get apiProvidersLabel;
+
+  /// No description provided for @clearChatTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear chat'**
   String get clearChatTooltip;
+
+  /// No description provided for @collapseTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse'**
   String get collapseTooltip;
+
+  /// No description provided for @expandTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand'**
   String get expandTooltip;
+
+  /// No description provided for @editingMessageBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Editing message'**
   String get editingMessageBanner;
+
+  /// No description provided for @hideFileFromContext.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide file from context'**
   String get hideFileFromContext;
+
+  /// No description provided for @describeTaskForAgentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Describe a task for the agent...'**
   String get describeTaskForAgentHint;
+
+  /// No description provided for @askAboutCodeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask about code or project...'**
   String get askAboutCodeHint;
+
+  /// No description provided for @attachFileTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach file'**
   String get attachFileTooltip;
+
+  /// No description provided for @attachPhotoTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach photo'**
   String get attachPhotoTooltip;
+
+  /// No description provided for @stopGenerationTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop generation'**
   String get stopGenerationTooltip;
+
+  /// No description provided for @agentModeTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent mode (edits files & runs commands)'**
   String get agentModeTooltip;
+
+  /// No description provided for @askModeTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask mode (answers only without editing files)'**
   String get askModeTooltip;
+
+  /// No description provided for @connectApiLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect API'**
   String get connectApiLabel;
+
+  /// No description provided for @tokenUsageAndLimitsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Token usage & limits'**
   String get tokenUsageAndLimitsTooltip;
+
+  /// No description provided for @tokenTelemetryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Token Telemetry & Limits'**
   String get tokenTelemetryTitle;
+
+  /// No description provided for @refreshOpenRouterLimits.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh OpenRouter limits'**
   String get refreshOpenRouterLimits;
+
+  /// No description provided for @promptTokensLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Input tokens (Prompt)'**
   String get promptTokensLabel;
+
+  /// No description provided for @completionTokensLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Output tokens (Completion)'**
   String get completionTokensLabel;
+
+  /// No description provided for @totalSessionTokensLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Session total'**
   String get totalSessionTokensLabel;
+
+  /// No description provided for @sessionCostLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Session cost'**
   String get sessionCostLabel;
+
+  /// No description provided for @spentTotalAndToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Spent total: \${total} • Today: \${daily}'**
   String spentTotalAndToday(String total, String daily);
+
+  /// No description provided for @remainingLimitLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining limit: \${remaining}'**
   String remainingLimitLabel(String remaining);
+
+  /// No description provided for @freeRequestsTodayLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Free requests today: {remaining} / {limit}'**
   String freeRequestsTodayLabel(int remaining, int limit);
+
+  /// No description provided for @selectModelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Model'**
   String get selectModelTitle;
+
+  /// No description provided for @refreshModelsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh models list'**
   String get refreshModelsTooltip;
-  String get searchModelHint;
+
+  /// No description provided for @allModelsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'All ({count})'**
   String allModelsCount(int count);
+
+  /// No description provided for @freeModelsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Free ({count})'**
   String freeModelsCount(int count);
+
+  /// No description provided for @configureApiButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure API'**
   String get configureApiButton;
-  String filesChangedCount(int count);
+
+  /// No description provided for @undoAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
   String get undoAction;
+
+  /// No description provided for @acceptAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
   String get acceptAction;
+
+  /// No description provided for @undoFileTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo file'**
   String get undoFileTooltip;
+
+  /// No description provided for @acceptFileTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept file'**
   String get acceptFileTooltip;
+
+  /// No description provided for @connectAiProviderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect an AI Provider'**
   String get connectAiProviderTitle;
+
+  /// No description provided for @connectAiProviderDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an OpenRouter, Gemini, OpenAI, Anthropic API key, or a local OpenAI-compatible server to start using Roxum AI.'**
   String get connectAiProviderDesc;
+
+  /// No description provided for @configureApiOpenRouterBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure API / OpenRouter'**
   String get configureApiOpenRouterBtn;
+
+  /// No description provided for @roxumAgentEmptyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Reads files, edits code with diff preview, checks diagnostics, and runs commands.'**
   String get roxumAgentEmptyDesc;
+
+  /// No description provided for @roxumAskEmptyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Answers questions about code and architecture without modifying files.'**
   String get roxumAskEmptyDesc;
-  String get actionsTooltip;
+
+  /// No description provided for @copyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
   String get copyAction;
+
+  /// No description provided for @editAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
   String get editAction;
+
+  /// No description provided for @retryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
   String get retryAction;
+
+  /// No description provided for @appliedToFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied to {fileName}'**
   String appliedToFile(String fileName);
+
+  /// No description provided for @continueExecutionPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue executing the task from where you left off and finish it.'**
   String get continueExecutionPrompt;
+
+  /// No description provided for @continueExecutionBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue execution'**
   String get continueExecutionBtn;
+
+  /// No description provided for @retryResponseTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry response'**
   String get retryResponseTooltip;
+
+  /// No description provided for @copyResponseTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy response'**
   String get copyResponseTooltip;
+
+  /// No description provided for @responseCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Response copied'**
   String get responseCopied;
+
+  /// No description provided for @editAndSendAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit and send'**
   String get editAndSendAction;
+
+  /// No description provided for @retryRequestAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry request'**
   String get retryRequestAction;
+
+  /// No description provided for @roxumToolsAndKernelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Roxum Agent Tools & Kernel'**
   String get roxumToolsAndKernelTitle;
+
+  /// No description provided for @rootAccessNotFoundWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Root access (su) not detected, but Custom Kernel mode is enabled.'**
   String get rootAccessNotFoundWarning;
+
+  /// No description provided for @customKernelRootTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Kernel (Root — no Ubuntu download)'**
   String get customKernelRootTitle;
+
+  /// No description provided for @customKernelActiveDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Active: commands and terminal run directly on the device kernel (Root/su)'**
   String get customKernelActiveDesc;
+
+  /// No description provided for @customKernelDisabledDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled: using Ubuntu 24.04 sandbox (PRoot)'**
   String get customKernelDisabledDesc;
+
+  /// No description provided for @coreIdeToolsHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'CORE IDE TOOLS'**
   String get coreIdeToolsHeader;
+
+  /// No description provided for @extraToolsHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'EXTRA TOOLS'**
   String get extraToolsHeader;
+
+  /// No description provided for @messagesCountSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} messages'**
   String messagesCountSubtitle(int count);
+
+  /// No description provided for @deleteChatTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete chat'**
   String get deleteChatTooltip;
+
+  /// No description provided for @providersAndApiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Providers & API'**
   String get providersAndApiTitle;
+
+  /// No description provided for @checkLimitsBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Check limits'**
   String get checkLimitsBtn;
+
+  /// No description provided for @keyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Key: {label}'**
   String keyLabel(String label);
+
+  /// No description provided for @localAiCustomOpenAiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local AI / Custom OpenAI'**
   String get localAiCustomOpenAiTitle;
+
+  /// No description provided for @serverUrlHintLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Server URL (e.g. http://10.61.156.225:8080/v1)'**
   String get serverUrlHintLabel;
+
+  /// No description provided for @bearerTokenLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Bearer Token / API Key (if needed)'**
   String get bearerTokenLabel;
+
+  /// No description provided for @autoFindModelsBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-discover models'**
   String get autoFindModelsBtn;
+
+  /// No description provided for @otherCloudProvidersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Other cloud providers'**
   String get otherCloudProvidersTitle;
+
+  /// No description provided for @noChangedFilesToAnalyze.
+  ///
+  /// In en, this message translates to:
+  /// **'No changed files to analyze'**
   String get noChangedFilesToAnalyze;
+
+  /// No description provided for @tokenRemoteBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Token / Remote'**
   String get tokenRemoteBtn;
+
+  /// No description provided for @runningGitOperation.
+  ///
+  /// In en, this message translates to:
+  /// **'Running Git operation...'**
   String get runningGitOperation;
+
+  /// No description provided for @connectGithubBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect GitHub'**
   String get connectGithubBtn;
+
+  /// No description provided for @gitAndVersionControlTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'GIT & VERSION CONTROL'**
   String get gitAndVersionControlTitle;
+
+  /// No description provided for @createNewBranchTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Create new branch'**
   String get createNewBranchTooltip;
+
+  /// No description provided for @openCommitGraphTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Open commit & branch graph'**
   String get openCommitGraphTooltip;
+
+  /// No description provided for @refreshGitStatusTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh Git status'**
   String get refreshGitStatusTooltip;
+
+  /// No description provided for @moreGitCommandsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'More Git commands'**
   String get moreGitCommandsTooltip;
+
+  /// No description provided for @stashChangesAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Stash changes'**
   String get stashChangesAction;
+
+  /// No description provided for @downloadFromGithubAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Download from GitHub'**
   String get downloadFromGithubAction;
+
+  /// No description provided for @gitSettingsTokenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Git Settings / Token'**
   String get gitSettingsTokenAction;
+
+  /// No description provided for @gitCheatsheetAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Git Cheatsheet'**
   String get gitCheatsheetAction;
+
+  /// No description provided for @syncActionTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull + Push in one action'**
   String get syncActionTooltip;
+
+  /// No description provided for @fetchActionTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Check remote updates (git fetch)'**
   String get fetchActionTooltip;
+
+  /// No description provided for @pullActionTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull changes (long press — Pull --rebase)'**
   String get pullActionTooltip;
+
+  /// No description provided for @pushActionTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Push commits (long press — Force Push)'**
   String get pushActionTooltip;
+
+  /// No description provided for @gitTabChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes'**
   String get gitTabChanges;
+
+  /// No description provided for @gitTabHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
   String get gitTabHistory;
+
+  /// No description provided for @gitTabBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'Branches'**
   String get gitTabBranches;
+
+  /// No description provided for @gitTabReleases.
+  ///
+  /// In en, this message translates to:
+  /// **'Releases'**
   String get gitTabReleases;
+
+  /// No description provided for @commitMsgStagedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Commit message ({count} staged)...'**
   String commitMsgStagedHint(int count);
+
+  /// No description provided for @commitMsgAutoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Commit message (or leave for auto-message)...'**
   String get commitMsgAutoHint;
+
+  /// No description provided for @generateCommitMsgTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate commit message from changes'**
   String get generateCommitMsgTooltip;
+
+  /// No description provided for @commitStagedBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Commit ({count})'**
   String commitStagedBtn(int count);
+
+  /// No description provided for @commitAllBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Commit all ({count})'**
   String commitAllBtn(int count);
+
+  /// No description provided for @commitAndPushBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Commit + Push'**
   String get commitAndPushBtn;
+
+  /// No description provided for @filterChangedFilesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter changed files...'**
   String get filterChangedFilesHint;
+
+  /// No description provided for @mergeConflictsHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'MERGE CONFLICTS ({count})'**
   String mergeConflictsHeader(int count);
-  String get resolveConflictTooltip;
+
+  /// No description provided for @markResolvedTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark resolved (git add)'**
   String get markResolvedTooltip;
+
+  /// No description provided for @stagedHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'STAGED ({count})'**
   String stagedHeader(int count);
+
+  /// No description provided for @unstageAllBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Unstage all'**
   String get unstageAllBtn;
+
+  /// No description provided for @stagedEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage is empty — tap «+» below or tap «Commit all».'**
   String get stagedEmptyHint;
+
+  /// No description provided for @openFileInEditorTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Open file in editor'**
   String get openFileInEditorTooltip;
+
+  /// No description provided for @unstageTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Unstage'**
   String get unstageTooltip;
+
+  /// No description provided for @workingChangesHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'CHANGES ({count})'**
   String workingChangesHeader(int count);
+
+  /// No description provided for @discardAllTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard all changes'**
   String get discardAllTooltip;
+
+  /// No description provided for @stageAllBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage all'**
   String get stageAllBtn;
+
+  /// No description provided for @addToGitignoreTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to .gitignore'**
   String get addToGitignoreTooltip;
+
+  /// No description provided for @discardFileTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard file changes'**
   String get discardFileTooltip;
+
+  /// No description provided for @stageFileTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Stage file'**
   String get stageFileTooltip;
+
+  /// No description provided for @showing150OfFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing 150 of {count} files. Add build/ and .dart_tool/ to .gitignore'**
   String showing150OfFiles(int count);
+
+  /// No description provided for @workingTreeCleanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Working tree clean'**
   String get workingTreeCleanTitle;
+
+  /// No description provided for @noUncommittedChangesOnBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'No uncommitted changes on branch «{branch}».'**
   String noUncommittedChangesOnBranch(String branch);
+
+  /// No description provided for @pushCommitsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Push {count} commit(s)'**
   String pushCommitsCount(int count);
+
+  /// No description provided for @pullCommitsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull {count} commit(s)'**
   String pullCommitsCount(int count);
+
+  /// No description provided for @popStashCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Pop Stash ({count})'**
   String popStashCount(int count);
+
+  /// No description provided for @newBranchBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'New branch'**
   String get newBranchBtn;
+
+  /// No description provided for @viewDiffAction.
+  ///
+  /// In en, this message translates to:
+  /// **'View diff'**
   String get viewDiffAction;
+
+  /// No description provided for @openInCodeEditorAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in code editor'**
   String get openInCodeEditorAction;
+
+  /// No description provided for @discardChangesAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes'**
   String get discardChangesAction;
+
+  /// No description provided for @resetFileToLastCommitSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset file to last commit state'**
   String get resetFileToLastCommitSubtitle;
+
+  /// No description provided for @copyRelativePathAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy relative path'**
   String get copyRelativePathAction;
+
+  /// No description provided for @pathCopiedValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Path copied: {path}'**
   String pathCopiedValue(String path);
+
+  /// No description provided for @searchCommitsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search commits, SHA, author, tags...'**
   String get searchCommitsHint;
+
+  /// No description provided for @graphBtnLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Graph'**
   String get graphBtnLabel;
+
+  /// No description provided for @commitsNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No commits found'**
   String get commitsNotFound;
+
+  /// No description provided for @copyFullShaTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy full SHA'**
   String get copyFullShaTooltip;
+
+  /// No description provided for @shaCopiedToClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'SHA copied to clipboard'**
   String get shaCopiedToClipboard;
+
+  /// No description provided for @revertActionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Revert'**
   String get revertActionLabel;
+
+  /// No description provided for @branchFromHereLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch from here'**
   String get branchFromHereLabel;
+
+  /// No description provided for @tagCommitLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag commit'**
   String get tagCommitLabel;
+
+  /// No description provided for @resetToCommitLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to commit...'**
   String get resetToCommitLabel;
+
+  /// No description provided for @affectedFilesHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'AFFECTED FILES ({count})'**
   String affectedFilesHeader(int count);
+
+  /// No description provided for @fullCommitDiffHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'FULL COMMIT DIFF'**
   String get fullCommitDiffHeader;
+
+  /// No description provided for @loadingDiffEllipsis.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading diff...'**
   String get loadingDiffEllipsis;
+
+  /// No description provided for @searchBranchesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search branches...'**
   String get searchBranchesHint;
+
+  /// No description provided for @newShortBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
   String get newShortBtn;
+
+  /// No description provided for @remoteRepoNotConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote repository not connected'**
   String get remoteRepoNotConnected;
+
+  /// No description provided for @renameCurrentBranchTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename current branch'**
   String get renameCurrentBranchTooltip;
+
+  /// No description provided for @pushCountBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Push ({count})'**
   String pushCountBtn(int count);
+
+  /// No description provided for @pushBranchBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Push branch'**
   String get pushBranchBtn;
+
+  /// No description provided for @branchTreeBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch tree'**
   String get branchTreeBtn;
+
+  /// No description provided for @localBranchesHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'LOCAL BRANCHES ({count})'**
   String localBranchesHeader(int count);
+
+  /// No description provided for @branchesNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No branches found'**
   String get branchesNotFound;
+
+  /// No description provided for @currentBranchHeadSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Current branch (HEAD)'**
   String get currentBranchHeadSubtitle;
+
+  /// No description provided for @tapToSwitchSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to switch'**
   String get tapToSwitchSubtitle;
+
+  /// No description provided for @switchBranchBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch'**
   String get switchBranchBtn;
+
+  /// No description provided for @mergeIntoCurrentTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge {branch} into current branch ({current})'**
   String mergeIntoCurrentTooltip(String branch, String current);
+
+  /// No description provided for @deleteBranchTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete branch {branch}'**
   String deleteBranchTooltip(String branch);
+
+  /// No description provided for @remoteBranchesHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'REMOTE BRANCHES ({count})'**
   String remoteBranchesHeader(int count);
+
+  /// No description provided for @stashStorageHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'STASH ({count})'**
   String stashStorageHeader(int count);
+
+  /// No description provided for @stashEmptyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Stash is empty. Temporary storage lets you shelve edits before switching branches.'**
   String get stashEmptyDesc;
+
+  /// No description provided for @onBranchLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'on {branch}'**
   String onBranchLabel(String branch);
+
+  /// No description provided for @remoteOriginTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote Repository (Origin)'**
   String get remoteOriginTitle;
+
+  /// No description provided for @changeActionBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
   String get changeActionBtn;
+
+  /// No description provided for @remoteOriginNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote origin not set. Tap «Edit» to connect GitHub.'**
   String get remoteOriginNotSet;
+
+  /// No description provided for @authorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Author: {name} <{email}>'**
   String authorLabel(String name, String email);
+
+  /// No description provided for @githubConnectedUser.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub connected{user}'**
   String githubConnectedUser(String user);
+
+  /// No description provided for @githubTokenNotConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub token not connected'**
   String get githubTokenNotConnected;
+
+  /// No description provided for @signInBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
   String get signInBtn;
+
+  /// No description provided for @releaseAndCloudBuildTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Release & Cloud APK Build'**
   String get releaseAndCloudBuildTitle;
+
+  /// No description provided for @releaseAndCloudBuildDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Creates a semantic Git tag (vX.Y.Z) and pushes to GitHub to trigger GitHub Actions.'**
   String get releaseAndCloudBuildDesc;
+
+  /// No description provided for @releaseAndApkBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Release + APK'**
   String get releaseAndApkBtn;
+
+  /// No description provided for @addTagBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'+ Tag'**
   String get addTagBtn;
+
+  /// No description provided for @versionTagsHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'VERSION TAGS ({count})'**
   String versionTagsHeader(int count);
+
+  /// No description provided for @noTagsCreatedYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No tags created yet'**
   String get noTagsCreatedYet;
+
+  /// No description provided for @deleteTagTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete tag {tag}'**
   String deleteTagTooltip(String tag);
+
+  /// No description provided for @switchAndMergeBranchesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch & Merge Branches'**
   String get switchAndMergeBranchesTitle;
+
+  /// No description provided for @createBranchBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Create branch'**
   String get createBranchBtn;
+
+  /// No description provided for @mergeIntoCurrentBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge into current'**
   String get mergeIntoCurrentBtn;
+
+  /// No description provided for @newBranchFromRefTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New branch from {ref}'**
   String newBranchFromRefTitle(String ref);
+
+  /// No description provided for @createNewBranchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create new branch'**
   String get createNewBranchTitle;
+
+  /// No description provided for @branchNameExampleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. feat/new-ui or fix/auth'**
   String get branchNameExampleHint;
+
+  /// No description provided for @createAndSwitchBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Create & switch'**
   String get createAndSwitchBtn;
+
+  /// No description provided for @renameBranchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename branch'**
   String get renameBranchTitle;
+
+  /// No description provided for @renameBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
   String get renameBtn;
+
+  /// No description provided for @deleteBranchQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete branch {branch}?'**
   String deleteBranchQuestion(String branch);
+
+  /// No description provided for @localBranchWillBeDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'The local branch will be deleted.'**
   String get localBranchWillBeDeleted;
+
+  /// No description provided for @deleteBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
   String get deleteBtn;
+
+  /// No description provided for @resetToCommitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to commit {hash}'**
   String resetToCommitTitle(String hash);
+
+  /// No description provided for @resetSoftSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move HEAD, keeping all changes in Staged'**
   String get resetSoftSubtitle;
+
+  /// No description provided for @resetMixedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move HEAD, keeping modified files in Working Tree'**
   String get resetMixedSubtitle;
+
+  /// No description provided for @resetHardSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Completely reset code to this commit (unsaved edits will be lost!)'**
   String get resetHardSubtitle;
+
+  /// No description provided for @stashChangesDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stash Changes'**
   String get stashChangesDialogTitle;
+
+  /// No description provided for @stashDescOptionalHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Stash description (optional)...'**
   String get stashDescOptionalHint;
+
+  /// No description provided for @toStashBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Stash'**
   String get toStashBtn;
+
+  /// No description provided for @noDiffData.
+  ///
+  /// In en, this message translates to:
+  /// **'No diff data'**
   String get noDiffData;
+
+  /// No description provided for @gitAndGithubSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Git & GitHub Settings'**
   String get gitAndGithubSettingsTitle;
+
+  /// No description provided for @createOnGithubTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Create on GitHub'**
   String get createOnGithubTab;
+
+  /// No description provided for @existingUrlTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing URL'**
   String get existingUrlTab;
+
+  /// No description provided for @githubPatLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub Personal Access Token (PAT):'**
   String get githubPatLabel;
+
+  /// No description provided for @githubPatDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Required to push code and create repositories (repo & workflow scopes).'**
   String get githubPatDesc;
+
+  /// No description provided for @pasteFromClipboardTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste from clipboard'**
   String get pasteFromClipboardTooltip;
+
+  /// No description provided for @tokenValidMsg.
+  ///
+  /// In en, this message translates to:
+  /// **'✓ Token valid (@{login})'**
   String tokenValidMsg(String login);
+
+  /// No description provided for @tokenCheckWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'⚠ Token verification failed'**
   String get tokenCheckWarning;
+
+  /// No description provided for @checkTokenBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify token'**
   String get checkTokenBtn;
+
+  /// No description provided for @newGithubRepoNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New GitHub repository name:'**
   String get newGithubRepoNameLabel;
+
+  /// No description provided for @repoDescOptionalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Repository description (optional):'**
   String get repoDescOptionalLabel;
+
+  /// No description provided for @shortProjectDescHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Short project description...'**
   String get shortProjectDescHint;
+
+  /// No description provided for @repoPrivacyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Repository visibility:'**
   String get repoPrivacyLabel;
+
+  /// No description provided for @privateRepoLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Private'**
   String get privateRepoLabel;
+
+  /// No description provided for @privateRepoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden from everyone. Only you can see the code.'**
   String get privateRepoDesc;
+
+  /// No description provided for @publicRepoLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Public'**
   String get publicRepoLabel;
+
+  /// No description provided for @publicRepoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Open to everyone on the internet.'**
   String get publicRepoDesc;
+
+  /// No description provided for @remoteUrlOriginLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote repository (Remote URL origin):'**
   String get remoteUrlOriginLabel;
+
+  /// No description provided for @remoteUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'https://github.com/user/repository.git'**
   String get remoteUrlHint;
+
+  /// No description provided for @commitAuthorNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Commit author name (user.name):'**
   String get commitAuthorNameLabel;
+
+  /// No description provided for @commitAuthorEmailLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Commit author email (user.email):'**
   String get commitAuthorEmailLabel;
+
+  /// No description provided for @enterValidPatForRepo.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter and verify a GitHub token (PAT) to create a repository'**
   String get enterValidPatForRepo;
+
+  /// No description provided for @enterRepoNameError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter repository name'**
   String get enterRepoNameError;
+
+  /// No description provided for @repoCreatedAndPushed.
+  ///
+  /// In en, this message translates to:
+  /// **'✓ Repository «{name}» ({visibility}) created and pushed to GitHub!'**
   String repoCreatedAndPushed(String name, String visibility);
+
+  /// No description provided for @failedToCreateGithubRepo.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to create repository on GitHub'**
   String get failedToCreateGithubRepo;
+
+  /// No description provided for @creatingEllipsis.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating...'**
   String get creatingEllipsis;
+
+  /// No description provided for @createAndPushBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Create & Push ({visibility})'**
   String createAndPushBtn(String visibility);
+
+  /// No description provided for @saveBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
   String get saveBtn;
+
+  /// No description provided for @saveAndPushBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Save & Push'**
   String get saveAndPushBtn;
+
+  /// No description provided for @forcePushQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Run Force Push?'**
   String get forcePushQuestion;
+
+  /// No description provided for @forcePushDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs safe git push --force-with-lease (useful after Amend or Reset).'**
   String get forcePushDesc;
+
+  /// No description provided for @discardFileQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard file changes?'**
   String get discardFileQuestion;
+
+  /// No description provided for @discardFileDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'All unsaved edits in «{file}» will be reverted to the last commit.'**
   String discardFileDesc(String file);
+
+  /// No description provided for @discardBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
   String get discardBtn;
+
+  /// No description provided for @discardAllQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard ALL changes?'**
   String get discardAllQuestion;
+
+  /// No description provided for @discardAllDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs git reset --hard HEAD && git clean -fd. All uncommitted edits will be deleted.'**
   String get discardAllDesc;
+
+  /// No description provided for @discardAllBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard all'**
   String get discardAllBtn;
+
+  /// No description provided for @createVersionTagTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create version tag'**
   String get createVersionTagTitle;
+
+  /// No description provided for @tagNameExampleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag name (e.g. v1.0.1)'**
   String get tagNameExampleLabel;
+
+  /// No description provided for @descriptionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
   String get descriptionLabel;
+
+  /// No description provided for @pushTagToGithubLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Push tag to GitHub (git push --tags)'**
   String get pushTagToGithubLabel;
+
+  /// No description provided for @createTagBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Create tag'**
   String get createTagBtn;
+
+  /// No description provided for @releaseAndBuildModalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Release & Build APK on GitHub Actions'**
   String get releaseAndBuildModalTitle;
+
+  /// No description provided for @releaseTagLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Release tag (vX.Y.Z)'**
   String get releaseTagLabel;
+
+  /// No description provided for @releaseNotesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Release notes'**
   String get releaseNotesLabel;
+
+  /// No description provided for @pushingToGithubEllipsis.
+  ///
+  /// In en, this message translates to:
+  /// **'Pushing to GitHub...'**
   String get pushingToGithubEllipsis;
+
+  /// No description provided for @commitTagAndBuildBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Commit, tag & start build'**
   String get commitTagAndBuildBtn;
+
+  /// No description provided for @gitGuideModalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How Git Works in Quantum IDE'**
   String get gitGuideModalTitle;
+
+  /// No description provided for @gitGuideModalBody.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Working Tree → Staged:\n   • Modified (M) and untracked (U) files appear in the «Changes» tab.\n   • Tap a file to view Diff or «+» to stage it.\n\n2. Commit & Conventional Commits:\n   • Pick a prefix (feat:, fix:, refactor:) or tap «✨ AI» to auto-describe.\n   • «Amend» updates the previous commit without creating a new one.\n\n3. History & Branch Graph:\n   • Tap a commit in History to inspect patch, Cherry-pick, Revert, or Reset.\n\n4. Branches & Stash:\n   • Switch local/remote branches, Merge, and manage Stash in the «Branches» tab.'**
   String get gitGuideModalBody;
+
+  /// No description provided for @gitRepoNotInitialized.
+  ///
+  /// In en, this message translates to:
+  /// **'Git repository not initialized'**
   String get gitRepoNotInitialized;
+
+  /// No description provided for @gitRepoNotInitializedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Initialize Git in this project to track changes, manage branches, and push to GitHub.'**
   String get gitRepoNotInitializedDesc;
+
+  /// No description provided for @gitInitBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Initialize Git (git init)'**
   String get gitInitBtn;
+
+  /// No description provided for @selectedPathIsDirectoryError.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected path is a directory. Please select a file inside the folder.'**
   String get selectedPathIsDirectoryError;
+
+  /// No description provided for @mcpCatAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
   String get mcpCatAll;
+
+  /// No description provided for @mcpCatReasoning.
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning'**
   String get mcpCatReasoning;
+
+  /// No description provided for @mcpCatSearchWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Search & Web'**
   String get mcpCatSearchWeb;
+
+  /// No description provided for @mcpCatDev.
+  ///
+  /// In en, this message translates to:
+  /// **'Development'**
   String get mcpCatDev;
+
+  /// No description provided for @mcpCatFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
   String get mcpCatFiles;
+
+  /// No description provided for @mcpCatCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud'**
   String get mcpCatCloud;
+
+  /// No description provided for @mcpDescDartFlutter.
+  ///
+  /// In en, this message translates to:
+  /// **'Official Dart/Flutter MCP server: code analysis, tests, pub.dev, symbols, and formatting (PRoot / Desktop).'**
   String get mcpDescDartFlutter;
+
+  /// No description provided for @mcpDescContext7.
+  ///
+  /// In en, this message translates to:
+  /// **'Up-to-date documentation and API examples for Flutter, Dart, Riverpod, JS, Python, and other libraries.'**
   String get mcpDescContext7;
+
+  /// No description provided for @mcpDescFlutterSdk.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct access to flutter/flutter documentation and source code: widgets, APIs, issues.'**
   String get mcpDescFlutterSdk;
+
+  /// No description provided for @mcpDescDartSdk.
+  ///
+  /// In en, this message translates to:
+  /// **'Documentation and source code for dart-lang/sdk: Dart language, core libraries, and analyzer.'**
   String get mcpDescDartSdk;
+
+  /// No description provided for @mcpDescFlutterPackages.
+  ///
+  /// In en, this message translates to:
+  /// **'Official flutter/packages: go_router, webview, camera, path_provider, etc.'**
   String get mcpDescFlutterPackages;
+
+  /// No description provided for @mcpDescRiverpod.
+  ///
+  /// In en, this message translates to:
+  /// **'Documentation and source code for Riverpod — state management for Flutter.'**
   String get mcpDescRiverpod;
+
+  /// No description provided for @mcpDescSeqThinking.
+  ///
+  /// In en, this message translates to:
+  /// **'Local server for deep step-by-step logical reasoning, decomposition, and complex task planning.'**
   String get mcpDescSeqThinking;
+
+  /// No description provided for @mcpDescMemoryGraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Knowledge graph for long-term persistence of facts, entities, and architectural decisions across sessions.'**
   String get mcpDescMemoryGraph;
+
+  /// No description provided for @mcpDescExa.
+  ///
+  /// In en, this message translates to:
+  /// **'Live neural search across the web, documentation, and code examples without local setup.'**
   String get mcpDescExa;
+
+  /// No description provided for @mcpDescDeepWiki.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore architecture, modules, and documentation of any public GitHub repository.'**
   String get mcpDescDeepWiki;
+
+  /// No description provided for @mcpNameGitMcpAny.
+  ///
+  /// In en, this message translates to:
+  /// **'GitMCP: Any Repository'**
   String get mcpNameGitMcpAny;
+
+  /// No description provided for @mcpDescGitMcpAny.
+  ///
+  /// In en, this message translates to:
+  /// **'Dynamic access to documentation and source code of any GitHub repository on demand.'**
   String get mcpDescGitMcpAny;
+
+  /// No description provided for @mcpNameGithubToken.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub MCP (Token)'**
   String get mcpNameGithubToken;
+
+  /// No description provided for @mcpDescGithubToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Work with PRs, issues, branches, and GitHub code search (requires GITHUB_PERSONAL_ACCESS_TOKEN).'**
   String get mcpDescGithubToken;
+
+  /// No description provided for @mcpDescFilesystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard local MCP access to project files in /root/projects.'**
   String get mcpDescFilesystem;
+
+  /// No description provided for @mcpDescFirebase.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Firestore, Authentication, Remote Config, Hosting, and Crashlytics via Firebase CLI.'**
   String get mcpDescFirebase;
+
+  /// No description provided for @mcpNameStitchUi.
+  ///
+  /// In en, this message translates to:
+  /// **'Stitch UI MCP (API Key)'**
   String get mcpNameStitchUi;
+
+  /// No description provided for @mcpDescStitchUi.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate modern UI screens and design mockups via Google Stitch (requires X-Goog-Api-Key).'**
   String get mcpDescStitchUi;
+
+  /// No description provided for @mcpDescMsLearn.
+  ///
+  /// In en, this message translates to:
+  /// **'Official Microsoft documentation: Azure, .NET, TypeScript, Windows, and dev tools.'**
   String get mcpDescMsLearn;
+
+  /// No description provided for @mcpDescCloudflare.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloudflare Workers, Pages, R2, and D1 documentation for deploying web apps and APIs.'**
   String get mcpDescCloudflare;
+
+  /// No description provided for @mcpDartBuiltInPkg.
+  ///
+  /// In en, this message translates to:
+  /// **'dart mcp-server (built into Flutter SDK)'**
   String get mcpDartBuiltInPkg;
+
+  /// No description provided for @mcpCheckComponentsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to check components: {error}'**
   String mcpCheckComponentsFailed(String error);
+
+  /// No description provided for @mcpInstallingStack.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing MCP stack via npm (may take 1-2 min)…'**
   String get mcpInstallingStack;
+
+  /// No description provided for @mcpStackInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP stack installed successfully ✓'**
   String get mcpStackInstalled;
+
+  /// No description provided for @mcpInstallErrorCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Install error (code {code}): {output}'**
   String mcpInstallErrorCode(int code, String output);
+
+  /// No description provided for @mcpInstallError.
+  ///
+  /// In en, this message translates to:
+  /// **'Install error: {error}'**
   String mcpInstallError(String error);
+
+  /// No description provided for @mcpInstallingSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing {name}…'**
   String mcpInstallingSingle(String name);
+
+  /// No description provided for @mcpSingleInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} installed ✓'**
   String mcpSingleInstalled(String name);
+
+  /// No description provided for @mcpSingleInstallErrorCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Error installing {name} (code {code}): {output}'**
   String mcpSingleInstallErrorCode(String name, int code, String output);
+
+  /// No description provided for @mcpSingleInstallError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error installing {name}: {error}'**
   String mcpSingleInstallError(String name, String error);
+
+  /// No description provided for @mcpKeyForTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Key for {name}'**
   String mcpKeyForTitle(String name);
+
+  /// No description provided for @mcpSpecifyEnvVar.
+  ///
+  /// In en, this message translates to:
+  /// **'Specify environment variable {key}:'**
   String mcpSpecifyEnvVar(String key);
+
+  /// No description provided for @mcpSpecifyHttpHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Specify HTTP header {key}:'**
   String mcpSpecifyHttpHeader(String key);
+
+  /// No description provided for @mcpConnectBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
   String get mcpConnectBtn;
+
+  /// No description provided for @mcpAddCustomServerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add custom MCP server'**
   String get mcpAddCustomServerTitle;
+
+  /// No description provided for @mcpServerNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Server name'**
   String get mcpServerNameLabel;
+
+  /// No description provided for @mcpStdioCommandLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Command (e.g. dart mcp-server or npx -y ...)'**
   String get mcpStdioCommandLabel;
+
+  /// No description provided for @mcpHttpUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'URL (Streamable HTTP / SSE)'**
   String get mcpHttpUrlLabel;
+
+  /// No description provided for @mcpEnvVarsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Environment variables (KEY=VALUE, optional)'**
   String get mcpEnvVarsLabel;
+
+  /// No description provided for @mcpAuthHeadersLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Auth headers (Header: Value, optional)'**
   String get mcpAuthHeadersLabel;
+
+  /// No description provided for @mcpAddAndConnectBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Add & connect'**
   String get mcpAddAndConnectBtn;
+
+  /// No description provided for @mcpCatalogAndServersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP Catalog & Servers'**
   String get mcpCatalogAndServersTitle;
+
+  /// No description provided for @mcpActiveToolsSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{connected} active • {tools} tools'**
   String mcpActiveToolsSummary(int connected, int tools);
+
+  /// No description provided for @mcpNotConnectedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Not connected'**
   String get mcpNotConnectedBadge;
+
+  /// No description provided for @mcpEcosystemSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage the Model Context Protocol ecosystem: server catalog for Flutter & dev, local components, and custom connections.'**
   String get mcpEcosystemSubtitle;
+
+  /// No description provided for @mcpServersTab.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP Servers'**
   String get mcpServersTab;
+
+  /// No description provided for @mcpComponentsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Components'**
   String get mcpComponentsTab;
+
+  /// No description provided for @mcpSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search MCP servers (name, tags, description)…'**
   String get mcpSearchHint;
+
+  /// No description provided for @mcpAddCustomCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'+ Add custom MCP server'**
   String get mcpAddCustomCardTitle;
+
+  /// No description provided for @mcpAddCustomCardSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect any local script (Dart / Node.js / Python) or remote HTTP / SSE server.'**
   String get mcpAddCustomCardSubtitle;
+
+  /// No description provided for @mcpCustomServersHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'CUSTOM SERVERS'**
   String get mcpCustomServersHeader;
+
+  /// No description provided for @mcpStatusDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected'**
   String get mcpStatusDisconnected;
+
+  /// No description provided for @mcpStatusConnectedTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled • {count} tools'**
   String mcpStatusConnectedTools(int count);
+
+  /// No description provided for @mcpStatusConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting…'**
   String get mcpStatusConnecting;
+
+  /// No description provided for @mcpStatusError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
   String get mcpStatusError;
+
+  /// No description provided for @mcpStatusEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabled'**
   String get mcpStatusEnabled;
+
+  /// No description provided for @mcpReconnectTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect'**
   String get mcpReconnectTooltip;
+
+  /// No description provided for @mcpInstallAllBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Install full MCP stack in 1 click'**
   String get mcpInstallAllBtn;
+
+  /// No description provided for @mcpRefreshStatusBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh status'**
   String get mcpRefreshStatusBtn;
+
+  /// No description provided for @mcpCheckingStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
   String get mcpCheckingStatus;
+
+  /// No description provided for @mcpInstalledStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed'**
   String get mcpInstalledStatus;
+
+  /// No description provided for @mcpMissingStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing'**
   String get mcpMissingStatus;
+
+  /// No description provided for @mcpReadyBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
   String get mcpReadyBtn;
+
+  /// No description provided for @mcpInstallBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Install'**
   String get mcpInstallBtn;
+
+  /// No description provided for @roxumThinking.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking...'**
   String get roxumThinking;
+
+  /// No description provided for @roxumThoughtFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Thought for {duration}'**
   String roxumThoughtFor(String duration);
+
+  /// No description provided for @roxumThought.
+  ///
+  /// In en, this message translates to:
+  /// **'Thought'**
   String get roxumThought;
+
+  /// No description provided for @roxumGroupAnalyzed.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyzed {count} files'**
   String roxumGroupAnalyzed(int count);
+
+  /// No description provided for @roxumGroupSearched.
+  ///
+  /// In en, this message translates to:
+  /// **'Ran {count} searches'**
   String roxumGroupSearched(int count);
+
+  /// No description provided for @roxumGroupExplored.
+  ///
+  /// In en, this message translates to:
+  /// **'Explored {count} paths'**
   String roxumGroupExplored(int count);
+
+  /// No description provided for @roxumCompletedSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed {total} steps'**
   String roxumCompletedSteps(int total);
+
+  /// No description provided for @roxumCompletedStepsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed {total} steps · {failed} failed'**
   String roxumCompletedStepsFailed(int total, int failed);
+
+  /// No description provided for @roxumOutputTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'[… truncated …]'**
   String get roxumOutputTruncated;
+
+  /// No description provided for @roxumRunningEllipsis.
+  ///
+  /// In en, this message translates to:
+  /// **'running…'**
   String get roxumRunningEllipsis;
+
+  /// No description provided for @roxumVerbAnalyzed.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyzed'**
   String get roxumVerbAnalyzed;
+
+  /// No description provided for @roxumVerbCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Created'**
   String get roxumVerbCreated;
+
+  /// No description provided for @roxumVerbEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited'**
   String get roxumVerbEdited;
+
+  /// No description provided for @roxumVerbSearched.
+  ///
+  /// In en, this message translates to:
+  /// **'Searched'**
   String get roxumVerbSearched;
+
+  /// No description provided for @roxumVerbExplored.
+  ///
+  /// In en, this message translates to:
+  /// **'Explored'**
   String get roxumVerbExplored;
+
+  /// No description provided for @roxumVerbCheckedDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked diagnostics'**
   String get roxumVerbCheckedDiagnostics;
+
+  /// No description provided for @roxumVerbCheckedEnvironment.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked environment'**
   String get roxumVerbCheckedEnvironment;
+
+  /// No description provided for @roxumVerbInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed'**
   String get roxumVerbInstalled;
+
+  /// No description provided for @roxumVerbRan.
+  ///
+  /// In en, this message translates to:
+  /// **'Ran'**
   String get roxumVerbRan;
+
+  /// No description provided for @roxumVerbExecuted.
+  ///
+  /// In en, this message translates to:
+  /// **'Executed'**
   String get roxumVerbExecuted;
+
+  /// No description provided for @roxumFileUpdatedNoDiff.
+  ///
+  /// In en, this message translates to:
+  /// **'File updated with no text diff'**
   String get roxumFileUpdatedNoDiff;
+
+  /// No description provided for @roxumNewFileCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'New file created'**
   String get roxumNewFileCreated;
+
+  /// No description provided for @roxumShowMoreLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Show {count} more lines'**
   String roxumShowMoreLines(int count);
+
+  /// No description provided for @roxumCollapse.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse'**
   String get roxumCollapse;
+
+  /// No description provided for @roxumCopiedCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied ✓'**
   String get roxumCopiedCheck;
+
+  /// No description provided for @cpuLoadWithBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU {total}% · build {build}% · IDE {ide}%'**
   String cpuLoadWithBuild(String total, String build, String ide);
+
+  /// No description provided for @cpuLoadIdle.
+  ///
+  /// In en, this message translates to:
+  /// **'CPU {total}% · IDE {ide}%'**
   String cpuLoadIdle(String total, String ide);
+
+  /// No description provided for @buildCoresAndRam.
+  ///
+  /// In en, this message translates to:
+  /// **'Build using {cores} of {totalCores} cores · RAM {ram}'**
   String buildCoresAndRam(String cores, int totalCores, String ram);
+
+  /// No description provided for @requiredComponentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Required Components'**
   String get requiredComponentsTitle;
+
+  /// No description provided for @projectNameTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Project: {name} ({type})'**
   String projectNameTypeLabel(String name, String type);
+
+  /// No description provided for @missingComponentsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing components detected for full operation and building of this project ({count}):'**
   String missingComponentsDesc(int count);
+
+  /// No description provided for @notInstalledLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Not installed'**
   String get notInstalledLabel;
+
+  /// No description provided for @installAllOneClick.
+  ///
+  /// In en, this message translates to:
+  /// **'Install All in 1 Click'**
   String get installAllOneClick;
+
+  /// No description provided for @installingComponentsTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Component installation started in terminal ({count})'**
   String installingComponentsTerminal(int count);
+
+  /// No description provided for @laterAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
   String get laterAction;
+
+  /// No description provided for @allSettingsCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'All Settings'**
   String get allSettingsCategory;
+
+  /// No description provided for @terminalAndBuildCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal & Build'**
   String get terminalAndBuildCategory;
+
+  /// No description provided for @editorSyntaxThemeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Editor Syntax Theme'**
   String get editorSyntaxThemeTitle;
+
+  /// No description provided for @formatOnSaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Format on Save'**
   String get formatOnSaveTitle;
+
+  /// No description provided for @formatOnSaveSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically format code with LSP when saving a file'**
   String get formatOnSaveSubtitle;
+
+  /// No description provided for @keyboardSoundTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard Sound (ASMR Switches)'**
   String get keyboardSoundTitle;
+
+  /// No description provided for @keyboardSoundSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose mechanical switches (Cherry Blue, Holy Panda) and feedback'**
   String get keyboardSoundSubtitle;
+
+  /// No description provided for @terminalApkSdkHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal, APK Build & SDK'**
   String get terminalApkSdkHeader;
+
+  /// No description provided for @customizeUiVirtualKeysTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize UI & Virtual Keys'**
   String get customizeUiVirtualKeysTitle;
+
+  /// No description provided for @customizeUiVirtualKeysSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure button height, font, order, and tabs'**
   String get customizeUiVirtualKeysSubtitle;
+
+  /// No description provided for @terminalFontFamilyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal Font Family'**
   String get terminalFontFamilyTitle;
+
+  /// No description provided for @deviceScreenSimulatorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device Screen Simulator'**
   String get deviceScreenSimulatorTitle;
+
+  /// No description provided for @deviceScreenSimulatorSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview UI across phone and tablet screen sizes'**
   String get deviceScreenSimulatorSubtitle;
+
+  /// No description provided for @aiAgentApiKeysHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'AI Agent & API Keys'**
   String get aiAgentApiKeysHeader;
+
+  /// No description provided for @apiKeyNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
   String get apiKeyNotSet;
+
+  /// No description provided for @apiKeyNotSetAllModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set (all models access)'**
   String get apiKeyNotSetAllModels;
+
+  /// No description provided for @freeBackgroundRamTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Free Background RAM (Gradle / LSP)'**
   String get freeBackgroundRamTitle;
-  String freeBackgroundRamSubtitle(String appRam, String freeGb, String totalGb);
+
+  /// No description provided for @freeBackgroundRamSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantum IDE uses {appRam} • Device free: {freeGb} of {totalGb} GB'**
+  String freeBackgroundRamSubtitle(
+    String appRam,
+    String freeGb,
+    String totalGb,
+  );
+
+  /// No description provided for @freeRamBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'FREE RAM'**
   String get freeRamBadge;
+
+  /// No description provided for @backgroundDaemonsStoppedMsg.
+  ///
+  /// In en, this message translates to:
+  /// **'Background Gradle/Kotlin daemons stopped, memory freed'**
   String get backgroundDaemonsStoppedMsg;
+
+  /// No description provided for @networkInspectorSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspect HTTP/REST requests and export cURL'**
   String get networkInspectorSubtitle;
+
+  /// No description provided for @systemLogsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'System Logs (Talker)'**
   String get systemLogsTitle;
+
+  /// No description provided for @systemLogsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'IDE diagnostics and runtime logs'**
   String get systemLogsSubtitle;
+
+  /// No description provided for @stackWebSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Preinstalled: Node.js, npm, Git'**
   String get stackWebSummary;
+
+  /// No description provided for @stackPythonSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Python 3 preinstalled; installs: pip, venv'**
   String get stackPythonSummary;
+
+  /// No description provided for @stackAndroidSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'JDK 17 and Flutter preinstalled; installs if needed'**
   String get stackAndroidSummary;
+
+  /// No description provided for @stackJava21Summary.
+  ///
+  /// In en, this message translates to:
+  /// **'Installs: openjdk-21-jdk-headless'**
   String get stackJava21Summary;
+
+  /// No description provided for @stackCppSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Clang/CMake preinstalled; installs: gcc, g++, make, gdb'**
   String get stackCppSummary;
+
+  /// No description provided for @stackGoSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Installs: golang-go'**
   String get stackGoSummary;
+
+  /// No description provided for @stackRustSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Installs: rustc, cargo'**
   String get stackRustSummary;
+
+  /// No description provided for @stackPhpSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Installs: php-cli, composer'**
   String get stackPhpSummary;
+
+  /// No description provided for @enablingNativeRootLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Enabling direct device kernel execution (Root Mode)...'**
   String get enablingNativeRootLog;
+
+  /// No description provided for @nativeRootReadyLog.
+  ///
+  /// In en, this message translates to:
+  /// **'✓ Native kernel environment ready without downloading Ubuntu.'**
   String get nativeRootReadyLog;
+
+  /// No description provided for @linuxEnvUpdateAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Linux environment update available'**
   String get linuxEnvUpdateAvailable;
+
+  /// No description provided for @ubuntu2404UpdateSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New Ubuntu 24.04 LTS + Flutter 3.50.0 image'**
   String get ubuntu2404UpdateSubtitle;
+
+  /// No description provided for @currentEnvSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Current environment: {os} · GLIBC {glibc} · Flutter {flutter}'**
   String currentEnvSummary(String os, String glibc, String flutter);
+
+  /// No description provided for @glibcUpgradeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'• GLIBC 2.31 → GLIBC 2.39 (required for Dart 3.14 / Flutter 3.50+)'**
   String get glibcUpgradeNote;
+
+  /// No description provided for @includedToolsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'• Included: Git, Node.js, Python 3, Clang/CMake, JDK 17, Flutter 3.50'**
   String get includedToolsNote;
+
+  /// No description provided for @projectsPreservedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Your projects (/root/projects), .ssh, .gitconfig, .gemini and settings will be preserved automatically.'**
   String get projectsPreservedNote;
+
+  /// No description provided for @updateToUbuntu2404Btn.
+  ///
+  /// In en, this message translates to:
+  /// **'Update to Ubuntu 24.04'**
   String get updateToUbuntu2404Btn;
+
+  /// No description provided for @nativeRootModeStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Mode: Direct execution on device kernel (Root / Without Ubuntu)'**
   String get nativeRootModeStatus;
+
+  /// No description provided for @executionModeHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Execution Mode'**
   String get executionModeHeader;
+
+  /// No description provided for @ubuntuProotSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download Ubuntu container (no Root required)'**
   String get ubuntuProotSubtitle;
+
+  /// No description provided for @nativeKernelRootTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device Kernel (Root)'**
   String get nativeKernelRootTitle;
+
+  /// No description provided for @nativeKernelRootActive.
+  ///
+  /// In en, this message translates to:
+  /// **'✓ Root active: run without downloading Ubuntu'**
   String get nativeKernelRootActive;
+
+  /// No description provided for @nativeKernelRootSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Directly on device kernel without downloading Ubuntu'**
   String get nativeKernelRootSubtitle;
+
+  /// No description provided for @preinstalledStacksNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Already included in image: Git, Node.js, Python 3, Clang/CMake, JDK 17, and Flutter. Select any extras to install (already installed items are skipped automatically):'**
   String get preinstalledStacksNote;
+
+  /// No description provided for @launchOnNativeKernelBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Launch on Device Kernel (Without Ubuntu)'**
   String get launchOnNativeKernelBtn;
+
+  /// No description provided for @inImageBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Included'**
   String get inImageBadge;
+
+  /// No description provided for @sdExportError.
+  ///
+  /// In en, this message translates to:
+  /// **'SD card export error'**
   String get sdExportError;
+
+  /// No description provided for @sdProjectUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Project \"{name}\" updated on SD: {files} files{apkPart} ({dest})'**
   String sdProjectUpdated(String name, int files, String apkPart, String dest);
+
+  /// No description provided for @sdAllUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated on SD: {projects} projects, {files} files{apkPart} ({dest})'**
   String sdAllUpdated(int projects, int files, String apkPart, String dest);
+
+  /// No description provided for @projectOpenedPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Project opened: {path}'**
   String projectOpenedPath(String path);
+
+  /// No description provided for @gitAndGithubTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Git & GitHub (Clone / Repositories)'**
   String get gitAndGithubTooltip;
+
+  /// No description provided for @gitAndGithubLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Git & GitHub'**
   String get gitAndGithubLabel;
+
+  /// No description provided for @packagesAndSdkLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Packages & SDK'**
   String get packagesAndSdkLabel;
+
+  /// No description provided for @devToolsTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer Tools (SQLite, SFTP, Servers, DevTools)'**
   String get devToolsTooltip;
+
+  /// No description provided for @devToolsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer Tools'**
   String get devToolsTitle;
+
+  /// No description provided for @updateOnSdTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Update on SD'**
   String get updateOnSdTooltip;
+
+  /// No description provided for @openFolderInManagerWithPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Open folder in file manager ({path})'**
   String openFolderInManagerWithPath(String path);
+
+  /// No description provided for @openFolderInManagerTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Open folder in file manager'**
   String get openFolderInManagerTooltip;
+
+  /// No description provided for @showInFileManagerLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in File Manager'**
   String get showInFileManagerLabel;
+
+  /// No description provided for @checkingUpdatesMsg.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking for QuantumIDE updates...'**
   String get checkingUpdatesMsg;
+
+  /// No description provided for @upToDateVersionMsg.
+  ///
+  /// In en, this message translates to:
+  /// **'QuantumIDE v{version} • Up to date'**
   String upToDateVersionMsg(String version);
+
+  /// No description provided for @updateAvailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update available'**
   String get updateAvailableTitle;
+
+  /// No description provided for @currentVersionOneClick.
+  ///
+  /// In en, this message translates to:
+  /// **'Current version: v{version} • 1-click update'**
   String currentVersionOneClick(String version);
+
+  /// No description provided for @hideTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
   String get hideTooltip;
+
+  /// No description provided for @downloadingEllipsis.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading...'**
   String get downloadingEllipsis;
+
+  /// No description provided for @updateAppBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Update app'**
   String get updateAppBtn;
+
+  /// No description provided for @detailsBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
   String get detailsBtn;
+
+  /// No description provided for @recommendedComponentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended Components'**
   String get recommendedComponentsTitle;
+
+  /// No description provided for @recommendedComponentsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Vulkan 3D, Box64 & APK Build'**
   String get recommendedComponentsSubtitle;
+
+  /// No description provided for @recommendedComponentsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'For maximum speed, hardware Vulkan 3D acceleration, x86_64 emulation, and reliable APK builds, installing these packages is recommended:'**
   String get recommendedComponentsDesc;
+
+  /// No description provided for @requiredBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
   String get requiredBadge;
+
+  /// No description provided for @doNotShowOnStartup.
+  ///
+  /// In en, this message translates to:
+  /// **'Do not show again on startup'**
   String get doNotShowOnStartup;
+
+  /// No description provided for @openPackageManagerBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Package Manager'**
   String get openPackageManagerBtn;
+
+  /// No description provided for @recommendedEnvComponentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended Environment Components'**
   String get recommendedEnvComponentsTitle;
+
+  /// No description provided for @availableCountBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} available'**
   String availableCountBadge(int count);
+
+  /// No description provided for @recommendedEnvComponentsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Vulkan 3D, Box64, Build Environment Fix, and APK signing tools for Android.'**
   String get recommendedEnvComponentsDesc;
+
+  /// No description provided for @configurePackagesBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure packages'**
   String get configurePackagesBtn;
+
+  /// No description provided for @quantumIdeUpdateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'QuantumIDE Update'**
   String get quantumIdeUpdateTitle;
+
+  /// No description provided for @versionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Version: v{version}{size}'**
   String versionLabel(String version, String size);
+
+  /// No description provided for @whatsNewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s new:'**
   String get whatsNewLabel;
+
+  /// No description provided for @downloadAndInstallBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Download & Install'**
   String get downloadAndInstallBtn;
+
+  /// No description provided for @filterAllProjects.
+  ///
+  /// In en, this message translates to:
+  /// **'All projects'**
   String get filterAllProjects;
+
+  /// No description provided for @filterRustScripts.
+  ///
+  /// In en, this message translates to:
+  /// **'Rust / Scripts'**
   String get filterRustScripts;
+
+  /// No description provided for @devToolPackagesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Packages & SDK (Market)'**
   String get devToolPackagesTitle;
+
+  /// No description provided for @devToolPackagesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Install compilers, libraries, and Linux tools'**
   String get devToolPackagesSubtitle;
+
+  /// No description provided for @devToolServersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local Servers'**
   String get devToolServersTitle;
+
+  /// No description provided for @devToolServersSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage running web servers and ports'**
   String get devToolServersSubtitle;
+
+  /// No description provided for @devToolSqliteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Database Inspector (SQLite)'**
   String get devToolSqliteTitle;
+
+  /// No description provided for @devToolSqliteSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse tables and run SQL queries'**
   String get devToolSqliteSubtitle;
+
+  /// No description provided for @devToolSftpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote Access (SFTP / SSH)'**
   String get devToolSftpTitle;
+
+  /// No description provided for @devToolSftpSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect to remote servers and transfer files'**
   String get devToolSftpSubtitle;
+
+  /// No description provided for @devToolUtilsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Engineering Utilities (DevTools)'**
   String get devToolUtilsTitle;
+
+  /// No description provided for @devToolUtilsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'JSON formatter, Regex tester, hash & color generator'**
   String get devToolUtilsSubtitle;
+
+  /// No description provided for @devToolRestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'REST API Client'**
   String get devToolRestTitle;
+
+  /// No description provided for @devToolRestSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send HTTP requests (GET/POST/PUT/DELETE) and inspect responses'**
   String get devToolRestSubtitle;
+
+  /// No description provided for @devToolNetworkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Network Inspector'**
   String get devToolNetworkTitle;
+
+  /// No description provided for @devToolNetworkSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Monitor HTTP/API requests, statuses, headers, and latency'**
   String get devToolNetworkSubtitle;
+
+  /// No description provided for @devToolFilesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'File Explorer'**
   String get devToolFilesTitle;
+
+  /// No description provided for @devToolFilesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse directories and quick-access device files'**
   String get devToolFilesSubtitle;
+
+  /// No description provided for @devToolsSheetSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra utilities are grouped here to keep the workspace clean.'**
   String get devToolsSheetSubtitle;
+
+  /// No description provided for @updateProjectsOnSdTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Update projects on SD card'**
   String get updateProjectsOnSdTooltip;
+
+  /// No description provided for @sortByNameTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort: by name'**
   String get sortByNameTooltip;
+
+  /// No description provided for @sortByDateTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort: by date'**
   String get sortByDateTooltip;
+
+  /// No description provided for @tplFlutterSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Android, iOS, Web & Desktop with Dart'**
   String get tplFlutterSubtitle;
+
+  /// No description provided for @tplAndroidKotlinSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Native Android app (Kotlin + Gradle)'**
   String get tplAndroidKotlinSubtitle;
+
+  /// No description provided for @tplAndroidJavaSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Native Android app (Java + Gradle)'**
   String get tplAndroidJavaSubtitle;
+
+  /// No description provided for @tplNodeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'REST API, Express & npm'**
   String get tplNodeSubtitle;
+
+  /// No description provided for @tplPythonSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scripts, FastAPI, automation & AI'**
   String get tplPythonSubtitle;
+
+  /// No description provided for @tplRustSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Systems code with Cargo / Rust'**
   String get tplRustSubtitle;
+
+  /// No description provided for @enterProjectNameError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a project name'**
   String get enterProjectNameError;
+
+  /// No description provided for @projectTypeSection.
+  ///
+  /// In en, this message translates to:
+  /// **'PROJECT TYPE'**
   String get projectTypeSection;
+
+  /// No description provided for @projectNameSection.
+  ///
+  /// In en, this message translates to:
+  /// **'PROJECT NAME'**
   String get projectNameSection;
+
+  /// No description provided for @projectLocationSection.
+  ///
+  /// In en, this message translates to:
+  /// **'LOCATION FOLDER'**
   String get projectLocationSection;
+
+  /// No description provided for @chooseFolderTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose folder'**
   String get chooseFolderTooltip;
+
+  /// No description provided for @domainOrgSection.
+  ///
+  /// In en, this message translates to:
+  /// **'DOMAIN (ORG)'**
   String get domainOrgSection;
+
+  /// No description provided for @targetPlatformsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'TARGET PLATFORMS'**
   String get targetPlatformsSection;
+
+  /// Fallback label for unknown value
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get unknown;
+
+  /// Prefix for error messages
+  ///
+  /// In en, this message translates to:
+  /// **'Error: {message}'**
+  String errorPrefix(String message);
 }
 
 class _AppLocalizationsDelegate

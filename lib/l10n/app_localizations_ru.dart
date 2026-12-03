@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -435,7 +436,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get noFilesFound => 'Ничего не найдено';
+  String get noFilesFound => 'Файлы не найдены';
 
   @override
   String get retry => 'Повторить';
@@ -487,7 +488,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get findModels => 'Найти модели';
 
   @override
-  String get searchModelHint => 'Поиск по названию модели...';
+  String get searchModelHint => 'Поиск модели (qwen, gemini, free...)';
 
   @override
   String get customModelHint => 'Или введите название модели вручную...';
@@ -1748,7 +1749,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String folderLabel(String name) {
-    return 'Папка: $name';
+    return 'Папка';
   }
 
   @override
@@ -2032,8 +2033,8 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String filesChangedCount(int count, int additions, int deletions) {
-    return 'Изменено файлов: $count (+$additions -$deletions)';
+  String filesChangedCount(int count) {
+    return '$count файл(ов)';
   }
 
   @override
@@ -3094,7 +3095,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get revertFile => 'Откатить файл';
 
   @override
-  String conduitPreviewTitle(String label) => 'Демонстрация: $label';
+  String conduitPreviewTitle(String label) {
+    return 'Демонстрация: $label';
+  }
 
   @override
   String get conduitTabTerminal => 'Терминал';
@@ -3116,7 +3119,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get conduitQuickPresets => 'Быстрые пресеты (1 клик)';
 
   @override
-  String conduitFontSizeLabel(String size) => 'Размер шрифта: $size';
+  String conduitFontSizeLabel(String size) {
+    return 'Размер шрифта: $size';
+  }
 
   @override
   String get conduitFontLabel => 'Шрифт';
@@ -3130,8 +3135,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Для USB / Bluetooth клавиатур: не поднимать виртуальную клавиатуру Android при тапе';
 
   @override
-  String conduitPaletteAndBg(int count) =>
-      'Палитра и фон терминала ($count)';
+  String conduitPaletteAndBg(int count) {
+    return 'Палитра и фон терминала ($count)';
+  }
 
   @override
   String get keyboardSoundAndHaptic => 'Звук и тактильность';
@@ -3238,57 +3244,70 @@ class AppLocalizationsRu extends AppLocalizations {
       'USB-OTG мост активен! Подтвердите отладку (RSA-ключ) на экране второго телефона.';
 
   @override
-  String adbUsbOtgError(String error) => 'Ошибка USB OTG: $error';
+  String adbUsbOtgError(String error) {
+    return 'Ошибка USB OTG: $error';
+  }
 
   @override
   String get adbProtocolFault =>
       'Сбой протокола ADB (protocol fault):\n1. Отключите VPN на телефоне (VPN на Android перехватывает локальный Wi-Fi трафик и ломает ADB сокеты).\n2. Для Android 11+ нужно сначала выполнить «2. Сопряжение по коду» (с кодом из 6 цифр).\n3. ADB сервер был автоматически перезапущен для восстановления.';
 
   @override
-  String adbConnectFailedDetail(String target) =>
-      'Не удалось подключиться к $target:\n1. Отключите VPN (VPN направляет трафик на удалённый сервер вместо локальной сети Wi-Fi).\n2. Убедитесь, что оба телефона в одной Wi-Fi сети (или раздайте Wi-Fi с одного телефона на другой).\n3. Проверьте, что на втором телефоне включен экран и активна «Беспроводная отладка» (порт мог измениться).';
+  String adbConnectFailedDetail(String target) {
+    return 'Не удалось подключиться к $target:\n1. Отключите VPN (VPN направляет трафик на удалённый сервер вместо локальной сети Wi-Fi).\n2. Убедитесь, что оба телефона в одной Wi-Fi сети (или раздайте Wi-Fi с одного телефона на другой).\n3. Проверьте, что на втором телефоне включен экран и активна «Беспроводная отладка» (порт мог измениться).';
+  }
 
   @override
   String get adbOutdatedNoPair =>
-      'В системе установлен устаревший ADB (Ubuntu 20.04) без команды "pair" (Android 11+).\nОбновите ADB кнопкой ниже или выполните команду обновления в терминале.';
+      'В системе установлен устаревший ADB (Ubuntu 20.04) без команды \"pair\" (Android 11+).\nОбновите ADB кнопкой ниже или выполните команду обновления в терминале.';
 
   @override
-  String adbUpgradeSuccess(String version) =>
-      '✅ ADB успешно обновлён до современной версии:\n$version';
+  String adbUpgradeSuccess(String version) {
+    return '✅ ADB успешно обновлён до современной версии:\n$version';
+  }
 
   @override
-  String adbUpgradeError(String error) => 'Ошибка обновления ADB: $error';
+  String adbUpgradeError(String error) {
+    return 'Ошибка обновления ADB: $error';
+  }
 
   @override
   String get adbEnterIpPort => 'Укажите IP и порт (например 192.168.1.15:5555)';
 
   @override
-  String adbWifiTimeout(String target) =>
-      'Таймаут подключения к $target. Проверьте IP, основной порт отладки по Wi-Fi и отсутствие изоляции клиентов (AP Isolation) в Wi-Fi сети.';
+  String adbWifiTimeout(String target) {
+    return 'Таймаут подключения к $target. Проверьте IP, основной порт отладки по Wi-Fi и отсутствие изоляции клиентов (AP Isolation) в Wi-Fi сети.';
+  }
 
   @override
-  String adbResponsePrefix(String res) => 'Ответ ADB: $res';
+  String adbResponsePrefix(String res) {
+    return 'Ответ ADB: $res';
+  }
 
   @override
-  String get adbEnterIpPortAndCode => 'Укажите IP:порт и код сопряжения (6 цифр)';
+  String get adbEnterIpPortAndCode =>
+      'Укажите IP:порт и код сопряжения (6 цифр)';
 
   @override
   String get adbPairedSuccess =>
       '✅ Устройство успешно сопряжено! Теперь переключите режим на «Прямое подключение» и введите основной порт из «Отладки по Wi-Fi».';
 
   @override
-  String adbPairTimeout(String target) =>
-      'Нет ответа от $target при сопряжении. Убедитесь, что окно с 6-значным кодом открыто на экране телефона, а в Wi-Fi сети нет изоляции клиентов (AP Isolation).';
+  String adbPairTimeout(String target) {
+    return 'Нет ответа от $target при сопряжении. Убедитесь, что окно с 6-значным кодом открыто на экране телефона, а в Wi-Fi сети нет изоляции клиентов (AP Isolation).';
+  }
 
   @override
-  String adbReconnectDone(String id) =>
-      'Сброс и повторное подключение $id выполнено';
+  String adbReconnectDone(String id) {
+    return 'Сброс и повторное подключение $id выполнено';
+  }
 
   @override
   String get adbServerRestarted => 'ADB сервер успешно перезапущен';
 
   @override
-  String get adbNoTargetDevice => 'Целевое устройство не выбрано или не подключено';
+  String get adbNoTargetDevice =>
+      'Целевое устройство не выбрано или не подключено';
 
   @override
   String get adbXiaomiRestricted =>
@@ -3299,15 +3318,19 @@ class AppLocalizationsRu extends AppLocalizations {
       'Локальная установка APK поддерживается только на Android';
 
   @override
-  String adbHostInstallLaunched(String path) =>
-      'Запущен системный установщик Android для $path';
+  String adbHostInstallLaunched(String path) {
+    return 'Запущен системный установщик Android для $path';
+  }
 
   @override
-  String adbEnvChecked(String version) =>
-      '✅ ADB проверен и готов к работе:\n$version';
+  String adbEnvChecked(String version) {
+    return '✅ ADB проверен и готов к работе:\n$version';
+  }
 
   @override
-  String devtoolsMatchesCount(int count) => '$count совпадений';
+  String devtoolsMatchesCount(int count) {
+    return '$count совпадений';
+  }
 
   @override
   String get devtoolsMatchesFound => 'Найденные совпадения:';
@@ -3322,25 +3345,31 @@ class AppLocalizationsRu extends AppLocalizations {
   String get devtoolsJsonMinified => '⚡ JSON минифицирован в одну строку';
 
   @override
-  String devtoolsJsonSyntaxError(String error) =>
-      '❌ Ошибка синтаксиса JSON: $error';
+  String devtoolsJsonSyntaxError(String error) {
+    return '❌ Ошибка синтаксиса JSON: $error';
+  }
 
   @override
   String get devtoolsJwtInvalidFormat =>
       'Неверный формат JWT (ожидается 3 части через точку).';
 
   @override
-  String devtoolsJwtDecodeError(String error) =>
-      'Ошибка декодирования токена: $error';
+  String devtoolsJwtDecodeError(String error) {
+    return 'Ошибка декодирования токена: $error';
+  }
 
   @override
   String get devtoolsJwtPasteHint => 'Вставьте JWT Токен';
 
   @override
-  String devtoolsJwtExpired(String date) => 'Токен ИСТЕК: $date';
+  String devtoolsJwtExpired(String date) {
+    return 'Токен ИСТЕК: $date';
+  }
 
   @override
-  String devtoolsJwtActiveUntil(String date) => 'Токен АКТИВЕН до: $date';
+  String devtoolsJwtActiveUntil(String date) {
+    return 'Токен АКТИВЕН до: $date';
+  }
 
   @override
   String get devtoolsSourceText => 'Исходный текст';
@@ -3352,10 +3381,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sftpEnterHost => 'Введите адрес сервера (Host / IP)';
 
   @override
-  String sftpConnectError(String error) => 'Ошибка подключения SSH/SFTP: $error';
+  String sftpConnectError(String error) {
+    return 'Ошибка подключения SSH/SFTP: $error';
+  }
 
   @override
-  String sftpNavigateError(String error) => 'Ошибка перехода: $error';
+  String sftpNavigateError(String error) {
+    return 'Ошибка перехода: $error';
+  }
 
   @override
   String get sftpDisconnect => 'Отключиться';
@@ -3376,7 +3409,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sftpFolder => 'Папка';
 
   @override
-  String sftpFileInfo(String name, String size) => 'Файл: $name ($size)';
+  String sftpFileInfo(String name, String size) {
+    return 'Файл: $name ($size)';
+  }
 
   @override
   String get commandPalette => 'Палитра команд (Command Palette)';
@@ -3421,19 +3456,27 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gitStatusHeader => 'GIT СТАТУС';
 
   @override
-  String branchLabel(String branch) => 'Ветка: $branch';
+  String branchLabel(String branch) {
+    return 'Ветка: $branch';
+  }
 
   @override
-  String changedFilesCount(int count) => 'Изменено файлов: $count';
+  String changedFilesCount(int count) {
+    return 'Изменено файлов: $count';
+  }
 
   @override
-  String pathCopied(String name) => 'Путь скопирован: $name';
+  String pathCopied(String name) {
+    return 'Путь скопирован: $name';
+  }
 
   @override
   String get quickSnippets => 'Быстрые сниппеты кода';
 
   @override
-  String goToLineRange(int total) => 'Перейти к строке (1–$total)';
+  String goToLineRange(int total) {
+    return 'Перейти к строке (1–$total)';
+  }
 
   @override
   String get lineNumberHint => 'Номер строки...';
@@ -3466,11 +3509,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get cleanBuildCacheTitle => 'Очистить кэш сборки?';
 
   @override
-  String cleanBuildCacheConfirm(String size) =>
-      'Будут удалены только временные папки (build, .dart_tool, android/.gradle, android/app/build).\n\nОсвободится: $size\nИсходный код проекта не затрагивается.';
+  String cleanBuildCacheConfirm(String size) {
+    return 'Будут удалены только временные папки (build, .dart_tool, android/.gradle, android/app/build).\n\nОсвободится: $size\nИсходный код проекта не затрагивается.';
+  }
 
   @override
-  String cleanBuildCacheDone(String size) => 'Кэш сборки очищен ($size)';
+  String cleanBuildCacheDone(String size) {
+    return 'Кэш сборки очищен ($size)';
+  }
 
   @override
   String get downloadFromGitMenu => 'Загрузить из Git (файл/папка)';
@@ -3513,11 +3559,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get terminalAppearanceTooltip => 'Фон, палитра и шрифт';
 
   @override
-  String get terminalHubTooltip =>
-      'Quantum Terminal Hub (ИИ, Пути, Процессы)';
+  String get terminalHubTooltip => 'Quantum Terminal Hub (ИИ, Пути, Процессы)';
 
   @override
-  String selectedCharsCount(int count) => 'Выделено символов: $count';
+  String selectedCharsCount(int count) {
+    return 'Выделено символов: $count';
+  }
 
   @override
   String get selectTextHint =>
@@ -3558,22 +3605,27 @@ class AppLocalizationsRu extends AppLocalizations {
   String get apkOutdatedTitle => 'APK устарел';
 
   @override
-  String apkOutdatedMessage(String fileName) =>
-      'Исходные файлы проекта были изменены после последней сборки APK ($fileName).\n\nРекомендуется пересобрать проект. Установить имеющийся файл прямо сейчас?';
+  String apkOutdatedMessage(String fileName) {
+    return 'Исходные файлы проекта были изменены после последней сборки APK ($fileName).\n\nРекомендуется пересобрать проект. Установить имеющийся файл прямо сейчас?';
+  }
 
   @override
   String get installAnyway => 'Все равно установить';
 
   @override
-  String installingApkWithoutAdb(String fileName, String size) =>
-      'Установка $fileName ($size)...';
+  String installingApkWithoutAdb(String fileName, String size) {
+    return 'Установка $fileName ($size)...';
+  }
 
   @override
-  String installStartedNatively(String method) =>
-      'Установка запущена нативно ($method)';
+  String installStartedNatively(String method) {
+    return 'Установка запущена нативно ($method)';
+  }
 
   @override
-  String installErrorMsg(String message) => 'Ошибка установки: $message';
+  String installErrorMsg(String message) {
+    return 'Ошибка установки: $message';
+  }
 
   @override
   String get buildDoctorLabel => 'Доктор SDK';
@@ -3606,10 +3658,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get buildWebToApk => 'Собрать APK (Web→APK)';
 
   @override
-  String errorDiagnosticsCount(int count) => 'Диагностика ошибок ($count)';
+  String errorDiagnosticsCount(int count) {
+    return 'Диагностика ошибок ($count)';
+  }
 
   @override
-  String tipPrefix(String tip) => '💡 Совет: $tip';
+  String tipPrefix(String tip) {
+    return '💡 Совет: $tip';
+  }
 
   @override
   String get sendTextToPhoneTitle => 'Ввод текста на телефон';
@@ -3632,15 +3688,19 @@ class AppLocalizationsRu extends AppLocalizations {
       'Выберите файл для установки через USB/ADB:';
 
   @override
-  String installingApkOnDevice(String name, String device) =>
-      'Установка $name на $device...';
+  String installingApkOnDevice(String name, String device) {
+    return 'Установка $name на $device...';
+  }
 
   @override
-  String noLogcatEntriesForFilter(String level) =>
-      'Нет записей logcat для фильтра $level';
+  String noLogcatEntriesForFilter(String level) {
+    return 'Нет записей logcat для фильтра $level';
+  }
 
   @override
-  String logcatFetchError(String error) => 'Ошибка получения logcat: $error';
+  String logcatFetchError(String error) {
+    return 'Ошибка получения logcat: $error';
+  }
 
   @override
   String get wifiAdbConnectTitle => 'Wi-Fi подключение ADB';
@@ -3674,11 +3734,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pairingInProgress => 'Выполняется сопряжение...';
 
   @override
-  String connectingToTarget(String target) => 'Подключение к $target...';
+  String connectingToTarget(String target) {
+    return 'Подключение к $target...';
+  }
 
   @override
-  String pairingNextStepHint(String result) =>
-      '$result\nТеперь введите основной порт отладки по Wi-Fi и нажмите «Подключить».';
+  String pairingNextStepHint(String result) {
+    return '$result\nТеперь введите основной порт отладки по Wi-Fi и нажмите «Подключить».';
+  }
 
   @override
   String get pairAction => 'Сопрячь';
@@ -3732,7 +3795,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get checkStatusAction => 'Проверить статус';
 
   @override
-  String deviceOfflineTitle(String id) => 'Телефон в статусе Оффлайн ($id)';
+  String deviceOfflineTitle(String id) {
+    return 'Телефон в статусе Оффлайн ($id)';
+  }
 
   @override
   String get deviceOfflineInstructions =>
@@ -3742,7 +3807,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get reconnectUsbAction => 'Переподключить USB';
 
   @override
-  String capturingScreen(String title) => 'Захват экрана $title...';
+  String capturingScreen(String title) {
+    return 'Захват экрана $title...';
+  }
 
   @override
   String get pauseStreamTooltip => 'Пауза трансляции';
@@ -3754,10 +3821,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get takeScreenshotTooltip => 'Сделать скриншот в проект';
 
   @override
-  String screenshotSaved(String path) => 'Скриншот сохранён:\n$path';
+  String screenshotSaved(String path) {
+    return 'Скриншот сохранён:\n$path';
+  }
 
   @override
-  String screenshotError(String error) => 'Ошибка скриншота: $error';
+  String screenshotError(String error) {
+    return 'Ошибка скриншота: $error';
+  }
 
   @override
   String get refreshRateTooltip => 'Частота обновления';
@@ -3842,8 +3913,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get buildInProgressTitle => 'Идёт сборка…';
 
   @override
-  String gradleQuietHeartbeat(int seconds) =>
-      'Gradle работает, нет вывода $seconds с — это нормально для долгих этапов';
+  String gradleQuietHeartbeat(int seconds) {
+    return 'Gradle работает, нет вывода $seconds с — это нормально для долгих этапов';
+  }
 
   @override
   String get sizeInspectorLabel => 'Инспектор размера';
@@ -3852,12 +3924,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get workspaceDirNotSelected => 'Рабочая директория не выбрана';
 
   @override
-  String get selectValidKeystoreFile =>
-      'Выберите корректный файл ключа (.jks)';
+  String get selectValidKeystoreFile => 'Выберите корректный файл ключа (.jks)';
 
   @override
-  String keyCopiedToAndroid(String fileName) =>
-      '✓ Ключ $fileName скопирован в android/ и android/app/';
+  String keyCopiedToAndroid(String fileName) {
+    return '✓ Ключ $fileName скопирован в android/ и android/app/';
+  }
 
   @override
   String get keyPropertiesCreated =>
@@ -3868,11 +3940,14 @@ class AppLocalizationsRu extends AppLocalizations {
       '✓ Проект готов к автоматической сборке Release APK!';
 
   @override
-  String keyConfiguredInProject(String fileName) =>
-      '✓ Ключ $fileName успешно настроен в проекте!';
+  String keyConfiguredInProject(String fileName) {
+    return '✓ Ключ $fileName успешно настроен в проекте!';
+  }
 
   @override
-  String keyConfigError(String error) => 'Ошибка настройки ключа: $error';
+  String keyConfigError(String error) {
+    return 'Ошибка настройки ключа: $error';
+  }
 
   @override
   String get applyKeyToProjectButton =>
@@ -3882,7 +3957,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get buildTargetDialogTitle => 'Выбор сборки и ресурсов';
 
   @override
-  String projectLabel(String name) => 'Проект: $name';
+  String projectLabel(String name) {
+    return 'Проект: $name';
+  }
 
   @override
   String get buildTargetDialogSubtitle =>
@@ -3892,21 +3969,25 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deviceHardwareResources => 'Аппаратные ресурсы устройства';
 
   @override
-  String cpuCoresCount(int count) => '$count ядер CPU';
+  String cpuCoresCount(int count) {
+    return '$count ядер CPU';
+  }
 
   @override
   String get memoryLabel => 'Память';
 
   @override
-  String memoryFreeOfTotal(int free, int total) =>
-      '$free MB свободно / $total MB';
+  String memoryFreeOfTotal(int free, int total) {
+    return '$free MB свободно / $total MB';
+  }
 
   @override
   String get gradleWorkersLabel => 'Воркеров Gradle';
 
   @override
-  String workersOfCoresJvm(int workers, int cores, int heapMb) =>
-      '$workers из $cores ядер (JVM ${heapMb}M)';
+  String workersOfCoresJvm(int workers, int cores, int heapMb) {
+    return '$workers из $cores ядер (JVM ${heapMb}M)';
+  }
 
   @override
   String get performanceProfileLabel => 'Профиль производительности:';
@@ -3915,7 +3996,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get build4xFaster => 'Сборка в 4x быстрее';
 
   @override
-  String workersCountLabel(int count) => '$count воркеров';
+  String workersCountLabel(int count) {
+    return '$count воркеров';
+  }
 
   @override
   String get modeTurboMax => 'Турбо (Макс)';
@@ -4035,9 +4118,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get searchProjectFilesHint => 'Поиск файлов в проекте...';
 
   @override
-  String get noFilesFound => 'Файлы не найдены';
-
-  @override
   String get insertIntoTerminal => 'Вставить в терминал';
 
   @override
@@ -4125,14 +4205,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get installedSuccessCheck => '✓ Успешно установлено';
 
   @override
-  String installErrorWithMsg(String message) =>
-      'Ошибка установки: $message';
+  String installErrorWithMsg(String message) {
+    return 'Ошибка установки: $message';
+  }
 
   @override
-  String shareBuildText(String fileName) => 'Сборка QuantumIDE: $fileName';
+  String shareBuildText(String fileName) {
+    return 'Сборка QuantumIDE: $fileName';
+  }
 
   @override
-  String shareFileError(String error) => 'Не удалось поделиться файлом: $error';
+  String shareFileError(String error) {
+    return 'Не удалось поделиться файлом: $error';
+  }
 
   @override
   String get appBundleReadyTitle => 'Google Play AppBundle готов';
@@ -4141,10 +4226,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get apkBuildFinishedTitle => 'Сборка APK завершена';
 
   @override
-  String sizeStatLabel(String size) => 'Размер: $size';
+  String sizeStatLabel(String size) {
+    return 'Размер: $size';
+  }
 
   @override
-  String timeStatLabel(String duration) => 'Время: $duration';
+  String timeStatLabel(String duration) {
+    return 'Время: $duration';
+  }
 
   @override
   String get pathCopiedToClipboard => 'Путь скопирован в буфер';
@@ -4216,34 +4305,42 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось загрузить содержимое репозитория';
 
   @override
-  String downloadingFileProgress(String fileName) =>
-      'Скачивание $fileName...';
+  String downloadingFileProgress(String fileName) {
+    return 'Скачивание $fileName...';
+  }
 
   @override
-  String fileSavedInSubdir(String fileName, String subDir) =>
-      '✓ Файл $fileName успешно сохранён в $subDir/!';
+  String fileSavedInSubdir(String fileName, String subDir) {
+    return '✓ Файл $fileName успешно сохранён в $subDir/!';
+  }
 
   @override
-  String downloadErrorMsg(String error) => 'Ошибка скачивания: $error';
+  String downloadErrorMsg(String error) {
+    return 'Ошибка скачивания: $error';
+  }
 
   @override
   String get couldNotDownload => 'Не удалось скачать';
 
   @override
-  String downloadingFolderProgress(String folderName) =>
-      'Скачивание папки $folderName...';
+  String downloadingFolderProgress(String folderName) {
+    return 'Скачивание папки $folderName...';
+  }
 
   @override
-  String downloadedFilesProgress(int count, String current) =>
-      'Скачано $count файлов ($current)...';
+  String downloadedFilesProgress(int count, String current) {
+    return 'Скачано $count файлов ($current)...';
+  }
 
   @override
-  String folderSavedSuccess(String folderName, int count) =>
-      '✓ Папка $folderName ($count файлов) успешно сохранена!';
+  String folderSavedSuccess(String folderName, int count) {
+    return '✓ Папка $folderName ($count файлов) успешно сохранена!';
+  }
 
   @override
-  String folderDownloadError(String error) =>
-      'Ошибка скачивания папки: $error';
+  String folderDownloadError(String error) {
+    return 'Ошибка скачивания папки: $error';
+  }
 
   @override
   String get folderEmptyOrNetworkError => 'Папка пуста или ошибка сети';
@@ -4283,11 +4380,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get enterRepoAndTapOpen => 'Введите репозиторий и нажмите «Открыть»';
 
   @override
-  String get folderEmptyOrNotLoaded =>
-      'Папка пуста или файлы ещё не загружены';
-
-  @override
-  String get folderLabel => 'Папка';
+  String get folderEmptyOrNotLoaded => 'Папка пуста или файлы ещё не загружены';
 
   @override
   String get downloadFolderBtn => 'Папку';
@@ -4300,7 +4393,9 @@ class AppLocalizationsRu extends AppLocalizations {
       'Весь чат, размышления и логи инструментов скопированы';
 
   @override
-  String attachFileFailed(String error) => 'Не удалось прикрепить файл: $error';
+  String attachFileFailed(String error) {
+    return 'Не удалось прикрепить файл: $error';
+  }
 
   @override
   String get scrollToBottomLabel => 'Вниз';
@@ -4358,8 +4453,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Режим Agent (правит файлы и запускает команды)';
 
   @override
-  String get askModeTooltip =>
-      'Режим Ask (только ответы без правки файлов)';
+  String get askModeTooltip => 'Режим Ask (только ответы без правки файлов)';
 
   @override
   String get connectApiLabel => 'Подключить API';
@@ -4386,16 +4480,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sessionCostLabel => 'Стоимость сессии';
 
   @override
-  String spentTotalAndToday(String total, String daily) =>
-      'Потрачено всего: \$$total • Сегодня: \$$daily';
+  String spentTotalAndToday(String total, String daily) {
+    return 'Потрачено всего: \$$total • Сегодня: \$$daily';
+  }
 
   @override
-  String remainingLimitLabel(String remaining) =>
-      'Остаток лимита: \$$remaining';
+  String remainingLimitLabel(String remaining) {
+    return 'Остаток лимита: \$$remaining';
+  }
 
   @override
-  String freeRequestsTodayLabel(int remaining, int limit) =>
-      'Бесплатные запросы сегодня: $remaining / $limit';
+  String freeRequestsTodayLabel(int remaining, int limit) {
+    return 'Бесплатные запросы сегодня: $remaining / $limit';
+  }
 
   @override
   String get selectModelTitle => 'Выбор модели';
@@ -4404,19 +4501,17 @@ class AppLocalizationsRu extends AppLocalizations {
   String get refreshModelsTooltip => 'Обновить список моделей';
 
   @override
-  String get searchModelHint => 'Поиск модели (qwen, gemini, free...)';
+  String allModelsCount(int count) {
+    return 'Все ($count)';
+  }
 
   @override
-  String allModelsCount(int count) => 'Все ($count)';
-
-  @override
-  String freeModelsCount(int count) => 'Бесплатные ($count)';
+  String freeModelsCount(int count) {
+    return 'Бесплатные ($count)';
+  }
 
   @override
   String get configureApiButton => 'Настроить API';
-
-  @override
-  String filesChangedCount(int count) => '$count файл(ов)';
 
   @override
   String get undoAction => 'Отменить';
@@ -4449,9 +4544,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Отвечает на вопросы по коду и архитектуре без изменения файлов.';
 
   @override
-  String get actionsTooltip => 'Действия';
-
-  @override
   String get copyAction => 'Копировать';
 
   @override
@@ -4461,7 +4553,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get retryAction => 'Повторить';
 
   @override
-  String appliedToFile(String fileName) => 'Применено в $fileName';
+  String appliedToFile(String fileName) {
+    return 'Применено в $fileName';
+  }
 
   @override
   String get continueExecutionPrompt =>
@@ -4493,7 +4587,8 @@ class AppLocalizationsRu extends AppLocalizations {
       'Root-доступ (su) не обнаружен, но режим Своего ядра включён.';
 
   @override
-  String get customKernelRootTitle => 'Своё ядро (Root — без скачивания Ubuntu)';
+  String get customKernelRootTitle =>
+      'Своё ядро (Root — без скачивания Ubuntu)';
 
   @override
   String get customKernelActiveDesc =>
@@ -4510,7 +4605,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get extraToolsHeader => 'ДОПОЛНИТЕЛЬНЫЕ ИНСТРУМЕНТЫ';
 
   @override
-  String messagesCountSubtitle(int count) => '$count сообщений';
+  String messagesCountSubtitle(int count) {
+    return '$count сообщений';
+  }
 
   @override
   String get deleteChatTooltip => 'Удалить чат';
@@ -4522,7 +4619,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get checkLimitsBtn => 'Проверить лимиты';
 
   @override
-  String keyLabel(String label) => 'Ключ: $label';
+  String keyLabel(String label) {
+    return 'Ключ: $label';
+  }
 
   @override
   String get localAiCustomOpenAiTitle => 'Локальный ИИ / Custom OpenAI';
@@ -4583,7 +4682,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get syncActionTooltip => 'Pull + Push в одно действие';
 
   @override
-  String get fetchActionTooltip => 'Проверить обновления на сервере (git fetch)';
+  String get fetchActionTooltip =>
+      'Проверить обновления на сервере (git fetch)';
 
   @override
   String get pullActionTooltip =>
@@ -4606,8 +4706,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get gitTabReleases => 'Релизы';
 
   @override
-  String commitMsgStagedHint(int count) =>
-      'Сообщение коммита ($count в индексе)...';
+  String commitMsgStagedHint(int count) {
+    return 'Сообщение коммита ($count в индексе)...';
+  }
 
   @override
   String get commitMsgAutoHint =>
@@ -4618,10 +4719,14 @@ class AppLocalizationsRu extends AppLocalizations {
       'Сгенерировать сообщение коммита по изменениям';
 
   @override
-  String commitStagedBtn(int count) => 'Коммит ($count)';
+  String commitStagedBtn(int count) {
+    return 'Коммит ($count)';
+  }
 
   @override
-  String commitAllBtn(int count) => 'Коммит все ($count)';
+  String commitAllBtn(int count) {
+    return 'Коммит все ($count)';
+  }
 
   @override
   String get commitAndPushBtn => 'Коммит + Push';
@@ -4630,16 +4735,17 @@ class AppLocalizationsRu extends AppLocalizations {
   String get filterChangedFilesHint => 'Фильтр изменённых файлов...';
 
   @override
-  String mergeConflictsHeader(int count) => 'КОНФЛИКТЫ СЛИЯНИЯ ($count)';
-
-  @override
-  String get resolveConflictTooltip => 'Разрешить конфликт';
+  String mergeConflictsHeader(int count) {
+    return 'КОНФЛИКТЫ СЛИЯНИЯ ($count)';
+  }
 
   @override
   String get markResolvedTooltip => 'Отметить решённым (git add)';
 
   @override
-  String stagedHeader(int count) => 'В ИНДЕКСЕ ($count)';
+  String stagedHeader(int count) {
+    return 'В ИНДЕКСЕ ($count)';
+  }
 
   @override
   String get unstageAllBtn => 'Снять все';
@@ -4655,7 +4761,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get unstageTooltip => 'Убрать из индекса (Unstage)';
 
   @override
-  String workingChangesHeader(int count) => 'ИЗМЕНЕНИЯ ($count)';
+  String workingChangesHeader(int count) {
+    return 'ИЗМЕНЕНИЯ ($count)';
+  }
 
   @override
   String get discardAllTooltip => 'Откатить все изменения';
@@ -4673,24 +4781,32 @@ class AppLocalizationsRu extends AppLocalizations {
   String get stageFileTooltip => 'Добавить в индекс (Stage)';
 
   @override
-  String showing150OfFiles(int count) =>
-      'Показано 150 из $count файлов. Добавьте build/ и .dart_tool/ в .gitignore';
+  String showing150OfFiles(int count) {
+    return 'Показано 150 из $count файлов. Добавьте build/ и .dart_tool/ в .gitignore';
+  }
 
   @override
   String get workingTreeCleanTitle => 'Рабочая копия чиста';
 
   @override
-  String noUncommittedChangesOnBranch(String branch) =>
-      'На ветке «$branch» нет незакоммиченных правок.';
+  String noUncommittedChangesOnBranch(String branch) {
+    return 'На ветке «$branch» нет незакоммиченных правок.';
+  }
 
   @override
-  String pushCommitsCount(int count) => 'Отправить $count коммит(ов)';
+  String pushCommitsCount(int count) {
+    return 'Отправить $count коммит(ов)';
+  }
 
   @override
-  String pullCommitsCount(int count) => 'Скачать $count коммит(ов)';
+  String pullCommitsCount(int count) {
+    return 'Скачать $count коммит(ов)';
+  }
 
   @override
-  String popStashCount(int count) => 'Вернуть Stash ($count)';
+  String popStashCount(int count) {
+    return 'Вернуть Stash ($count)';
+  }
 
   @override
   String get newBranchBtn => 'Новая ветка';
@@ -4712,7 +4828,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get copyRelativePathAction => 'Скопировать относительный путь';
 
   @override
-  String pathCopiedValue(String path) => 'Путь скопирован: $path';
+  String pathCopiedValue(String path) {
+    return 'Путь скопирован: $path';
+  }
 
   @override
   String get searchCommitsHint => 'Поиск по коммитам, SHA, автору, тегам...';
@@ -4742,7 +4860,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get resetToCommitLabel => 'Reset к коммиту...';
 
   @override
-  String affectedFilesHeader(int count) => 'ЗАТРОНУТЫЕ ФАЙЛЫ ($count)';
+  String affectedFilesHeader(int count) {
+    return 'ЗАТРОНУТЫЕ ФАЙЛЫ ($count)';
+  }
 
   @override
   String get fullCommitDiffHeader => 'ПОЛНЫЙ DIFF КОММИТА';
@@ -4763,7 +4883,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get renameCurrentBranchTooltip => 'Переименовать текущую ветку';
 
   @override
-  String pushCountBtn(int count) => 'Отправить ($count)';
+  String pushCountBtn(int count) {
+    return 'Отправить ($count)';
+  }
 
   @override
   String get pushBranchBtn => 'Отправить ветку';
@@ -4772,7 +4894,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get branchTreeBtn => 'Дерево веток';
 
   @override
-  String localBranchesHeader(int count) => 'ЛОКАЛЬНЫЕ ВЕТКИ ($count)';
+  String localBranchesHeader(int count) {
+    return 'ЛОКАЛЬНЫЕ ВЕТКИ ($count)';
+  }
 
   @override
   String get branchesNotFound => 'Ветки не найдены';
@@ -4787,24 +4911,33 @@ class AppLocalizationsRu extends AppLocalizations {
   String get switchBranchBtn => 'Переключить';
 
   @override
-  String mergeIntoCurrentTooltip(String branch, String current) =>
-      'Влить $branch в текущую ветку ($current)';
+  String mergeIntoCurrentTooltip(String branch, String current) {
+    return 'Влить $branch в текущую ветку ($current)';
+  }
 
   @override
-  String deleteBranchTooltip(String branch) => 'Удалить ветку $branch';
+  String deleteBranchTooltip(String branch) {
+    return 'Удалить ветку $branch';
+  }
 
   @override
-  String remoteBranchesHeader(int count) => 'УДАЛЁННЫЕ ВЕТКИ ($count)';
+  String remoteBranchesHeader(int count) {
+    return 'УДАЛЁННЫЕ ВЕТКИ ($count)';
+  }
 
   @override
-  String stashStorageHeader(int count) => 'STASH / ХРАНИЛИЩЕ ($count)';
+  String stashStorageHeader(int count) {
+    return 'STASH / ХРАНИЛИЩЕ ($count)';
+  }
 
   @override
   String get stashEmptyDesc =>
       'Список Stash пуст. Временное хранилище позволяет отложить правки перед переключением ветки.';
 
   @override
-  String onBranchLabel(String branch) => 'на $branch';
+  String onBranchLabel(String branch) {
+    return 'на $branch';
+  }
 
   @override
   String get remoteOriginTitle => 'Удалённый репозиторий (Origin)';
@@ -4817,10 +4950,14 @@ class AppLocalizationsRu extends AppLocalizations {
       'Remote origin не задан. Нажмите «Изменить», чтобы подключить GitHub.';
 
   @override
-  String authorLabel(String name, String email) => 'Автор: $name <$email>';
+  String authorLabel(String name, String email) {
+    return 'Автор: $name <$email>';
+  }
 
   @override
-  String githubConnectedUser(String user) => 'GitHub подключён$user';
+  String githubConnectedUser(String user) {
+    return 'GitHub подключён$user';
+  }
 
   @override
   String get githubTokenNotConnected => 'GitHub токен не подключён';
@@ -4842,13 +4979,17 @@ class AppLocalizationsRu extends AppLocalizations {
   String get addTagBtn => '+ Тег';
 
   @override
-  String versionTagsHeader(int count) => 'ТЕГИ ВЕРСИЙ ($count)';
+  String versionTagsHeader(int count) {
+    return 'ТЕГИ ВЕРСИЙ ($count)';
+  }
 
   @override
   String get noTagsCreatedYet => 'Теги ещё не созданы';
 
   @override
-  String deleteTagTooltip(String tag) => 'Удалить тег $tag';
+  String deleteTagTooltip(String tag) {
+    return 'Удалить тег $tag';
+  }
 
   @override
   String get switchAndMergeBranchesTitle => 'Переключение и слияние веток';
@@ -4860,7 +5001,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get mergeIntoCurrentBtn => 'Merge в текущую';
 
   @override
-  String newBranchFromRefTitle(String ref) => 'Новая ветка от $ref';
+  String newBranchFromRefTitle(String ref) {
+    return 'Новая ветка от $ref';
+  }
 
   @override
   String get createNewBranchTitle => 'Создать новую ветку';
@@ -4878,7 +5021,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get renameBtn => 'Переименовать';
 
   @override
-  String deleteBranchQuestion(String branch) => 'Удалить ветку $branch?';
+  String deleteBranchQuestion(String branch) {
+    return 'Удалить ветку $branch?';
+  }
 
   @override
   String get localBranchWillBeDeleted => 'Локальная ветка будет удалена.';
@@ -4887,7 +5032,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deleteBtn => 'Удалить';
 
   @override
-  String resetToCommitTitle(String hash) => 'Reset к коммиту $hash';
+  String resetToCommitTitle(String hash) {
+    return 'Reset к коммиту $hash';
+  }
 
   @override
   String get resetSoftSubtitle =>
@@ -4933,7 +5080,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pasteFromClipboardTooltip => 'Вставить из буфера';
 
   @override
-  String tokenValidMsg(String login) => '✓ Токен валиден (@$login)';
+  String tokenValidMsg(String login) {
+    return '✓ Токен валиден (@$login)';
+  }
 
   @override
   String get tokenCheckWarning => '⚠ Ошибка проверки токена';
@@ -4970,8 +5119,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Удалённый репозиторий (Remote URL origin):';
 
   @override
-  String get remoteUrlHint =>
-      'https://github.com/пользователь/репозиторий.git';
+  String get remoteUrlHint => 'https://github.com/пользователь/репозиторий.git';
 
   @override
   String get commitAuthorNameLabel => 'Имя автора коммитов (user.name):';
@@ -4987,8 +5135,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get enterRepoNameError => 'Введите название репозитория';
 
   @override
-  String repoCreatedAndPushed(String name, String visibility) =>
-      '✓ Репозиторий «$name» ($visibility) создан и отправлен на GitHub!';
+  String repoCreatedAndPushed(String name, String visibility) {
+    return '✓ Репозиторий «$name» ($visibility) создан и отправлен на GitHub!';
+  }
 
   @override
   String get failedToCreateGithubRepo =>
@@ -4998,7 +5147,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get creatingEllipsis => 'Создание...';
 
   @override
-  String createAndPushBtn(String visibility) => 'Создать и Push ($visibility)';
+  String createAndPushBtn(String visibility) {
+    return 'Создать и Push ($visibility)';
+  }
 
   @override
   String get saveBtn => 'Сохранить';
@@ -5017,8 +5168,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get discardFileQuestion => 'Откатить изменения в файле?';
 
   @override
-  String discardFileDesc(String file) =>
-      'Все несохранённые правки в «$file» будут возвращены к последнему коммиту.';
+  String discardFileDesc(String file) {
+    return 'Все несохранённые правки в «$file» будут возвращены к последнему коммиту.';
+  }
 
   @override
   String get discardBtn => 'Откатить';
@@ -5070,16 +5222,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get gitGuideModalBody =>
-      '1. Рабочая копия → Индекс (Staged):\n'
-      '   • Изменённые (M) и новые (U) файлы отображаются во вкладке «Изменения».\n'
-      '   • Нажмите на файл для просмотра Diff или «+» для добавления в индекс.\n\n'
-      '2. Коммит и Conventional Commits:\n'
-      '   • Выберите префикс (feat:, fix:, refactor:) или нажмите «✨ AI» для автоописания.\n'
-      '   • Флаг «Amend» дополнит последний коммит без создания нового.\n\n'
-      '3. История и граф веток:\n'
-      '   • Нажмите на коммит в истории для просмотра патча, Cherry-pick, Revert или Reset.\n\n'
-      '4. Ветки и Stash:\n'
-      '   • Во вкладке «Ветки» переключайте локальные и удалённые ветки, выполняйте Merge и управляйте Stash.';
+      '1. Рабочая копия → Индекс (Staged):\n   • Изменённые (M) и новые (U) файлы отображаются во вкладке «Изменения».\n   • Нажмите на файл для просмотра Diff или «+» для добавления в индекс.\n\n2. Коммит и Conventional Commits:\n   • Выберите префикс (feat:, fix:, refactor:) или нажмите «✨ AI» для автоописания.\n   • Флаг «Amend» дополнит последний коммит без создания нового.\n\n3. История и граф веток:\n   • Нажмите на коммит в истории для просмотра патча, Cherry-pick, Revert или Reset.\n\n4. Ветки и Stash:\n   • Во вкладке «Ветки» переключайте локальные и удалённые ветки, выполняйте Merge и управляйте Stash.';
 
   @override
   String get gitRepoNotInitialized => 'Git-репозиторий не инициализирован';
@@ -5194,8 +5337,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get mcpDartBuiltInPkg => 'dart mcp-server (встроен в Flutter SDK)';
 
   @override
-  String mcpCheckComponentsFailed(String error) =>
-      'Не удалось проверить компоненты: $error';
+  String mcpCheckComponentsFailed(String error) {
+    return 'Не удалось проверить компоненты: $error';
+  }
 
   @override
   String get mcpInstallingStack =>
@@ -5205,34 +5349,49 @@ class AppLocalizationsRu extends AppLocalizations {
   String get mcpStackInstalled => 'Стек MCP успешно установлен ✓';
 
   @override
-  String mcpInstallErrorCode(int code, String output) =>
-      'Ошибка установки (код $code): $output';
+  String mcpInstallErrorCode(int code, String output) {
+    return 'Ошибка установки (код $code): $output';
+  }
 
   @override
-  String mcpInstallError(String error) => 'Ошибка установки: $error';
+  String mcpInstallError(String error) {
+    return 'Ошибка установки: $error';
+  }
 
   @override
-  String mcpInstallingSingle(String name) => 'Установка $name…';
+  String mcpInstallingSingle(String name) {
+    return 'Установка $name…';
+  }
 
   @override
-  String mcpSingleInstalled(String name) => '$name установлен ✓';
+  String mcpSingleInstalled(String name) {
+    return '$name установлен ✓';
+  }
 
   @override
-  String mcpSingleInstallErrorCode(String name, int code, String output) =>
-      'Ошибка установки $name (код $code): $output';
+  String mcpSingleInstallErrorCode(String name, int code, String output) {
+    return 'Ошибка установки $name (код $code): $output';
+  }
 
   @override
-  String mcpSingleInstallError(String name, String error) =>
-      'Ошибка установки $name: $error';
+  String mcpSingleInstallError(String name, String error) {
+    return 'Ошибка установки $name: $error';
+  }
 
   @override
-  String mcpKeyForTitle(String name) => 'Ключ для $name';
+  String mcpKeyForTitle(String name) {
+    return 'Ключ для $name';
+  }
 
   @override
-  String mcpSpecifyEnvVar(String key) => 'Укажите переменную окружения $key:';
+  String mcpSpecifyEnvVar(String key) {
+    return 'Укажите переменную окружения $key:';
+  }
 
   @override
-  String mcpSpecifyHttpHeader(String key) => 'Укажите HTTP-заголовок $key:';
+  String mcpSpecifyHttpHeader(String key) {
+    return 'Укажите HTTP-заголовок $key:';
+  }
 
   @override
   String get mcpConnectBtn => 'Подключить';
@@ -5251,8 +5410,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get mcpHttpUrlLabel => 'URL (Streamable HTTP / SSE)';
 
   @override
-  String get mcpEnvVarsLabel =>
-      'Переменные окружения (KEY=VALUE, опционально)';
+  String get mcpEnvVarsLabel => 'Переменные окружения (KEY=VALUE, опционально)';
 
   @override
   String get mcpAuthHeadersLabel =>
@@ -5265,8 +5423,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get mcpCatalogAndServersTitle => 'Каталог и серверы MCP';
 
   @override
-  String mcpActiveToolsSummary(int connected, int tools) =>
-      '$connected активн. • $tools инстр.';
+  String mcpActiveToolsSummary(int connected, int tools) {
+    return '$connected активн. • $tools инстр.';
+  }
 
   @override
   String get mcpNotConnectedBadge => 'Не подключено';
@@ -5298,7 +5457,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get mcpStatusDisconnected => 'Отключён';
 
   @override
-  String mcpStatusConnectedTools(int count) => 'Включён • $count инстр.';
+  String mcpStatusConnectedTools(int count) {
+    return 'Включён • $count инстр.';
+  }
 
   @override
   String get mcpStatusConnecting => 'Подключение…';
@@ -5337,26 +5498,37 @@ class AppLocalizationsRu extends AppLocalizations {
   String get roxumThinking => 'Размышляю...';
 
   @override
-  String roxumThoughtFor(String duration) => 'Размышлял $duration';
+  String roxumThoughtFor(String duration) {
+    return 'Размышлял $duration';
+  }
 
   @override
   String get roxumThought => 'Мысли';
 
   @override
-  String roxumGroupAnalyzed(int count) => 'Проанализировано $count файлов';
+  String roxumGroupAnalyzed(int count) {
+    return 'Проанализировано $count файлов';
+  }
 
   @override
-  String roxumGroupSearched(int count) => 'Выполнено $count поисков';
+  String roxumGroupSearched(int count) {
+    return 'Выполнено $count поисков';
+  }
 
   @override
-  String roxumGroupExplored(int count) => 'Изучено $count путей';
+  String roxumGroupExplored(int count) {
+    return 'Изучено $count путей';
+  }
 
   @override
-  String roxumCompletedSteps(int total) => 'Выполнено шагов: $total';
+  String roxumCompletedSteps(int total) {
+    return 'Выполнено шагов: $total';
+  }
 
   @override
-  String roxumCompletedStepsFailed(int total, int failed) =>
-      'Выполнено шагов: $total · $failed с ошибкой';
+  String roxumCompletedStepsFailed(int total, int failed) {
+    return 'Выполнено шагов: $total · $failed с ошибкой';
+  }
 
   @override
   String get roxumOutputTruncated => '[… обрезано …]';
@@ -5401,7 +5573,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get roxumNewFileCreated => 'Создан новый файл';
 
   @override
-  String roxumShowMoreLines(int count) => 'Показать ещё $count строк';
+  String roxumShowMoreLines(int count) {
+    return 'Показать ещё $count строк';
+  }
 
   @override
   String get roxumCollapse => 'Свернуть';
@@ -5410,22 +5584,32 @@ class AppLocalizationsRu extends AppLocalizations {
   String get roxumCopiedCheck => 'Скопировано ✓';
 
   @override
-  String cpuLoadWithBuild(String total, String build, String ide) => 'CPU $total% · сборка $build% · IDE $ide%';
+  String cpuLoadWithBuild(String total, String build, String ide) {
+    return 'CPU $total% · сборка $build% · IDE $ide%';
+  }
 
   @override
-  String cpuLoadIdle(String total, String ide) => 'CPU $total% · IDE $ide%';
+  String cpuLoadIdle(String total, String ide) {
+    return 'CPU $total% · IDE $ide%';
+  }
 
   @override
-  String buildCoresAndRam(String cores, int totalCores, String ram) => 'Сборка занимает $cores из $totalCores ядер · RAM $ram';
+  String buildCoresAndRam(String cores, int totalCores, String ram) {
+    return 'Сборка занимает $cores из $totalCores ядер · RAM $ram';
+  }
 
   @override
   String get requiredComponentsTitle => 'Необходимые компоненты';
 
   @override
-  String projectNameTypeLabel(String name, String type) => 'Проект: $name ($type)';
+  String projectNameTypeLabel(String name, String type) {
+    return 'Проект: $name ($type)';
+  }
 
   @override
-  String missingComponentsDesc(int count) => 'Для полноценной работы и сборки этого проекта обнаружены недостающие компоненты ($count шт.):';
+  String missingComponentsDesc(int count) {
+    return 'Для полноценной работы и сборки этого проекта обнаружены недостающие компоненты ($count шт.):';
+  }
 
   @override
   String get notInstalledLabel => 'Не установлен';
@@ -5434,7 +5618,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get installAllOneClick => 'Установить всё в 1 клик';
 
   @override
-  String installingComponentsTerminal(int count) => 'Установка компонентов запущена в терминале ($count шт.)';
+  String installingComponentsTerminal(int count) {
+    return 'Установка компонентов запущена в терминале ($count шт.)';
+  }
 
   @override
   String get laterAction => 'Позже';
@@ -5452,22 +5638,26 @@ class AppLocalizationsRu extends AppLocalizations {
   String get formatOnSaveTitle => 'Форматировать при сохранении';
 
   @override
-  String get formatOnSaveSubtitle => 'Автоматически форматировать код с помощью LSP при сохранении файла';
+  String get formatOnSaveSubtitle =>
+      'Автоматически форматировать код с помощью LSP при сохранении файла';
 
   @override
   String get keyboardSoundTitle => 'Звук клавиатуры (ASMR Switches)';
 
   @override
-  String get keyboardSoundSubtitle => 'Выбор механических свитчей (Cherry Blue, Holy Panda) и отклика';
+  String get keyboardSoundSubtitle =>
+      'Выбор механических свитчей (Cherry Blue, Holy Panda) и отклика';
 
   @override
   String get terminalApkSdkHeader => 'Терминал, Сборка APK и SDK';
 
   @override
-  String get customizeUiVirtualKeysTitle => 'Кастомизация UI и кнопок терминала';
+  String get customizeUiVirtualKeysTitle =>
+      'Кастомизация UI и кнопок терминала';
 
   @override
-  String get customizeUiVirtualKeysSubtitle => 'Настройка высоты кнопок, шрифта, порядка и вкладок';
+  String get customizeUiVirtualKeysSubtitle =>
+      'Настройка высоты кнопок, шрифта, порядка и вкладок';
 
   @override
   String get terminalFontFamilyTitle => 'Шрифт терминала';
@@ -5476,7 +5666,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deviceScreenSimulatorTitle => 'Мульти-симулятор экранов';
 
   @override
-  String get deviceScreenSimulatorSubtitle => 'Предпросмотр интерфейса под размеры телефонов и планшетов';
+  String get deviceScreenSimulatorSubtitle =>
+      'Предпросмотр интерфейса под размеры телефонов и планшетов';
 
   @override
   String get aiAgentApiKeysHeader => 'AI-агент и API-ключи';
@@ -5491,16 +5682,24 @@ class AppLocalizationsRu extends AppLocalizations {
   String get freeBackgroundRamTitle => 'Очистить фоновую память (Gradle / LSP)';
 
   @override
-  String freeBackgroundRamSubtitle(String appRam, String freeGb, String totalGb) => 'Quantum IDE использует $appRam • Свободно на устройстве: $freeGb из $totalGb GB';
+  String freeBackgroundRamSubtitle(
+    String appRam,
+    String freeGb,
+    String totalGb,
+  ) {
+    return 'Quantum IDE использует $appRam • Свободно на устройстве: $freeGb из $totalGb GB';
+  }
 
   @override
   String get freeRamBadge => 'ОЧИСТИТЬ';
 
   @override
-  String get backgroundDaemonsStoppedMsg => 'Фоновые демоны Gradle/Kotlin остановлены, память освобождена';
+  String get backgroundDaemonsStoppedMsg =>
+      'Фоновые демоны Gradle/Kotlin остановлены, память освобождена';
 
   @override
-  String get networkInspectorSubtitle => 'Инспектор HTTP/REST запросов и экспорт в cURL';
+  String get networkInspectorSubtitle =>
+      'Инспектор HTTP/REST запросов и экспорт в cURL';
 
   @override
   String get systemLogsTitle => 'Системные логи (Talker)';
@@ -5512,16 +5711,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get stackWebSummary => 'Уже в образе: Node.js, npm, Git';
 
   @override
-  String get stackPythonSummary => 'Python 3 в образе; доустанавливается: pip, venv';
+  String get stackPythonSummary =>
+      'Python 3 в образе; доустанавливается: pip, venv';
 
   @override
-  String get stackAndroidSummary => 'JDK 17 и Flutter в образе; доустанавливается при необходимости';
+  String get stackAndroidSummary =>
+      'JDK 17 и Flutter в образе; доустанавливается при необходимости';
 
   @override
   String get stackJava21Summary => 'Доустанавливается: openjdk-21-jdk-headless';
 
   @override
-  String get stackCppSummary => 'Clang/CMake в образе; доустанавливается: gcc, g++, make, gdb';
+  String get stackCppSummary =>
+      'Clang/CMake в образе; доустанавливается: gcc, g++, make, gdb';
 
   @override
   String get stackGoSummary => 'Доустанавливается: golang-go';
@@ -5533,55 +5735,69 @@ class AppLocalizationsRu extends AppLocalizations {
   String get stackPhpSummary => 'Доустанавливается: php-cli, composer';
 
   @override
-  String get enablingNativeRootLog => 'Включение режима прямого запуска на ядре устройства (Root Mode)...';
+  String get enablingNativeRootLog =>
+      'Включение режима прямого запуска на ядре устройства (Root Mode)...';
 
   @override
-  String get nativeRootReadyLog => '✓ Среда нативного ядра готова без скачивания Ubuntu.';
+  String get nativeRootReadyLog =>
+      '✓ Среда нативного ядра готова без скачивания Ubuntu.';
 
   @override
   String get linuxEnvUpdateAvailable => 'Доступно обновление Linux-среды';
 
   @override
-  String get ubuntu2404UpdateSubtitle => 'Новый образ Ubuntu 24.04 LTS + Flutter 3.50.0';
+  String get ubuntu2404UpdateSubtitle =>
+      'Новый образ Ubuntu 24.04 LTS + Flutter 3.50.0';
 
   @override
-  String currentEnvSummary(String os, String glibc, String flutter) => 'Текущая среда: $os · GLIBC $glibc · Flutter $flutter';
+  String currentEnvSummary(String os, String glibc, String flutter) {
+    return 'Текущая среда: $os · GLIBC $glibc · Flutter $flutter';
+  }
 
   @override
-  String get glibcUpgradeNote => '• GLIBC 2.31 → GLIBC 2.39 (нужно для Dart 3.14 / Flutter 3.50+)';
+  String get glibcUpgradeNote =>
+      '• GLIBC 2.31 → GLIBC 2.39 (нужно для Dart 3.14 / Flutter 3.50+)';
 
   @override
-  String get includedToolsNote => '• Включены: Git, Node.js, Python 3, Clang/CMake, JDK 17, Flutter 3.50';
+  String get includedToolsNote =>
+      '• Включены: Git, Node.js, Python 3, Clang/CMake, JDK 17, Flutter 3.50';
 
   @override
-  String get projectsPreservedNote => 'Ваши проекты (/root/projects), .ssh, .gitconfig, .gemini и настройки сохранятся автоматически.';
+  String get projectsPreservedNote =>
+      'Ваши проекты (/root/projects), .ssh, .gitconfig, .gemini и настройки сохранятся автоматически.';
 
   @override
   String get updateToUbuntu2404Btn => 'Обновить до Ubuntu 24.04';
 
   @override
-  String get nativeRootModeStatus => 'Режим: Прямой запуск на ядре устройства (Root / Без Ubuntu)';
+  String get nativeRootModeStatus =>
+      'Режим: Прямой запуск на ядре устройства (Root / Без Ubuntu)';
 
   @override
   String get executionModeHeader => 'Режим работы ядра (Execution Mode)';
 
   @override
-  String get ubuntuProotSubtitle => 'Скачивание контейнера Ubuntu (не требует Root)';
+  String get ubuntuProotSubtitle =>
+      'Скачивание контейнера Ubuntu (не требует Root)';
 
   @override
   String get nativeKernelRootTitle => 'Своё ядро (Root)';
 
   @override
-  String get nativeKernelRootActive => '✓ Root активен: запуск без скачивания Ubuntu';
+  String get nativeKernelRootActive =>
+      '✓ Root активен: запуск без скачивания Ubuntu';
 
   @override
-  String get nativeKernelRootSubtitle => 'Напрямую на ядре устройства без скачивания Ubuntu';
+  String get nativeKernelRootSubtitle =>
+      'Напрямую на ядре устройства без скачивания Ubuntu';
 
   @override
-  String get preinstalledStacksNote => 'В образ уже вшиты: Git, Node.js, Python 3, Clang/CMake, JDK 17 и Flutter. Выберите, что нужно доустановить (уже установленное пропустится автоматически):';
+  String get preinstalledStacksNote =>
+      'В образ уже вшиты: Git, Node.js, Python 3, Clang/CMake, JDK 17 и Flutter. Выберите, что нужно доустановить (уже установленное пропустится автоматически):';
 
   @override
-  String get launchOnNativeKernelBtn => 'Запустить на своём ядре (Без скачивания Ubuntu)';
+  String get launchOnNativeKernelBtn =>
+      'Запустить на своём ядре (Без скачивания Ubuntu)';
 
   @override
   String get inImageBadge => 'В образе';
@@ -5590,13 +5806,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sdExportError => 'Ошибка экспорта на SD-карту';
 
   @override
-  String sdProjectUpdated(String name, int files, String apkPart, String dest) => 'Проект «$name» обновлён на SD: $files файлов$apkPart ($dest)';
+  String sdProjectUpdated(String name, int files, String apkPart, String dest) {
+    return 'Проект «$name» обновлён на SD: $files файлов$apkPart ($dest)';
+  }
 
   @override
-  String sdAllUpdated(int projects, int files, String apkPart, String dest) => 'Обновлено на SD: $projects проектов, $files файлов$apkPart ($dest)';
+  String sdAllUpdated(int projects, int files, String apkPart, String dest) {
+    return 'Обновлено на SD: $projects проектов, $files файлов$apkPart ($dest)';
+  }
 
   @override
-  String projectOpenedPath(String path) => 'Проект открыт: $path';
+  String projectOpenedPath(String path) {
+    return 'Проект открыт: $path';
+  }
 
   @override
   String get gitAndGithubTooltip => 'Git и GitHub (Клонирование / Репозитории)';
@@ -5608,7 +5830,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get packagesAndSdkLabel => 'Пакеты и SDK';
 
   @override
-  String get devToolsTooltip => 'Инструменты разработчика (SQLite, SFTP, Серверы, DevTools)';
+  String get devToolsTooltip =>
+      'Инструменты разработчика (SQLite, SFTP, Серверы, DevTools)';
 
   @override
   String get devToolsTitle => 'Инструменты разработчика';
@@ -5617,7 +5840,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get updateOnSdTooltip => 'Обновить на SD';
 
   @override
-  String openFolderInManagerWithPath(String path) => 'Открыть папку в файловом менеджере ($path)';
+  String openFolderInManagerWithPath(String path) {
+    return 'Открыть папку в файловом менеджере ($path)';
+  }
 
   @override
   String get openFolderInManagerTooltip => 'Открыть папку в файловом менеджере';
@@ -5629,13 +5854,17 @@ class AppLocalizationsRu extends AppLocalizations {
   String get checkingUpdatesMsg => 'Проверка обновлений QuantumIDE...';
 
   @override
-  String upToDateVersionMsg(String version) => 'QuantumIDE v$version • Установлена актуальная версия';
+  String upToDateVersionMsg(String version) {
+    return 'QuantumIDE v$version • Установлена актуальная версия';
+  }
 
   @override
   String get updateAvailableTitle => 'Доступно обновление';
 
   @override
-  String currentVersionOneClick(String version) => 'Текущая версия: v$version • Обновление в 1 клик';
+  String currentVersionOneClick(String version) {
+    return 'Текущая версия: v$version • Обновление в 1 клик';
+  }
 
   @override
   String get hideTooltip => 'Скрыть';
@@ -5656,7 +5885,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get recommendedComponentsSubtitle => 'Vulkan 3D, Box64 & Сборка APK';
 
   @override
-  String get recommendedComponentsDesc => 'Для максимальной скорости, аппаратного 3D-ускорения Vulkan, эмуляции x86_64 и надежной сборки APK рекомендуется установить следующие пакеты:';
+  String get recommendedComponentsDesc =>
+      'Для максимальной скорости, аппаратного 3D-ускорения Vulkan, эмуляции x86_64 и надежной сборки APK рекомендуется установить следующие пакеты:';
 
   @override
   String get requiredBadge => 'Требуется';
@@ -5668,13 +5898,17 @@ class AppLocalizationsRu extends AppLocalizations {
   String get openPackageManagerBtn => 'Открыть Менеджер пакетов';
 
   @override
-  String get recommendedEnvComponentsTitle => 'Рекомендуемые компоненты окружения';
+  String get recommendedEnvComponentsTitle =>
+      'Рекомендуемые компоненты окружения';
 
   @override
-  String availableCountBadge(int count) => '$count доступно';
+  String availableCountBadge(int count) {
+    return '$count доступно';
+  }
 
   @override
-  String get recommendedEnvComponentsDesc => 'Vulkan 3D, Box64, Build Environment Fix и инструменты подписи APK для работы на Android.';
+  String get recommendedEnvComponentsDesc =>
+      'Vulkan 3D, Box64, Build Environment Fix и инструменты подписи APK для работы на Android.';
 
   @override
   String get configurePackagesBtn => 'Настроить пакеты';
@@ -5683,7 +5917,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get quantumIdeUpdateTitle => 'Обновление QuantumIDE';
 
   @override
-  String versionLabel(String version, String size) => 'Версия: v$version$size';
+  String versionLabel(String version, String size) {
+    return 'Версия: v$version$size';
+  }
 
   @override
   String get whatsNewLabel => 'Что нового:';
@@ -5701,52 +5937,61 @@ class AppLocalizationsRu extends AppLocalizations {
   String get devToolPackagesTitle => 'Пакеты и SDK (Market)';
 
   @override
-  String get devToolPackagesSubtitle => 'Установка компиляторов, библиотек и инструментов Linux';
+  String get devToolPackagesSubtitle =>
+      'Установка компиляторов, библиотек и инструментов Linux';
 
   @override
   String get devToolServersTitle => 'Локальные серверы';
 
   @override
-  String get devToolServersSubtitle => 'Управление запущенными веб-серверами и портами';
+  String get devToolServersSubtitle =>
+      'Управление запущенными веб-серверами и портами';
 
   @override
   String get devToolSqliteTitle => 'Инспектор баз данных (SQLite)';
 
   @override
-  String get devToolSqliteSubtitle => 'Просмотр таблиц и выполнение SQL-запросов';
+  String get devToolSqliteSubtitle =>
+      'Просмотр таблиц и выполнение SQL-запросов';
 
   @override
   String get devToolSftpTitle => 'Удалённый доступ (SFTP / SSH)';
 
   @override
-  String get devToolSftpSubtitle => 'Подключение к внешним серверам и передача файлов';
+  String get devToolSftpSubtitle =>
+      'Подключение к внешним серверам и передача файлов';
 
   @override
   String get devToolUtilsTitle => 'Инженерные утилиты (DevTools)';
 
   @override
-  String get devToolUtilsSubtitle => 'Форматирование JSON, проверка Regex, генератор хэшей и цветов';
+  String get devToolUtilsSubtitle =>
+      'Форматирование JSON, проверка Regex, генератор хэшей и цветов';
 
   @override
   String get devToolRestTitle => 'REST API Клиент';
 
   @override
-  String get devToolRestSubtitle => 'Отправка HTTP-запросов (GET/POST/PUT/DELETE) и просмотр ответов';
+  String get devToolRestSubtitle =>
+      'Отправка HTTP-запросов (GET/POST/PUT/DELETE) и просмотр ответов';
 
   @override
   String get devToolNetworkTitle => 'Сетевой инспектор (Network)';
 
   @override
-  String get devToolNetworkSubtitle => 'Мониторинг HTTP/API-запросов, статусов, заголовков и задержек';
+  String get devToolNetworkSubtitle =>
+      'Мониторинг HTTP/API-запросов, статусов, заголовков и задержек';
 
   @override
   String get devToolFilesTitle => 'Проводник файлов';
 
   @override
-  String get devToolFilesSubtitle => 'Обзор директорий и быстрый доступ к файлам устройства';
+  String get devToolFilesSubtitle =>
+      'Обзор директорий и быстрый доступ к файлам устройства';
 
   @override
-  String get devToolsSheetSubtitle => 'Дополнительные утилиты вынесены сюда, чтобы рабочий стол оставался чистым и удобным.';
+  String get devToolsSheetSubtitle =>
+      'Дополнительные утилиты вынесены сюда, чтобы рабочий стол оставался чистым и удобным.';
 
   @override
   String get updateProjectsOnSdTooltip => 'Обновить проекты на SD-карте';
@@ -5761,10 +6006,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get tplFlutterSubtitle => 'Android, iOS, Web и Desktop на Dart';
 
   @override
-  String get tplAndroidKotlinSubtitle => 'Нативное Android-приложение (Kotlin + Gradle)';
+  String get tplAndroidKotlinSubtitle =>
+      'Нативное Android-приложение (Kotlin + Gradle)';
 
   @override
-  String get tplAndroidJavaSubtitle => 'Нативное Android-приложение (Java + Gradle)';
+  String get tplAndroidJavaSubtitle =>
+      'Нативное Android-приложение (Java + Gradle)';
 
   @override
   String get tplNodeSubtitle => 'REST API, Express и npm';
@@ -5795,4 +6042,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get targetPlatformsSection => 'ЦЕЛЕВЫЕ ПЛАТФОРМЫ';
+
+  @override
+  String get unknown => 'Неизвестно';
+
+  @override
+  String errorPrefix(String message) {
+    return 'Ошибка: $message';
+  }
 }

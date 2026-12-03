@@ -2189,5 +2189,7 @@
   "projectLocationSection": "CARPETA DE UBICACIÓN",
   "chooseFolderTooltip": "Elegir carpeta",
   "domainOrgSection": "DOMINIO (ORG)",
-  "targetPlatformsSection": "PLATAFORMAS OBJETIVO"
+  "targetPlatformsSection": "PLATAFORMAS OBJETIVO",
+  "unknown": "Desconocido",
+  "errorPrefix": "Error: {message}"
 }

@@ -3844,5 +3844,18 @@
   "projectLocationSection": "LOCATION FOLDER",
   "chooseFolderTooltip": "Choose folder",
   "domainOrgSection": "DOMAIN (ORG)",
-  "targetPlatformsSection": "TARGET PLATFORMS"
+  "targetPlatformsSection": "TARGET PLATFORMS",
+  "unknown": "Unknown",
+  "errorPrefix": "Error: {message}",
+  "@unknown": {
+    "description": "Fallback label for unknown value"
+  },
+  "@errorPrefix": {
+    "description": "Prefix for error messages",
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  }
 }

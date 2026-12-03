@@ -2517,5 +2517,7 @@
   "projectLocationSection": "ПАПКА РАСПОЛОЖЕНИЯ",
   "chooseFolderTooltip": "Выбрать папку",
   "domainOrgSection": "ДОМЕН (ORG)",
-  "targetPlatformsSection": "ЦЕЛЕВЫЕ ПЛАТФОРМЫ"
+  "targetPlatformsSection": "ЦЕЛЕВЫЕ ПЛАТФОРМЫ",
+  "unknown": "Неизвестно",
+  "errorPrefix": "Ошибка: {message}"
 }
