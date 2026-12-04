@@ -58,8 +58,6 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
       Theme.of(context).colorScheme.surfaceContainerHigh;
   Color get _border =>
       _activePalette?.border ?? Theme.of(context).colorScheme.outlineVariant;
-  Color get _fg =>
-      _activePalette?.foreground ?? Theme.of(context).colorScheme.onSurface;
   Color get _muted =>
       _activePalette?.mutedForeground ??
       Theme.of(context).colorScheme.onSurfaceVariant;

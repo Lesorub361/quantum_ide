@@ -95,7 +95,6 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
   String _inlineSelectedText = '';
   int _problemsSeverityFilter =
       0; // 0: Все, 1: Ошибки, 2: Предупреждения, 3: Инфо
-  int _buildSubTab = 0;
   bool _isWakelockEnabled = false;
   final Map<String, GlobalKey> _terminalKeys = {};
   final Map<String, TerminalFocusNode> _terminalFocusNodes = {};
@@ -165,28 +164,6 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
     focusNode.unfocus();
     SystemChannels.textInput.invokeMethod('TextInput.hide');
     if (mounted) setState(() {});
-  }
-
-  void _toggleTerminalKeyboard(
-    TerminalSession session, {
-    bool isSecondary = false,
-  }) {
-    if (_inlineSelectionMode) {
-      setState(() {
-        _inlineSelectionMode = false;
-        _inlineSelectedText = '';
-      });
-    }
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    if (bottomInset > 20) {
-      _closeTerminalKeyboard(session, isSecondary: isSecondary);
-    } else {
-      _openTerminalKeyboard(
-        session,
-        isSecondary: isSecondary,
-        clearSelection: true,
-      );
-    }
   }
 
   String _currentInput = '';
@@ -698,227 +675,6 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
     }
   }
 
-  void _onKeyTap(String value, TerminalSession session) async {
-    final term = session.xtermTerminal;
-    if (value == 'ctrl') {
-      setState(() {
-        if (_activeModifiers.contains('CTRL')) {
-          _activeModifiers.remove('CTRL');
-        } else {
-          _activeModifiers.clear();
-          _activeModifiers.add('CTRL');
-        }
-      });
-      return;
-    }
-    if (value == 'ALT') {
-      setState(() {
-        if (_activeModifiers.contains('ALT')) {
-          _activeModifiers.remove('ALT');
-        } else {
-          _activeModifiers.clear();
-          _activeModifiers.add('ALT');
-        }
-      });
-      return;
-    }
-    if (value == 'SHIFT') {
-      setState(() {
-        if (_activeModifiers.contains('SHIFT')) {
-          _activeModifiers.remove('SHIFT');
-        } else {
-          _activeModifiers.clear();
-          _activeModifiers.add('SHIFT');
-        }
-      });
-      return;
-    }
-    if (value == 'toggle_keyboard') {
-      _toggleTerminalKeyboard(session);
-      return;
-    }
-    if (value == 'inline_selection_mode') {
-      _toggleInlineSelectionMode(session);
-      return;
-    }
-    if (value == 'selection_mode') {
-      _selectAllInTerminal(session);
-      return;
-    }
-    if (value == 'copy_all_output') {
-      _copyTerminalOutputDirect(session);
-      return;
-    }
-    if (value == 'terminal_hub') {
-      QuantumTerminalToolsModal.show(context, session);
-      return;
-    }
-    if (value == 'insert_path') {
-      QuantumTerminalToolsModal.show(
-        context,
-        session,
-        initialTab: TerminalToolTab.filePicker,
-      );
-      return;
-    }
-    if (value == 'terminal_history') {
-      QuantumTerminalToolsModal.show(
-        context,
-        session,
-        initialTab: TerminalToolTab.commandHistory,
-      );
-      return;
-    }
-    if (value == 'terminal_processes') {
-      QuantumTerminalToolsModal.show(
-        context,
-        session,
-        initialTab: TerminalToolTab.processManager,
-      );
-      return;
-    }
-    if (value.startsWith('cmd:')) {
-      final cmd = value.substring(4);
-      if (_inlineSelectionMode) {
-        setState(() {
-          _inlineSelectionMode = false;
-          _inlineSelectedText = '';
-        });
-      }
-      session.pty.write(Uint8List.fromList(utf8.encode(cmd)));
-      return;
-    }
-    if (value == 'paste') {
-      await _pasteToTerminal(session);
-      return;
-    }
-    if (value == 'copy') {
-      if (_inlineSelectionMode && _inlineSelectedText.trim().isNotEmpty) {
-        await Clipboard.setData(ClipboardData(text: _inlineSelectedText));
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(AppLocalizations.of(context)!.copiedToClipboard),
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 1),
-            ),
-          );
-        }
-        return;
-      }
-      await _copySelection(session);
-      return;
-    }
-    if (value == 'select_all' || value == 'sel') {
-      _selectAllInTerminal(session);
-      return;
-    }
-    if (value == 'ctrl+c') {
-      session.pty.write(Uint8List.fromList([3]));
-      return;
-    }
-    if (value == 'ctrl+z') {
-      session.pty.write(Uint8List.fromList([26]));
-      return;
-    }
-    if (value == 'ctrl+d') {
-      session.pty.write(Uint8List.fromList([4]));
-      return;
-    }
-    if (value == 'ctrl+l') {
-      session.pty.write(Uint8List.fromList([12]));
-      return;
-    }
-
-    if (value == '\x7f') {
-      session.pty.write(Uint8List.fromList([127]));
-      _handleInputForAutocomplete(session, '\x7f');
-      return;
-    }
-
-    if (value == '\r' || value == '\n' || value == 'enter' || value == 'ENTER') {
-      session.pty.write(Uint8List.fromList([13]));
-      return;
-    }
-
-    final hadCtrl = _activeModifiers.contains('CTRL');
-    final hadAlt = _activeModifiers.contains('ALT');
-    final hadShift = _activeModifiers.contains('SHIFT');
-    if (hadCtrl) _activeModifiers.remove('CTRL');
-    if (hadAlt) _activeModifiers.remove('ALT');
-    if (hadShift) _activeModifiers.remove('SHIFT');
-
-    if (value == '\t') {
-      final suggestions = _suggestionsNotifier.value;
-      if (suggestions != null && suggestions.isNotEmpty) {
-        _acceptSuggestion(session, suggestions[_selectedSuggestionIndex]);
-        return;
-      }
-      term.keyInput(
-        xt.TerminalKey.tab,
-        ctrl: hadCtrl,
-        alt: hadAlt,
-        shift: hadShift,
-      );
-    } else if (value == '\x1b') {
-      term.keyInput(
-        xt.TerminalKey.escape,
-        ctrl: hadCtrl,
-        alt: hadAlt,
-        shift: hadShift,
-      );
-    } else if (value == '\x1b[A') {
-      term.keyInput(
-        xt.TerminalKey.arrowUp,
-        ctrl: hadCtrl,
-        alt: hadAlt,
-        shift: hadShift,
-      );
-    } else if (value == '\x1b[B') {
-      term.keyInput(
-        xt.TerminalKey.arrowDown,
-        ctrl: hadCtrl,
-        alt: hadAlt,
-        shift: hadShift,
-      );
-    } else if (value == '\x1b[D') {
-      term.keyInput(
-        xt.TerminalKey.arrowLeft,
-        ctrl: hadCtrl,
-        alt: hadAlt,
-        shift: hadShift,
-      );
-    } else if (value == '\x1b[C') {
-      term.keyInput(
-        xt.TerminalKey.arrowRight,
-        ctrl: hadCtrl,
-        alt: hadAlt,
-        shift: hadShift,
-      );
-    } else if (value == '\x1b[H' ||
-        value == '\x1b[F' ||
-        value == '\x1b[5~' ||
-        value == '\x1b[6~') {
-      session.pty.write(Uint8List.fromList(utf8.encode(value)));
-    } else if (value.length == 1 && hadCtrl) {
-      final code = value.toUpperCase().codeUnitAt(0);
-      if (code >= 65 && code <= 90) {
-        session.pty.write(Uint8List.fromList([code - 64]));
-      } else {
-        session.pty.write(Uint8List.fromList(utf8.encode(value)));
-      }
-    } else if (value.length == 1 && hadAlt) {
-      session.pty.write(Uint8List.fromList(utf8.encode('\x1b$value')));
-    } else {
-      session.pty.write(Uint8List.fromList(utf8.encode(value)));
-      _handleInputForAutocomplete(session, value);
-    }
-    if (!mounted) return;
-    if (hadCtrl || hadAlt || hadShift) {
-      setState(() {});
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final panelState = ref.watch(panelProvider);
@@ -1237,10 +993,6 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
     ref
         .read(dedicatedTerminalProvider.notifier)
         .sendCommand(type, fullCmd, interrupt: true, clear: false);
-  }
-
-  void _sendRawKeyToDedicatedTerminal(DedicatedTerminalType type, String key) {
-    ref.read(dedicatedTerminalProvider.notifier).sendRawChar(type, key);
   }
 
   String _extractTerminalText(xt.Terminal terminal) {
@@ -2671,7 +2423,8 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
               InkWell(
                 onTap: () async {
                   await ref.read(editorProvider.notifier).openFile(path);
-                  if (context.mounted) {
+                  if (!mounted) return;
+                  {
                     final scaffold = Scaffold.maybeOf(context);
                     if (MediaQuery.sizeOf(context).width < 768 &&
                         scaffold != null &&

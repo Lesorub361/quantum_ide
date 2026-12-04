@@ -1216,7 +1216,7 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
           final content = (await kgslPct.readAsString()).trim().replaceAll('%', '').trim();
           final pct = double.tryParse(content);
           if (pct != null) {
-            return _scaleByKgslClock((pct / 100.0).clamp(0.0, 1.0));
+            return await _scaleByKgslClock((pct / 100.0).clamp(0.0, 1.0));
           }
         }
 
@@ -1229,7 +1229,7 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
             final busy = double.tryParse(parts[0]) ?? 0.0;
             final total = double.tryParse(parts[1]) ?? 0.0;
             if (total > 0) {
-              return _scaleByKgslClock((busy / total).clamp(0.0, 1.0));
+              return await _scaleByKgslClock((busy / total).clamp(0.0, 1.0));
             }
           }
         }

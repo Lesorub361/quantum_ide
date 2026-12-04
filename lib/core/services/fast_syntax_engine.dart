@@ -377,10 +377,6 @@ class FastSyntaxEngine {
     return diagnostics;
   }
 
-  List<CodeDiagnostic> _analyzeGeneralBrackets(String content) {
-    return _analyzeCStyleCode(content);
-  }
-
   String _matchingOpeningBracket(String close) {
     switch (close) {
       case '}': return '{';

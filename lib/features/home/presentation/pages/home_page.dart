@@ -87,7 +87,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         projectName,
         result.copiedFiles,
         apkPart,
-        result.destinationPath ?? '',
+        result.destinationPath,
       );
     } else {
       final apkPart = result.copiedApks > 0
@@ -97,7 +97,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         result.projectCount,
         result.copiedFiles,
         apkPart,
-        result.destinationPath ?? '',
+        result.destinationPath,
       );
     }
     messenger.showSnackBar(

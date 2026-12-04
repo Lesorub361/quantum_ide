@@ -176,7 +176,6 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
       final xtermVc = xt.TerminalController();
       int lastCols = -1;
       int lastRows = -1;
-      Timer? resizeDebounce;
       bool hadUserCommandRecently = false;
 
       final keyboardCtrl = ConduitKeyboardController(xt.defaultInputHandler);
@@ -249,8 +248,6 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
           }
         },
         onDone: () {
-          resizeDebounce?.cancel();
-          gitRefreshDebounceTimer?.cancel();
           _markSessionAsExited(id);
           xtermTerm.write('\r\n\x1b[1;31m[Process exited]\x1b[0m\r\n');
           try {
@@ -258,8 +255,6 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
           } catch (_) {}
         },
         onError: (e) {
-          resizeDebounce?.cancel();
-          gitRefreshDebounceTimer?.cancel();
           xtermTerm.write('\r\n\x1b[1;31m[Error: $e]\r\n');
         },
       );

@@ -882,31 +882,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
-  String _terminalThemeName(BuildContext context, String theme) {
-    switch (theme) {
-      case 'ubuntu':
-        return AppLocalizations.of(context)!.ubuntuDarkPurple;
-      case 'dracula':
-        return 'Dracula';
-      case 'monokai':
-        return 'Monokai';
-      case 'dark':
-        return AppLocalizations.of(context)!.pureDark;
-      case 'catppuccin':
-        return 'Catppuccin Mocha';
-      case 'nord':
-        return 'Nord';
-      case 'oneDark':
-        return 'One Dark';
-      case 'tokyoNight':
-        return 'Tokyo Night';
-      case 'matrix':
-        return 'Matrix Green';
-      default:
-        return theme;
-    }
-  }
-
   Future<void> _showTextInputDialog(
     BuildContext context,
     String title,

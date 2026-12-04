@@ -1375,7 +1375,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
               onPressed: () {
                 // Use the streaming install dialog (real exit-code + error UI)
                 // instead of fire-and-forget terminal dispatch.
-                PackageInstallDialog.show(context, sdkPkg!);
+                PackageInstallDialog.show(context, sdkPkg);
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: theme.colorScheme.onPrimary,
@@ -1509,7 +1509,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                 style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13),
               ),
               onPressed: () {
-                PackageInstallDialog.show(context, vulkanPkg!);
+                PackageInstallDialog.show(context, vulkanPkg);
               },
             ),
           ),
@@ -1597,7 +1597,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
             width: double.infinity,
             child: ElevatedButton(
               onPressed: () {
-                PackageInstallDialog.show(context, fixPkg!);
+                PackageInstallDialog.show(context, fixPkg);
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: onCardColor,
@@ -1618,7 +1618,6 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
   }
 
   Widget _buildReleaseEngineHeroCard(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final allPackages = ref.watch(packageServiceProvider);
     final enginePkg = _findPackage(allPackages, 'flutter-release-engine');
     final l10n = AppLocalizations.of(context)!;
@@ -1698,7 +1697,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
             width: double.infinity,
             child: ElevatedButton(
               onPressed: () {
-                PackageInstallDialog.show(context, enginePkg!);
+                PackageInstallDialog.show(context, enginePkg);
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: accentColor,

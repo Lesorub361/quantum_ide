@@ -288,7 +288,7 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
                       (a) => a['name']?.toString().endsWith('.apk') == true,
                       orElse: () => <String, dynamic>{},
                     );
-                if (matched != null && matched.isNotEmpty) {
+                if (matched.isNotEmpty) {
                   final url = matched['browser_download_url']?.toString();
                   if (url != null && url.isNotEmpty) apkUrl = url;
                   final digest = _digestFromAsset(matched);
@@ -350,7 +350,7 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
                 (a) => a['name']?.toString() == 'app-release.apk',
                 orElse: () => <String, dynamic>{},
               );
-          if (selected != null && selected.isNotEmpty) {
+          if (selected.isNotEmpty) {
             apkUrl = selected['browser_download_url']?.toString() ?? '';
             sizeBytes = (selected['size'] is int) ? selected['size'] as int : 0;
             sha256 = _digestFromAsset(selected);

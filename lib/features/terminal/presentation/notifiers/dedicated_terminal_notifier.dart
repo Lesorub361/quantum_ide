@@ -205,7 +205,6 @@ class DedicatedTerminalNotifier extends StateNotifier<DedicatedTerminalState> {
       final xtermVc = xt.TerminalController();
       int lastCols = -1;
       int lastRows = -1;
-      Timer? resizeDebounce;
       final xtermTerm = xt.Terminal(
         maxLines: 10000,
         platform: Platform.isAndroid
@@ -268,7 +267,6 @@ class DedicatedTerminalNotifier extends StateNotifier<DedicatedTerminalState> {
           }
         },
         onDone: () {
-          resizeDebounce?.cancel();
           _markAsExited(type);
           if (type == DedicatedTerminalType.build || LiveTelemetryService.instance.isBuilding) {
             if (LiveTelemetryService.instance.isBuilding) {

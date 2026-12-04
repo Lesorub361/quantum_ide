@@ -1900,7 +1900,6 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
 
 class _GuideSegment extends StatelessWidget {
   final double width;
-  final double? height;
   final Color lineColor;
   final bool showVertical;
   final bool isNodeConnector;
@@ -1908,7 +1907,6 @@ class _GuideSegment extends StatelessWidget {
 
   const _GuideSegment({
     required this.width,
-    this.height,
     required this.lineColor,
     required this.showVertical,
     this.isNodeConnector = false,
@@ -1919,7 +1917,6 @@ class _GuideSegment extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: width,
-      height: height,
       child: CustomPaint(
         painter: _GuideSegmentPainter(
           color: lineColor,

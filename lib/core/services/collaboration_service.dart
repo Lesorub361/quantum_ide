@@ -900,8 +900,6 @@ class CollaborationService extends StateNotifier<CollaborationState> {
 
       if (idx != -1) {
         final controller = editorState.openFiles[idx].controller;
-        final selection = controller.selection;
-
         if (controller.text != newText) {
           controller.replaceAllText(newText);
         }

@@ -359,7 +359,12 @@ class _GitDownloadDialogState extends State<GitDownloadDialog> {
               ],
             ),
 
-            if (_userRepos.isNotEmpty) ...[
+            if (_isLoadingUserRepos)
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else if (_userRepos.isNotEmpty) ...[
               const SizedBox(height: 6),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
