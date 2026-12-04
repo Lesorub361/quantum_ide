@@ -1786,10 +1786,31 @@ class RoxumAgenticTools {
     }
     final hits = <String>[];
     RegExp? regex;
+    // Модели часто передают шаблон с лишним экранированием (`LucideIcons\\.`).
+    // Пробуем как regex, потом как точный текст — результаты должны быть не
+    // пустыми просто из-за кавычек в JSON.
+    var patterns = <String>[query];
+    final unescaped = query.replaceAll(r'\\', r'\');
+    if (unescaped != query) patterns.add(unescaped);
+    patterns.add(RegExp.escape(query));
     try {
-      regex = RegExp(query, caseSensitive: caseSensitive);
+      regex = RegExp(patterns.first, caseSensitive: caseSensitive);
     } catch (_) {
-      regex = RegExp(RegExp.escape(query), caseSensitive: caseSensitive);
+      regex = RegExp(patterns.last, caseSensitive: caseSensitive);
+    }
+    bool matches(String line) {
+      if (!isRegex) {
+        return caseSensitive
+            ? line.contains(query)
+            : line.toLowerCase().contains(query.toLowerCase());
+      }
+      if (regex!.hasMatch(line)) return true;
+      for (final p in patterns.skip(1)) {
+        try {
+          if (RegExp(p, caseSensitive: caseSensitive).hasMatch(line)) return true;
+        } catch (_) {}
+      }
+      return false;
     }
     await for (final entity in dir.list(recursive: true, followLinks: false)) {
       if (entity is! File) continue;
@@ -1802,11 +1823,7 @@ class RoxumAgenticTools {
         if (stat.size > 512 * 1024) continue;
         final lines = await entity.readAsLines();
         for (int i = 0; i < lines.length; i++) {
-          if ((isRegex
-              ? regex.hasMatch(lines[i])
-              : (caseSensitive
-                    ? lines[i].contains(query)
-                    : lines[i].toLowerCase().contains(query.toLowerCase())))) {
+          if (matches(lines[i])) {
             hits.add('$rel:${i + 1}: ${lines[i].trim()}');
             if (hits.length >= 100) break;
           }

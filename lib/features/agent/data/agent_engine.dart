@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart' show CancelToken;
@@ -14,7 +15,7 @@ import '../domain/agent_tool.dart';
 /// The engine is UI-agnostic: confirmations are requested through the
 /// [requestConfirmation] callback and surfaced by the chat layer.
 class AgentEngine {
-  AgentEngine({this.maxSteps = 20, this.maxContextChars = 100000});
+  AgentEngine({this.maxSteps = 12, this.maxContextChars = 100000});
 
   static const _uuid = Uuid();
 
@@ -62,6 +63,11 @@ class AgentEngine {
     final messages = List<ChatMessage>.from(history);
     final approved = Set<String>.from(sessionApproved);
     final recentSignatures = <String>[];
+
+    /// Все файлы, которые агент уже читал в этом прогоне. Повторное чтение без
+    /// правок блокируется: слабые модели перечитывают один и тот же файл по
+    /// 3-5 раз и сжигают контекст.
+    final readFiles = <String>{};
     var cancelled = false;
     var emergencyCompactionLevel = 0;
     var stepRetriedOverflow = false;
@@ -83,17 +89,28 @@ class AgentEngine {
       final toolCalls = <ToolCallInfo>[];
       String? streamError;
 
-      await for (final event in provider.streamMessage(ChatRequest(
-        messages: _compactMessagesForModel(
-          messages,
-          level: emergencyCompactionLevel,
-          maxTotalChars: maxContextChars,
-        ),
-        model: model,
-        params: params,
-        tools: tools.map((t) => t.toSpec()).toList(),
-        cancelToken: cancelToken,
-      ))) {
+      Stream<ChatStreamEvent> stream;
+      try {
+        stream = provider.streamMessage(ChatRequest(
+          messages: _compactMessagesForModel(
+            messages,
+            level: emergencyCompactionLevel,
+            maxTotalChars: maxContextChars,
+          ),
+          model: model,
+          params: params,
+          tools: tools.map((t) => t.toSpec()).toList(),
+          cancelToken: cancelToken,
+        )).timeout(const Duration(seconds: 90));
+      } on TimeoutException catch (_) {
+        yield const AgentRunErrorEvent(
+          'Модель не ответила за 90 секунд. Попробуйте другую модель '
+          '(в списке моделей лучше выбирать модели с coder/flash в названии).',
+        );
+        break;
+      }
+
+      await for (final event in stream) {
         switch (event) {
           case TextDeltaEvent(:final text):
             textBuffer.write(text);
@@ -357,7 +374,21 @@ class AgentEngine {
                 'content in the conversation. Use getLspDiagnostics for the '
                 'exact issues and apply editFile/multiEditFile, then respond.';
             isError = true;
+          } else if (_loopSignature(call.name, call.argumentsJson).startsWith('readFile::') &&
+              readFiles.contains(
+                _loopSignature(call.name, call.argumentsJson).split('::').last,
+              )) {
+            observation =
+                'You have already read this file in this run. Do NOT read it '
+                'again — use the content above. If you need to change it, call '
+                'editFile or multiEditFile now, or finish with a short answer.';
+            isError = true;
           } else {
+            if (_loopSignature(call.name, call.argumentsJson).startsWith('readFile::')) {
+              readFiles.add(
+                _loopSignature(call.name, call.argumentsJson).split('::').last,
+              );
+            }
             // --- Execute ---
             final decoded = _decodeArgsStrict(call.argumentsJson);
             if (decoded.error != null) {

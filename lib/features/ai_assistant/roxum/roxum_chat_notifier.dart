@@ -1024,10 +1024,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       var lastNonEmptyStepText = '';
       final isAgentMode = state.chatMode == RoxumChatMode.agent;
 
-      // 24 tool rounds is enough for a focused task; higher caps let weak
-      // models burn hundreds of thousands of tokens re-reading the same files.
+      // 12 tool rounds достаточно для сфокусированной задачи; больший лимит
+      // позволяет слабым моделям часами перечитывать одни и те же файлы.
       await for (final event in AgentEngine(
-        maxSteps: 24,
+        maxSteps: 12,
         maxContextChars: _contextBudgetChars(model),
       ).run(
         provider: provider,

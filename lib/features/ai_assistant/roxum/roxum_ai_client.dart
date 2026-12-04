@@ -137,13 +137,16 @@ class RoxumModelOption {
     }
     if (settings.openrouterApiKey.trim().isNotEmpty) {
       for (final m in [
-        ('nvidia/nemotron-3.5-super-vl:free', true),
-        ('nvidia/nemotron-3.5-lightning:free', true),
-        ('google/gemma-4-31b-it:free', true),
-        ('openrouter/free', true),
+        // Сначала модели, которые умеют писать код. VL/универсальные модели
+        // дешевле, но для агента с инструментами они уходят в бесконечное
+        // «рассуждение» и перечитывают файлы.
         ('qwen/qwen-2.5-coder-32b-instruct', false),
         ('anthropic/claude-3.5-sonnet', false),
         ('google/gemini-2.5-flash', false),
+        ('nvidia/nemotron-3.5-lightning:free', true),
+        ('google/gemma-4-31b-it:free', true),
+        ('nvidia/nemotron-3.5-super-vl:free', true),
+        ('openrouter/free', true),
       ]) {
         list.add(
           RoxumModelOption(
