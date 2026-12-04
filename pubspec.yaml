@@ -15,6 +15,8 @@ dependencies:
   go_router: ^14.8.1
   re_highlight: ^0.0.3
   code_forge: ^12.1.0
+  # Опциональный редактор из pub.dev (не используется по умолчанию).
+  flutter_code_crafter: ^0.3.1
   path_provider: ^2.1.5
   file_picker: ^13.3.3
   permission_handler: ^11.4.0
