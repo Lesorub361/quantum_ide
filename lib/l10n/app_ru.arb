@@ -3055,5 +3055,13 @@
   "scrRequestBodyJsonf8d74a": "Тело запроса (JSON)",
   "scrCopyResponsefab0fa": "Копировать ответ",
   "scrAuto198429": "Обновить данные",
-  "scrCodeCopiedToClipboard7b46fa": "Код скопирован в буфер обмена"
+  "scrCodeCopiedToClipboard7b46fa": "Код скопирован в буфер обмена",
+  "apkBuildTab": "Сборка APK",
+  "apkBuildSetTitle": "Набор для сборки Flutter APK",
+  "apkBuildSetSubtitle": "Только инструменты, необходимые для сборки релизного APK на этом устройстве.",
+  "apkBuildCheckAction": "Проверить набор",
+  "apkBuildAllReady": "Все инструменты для сборки установлены.",
+  "apkBuildMissingCount": "{count, plural, =0{Все инструменты для сборки установлены} one{Не хватает # инструмента} few{Не хватает # инструментов} many{Не хватает # инструментов} other{Не хватает # инструмента}}",
+  "apkBuildInstallAndCheck": "Установить и проверить",
+  "apkBuildLogToggle": "Показать полный лог сборки"
 }

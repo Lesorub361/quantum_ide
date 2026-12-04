@@ -501,13 +501,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             value: s.syncAppWithTerminalPalette,
             onChanged: sn.setSyncAppWithTerminalPalette,
           ),
-          _switchTile(
-            context,
-            title: AppLocalizations.of(context)!.codeCrafterEngine,
-            subtitle: AppLocalizations.of(context)!.codeCrafterEngineSubtitle,
-            value: s.useCodeCrafterEditor,
-            onChanged: sn.setUseCodeCrafterEditor,
-          ),
           _tile(
             context,
             icon: LucideIcons.sparkles,

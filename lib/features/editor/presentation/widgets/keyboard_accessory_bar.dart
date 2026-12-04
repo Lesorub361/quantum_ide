@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:re_editor/re_editor.dart';
+import 'package:code_forge/code_forge.dart';
+import 'package:quantum_ide/features/editor/presentation/widgets/cursor_position_builder.dart';
+import 'package:quantum_ide/features/editor/utils/forge_controller_ext.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 
@@ -16,71 +18,23 @@ import 'package:quantum_ide/features/terminal/conduit/conduit_appearance_sheet.d
 import 'package:quantum_ide/shared/widgets/keyboard_visibility_builder.dart';
 
 class KeyboardAccessoryBar extends ConsumerWidget {
-  final CodeLineEditingController controller;
+  final CodeForgeController controller;
+  final UndoRedoController? undoController;
 
-  const KeyboardAccessoryBar({super.key, required this.controller});
+  const KeyboardAccessoryBar({
+    super.key,
+    required this.controller,
+    this.undoController,
+  });
 
   void _copy(WidgetRef ref) async {
     _triggerHaptic(ref);
-    final text = controller.selectedText;
+    final selected = controller.selectedText;
+    final text = selected.isNotEmpty
+        ? selected
+        : controller.lineTextAt(controller.cursorLine);
     if (text.isNotEmpty) {
       await Clipboard.setData(ClipboardData(text: text));
-      return;
-    }
-    final selection = controller.selection;
-    if (!selection.isCollapsed) {
-      final lines = controller.codeLines;
-      int sLine = selection.start.index;
-      int sCol = selection.start.offset;
-      int eLine = selection.end.index;
-      int eCol = selection.end.offset;
-      if (sLine > eLine || (sLine == eLine && sCol > eCol)) {
-        final tL = sLine;
-        final tC = sCol;
-        sLine = eLine;
-        sCol = eCol;
-        eLine = tL;
-        eCol = tC;
-      }
-      if (sLine >= 0 &&
-          sLine < lines.length &&
-          eLine >= 0 &&
-          eLine < lines.length) {
-        if (sLine == eLine) {
-          final lineText = lines[sLine].text;
-          final s = sCol.clamp(0, lineText.length);
-          final e = eCol.clamp(0, lineText.length);
-          await Clipboard.setData(
-            ClipboardData(
-              text: s > e ? lineText.substring(e, s) : lineText.substring(s, e),
-            ),
-          );
-        } else {
-          final buf = StringBuffer();
-          buf.writeln(
-            lines[sLine].text.substring(
-              sCol.clamp(0, lines[sLine].text.length),
-            ),
-          );
-          for (int i = sLine + 1; i < eLine; i++) {
-            buf.writeln(lines[i].text);
-          }
-          buf.write(
-            lines[eLine].text.substring(
-              0,
-              eCol.clamp(0, lines[eLine].text.length),
-            ),
-          );
-          await Clipboard.setData(ClipboardData(text: buf.toString()));
-        }
-      }
-    } else {
-      final lineIdx = selection.extentIndex;
-      if (lineIdx >= 0 && lineIdx < controller.codeLines.length) {
-        await Clipboard.setData(
-          ClipboardData(text: controller.codeLines[lineIdx].text),
-        );
-      }
     }
   }
 
@@ -94,42 +48,18 @@ class KeyboardAccessoryBar extends ConsumerWidget {
 
   void _moveCursor(int delta, WidgetRef ref) {
     _triggerHaptic(ref);
-    final selection = controller.selection;
-    final lines = controller.codeLines;
-    if (lines.isEmpty) return;
-
-    int line = selection.extentIndex;
-    int col = selection.extentOffset + delta;
-
-    if (delta > 0) {
-      if (col > lines[line].text.length) {
-        if (line + 1 < lines.length) {
-          line += 1;
-          col = 0;
-        } else {
-          col = lines[line].text.length;
-        }
-      }
-    } else if (delta < 0) {
-      if (col < 0) {
-        if (line > 0) {
-          line -= 1;
-          col = lines[line].text.length;
-        } else {
-          col = 0;
-        }
-      }
-    }
-
-    controller.selection = CodeLineSelection.collapsed(
-      index: line.clamp(0, lines.length - 1),
-      offset: col.clamp(0, lines[line.clamp(0, lines.length - 1)].text.length),
-    );
+    controller.moveCursorBy(delta);
   }
 
   void _insertText(String text, WidgetRef ref) {
     if (text == 'TAB') {
-      controller.replaceSelection('  ');
+      final ghost = controller.ghostText;
+      if (ghost != null) {
+        controller.insertText(ghost.text, ghost.line, ghost.column);
+        controller.clearGhostText();
+      } else {
+        controller.replaceSelection('  ');
+      }
     } else {
       controller.replaceSelection(text);
     }
@@ -299,7 +229,7 @@ class KeyboardAccessoryBar extends ConsumerWidget {
             : Colors.black;
 
     final textCtrl = TextEditingController();
-    final totalLines = controller.codeLines.length;
+    final totalLines = controller.lineCount;
     try {
       await showDialog<void>(
         context: context,
@@ -336,10 +266,8 @@ class KeyboardAccessoryBar extends ConsumerWidget {
             onSubmitted: (val) {
               final target = int.tryParse(val.trim());
               if (target != null && target >= 1 && target <= totalLines) {
-                controller.selection = CodeLineSelection.collapsed(
-                  index: target - 1,
-                  offset: 0,
-                );
+                controller.moveCursorTo(target - 1, 0);
+                controller.scrollToLine(target - 1);
                 Navigator.pop(ctx);
               }
             },
@@ -357,10 +285,8 @@ class KeyboardAccessoryBar extends ConsumerWidget {
               onPressed: () {
                 final target = int.tryParse(textCtrl.text.trim());
                 if (target != null && target >= 1 && target <= totalLines) {
-                  controller.selection = CodeLineSelection.collapsed(
-                    index: target - 1,
-                    offset: 0,
-                  );
+                  controller.moveCursorTo(target - 1, 0);
+                  controller.scrollToLine(target - 1);
                   Navigator.pop(ctx);
                 }
               },
@@ -496,7 +422,7 @@ class KeyboardAccessoryBar extends ConsumerWidget {
             onPressed: () {
               _triggerHaptic(ref);
               try {
-                controller.undo();
+                undoController?.undo();
               } catch (_) {}
             },
           ),
@@ -506,7 +432,7 @@ class KeyboardAccessoryBar extends ConsumerWidget {
             onPressed: () {
               _triggerHaptic(ref);
               try {
-                controller.redo();
+                undoController?.redo();
               } catch (_) {}
             },
           ),
@@ -537,8 +463,8 @@ class KeyboardAccessoryBar extends ConsumerWidget {
               _triggerHaptic(ref);
               final finder = ref.read(activeFindControllerProvider);
               if (finder != null) {
-                finder.findMode();
-                finder.focusOnFindInput();
+                finder.isReplaceMode = false;
+                finder.isActive = true;
               }
             },
           ),
@@ -568,11 +494,11 @@ class KeyboardAccessoryBar extends ConsumerWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    ValueListenableBuilder<CodeLineEditingValue>(
-                      valueListenable: controller,
-                      builder: (context, val, _) {
-                        final line = val.selection.extentIndex + 1;
-                        final col = val.selection.extentOffset + 1;
+                    CursorPositionBuilder(
+                      controller: controller,
+                      builder: (context, position) {
+                        final line = position.line + 1;
+                        final col = position.column + 1;
                         return InkWell(
                           onTap: () => _showGoToLineDialog(context, palette),
                           borderRadius: BorderRadius.circular(4),
@@ -655,11 +581,11 @@ class KeyboardAccessoryBar extends ConsumerWidget {
                   KeyboardSoundService.showSwitchSelectorDialog(context);
                 },
               ),
-              ValueListenableBuilder<CodeLineEditingValue>(
-                valueListenable: controller,
-                builder: (context, val, _) {
-                  final line = val.selection.extentIndex + 1;
-                  final col = val.selection.extentOffset + 1;
+              CursorPositionBuilder(
+                controller: controller,
+                builder: (context, position) {
+                  final line = position.line + 1;
+                  final col = position.column + 1;
                   return InkWell(
                     onTap: () => _showGoToLineDialog(context, palette),
                     borderRadius: BorderRadius.circular(4),

@@ -14,12 +14,16 @@ import '../domain/agent_tool.dart';
 /// The engine is UI-agnostic: confirmations are requested through the
 /// [requestConfirmation] callback and surfaced by the chat layer.
 class AgentEngine {
-  AgentEngine({this.maxSteps = 20});
+  AgentEngine({this.maxSteps = 20, this.maxContextChars = 100000});
 
   static const _uuid = Uuid();
 
   /// Safety bound so a runaway model can't loop forever.
   final int maxSteps;
+
+  /// Soft cap for the characters sent to the model per request (~4 chars/token).
+  /// Older tool output is shrunk first, then middle history is dropped.
+  final int maxContextChars;
 
   /// Canonical identity of a tool call for loop detection. Read-like tools are
   /// identified by file path only, so different line windows still count as a
@@ -70,6 +74,7 @@ class AgentEngine {
         break;
       }
 
+      yield AgentStepStartedEvent(step);
       yield AgentStatusEvent(
         step == 0 ? 'Thinking…' : 'Thinking (step ${step + 1})…',
       );
@@ -82,6 +87,7 @@ class AgentEngine {
         messages: _compactMessagesForModel(
           messages,
           level: emergencyCompactionLevel,
+          maxTotalChars: maxContextChars,
         ),
         model: model,
         params: params,
@@ -92,6 +98,8 @@ class AgentEngine {
           case TextDeltaEvent(:final text):
             textBuffer.write(text);
             yield AgentTextDeltaEvent(text);
+          case ReasoningDeltaEvent(:final text):
+            yield AgentReasoningDeltaEvent(text);
           case SpeedMetricsEvent():
             break;
           case ToolCallsEvent(:final calls):
@@ -388,6 +396,7 @@ class AgentEngine {
     // If loop finished and the last message was a tool result (i.e. model hasn't synthesized a conclusion),
     // request a final synthesis step without tools so the agent never finishes silently!
     if (!cancelled && messages.isNotEmpty && messages.last.role == MessageRole.tool) {
+      yield AgentStepStartedEvent(maxSteps);
       yield const AgentStatusEvent('Summarizing actions…');
       final finalBuffer = StringBuffer();
       try {
@@ -395,6 +404,7 @@ class AgentEngine {
           messages: _compactMessagesForModel(
             messages,
             level: emergencyCompactionLevel,
+            maxTotalChars: maxContextChars,
           ),
           model: model,
           params: params,
@@ -449,31 +459,32 @@ class AgentEngine {
   static List<ChatMessage> _compactMessagesForModel(
     List<ChatMessage> messages, {
     int level = 0,
+    int maxTotalChars = 100000,
   }) {
     final keepRecent = switch (level) {
-      >= 2 => 2,
-      1 => 3,
-      _ => 4,
+      >= 2 => 4,
+      1 => 6,
+      _ => 10,
     };
     final maxOldToolChars = switch (level) {
-      >= 2 => 250,
-      1 => 400,
-      _ => 500,
+      >= 2 => 400,
+      1 => 900,
+      _ => 2400,
     };
     final keepHead = switch (level) {
-      >= 2 => 140,
-      1 => 200,
-      _ => 250,
+      >= 2 => 220,
+      1 => 500,
+      _ => 1400,
     };
     final keepTail = switch (level) {
-      >= 2 => 80,
-      1 => 120,
-      _ => 150,
+      >= 2 => 120,
+      1 => 300,
+      _ => 700,
     };
-    final maxTotalChars = switch (level) {
-      >= 2 => 10000,
-      1 => 16000,
-      _ => 24000,
+    final totalCap = switch (level) {
+      >= 2 => maxTotalChars ~/ 5,
+      1 => maxTotalChars ~/ 2,
+      _ => maxTotalChars,
     };
 
     if (messages.length <= keepRecent) return messages;
@@ -503,7 +514,7 @@ class AgentEngine {
     for (final m in compacted) {
       totalChars += m.content.length;
     }
-    if (totalChars <= maxTotalChars || compacted.length <= keepRecent + 2) {
+    if (totalChars <= totalCap || compacted.length <= keepRecent + 2) {
       return compacted;
     }
 
@@ -516,7 +527,7 @@ class AgentEngine {
     }
     final keepTailStart = compacted.length - keepRecent;
     var dropEnd = startTrim;
-    while (totalChars > maxTotalChars && dropEnd < keepTailStart) {
+    while (totalChars > totalCap && dropEnd < keepTailStart) {
       // Never orphan a tool message from its preceding assistant tool_calls message.
       totalChars -= compacted[dropEnd].content.length;
       dropEnd++;

@@ -1,10 +1,9 @@
+import 'package:code_forge/code_forge.dart';
 import 'package:flutter/material.dart';
-import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
-import 'package:re_editor/re_editor.dart';
 
-final activeFindControllerProvider = StateProvider<CodeFindController?>(
+final activeFindControllerProvider = StateProvider<FindController?>(
   (ref) => null,
 );
 
@@ -12,88 +11,76 @@ const double _kFindPanelWidth = 380;
 const double _kFindPanelHeight = 44;
 const double _kReplacePanelHeight = _kFindPanelHeight * 2;
 
+/// Панель поиска/замены поверх редактора ([FindController] из code_forge).
 class CodeFindPanelView extends StatelessWidget implements PreferredSizeWidget {
-  final CodeFindController controller;
+  final FindController controller;
   final bool readOnly;
 
   const CodeFindPanelView({
     super.key,
     required this.controller,
-    required this.readOnly,
+    this.readOnly = false,
   });
 
   @override
   Size get preferredSize => Size(
     double.infinity,
-    controller.value == null
-        ? 0
-        : (controller.value!.replaceMode
-                  ? _kReplacePanelHeight
-                  : _kFindPanelHeight) +
-              12,
+    (controller.isReplaceMode ? _kReplacePanelHeight : _kFindPanelHeight) + 12,
   );
 
   @override
   Widget build(BuildContext context) {
-    final value = controller.value;
-    if (value == null) {
-      return const SizedBox.shrink();
-    }
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final theme = Theme.of(context);
+        final screenWidth = MediaQuery.sizeOf(context).width;
+        final panelWidth = (screenWidth - 20).clamp(260.0, _kFindPanelWidth);
 
-    final theme = Theme.of(context);
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final panelWidth = (screenWidth - 20).clamp(260.0, _kFindPanelWidth);
-
-    return Container(
-      margin: const EdgeInsets.only(right: 10, top: 6, bottom: 6),
-      alignment: Alignment.topRight,
-      height: preferredSize.height,
-      child: Container(
-        width: panelWidth,
-        decoration: BoxDecoration(
-          color: const Color(0xFF141824).withValues(alpha: 0.94),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.45),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
+        return Container(
+          margin: const EdgeInsets.only(right: 10, top: 6, bottom: 6),
+          alignment: Alignment.topRight,
+          height: preferredSize.height,
+          child: Container(
+            width: panelWidth,
+            decoration: BoxDecoration(
+              color: const Color(0xFF141824).withValues(alpha: 0.94),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.45),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
-          ],
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildFindRow(context, value, theme),
-            if (value.replaceMode) ...[
-              const SizedBox(height: 6),
-              _buildReplaceRow(context, value, theme),
-            ],
-          ],
-        ),
-      ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildFindRow(theme),
+                if (controller.isReplaceMode) ...[
+                  const SizedBox(height: 6),
+                  _buildReplaceRow(),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildFindRow(
-    BuildContext context,
-    CodeFindValue value,
-    ThemeData theme,
-  ) {
-    final String matchText;
-    if (value.result == null || value.result!.matches.isEmpty) {
-      matchText = '0/0';
-    } else {
-      matchText = '${value.result!.index + 1}/${value.result!.matches.length}';
-    }
+  Widget _buildFindRow(ThemeData theme) {
+    final count = controller.matchCount;
+    final matchText =
+        count == 0 ? '0/0' : '${controller.currentMatchIndex + 1}/$count';
 
     return SizedBox(
       height: 32,
       child: Row(
         children: [
-          // Find Input
           Expanded(
             child: Container(
               height: 32,
@@ -114,9 +101,10 @@ class CodeFindPanelView extends StatelessWidget implements PreferredSizeWidget {
                       isDense: true,
                       contentPadding: EdgeInsets.fromLTRB(8, 6, 64, 6),
                       border: InputBorder.none,
-                      hintText: 'Search...',
+                      hintText: 'Поиск…',
                       hintStyle: TextStyle(color: Colors.white38, fontSize: 13),
                     ),
+                    onSubmitted: (_) => controller.next(),
                   ),
                   Positioned(
                     right: 4,
@@ -125,15 +113,15 @@ class CodeFindPanelView extends StatelessWidget implements PreferredSizeWidget {
                       children: [
                         _buildToggleOption(
                           text: 'Aa',
-                          checked: value.option.caseSensitive,
-                          onTap: () => controller.toggleCaseSensitive(),
+                          checked: controller.caseSensitive,
+                          onTap: controller.toggleCaseSensitive,
                           theme: theme,
                         ),
                         const SizedBox(width: 4),
                         _buildToggleOption(
                           text: '.*',
-                          checked: value.option.regex,
-                          onTap: () => controller.toggleRegex(),
+                          checked: controller.isRegex,
+                          onTap: controller.toggleRegex,
                           theme: theme,
                         ),
                       ],
@@ -144,7 +132,6 @@ class CodeFindPanelView extends StatelessWidget implements PreferredSizeWidget {
             ),
           ),
           const SizedBox(width: 8),
-          // Matches Count
           Text(
             matchText,
             style: const TextStyle(
@@ -154,36 +141,31 @@ class CodeFindPanelView extends StatelessWidget implements PreferredSizeWidget {
             ),
           ),
           const SizedBox(width: 8),
-          // Navigation & Action Buttons
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               _buildIconButton(
                 icon: LucideIcons.arrow_up,
-                onPressed: value.result == null || value.result!.matches.isEmpty
-                    ? null
-                    : () => controller.previousMatch(),
-                tooltip: 'AppLocalizations.of(context)!.scrPreviousMatch2504a1',
+                onPressed: count == 0 ? null : controller.previous,
+                tooltip: 'Предыдущее совпадение',
               ),
               _buildIconButton(
                 icon: LucideIcons.arrow_down,
-                onPressed: value.result == null || value.result!.matches.isEmpty
-                    ? null
-                    : () => controller.nextMatch(),
-                tooltip: 'AppLocalizations.of(context)!.scrNextMatch7b9643',
+                onPressed: count == 0 ? null : controller.next,
+                tooltip: 'Следующее совпадение',
               ),
               _buildIconButton(
                 icon: LucideIcons.replace,
-                onPressed: readOnly ? null : () => controller.toggleMode(),
-                tooltip: 'AppLocalizations.of(context)!.scrToggleReplacebcfb9c',
-                color: value.replaceMode
+                onPressed: readOnly ? null : controller.toggleReplaceMode,
+                tooltip: 'Замена',
+                color: controller.isReplaceMode
                     ? theme.colorScheme.primary
                     : Colors.white60,
               ),
               _buildIconButton(
                 icon: LucideIcons.x,
-                onPressed: () => controller.close(),
-                tooltip: 'Close',
+                onPressed: () => controller.isActive = false,
+                tooltip: 'Закрыть',
               ),
             ],
           ),
@@ -192,16 +174,12 @@ class CodeFindPanelView extends StatelessWidget implements PreferredSizeWidget {
     );
   }
 
-  Widget _buildReplaceRow(
-    BuildContext context,
-    CodeFindValue value,
-    ThemeData theme,
-  ) {
+  Widget _buildReplaceRow() {
+    final hasMatches = controller.matchCount > 0 && !readOnly;
     return SizedBox(
       height: 32,
       child: Row(
         children: [
-          // Replace Input
           Expanded(
             child: Container(
               height: 32,
@@ -218,43 +196,28 @@ class CodeFindPanelView extends StatelessWidget implements PreferredSizeWidget {
                 style: const TextStyle(color: Colors.white, fontSize: 13),
                 decoration: const InputDecoration(
                   isDense: true,
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 6,
-                  ),
+                  contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                   border: InputBorder.none,
-                  hintText: 'Replace...',
+                  hintText: 'Заменить на…',
                   hintStyle: TextStyle(color: Colors.white38, fontSize: 13),
                 ),
               ),
             ),
           ),
           const SizedBox(width: 8),
-          // Actions
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               _buildIconButton(
                 icon: LucideIcons.check,
-                onPressed:
-                    value.result == null ||
-                        value.result!.matches.isEmpty ||
-                        readOnly
-                    ? null
-                    : () => controller.replaceMatch(),
-                tooltip: 'AppLocalizations.of(context)!.scrReplaceCurrentae13d7',
+                onPressed: hasMatches ? controller.replace : null,
+                tooltip: 'Заменить',
               ),
               _buildIconButton(
                 icon: LucideIcons.check_check,
-                onPressed:
-                    value.result == null ||
-                        value.result!.matches.isEmpty ||
-                        readOnly
-                    ? null
-                    : () => controller.replaceAllMatches(),
-                tooltip: 'AppLocalizations.of(context)!.scrReplaceAll9bc1c6',
+                onPressed: hasMatches ? controller.replaceAll : null,
+                tooltip: 'Заменить все',
               ),
-              // Dummy spacer to match the close button layout width
               const SizedBox(width: 28),
             ],
           ),

@@ -1,6 +1,5 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/app/theme/glass_tokens.dart';
 import 'package:quantum_ide/core/storage/prefs_provider.dart';

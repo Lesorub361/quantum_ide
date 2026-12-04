@@ -105,33 +105,30 @@ class BuildResourceOptimizer {
     final cores = hw.cpuCores;
     final ram = hw.availableRamMb;
 
-    int workers = 2;
-    int jvmHeap = 1792;
-    int jvmMeta = 448;
-    int dartHeap = 1024;
+    // Kotlin compiles in-process inside the Gradle JVM (daemons are unreliable under PRoot),
+    // so the heap must fit AGP + Kotlin + R8 of a real-world app. It is sized from TOTAL RAM
+    // because Android reclaims page cache and MemAvailable fluctuates wildly.
+    const heapFloor = 2560;
+    const heapCeil = 4096;
+    var jvmHeap = (hw.totalRamMb ~/ 2).clamp(heapFloor, heapCeil);
+    const jvmMeta = 768;
+    var dartHeap = 1024;
+    var workers = 2;
     bool parallel = true;
 
     switch (mode) {
       case BuildPerformanceMode.turbo:
-        // Turbo mode: utilize CPU cores when free RAM safely permits it
+        jvmHeap = (hw.totalRamMb * 6 ~/ 10).clamp(heapFloor, 5120);
         if (ram >= 6000) {
-          jvmHeap = 2560;
-          jvmMeta = 512;
           dartHeap = 1280;
           workers = math.min(cores, 4);
         } else if (ram >= 3500) {
-          jvmHeap = 1792;
-          jvmMeta = 448;
           dartHeap = 1024;
           workers = math.min(cores, 3);
         } else if (ram >= 2500) {
-          jvmHeap = 1408;
-          jvmMeta = 384;
           dartHeap = 896;
           workers = math.min(cores, 2);
         } else {
-          jvmHeap = 1024;
-          jvmMeta = 320;
           dartHeap = 640;
           workers = 1;
           parallel = false;
@@ -139,32 +136,21 @@ class BuildResourceOptimizer {
         break;
 
       case BuildPerformanceMode.balanced:
-        // Balanced: optimal compilation speed without risking Android LMK
         if (ram >= 6000) {
-          jvmHeap = 1792;
-          jvmMeta = 448;
           dartHeap = 1024;
           workers = cores >= 8 ? 3 : math.min(cores, 2);
         } else if (ram >= 3500) {
-          jvmHeap = 1536;
-          jvmMeta = 384;
           dartHeap = 896;
           workers = cores >= 6 ? 2 : 1;
         } else if (ram >= 2500) {
-          jvmHeap = 1280;
-          jvmMeta = 384;
           dartHeap = 768;
           workers = 2;
           parallel = false;
         } else if (ram >= 1600) {
-          jvmHeap = 1024;
-          jvmMeta = 320;
           dartHeap = 640;
           workers = 1;
           parallel = false;
         } else {
-          jvmHeap = 896;
-          jvmMeta = 256;
           dartHeap = 512;
           workers = 1;
           parallel = false;
@@ -172,10 +158,8 @@ class BuildResourceOptimizer {
         break;
 
       case BuildPerformanceMode.safe:
-        // Safe mode: low memory & battery saver
-        jvmHeap = math.min(1024, (ram * 0.35).toInt());
-        jvmHeap = math.max(768, jvmHeap);
-        jvmMeta = 256;
+        // Safe mode only lowers parallelism; a smaller heap just makes big builds fail with OOM.
+        jvmHeap = heapFloor;
         dartHeap = 512;
         workers = 1;
         parallel = false;
@@ -203,7 +187,7 @@ class BuildResourceOptimizer {
     const checkSdk = '([ ! -s .dart_tool/package_config.json ] && flutter pub get || true)';
 
     final envPrefix =
-        'GRADLE_OPTS="-Xmx${config.jvmHeapMb}m -XX:MaxMetaspaceSize=${config.jvmMetaspaceMb}m -Dorg.gradle.workers.max=$workers -Dorg.gradle.parallel=${config.parallel} -Dorg.gradle.vfs.watch=false -Dkotlin.daemon.jvm.options=-Xmx512m"';
+        'GRADLE_OPTS="-Xmx${config.jvmHeapMb}m -XX:MaxMetaspaceSize=${config.jvmMetaspaceMb}m -Dorg.gradle.workers.max=$workers -Dorg.gradle.parallel=${config.parallel} -Dorg.gradle.vfs.watch=false -Dkotlin.daemon.jvm.options=-Xmx1024m"';
 
     switch (target) {
       case BuildTargetType.arm64:

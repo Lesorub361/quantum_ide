@@ -13793,6 +13793,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Refresh data'**
   String get scrAuto198429;
+
+  /// No description provided for @apkBuildTab.
+  ///
+  /// In en, this message translates to:
+  /// **'APK Build'**
+  String get apkBuildTab;
+
+  /// No description provided for @apkBuildSetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Flutter APK build set'**
+  String get apkBuildSetTitle;
+
+  /// No description provided for @apkBuildSetSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the tools required to build a Flutter release APK on this device.'**
+  String get apkBuildSetSubtitle;
+
+  /// No description provided for @apkBuildCheckAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Check set'**
+  String get apkBuildCheckAction;
+
+  /// No description provided for @apkBuildAllReady.
+  ///
+  /// In en, this message translates to:
+  /// **'All build tools are installed.'**
+  String get apkBuildAllReady;
+
+  /// Count of missing APK build tools
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{All build tools are installed} one{# tool missing} other{# tools missing}}'**
+  String apkBuildMissingCount(int count);
+
+  /// No description provided for @apkBuildInstallAndCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Install and check'**
+  String get apkBuildInstallAndCheck;
+
+  /// No description provided for @apkBuildLogToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show raw build log'**
+  String get apkBuildLogToggle;
 }
 
 class _AppLocalizationsDelegate

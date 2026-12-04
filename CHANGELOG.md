@@ -1,3 +1,19 @@
+# 1.5.0
+
+## Один редактор
+- `code_forge` 12.1.0 — единственный редактор кода: rope-буфер, отрисовка только
+  видимых строк, сворачивание, миниатюра, поиск/замена, LSP.
+- Удалены `flutter_code_crafter`, `re_editor` и `CodeForgeEditorWidget` с
+  дублирующим контроллером. Текст больше не копируется между редакторами.
+- Автодополнение: `EditorSuggestionEngine` (LSP + ключевые слова + слова файла +
+  Emmet + элементы после точки) пишет прямо в `suggestionsNotifier`.
+- AI ghost text: `InlineCompletionService` через провайдеры Roxum.
+- Undo/redo на `UndoRedoController` (code_forge), панель клавиатуры и статус-бар
+  переведены на `CodeForgeController`.
+- Удалены мёртвые сервисы и 36 файлов, не достижимых из `main.dart`.
+
+# 1.4.3
+
 # Changelog
 
 ## 1.4.2

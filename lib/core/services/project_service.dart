@@ -1152,7 +1152,7 @@ android.enableJetifier=false
 kotlin.code.style=official
 android.nonTransitiveRClass=true
 systemProp.java.net.preferIPv4Stack=true
-org.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8
+org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8
 org.gradle.daemon=false
 org.gradle.caching=true
 org.gradle.vfs.watch=false

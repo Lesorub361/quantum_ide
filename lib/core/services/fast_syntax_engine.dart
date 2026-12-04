@@ -1,6 +1,4 @@
-import 'package:flutter/foundation.dart';
 import 'package:quantum_ide/core/models/code_diagnostic.dart';
-import 'package:re_editor/re_editor.dart';
 
 /// Ultra-lightweight, zero-overhead in-process syntax and diagnostic engine.
 ///

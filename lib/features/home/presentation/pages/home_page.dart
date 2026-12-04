@@ -539,7 +539,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                       if (displayedProjects.isNotEmpty ||
                           (Platform.isAndroid && allProjects.isNotEmpty)) ...[
                         _buildProjectsHeader(
-                          displayedProjects.length,
+                          displayedProjects.length +
+                              (displayedProjects.length < projects.length ? 1 : 0),
                           hasAnyProjects: allProjects.isNotEmpty,
                         ),
                         const SizedBox(height: 14),
@@ -666,7 +667,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                       if (displayedProjects.isNotEmpty ||
                           (Platform.isAndroid && allProjects.isNotEmpty)) ...[
                         _buildProjectsHeader(
-                          displayedProjects.length,
+                          displayedProjects.length +
+                              (displayedProjects.length < projects.length ? 1 : 0),
                           hasAnyProjects: allProjects.isNotEmpty,
                         ),
                         const SizedBox(height: 10),
@@ -1042,7 +1044,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                               (Platform.isAndroid &&
                                   allProjects.isNotEmpty)) ...[
                             _buildProjectsHeader(
-                              displayedProjects.length,
+                              displayedProjects.length +
+                                  (displayedProjects.length < projects.length
+                                      ? 1
+                                      : 0),
                               hasAnyProjects: allProjects.isNotEmpty,
                             ),
                             const SizedBox(height: 16),

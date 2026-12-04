@@ -43,6 +43,7 @@ class _PackagesManagerViewState extends ConsumerState<PackagesManagerView> {
       switch (category) {
         'All' => l10n.all,
         'Installed' => l10n.installed,
+        'APK Build' => l10n.apkBuildTab,
         'Build Tools' => l10n.packageCategoryBuildTools,
         'Languages' => l10n.packageCategoryLanguages,
         'AI Tools' => l10n.packageCategoryAiTools,
@@ -79,6 +80,7 @@ class _PackagesManagerViewState extends ConsumerState<PackagesManagerView> {
     const orderedCategories = [
       'All',
       'Installed',
+      'APK Build',
       'Build Tools',
       'Languages',
       'AI Tools',
@@ -113,9 +115,11 @@ class _PackagesManagerViewState extends ConsumerState<PackagesManagerView> {
           );
       final matchesCategory = _selectedCategory == 'All'
           ? true
-          : (_selectedCategory == 'Installed'
-                ? pkg.isInstalled
-                : pkg.category == _selectedCategory);
+          : _selectedCategory == 'Installed'
+              ? pkg.isInstalled
+              : _selectedCategory == 'APK Build'
+                  ? apkBuildPackageIds.contains(pkg.id)
+                  : pkg.category == _selectedCategory;
       if (!matchesSearch || !matchesCategory) continue;
       groupedPackages.putIfAbsent(_packageGroupKey(pkg.id), () => []).add(pkg);
     }

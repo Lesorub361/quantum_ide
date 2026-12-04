@@ -1,13 +1,11 @@
 import 'dart:io';
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:re_editor/re_editor.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/features/git/presentation/notifiers/git_notifier.dart';
@@ -20,13 +18,11 @@ import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/ui_customizer_modal.dart';
 import 'package:quantum_ide/features/terminal/presentation/notifiers/terminal_tabs_notifier.dart';
 import 'package:flutter/services.dart';
-import 'package:quantum_ide/features/editor/presentation/handlers/autocomplete_handler.dart';
 import 'package:quantum_ide/core/services/project_service.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/keyboard_accessory_bar.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/quick_switcher_dialog.dart';
 import 'package:quantum_ide/shared/widgets/glass_container.dart';
-import 'package:quantum_ide/core/services/environment_service.dart';
 import 'package:quantum_ide/shared/widgets/status_bar.dart';
 import 'package:quantum_ide/shared/widgets/breadcrumbs.dart';
 import 'package:quantum_ide/core/utils/path_mapper.dart';
@@ -37,23 +33,20 @@ import 'package:quantum_ide/features/editor/presentation/widgets/file_drawer.dar
 import 'package:quantum_ide/features/editor/presentation/widgets/editor_app_bar.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/code_find_panel.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/stable_editor_widget.dart';
+import 'package:quantum_ide/features/editor/presentation/widgets/action_icon_button.dart';
 import 'package:quantum_ide/features/git/presentation/pages/git_diff_page.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/markdown_preview_widget.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:quantum_ide/shared/providers/drawer_provider.dart';
-import 'package:quantum_ide/core/utils/adaptive_dialog_helper.dart';
 import 'package:quantum_ide/core/services/project_requirements_service.dart';
 import 'package:quantum_ide/shared/widgets/project_requirements_dialog.dart';
 import 'package:quantum_ide/core/services/app_update_service.dart';
 import 'package:quantum_ide/features/preview/presentation/widgets/floating_web_preview_overlay.dart';
-import 'package:quantum_ide/core/services/project_sync_service.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/project_sync_panel.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/quantum_ai_agent_panel.dart';
 import 'package:quantum_ide/core/models/code_diagnostic.dart';
 import 'package:quantum_ide/features/terminal/presentation/notifiers/dedicated_terminal_notifier.dart';
-import 'package:quantum_ide/core/services/build_resource_optimizer.dart';
 import 'package:quantum_ide/core/theme/conduit_palette.dart';
-import 'package:quantum_ide/features/editor/presentation/widgets/build_target_dialog.dart';
 import 'package:quantum_ide/features/terminal/conduit/conduit_appearance_sheet.dart';
 
 import 'package:quantum_ide/core/utils/double_extensions.dart';
@@ -464,7 +457,10 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                 ),
               ),
               if (Platform.isAndroid || Platform.isIOS || !isDesktop)
-                KeyboardAccessoryBar(controller: activeFile.controller),
+                KeyboardAccessoryBar(
+                  controller: activeFile.controller,
+                  undoController: activeFile.undoController,
+                ),
             ],
           );
 
@@ -2214,12 +2210,8 @@ class _EditorPageState extends ConsumerState<EditorPage> {
   }) {
     final finder = ref.read(activeFindControllerProvider);
     if (finder == null) return;
-    if (replace) {
-      finder.replaceMode();
-    } else {
-      finder.findMode();
-    }
-    finder.focusOnFindInput();
+    finder.isReplaceMode = replace;
+    finder.isActive = true;
   }
 
   void _duplicateLine(WidgetRef ref) {
@@ -2229,20 +2221,8 @@ class _EditorPageState extends ConsumerState<EditorPage> {
       return;
     }
 
-    final controller =
-        editorState.openFiles[editorState.activeTabIndex].controller;
-    final selectedText = controller.selectedText;
-    if (selectedText.isNotEmpty) {
-      controller.replaceSelection('$selectedText\n$selectedText');
-    } else {
-      final line = controller.selection.start.index;
-      final text = controller.text;
-      final lines = text.split('\n');
-      if (line >= 0 && line < lines.length) {
-        final lineText = lines[line];
-        controller.replaceSelection('$lineText\n$lineText');
-      }
-    }
+    editorState.openFiles[editorState.activeTabIndex].controller
+        .duplicateLine();
   }
 
   void _toggleZenMode(WidgetRef ref) {
@@ -2319,18 +2299,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
       settings: settings,
     );
 
-    return settings.autoCompletion
-        ? CodeAutocomplete(
-            viewBuilder: (context, notifier, onSelected) {
-              return QuantumAutocompleteView(
-                notifier: notifier,
-                onSelected: onSelected,
-              );
-            },
-            promptsBuilder: QuantumAutocompletePromptsBuilder(),
-            child: editorWidget,
-          )
-        : editorWidget;
+    return editorWidget;
   }
 
   Widget _buildSplitEditor(

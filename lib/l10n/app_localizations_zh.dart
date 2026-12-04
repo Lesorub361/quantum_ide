@@ -7557,4 +7557,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get scrAuto198429 => '更新数据';
+
+  @override
+  String get apkBuildTab => 'APK 构建';
+
+  @override
+  String get apkBuildSetTitle => 'Flutter APK 构建工具集';
+
+  @override
+  String get apkBuildSetSubtitle => '仅包含在此设备上构建发布版 APK 所需的工具。';
+
+  @override
+  String get apkBuildCheckAction => '检查工具集';
+
+  @override
+  String get apkBuildAllReady => '所有构建工具均已安装。';
+
+  @override
+  String apkBuildMissingCount(int count) {
+    return '$count 个工具缺失';
+  }
+
+  @override
+  String get apkBuildInstallAndCheck => '安装并检查';
+
+  @override
+  String get apkBuildLogToggle => '显示完整构建日志';
 }

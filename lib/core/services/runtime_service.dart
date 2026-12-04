@@ -1487,29 +1487,36 @@ _quantum_tune_gradle() {
     local mem_avail_kb=$(grep 'MemAvailable:' /proc/meminfo 2>/dev/null | awk '{print $2}')
     _qt_mem_mb=$(( ${mem_avail_kb:-2000000} / 1024 ))
 
-    _qt_jvm="1280m"
-    _qt_meta="640m"
+    # Gradle JVM heap is sized from TOTAL RAM (Android reclaims page cache, MemAvailable is misleading).
+    # Kotlin compiles in-process, so the heap must hold AGP + Kotlin + R8 for big projects (>= 2.5 GB).
+    local mem_total_kb=$(grep 'MemTotal:' /proc/meminfo 2>/dev/null | awk '{print $2}')
+    local _qt_total_mb=$(( ${mem_total_kb:-6000000} / 1024 ))
+    local _qt_heap_mb=$(( _qt_total_mb / 2 ))
+    [ "$_qt_heap_mb" -lt 2560 ] && _qt_heap_mb=2560
+    [ "$_qt_heap_mb" -gt 4096 ] && _qt_heap_mb=4096
+    _qt_jvm="${_qt_heap_mb}m"
+    _qt_meta="768m"
     _qt_dart="768"
     _qt_workers=1
     _qt_parallel=false
 
     if [ "$_qt_mem_mb" -ge 6000 ]; then
-        _qt_jvm="1792m"; _qt_meta="768m"; _qt_dart="1024"
+        _qt_dart="1024"
         if [ "$_qt_cores" -ge 6 ]; then _qt_workers=3
         else _qt_workers=2; fi
     elif [ "$_qt_mem_mb" -ge 3200 ]; then
-        _qt_jvm="1280m"; _qt_meta="640m"; _qt_dart="768"
+        _qt_dart="768"
         _qt_workers=2
     elif [ "$_qt_mem_mb" -ge 2000 ]; then
-        _qt_jvm="1024m"; _qt_meta="512m"; _qt_dart="640"
+        _qt_dart="640"
         _qt_workers=1
     else
-        _qt_jvm="896m"; _qt_meta="512m"; _qt_dart="512"
+        _qt_dart="512"
         _qt_workers=1
     fi
 
     if [ "$QUANTUM_BUILD_PROFILE" = "safe" ]; then
-        _qt_jvm="896m"; _qt_meta="512m"; _qt_dart="512"
+        _qt_dart="512"
         _qt_workers=1
         _qt_parallel=false
     elif [ "$QUANTUM_BUILD_PROFILE" = "turbo" ]; then
@@ -1532,7 +1539,7 @@ _quantum_tune_gradle() {
     export _JAVA_OPTIONS="-Djava.net.preferIPv4Stack=true"
     export DART_VM_OPTIONS="--old_gen_heap_size=${_qt_dart}"
     export CMAKE_BUILD_PARALLEL_LEVEL="${_qt_workers}"
-    export GRADLE_OPTS="-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=${_qt_workers} -Dorg.gradle.parallel=${_qt_parallel} -Dorg.gradle.caching=true -Dorg.gradle.vfs.watch=false -Dkotlin.compiler.execution.strategy=in-process -Dkotlin.daemon.jvm.options=-Xmx512m"
+    export GRADLE_OPTS="-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=${_qt_workers} -Dorg.gradle.parallel=${_qt_parallel} -Dorg.gradle.caching=true -Dorg.gradle.vfs.watch=false -Dkotlin.compiler.execution.strategy=in-process -Dkotlin.daemon.jvm.options=-Xmx1024m '-Dorg.gradle.jvmargs=-Xmx${_qt_jvm} -XX:MaxMetaspaceSize=${_qt_meta} -Dfile.encoding=UTF-8'"
 
     if [ ! -f /tmp/.quantum_healed_ok ] || [ ! -x /usr/bin/aapt2.real ] || [ ! -x /usr/local/bin/gen_snapshot-arm64 ]; then
         /usr/local/bin/quantum-patch-ndk 2>/dev/null || true
@@ -1573,7 +1580,7 @@ INIT_EOF
 org.gradle.daemon=false
 org.gradle.jvmargs=-Xmx${_qt_jvm} -XX:MaxMetaspaceSize=${_qt_meta} -Dfile.encoding=UTF-8
 kotlin.compiler.execution.strategy=in-process
-kotlin.daemon.jvm.options=-Xmx512m
+kotlin.daemon.jvm.options=-Xmx1024m
 org.gradle.caching=true
 org.gradle.vfs.watch=false
 org.gradle.parallel=${_qt_parallel}
@@ -2009,15 +2016,20 @@ flutter() {
         local mem_avail_kb=$(grep 'MemAvailable:' /proc/meminfo 2>/dev/null | awk '{print $2}')
         local mem_avail_mb=$(( ${mem_avail_kb:-2000000} / 1024 ))
 
-        local jvm_xmx="1024m"
-        local jvm_meta="512m"
+        # Heap is sized from TOTAL RAM: Kotlin compiles in-process and shares this heap with AGP/R8.
+        local mem_total_kb=$(grep 'MemTotal:' /proc/meminfo 2>/dev/null | awk '{print $2}')
+        local mem_total_mb=$(( ${mem_total_kb:-6000000} / 1024 ))
+        local heap_mb=$(( mem_total_mb / 2 ))
+        [ "$heap_mb" -lt 2560 ] && heap_mb=2560
+        [ "$heap_mb" -gt 4096 ] && heap_mb=4096
+
+        local jvm_xmx="${heap_mb}m"
+        local jvm_meta="768m"
         local dart_heap="640"
         local gradle_workers=1
         local gradle_parallel=false
 
         if [ "$mem_avail_mb" -ge 6000 ]; then
-            jvm_xmx="1792m"
-            jvm_meta="768m"
             dart_heap="1024"
             if [ "$cpu_cores" -ge 6 ]; then
                 gradle_workers=3
@@ -2025,25 +2037,17 @@ flutter() {
                 gradle_workers=2
             fi
         elif [ "$mem_avail_mb" -ge 3200 ]; then
-            jvm_xmx="1280m"
-            jvm_meta="640m"
             dart_heap="768"
             gradle_workers=2
         elif [ "$mem_avail_mb" -ge 2000 ]; then
-            jvm_xmx="1024m"
-            jvm_meta="512m"
             dart_heap="640"
             gradle_workers=1
         else
-            jvm_xmx="896m"
-            jvm_meta="512m"
             dart_heap="512"
             gradle_workers=1
         fi
 
         if [ "$QUANTUM_BUILD_PROFILE" = "safe" ]; then
-            jvm_xmx="896m"
-            jvm_meta="512m"
             dart_heap="512"
             gradle_workers=1
             gradle_parallel=false
@@ -2060,7 +2064,7 @@ flutter() {
         export _JAVA_OPTIONS="-Djava.net.preferIPv4Stack=true"
         export DART_VM_OPTIONS="--old_gen_heap_size=${dart_heap}"
         export CMAKE_BUILD_PARALLEL_LEVEL="${gradle_workers}"
-        export GRADLE_OPTS="-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=${gradle_workers} -Dorg.gradle.parallel=${gradle_parallel} -Dorg.gradle.caching=true -Dorg.gradle.vfs.watch=false -Dkotlin.compiler.execution.strategy=in-process -Dkotlin.daemon.jvm.options=-Xmx512m"
+        export GRADLE_OPTS="-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=${gradle_workers} -Dorg.gradle.parallel=${gradle_parallel} -Dorg.gradle.caching=true -Dorg.gradle.vfs.watch=false -Dkotlin.compiler.execution.strategy=in-process -Dkotlin.daemon.jvm.options=-Xmx1024m '-Dorg.gradle.jvmargs=-Xmx${jvm_xmx} -XX:MaxMetaspaceSize=${jvm_meta} -Dfile.encoding=UTF-8'"
 
         /usr/local/bin/quantum-patch-ndk 2>/dev/null || true
         [ "${QUANTUM_NEED_X64_ENGINE:-0}" = "1" ] && /usr/local/bin/quantum-heal-x64 2>/dev/null || true
@@ -2096,7 +2100,7 @@ INIT_EOF
 org.gradle.daemon=false
 org.gradle.jvmargs=-Xmx${jvm_xmx} -XX:MaxMetaspaceSize=${jvm_meta} -Dfile.encoding=UTF-8
 kotlin.compiler.execution.strategy=in-process
-kotlin.daemon.jvm.options=-Xmx512m
+kotlin.daemon.jvm.options=-Xmx1024m
 org.gradle.caching=true
 org.gradle.vfs.watch=false
 org.gradle.parallel=${gradle_parallel}

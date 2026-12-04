@@ -20,7 +20,6 @@ import 'package:quantum_ide/features/terminal/conduit/conduit_keyboard_bar.dart'
 import 'package:quantum_ide/features/terminal/conduit/conduit_terminal_surface.dart';
 import 'package:quantum_ide/features/terminal/engine/quantum_terminal_action_bar.dart';
 import 'package:quantum_ide/features/terminal/presentation/notifiers/terminal_tabs_notifier.dart';
-import 'package:quantum_ide/features/terminal/presentation/widgets/virtual_keys.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/shared/providers/panel_provider.dart';
 
@@ -33,9 +32,6 @@ import 'package:quantum_ide/l10n/app_localizations.dart';
 
 import 'package:quantum_ide/features/git/presentation/widgets/git_panel.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
-import 'package:quantum_ide/models/project_model.dart';
-import 'package:quantum_ide/core/services/project_service.dart';
-import 'package:quantum_ide/features/terminal/presentation/widgets/apk_signer_widget.dart';
 import 'package:quantum_ide/features/terminal/presentation/widgets/quantum_terminal_tools_modal.dart';
 import 'package:quantum_ide/features/terminal/engine/quantum_link_detector.dart';
 
@@ -44,7 +40,6 @@ import 'package:quantum_ide/features/editor/presentation/widgets/device_mirror_p
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/quantum_ai_agent_panel.dart';
 import 'package:quantum_ide/features/terminal/presentation/widgets/run_build_panels.dart';
-import 'package:quantum_ide/core/services/quantum_ai_agent_service.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 class CopyTextIntent extends Intent {

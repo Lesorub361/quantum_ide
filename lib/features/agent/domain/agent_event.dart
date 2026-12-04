@@ -50,6 +50,12 @@ sealed class AgentEvent {
   const AgentEvent();
 }
 
+/// A new model round-trip (think → act) begins. [step] is zero-based.
+class AgentStepStartedEvent extends AgentEvent {
+  const AgentStepStartedEvent(this.step);
+  final int step;
+}
+
 class AgentStatusEvent extends AgentEvent {
   const AgentStatusEvent(this.status);
   final String status;
@@ -57,6 +63,12 @@ class AgentStatusEvent extends AgentEvent {
 
 class AgentTextDeltaEvent extends AgentEvent {
   const AgentTextDeltaEvent(this.text);
+  final String text;
+}
+
+/// Chain-of-thought streamed by reasoning models.
+class AgentReasoningDeltaEvent extends AgentEvent {
+  const AgentReasoningDeltaEvent(this.text);
   final String text;
 }
 

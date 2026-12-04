@@ -44,7 +44,7 @@ class _FakeProvider implements AIProvider {
 
 void main() {
   test('AgentEngine executes tool calls and compacts long observations', () async {
-    final longOutput = 'X' * 5000;
+    final longOutput = 'X' * 8000;
     final provider = _FakeProvider((idx, req) {
       if (idx == 0) {
         return const [
@@ -103,13 +103,13 @@ void main() {
     final finalMsg = events.whereType<AgentAssistantMessageEvent>().single;
     expect(finalMsg.message.content, 'All done!');
 
-    // By the last request, earlier tool outputs (>1200 chars) must be compacted.
+    // By the last request, earlier tool outputs (>2400 chars) must be compacted.
     final lastReqMessages = provider.capturedRequests.last.messages;
     final compactedTools = lastReqMessages
         .where((m) =>
             m.role == MessageRole.tool &&
             m.content.contains('compacted') &&
-            m.content.length < 1200)
+            m.content.length < 2400)
         .toList();
     expect(compactedTools, isNotEmpty);
 

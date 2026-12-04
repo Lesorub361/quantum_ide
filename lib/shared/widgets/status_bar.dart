@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'package:code_forge/code_forge.dart';
+import 'package:quantum_ide/features/editor/presentation/widgets/cursor_position_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,7 +8,6 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/features/git/presentation/notifiers/git_notifier.dart';
-import 'package:re_editor/re_editor.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_ide/shared/providers/panel_provider.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
@@ -1536,8 +1537,8 @@ class _ShizukuStatusChip extends StatelessWidget {
   }
 }
 
-class _CursorPositionPill extends StatefulWidget {
-  final CodeLineEditingController controller;
+class _CursorPositionPill extends StatelessWidget {
+  final CodeForgeController controller;
   final bool isNarrow;
 
   const _CursorPositionPill({
@@ -1546,66 +1547,22 @@ class _CursorPositionPill extends StatefulWidget {
   });
 
   @override
-  State<_CursorPositionPill> createState() => _CursorPositionPillState();
-}
-
-class _CursorPositionPillState extends State<_CursorPositionPill> {
-  CodeLineEditingValue? _cursorValue;
-  bool _pendingUpdate = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _cursorValue = widget.controller.value;
-    widget.controller.addListener(_onControllerChanged);
-  }
-
-  @override
-  void didUpdateWidget(covariant _CursorPositionPill oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
-      oldWidget.controller.removeListener(_onControllerChanged);
-      _cursorValue = widget.controller.value;
-      widget.controller.addListener(_onControllerChanged);
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.controller.removeListener(_onControllerChanged);
-    super.dispose();
-  }
-
-  void _onControllerChanged() {
-    if (!mounted) return;
-    if (!_pendingUpdate) {
-      _pendingUpdate = true;
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        _pendingUpdate = false;
-        final next = widget.controller.value;
-        if (next.selection.extent != _cursorValue?.selection.extent) {
-          setState(() {
-            _cursorValue = next;
-          });
-        }
-      });
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final pos = _cursorValue?.selection.extent;
-    final lineNum = (pos?.index ?? 0) + 1;
-    final colNum = (pos?.offset ?? 0) + 1;
-    final cursorLabel = widget.isNarrow
-        ? 'Стр $lineNum:$colNum'
-        : AppLocalizations.of(context)!.lineCol(lineNum, colNum);
+    return CursorPositionBuilder(
+      controller: controller,
+      builder: (context, pos) {
+        final lineNum = pos.line + 1;
+        final colNum = pos.column + 1;
+        final cursorLabel = isNarrow
+            ? 'Стр $lineNum:$colNum'
+            : AppLocalizations.of(context)!.lineCol(lineNum, colNum);
 
-    return _StatusBarPill(
-      icon: widget.isNarrow ? null : LucideIcons.navigation,
-      label: cursorLabel,
-      color: Colors.white70,
+        return _StatusBarPill(
+          icon: isNarrow ? null : LucideIcons.navigation,
+          label: cursorLabel,
+          color: Colors.white70,
+        );
+      },
     );
   }
 }

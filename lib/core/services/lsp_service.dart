@@ -13,7 +13,6 @@ import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifi
 
 import '../models/code_diagnostic.dart';
 
-import 'package:re_editor/re_editor.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/services/runtime_service.dart';
 

@@ -7,6 +7,7 @@ import '../domain/ai_provider.dart';
 import '../domain/provider_types.dart';
 import 'openai_streaming.dart';
 import 'sse_parser.dart';
+import 'think_tag_splitter.dart';
 
 /// OpenAI-compatible chat-completions client.
 ///
@@ -80,6 +81,19 @@ class OpenAiCompatibleProvider implements AIProvider {
         case MessageRole.system:
           return {'role': 'system', 'content': m.content};
         case MessageRole.user:
+          if (m.imageDataUrls.isNotEmpty) {
+            return {
+              'role': 'user',
+              'content': [
+                {'type': 'text', 'text': m.content},
+                for (final url in m.imageDataUrls)
+                  {
+                    'type': 'image_url',
+                    'image_url': {'url': url},
+                  },
+              ],
+            };
+          }
           return {'role': 'user', 'content': m.content};
         case MessageRole.assistant:
           return {
@@ -207,6 +221,7 @@ class OpenAiCompatibleProvider implements AIProvider {
     // Accumulate streamed tool-call fragments keyed by their `index`.
     final toolBuilders = <int, ToolCallFragmentBuilder>{};
     String? finishReason;
+    final thinkSplitter = ThinkTagSplitter();
 
     await for (final json in parseSseJsonStream(body1.stream)) {
       final usage = json['usage'];
@@ -225,9 +240,19 @@ class OpenAiCompatibleProvider implements AIProvider {
       final delta = choice['delta'] as Map<String, dynamic>?;
       if (delta == null) continue;
 
+      // DeepSeek / vLLM / llama.cpp use `reasoning_content`; OpenRouter and
+      // recent Ollama use `reasoning`.
+      final reasoning = delta['reasoning_content'] ?? delta['reasoning'];
+      if (reasoning is String && reasoning.isNotEmpty) {
+        yield ReasoningDeltaEvent(reasoning);
+      }
+
       final content = delta['content'];
       if (content is String && content.isNotEmpty) {
-        yield TextDeltaEvent(content);
+        // Some models inline their reasoning as <think>…</think> in the content.
+        final parts = thinkSplitter.feed(content);
+        if (parts.reasoning.isNotEmpty) yield ReasoningDeltaEvent(parts.reasoning);
+        if (parts.text.isNotEmpty) yield TextDeltaEvent(parts.text);
       }
 
       final toolCalls = delta['tool_calls'];
@@ -241,6 +266,10 @@ class OpenAiCompatibleProvider implements AIProvider {
         }
       }
     }
+
+    final tail = thinkSplitter.flush();
+    if (tail.reasoning.isNotEmpty) yield ReasoningDeltaEvent(tail.reasoning);
+    if (tail.text.isNotEmpty) yield TextDeltaEvent(tail.text);
 
     if (toolBuilders.isNotEmpty || finishReason == 'tool_calls') {
       final calls = toolBuilders.entries

@@ -389,6 +389,8 @@ class ChatController extends StateNotifier<ChatState> {
             tokenCount: tokenCount,
           );
           break;
+        case ReasoningDeltaEvent():
+          break;
         case SpeedMetricsEvent(:final tokensPerSecond, :final tokenCount):
           lastTps = tokensPerSecond;
           state = state.copyWith(
@@ -501,6 +503,9 @@ class ChatController extends StateNotifier<ChatState> {
       switch (event) {
         case AgentStatusEvent(:final status):
           state = state.copyWith(status: status);
+          break;
+        case AgentReasoningDeltaEvent():
+        case AgentStepStartedEvent():
           break;
         case AgentTextDeltaEvent(:final text):
           buffer.write(text);

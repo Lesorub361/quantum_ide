@@ -316,7 +316,6 @@ flutter pub run build_runner build
 - [Flutter Documentation](https://flutter.dev/docs)
 - [Android Documentation](https://developer.android.com/)
 - [Project README](./README.md)
-- [Architecture Analysis](./quantum_ide_analysis.md)
 
 ---
 

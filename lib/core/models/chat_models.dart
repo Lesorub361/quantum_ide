@@ -79,6 +79,7 @@ class ChatMessage {
     this.toolCallId,
     this.toolName,
     this.attachments = const [],
+    this.imageDataUrls = const [],
     this.tokensPerSecond,
     this.tokenCount,
     this.createdAt,
@@ -95,6 +96,9 @@ class ChatMessage {
   final String? toolCallId;
   final String? toolName;
   final List<AttachmentMeta> attachments;
+
+  /// Inline images (`data:<mime>;base64,...`) sent together with [content].
+  final List<String> imageDataUrls;
   final double? tokensPerSecond;
   final int? tokenCount;
   final DateTime? createdAt;
@@ -113,6 +117,7 @@ class ChatMessage {
         toolCallId: toolCallId,
         toolName: toolName,
         attachments: attachments,
+        imageDataUrls: imageDataUrls,
         tokensPerSecond: tokensPerSecond ?? this.tokensPerSecond,
         tokenCount: tokenCount ?? this.tokenCount,
         createdAt: createdAt,
@@ -136,6 +141,12 @@ sealed class ChatStreamEvent {
 
 class TextDeltaEvent extends ChatStreamEvent {
   const TextDeltaEvent(this.text);
+  final String text;
+}
+
+/// Chain-of-thought produced by reasoning models (kept separate from the answer).
+class ReasoningDeltaEvent extends ChatStreamEvent {
+  const ReasoningDeltaEvent(this.text);
   final String text;
 }
 
@@ -176,7 +187,7 @@ class GenerationParams {
   const GenerationParams({
     this.temperature = 0.7,
     this.topP = 1.0,
-    this.maxTokens = 4096,
+    this.maxTokens = 8192,
     this.frequencyPenalty = 0.0,
     this.presencePenalty = 0.0,
     this.systemPrompt,
@@ -202,7 +213,7 @@ class GenerationParams {
       GenerationParams(
         temperature: (json['temperature'] as num?)?.toDouble() ?? 0.7,
         topP: (json['topP'] as num?)?.toDouble() ?? 1.0,
-        maxTokens: (json['maxTokens'] as num?)?.toInt() ?? 4096,
+        maxTokens: (json['maxTokens'] as num?)?.toInt() ?? 8192,
         frequencyPenalty:
             (json['frequencyPenalty'] as num?)?.toDouble() ?? 0.0,
         presencePenalty:

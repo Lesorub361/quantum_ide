@@ -1,6 +1,7 @@
 // Ported & adapted from roxum-ide (MIT License) - https://github.com/heckmon/roxum-ide
 
 import 'dart:convert';
+import 'package:quantum_ide/features/editor/utils/forge_controller_ext.dart';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -818,7 +819,7 @@ class RoxumAgenticTools {
       output: jsonEncode({
         'path': _relativePath(active.path),
         'absolutePath': active.path,
-        'lineCount': active.controller.codeLines.length,
+        'lineCount': active.controller.lineCount,
       }),
     );
   }

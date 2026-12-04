@@ -6007,5 +6007,21 @@
   "scrAuto10a0b9": "Copy SHA",
   "scrAuto6c9b40": "Refresh Git tree",
   "scrAuto80a8ba": "Search by message, author, SHA or branch…",
-  "scrAuto198429": "Refresh data"
+  "scrAuto198429": "Refresh data",
+  "apkBuildTab": "APK Build",
+  "apkBuildSetTitle": "Flutter APK build set",
+  "apkBuildSetSubtitle": "Only the tools required to build a Flutter release APK on this device.",
+  "apkBuildCheckAction": "Check set",
+  "apkBuildAllReady": "All build tools are installed.",
+  "apkBuildMissingCount": "{count, plural, =0{All build tools are installed} one{# tool missing} other{# tools missing}}",
+  "apkBuildInstallAndCheck": "Install and check",
+  "apkBuildLogToggle": "Show raw build log",
+  "@apkBuildMissingCount": {
+    "description": "Count of missing APK build tools",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -7910,4 +7910,38 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get scrAuto198429 => 'Mettre à jour les données';
+
+  @override
+  String get apkBuildTab => 'Build APK';
+
+  @override
+  String get apkBuildSetTitle => 'Outils de compilation APK Flutter';
+
+  @override
+  String get apkBuildSetSubtitle =>
+      'Uniquement les outils nécessaires pour compiler un APK de production sur cet appareil.';
+
+  @override
+  String get apkBuildCheckAction => 'Vérifier';
+
+  @override
+  String get apkBuildAllReady => 'Tous les outils sont installés.';
+
+  @override
+  String apkBuildMissingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '# outils manquants',
+      one: '# outil manquant',
+      zero: 'Tous les outils sont installés',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get apkBuildInstallAndCheck => 'Installer et vérifier';
+
+  @override
+  String get apkBuildLogToggle => 'Afficher le journal complet';
 }

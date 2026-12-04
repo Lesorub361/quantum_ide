@@ -7861,4 +7861,40 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get scrAuto198429 => 'Обновить данные';
+
+  @override
+  String get apkBuildTab => 'Сборка APK';
+
+  @override
+  String get apkBuildSetTitle => 'Набор для сборки Flutter APK';
+
+  @override
+  String get apkBuildSetSubtitle =>
+      'Только инструменты, необходимые для сборки релизного APK на этом устройстве.';
+
+  @override
+  String get apkBuildCheckAction => 'Проверить набор';
+
+  @override
+  String get apkBuildAllReady => 'Все инструменты для сборки установлены.';
+
+  @override
+  String apkBuildMissingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Не хватает # инструмента',
+      many: 'Не хватает # инструментов',
+      few: 'Не хватает # инструментов',
+      one: 'Не хватает # инструмента',
+      zero: 'Все инструменты для сборки установлены',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get apkBuildInstallAndCheck => 'Установить и проверить';
+
+  @override
+  String get apkBuildLogToggle => 'Показать полный лог сборки';
 }

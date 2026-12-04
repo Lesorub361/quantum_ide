@@ -29,7 +29,6 @@ class SettingsState {
   final bool formatOnSave;
   final bool hardwareKeyboardMode;
   final bool syncAppWithTerminalPalette;
-  final bool useCodeCrafterEditor;
   final String deepseekApiKey;
   final String openrouterApiKey;
   final String openaiApiKey;
@@ -70,7 +69,6 @@ class SettingsState {
     this.formatOnSave = false,
     this.hardwareKeyboardMode = false,
     this.syncAppWithTerminalPalette = true,
-    this.useCodeCrafterEditor = true,
     this.deepseekApiKey = '',
     this.openrouterApiKey = '',
     this.openaiApiKey = '',
@@ -113,7 +111,6 @@ class SettingsState {
     bool? formatOnSave,
     bool? hardwareKeyboardMode,
     bool? syncAppWithTerminalPalette,
-    bool? useCodeCrafterEditor,
     String? deepseekApiKey,
     String? openrouterApiKey,
     String? openaiApiKey,
@@ -157,7 +154,6 @@ class SettingsState {
       hardwareKeyboardMode: hardwareKeyboardMode ?? this.hardwareKeyboardMode,
       syncAppWithTerminalPalette:
           syncAppWithTerminalPalette ?? this.syncAppWithTerminalPalette,
-      useCodeCrafterEditor: useCodeCrafterEditor ?? this.useCodeCrafterEditor,
       deepseekApiKey: deepseekApiKey ?? this.deepseekApiKey,
       openrouterApiKey: openrouterApiKey ?? this.openrouterApiKey,
       openaiApiKey: openaiApiKey ?? this.openaiApiKey,
@@ -205,7 +201,6 @@ class SettingsService extends StateNotifier<SettingsState> {
   static const _keyFormatOnSave = 'settings_format_on_save_v2';
   static const _keyHardwareKeyboard = 'settings_hardware_keyboard_mode';
   static const _keySyncPalette = 'settings_sync_app_with_terminal_palette';
-  static const _keyUseCodeCrafter = 'settings_use_code_crafter_editor';
   static const _keyDeepseekApiKey = 'settings_deepseek_api_key';
   static const _keyOpenrouterApiKey = 'settings_openrouter_api_key';
   static const _keyOpenaiApiKey = 'settings_openai_api_key';
@@ -251,7 +246,6 @@ class SettingsService extends StateNotifier<SettingsState> {
       formatOnSave: prefs.getBool(_keyFormatOnSave) ?? false,
       hardwareKeyboardMode: prefs.getBool(_keyHardwareKeyboard) ?? false,
       syncAppWithTerminalPalette: prefs.getBool(_keySyncPalette) ?? true,
-      useCodeCrafterEditor: prefs.getBool(_keyUseCodeCrafter) ?? true,
       deepseekApiKey: prefs.getString(_keyDeepseekApiKey) ?? '',
       openrouterApiKey: prefs.getString(_keyOpenrouterApiKey) ?? '',
       openaiApiKey: prefs.getString(_keyOpenaiApiKey) ?? '',
@@ -280,11 +274,6 @@ class SettingsService extends StateNotifier<SettingsState> {
   Future<void> setSyncAppWithTerminalPalette(bool enabled) => _update(
     state.copyWith(syncAppWithTerminalPalette: enabled),
     () => _prefs.setBool(_keySyncPalette, enabled),
-  );
-
-  Future<void> setUseCodeCrafterEditor(bool enabled) => _update(
-    state.copyWith(useCodeCrafterEditor: enabled),
-    () => _prefs.setBool(_keyUseCodeCrafter, enabled),
   );
 
   Future<void> applyWorkspacePreset({

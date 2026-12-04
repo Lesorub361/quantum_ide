@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:re_editor/re_editor.dart';
+import 'package:code_forge/code_forge.dart';
+import 'package:quantum_ide/features/editor/utils/forge_controller_ext.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:conduit_vt/conduit_vt.dart' as xt;
@@ -32,7 +33,8 @@ import 'package:quantum_ide/features/terminal/presentation/notifiers/dedicated_t
 class EditorFile {
   final String path;
   final String name;
-  final CodeLineEditingController controller;
+  final CodeForgeController controller;
+  final UndoRedoController undoController;
   final String originalContent;
   final List<DiffMarker> diffMarkers;
   final List<CodeDiagnostic> diagnostics;
@@ -45,6 +47,7 @@ class EditorFile {
     required this.path,
     required this.name,
     required this.controller,
+    UndoRedoController? undoController,
     required this.originalContent,
     this.diffMarkers = const [],
     this.diagnostics = const [],
@@ -52,11 +55,11 @@ class EditorFile {
     this.isImage = false,
     this.isDiffView = false,
     this.isMarkdownPreview = false,
-  });
+  }) : undoController = undoController ?? UndoRedoController();
 
   EditorFile copyWith({
     bool? isModified,
-    CodeLineEditingController? controller,
+    CodeForgeController? controller,
     List<DiffMarker>? diffMarkers,
     List<CodeDiagnostic>? diagnostics,
     String? originalContent,
@@ -68,6 +71,7 @@ class EditorFile {
       path: path,
       name: name,
       controller: controller ?? this.controller,
+      undoController: undoController,
       isModified: isModified ?? this.isModified,
       originalContent: originalContent ?? this.originalContent,
       diffMarkers: diffMarkers ?? this.diffMarkers,
@@ -132,7 +136,8 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
   Timer? _diffTimer;
   final Map<String, Timer> _autoSaveTimers = {};
   final Set<String> _savingPaths = {};
-  final Map<String, CodeLines> _lastCodeLines = {};
+  /// Версия содержимого (contentVersion) на момент последней обработки правки.
+  final Map<String, int> _lastVersions = {};
   final DiffService _diffService = DiffService();
   static const int _maxOpenFiles = 10;
 
@@ -204,7 +209,7 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
       );
       if (line != null && column != null) {
         final controller = state.openFiles[existingIndex].controller;
-        controller.selection = CodeLineSelection.fromPosition(position: CodeLinePosition(index: line, offset: column));
+        controller.moveCursorTo(line, column);
       }
       _persistWorkspaceFiles();
       return;
@@ -229,9 +234,7 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
         lowerPath.endsWith('.ico');
 
     if (isImg) {
-      final controller = CodeLineEditingController(
-        codeLines: CodeLines.fromText(''),
-      );
+      final controller = CodeForgeController();
       final newFile = EditorFile(
         path: path,
         name: path.split(Platform.pathSeparator).last,
@@ -269,12 +272,10 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
         );
       }
       
-      final controller = CodeLineEditingController(
-        codeLines: CodeLines.fromText(content),
-      );
+      final controller = _createController(content);
 
       if (line != null && column != null) {
-        controller.selection = CodeLineSelection.fromPosition(position: CodeLinePosition(index: line, offset: column));
+        controller.moveCursorTo(line, column);
       }
  
       final newFile = EditorFile(
@@ -285,15 +286,7 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
         isDiffView: isDiffView,
       );
 
-      _lastCodeLines[path] = controller.codeLines;
-      controller.addListener(() {
-        final currentLines = controller.codeLines;
-        if (!identical(_lastCodeLines[path], currentLines)) {
-          _lastCodeLines[path] = currentLines;
-          _handleContentChange(path);
-        }
-        _handleCursorMove(path);
-      });
+      _attachControllerListeners(path, controller);
 
       final newList = [...state.openFiles, newFile];
       state = state.copyWith(
@@ -393,6 +386,26 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
     state = state.copyWith(openFiles: newOpenFiles);
   }
 
+  CodeForgeController _createController(String content) {
+    final controller = CodeForgeController();
+    controller.text = content;
+    // `text=` ставит курсор в конец документа — возвращаем его в начало.
+    controller.selection = const TextSelection.collapsed(offset: 0);
+    return controller;
+  }
+
+  void _attachControllerListeners(String path, CodeForgeController controller) {
+    _lastVersions[path] = controller.contentVersion;
+    controller.addListener(() {
+      final version = controller.contentVersion;
+      if (_lastVersions[path] != version) {
+        _lastVersions[path] = version;
+        _handleContentChange(path);
+      }
+      _handleCursorMove(path);
+    });
+  }
+
   void _handleContentChange(String path, {bool triggerAutoSave = true}) {
     if (_isReloadingFromDisk) return;
     final index = state.openFiles.indexWhere((f) => f.path == path);
@@ -458,17 +471,24 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
     final collabService = ref.read(collaborationProvider.notifier);
     if (collabService.isApplyingRemoteChange) return;
 
-    final extent = selection.extent;
-    final base = selection.base;
+    final controller = file.controller;
+    if (controller.length == 0) return;
+    final extent = controller.cursorPosition;
+    CursorPosition positionOf(int offset) {
+      final safe = offset.clamp(0, controller.length);
+      final line = controller.getLineAtOffset(safe);
+      return CursorPosition(line, safe - controller.getLineStartOffset(line));
+    }
+    final base = positionOf(selection.baseOffset);
 
     collabService.handleLocalCursorMove(
       path,
-      extent.index,
-      extent.offset,
-      selection.isCollapsed ? -1 : base.index,
-      selection.isCollapsed ? -1 : base.offset,
-      selection.isCollapsed ? -1 : extent.index,
-      selection.isCollapsed ? -1 : extent.offset,
+      extent.line,
+      extent.column,
+      selection.isCollapsed ? -1 : base.line,
+      selection.isCollapsed ? -1 : base.column,
+      selection.isCollapsed ? -1 : extent.line,
+      selection.isCollapsed ? -1 : extent.column,
     );
   }
 
@@ -513,7 +533,7 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
     final index = state.openFiles.indexWhere((f) => f.path == fullPath || p.basename(f.path) == p.basename(targetPathOrName));
     if (index != -1) {
       final file = state.openFiles[index];
-      file.controller.text = newContent;
+      file.controller.replaceAllText(newContent);
       _updateDiff(file.path);
       _handleContentChange(file.path, triggerAutoSave: false);
       _autoSaveTimers[file.path]?.cancel();
@@ -527,9 +547,10 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
     final path = closingFile.path;
     _autoSaveTimers[path]?.cancel();
     _autoSaveTimers.remove(path);
-    _lastCodeLines.remove(path);
+    _lastVersions.remove(path);
     try {
       closingFile.controller.dispose();
+      closingFile.undoController.dispose();
     } catch (_) {}
 
     final newList = List<EditorFile>.from(state.openFiles);
@@ -847,7 +868,7 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
         return EditorFile(
           path: path,
           name: path.split(Platform.pathSeparator).last,
-          controller: CodeLineEditingController(codeLines: CodeLines.fromText('')),
+          controller: CodeForgeController(),
           originalContent: '',
           isImage: true,
         );
@@ -856,18 +877,8 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
       final content = await _readTextFile(path);
       if (content == null) return null;
       
-      final controller = CodeLineEditingController(
-        codeLines: CodeLines.fromText(content),
-      );
-      _lastCodeLines[path] = controller.codeLines;
-      controller.addListener(() {
-        final currentLines = controller.codeLines;
-        if (!identical(_lastCodeLines[path], currentLines)) {
-          _lastCodeLines[path] = currentLines;
-          _handleContentChange(path);
-        }
-        _handleCursorMove(path);
-      });
+      final controller = _createController(content);
+      _attachControllerListeners(path, controller);
       
       final editorFile = EditorFile(
         path: path,
@@ -906,9 +917,10 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
     for (final file in state.openFiles) {
       try {
         file.controller.dispose();
+        file.undoController.dispose();
       } catch (_) {}
     }
-    _lastCodeLines.clear();
+    _lastVersions.clear();
     state = EditorState();
   }
 
@@ -979,8 +991,8 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
 
         _isReloadingFromDisk = true;
         try {
-          openFile.controller.text = content;
-          _lastCodeLines[normalisedPath] = openFile.controller.codeLines;
+          openFile.controller.replaceAllText(content);
+          _lastVersions[normalisedPath] = openFile.controller.contentVersion;
         } finally {
           _isReloadingFromDisk = false;
         }
@@ -1124,9 +1136,9 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
     if (path == null) return;
     
     final file = state.openFiles[state.activeTabIndex];
-    final cursor = file.controller.selection.extent;
+    final cursor = file.controller.cursorPosition;
     
-    final locations = await _lspService.getDefinition(path, cursor.index, cursor.offset);
+    final locations = await _lspService.getDefinition(path, cursor.line, cursor.column);
     if (locations.isNotEmpty) {
       final loc = locations.first;
       final targetUri = Uri.parse(loc.uri);
@@ -1142,9 +1154,9 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
     if (path == null) return null;
     
     final file = state.openFiles[state.activeTabIndex];
-    final cursor = file.controller.selection.extent;
+    final cursor = file.controller.cursorPosition;
     
-    return await _lspService.getHover(path, cursor.index, cursor.offset);
+    return await _lspService.getHover(path, cursor.line, cursor.column);
   }
 
   Future<List<Location>> getReferences() async {
@@ -1152,9 +1164,9 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
     if (path == null) return [];
     
     final file = state.openFiles[state.activeTabIndex];
-    final cursor = file.controller.selection.extent;
+    final cursor = file.controller.cursorPosition;
     
-    return await _lspService.getReferences(path, cursor.index, cursor.offset);
+    return await _lspService.getReferences(path, cursor.line, cursor.column);
   }
 
   Future<void> rename(String newName) async {
@@ -1162,9 +1174,9 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
     if (path == null) return;
     
     final file = state.openFiles[state.activeTabIndex];
-    final cursor = file.controller.selection.extent;
+    final cursor = file.controller.cursorPosition;
     
-    await _lspService.rename(path, cursor.index, cursor.offset, newName);
+    await _lspService.rename(path, cursor.line, cursor.column, newName);
   }
 
   Future<void> formatActiveFile() async {
@@ -1255,8 +1267,8 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
     // Update controller without triggering recursive auto-save/LSP loops
     _isReloadingFromDisk = true;
     try {
-      controller.text = currentText;
-      _lastCodeLines[filePath] = controller.codeLines;
+      controller.replaceAllText(currentText);
+      _lastVersions[filePath] = controller.contentVersion;
     } finally {
       _isReloadingFromDisk = false;
     }
@@ -1331,7 +1343,7 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
     final updatedCurrent = newCurrent.toString();
     
     // Update the controller and state
-    file.controller.text = updatedCurrent;
+    file.controller.replaceAllText(updatedCurrent);
     final newOpenFiles = List<EditorFile>.from(state.openFiles);
     newOpenFiles[index] = file.copyWith(
       originalContent: updatedOriginal,

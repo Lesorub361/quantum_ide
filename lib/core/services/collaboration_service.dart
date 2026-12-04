@@ -10,7 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
-import 'package:re_editor/re_editor.dart';
+import 'package:quantum_ide/features/editor/utils/forge_controller_ext.dart';
 
 // Vibrant user colors for Live Share cursor overlays
 final List<Color> _userColors = [
@@ -862,7 +862,7 @@ class CollaborationService extends StateNotifier<CollaborationState> {
       if (idx != -1) {
         final controller = editorState.openFiles[idx].controller;
         if (controller.text != content) {
-          controller.text = content;
+          controller.replaceAllText(content);
         }
       } else {
         final file = File(absolutePath);
@@ -903,16 +903,7 @@ class CollaborationService extends StateNotifier<CollaborationState> {
         final selection = controller.selection;
 
         if (controller.text != newText) {
-          controller.text = newText;
-          // Restore and clamp selection
-          try {
-            controller.selection = CodeLineSelection(
-              baseIndex: selection.baseIndex.clamp(0, controller.codeLines.length - 1),
-              baseOffset: selection.baseOffset,
-              extentIndex: selection.extentIndex.clamp(0, controller.codeLines.length - 1),
-              extentOffset: selection.extentOffset,
-            );
-          } catch (_) {}
+          controller.replaceAllText(newText);
         }
       } else {
         final file = File(absolutePath);

@@ -32,7 +32,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 7, vsync: this);
+    _tabController = TabController(length: 8, vsync: this);
     _envInfoFuture = ref.read(runtimeServiceProvider).inspectEnvironment();
     _tabController.addListener(() {
       setState(() {
@@ -73,6 +73,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
         'build_system' =>
           pkg.category == 'System' || pkg.category == 'Build Tools',
         'sdk_platforms' => pkg.category == 'SDK Platforms',
+        'apk_build' => apkBuildPackageIds.contains(pkg.id),
         _ => true,
       };
       return matchesSearch && matchesTab;
@@ -98,6 +99,9 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
     if (tabType == 'all' && _searchQuery.isEmpty) {
       headers.add(_buildEnvironmentHeroCard(context, ref));
       headers.add(_buildSystemCleanerCard(context, ref));
+    }
+    if (tabType == 'apk_build' && _searchQuery.isEmpty) {
+      headers.add(_buildApkBuildHeader(context, ref, allPackages));
     }
     if (showReleaseEngineHero) {
       headers.add(_buildReleaseEngineHeroCard(context, ref));
@@ -371,6 +375,7 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                     Tab(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text(AppLocalizations.of(context)!.tabTools))),
                     Tab(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text(AppLocalizations.of(context)!.tabBuild))),
                     Tab(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text(AppLocalizations.of(context)!.tabSdkPlatforms))),
+                    Tab(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text(AppLocalizations.of(context)!.apkBuildTab))),
                     Tab(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Text(AppLocalizations.of(context)!.tabPubLibraries))),
                   ],
                 ),
@@ -389,12 +394,166 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
                       _buildPackageList(context, ref, 'tools'),
                       _buildPackageList(context, ref, 'build_system'),
                       _buildPackageList(context, ref, 'sdk_platforms'),
+                      _buildPackageList(context, ref, 'apk_build'),
                       _buildPubMarketplaceTab(context, ref),
                     ],
                   ),
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildApkBuildHeader(
+    BuildContext context,
+    WidgetRef ref,
+    List<OptionalPackage> allPackages,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
+    final missing = allPackages
+        .where((p) => apkBuildPackageIds.contains(p.id) && !p.isInstalled)
+        .toList();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF111520),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(LucideIcons.hammer, color: Colors.cyanAccent, size: 19),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  l10n.apkBuildSetTitle,
+                  style: GoogleFonts.outfit(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            l10n.apkBuildSetSubtitle,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: const Color(0xFFCBD5E1),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            l10n.apkBuildMissingCount(missing.length),
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: missing.isEmpty ? Colors.greenAccent : Colors.amberAccent,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () => _showApkBuildCheckDialog(context, allPackages),
+              icon: const Icon(LucideIcons.stethoscope, size: 16),
+              label: Text(l10n.apkBuildCheckAction),
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.cyanAccent.withValues(alpha: 0.18),
+                foregroundColor: Colors.cyanAccent,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showApkBuildCheckDialog(
+    BuildContext context,
+    List<OptionalPackage> allPackages,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
+    final tools = allPackages
+        .where((p) => apkBuildPackageIds.contains(p.id))
+        .toList();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF131722),
+        title: Text(
+          l10n.apkBuildSetTitle,
+          style: GoogleFonts.outfit(
+            fontWeight: FontWeight.bold,
+            fontSize: 17,
+            color: Colors.white,
+          ),
+        ),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final pkg in tools)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Icon(
+                          pkg.isInstalled
+                              ? LucideIcons.circle_check
+                              : LucideIcons.circle_dashed,
+                          size: 14,
+                          color: pkg.isInstalled
+                              ? Colors.greenAccent
+                              : Colors.white54,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            PackageDetailsDialog.getPackageName(pkg, l10n),
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        if (!pkg.isInstalled)
+                          TextButton(
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              PackageInstallDialog.show(context, pkg);
+                            },
+                            child: Text(
+                              l10n.apkBuildInstallAndCheck,
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.close),
           ),
         ],
       ),

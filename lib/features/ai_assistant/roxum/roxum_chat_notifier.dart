@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart' show CancelToken;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
@@ -18,15 +19,12 @@ import 'package:quantum_ide/features/agent/domain/agent_event.dart';
 import 'package:quantum_ide/features/agent/domain/agent_tool.dart' as ps;
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_provider_factory.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_skill_loader.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_tool_catalog.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/features/mcp/application/mcp_controller.dart';
-import 'package:quantum_ide/features/providers/data/anthropic_provider.dart';
-import 'package:quantum_ide/features/providers/data/gemini_provider.dart';
-import 'package:quantum_ide/features/providers/data/openai_compatible_provider.dart';
 import 'package:quantum_ide/features/providers/domain/ai_provider.dart';
-import 'package:quantum_ide/features/providers/domain/provider_types.dart';
 import 'package:quantum_ide/shared/widgets/confirm_action_sheet.dart'
     show ConfirmResult;
 
@@ -299,6 +297,8 @@ class RoxumChatSession {
   }
 }
 
+const Object _keep = Object();
+
 class RoxumChatState {
   final List<RoxumChatSession> sessions;
   final String currentSessionId;
@@ -312,6 +312,9 @@ class RoxumChatState {
   final List<RoxumModelOption> discoveredCustomModels;
   final bool isRefreshingModels;
 
+  /// Short transient label of what the agent is doing right now.
+  final String? statusLine;
+
   const RoxumChatState({
     required this.sessions,
     required this.currentSessionId,
@@ -324,6 +327,7 @@ class RoxumChatState {
     this.openRouterLimits,
     this.discoveredCustomModels = const [],
     this.isRefreshingModels = false,
+    this.statusLine,
   });
 
   RoxumChatSession get currentSession {
@@ -345,6 +349,7 @@ class RoxumChatState {
     OpenRouterKeyLimits? openRouterLimits,
     List<RoxumModelOption>? discoveredCustomModels,
     bool? isRefreshingModels,
+    Object? statusLine = _keep,
   }) {
     return RoxumChatState(
       sessions: sessions ?? this.sessions,
@@ -359,6 +364,9 @@ class RoxumChatState {
       discoveredCustomModels:
           discoveredCustomModels ?? this.discoveredCustomModels,
       isRefreshingModels: isRefreshingModels ?? this.isRefreshingModels,
+      statusLine: identical(statusLine, _keep)
+          ? this.statusLine
+          : statusLine as String?,
     );
   }
 }
@@ -368,7 +376,6 @@ final roxumChatProvider = NotifierProvider<RoxumChatNotifier, RoxumChatState>(
 );
 
 class RoxumChatNotifier extends Notifier<RoxumChatState> {
-  final RoxumAiClient _client = RoxumAiClient();
   CancelToken? _activeCancelToken;
   bool _cancelled = false;
   int _activeRunToken = 0;
@@ -385,7 +392,6 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   RoxumChatState build() {
     ref.onDispose(() {
       _activeCancelToken?.cancel('disposed');
-      _client.cancel();
     });
     final workspacePath = ref.watch(
       workspaceProvider.select((w) => w.currentPath),
@@ -537,8 +543,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     _cancelled = true;
     _activeCancelToken?.cancel('stopped_by_user');
     _activeCancelToken = null;
-    _client.cancel();
-    state = state.copyWith(isGenerating: false);
+    state = state.copyWith(isGenerating: false, statusLine: null);
   }
 
   Future<void> keepEdit(String filePath) async {
@@ -914,44 +919,20 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         activeFilePath: activeFilePath,
       );
 
-      final systemPrompt = state.chatMode == RoxumChatMode.agent
-          ? 'You are Roxum, an autonomous Staff Software Engineer inside QuantumIDE (PocketStrike execution engine).\n'
-                'Workspace: "$workspace"${guestWorkspace != workspace ? ' (shell path: "$guestWorkspace")' : ''}.'
-                '${activeFilePath != null ? ' Active file: "$activeFilePath".' : ''}\n\n'
-                'CORE OPERATING PRINCIPLES:\n'
-                '1) ACT DIRECTLY WITH TOOLS: Execute tasks end-to-end using real tool calls (`readFile`, `writeFile`, `editFile`, `multiEditFile`, `listFiles`, `globSearchFiles`, `grepInFiles`, `getLspDiagnostics`, `runCommand`). NEVER stop mid-task with promises like "Исправлю:" / "Let me fix:" or dump unapplied code into chat.\n'
-                '2) ZERO WASTED STEPS: Do NOT call `checkEnvironment` unless a shell command failed with `command not found`. `readFile` reads up to 1200 lines in ONE call — read full files directly instead of making many tiny 15-line reads. Always use workspace-relative paths (e.g. `lib/main.dart`).\n'
-                '3) CREATING NEW GAMES & APPS (MODULAR + MOBILE-PLAYABLE): When the user asks to CREATE a game or app (e.g. "создай игру...", "сделай приложение..."), NEVER cram 500-1000 lines into a single `lib/main.dart`, and NEVER stop after merely patching 1-2 lint errors in an old/broken/desktop-only `lib/main.dart` stub! Split cleanly into focused modules of 120-260 lines each (`lib/models/...`, `lib/game/...` or `lib/controllers/...`, `lib/widgets/...`) wired from a clean `lib/main.dart`. For Flutter games on Android/mobile, ALWAYS include working on-screen touch controls (virtual D-pad/joystick + Attack/Mine/Place/Jump buttons) alongside optional keyboard support.\n'
-                '4) SURGICAL EDITS & MULTIEDIT: When fixing bugs or modifying existing features, NEVER rewrite whole files with `writeFile` and NEVER use placeholders like `// ... existing code`. Pass a native JSON array (NOT a string) to `multiEditFile` to apply multiple fixes in ONE call, and include 2-3 surrounding lines in `oldText` so it uniquely matches.\n'
-                '5) FOLLOW THE USER\'S SCOPE: `writeFile`, `editFile`, and `multiEditFile` append `[Diagnostics for ...]`. ALWAYS fix every `error •` until `0 error(s)`. If the user asked to fix warnings/errors/lints, fix ALL `warning`s too (unused_field, unused_local_variable, unused_element, ...). Fix `info`/`deprecated_member_use` ONLY if the user explicitly asked for them. NEVER silence a lint with a workaround (e.g. `dynamic` for `strict_top_level_inference` — use the real type such as `DragDownDetails`, or an explicit `// ignore:` only when the user agreed).\\n'
-                '   - BEFORE deleting a field/method/class/variable, `grepInFiles` for its usages (or read the whole file once). If it is still used, remove the usage first or keep the symbol. Tool results containing `[WARNING: edit removed declaration(s) that are still used` MUST be fixed immediately.\\n'
-                '   - Never claim a problem is fixed unless the latest `getLspDiagnostics` output confirms it. Run `getLspDiagnostics` once at the end.\\n'
-                '   - Reads are cached per run: a repeated `readFile` of an unchanged file returns `ALREADY READ` plus a compact outline. NEVER re-read a file already read in this turn — it wastes tokens and adds no information. Edit surgically using the earlier output, the outline and diagnostics. Pass explicit startLine/endLine only for lines truly not shown.\\n'
-                '   - PARALLEL CALLS: when several tool calls are independent (reading several files, several greps), issue them ALL in ONE step instead of one by one.\\n'
-                '6) MODERN FLUTTER / DART RULES:\n'
-                '   - Keyboard events: NEVER use `RawKeyEvent`, `RawKeyDownEvent`, `RawKeyboardListener`, `Focus(onKey: ...)`, or `KeyboardListener`! Use ONLY `Focus(autofocus: true, onKeyEvent: (node, event) { if (event is KeyDownEvent) { ... } return KeyEventResult.handled; })` with `import \'package:flutter/services.dart\';`.\n'
-                '   - Colors & Const: `Color` has NO `*` operator — use `Color.lerp(...)` or `.withValues(alpha: ...)`. Never put `\${...}` string interpolation or runtime getters inside `const` widgets (`const Text(...)`).\n'
-                '   - Packages & SDK lints: Add packages via `runCommand` (`flutter pub add <pkg>`). If `pubspec.yaml` has broken/non-existent dependencies or SDK constraints causing analyzer errors, fix `pubspec.yaml` and run `flutter pub get`. IGNORE the Flutter 3.50.0 `info` lint about `package:flutter/material.dart` / `package:material_ui/material_ui.dart` — NEVER search `/root/flutter` or try to replace `package:flutter/material.dart`. NEVER pass paths outside the workspace to `grepInFiles`/`globSearchFiles`/`readFile`.\n'
-                '7) FINAL ANSWER: The IDE appends an automatic, verified list of changed files and diagnostics counts. Your final text must be a SHORT explanation (what/why, 1-5 lines) — do NOT list files or error counts yourself. NEVER call a tool named `finish` or `done` — to finish, simply reply with plain text and no tool calls.'
-                '$projectBlocks'
-                '$matchedSkillsBlock\n'
-                'Always respond in the user\'s language.'
-          : 'You are a helpful coding assistant inside QuantumIDE. '
-                '${activeFilePath != null ? 'Active file: "$activeFilePath". ' : ''}'
-                '$projectBlocks'
-                '$matchedSkillsBlock\n'
-                'Respond concisely in the user\'s language.';
+      final systemPrompt = await _buildSystemPrompt(
+        isAgent: state.chatMode == RoxumChatMode.agent,
+        workspace: workspace,
+        guestWorkspace: guestWorkspace,
+        activeFilePath: activeFilePath,
+        projectBlocks: projectBlocks,
+        skillsBlock: matchedSkillsBlock,
+      );
 
       final textBuffer = StringBuffer(trimmed);
-      final imageParts = <Map<String, dynamic>>[];
+      final imageDataUrls = <String>[];
       for (final att in attachments) {
         if (att.isImage) {
-          imageParts.add({
-            'type': 'image_url',
-            'image_url': {
-              'url': 'data:${att.mimeType};base64,${att.base64Data}',
-            },
-          });
+          imageDataUrls.add('data:${att.mimeType};base64,${att.base64Data}');
         } else if (att.textContent != null && att.textContent!.isNotEmpty) {
           textBuffer.write(
             '\n\n<attached_file name="${att.name}">\n${att.textContent}\n</attached_file>',
@@ -963,45 +944,33 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         }
       }
 
-      final dynamic currentUserContent = imageParts.isEmpty
-          ? textBuffer.toString()
-          : [
-              {'type': 'text', 'text': textBuffer.toString()},
-              ...imageParts,
-            ];
-
-      final history = <Map<String, dynamic>>[
-        {'role': 'system', 'content': systemPrompt},
-        for (final t in baseTurns) ...[
-          {'role': 'user', 'content': t.userRequest},
-          if (t.aiResponse.isNotEmpty || t.fileEdits.isNotEmpty)
-            {
-              'role': 'assistant',
-              'content': _buildTurnHistorySummary(t, workspace),
-            },
-        ],
-        {'role': 'user', 'content': currentUserContent},
-      ];
-
-      final answerBuffer = StringBuffer();
-      final stepTextBuffer = StringBuffer();
       final callRecordIds = <String, String>{};
-      final turnMessages = history
-          .map(
-            (m) => ChatMessage(
-              id: m['id']?.toString() ?? '',
-              role: switch (m['role']?.toString()) {
-                'system' => MessageRole.system,
-                'user' => MessageRole.user,
-                'tool' => MessageRole.tool,
-                _ => MessageRole.assistant,
-              },
-              content: m['content']?.toString() ?? '',
-              toolCallId: m['tool_call_id']?.toString(),
-              toolName: m['name']?.toString(),
+      final turnMessages = <ChatMessage>[
+        ChatMessage(
+          id: 'system',
+          role: MessageRole.system,
+          content: systemPrompt,
+        ),
+        for (final t in baseTurns) ...[
+          ChatMessage(
+            id: 'u_${t.id}',
+            role: MessageRole.user,
+            content: t.userRequest,
+          ),
+          if (t.aiResponse.isNotEmpty || t.fileEdits.isNotEmpty)
+            ChatMessage(
+              id: 'a_${t.id}',
+              role: MessageRole.assistant,
+              content: _buildTurnHistorySummary(t, workspace),
             ),
-          )
-          .toList();
+        ],
+        ChatMessage(
+          id: 'u_$turnId',
+          role: MessageRole.user,
+          content: textBuffer.toString(),
+          imageDataUrls: imageDataUrls,
+        ),
+      ];
 
       final provider = _buildPocketStrikeProvider(model);
       final cancelToken = CancelToken();
@@ -1026,73 +995,99 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         'replaceAllInFile',
       };
 
-      var lastTextFlush = DateTime.fromMillisecondsSinceEpoch(0);
+      final stepTextBuffer = StringBuffer();
+      final reasoningBuffer = StringBuffer();
+      var lastStreamFlush = DateTime.fromMillisecondsSinceEpoch(0);
       var textDirty = false;
-      void flushText() {
-        if (!textDirty) return;
-        textDirty = false;
-        lastTextFlush = DateTime.now();
-        handleAssistantText(stepTextBuffer.toString());
+      var reasoningDirty = false;
+      void flushStream() {
+        if (!textDirty && !reasoningDirty) return;
+        lastStreamFlush = DateTime.now();
+        if (reasoningDirty) {
+          reasoningDirty = false;
+          handleReasoningText(reasoningBuffer.toString());
+        }
+        if (textDirty) {
+          textDirty = false;
+          handleAssistantText(stepTextBuffer.toString());
+        }
       }
 
-      // 24 tool rounds is enough for a focused fix; higher caps let weak
+      void setStatus(String? status) {
+        if (state.statusLine != status) {
+          state = state.copyWith(statusLine: status);
+        }
+      }
+
+      // Text of the last step that produced any: that is the final answer;
+      // earlier steps are narration shown on the timeline only.
+      var lastNonEmptyStepText = '';
+      final isAgentMode = state.chatMode == RoxumChatMode.agent;
+
+      // 24 tool rounds is enough for a focused task; higher caps let weak
       // models burn hundreds of thousands of tokens re-reading the same files.
-      await for (final event in AgentEngine(maxSteps: 24).run(
+      await for (final event in AgentEngine(
+        maxSteps: 24,
+        maxContextChars: _contextBudgetChars(model),
+      ).run(
         provider: provider,
         history: turnMessages,
         model: model.model,
-        params: GenerationParams(systemPrompt: systemPrompt),
+        params: GenerationParams(
+          systemPrompt: systemPrompt,
+          temperature: isAgentMode ? 0.2 : 0.5,
+        ),
         tools: agentTools,
         policy: ps.ConfirmationPolicy.autonomous,
         cancelToken: cancelToken,
         requestConfirmation: (tool, call) async => ConfirmResult.allow,
       )) {
-        // Любое не-текстовое событие сначала сбрасывает накопленный текст,
-        // чтобы порядок на таймлайне не нарушался.
-        if (event is! AgentTextDeltaEvent) flushText();
+        // Any non-streaming event first flushes pending text so the timeline
+        // keeps its order.
+        if (event is! AgentTextDeltaEvent &&
+            event is! AgentReasoningDeltaEvent) {
+          flushStream();
+        }
         switch (event) {
-          case AgentStatusEvent(:final status):
-            if (status.startsWith('Thinking') && stepTextBuffer.isNotEmpty) {
-              currentStep++;
-              stepTextBuffer.clear();
-              stepStartedAt = DateTime.now();
+          case AgentStepStartedEvent(:final step):
+            if (stepTextBuffer.toString().trim().isNotEmpty) {
+              lastNonEmptyStepText = stepTextBuffer.toString();
             }
-            handleReasoningText(status);
+            if (step > 0) currentStep = step;
+            stepTextBuffer.clear();
+            reasoningBuffer.clear();
+            stepStartedAt = DateTime.now();
+          case AgentStatusEvent(:final status):
+            setStatus(status);
+          case AgentReasoningDeltaEvent(:final text):
+            reasoningBuffer.write(text);
+            reasoningDirty = true;
+            if (DateTime.now().difference(lastStreamFlush).inMilliseconds >=
+                80) {
+              flushStream();
+            }
           case AgentTextDeltaEvent(:final text):
-            answerBuffer.write(text);
             stepTextBuffer.write(text);
             textDirty = true;
-            // Не чаще ~16 раз/с: иначе каждый токен перестраивает чат и markdown.
-            if (DateTime.now().difference(lastTextFlush).inMilliseconds >= 60) {
-              flushText();
+            setStatus(null);
+            // ~12 UI updates/s: per-token rebuilds of the markdown tree lag.
+            if (DateTime.now().difference(lastStreamFlush).inMilliseconds >=
+                80) {
+              flushStream();
             }
           case AgentToolCallStartedEvent(:final call):
-            try {
-              if (call.argumentsJson.isNotEmpty) {
-                callArgs[call.id] = Map<String, dynamic>.from(
-                  jsonDecode(call.argumentsJson) as Map,
-                );
-              }
-            } catch (_) {}
+            final parsedArgs = _tryDecodeArgs(call.argumentsJson);
+            if (parsedArgs != null) callArgs[call.id] = parsedArgs;
             final recordId = callRecordIds.putIfAbsent(
               call.id,
               () => DateTime.now().microsecondsSinceEpoch.toString(),
             );
+            setStatus(_toolStatusLabel(call.name, parsedArgs));
             handleToolEvent(
               RoxumToolCallRecord(
                 id: recordId,
                 name: call.name,
-                arguments: call.argumentsJson.isEmpty
-                    ? const {}
-                    : (() {
-                        try {
-                          return Map<String, dynamic>.from(
-                            jsonDecode(call.argumentsJson) as Map,
-                          );
-                        } catch (_) {
-                          return <String, dynamic>{};
-                        }
-                      })(),
+                arguments: parsedArgs ?? const {},
               ),
             );
           case AgentToolCallCompletedEvent(
@@ -1116,7 +1111,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               RoxumToolCallRecord(
                 id: recordId,
                 name: call.name,
-                arguments: const {},
+                arguments: callArgs[call.id] ?? const {},
                 isRunning: false,
                 success: !isError,
                 output: result,
@@ -1131,46 +1126,47 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               RoxumToolCallRecord(
                 id: recordId,
                 name: call.name,
-                arguments: const {},
+                arguments: callArgs[call.id] ?? const {},
                 isRunning: false,
                 success: false,
                 output: 'Отклонено политикой безопасности',
               ),
             );
           case AgentUsageEvent(:final usage):
-            final pTok = usage.promptTokens ?? 0;
-            final cTok = usage.completionTokens ?? 0;
             final total = usage.total;
             if (total > 0) {
               handleUsage(
                 RoxumUsageStats(
-                  promptTokens: pTok,
-                  completionTokens: cTok,
+                  promptTokens: usage.promptTokens ?? 0,
+                  completionTokens: usage.completionTokens ?? 0,
                   totalTokens: total,
                 ),
               );
             }
           case AgentRunErrorEvent(:final message):
             final errText = '❌ $message';
+            stepTextBuffer
+              ..clear()
+              ..write(errText);
             handleAssistantText(errText);
-            if (answerBuffer.isEmpty) {
-              answerBuffer.write(errText);
-            }
             _updateTurn(turnId, (turn) => turn.copyWith(isError: true));
           case AgentAssistantMessageEvent(:final message):
-            // AgentEngine streams the final answer as deltas AND emits the
-            // assembled message. Do not append it twice.
-            if (answerBuffer.isEmpty) {
-              answerBuffer.write(message.content);
+            // The final answer normally arrives as deltas; this only covers
+            // providers that return the message without streaming it.
+            if (stepTextBuffer.isEmpty && message.content.trim().isNotEmpty) {
+              stepTextBuffer.write(message.content);
               handleAssistantText(message.content);
             }
           case AgentRunFinishedEvent():
             break;
         }
       }
-      flushText();
+      flushStream();
+      setStatus(null);
       _activeCancelToken = null;
-      finalAnswer = answerBuffer.toString();
+      finalAnswer = stepTextBuffer.toString().trim().isNotEmpty
+          ? stepTextBuffer.toString()
+          : lastNonEmptyStepText;
 
       if (model.provider == 'OpenRouter') {
         refreshOpenRouterLimits();
@@ -1245,6 +1241,81 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     }
   }
 
+
+  static final Map<String, String> _loadedPrompts = {};
+
+  Future<String> _loadPromptAsset(String name) async {
+    final cached = _loadedPrompts[name];
+    if (cached != null) return cached;
+    final text = await rootBundle.loadString('assets/prompts/$name');
+    _loadedPrompts[name] = text;
+    return text;
+  }
+
+  Future<String> _buildSystemPrompt({
+    required bool isAgent,
+    required String workspace,
+    required String guestWorkspace,
+    required String? activeFilePath,
+    required String projectBlocks,
+    required String skillsBlock,
+  }) async {
+    final template = await _loadPromptAsset(
+      isAgent ? 'agent_system.md' : 'ask_system.md',
+    );
+    final shellNote = guestWorkspace != workspace && guestWorkspace.isNotEmpty
+        ? ' (inside the shell: `$guestWorkspace`)'
+        : '';
+    String block(String text) => text.trim().isEmpty ? '' : '\n${text.trim()}\n';
+    return template
+        .replaceAll('{{workspace}}', workspace.isEmpty ? '(none open)' : workspace)
+        .replaceAll('{{shell_note}}', shellNote)
+        .replaceAll('{{active_file}}', activeFilePath ?? 'none')
+        .replaceAll('{{project_context}}', block(projectBlocks))
+        .replaceAll('{{skills}}', block(skillsBlock))
+        .trim();
+  }
+
+  /// Characters of context we are willing to send per request. Local models
+  /// usually run with a small window, cloud models with a large one.
+  int _contextBudgetChars(RoxumModelOption model) {
+    final url = model.url.toLowerCase();
+    final provider = model.provider.toLowerCase();
+    final isLocal = provider.contains('ollama') ||
+        provider.contains('local') ||
+        url.contains('localhost') ||
+        url.contains('127.0.0.1') ||
+        url.contains('192.168.') ||
+        url.contains('10.0.') ||
+        url.contains(':11434') ||
+        url.contains(':8080');
+    return isLocal ? 32000 : 120000;
+  }
+
+  static Map<String, dynamic>? _tryDecodeArgs(String json) {
+    if (json.trim().isEmpty) return null;
+    try {
+      final decoded = jsonDecode(json);
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    } catch (_) {}
+    return null;
+  }
+
+  static String _toolStatusLabel(String name, Map<String, dynamic>? args) {
+    final path = (args?['filePath'] ?? args?['path'] ?? args?['pattern'])
+        ?.toString();
+    final target = path == null || path.isEmpty ? '' : ' $path';
+    return switch (name) {
+      'readFile' || 'readFilesBatch' => 'Читаю$target',
+      'writeFile' || 'editFile' || 'multiEditFile' => 'Правлю$target',
+      'grepInFiles' || 'globSearchFiles' => 'Ищу$target',
+      'listFiles' => 'Смотрю структуру$target',
+      'runCommand' => 'Выполняю команду',
+      'getLspDiagnostics' => 'Проверяю диагностику',
+      _ => 'Выполняю $name',
+    };
+  }
+
   /// Programmatic, verified footer: real edited files + counts from the last
   /// diagnostics call (never taken from the model's own claims).
   String _buildVerifiedSummary(Set<String> edited, String? diagnostics) {
@@ -1309,44 +1380,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     state = state.copyWith(sessions: nextSessions);
   }
 
-  AIProvider _buildPocketStrikeProvider(RoxumModelOption model) {
-    switch (model.method) {
-      case RoxumToolCallingMethod.anthropicMessages:
-        return AnthropicProvider(
-          configId: model.id,
-          baseUrl: 'https://api.anthropic.com',
-          apiKey: model.apiKey,
-        );
-      case RoxumToolCallingMethod.geminiFunctionCalling:
-        return GeminiProvider(
-          configId: model.id,
-          baseUrl: 'https://generativelanguage.googleapis.com',
-          apiKey: model.apiKey,
-        );
-      case RoxumToolCallingMethod.openAiCompatible:
-        final p = model.provider.toLowerCase();
-        final ProviderType providerType;
-        if (p.contains('openrouter') || model.url.contains('openrouter.ai')) {
-          providerType = ProviderType.openrouter;
-        } else if (p == 'openai') {
-          providerType = ProviderType.openai;
-        } else if (p == 'groq') {
-          providerType = ProviderType.groq;
-        } else if (p.contains('nvidia')) {
-          providerType = ProviderType.nvidia;
-        } else if (p.contains('ollama')) {
-          providerType = ProviderType.ollama;
-        } else {
-          providerType = ProviderType.custom;
-        }
-        return OpenAiCompatibleProvider(
-          configId: model.id,
-          type: providerType,
-          baseUrl: RoxumModelOption.normalizeOpenAiBaseUrl(model.url),
-          apiKey: model.apiKey,
-        );
-    }
-  }
+  AIProvider _buildPocketStrikeProvider(RoxumModelOption model) =>
+      buildProviderForModel(model);
 
   Future<List<ps.AgentTool>> _buildPocketStrikeTools({
     required String workspace,

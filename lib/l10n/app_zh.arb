@@ -2355,5 +2355,13 @@
   "scrRequestBodyJsonf8d74a": "请求正文 (JSON)",
   "scrCopyResponsefab0fa": "复制回复",
   "scrAuto198429": "更新数据",
-  "scrCodeCopiedToClipboard7b46fa": "代码已复制到剪贴板"
+  "scrCodeCopiedToClipboard7b46fa": "代码已复制到剪贴板",
+  "apkBuildTab": "APK 构建",
+  "apkBuildSetTitle": "Flutter APK 构建工具集",
+  "apkBuildSetSubtitle": "仅包含在此设备上构建发布版 APK 所需的工具。",
+  "apkBuildCheckAction": "检查工具集",
+  "apkBuildAllReady": "所有构建工具均已安装。",
+  "apkBuildMissingCount": "{count} 个工具缺失",
+  "apkBuildInstallAndCheck": "安装并检查",
+  "apkBuildLogToggle": "显示完整构建日志"
 }

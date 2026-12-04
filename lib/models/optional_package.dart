@@ -28,6 +28,24 @@ class OptionalPackage {
   });
 }
 
+/// Minimal set of packages actually required to build a Flutter release APK
+/// on an Android/ARM64 device. Everything else (Box64, Vulkan, LSPs, AI CLI
+/// agents, …) is optional and lives in the general catalog only.
+const apkBuildPackageIds = <String>{
+  'flutter',
+  'android-sdk',
+  'android-sdk-tools-arm64',
+  'openjdk-17',
+  'gradle-8.13',
+  'ndk-r28b',
+  'cmake-3.31',
+  'apk-signing-tools',
+  'build-essential',
+  'build-fix',
+  'flutter-release-engine',
+  'build-clean',
+};
+
 final String _aptPrefix = 'export HOME=/root ; export USER=root ; export DEBIAN_FRONTEND=noninteractive ; '
     'rm -f /var/lib/apt/lists/lock /var/cache/apt/archives/lock /var/lib/dpkg/lock /var/lib/dpkg/lock-frontend 2>/dev/null ; '
     'dpkg --remove --force-all linux-libc-dev 2>/dev/null || : ; '

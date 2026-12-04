@@ -13,7 +13,6 @@ import 'package:quantum_ide/features/editor/presentation/widgets/file_tree_node.
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/core/models/code_diagnostic.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/problems_panel.dart';
-import 'package:quantum_ide/shared/widgets/glass_container.dart';
 import 'package:quantum_ide/features/file_explorer/presentation/widgets/global_search_panel.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/code_outline_widget.dart';
 import 'package:quantum_ide/features/file_explorer/presentation/widgets/disk_analyzer_widget.dart';

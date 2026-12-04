@@ -5,10 +5,17 @@ import '../../../../l10n/app_localizations.dart';
 import 'build_completion_dialog.dart';
 
 /// Compact live card: stage chips, progress bar, timer, heartbeat, errors.
-class BuildProgressCard extends StatelessWidget {
+class BuildProgressCard extends StatefulWidget {
   const BuildProgressCard({super.key, this.onInstall});
 
   final VoidCallback? onInstall;
+
+  @override
+  State<BuildProgressCard> createState() => _BuildProgressCardState();
+}
+
+class _BuildProgressCardState extends State<BuildProgressCard> {
+  bool _showRawLog = false;
 
   static const _stages = [
     (BuildStage.pubGet, 'pub get'),
@@ -148,15 +155,45 @@ class BuildProgressCard extends StatelessWidget {
                     style: TextStyle(fontSize: 11, color: cs.error),
                   ),
                 ),
+              ExpansionTile(
+                initiallyExpanded: false,
+                title: Text(
+                  l10n.apkBuildLogToggle,
+                  style: const TextStyle(fontSize: 11),
+                ),
+                trailing: Icon(
+                  _showRawLog ? Icons.expand_less : Icons.expand_more,
+                  size: 16,
+                ),
+                onExpansionChanged: (v) => setState(() => _showRawLog = v),
+                children: [
+                  Container(
+                    width: double.infinity,
+                    constraints: const BoxConstraints(maxHeight: 180),
+                    padding: const EdgeInsets.all(8),
+                    color: Colors.black.withValues(alpha: 0.35),
+                    child: SingleChildScrollView(
+                      child: SelectableText(
+                        BuildProgressTracker.instance.logTail(120).join('\n'),
+                        style: const TextStyle(
+                          fontFamily: 'firaCode',
+                          fontSize: 10,
+                          color: Color(0xFFCBD5E1),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               if (done && p.apkPath != null)
                 Align(
                   alignment: Alignment.centerRight,
                   child: Wrap(
                     spacing: 8,
                     children: [
-                      if (onInstall != null)
+                      if (widget.onInstall != null)
                         TextButton.icon(
-                          onPressed: onInstall,
+                          onPressed: widget.onInstall,
                           icon: const Icon(Icons.install_mobile, size: 16),
                           label: Text(l10n.install),
                         ),
@@ -172,11 +209,11 @@ class BuildProgressCard extends StatelessWidget {
                     ],
                   ),
                 )
-              else if (done && onInstall != null)
+              else if (done && widget.onInstall != null)
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
-                    onPressed: onInstall,
+                    onPressed: widget.onInstall,
                     icon: const Icon(Icons.install_mobile, size: 18),
                     label: Text(l10n.installApk),
                   ),

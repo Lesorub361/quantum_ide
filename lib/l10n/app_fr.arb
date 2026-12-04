@@ -2727,5 +2727,13 @@
   "scrRequestBodyJsonf8d74a": "Corps de la requête (JSON)",
   "scrCopyResponsefab0fa": "Copier la réponse",
   "scrAuto198429": "Mettre à jour les données",
-  "scrCodeCopiedToClipboard7b46fa": "Code copié dans le presse-papier"
+  "scrCodeCopiedToClipboard7b46fa": "Code copié dans le presse-papier",
+  "apkBuildTab": "Build APK",
+  "apkBuildSetTitle": "Outils de compilation APK Flutter",
+  "apkBuildSetSubtitle": "Uniquement les outils nécessaires pour compiler un APK de production sur cet appareil.",
+  "apkBuildCheckAction": "Vérifier",
+  "apkBuildAllReady": "Tous les outils sont installés.",
+  "apkBuildMissingCount": "{count, plural, =0{Tous les outils sont installés} one{# outil manquant} other{# outils manquants}}",
+  "apkBuildInstallAndCheck": "Installer et vérifier",
+  "apkBuildLogToggle": "Afficher le journal complet"
 }

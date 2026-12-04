@@ -92,6 +92,19 @@ android {
     }
 }
 
+// Profile-сборки подписываем тем же ключом, что и release: их можно ставить
+// поверх установленного релиза (без потери данных) и профилировать на устройстве.
+android.buildTypes.configureEach {
+    if (name == "profile") {
+        val releaseSigningConfig = android.signingConfigs.getByName("release")
+        signingConfig = if (releaseSigningConfig.storeFile?.exists() == true) {
+            releaseSigningConfig
+        } else {
+            android.signingConfigs.getByName("debug")
+        }
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)

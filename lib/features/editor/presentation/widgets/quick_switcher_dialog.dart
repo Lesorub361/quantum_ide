@@ -1,3 +1,4 @@
+import 'package:quantum_ide/features/editor/utils/forge_controller_ext.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,7 +15,6 @@ import 'package:quantum_ide/shared/providers/panel_provider.dart';
 import 'package:quantum_ide/core/services/project_service.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quantum_ide/features/terminal/presentation/notifiers/terminal_tabs_notifier.dart';
-import 'package:quantum_ide/core/models/code_diagnostic.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/code_find_panel.dart';
 
 enum SwitcherMode { files, symbols, commands }
@@ -255,8 +255,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         iconColor: Colors.cyanAccent,
         action: () {
           final finder = ref.read(activeFindControllerProvider);
-          finder?.replaceMode();
-          finder?.focusOnFindInput();
+          finder?.isReplaceMode = true;
+          finder?.isActive = true;
         },
       ),
       IDECommand(
@@ -266,8 +266,8 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         iconColor: Colors.cyanAccent,
         action: () {
           final finder = ref.read(activeFindControllerProvider);
-          finder?.findMode();
-          finder?.focusOnFindInput();
+          finder?.isReplaceMode = false;
+          finder?.isActive = true;
         },
       ),
       IDECommand(
@@ -288,17 +288,7 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         iconColor: Colors.blueAccent,
         action: () {
           if (hasActiveFile) {
-            final ctrl = editorState.openFiles[editorState.activeTabIndex].controller;
-            final selected = ctrl.selectedText;
-            if (selected.isNotEmpty) {
-              ctrl.replaceSelection('$selected\n$selected');
-            } else {
-              final line = ctrl.selection.start.index;
-              final lines = ctrl.text.split('\n');
-              if (line >= 0 && line < lines.length) {
-                ctrl.replaceSelection('${lines[line]}\n${lines[line]}');
-              }
-            }
+            editorState.openFiles[editorState.activeTabIndex].controller.duplicateLine();
           }
         },
       ),
@@ -309,7 +299,7 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         iconColor: Colors.redAccent,
         action: () {
           if (hasActiveFile) {
-            editorState.openFiles[editorState.activeTabIndex].controller.deleteSelectionLines();
+            editorState.openFiles[editorState.activeTabIndex].controller.deleteLine();
           }
         },
       ),
@@ -320,7 +310,7 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         iconColor: Colors.greenAccent,
         action: () {
           if (hasActiveFile) {
-            editorState.openFiles[editorState.activeTabIndex].controller.moveSelectionLinesUp();
+            editorState.openFiles[editorState.activeTabIndex].controller.moveLineUp();
           }
         },
       ),
@@ -331,7 +321,7 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         iconColor: Colors.greenAccent,
         action: () {
           if (hasActiveFile) {
-            editorState.openFiles[editorState.activeTabIndex].controller.moveSelectionLinesDown();
+            editorState.openFiles[editorState.activeTabIndex].controller.moveLineDown();
           }
         },
       ),
@@ -365,22 +355,7 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         iconColor: Colors.tealAccent,
         action: () {
           if (hasActiveFile) {
-            final ctrl = editorState.openFiles[editorState.activeTabIndex].controller;
-            final text = ctrl.text;
-            final lines = text.split('\n');
-            int depth = 0;
-            for (int i = 0; i < lines.length; i++) {
-              final line = lines[i];
-              for (final ch in line.split('')) {
-                if (ch == '{') depth++;
-                if (ch == '}') {
-                  depth--;
-                  if (depth > 0) {
-                    ctrl.collapseChunk(i - depth, i);
-                  }
-                }
-              }
-            }
+            editorState.openFiles[editorState.activeTabIndex].controller.foldAll();
           }
         },
       ),
@@ -391,10 +366,7 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         iconColor: Colors.tealAccent,
         action: () {
           if (hasActiveFile) {
-            final ctrl = editorState.openFiles[editorState.activeTabIndex].controller;
-            for (int i = 0; i < ctrl.lineCount; i++) {
-              ctrl.expandChunk(i);
-            }
+            editorState.openFiles[editorState.activeTabIndex].controller.unfoldAll();
           }
         },
       ),

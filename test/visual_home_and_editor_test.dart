@@ -7,7 +7,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:re_editor/re_editor.dart';
+import 'package:code_forge/code_forge.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:quantum_ide/core/theme/app_theme.dart';
@@ -121,7 +121,7 @@ void main() {
     };
     addTearDown(() => FlutterError.onError = originalOnError);
 
-    final controller = CodeLineEditingController.fromText('void main() {\n  print("Hello");\n}');
+    final controller = CodeForgeController()..text = 'void main() {\n  print("Hello");\n}';
     final accPhoneKey = GlobalKey();
     tester.view.physicalSize = const Size(390 * 2, 844 * 2);
     tester.view.devicePixelRatio = 2.0;

@@ -1,9 +1,20 @@
-import 'package:re_editor/re_editor.dart';
-
 enum CodeDiagnosticSeverity {
   error,
   warning,
   hint,
+}
+
+/// Диапазон внутри одной строки (нумерация с нуля).
+class CodeLineRange {
+  final int index;
+  final int start;
+  final int end;
+
+  const CodeLineRange({
+    required this.index,
+    required this.start,
+    required this.end,
+  });
 }
 
 class CodeDiagnostic {

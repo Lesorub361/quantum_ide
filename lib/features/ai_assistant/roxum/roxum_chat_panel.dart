@@ -2,6 +2,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'package:quantum_ide/features/editor/utils/forge_controller_ext.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,13 +11,11 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:path/path.dart' as p;
-import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/core/services/token_counter_service.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/core/theme/conduit_palette.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
-import 'package:quantum_ide/features/ai_assistant/roxum/roxum_tool_catalog.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart';
 import 'package:quantum_ide/features/mcp/application/mcp_controller.dart';
 import 'package:quantum_ide/features/mcp/presentation/mcp_center_screen.dart';
@@ -2693,21 +2692,30 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     required Color surfaceColor,
     required Color textColor,
   }) {
+    final status = ref.read(roxumChatProvider).statusLine;
+    final label =
+        (status == null || status.isEmpty || status.startsWith('Thinking'))
+            ? 'Working'
+            : status;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            'Working',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: textColor.withValues(alpha: 0.72),
-            ),
-          )
-              .animate(onPlay: (c) => c.repeat())
-              .shimmer(duration: 1300.ms, color: textColor),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: textColor.withValues(alpha: 0.72),
+              ),
+            )
+                .animate(onPlay: (c) => c.repeat())
+                .shimmer(duration: 1300.ms, color: textColor),
+          ),
         ],
       ),
     );
@@ -2907,7 +2915,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
             payload.trimLeft().startsWith('<!DOCTYPE'));
 
     if (looksLikeFullFile) {
-      ctrl.text = payload;
+      ctrl.replaceAllText(payload);
     } else {
       ctrl.replaceSelection(payload);
     }
@@ -3063,182 +3071,6 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
           .read(roxumChatProvider.notifier)
           .sendPrompt(turn.userRequest, truncateFromIndex: index);
     }
-  }
-
-  Future<void> _showToolPermissionsSheet(
-    BuildContext context,
-    RoxumChatState chatState,
-  ) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetCtx) {
-        return DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.7,
-          maxChildSize: 0.92,
-          builder: (_, scrollCtrl) {
-            return StatefulBuilder(
-              builder: (context, setSheetState) {
-                return Consumer(
-                  builder: (context, innerRef, _) {
-                    final l10n = AppLocalizations.of(context)!;
-                    final liveState = innerRef.watch(roxumChatProvider);
-                    final runtime = innerRef.read(runtimeServiceProvider);
-                    return Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  l10n.roxumToolsAndKernelTitle,
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: () => innerRef
-                                    .read(roxumChatProvider.notifier)
-                                    .resetToolSelections(),
-                                child: Text(l10n.resetAction),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Divider(height: 1),
-                        if (Platform.isAndroid) ...[
-                          SwitchListTile(
-                            value: runtime.useNativeRootMode,
-                            onChanged: (val) async {
-                              if (val) {
-                                final ok = await runtime.checkRootAccess();
-                                if (!ok && context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        l10n.rootAccessNotFoundWarning,
-                                      ),
-                                    ),
-                                  );
-                                }
-                              }
-                              await runtime.setUseNativeRootMode(val);
-                              if (!context.mounted) return;
-                              setSheetState(() {});
-                            },
-                            secondary: const Icon(
-                              Icons.bolt_rounded,
-                              color: Color(0xFF22C55E),
-                            ),
-                            title: Text(
-                              l10n.customKernelRootTitle,
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            subtitle: Text(
-                              runtime.useNativeRootMode
-                                  ? l10n.customKernelActiveDesc
-                                  : l10n.customKernelDisabledDesc,
-                              style: const TextStyle(fontSize: 11.5),
-                            ),
-                            dense: true,
-                          ),
-                          const Divider(height: 1),
-                        ],
-                        Expanded(
-                          child: Builder(
-                            builder: (_) {
-                              final coreSpecs = agenticToolSpecs
-                                  .where((s) => s.defaultEnabled)
-                                  .toList();
-                              final extraSpecs = agenticToolSpecs
-                                  .where((s) => !s.defaultEnabled)
-                                  .toList();
-                              return ListView(
-                                controller: scrollCtrl,
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                        16, 12, 16, 4),
-                                    child: Text(
-                                      l10n.coreIdeToolsHeader,
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 0.6,
-                                        color: Colors.grey,
-                                      ),
-                                    ),
-                                  ),
-                                  for (final spec in coreSpecs)
-                                    SwitchListTile(
-                                      value: liveState.toolSelections[spec.name] ??
-                                          spec.defaultEnabled,
-                                      onChanged: (v) => innerRef
-                                          .read(roxumChatProvider.notifier)
-                                          .toggleTool(spec.name, v),
-                                      title: Text(
-                                        spec.label,
-                                        style: const TextStyle(fontSize: 13.5),
-                                      ),
-                                      subtitle: Text(
-                                        spec.description,
-                                        style: const TextStyle(fontSize: 11.5),
-                                      ),
-                                      dense: true,
-                                    ),
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                        16, 14, 16, 4),
-                                    child: Text(
-                                      l10n.extraToolsHeader,
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 0.6,
-                                        color: Colors.grey,
-                                      ),
-                                    ),
-                                  ),
-                                  for (final spec in extraSpecs)
-                                    SwitchListTile(
-                                      value: liveState.toolSelections[spec.name] ??
-                                          spec.defaultEnabled,
-                                      onChanged: (v) => innerRef
-                                          .read(roxumChatProvider.notifier)
-                                          .toggleTool(spec.name, v),
-                                      title: Text(
-                                        spec.label,
-                                        style: const TextStyle(fontSize: 13.5),
-                                      ),
-                                      subtitle: Text(
-                                        spec.description,
-                                        style: const TextStyle(fontSize: 11.5),
-                                      ),
-                                      dense: true,
-                                    ),
-                                  const SizedBox(height: 16),
-                                ],
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                );
-              },
-            );
-          },
-        );
-      },
-    );
   }
 
   Future<void> _showHistoryDialog(
@@ -3778,11 +3610,4 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
       ),
     );
   }
-
-  Future<void> _showAddCustomMcpDialog(
-    BuildContext context,
-    WidgetRef ref,
-  ) async =>
-      _showMcpServersDialog(context, Theme.of(context).primaryColor);
-
 }
