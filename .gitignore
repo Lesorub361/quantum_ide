@@ -75,3 +75,6 @@ assets/bin/ruri-arm64
 local_plugins/**/.gradle/
 .local/
 test/scratch_test.dart
+
+# Локальные дистрибутивы (собираются из build/)
+dist/
