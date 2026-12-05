@@ -4,6 +4,7 @@ import 'package:quantum_ide/app/theme/glass_tokens.dart';
 import 'package:quantum_ide/shared/widgets/app_icons.dart';
 import 'package:quantum_ide/features/conversations/application/conversations_controller.dart';
 import 'package:quantum_ide/features/mcp/application/mcp_controller.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 /// AppBar icon menu allowing the user to toggle which connected MCP
 /// servers supply tools to the current conversation.
@@ -24,7 +25,7 @@ class McpToggleMenu extends ConsumerWidget {
     final enabledSet = conversation?.enabledMcpServerIds ?? const <String>{};
 
     return PopupMenuButton<String>(
-      tooltip: 'AppLocalizations.of(context)!.scrToggleMcpServers51b281',
+      tooltip: AppLocalizations.of(context)!.scrToggleMcpServers51b281,
       icon: Icon(AppIcons.plug, color: tokens.accent),
       onSelected: (serverId) async {
         final next = Set<String>.from(enabledSet);

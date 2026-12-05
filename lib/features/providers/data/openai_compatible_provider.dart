@@ -238,16 +238,22 @@ class OpenAiCompatibleProvider implements AIProvider {
       finishReason = choice['finish_reason'] as String? ?? finishReason;
 
       final delta = choice['delta'] as Map<String, dynamic>?;
-      if (delta == null) continue;
+      final message = choice['message'] is Map
+          ? Map<String, dynamic>.from(choice['message'] as Map)
+          : null;
+      // Streaming chunks use `delta`. Non-streaming and some local servers
+      // put the finished tool call on `message` and omit `delta`.
+      if (delta == null && message == null) continue;
+      final payload = delta ?? message!;
 
       // DeepSeek / vLLM / llama.cpp use `reasoning_content`; OpenRouter and
       // recent Ollama use `reasoning`.
-      final reasoning = delta['reasoning_content'] ?? delta['reasoning'];
+      final reasoning = payload['reasoning_content'] ?? payload['reasoning'];
       if (reasoning is String && reasoning.isNotEmpty) {
         yield ReasoningDeltaEvent(reasoning);
       }
 
-      final content = delta['content'];
+      final content = payload['content'];
       if (content is String && content.isNotEmpty) {
         // Some models inline their reasoning as <think>…</think> in the content.
         final parts = thinkSplitter.feed(content);
@@ -255,15 +261,21 @@ class OpenAiCompatibleProvider implements AIProvider {
         if (parts.text.isNotEmpty) yield TextDeltaEvent(parts.text);
       }
 
-      final toolCalls = delta['tool_calls'];
-      if (toolCalls is List) {
-        for (final raw in toolCalls) {
-          final call = raw as Map<String, dynamic>;
-          final index = (call['index'] as num?)?.toInt() ?? 0;
+      void absorbToolCalls(Object? rawCalls) {
+        if (rawCalls is! List) return;
+        for (final raw in rawCalls) {
+          if (raw is! Map) continue;
+          final call = Map<String, dynamic>.from(raw);
+          final index = (call['index'] as num?)?.toInt() ?? toolBuilders.length;
           final builder =
               toolBuilders.putIfAbsent(index, ToolCallFragmentBuilder.new);
           builder.absorb(call);
         }
+      }
+
+      absorbToolCalls(payload['tool_calls']);
+      if (message != null && !identical(payload, message)) {
+        absorbToolCalls(message['tool_calls']);
       }
     }
 

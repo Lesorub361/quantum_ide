@@ -471,6 +471,11 @@ class KeyboardAccessoryBar extends ConsumerWidget {
         ];
 
         if (!isKeyboardOpen) {
+          // On a tablet the status bar already shows the cursor. A second
+          // row of undo/copy/arrows just clutters the editor.
+          if (MediaQuery.sizeOf(context).width >= 700) {
+            return const SizedBox.shrink();
+          }
           return Container(
             height: 30,
             width: double.infinity,

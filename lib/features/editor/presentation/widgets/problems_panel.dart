@@ -196,7 +196,7 @@ class _ProblemsPanelState extends ConsumerState<ProblemsPanel> {
               Clipboard.setData(ClipboardData(text: '$relPath:$line:$col  ${d.message}'));
               Navigator.pop(ctx);
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('AppLocalizations.of(context)!.scrAuto780f33')),
+                SnackBar(content: Text(AppLocalizations.of(context)!.scrAuto780f33)),
               );
             },
             icon: const Icon(LucideIcons.copy, size: 13),

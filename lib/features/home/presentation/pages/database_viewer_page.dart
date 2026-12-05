@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 import 'dart:io';
 import 'package:quantum_ide/core/services/database_viewer_service.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class DatabaseViewerPage extends ConsumerStatefulWidget {
   const DatabaseViewerPage({super.key});
@@ -172,11 +173,11 @@ class _DatabaseViewerPageState extends ConsumerState<DatabaseViewerPage> {
         children: [
           Icon(LucideIcons.database, size: 64, color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3)),
           const SizedBox(height: 16),
-          Text('AppLocalizations.of(context)!.scrOpenASqliteDatabase26ac1f', style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 16)),
+          Text(AppLocalizations.of(context)!.scrOpenASqliteDatabase26ac1f, style: TextStyle(color: colorScheme.onSurfaceVariant, fontSize: 16)),
           const SizedBox(height: 8),
           FilledButton.tonal(
             onPressed: _pickDatabase,
-            child: Text('AppLocalizations.of(context)!.scrBrowseFiles91b808'),
+            child: Text(AppLocalizations.of(context)!.scrBrowseFiles91b808),
           ),
         ],
       ),
@@ -231,8 +232,8 @@ class _DatabaseViewerPageState extends ConsumerState<DatabaseViewerPage> {
                   controller: _sqlController,
                   maxLines: null,
                   expands: true,
-                  decoration: const InputDecoration(
-                    hintText: 'AppLocalizations.of(context)!.scrSelectFromTableName9c24ea',
+                  decoration: InputDecoration(
+                    hintText: AppLocalizations.of(context)!.scrSelectFromTableName9c24ea,
                     border: InputBorder.none,
                     contentPadding: EdgeInsets.all(8),
                   ),

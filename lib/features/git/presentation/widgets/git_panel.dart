@@ -5001,7 +5001,7 @@ class _GitPanelState extends ConsumerState<GitPanel>
               foregroundColor: GitThemeColors.contrastOn(c.danger),
               elevation: 0,
             ),
-            child: Text('AppLocalizations.of(context)!.scrForcePush87477f'),
+            child: Text(AppLocalizations.of(context)!.scrForcePush87477f),
           ),
         ],
       ),

@@ -6,8 +6,8 @@ import 'package:quantum_ide/features/agent/data/agent_engine.dart';
 import 'package:quantum_ide/features/agent/domain/agent_event.dart';
 import 'package:quantum_ide/features/agent/domain/agent_tool.dart';
 import 'package:quantum_ide/features/providers/data/openai_compatible_provider.dart';
+import 'package:quantum_ide/features/providers/data/openai_streaming.dart';
 import 'package:quantum_ide/features/providers/domain/ai_provider.dart';
-import 'package:quantum_ide/features/providers/domain/provider_types.dart';
 import 'package:quantum_ide/shared/widgets/confirm_action_sheet.dart';
 
 class _FakeProvider implements AIProvider {
@@ -116,5 +116,73 @@ void main() {
     // OpenAI wire conversion preserves valid tool_call_id fields.
     final wire = OpenAiCompatibleProvider.convertMessages(lastReqMessages);
     expect(wire.any((m) => m['role'] == 'tool' && m['tool_call_id'] != null), isTrue);
+  });
+
+  test('streamed tool_call arguments given as a Map are encoded', () {
+    final builder = ToolCallFragmentBuilder()
+      ..absorb({
+        'id': 'c1',
+        'function': {
+          'name': 'editFile',
+          'arguments': {'filePath': 'lib/a.dart', 'oldText': 'a', 'newText': 'b'},
+        },
+      });
+    final call = builder.build(0)!;
+    expect(call.name, 'editFile');
+    expect(call.argumentsJson, contains('"filePath":"lib/a.dart"'));
+  });
+
+  test('agent nudges a narrated answer into a real tool call', () async {
+    var ran = false;
+    final provider = _FakeProvider((idx, req) {
+      if (idx == 0) {
+        return const [
+          TextDeltaEvent("I'll update lib/a.dart now."),
+          StreamDoneEvent(),
+        ];
+      }
+      if (idx == 1) {
+        return const [
+          ToolCallsEvent([
+            ToolCallInfo(
+              id: 'c1',
+              name: 'editFile',
+              argumentsJson: '{"filePath":"lib/a.dart"}',
+            ),
+          ]),
+          StreamDoneEvent(),
+        ];
+      }
+      return const [TextDeltaEvent('Готово.'), StreamDoneEvent()];
+    });
+
+    final tool = AgentTool(
+      name: 'editFile',
+      description: 'Edit a file',
+      inputSchema: const {'type': 'object', 'properties': {}},
+      risk: ToolRisk.safe,
+      run: (args) async {
+        ran = true;
+        return 'OK';
+      },
+    );
+
+    final events = await AgentEngine(maxSteps: 4)
+        .run(
+          provider: provider,
+          history: [
+            ChatMessage(id: 'u1', role: MessageRole.user, content: 'Fix it'),
+          ],
+          model: 'fake-model',
+          params: const GenerationParams(),
+          tools: [tool],
+          policy: ConfirmationPolicy.autonomous,
+          requestConfirmation: (_, __) async => ConfirmResult.allow,
+        )
+        .toList();
+
+    expect(ran, isTrue);
+    expect(provider.capturedRequests.length, greaterThanOrEqualTo(3));
+    expect(events.whereType<AgentToolCallCompletedEvent>(), isNotEmpty);
   });
 }

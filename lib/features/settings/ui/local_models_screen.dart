@@ -6,6 +6,7 @@ import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_store.dart';
 import 'package:quantum_ide/shared/widgets/app_icons.dart';
 import 'package:quantum_ide/shared/widgets/glass_card.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class LocalModelsScreen extends ConsumerStatefulWidget {
   const LocalModelsScreen({super.key});
@@ -49,7 +50,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
         actions: [
           IconButton(
             icon: const Icon(AppIcons.plus, size: 20),
-            tooltip: 'AppLocalizations.of(context)!.scrImportGgufModel49311e',
+            tooltip: AppLocalizations.of(context)!.scrImportGgufModel49311e,
             onPressed: () async {
               HapticFeedback.lightImpact();
               final imported = await notifier.importModelFromFile();
@@ -961,11 +962,11 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                       isDense: true,
                       dropdownColor: Theme.of(context).colorScheme.surface,
                       underline: const SizedBox.shrink(),
-                      items: const [
-                        DropdownMenuItem(value: 2, child: Text('AppLocalizations.of(context)!.scr2Threadsf113dd')),
-                        DropdownMenuItem(value: 4, child: Text('AppLocalizations.of(context)!.scr4Threadsa924fa')),
-                        DropdownMenuItem(value: 6, child: Text('AppLocalizations.of(context)!.scr6Threadsf8fb37')),
-                        DropdownMenuItem(value: 8, child: Text('AppLocalizations.of(context)!.scr8Threads5795d5')),
+                      items: [
+                        DropdownMenuItem(value: 2, child: Text(AppLocalizations.of(context)!.scr2Threadsf113dd)),
+                        DropdownMenuItem(value: 4, child: Text(AppLocalizations.of(context)!.scr4Threadsa924fa)),
+                        DropdownMenuItem(value: 6, child: Text(AppLocalizations.of(context)!.scr6Threadsf8fb37)),
+                        DropdownMenuItem(value: 8, child: Text(AppLocalizations.of(context)!.scr8Threads5795d5)),
                       ],
                       onChanged: (val) {
                         if (val != null) {
@@ -994,12 +995,12 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                       isDense: true,
                       dropdownColor: Theme.of(context).colorScheme.surface,
                       underline: const SizedBox.shrink(),
-                      items: const [
-                        DropdownMenuItem(value: 0, child: Text('AppLocalizations.of(context)!.scrCpu0aa1cde')),
-                        DropdownMenuItem(value: 8, child: Text('AppLocalizations.of(context)!.scr8Layers4c8ecb')),
-                        DropdownMenuItem(value: 16, child: Text('AppLocalizations.of(context)!.scr16Layers09879c')),
-                        DropdownMenuItem(value: 24, child: Text('AppLocalizations.of(context)!.scr24Layers3619b2')),
-                        DropdownMenuItem(value: 32, child: Text('AppLocalizations.of(context)!.scr32Layers81c43f')),
+                      items: [
+                        DropdownMenuItem(value: 0, child: Text(AppLocalizations.of(context)!.scrCpu0aa1cde)),
+                        DropdownMenuItem(value: 8, child: Text(AppLocalizations.of(context)!.scr8Layers4c8ecb)),
+                        DropdownMenuItem(value: 16, child: Text(AppLocalizations.of(context)!.scr16Layers09879c)),
+                        DropdownMenuItem(value: 24, child: Text(AppLocalizations.of(context)!.scr24Layers3619b2)),
+                        DropdownMenuItem(value: 32, child: Text(AppLocalizations.of(context)!.scr32Layers81c43f)),
                       ],
                       onChanged: (val) {
                         if (val != null) {
@@ -1031,11 +1032,11 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                       isDense: true,
                       dropdownColor: Theme.of(context).colorScheme.surface,
                       underline: const SizedBox.shrink(),
-                      items: const [
-                        DropdownMenuItem(value: 10, child: Text('AppLocalizations.of(context)!.scr10Fast09026f')),
-                        DropdownMenuItem(value: 20, child: Text('AppLocalizations.of(context)!.scr20Balancedb48e84')),
-                        DropdownMenuItem(value: 30, child: Text('AppLocalizations.of(context)!.scr30High257fd3')),
-                        DropdownMenuItem(value: 50, child: Text('AppLocalizations.of(context)!.scr50Ultra377fcc')),
+                      items: [
+                        DropdownMenuItem(value: 10, child: Text(AppLocalizations.of(context)!.scr10Fast09026f)),
+                        DropdownMenuItem(value: 20, child: Text(AppLocalizations.of(context)!.scr20Balancedb48e84)),
+                        DropdownMenuItem(value: 30, child: Text(AppLocalizations.of(context)!.scr30High257fd3)),
+                        DropdownMenuItem(value: 50, child: Text(AppLocalizations.of(context)!.scr50Ultra377fcc)),
                       ],
                       onChanged: (val) {
                         if (val != null) {
@@ -1064,10 +1065,10 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                       isDense: true,
                       dropdownColor: Theme.of(context).colorScheme.surface,
                       underline: const SizedBox.shrink(),
-                      items: const [
-                        DropdownMenuItem(value: '1:1', child: Text('AppLocalizations.of(context)!.scr11Squarefb20a9')),
-                        DropdownMenuItem(value: '16:9', child: Text('AppLocalizations.of(context)!.scr169Landscapecbee15')),
-                        DropdownMenuItem(value: '9:16', child: Text('AppLocalizations.of(context)!.scr916Portrait9942b6')),
+                      items: [
+                        DropdownMenuItem(value: '1:1', child: Text(AppLocalizations.of(context)!.scr11Squarefb20a9)),
+                        DropdownMenuItem(value: '16:9', child: Text(AppLocalizations.of(context)!.scr169Landscapecbee15)),
+                        DropdownMenuItem(value: '9:16', child: Text(AppLocalizations.of(context)!.scr916Portrait9942b6)),
                       ],
                       onChanged: (val) {
                         if (val != null) {
@@ -1096,9 +1097,9 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                       isDense: true,
                       dropdownColor: Theme.of(context).colorScheme.surface,
                       underline: const SizedBox.shrink(),
-                      items: const [
-                        DropdownMenuItem(value: 'Euler A', child: Text('AppLocalizations.of(context)!.scrEulerA1c4180')),
-                        DropdownMenuItem(value: 'DPM++ 2M', child: Text('AppLocalizations.of(context)!.scrDpm2m9fb4d2')),
+                      items: [
+                        DropdownMenuItem(value: 'Euler A', child: Text(AppLocalizations.of(context)!.scrEulerA1c4180)),
+                        DropdownMenuItem(value: 'DPM++ 2M', child: Text(AppLocalizations.of(context)!.scrDpm2m9fb4d2)),
                         DropdownMenuItem(value: 'DDIM', child: Text('DDIM')),
                       ],
                       onChanged: (val) {

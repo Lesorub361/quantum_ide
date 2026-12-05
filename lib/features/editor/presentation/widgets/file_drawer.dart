@@ -396,6 +396,124 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
     );
   }
 
+  static const _primaryActivitySections = {
+    'explorer',
+    'search',
+    'git',
+    'problems',
+  };
+
+  void _activateSection(WidgetRef ref, int index) {
+    if (index == 6) {
+      final isOpen = ref.read(floatingPreviewVisibleProvider);
+      ref.read(floatingPreviewVisibleProvider.notifier).state = !isOpen;
+      if (!isOpen) {
+        ref.read(floatingPreviewMinimizedProvider.notifier).state = false;
+        ref.read(floatingPreviewReloadTokenProvider.notifier).state++;
+      }
+      final scaffold = Scaffold.maybeOf(context);
+      if (scaffold != null && scaffold.isDrawerOpen) {
+        scaffold.closeDrawer();
+      }
+      return;
+    }
+    ref.read(drawerTabProvider.notifier).state = index;
+  }
+
+  Widget _buildMoreActivitiesButton(
+    WidgetRef ref,
+    List<String> sections, {
+    required int selectedTab,
+    required Color accentColor,
+    required bool isTouchLayout,
+    required AppLocalizations l10n,
+  }) {
+    if (sections.isEmpty) return const SizedBox.shrink();
+    const indexOf = <String, int>{
+      'structure': 2,
+      'disk': 3,
+      'preview': 6,
+      'packages': 7,
+      'liveShare': 10,
+      'plugins': 11,
+      'appLogs': 13,
+    };
+    final active = sections.any((sec) {
+      final index = indexOf[sec];
+      if (index == null) return false;
+      if (index == 6) return ref.watch(floatingPreviewVisibleProvider);
+      return selectedTab == index;
+    });
+    final itemSize = isTouchLayout ? 42.0 : 40.0;
+    return PopupMenuButton<String>(
+      tooltip: l10n.moreTooltip,
+      color: const Color(0xFF161922),
+      offset: Offset(itemSize, 0),
+      onSelected: (sec) {
+        final index = indexOf[sec];
+        if (index != null) _activateSection(ref, index);
+      },
+      itemBuilder: (context) {
+        return [
+          for (final sec in sections)
+            if (indexOf.containsKey(sec))
+              PopupMenuItem<String>(
+                value: sec,
+                height: 40,
+                child: Row(
+                  children: [
+                    Icon(
+                      _sectionIcon(sec),
+                      size: 16,
+                      color: Colors.white70,
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      _sectionLabel(sec, l10n),
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+        ];
+      },
+      child: SizedBox(
+        width: itemSize,
+        height: itemSize,
+        child: Icon(
+          LucideIcons.ellipsis,
+          size: isTouchLayout ? 17.5 : 16,
+          color: active ? accentColor : Colors.white.withValues(alpha: 0.45),
+        ),
+      ),
+    );
+  }
+
+  IconData _sectionIcon(String sec) => switch (sec) {
+        'structure' => LucideIcons.list,
+        'disk' => LucideIcons.chart_pie,
+        'preview' => LucideIcons.server,
+        'packages' => LucideIcons.toy_brick,
+        'liveShare' => LucideIcons.users,
+        'plugins' => LucideIcons.puzzle,
+        'appLogs' => LucideIcons.terminal,
+        _ => LucideIcons.circle,
+      };
+
+  String _sectionLabel(String sec, AppLocalizations l10n) => switch (sec) {
+        'structure' => l10n.structure,
+        'disk' => l10n.disk,
+        'preview' => l10n.preview,
+        'packages' => l10n.packages,
+        'liveShare' => l10n.liveShare,
+        'plugins' => l10n.plugins,
+        'appLogs' => l10n.appLogs,
+        _ => sec,
+      };
+
   Widget _buildActivityIcon(
     WidgetRef ref,
     int index,
@@ -580,7 +698,8 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                 children: [
                   const SizedBox(height: 6),
                   for (final sec in sidebarOrder) ...[
-                    if (!disabledTabs.contains(sec)) ...[
+                    if (!disabledTabs.contains(sec) &&
+                        _primaryActivitySections.contains(sec)) ...[
                       if (sec == 'explorer')
                         _buildActivityIcon(
                           ref,
@@ -696,6 +815,18 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                         ),
                     ],
                   ],
+                  _buildMoreActivitiesButton(
+                    ref,
+                    sidebarOrder
+                        .where((sec) =>
+                            !disabledTabs.contains(sec) &&
+                            !_primaryActivitySections.contains(sec))
+                        .toList(),
+                    selectedTab: selectedTab,
+                    accentColor: accentColor,
+                    isTouchLayout: isTouchLayout,
+                    l10n: l10n,
+                  ),
                 ],
               ),
             ),

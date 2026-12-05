@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/router.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/services/settings_service.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 /// Overridden by the host route so the embedded workstation can return to
 /// QuantumIDE without knowing anything about the outer router.
@@ -42,7 +43,7 @@ class PocketStrikeHost extends ConsumerWidget {
               shape: const CircleBorder(),
               child: IconButton(
                 icon: const Icon(Icons.close, color: Colors.white),
-                tooltip: 'AppLocalizations.of(context)!.scrBackToQuantumide799b18',
+                tooltip: AppLocalizations.of(context)!.scrBackToQuantumide799b18,
                 onPressed: exit,
               ),
             ),

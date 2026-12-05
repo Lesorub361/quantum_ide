@@ -7,6 +7,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:quantum_ide/features/preview/utils/preview_cache_helper.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class DeviceOption {
   final String name;
@@ -385,7 +386,7 @@ class _DeviceSimulatorDialogState extends State<DeviceSimulatorDialog> {
               ),
               const SizedBox(width: 8),
               IconButton(
-                tooltip: 'AppLocalizations.of(context)!.scrAuto30278b',
+                tooltip: AppLocalizations.of(context)!.scrAuto30278b,
                 icon: const Icon(LucideIcons.rotate_cw, size: 14, color: Colors.white70),
                 onPressed: () {
                   if (widget.initialHtmlContent == null) {

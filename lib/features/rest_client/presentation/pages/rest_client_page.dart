@@ -142,7 +142,7 @@ class _RestClientPageState extends State<RestClientPage> {
                   icon: _isLoading
                       ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(LucideIcons.send, size: 16),
-                  tooltip: 'AppLocalizations.of(context)!.scrSendRequest590b37',
+                  tooltip: AppLocalizations.of(context)!.scrSendRequest590b37,
                 ),
               ],
             ),
@@ -170,7 +170,7 @@ class _RestClientPageState extends State<RestClientPage> {
                             maxLines: null,
                             expands: true,
                             decoration: InputDecoration(
-                              hintText: 'AppLocalizations.of(context)!.scrRequestBodyJsonf8d74a',
+                              hintText: AppLocalizations.of(context)!.scrRequestBodyJsonf8d74a,
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(6),
                               ),
@@ -296,13 +296,13 @@ class _RestClientPageState extends State<RestClientPage> {
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: formattedBody));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('AppLocalizations.of(context)!.scrCopiedToClipboard0e7383'),
+                      SnackBar(
+                        content: Text(AppLocalizations.of(context)!.scrCopiedToClipboard0e7383),
                         duration: Duration(seconds: 1),
                       ),
                     );
                   },
-                  tooltip: 'AppLocalizations.of(context)!.scrCopyResponsefab0fa',
+                  tooltip: AppLocalizations.of(context)!.scrCopyResponsefab0fa,
                 ),
               ],
             ),

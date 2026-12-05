@@ -133,7 +133,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description:
         'Ищет установленные в системе Flutter, Dart, Java, Gradle, Node, Python, Git, Rust.',
     requiresWriteAccess: false,
-    defaultEnabled: false,
+    defaultEnabled: true,
   ),
   AgenticToolSpec(
     name: 'installPackages',
@@ -141,28 +141,28 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description:
         'Устанавливает недостающие пакеты и библиотеки (pub, npm, pip, apt, cargo).',
     requiresWriteAccess: true,
-    defaultEnabled: false,
+    defaultEnabled: true,
   ),
   AgenticToolSpec(
     name: 'activeEditorFile',
     label: 'Активный файл',
     description: 'Получает путь к текущему открытому файлу в редакторе.',
     requiresWriteAccess: false,
-    defaultEnabled: false,
+    defaultEnabled: true,
   ),
   AgenticToolSpec(
     name: 'currentlySelectedText',
     label: 'Выделенный текст',
     description: 'Получает выделенный текст в активном редакторе.',
     requiresWriteAccess: false,
-    defaultEnabled: false,
+    defaultEnabled: true,
   ),
   AgenticToolSpec(
     name: 'getFileInfo',
     label: 'Метаданные файла',
     description: 'Возвращает размер и время изменения файла.',
     requiresWriteAccess: false,
-    defaultEnabled: false,
+    defaultEnabled: true,
   ),
   AgenticToolSpec(
     name: 'getPendingEditsForFile',

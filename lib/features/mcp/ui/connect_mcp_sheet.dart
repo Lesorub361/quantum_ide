@@ -8,6 +8,7 @@ import 'package:quantum_ide/shared/widgets/glass_button.dart';
 import 'package:quantum_ide/features/mcp/application/mcp_controller.dart';
 import 'package:quantum_ide/features/mcp/ui/mcp_marketplace_sheet.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 enum _AuthMode { none, token, oauth }
 
@@ -182,8 +183,8 @@ class _ConnectMcpSheetState extends ConsumerState<ConnectMcpSheet> {
       });
       if (extracted != raw && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('AppLocalizations.of(context)!.scrAutoExtractedAccessTokenFromCallback773cab'),
+          SnackBar(
+            content: Text(AppLocalizations.of(context)!.scrAutoExtractedAccessTokenFromCallback773cab),
             duration: Duration(seconds: 2),
           ),
         );
@@ -399,7 +400,7 @@ class _ConnectMcpSheetState extends ConsumerState<ConnectMcpSheet> {
                   children: [
                     ActionChip(
                       avatar: const Icon(AppIcons.zap, size: 14),
-                      label: Text('AppLocalizations.of(context)!.scrFastmcpCalcfa794d'),
+                      label: Text(AppLocalizations.of(context)!.scrFastmcpCalcfa794d),
                       backgroundColor: tokens.glassColor,
                       onPressed: () => _applyPreset(
                         name: 'FastMCP Calculator',
@@ -411,7 +412,7 @@ class _ConnectMcpSheetState extends ConsumerState<ConnectMcpSheet> {
                     const SizedBox(width: 8),
                     ActionChip(
                       avatar: const Icon(AppIcons.smartphone, size: 14),
-                      label: Text('AppLocalizations.of(context)!.scrPcToolsSse983c70'),
+                      label: Text(AppLocalizations.of(context)!.scrPcToolsSse983c70),
                       backgroundColor: tokens.glassColor,
                       onPressed: () => _applyPreset(
                         name: 'Local PC Tools',
@@ -423,7 +424,7 @@ class _ConnectMcpSheetState extends ConsumerState<ConnectMcpSheet> {
                     const SizedBox(width: 8),
                     ActionChip(
                       avatar: const Icon(Icons.menu_book_rounded, size: 14),
-                      label: Text('AppLocalizations.of(context)!.scrNotionMcpfddf9b'),
+                      label: Text(AppLocalizations.of(context)!.scrNotionMcpfddf9b),
                       backgroundColor: tokens.glassColor,
                       onPressed: () => _applyPreset(
                         name: 'Notion MCP',
@@ -437,7 +438,7 @@ class _ConnectMcpSheetState extends ConsumerState<ConnectMcpSheet> {
                     const SizedBox(width: 8),
                     ActionChip(
                       avatar: const Icon(AppIcons.code, size: 14),
-                      label: Text('AppLocalizations.of(context)!.scrGithubMcp8d959f'),
+                      label: Text(AppLocalizations.of(context)!.scrGithubMcp8d959f),
                       backgroundColor: tokens.glassColor,
                       onPressed: () => _applyPreset(
                         name: 'GitHub MCP',
@@ -449,7 +450,7 @@ class _ConnectMcpSheetState extends ConsumerState<ConnectMcpSheet> {
                     const SizedBox(width: 8),
                     ActionChip(
                       avatar: const Icon(Icons.bolt_rounded, size: 14),
-                      label: Text('AppLocalizations.of(context)!.scrLinearMcp548d2e'),
+                      label: Text(AppLocalizations.of(context)!.scrLinearMcp548d2e),
                       backgroundColor: tokens.glassColor,
                       onPressed: () => _applyPreset(
                         name: 'Linear MCP',
@@ -463,7 +464,7 @@ class _ConnectMcpSheetState extends ConsumerState<ConnectMcpSheet> {
                     const SizedBox(width: 8),
                     ActionChip(
                       avatar: const Icon(AppIcons.brain, size: 14),
-                      label: Text('AppLocalizations.of(context)!.scrLocalMemory1c25a1'),
+                      label: Text(AppLocalizations.of(context)!.scrLocalMemory1c25a1),
                       backgroundColor: tokens.glassColor,
                       onPressed: () => _applyPreset(
                         name: 'Memory Server',
@@ -481,8 +482,8 @@ class _ConnectMcpSheetState extends ConsumerState<ConnectMcpSheet> {
               TextField(
                 controller: _nameController,
                 decoration: InputDecoration(
-                  labelText: 'AppLocalizations.of(context)!.scrServerNameOptional44927d',
-                  hintText: 'AppLocalizations.of(context)!.scrEGLinearMcpNotionMcp27e6f7',
+                  labelText: AppLocalizations.of(context)!.scrServerNameOptional44927d,
+                  hintText: AppLocalizations.of(context)!.scrEGLinearMcpNotionMcp27e6f7,
                   filled: true,
                   fillColor: tokens.glassColor,
                   border: OutlineInputBorder(
@@ -506,7 +507,7 @@ class _ConnectMcpSheetState extends ConsumerState<ConnectMcpSheet> {
                 controller: _urlController,
                 keyboardType: TextInputType.url,
                 decoration: InputDecoration(
-                  labelText: 'AppLocalizations.of(context)!.scrServerUrl1d5d1e',
+                  labelText: AppLocalizations.of(context)!.scrServerUrl1d5d1e,
                   hintText: _transport == 'sse'
                       ? 'http://10.84.104.59:8000/sse'
                       : 'https://mcp.example.com/mcp',
@@ -676,8 +677,8 @@ class _ConnectMcpSheetState extends ConsumerState<ConnectMcpSheet> {
                         TextField(
                           controller: _headerNameController,
                           decoration: InputDecoration(
-                            labelText: 'AppLocalizations.of(context)!.scrHeaderKeyName981a3b',
-                            hintText: 'AppLocalizations.of(context)!.scrEGXApiKeyNotion114800',
+                            labelText: AppLocalizations.of(context)!.scrHeaderKeyName981a3b,
+                            hintText: AppLocalizations.of(context)!.scrEGXApiKeyNotion114800,
                             filled: true,
                             fillColor: tokens.glassColor,
                             border: OutlineInputBorder(
@@ -725,7 +726,7 @@ class _ConnectMcpSheetState extends ConsumerState<ConnectMcpSheet> {
                               IconButton(
                                 icon: Icon(Icons.paste_rounded,
                                     size: 18, color: tokens.accent),
-                                tooltip: 'AppLocalizations.of(context)!.scrPasteTokene4e79a',
+                                tooltip: AppLocalizations.of(context)!.scrPasteTokene4e79a,
                                 onPressed: () => _pasteTo(_tokenController),
                               ),
                             ],
@@ -852,7 +853,7 @@ class _ConnectMcpSheetState extends ConsumerState<ConnectMcpSheet> {
                         controller: _oauthAuthUrlController,
                         keyboardType: TextInputType.url,
                         decoration: InputDecoration(
-                          labelText: 'AppLocalizations.of(context)!.scrOauthAuthorizationUrlPortal502dee',
+                          labelText: AppLocalizations.of(context)!.scrOauthAuthorizationUrlPortal502dee,
                           hintText: _oauthProvider == 'custom'
                               ? 'e.g. https://mcp-server.com/oauth/authorize'
                               : 'Auth Portal URL',
@@ -865,7 +866,7 @@ class _ConnectMcpSheetState extends ConsumerState<ConnectMcpSheet> {
                           suffixIcon: IconButton(
                             icon: Icon(Icons.open_in_browser_rounded,
                                 size: 18, color: tokens.accent),
-                            tooltip: 'AppLocalizations.of(context)!.scrOpenInBrowser56c8f9',
+                            tooltip: AppLocalizations.of(context)!.scrOpenInBrowser56c8f9,
                             onPressed: () {
                               final url = _oauthAuthUrlController.text.trim();
                               if (url.isNotEmpty) {
@@ -925,7 +926,7 @@ class _ConnectMcpSheetState extends ConsumerState<ConnectMcpSheet> {
                           }
                         },
                         decoration: InputDecoration(
-                          labelText: 'AppLocalizations.of(context)!.scrAccessTokenOrRedirectCallbackUrl27da2d',
+                          labelText: AppLocalizations.of(context)!.scrAccessTokenOrRedirectCallbackUrl27da2d,
                           hintText: 'Paste token (or full redirect URL like https://...#access_token=...)',
                           filled: true,
                           fillColor: tokens.glassColor,
@@ -950,7 +951,7 @@ class _ConnectMcpSheetState extends ConsumerState<ConnectMcpSheet> {
                               IconButton(
                                 icon: Icon(Icons.paste_rounded,
                                     size: 18, color: tokens.accent),
-                                tooltip: 'AppLocalizations.of(context)!.scrPasteAutoExtractToken52b272',
+                                tooltip: AppLocalizations.of(context)!.scrPasteAutoExtractToken52b272,
                                 onPressed: () =>
                                     _pasteTo(_oauthTokenController),
                               ),

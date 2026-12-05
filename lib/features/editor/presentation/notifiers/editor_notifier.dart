@@ -400,7 +400,13 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
       final version = controller.contentVersion;
       if (_lastVersions[path] != version) {
         _lastVersions[path] = version;
-        _handleContentChange(path);
+        // code_forge assigns `text` in its own initState (while the widget
+        // tree is building). Mutating a Riverpod provider there throws and
+        // paints the red error screen. Defer to a microtask so the update
+        // always lands after the build phase.
+        Future.microtask(() {
+          if (mounted) _handleContentChange(path);
+        });
       }
       _handleCursorMove(path);
     });

@@ -7,6 +7,7 @@ import 'package:quantum_ide/shared/widgets/app_icons.dart';
 import 'package:quantum_ide/shared/widgets/glass_button.dart';
 import 'package:quantum_ide/shared/widgets/status_dot.dart';
 import 'package:quantum_ide/features/providers/application/providers_controller.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class ProvidersSettingsScreen extends ConsumerWidget {
   const ProvidersSettingsScreen({super.key});
@@ -126,9 +127,9 @@ class ProvidersSettingsScreen extends ConsumerWidget {
                             const PopupMenuItem(
                                 value: 'edit', child: Text('Edit')),
                             if (!config.isDefault)
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                   value: 'make_default',
-                                  child: Text('AppLocalizations.of(context)!.scrMakeDefault99e945')),
+                                  child: Text(AppLocalizations.of(context)!.scrMakeDefault99e945)),
                             const PopupMenuItem(
                               value: 'delete',
                               child: Text('Delete',

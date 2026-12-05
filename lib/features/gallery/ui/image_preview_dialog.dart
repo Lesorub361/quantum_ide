@@ -6,6 +6,7 @@ import 'package:quantum_ide/app/theme/glass_tokens.dart';
 import 'package:quantum_ide/features/gallery/application/gallery_controller.dart';
 import 'package:quantum_ide/features/gallery/data/gallery_item.dart';
 import 'package:quantum_ide/shared/widgets/app_icons.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class ImagePreviewDialog extends ConsumerStatefulWidget {
   const ImagePreviewDialog({
@@ -158,10 +159,10 @@ class _ImagePreviewDialogState extends ConsumerState<ImagePreviewDialog> {
       if (mounted) {
         Navigator.of(context).pop();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             behavior: SnackBarBehavior.floating,
             backgroundColor: Color(0xFF1E2430),
-            content: Text('AppLocalizations.of(context)!.scrImageDeletedSuccessfullyddd079'),
+            content: Text(AppLocalizations.of(context)!.scrImageDeletedSuccessfullyddd079),
           ),
         );
       }

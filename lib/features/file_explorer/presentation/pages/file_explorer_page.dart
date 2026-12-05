@@ -436,7 +436,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                     if (context.mounted) context.push('/editor');
                   },
                   icon: const Icon(LucideIcons.pencil, size: 14),
-                  label: Text('AppLocalizations.of(context)!.scrOpenInEditore7f612', style: TextStyle(fontSize: 12)),
+                  label: Text(AppLocalizations.of(context)!.scrOpenInEditore7f612, style: TextStyle(fontSize: 12)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: accentColor,
                     foregroundColor: Colors.black,
@@ -447,7 +447,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                 const SizedBox(width: 8),
                 IconButton(
                   icon: const Icon(LucideIcons.x, size: 16, color: Colors.white38),
-                  tooltip: 'AppLocalizations.of(context)!.scrClosePreviewed326d',
+                  tooltip: AppLocalizations.of(context)!.scrClosePreviewed326d,
                   onPressed: () => setState(() => _selectedPreviewPath = null),
                 ),
               ],
@@ -455,7 +455,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
           ),
           Expanded(
             child: !exists
-                ? const Center(child: Text('AppLocalizations.of(context)!.scrFileDoesNotExist45372e', style: TextStyle(color: Colors.white38)))
+                ? Center(child: Text(AppLocalizations.of(context)!.scrFileDoesNotExist45372e, style: TextStyle(color: Colors.white38)))
                 : isImg
                     ? Center(
                         child: SingleChildScrollView(
@@ -563,7 +563,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
         ),
         PopupMenuButton<FileSortMode>(
           icon: const Icon(LucideIcons.arrow_up_down, size: 18, color: Colors.white70),
-          tooltip: 'AppLocalizations.of(context)!.scrSortFiles0251b8',
+          tooltip: AppLocalizations.of(context)!.scrSortFiles0251b8,
           onSelected: (mode) {
             ref.read(fileSortModeProvider.notifier).state = mode;
           },
@@ -807,7 +807,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
         onChanged: (v) => setState(() => _searchQuery = v),
         style: const TextStyle(color: Colors.white, fontSize: 12.5),
         decoration: InputDecoration(
-          hintText: 'AppLocalizations.of(context)!.scrSearchInFolder463d56',
+          hintText: AppLocalizations.of(context)!.scrSearchInFolder463d56,
           hintStyle: const TextStyle(color: Colors.white24),
           prefixIcon: const Icon(LucideIcons.search, size: 14, color: Colors.white38),
           suffixIcon: _searchQuery.isNotEmpty ? IconButton(
@@ -1072,7 +1072,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                 if (!node.isDirectory)
                   ListTile(
                     leading: const Icon(LucideIcons.code, color: Colors.cyanAccent, size: 18),
-                    title: Text('AppLocalizations.of(context)!.scrOpenInEditore7f612', style: TextStyle(color: Colors.white, fontSize: 13)),
+                    title: Text(AppLocalizations.of(context)!.scrOpenInEditore7f612, style: TextStyle(color: Colors.white, fontSize: 13)),
                     onTap: () async {
                       Navigator.pop(ctx);
                       await ref.read(editorProvider.notifier).openFile(node.path);
@@ -1131,14 +1131,14 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
           child: Row(children: [Icon(LucideIcons.pencil, size: 14, color: Colors.white70), SizedBox(width: 12), Text('Rename', style: TextStyle(color: Colors.white70))]),
         ),
         if (isZip)
-          const PopupMenuItem(
+          PopupMenuItem(
             value: 'extract',
-            child: Row(children: [Icon(LucideIcons.file_archive, size: 14, color: Colors.greenAccent), SizedBox(width: 12), Text('AppLocalizations.of(context)!.scrExtractZipe03f9b', style: TextStyle(color: Colors.greenAccent))]),
+            child: Row(children: [Icon(LucideIcons.file_archive, size: 14, color: Colors.greenAccent), SizedBox(width: 12), Text(AppLocalizations.of(context)!.scrExtractZipe03f9b, style: TextStyle(color: Colors.greenAccent))]),
           ),
         if (!isZip)
-          const PopupMenuItem(
+          PopupMenuItem(
             value: 'compress',
-            child: Row(children: [Icon(LucideIcons.file_archive, size: 14, color: Colors.amberAccent), SizedBox(width: 12), Text('AppLocalizations.of(context)!.scrCompressToZiped33ff', style: TextStyle(color: Colors.amberAccent))]),
+            child: Row(children: [Icon(LucideIcons.file_archive, size: 14, color: Colors.amberAccent), SizedBox(width: 12), Text(AppLocalizations.of(context)!.scrCompressToZiped33ff, style: TextStyle(color: Colors.amberAccent))]),
           ),
         const PopupMenuItem(
           value: 'delete',

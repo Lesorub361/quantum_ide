@@ -9,6 +9,7 @@ import 'package:quantum_ide/core/services/pub_package_service.dart';
 import 'package:quantum_ide/models/pub_package.dart';
 import 'package:quantum_ide/features/terminal/presentation/notifiers/terminal_tabs_notifier.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
+import 'package:quantum_ide/core/services/project_service.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:quantum_ide/features/home/presentation/widgets/package_install_dialog.dart';
 import 'package:quantum_ide/features/home/presentation/widgets/package_details_dialog.dart';
@@ -2173,10 +2174,18 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
     );
   }
 
-  void _installPubPackage(PubPackage pkg) {
+  Future<void> _installPubPackage(PubPackage pkg) async {
     final theme = Theme.of(context);
-    final workspace = ref.read(workspaceProvider);
-    if (workspace.currentPath == null) {
+    var hostPath = ref.read(workspaceProvider).currentPath;
+    if (hostPath == null || hostPath.isEmpty) {
+      final projects = ref.read(projectServiceProvider);
+      if (projects.isNotEmpty) {
+        hostPath = projects.first.path;
+        await ref.read(workspaceProvider.notifier).setWorkspace(hostPath);
+      }
+    }
+    if (!mounted) return;
+    if (hostPath == null || hostPath.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(AppLocalizations.of(context)!.openProjectToInstallLibraries),
@@ -2186,8 +2195,6 @@ class _PackagePageState extends ConsumerState<PackagePage> with SingleTickerProv
       );
       return;
     }
-
-    final hostPath = workspace.currentPath!;
     final runtime = ref.read(runtimeServiceProvider);
     final guestPath = PathMapper.mapToGuest(hostPath, runtime.appDirectory);
 

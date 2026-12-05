@@ -10,6 +10,7 @@ import 'package:quantum_ide/core/models/chat_models.dart';
 import 'package:quantum_ide/shared/widgets/app_icons.dart';
 import 'package:quantum_ide/features/chat/application/chat_controller.dart';
 import 'package:quantum_ide/features/chat/ui/widgets/markdown_message.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 /// Modern chat bubble with executive assistant responses, top 3-dot tool inspector,
 /// interactive tool badges, and tight user sizing (Hermes / OpenClaw style).
@@ -231,7 +232,7 @@ class MessageBubble extends ConsumerWidget {
                   ),
                   _ActionIcon(
                     icon: AppIcons.edit,
-                    tooltip: 'AppLocalizations.of(context)!.scrEditResend7e7f2d',
+                    tooltip: AppLocalizations.of(context)!.scrEditResend7e7f2d,
                     onTap: () => _editAndResend(context, ref),
                   ),
                 ],
@@ -285,7 +286,7 @@ class MessageBubble extends ConsumerWidget {
     final newText = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('AppLocalizations.of(context)!.scrEditMessage96116a'),
+        title: Text(AppLocalizations.of(context)!.scrEditMessage96116a),
         content: TextField(
           controller: controller,
           maxLines: null,
@@ -358,8 +359,8 @@ class _MessageTopMenu extends ConsumerWidget {
             case 'copy':
               Clipboard.setData(ClipboardData(text: message.content));
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('AppLocalizations.of(context)!.scrMessageCopiedToClipboard06eaef'),
+                SnackBar(
+                  content: Text(AppLocalizations.of(context)!.scrMessageCopiedToClipboard06eaef),
                   duration: Duration(seconds: 1),
                 ),
               );
@@ -389,14 +390,14 @@ class _MessageTopMenu extends ConsumerWidget {
                 ],
               ),
             ),
-          const PopupMenuItem<String>(
+          PopupMenuItem<String>(
             value: 'copy',
             height: 36,
             child: Row(
               children: [
                 Icon(AppIcons.copy, size: 14),
                 SizedBox(width: 8),
-                Text('AppLocalizations.of(context)!.scrCopyResponse462164', style: TextStyle(fontSize: 12)),
+                Text(AppLocalizations.of(context)!.scrCopyResponse462164, style: TextStyle(fontSize: 12)),
               ],
             ),
           ),
@@ -407,7 +408,7 @@ class _MessageTopMenu extends ConsumerWidget {
               child: Row(
                 children: [
                   Icon(AppIcons.rotateCcw, size: 14),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Text('Regenerate', style: TextStyle(fontSize: 12)),
                 ],
               ),
@@ -617,8 +618,8 @@ class _ToolInspectorSheet extends StatelessWidget {
                                 Clipboard.setData(
                                     ClipboardData(text: tool.argumentsJson));
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('AppLocalizations.of(context)!.scrParametersCopied1560cd'),
+                                  SnackBar(
+                                    content: Text(AppLocalizations.of(context)!.scrParametersCopied1560cd),
                                     duration: Duration(seconds: 1),
                                   ),
                                 );
@@ -678,8 +679,8 @@ class _ToolInspectorSheet extends StatelessWidget {
                                 Clipboard.setData(
                                     ClipboardData(text: tool.result!));
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('AppLocalizations.of(context)!.scrOutputCopied4f221e'),
+                                  SnackBar(
+                                    content: Text(AppLocalizations.of(context)!.scrOutputCopied4f221e),
                                     duration: Duration(seconds: 1),
                                   ),
                                 );

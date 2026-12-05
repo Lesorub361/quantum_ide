@@ -159,7 +159,7 @@ class _PackagesManagerViewState extends ConsumerState<PackagesManagerView> {
                   size: 12,
                   color: Colors.cyanAccent,
                 ),
-                tooltip: 'AppLocalizations.of(context)!.scrAutoaf4603',
+                tooltip: AppLocalizations.of(context)!.scrAutoaf4603,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                 onPressed: () async {
@@ -504,7 +504,7 @@ class _PackagesManagerViewState extends ConsumerState<PackagesManagerView> {
         ),
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-        tooltip: 'AppLocalizations.of(context)!.scrAuto22b8b5',
+        tooltip: AppLocalizations.of(context)!.scrAuto22b8b5,
         onPressed: () =>
             PackageInstallDialog.show(context, pkg, isUpdate: true),
       );

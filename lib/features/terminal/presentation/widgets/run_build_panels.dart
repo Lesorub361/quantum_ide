@@ -632,6 +632,13 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
   }
 
   Widget _buildActionHeader(List<Widget> actions) {
+    final shown = actions.length <= 4
+        ? actions
+        : <Widget>[
+            ...actions.take(2),
+            _buildOverflowChip(actions.sublist(2, actions.length - 1)),
+            actions.last,
+          ];
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -643,7 +650,85 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
         child: Row(
-          children: actions,
+          children: shown,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOverflowChip(List<Widget> extras) {
+    final l10n = AppLocalizations.of(context)!;
+    return Padding(
+      padding: const EdgeInsets.only(left: 5, top: 2, bottom: 2),
+      child: InkWell(
+        onTap: () => _showExtraActions(extras),
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.05),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(LucideIcons.ellipsis, size: 13.5, color: Colors.white70),
+              const SizedBox(width: 6),
+              Text(
+                l10n.moreTooltip,
+                style: GoogleFonts.inter(
+                  color: Colors.white.withValues(alpha: 0.95),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showExtraActions(List<Widget> extras) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF161922),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                AppLocalizations.of(context)!.moreTooltip,
+                style: GoogleFonts.inter(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final action in extras)
+                    Listener(
+                      behavior: HitTestBehavior.translucent,
+                      onPointerUp: (_) => Future.microtask(() {
+                        if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                      }),
+                      child: action,
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -662,9 +747,11 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.14),
+                color: Colors.white.withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: color.withValues(alpha: 0.32), width: 0.9),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.10),
+                ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1206,17 +1293,19 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
               ? Column(
                   children: [
                     _buildActionHeader([
-                      _buildActionButton(
-                        l10n.selectBuildLabel,
-                        LucideIcons.layers,
-                        AppColors.accentOrange,
-                        () => _showBuildCommandsSheet(context, buildActions, l10n),
-                      ),
+                      if (buildActions.isNotEmpty) buildActions.first,
+                      if (buildActions.length > 1) buildActions[1],
                       _buildActionButton(
                         l10n.installApk,
                         LucideIcons.smartphone,
                         AppColors.accentGreen,
                         () => _installBuiltApk(workspaceState.currentPath),
+                      ),
+                      _buildActionButton(
+                        l10n.moreTooltip,
+                        LucideIcons.ellipsis,
+                        Colors.white70,
+                        () => _showBuildCommandsSheet(context, buildActions, l10n),
                       ),
                       _buildActionButton(
                         l10n.stop,
@@ -1284,6 +1373,7 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
   void _showBuildCommandsSheet(BuildContext context, List<Widget> actions, AppLocalizations l10n) {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
@@ -1315,18 +1405,27 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
                 ],
               ),
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 8,
-                children: actions.map((w) {
-                  return Listener(
-                    behavior: HitTestBehavior.translucent,
-                    onPointerUp: (_) => Future.microtask(() {
-                      if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
-                    }),
-                    child: w,
-                  );
-                }).toList(),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.55,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: actions.map((w) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Listener(
+                          behavior: HitTestBehavior.translucent,
+                          onPointerUp: (_) => Future.microtask(() {
+                            if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                          }),
+                          child: w,
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
               ),
             ],
           ),
@@ -1469,9 +1568,11 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.14),
+                color: Colors.white.withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: color.withValues(alpha: 0.32), width: 0.9),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.10),
+                ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1666,7 +1767,7 @@ class _BeautifulLogsViewerState extends State<BeautifulLogsViewer> {
                     controller: _searchController,
                     style: GoogleFonts.inter(color: Colors.white, fontSize: 11),
                     decoration: InputDecoration(
-                      hintText: 'AppLocalizations.of(context)!.scrSearchLogs1b1751',
+                      hintText: AppLocalizations.of(context)!.scrSearchLogs1b1751,
                       hintStyle: GoogleFonts.inter(color: Colors.white24, fontSize: 11),
                       border: InputBorder.none,
                       prefixIcon: const Icon(LucideIcons.search, size: 12, color: Colors.white38),

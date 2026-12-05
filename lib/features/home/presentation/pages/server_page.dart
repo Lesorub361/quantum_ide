@@ -233,11 +233,14 @@ class _ServerPageState extends ConsumerState<ServerPage> {
       onTap: () {
         _runCommand(config.command);
         ref.read(_serverRunningProvider.notifier).state = true;
+        // The command runs in the terminal. Stay here only if the user asked
+        // for the in-page preview; otherwise show the real output.
         if (config.supportsPreview) {
-          Future.delayed(const Duration(seconds: 3), () {
+          Future.delayed(const Duration(seconds: 2), () {
             if (mounted) setState(() => _showPreview = true);
           });
         }
+        context.push('/terminal');
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
@@ -287,7 +290,10 @@ class _ServerPageState extends ConsumerState<ServerPage> {
   Widget _buildCommandsPanel(
       ProjectType type, RunConfig config, bool isRunning) {
     final theme = Theme.of(context);
-    return ListView(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 720;
+        return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         // Port info
@@ -306,7 +312,10 @@ class _ServerPageState extends ConsumerState<ServerPage> {
                   letterSpacing: 1,
                 )),
           ),
-          ...config.extraCommands.map((cmd) => _commandTile(cmd)),
+          if (!wide)
+            ...config.extraCommands.map((cmd) => _commandTile(cmd))
+          else
+            _commandGrid(config.extraCommands),
           const SizedBox(height: 16),
         ],
 
@@ -317,7 +326,30 @@ class _ServerPageState extends ConsumerState<ServerPage> {
 
         // Raw command display
         _rawCommandCard(config.command),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => context.push('/terminal'),
+          icon: const Icon(LucideIcons.terminal, size: 16),
+          label: Text(AppLocalizations.of(context)!.terminal),
+        ),
       ],
+    );
+      },
+    );
+  }
+
+  Widget _commandGrid(List<RunCommand> commands) {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: commands.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisExtent: 64,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+      ),
+      itemBuilder: (context, index) => _commandTile(commands[index]),
     );
   }
 

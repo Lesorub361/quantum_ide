@@ -6,6 +6,7 @@ import 'package:quantum_ide/shared/widgets/app_icons.dart';
 import 'package:quantum_ide/shared/widgets/glass_button.dart';
 import 'package:quantum_ide/features/conversations/application/conversations_controller.dart';
 import 'persona_edit_dialog.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 /// Horizontal persona chips in drawer + sheet for managing custom personas.
 class PersonaSwitcherRow extends ConsumerWidget {
@@ -165,7 +166,7 @@ class PersonasSheet extends ConsumerWidget {
             children: [
               Icon(AppIcons.brain, color: tokens.accent, size: 20),
               const SizedBox(width: 8),
-              Text('AppLocalizations.of(context)!.scrSystemPersonas7d1565', style: theme.textTheme.titleMedium?.copyWith(fontSize: 16)),
+              Text(AppLocalizations.of(context)!.scrSystemPersonas7d1565, style: theme.textTheme.titleMedium?.copyWith(fontSize: 16)),
               const Spacer(),
               IconButton(
                 icon: const Icon(Icons.close, size: 20),

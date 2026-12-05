@@ -8,6 +8,7 @@ import 'package:quantum_ide/app/theme/glass_tokens.dart';
 import 'package:quantum_ide/core/db/app_database.dart' show Conversation;
 import 'package:quantum_ide/shared/widgets/app_icons.dart';
 import 'package:quantum_ide/features/conversations/application/conversations_controller.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 /// Searchable conversation history, grouped by date, pinned section on top.
 class ConversationList extends ConsumerWidget {
@@ -243,7 +244,7 @@ class _ConversationTile extends ConsumerWidget {
                 ListTile(
                   dense: true,
                   leading: const Icon(AppIcons.gitBranch, size: 18),
-                  title: Text('AppLocalizations.of(context)!.scrBranchConversation681a60',
+                  title: Text(AppLocalizations.of(context)!.scrBranchConversation681a60,
                       style: TextStyle(fontSize: 13)),
                   onTap: () async {
                     Navigator.pop(sheetContext);
@@ -281,11 +282,11 @@ class _ConversationTile extends ConsumerWidget {
     return showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('AppLocalizations.of(context)!.scrRenameChat3c1a5c'),
+        title: Text(AppLocalizations.of(context)!.scrRenameChat3c1a5c),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'AppLocalizations.of(context)!.scrChatTitleebf6ab'),
+          decoration: InputDecoration(hintText: AppLocalizations.of(context)!.scrChatTitleebf6ab),
           onSubmitted: (v) => Navigator.pop(dialogContext, v),
         ),
         actions: [

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:quantum_ide/core/services/log_service.dart';
 import 'package:quantum_ide/core/services/system_stats_service.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 enum _LogLevel { error, warning, ok, info }
 
@@ -152,8 +153,8 @@ class _AppLogsPanelState extends ConsumerState<AppLogsPanel> {
               Navigator.of(dialogContext).pop();
               if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('AppLocalizations.of(context)!.scrAuto7f8ef7'),
+                SnackBar(
+                  content: Text(AppLocalizations.of(context)!.scrAuto7f8ef7),
                   duration: Duration(seconds: 1),
                 ),
               );
@@ -250,8 +251,8 @@ class _AppLogsPanelState extends ConsumerState<AppLogsPanel> {
                       LogService.log('[OK] Фоновые демоны остановлены, RAM освобождена');
                       if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('AppLocalizations.of(context)!.scrAuto042814'),
+                        SnackBar(
+                          content: Text(AppLocalizations.of(context)!.scrAuto042814),
                           duration: Duration(seconds: 1),
                         ),
                       );
@@ -301,8 +302,8 @@ class _AppLogsPanelState extends ConsumerState<AppLogsPanel> {
                       final text = classified.map((e) => e.line).join('\n');
                       Clipboard.setData(ClipboardData(text: text));
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('AppLocalizations.of(context)!.scrAuto86485c'),
+                        SnackBar(
+                          content: Text(AppLocalizations.of(context)!.scrAuto86485c),
                           duration: Duration(seconds: 1),
                         ),
                       );
@@ -421,7 +422,7 @@ class _AppLogsPanelState extends ConsumerState<AppLogsPanel> {
                   color: Colors.white,
                 ),
                 decoration: InputDecoration(
-                  hintText: 'AppLocalizations.of(context)!.scrAutoa51b48',
+                  hintText: AppLocalizations.of(context)!.scrAutoa51b48,
                   hintStyle: GoogleFonts.inter(
                     fontSize: 10.5,
                     color: Colors.white30,

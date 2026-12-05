@@ -8,6 +8,7 @@ import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/core/utils/path_mapper.dart';
 import 'package:quantum_ide/features/git/presentation/notifiers/git_notifier.dart';
 import 'package:quantum_ide/features/git/presentation/widgets/git_theme.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class GitCommitItem {
   final String hash;
@@ -259,11 +260,11 @@ class _GitGraphPageState extends ConsumerState<GitGraphPage> {
                       ),
                       IconButton(
                         icon: Icon(LucideIcons.copy, size: 16, color: c.mutedForeground),
-                        tooltip: 'AppLocalizations.of(context)!.scrAuto10a0b9',
+                        tooltip: AppLocalizations.of(context)!.scrAuto10a0b9,
                         onPressed: () {
                           Clipboard.setData(ClipboardData(text: commit.hash));
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('AppLocalizations.of(context)!.scrAuto1d8f49'), duration: Duration(seconds: 1)),
+                            SnackBar(content: Text(AppLocalizations.of(context)!.scrAuto1d8f49), duration: Duration(seconds: 1)),
                           );
                         },
                       ),
@@ -328,7 +329,7 @@ class _GitGraphPageState extends ConsumerState<GitGraphPage> {
                     ],
                   ),
                   Divider(color: c.hairline, height: 22),
-                  Text('AppLocalizations.of(context)!.scrAutof671df', style: TextStyle(color: c.subtleForeground, fontSize: 11, fontWeight: FontWeight.bold)),
+                  Text(AppLocalizations.of(context)!.scrAutof671df, style: TextStyle(color: c.subtleForeground, fontSize: 11, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
                   Container(
                     width: double.infinity,
@@ -405,7 +406,7 @@ class _GitGraphPageState extends ConsumerState<GitGraphPage> {
           children: [
             Icon(LucideIcons.git_graph, color: c.accent, size: 20),
             const SizedBox(width: 10),
-            Text('AppLocalizations.of(context)!.scrAutocee413', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 15, color: c.foreground)),
+            Text(AppLocalizations.of(context)!.scrAutocee413, style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 15, color: c.foreground)),
             const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -422,7 +423,7 @@ class _GitGraphPageState extends ConsumerState<GitGraphPage> {
         ),
         actions: [
           IconButton(
-            tooltip: 'AppLocalizations.of(context)!.scrAuto6c9b40',
+            tooltip: AppLocalizations.of(context)!.scrAuto6c9b40,
             icon: Icon(LucideIcons.rotate_cw, size: 18, color: c.mutedForeground),
             onPressed: _loadGitLog,
           ),
@@ -436,7 +437,7 @@ class _GitGraphPageState extends ConsumerState<GitGraphPage> {
               controller: _searchController,
               style: TextStyle(color: c.foreground, fontSize: 13),
               decoration: InputDecoration(
-                hintText: 'AppLocalizations.of(context)!.scrAuto80a8ba',
+                hintText: AppLocalizations.of(context)!.scrAuto80a8ba,
                 hintStyle: TextStyle(color: c.subtleForeground, fontSize: 12),
                 prefixIcon: Icon(LucideIcons.search, color: c.subtleForeground, size: 16),
                 filled: true,
@@ -459,7 +460,7 @@ class _GitGraphPageState extends ConsumerState<GitGraphPage> {
                 : _errorMessage != null
                     ? Center(child: Padding(padding: const EdgeInsets.all(16), child: Text(_errorMessage!, style: TextStyle(color: c.danger))))
                     : _filteredCommits.isEmpty
-                        ? Center(child: Text('AppLocalizations.of(context)!.scrAuto181337', style: TextStyle(color: c.mutedForeground)))
+                        ? Center(child: Text(AppLocalizations.of(context)!.scrAuto181337, style: TextStyle(color: c.mutedForeground)))
                         : ListView.builder(
                             itemCount: _filteredCommits.length,
                             itemBuilder: (context, index) {

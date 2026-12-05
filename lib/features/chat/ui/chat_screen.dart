@@ -22,6 +22,7 @@ import 'package:quantum_ide/features/chat/ui/widgets/chat_input_bar.dart';
 import 'package:quantum_ide/features/chat/ui/widgets/message_bubble.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_store.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 /// Messages for the open conversation.
 final messagesProvider = StreamProvider<List<Message>>((ref) {
@@ -160,7 +161,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           builder: (drawerContext) => Center(
             child: _GlassIconButton(
               icon: Icons.menu_rounded,
-              tooltip: 'AppLocalizations.of(context)!.scrOpenSidebar24d219',
+              tooltip: AppLocalizations.of(context)!.scrOpenSidebar24d219,
               onPressed: () => Scaffold.of(drawerContext).openDrawer(),
             ),
           ),
@@ -221,14 +222,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   }
                 },
                 itemBuilder: (context) => [
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'branch',
-                    child: Text('AppLocalizations.of(context)!.scrBranchConversation681a60'),
+                    child: Text(AppLocalizations.of(context)!.scrBranchConversation681a60),
                   ),
                   if (chatState.runId != null)
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'run',
-                      child: Text('AppLocalizations.of(context)!.scrViewAgentRun2ffcd0'),
+                      child: Text(AppLocalizations.of(context)!.scrViewAgentRun2ffcd0),
                     ),
                 ],
               ),
@@ -239,7 +240,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             child: _GlassIconButton(
               icon: AppIcons.plus,
               accent: true,
-              tooltip: 'AppLocalizations.of(context)!.scrNewChat364e70',
+              tooltip: AppLocalizations.of(context)!.scrNewChat364e70,
               onPressed: () {
                 HapticFeedback.lightImpact();
                 ref.read(currentConversationIdProvider.notifier).state = null;

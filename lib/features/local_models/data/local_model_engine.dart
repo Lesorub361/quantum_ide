@@ -356,7 +356,7 @@ class LocalAIProvider implements AIProvider {
       activeModel != null ? 'Local: ${activeModel!.name}' : 'Local GGUF Engine';
 
   @override
-  bool get supportsTools => true;
+  bool get supportsTools => false;
 
   @override
   bool get supportsVision => false;

@@ -10,6 +10,7 @@ import 'package:quantum_ide/features/gallery/data/gallery_item.dart';
 import 'package:quantum_ide/features/gallery/ui/image_preview_dialog.dart';
 import 'package:quantum_ide/shared/widgets/app_icons.dart';
 import 'package:quantum_ide/shared/widgets/empty_state.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class GalleryScreen extends ConsumerStatefulWidget {
   const GalleryScreen({super.key});
@@ -76,7 +77,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
 
           // Refresh button
           IconButton(
-            tooltip: 'AppLocalizations.of(context)!.scrRefreshGallery876b9a',
+            tooltip: AppLocalizations.of(context)!.scrRefreshGallery876b9a,
             icon: Icon(
               Icons.refresh_rounded,
               size: 20,

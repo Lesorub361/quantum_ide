@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/core/db/app_database.dart' show Persona;
 import 'package:quantum_ide/shared/widgets/app_icons.dart';
 import 'package:quantum_ide/features/conversations/application/conversations_controller.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class PersonaEditDialog extends ConsumerStatefulWidget {
   const PersonaEditDialog({super.key, this.persona});
@@ -87,9 +88,9 @@ class _PersonaEditDialogState extends ConsumerState<PersonaEditDialog> {
                 Expanded(
                   child: TextField(
                     controller: _nameController,
-                    decoration: const InputDecoration(
-                      labelText: 'AppLocalizations.of(context)!.scrPersonaName4a8baf',
-                      hintText: 'AppLocalizations.of(context)!.scrEGPythonExpert4fca29',
+                    decoration: InputDecoration(
+                      labelText: AppLocalizations.of(context)!.scrPersonaName4a8baf,
+                      hintText: AppLocalizations.of(context)!.scrEGPythonExpert4fca29,
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -101,9 +102,9 @@ class _PersonaEditDialogState extends ConsumerState<PersonaEditDialog> {
               controller: _promptController,
               minLines: 3,
               maxLines: 6,
-              decoration: const InputDecoration(
-                labelText: 'AppLocalizations.of(context)!.scrSystemPromptInstructions6f7595',
-                hintText: 'AppLocalizations.of(context)!.scrYouAreAnExpertPythonEngineerc7c260',
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context)!.scrSystemPromptInstructions6f7595,
+                hintText: AppLocalizations.of(context)!.scrYouAreAnExpertPythonEngineerc7c260,
                 border: OutlineInputBorder(),
               ),
             ),

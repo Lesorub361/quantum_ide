@@ -3266,8 +3266,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       TextField(
                         controller: openRouterCtrl,
                         obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'AppLocalizations.of(context)!.scrOpenrouterApiKeySkOrV14cb859',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.of(context)!.scrOpenrouterApiKeySkOrV14cb859,
                           isDense: true,
                           border: OutlineInputBorder(),
                         ),
@@ -3475,8 +3475,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       TextField(
                         controller: geminiCtrl,
                         obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'AppLocalizations.of(context)!.scrGoogleGeminiApiKey8b5435',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.of(context)!.scrGoogleGeminiApiKey8b5435,
                           isDense: true,
                           border: OutlineInputBorder(),
                         ),
@@ -3485,8 +3485,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       TextField(
                         controller: deepseekCtrl,
                         obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'AppLocalizations.of(context)!.scrDeepseekApiKeyce51a0',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.of(context)!.scrDeepseekApiKeyce51a0,
                           isDense: true,
                           border: OutlineInputBorder(),
                         ),
@@ -3495,8 +3495,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       TextField(
                         controller: openaiCtrl,
                         obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'AppLocalizations.of(context)!.scrOpenaiApiKeyed0504',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.of(context)!.scrOpenaiApiKeyed0504,
                           isDense: true,
                           border: OutlineInputBorder(),
                         ),
@@ -3505,8 +3505,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       TextField(
                         controller: anthropicCtrl,
                         obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'AppLocalizations.of(context)!.scrAnthropicClaudeApiKeye0b9b6',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.of(context)!.scrAnthropicClaudeApiKeye0b9b6,
                           isDense: true,
                           border: OutlineInputBorder(),
                         ),
@@ -3515,8 +3515,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       TextField(
                         controller: groqCtrl,
                         obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'AppLocalizations.of(context)!.scrGroqApiKey1edb3d',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.of(context)!.scrGroqApiKey1edb3d,
                           isDense: true,
                           border: OutlineInputBorder(),
                         ),
@@ -3525,8 +3525,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       TextField(
                         controller: xaiCtrl,
                         obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'AppLocalizations.of(context)!.scrXaiGrokApiKey055efa',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.of(context)!.scrXaiGrokApiKey055efa,
                           isDense: true,
                           border: OutlineInputBorder(),
                         ),
@@ -3535,8 +3535,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       TextField(
                         controller: mistralCtrl,
                         obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'AppLocalizations.of(context)!.scrMistralApiKey81c3ad',
+                        decoration: InputDecoration(
+                          labelText: AppLocalizations.of(context)!.scrMistralApiKey81c3ad,
                           isDense: true,
                           border: OutlineInputBorder(),
                         ),

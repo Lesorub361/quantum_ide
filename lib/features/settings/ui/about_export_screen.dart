@@ -8,6 +8,7 @@ import 'package:quantum_ide/shared/widgets/app_icons.dart';
 import 'package:quantum_ide/shared/widgets/app_logo.dart';
 import 'package:quantum_ide/shared/widgets/glass_button.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class AboutExportScreen extends ConsumerWidget {
   const AboutExportScreen({super.key});
@@ -56,7 +57,7 @@ class AboutExportScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('AppLocalizations.of(context)!.scrWipeAllAppDataa3403e'),
+        title: Text(AppLocalizations.of(context)!.scrWipeAllAppDataa3403e),
         content: const Text(
           'This will permanently delete all chat conversations, messages, '
           'and local preferences. API keys in Keystore will remain intact.',
@@ -69,7 +70,7 @@ class AboutExportScreen extends ConsumerWidget {
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text('AppLocalizations.of(context)!.scrWipeEverything68c59b'),
+            child: Text(AppLocalizations.of(context)!.scrWipeEverything68c59b),
           ),
         ],
       ),
@@ -82,7 +83,7 @@ class AboutExportScreen extends ConsumerWidget {
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('AppLocalizations.of(context)!.scrAllChatHistoryWipedCleanly0d53ed')),
+          SnackBar(content: Text(AppLocalizations.of(context)!.scrAllChatHistoryWipedCleanly0d53ed)),
         );
       }
     }
@@ -139,7 +140,7 @@ class AboutExportScreen extends ConsumerWidget {
                 Text('PocketStrike',
                     style: Theme.of(context).textTheme.headlineMedium),
                 const SizedBox(height: 4),
-                Text('AppLocalizations.of(context)!.scrVersion100Build19ef9ff',
+                Text(AppLocalizations.of(context)!.scrVersion100Build19ef9ff,
                     style: TextStyle(color: tokens.textSecondary)),
                 const SizedBox(height: 6),
                 Text(
@@ -372,7 +373,7 @@ class AboutExportScreen extends ConsumerWidget {
 
           OutlinedButton.icon(
             icon: const Icon(AppIcons.trash2, color: Colors.redAccent),
-            label: Text('AppLocalizations.of(context)!.scrWipeAllLocalData4d16fb',
+            label: Text(AppLocalizations.of(context)!.scrWipeAllLocalData4d16fb,
                 style: TextStyle(color: Colors.redAccent)),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),

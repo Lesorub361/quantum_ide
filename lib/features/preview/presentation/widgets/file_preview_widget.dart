@@ -6,6 +6,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/utils/file_type_detector.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class FilePreviewWidget extends StatefulWidget {
   final String filePath;
@@ -62,7 +63,7 @@ class _FilePreviewWidgetState extends State<FilePreviewWidget> {
   @override
   Widget build(BuildContext context) {
     if (widget.filePath.isEmpty) {
-      return const Center(child: Text('AppLocalizations.of(context)!.scrNoFileSelectedf76f1c'));
+      return Center(child: Text(AppLocalizations.of(context)!.scrNoFileSelectedf76f1c));
     }
 
     if (_exists == null) {

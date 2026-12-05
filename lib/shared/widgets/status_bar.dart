@@ -617,7 +617,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                 ),
                 const Spacer(),
                 IconButton(
-                  tooltip: 'AppLocalizations.of(context)!.scrAuto198429',
+                  tooltip: AppLocalizations.of(context)!.scrAuto198429,
                   onPressed: () =>
                       ref.read(systemStatsProvider.notifier).refreshProcesses(),
                   icon: const Icon(

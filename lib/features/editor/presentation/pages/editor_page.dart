@@ -615,7 +615,9 @@ class _EditorPageState extends ConsumerState<EditorPage> {
       },
     );
 
-    final canDockSide = screenWidth >= 650;
+    // Narrow tablets (800 logical px) cannot host explorer + editor + AI at
+    // once, so the AI panel becomes an overlay drawer instead of a third column.
+    final canDockSide = screenWidth >= 1100;
     final isRightAiOpen = ref.watch(rightAiPanelOpenProvider);
 
     return PopScope(
@@ -774,94 +776,6 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                                       },
                                     ),
                                   ],
-                                  if (activeFile != null &&
-                                      activeFile.name.toLowerCase().endsWith(
-                                        '.dart',
-                                      )) ...[
-                                    const SizedBox(width: 6),
-                                    Builder(
-                                      builder: (ctx) {
-                                        final hasPreviewAnnotation = activeFile
-                                            .controller
-                                            .text
-                                            .contains('@Preview');
-                                        return ActionIconButton(
-                                          icon: LucideIcons.layout_template,
-                                          color: hasPreviewAnnotation
-                                              ? const Color(0xFF22D3EE)
-                                              : const Color(0xFF94A3B8),
-                                          backgroundColor: hasPreviewAnnotation
-                                              ? const Color(0xFF06B6D4)
-                                                    .withValues(alpha: 0.15)
-                                              : null,
-                                          borderColor: hasPreviewAnnotation
-                                              ? const Color(0xFF06B6D4)
-                                                    .withValues(alpha: 0.35)
-                                              : null,
-                                          tooltip: hasPreviewAnnotation
-                                              ? 'Запустить Flutter Widget Preview (@Preview)'
-                                              : 'Flutter Widget Preview (@Preview)',
-                                          onTap: () {
-                                            ref
-                                                .read(editorProvider.notifier)
-                                                .saveFile(safeActiveIndex);
-                                            ref
-                                                .read(
-                                                  dedicatedTerminalProvider
-                                                      .notifier,
-                                                )
-                                                .sendCommand(
-                                                  DedicatedTerminalType.run,
-                                                  'flutter widget-preview start --no-web-browser --web-port=5175',
-                                                  interrupt: true,
-                                                  clear: false,
-                                                );
-                                            ref
-                                                    .read(
-                                                      floatingPreviewUrlProvider
-                                                          .notifier,
-                                                    )
-                                                    .state =
-                                                'http://127.0.0.1:5175';
-                                            ref
-                                                    .read(
-                                                      floatingPreviewVisibleProvider
-                                                          .notifier,
-                                                    )
-                                                    .state =
-                                                true;
-                                            ref
-                                                    .read(
-                                                      floatingPreviewMinimizedProvider
-                                                          .notifier,
-                                                    )
-                                                    .state =
-                                                false;
-                                            ref
-                                                .read(
-                                                  floatingPreviewReloadTokenProvider
-                                                      .notifier,
-                                                )
-                                                .state++;
-                                            ref
-                                                .read(panelProvider.notifier)
-                                                .selectTab(PanelTab.run);
-                                            if (!hasPreviewAnnotation &&
-                                                ctx.mounted) {
-                                              ScaffoldMessenger.maybeOf(ctx)
-                                                  ?.showSnackBar(
-                                                    const SnackBar(
-                                                      content: Text(
-                                                        'Widget Preview запускается на :5175. Добавьте @Preview из package:flutter/widget_previews.dart для отображения виджета.',
-                                                      ),
-                                                    ),
-                                                  );
-                                            }
-                                          },
-                                        );
-                                      },
-                                    ),
-                                  ],
                                   const SizedBox(width: 6),
                                   // Открыть / скрыть терминал
                                   ActionIconButton(
@@ -917,35 +831,11 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                                     ),
                                   ),
                                   const SizedBox(width: 6),
-                                  // Выйти домой: сохранить всё, закрыть проект, очистить временный кэш
-                                  ActionIconButton(
-                                    icon: LucideIcons.house,
-                                    color: const Color(0xFF94A3B8),
-                                    tooltip: l10n.saveCloseGoHome,
-                                    onTap: () async {
-                                      final editorNotifier = ref.read(
-                                        editorProvider.notifier,
-                                      );
-                                      final files = ref
-                                          .read(editorProvider)
-                                          .openFiles;
-                                      for (int i = 0; i < files.length; i++) {
-                                        if (files[i].isModified) {
-                                          await editorNotifier.saveFile(i);
-                                        }
-                                      }
-                                      await ref
-                                          .read(workspaceProvider.notifier)
-                                          .closeWorkspace();
-                                      ref
-                                          .read(runtimeServiceProvider)
-                                          .runCommand(
-                                            'rm -rf /tmp/flutter_tools.* /tmp/kotlin-daemon.* /tmp/kotlin-compiler-* /tmp/dart_analyze_output*.txt /tmp/tmp.* /root/.cache/thumbnails 2>/dev/null || true',
-                                          );
-                                      if (context.mounted) {
-                                        context.go('/');
-                                      }
-                                    },
+                                  _buildEditorOverflowMenu(
+                                    context,
+                                    ref,
+                                    activeFile,
+                                    canDockSide,
                                   ),
                                   const SizedBox(width: 6),
                                 ],
@@ -973,6 +863,134 @@ class _EditorPageState extends ConsumerState<EditorPage> {
           ],
         ),
         bottomNavigationBar: _isZenMode ? null : const StatusBar(),
+      ),
+    );
+  }
+
+  Future<void> _saveAllAndGoHome(WidgetRef ref) async {
+    final editorNotifier = ref.read(editorProvider.notifier);
+    final files = ref.read(editorProvider).openFiles;
+    for (int i = 0; i < files.length; i++) {
+      if (files[i].isModified) {
+        await editorNotifier.saveFile(i);
+      }
+    }
+    await ref.read(workspaceProvider.notifier).closeWorkspace();
+    ref
+        .read(runtimeServiceProvider)
+        .runCommand(
+          'rm -rf /tmp/flutter_tools.* /tmp/kotlin-daemon.* /tmp/kotlin-compiler-* /tmp/dart_analyze_output*.txt /tmp/tmp.* /root/.cache/thumbnails 2>/dev/null || true',
+        );
+    if (mounted) context.go('/');
+  }
+
+  void _openWidgetPreview(
+    BuildContext context,
+    WidgetRef ref,
+    EditorFile activeFile,
+    int safeActiveIndex,
+  ) {
+    ref.read(editorProvider.notifier).saveFile(safeActiveIndex);
+    ref
+        .read(dedicatedTerminalProvider.notifier)
+        .sendCommand(
+          DedicatedTerminalType.run,
+          'flutter widget-preview start --no-web-browser --web-port=5175',
+          interrupt: true,
+          clear: false,
+        );
+    ref.read(floatingPreviewUrlProvider.notifier).state =
+        'http://127.0.0.1:5175';
+    ref.read(floatingPreviewVisibleProvider.notifier).state = true;
+    ref.read(floatingPreviewMinimizedProvider.notifier).state = false;
+    ref.read(floatingPreviewReloadTokenProvider.notifier).state++;
+    ref.read(panelProvider.notifier).selectTab(PanelTab.run);
+    if (!activeFile.controller.text.contains('@Preview')) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Widget Preview запускается на :5175. Добавьте @Preview из package:flutter/widget_previews.dart для отображения виджета.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Widget _buildEditorOverflowMenu(
+    BuildContext context,
+    WidgetRef ref,
+    EditorFile? activeFile,
+    bool canDockSide,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
+    final isDart = activeFile != null &&
+        activeFile.name.toLowerCase().endsWith('.dart');
+    return PopupMenuButton<String>(
+      tooltip: l10n.moreTooltip,
+      color: const Color(0xFF161922),
+      position: PopupMenuPosition.under,
+      onSelected: (value) {
+        switch (value) {
+          case 'preview':
+            if (activeFile != null) {
+              _openWidgetPreview(
+                context,
+                ref,
+                activeFile,
+                ref.read(editorProvider).activeTabIndex,
+              );
+            }
+          case 'home':
+            _saveAllAndGoHome(ref);
+        }
+      },
+      itemBuilder: (ctx) => [
+        if (isDart)
+          PopupMenuItem(
+            value: 'preview',
+            height: 40,
+            child: Row(
+              children: [
+                const Icon(
+                  LucideIcons.layout_template,
+                  size: 15,
+                  color: Color(0xFF22D3EE),
+                ),
+                const SizedBox(width: 10),
+                const Text(
+                  'Widget Preview',
+                  style: TextStyle(fontSize: 13, color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+        PopupMenuItem(
+          value: 'home',
+          height: 40,
+          child: Row(
+            children: [
+              const Icon(LucideIcons.house, size: 15, color: Colors.white70),
+              const SizedBox(width: 10),
+              Text(
+                l10n.saveCloseGoHome,
+                style: const TextStyle(fontSize: 13, color: Colors.white),
+              ),
+            ],
+          ),
+        ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.04),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+        child: const Icon(
+          LucideIcons.ellipsis,
+          size: 15,
+          color: Color(0xFF94A3B8),
+        ),
       ),
     );
   }
@@ -1120,9 +1138,11 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     return Row(
       children: [
         if (leftOpen) ...[
-          SizedBox(
-            width: effectiveLeftWidth,
-            child: const FileDrawer(isInline: true),
+          RepaintBoundary(
+            child: SizedBox(
+              width: effectiveLeftWidth,
+              child: const FileDrawer(isInline: true),
+            ),
           ),
           _buildResizeDivider(
             width: 6,
@@ -1304,8 +1324,11 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                       height: 30,
                       child: Builder(
                         builder: (context) {
+                          // Tablet landscape still gets icon-only tabs; labels
+                          // only on the selected one so the bar is not a pile
+                          // of equal buttons.
                           final isMobile =
-                              MediaQuery.sizeOf(context).width <= 800;
+                              MediaQuery.sizeOf(context).width < 1400;
                           final pluginState = ref.watch(
                             quantumPluginServiceProvider,
                           );
@@ -2238,8 +2261,8 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     final editorState = ref.read(editorProvider);
     if (editorState.openFiles.length < 2) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('AppLocalizations.of(context)!.scrOpenAtLeast2FilesTo71f9ee'),
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.scrOpenAtLeast2FilesTo71f9ee),
           backgroundColor: Color(0xFF1E2230),
         ),
       );

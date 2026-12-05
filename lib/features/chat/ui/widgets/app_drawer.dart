@@ -14,6 +14,7 @@ import 'package:quantum_ide/features/gallery/application/gallery_controller.dart
 import 'package:quantum_ide/features/providers/application/providers_controller.dart';
 import 'package:quantum_ide/features/mcp/ui/connect_mcp_sheet.dart';
 import 'conversation_list.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 /// Sidebar: compact new chat pill, searchable grouped history,
 /// and a clean, professional AI & MCP & Settings bottom bar.
@@ -311,7 +312,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                             .bodyMedium
                             ?.copyWith(fontSize: 12),
                         decoration: InputDecoration(
-                          hintText: 'AppLocalizations.of(context)!.scrSearchChats9ad51d',
+                          hintText: AppLocalizations.of(context)!.scrSearchChats9ad51d,
                           hintStyle: TextStyle(
                               color: tokens.textSecondary, fontSize: 11.5),
                           prefixIcon: Icon(AppIcons.search,

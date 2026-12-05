@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/app/theme/glass_tokens.dart';
 import 'package:quantum_ide/core/storage/prefs_provider.dart';
 import 'package:quantum_ide/shared/widgets/app_icons.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class MemorySettingsScreen extends ConsumerStatefulWidget {
   const MemorySettingsScreen({super.key});
@@ -59,7 +60,7 @@ class _MemorySettingsScreenState extends ConsumerState<MemorySettingsScreen> {
                     Icon(AppIcons.brain,
                         color: tokens.accent, size: 20),
                     const SizedBox(width: 8),
-                    Text('AppLocalizations.of(context)!.scrAgentMemoryRecall2bfa1b',
+                    Text(AppLocalizations.of(context)!.scrAgentMemoryRecall2bfa1b,
                         style: Theme.of(context).textTheme.titleMedium),
                   ],
                 ),
@@ -96,7 +97,7 @@ class _MemorySettingsScreenState extends ConsumerState<MemorySettingsScreen> {
           const SizedBox(height: 14),
 
           SwitchListTile(
-            title: Text('AppLocalizations.of(context)!.scrEnableLongTermRagMemoryStore73f349'),
+            title: Text(AppLocalizations.of(context)!.scrEnableLongTermRagMemoryStore73f349),
             subtitle: const Text(
                 'Uses local indexing to recall relevant past facts across sessions'),
             value: _enableRAG,

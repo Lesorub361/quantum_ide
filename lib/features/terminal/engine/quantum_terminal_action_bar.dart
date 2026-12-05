@@ -123,15 +123,15 @@ class QuantumTerminalBarNotifier extends StateNotifier<QuantumTerminalBarState> 
   static List<TerminalActionKey> getDefaultKeys() => [
         // Ряд 1: Основные клавиши управления и модификаторы
         const TerminalActionKey(id: 'esc', label: 'ESC', value: '\x1b', tooltip: 'Escape'),
-        const TerminalActionKey(id: 'tab', label: 'TAB', value: '\t', tooltip: 'AppLocalizations.of(context)!.scrTabAutocompletef85f02'),
-        const TerminalActionKey(id: 'ctrl', label: 'CTRL', value: 'ctrl', isToggle: true, tooltip: 'AppLocalizations.of(context)!.scrHoldCtrl0c459a'),
-        const TerminalActionKey(id: 'alt', label: 'ALT', value: 'ALT', isToggle: true, tooltip: 'AppLocalizations.of(context)!.scrHoldAlt9544e9'),
-        const TerminalActionKey(id: 'shift', label: 'SHIFT', value: 'SHIFT', isToggle: true, tooltip: 'AppLocalizations.of(context)!.scrHoldShift2f4dec'),
-        const TerminalActionKey(id: 'enter', label: 'ENTER', value: '\r', iconName: 'corner_down_left', tooltip: 'AppLocalizations.of(context)!.scrEnterConfirma7e58b'),
-        const TerminalActionKey(id: 'paste', label: 'PASTE', value: 'paste', iconName: 'clipboard_paste', tooltip: 'AppLocalizations.of(context)!.scrPasteFromClipboard361c71'),
-        const TerminalActionKey(id: 'cc', label: 'C-C', value: 'ctrl+c', tooltip: 'AppLocalizations.of(context)!.scrInterruptProcessCtrlC046af5'),
+        const TerminalActionKey(id: 'tab', label: 'TAB', value: '\t', tooltip: 'Tab / Autocomplete'),
+        const TerminalActionKey(id: 'ctrl', label: 'CTRL', value: 'ctrl', isToggle: true, tooltip: 'Hold Ctrl'),
+        const TerminalActionKey(id: 'alt', label: 'ALT', value: 'ALT', isToggle: true, tooltip: 'Hold Alt'),
+        const TerminalActionKey(id: 'shift', label: 'SHIFT', value: 'SHIFT', isToggle: true, tooltip: 'Hold Shift'),
+        const TerminalActionKey(id: 'enter', label: 'ENTER', value: '\r', iconName: 'corner_down_left', tooltip: 'Enter / Confirm'),
+        const TerminalActionKey(id: 'paste', label: 'PASTE', value: 'paste', iconName: 'clipboard_paste', tooltip: 'Paste from clipboard'),
+        const TerminalActionKey(id: 'cc', label: 'C-C', value: 'ctrl+c', tooltip: 'Interrupt process (Ctrl+C)'),
         const TerminalActionKey(id: 'del', label: 'DEL', value: '\x7f', iconName: 'delete', tooltip: 'Delete'),
-        const TerminalActionKey(id: 'arr_u', label: '↑', value: '\x1b[A', iconName: 'arrow_up', tooltip: 'AppLocalizations.of(context)!.scrUpHistory76d36e'),
+        const TerminalActionKey(id: 'arr_u', label: '↑', value: '\x1b[A', iconName: 'arrow_up', tooltip: 'Up (History)'),
         const TerminalActionKey(id: 'end', label: 'END', value: '\x1b[F', tooltip: 'End'),
 
         // Ряд 2: Спецсимволы и стрелки навигации

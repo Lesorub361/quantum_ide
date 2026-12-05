@@ -731,11 +731,15 @@ class QuantumPluginService extends StateNotifier<QuantumPluginState> {
       } catch (_) {}
     }
 
-    if (_globalPluginsDirectory.existsSync()) {
-      try {
-        _globalWatcherSub = _globalPluginsDirectory.watch().listen((_) => _onFsEvent());
-      } catch (_) {}
-    }
+    // On desktop /root may not be accessible. existsSync() throws instead of
+    // returning false, which used to surface as an uncaught async error.
+    try {
+      if (_globalPluginsDirectory.existsSync()) {
+        _globalWatcherSub = _globalPluginsDirectory
+            .watch()
+            .listen((_) => _onFsEvent(), onError: (_) {});
+      }
+    } catch (_) {}
   }
 
   void _onFsEvent() {

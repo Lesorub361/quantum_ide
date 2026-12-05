@@ -6,6 +6,7 @@ import 'package:quantum_ide/core/storage/prefs_provider.dart';
 import 'package:quantum_ide/shared/widgets/app_icons.dart';
 import 'package:quantum_ide/shared/widgets/glass_button.dart';
 import 'package:quantum_ide/features/agent/domain/agent_tool.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class StorageSettingsScreen extends ConsumerStatefulWidget {
   const StorageSettingsScreen({super.key});
@@ -85,7 +86,7 @@ class _StorageSettingsScreenState
                     Icon(AppIcons.shieldCheck,
                         color: tokens.accent, size: 20),
                     const SizedBox(width: 8),
-                    Text('AppLocalizations.of(context)!.scrStorageAccessFrameworkSaf50ac11',
+                    Text(AppLocalizations.of(context)!.scrStorageAccessFrameworkSaf50ac11,
                         style: Theme.of(context).textTheme.titleMedium),
                   ],
                 ),

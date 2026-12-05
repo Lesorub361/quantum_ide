@@ -1,7 +1,7 @@
 name: quantum_ide
 description: "QuantumIDE - Next-generation AI-powered mobile & desktop IDE with OpenCode-grade autonomous agent and embedded PocketStrike AI workstation (offline GGUF models, MCP, Hermes memory, Telegram relay). Built with Flutter."
 publish_to: 'none'
-version: 1.5.1+2406
+version: 1.5.2+4407
 
 environment:
   sdk: ^3.14.0
@@ -137,3 +137,8 @@ flutter:
     - family: AtkynsonMonoNerdFontMono
       fonts:
         - asset: assets/fonts/AtkynsonMonoNerdFontMono-Regular.otf
+
+dependency_overrides:
+  # Local fix: blink repaints only on visibility flips, not every frame.
+  code_forge:
+    path: packages/code_forge

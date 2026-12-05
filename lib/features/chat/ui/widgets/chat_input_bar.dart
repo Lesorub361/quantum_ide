@@ -11,6 +11,7 @@ import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_store.dart';
 import 'package:quantum_ide/shared/widgets/app_icons.dart';
 import 'package:quantum_ide/features/chat/application/chat_controller.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 /// Glass input bar: attach, text field, interactive mic dictation button, send/stop.
 class ChatInputBar extends ConsumerStatefulWidget {
@@ -78,8 +79,8 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
     if (_isListening) {
       _focusNode.requestFocus();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('AppLocalizations.of(context)!.scrListeningSpeakYourMessage9f5f5f'),
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.scrListeningSpeakYourMessage9f5f5f),
           duration: Duration(seconds: 2),
         ),
       );
@@ -479,7 +480,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               IconButton(
-                tooltip: 'AppLocalizations.of(context)!.scrAttachFiles137135',
+                tooltip: AppLocalizations.of(context)!.scrAttachFiles137135,
                 icon: Icon(AppIcons.paperclip,
                     size: 20, color: tokens.textSecondary),
                 onPressed: widget.enabled ? _pickFiles : null,

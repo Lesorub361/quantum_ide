@@ -5,6 +5,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:url_launcher/url_launcher_string.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class MarkdownPreviewWidget extends ConsumerWidget {
   final String content;
@@ -107,13 +108,13 @@ class MarkdownPreviewWidget extends ConsumerWidget {
                 // Copy Raw Content Button
                 IconButton(
                   icon: Icon(LucideIcons.copy, size: 14, color: textMutedColor),
-                  tooltip: 'AppLocalizations.of(context)!.scrAutoedd9ba',
+                  tooltip: AppLocalizations.of(context)!.scrAutoedd9ba,
                   visualDensity: VisualDensity.compact,
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: content));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('AppLocalizations.of(context)!.scrAutocf8a38'),
+                      SnackBar(
+                        content: Text(AppLocalizations.of(context)!.scrAutocf8a38),
                         duration: Duration(seconds: 1),
                         behavior: SnackBarBehavior.floating,
                       ),
@@ -166,7 +167,7 @@ class MarkdownPreviewWidget extends ConsumerWidget {
                         ElevatedButton.icon(
                           onPressed: onClose,
                           icon: const Icon(LucideIcons.pencil, size: 14),
-                          label: Text('AppLocalizations.of(context)!.scrAutof5f69b'),
+                          label: Text(AppLocalizations.of(context)!.scrAutof5f69b),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: accentColor.withValues(alpha: 0.15),
                             foregroundColor: accentColor,

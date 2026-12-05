@@ -415,7 +415,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     );
   }
 
-  static const String _toolSelectionsPrefsKey = 'roxum_tool_selections_v1';
+  static const String _toolSelectionsPrefsKey = 'roxum_tool_selections_v2';
 
   Future<void> _restoreToolSelections() async {
     try {
@@ -730,6 +730,15 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       (m) => m.id == state.selectedModelId,
       orElse: () => models.first,
     );
+
+    final workspaceNow = ref.read(workspaceProvider).currentPath ?? '';
+    if (state.chatMode == RoxumChatMode.agent && workspaceNow.isEmpty) {
+      _appendErrorTurn(
+        trimmed.isEmpty ? 'Вложение' : trimmed,
+        'Агент правит файлы только внутри открытого проекта. Откройте проект и повторите запрос.',
+      );
+      return;
+    }
 
     final baseTurns = truncateFromIndex != null
         ? state.currentSession.turns.take(truncateFromIndex).toList()
@@ -1144,7 +1153,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               );
             }
           case AgentRunErrorEvent(:final message):
-            final errText = '❌ $message';
+            final errText = '❌ ${_humanizeAgentError(message)}';
             stepTextBuffer
               ..clear()
               ..write(errText);
@@ -1229,8 +1238,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       if (!_cancelled) {
         _updateTurn(
           turnId,
-          (turn) =>
-              turn.copyWith(aiResponse: 'Ошибка запроса: $e', isError: true),
+          (turn) => turn.copyWith(
+            aiResponse: 'Ошибка запроса: ${_humanizeAgentError(e.toString())}',
+            isError: true,
+          ),
         );
       }
     } finally {
@@ -1341,6 +1352,40 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       b.write('\n- Диагностика после правок не запускалась');
     }
     return b.toString();
+  }
+
+  /// Turns provider/socket failures into something the user can act on.
+  static String _humanizeAgentError(String message) {
+    final lower = message.toLowerCase();
+    if (lower.contains('could not connect to host') ||
+        lower.contains('connection refused') ||
+        lower.contains('failed host lookup') ||
+        lower.contains('socketexception') ||
+        lower.contains('network is unreachable') ||
+        lower.contains('connection reset')) {
+      return '$message\n\nСервер модели недоступен. Проверьте Base URL '
+          '(например http://127.0.0.1:11434/v1), что Ollama/сервер запущен, '
+          'или выберите другую модель в шапке чата.';
+    }
+    if (lower.contains('401') || lower.contains('unauthorized') ||
+        lower.contains('invalid api key') || lower.contains('incorrect api key')) {
+      return '$message\n\nПохоже, API-ключ неверный или истёк. Откройте '
+          '«Подключить API» и обновите ключ.';
+    }
+    if (lower.contains('404') || lower.contains('model not found') ||
+        lower.contains('no such model')) {
+      return '$message\n\nСервер не нашёл выбранную модель. Проверьте имя '
+          'модели или выберите другую в шапке чата.';
+    }
+    if (lower.contains('429') ||
+        lower.contains('rate limit') ||
+        lower.contains('rate-limited') ||
+        lower.contains('provider returned error')) {
+      return '$message\n\nМодель временно перегружена или лимит исчерпан. '
+          'Выберите другую модель в шапке чата (лучше не free) или добавьте '
+          'свой ключ провайдера.';
+    }
+    return message;
   }
 
   void _appendErrorTurn(String request, String errorText) {

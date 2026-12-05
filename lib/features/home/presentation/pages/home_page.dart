@@ -21,6 +21,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:quantum_ide/core/services/package_service.dart';
 import 'package:quantum_ide/models/optional_package.dart';
 import 'package:quantum_ide/features/home/presentation/widgets/package_details_dialog.dart';
+import 'package:quantum_ide/shared/providers/panel_provider.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -193,12 +194,9 @@ class _HomePageState extends ConsumerState<HomePage> {
           )..sort((a, b) => b.lastOpened.compareTo(a.lastOpened))).first
         : null;
 
-    final otherProjects =
-        lastProject != null &&
-            _searchQuery.isEmpty &&
-            _selectedStackFilter == 'all'
-        ? projects.where((p) => p.id != lastProject.id).toList()
-        : projects;
+    // The resume card is a shortcut, not a replacement for the project grid.
+    // Hiding the last project from the list left a section header with no cards.
+    final otherProjects = projects;
 
     final width = MediaQuery.sizeOf(context).width;
 
@@ -532,15 +530,15 @@ class _HomePageState extends ConsumerState<HomePage> {
                       _buildPackagesRecommendationBanner(context),
                       if (showResume) ...[
                         _buildResumeCard(context, lastProject),
+                        const SizedBox(height: 12),
+                        _buildResumeQuickActions(context, lastProject),
                         const SizedBox(height: 16),
                       ],
                       _buildStackFilterChips(context),
                       const SizedBox(height: 14),
-                      if (displayedProjects.isNotEmpty ||
-                          (Platform.isAndroid && allProjects.isNotEmpty)) ...[
+                      if (displayedProjects.isNotEmpty) ...[
                         _buildProjectsHeader(
-                          displayedProjects.length +
-                              (displayedProjects.length < projects.length ? 1 : 0),
+                          displayedProjects.length,
                           hasAnyProjects: allProjects.isNotEmpty,
                         ),
                         const SizedBox(height: 14),
@@ -557,7 +555,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                       gridDelegate:
                           const SliverGridDelegateWithMaxCrossAxisExtent(
                             maxCrossAxisExtent: 340,
-                            mainAxisExtent: 184,
+                            mainAxisExtent: 156,
                             mainAxisSpacing: 14,
                             crossAxisSpacing: 14,
                           ),
@@ -656,6 +654,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                       _buildPackagesRecommendationBanner(context),
                       if (showResume) ...[
                         _buildResumeCard(context, lastProject),
+                        const SizedBox(height: 10),
+                        _buildResumeQuickActions(context, lastProject),
                         const SizedBox(height: 12),
                       ],
                       _buildMobileQuickActionsBar(context),
@@ -664,11 +664,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                       const SizedBox(height: 14),
                       _buildStackFilterChips(context),
                       const SizedBox(height: 14),
-                      if (displayedProjects.isNotEmpty ||
-                          (Platform.isAndroid && allProjects.isNotEmpty)) ...[
+                      if (displayedProjects.isNotEmpty) ...[
                         _buildProjectsHeader(
-                          displayedProjects.length +
-                              (displayedProjects.length < projects.length ? 1 : 0),
+                          displayedProjects.length,
                           hasAnyProjects: allProjects.isNotEmpty,
                         ),
                         const SizedBox(height: 10),
@@ -808,11 +806,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                   child: ListView(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     children: [
-                      _buildSidebarItem(
-                        icon: LucideIcons.plus,
-                        label: AppLocalizations.of(context)!.createProject,
-                        color: theme.colorScheme.primary,
-                        onTap: () => _showProjectDialog(context, ref),
+                      _buildPrimaryCreateButton(context, ref),
+                      const SizedBox(height: 18),
+                      _buildSidebarSectionLabel(
+                        AppLocalizations.of(context)!.genericProject.toUpperCase(),
                       ),
                       _buildSidebarItem(
                         icon: LucideIcons.folder_open,
@@ -825,6 +822,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                         label: AppLocalizations.of(context)!.gitAndGithubLabel,
                         color: Colors.purpleAccent,
                         onTap: () => context.push('/github'),
+                      ),
+                      const SizedBox(height: 12),
+                      _buildSidebarSectionLabel(
+                        AppLocalizations.of(context)!.tools.toUpperCase(),
                       ),
                       _buildSidebarItem(
                         icon: LucideIcons.terminal,
@@ -844,6 +845,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                         label: AppLocalizations.of(context)!.devToolsTitle,
                         color: const Color(0xFF00E5FF),
                         onTap: () => _showDeveloperToolsSheet(context),
+                      ),
+                      const SizedBox(height: 12),
+                      _buildSidebarSectionLabel(
+                        AppLocalizations.of(context)!.system.toUpperCase(),
                       ),
                       _buildSidebarItem(
                         icon: LucideIcons.settings,
@@ -1036,18 +1041,26 @@ class _HomePageState extends ConsumerState<HomePage> {
                                 child: _buildResumeCard(context, lastProject),
                               ),
                             ),
+                            const SizedBox(height: 12),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 680,
+                                ),
+                                child: _buildResumeQuickActions(
+                                  context,
+                                  lastProject,
+                                ),
+                              ),
+                            ),
                             const SizedBox(height: 20),
                           ],
                           _buildStackFilterChips(context),
                           const SizedBox(height: 16),
-                          if (displayedProjects.isNotEmpty ||
-                              (Platform.isAndroid &&
-                                  allProjects.isNotEmpty)) ...[
+                          if (displayedProjects.isNotEmpty) ...[
                             _buildProjectsHeader(
-                              displayedProjects.length +
-                                  (displayedProjects.length < projects.length
-                                      ? 1
-                                      : 0),
+                              displayedProjects.length,
                               hasAnyProjects: allProjects.isNotEmpty,
                             ),
                             const SizedBox(height: 16),
@@ -1064,7 +1077,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                           gridDelegate:
                               const SliverGridDelegateWithMaxCrossAxisExtent(
                                 maxCrossAxisExtent: 340,
-                                mainAxisExtent: 184,
+                                mainAxisExtent: 156,
                                 mainAxisSpacing: 16,
                                 crossAxisSpacing: 16,
                               ),
@@ -1084,6 +1097,59 @@ class _HomePageState extends ConsumerState<HomePage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildSidebarSectionLabel(String text) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(left: 6, bottom: 8),
+      child: Text(
+        text,
+        style: GoogleFonts.inter(
+          fontSize: 9.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1.1,
+          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.55),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPrimaryCreateButton(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    return Material(
+      color: theme.colorScheme.primary,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _showProjectDialog(context, ref),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Icon(LucideIcons.plus, size: 16, color: theme.colorScheme.onPrimary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  l10n.createProject,
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onPrimary,
+                  ),
+                ),
+              ),
+              Icon(
+                LucideIcons.arrow_right,
+                size: 15,
+                color: theme.colorScheme.onPrimary.withValues(alpha: 0.7),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1226,44 +1292,44 @@ class _HomePageState extends ConsumerState<HomePage> {
                                   )
                                 : Icon(
                                     LucideIcons.hard_drive_upload,
-                                    size: 14,
+                                    size: 16,
                                     color: theme.colorScheme.primary,
                                   ),
                             tooltip: AppLocalizations.of(context)!
                                 .updateOnSdTooltip,
                             padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
+                            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
                             onPressed: isExporting
                                 ? null
                                 : () => _exportSingleProjectToSdCard(project),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 4),
                         ],
                         if (PlatformUtils.isDesktop) ...[
                           IconButton(
                             icon: const Icon(
                               LucideIcons.folder_open,
-                              size: 14,
+                              size: 16,
                               color: Colors.cyanAccent,
                             ),
                             tooltip: AppLocalizations.of(context)!
                                 .openFolderInManagerWithPath(project.path),
                             padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
+                            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
                             onPressed: () =>
                                 PlatformUtils.openInFileManager(project.path),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 4),
                         ],
                         IconButton(
                           icon: const Icon(
                             LucideIcons.play,
-                            size: 14,
+                            size: 16,
                             color: Color(0xFF10B981),
                           ),
                           tooltip: AppLocalizations.of(context)!.runTooltip,
                           padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
+                          constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
                           onPressed: () {
                             ref
                                 .read(projectServiceProvider.notifier)
@@ -1271,16 +1337,16 @@ class _HomePageState extends ConsumerState<HomePage> {
                             context.push('/terminal');
                           },
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 4),
                         IconButton(
                           icon: Icon(
                             LucideIcons.ellipsis_vertical,
-                            size: 14,
+                            size: 16,
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                           tooltip: AppLocalizations.of(context)!.actionsTooltip,
                           padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
+                          constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
                           onPressed: () =>
                               _showProjectActions(context, ref, project),
                         ),
@@ -1401,7 +1467,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   letterSpacing: -0.5,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 4),
               _buildVersionChip(context),
             ],
           ),
@@ -1430,7 +1496,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           tooltip: AppLocalizations.of(context)!.settings,
           onTap: () => context.push('/settings'),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 4),
       ],
     );
   }
@@ -1457,7 +1523,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         onPressed: onTap,
         tooltip: tooltip,
         padding: EdgeInsets.zero,
-        constraints: const BoxConstraints(),
+        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
       ),
     );
   }
@@ -1638,7 +1704,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                             color: theme.colorScheme.onSurface,
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 4),
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 6,
@@ -1954,7 +2020,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                                     ],
                                   ),
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: 4),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 8,
@@ -2384,6 +2450,67 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
+  Future<void> _openProject(Project project, {PanelTab? panel}) async {
+    await ref.read(workspaceProvider.notifier).setWorkspace(project.path);
+    if (panel != null) {
+      ref.read(panelProvider.notifier).selectTab(panel);
+    }
+    if (!mounted) return;
+    context.go('/editor');
+  }
+
+  Widget _buildResumeQuickActions(BuildContext context, Project project) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final actions = <(IconData, String, PanelTab?)>[
+      (LucideIcons.code, l10n.editor, null),
+      (LucideIcons.play, l10n.run, PanelTab.run),
+      (LucideIcons.hammer, l10n.build, PanelTab.buildLogs),
+      (LucideIcons.terminal, l10n.terminal, PanelTab.terminal),
+    ];
+    return Row(
+      children: [
+        for (var i = 0; i < actions.length; i++) ...[
+          if (i > 0) const SizedBox(width: 4),
+          Expanded(
+            child: Material(
+              color: theme.colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => _openProject(project, panel: actions[i].$3),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        actions[i].$1,
+                        size: 16,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        actions[i].$2,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _buildResumeCard(BuildContext context, Project project) {
     final lastModified = project.lastOpened;
     final dateStr =
@@ -2533,7 +2660,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                     color: theme.colorScheme.onSurfaceVariant.withValues(
                       alpha: 0.7,
                     ),
-                    size: 14,
+                    size: 16,
                   ),
                   onPressed: () {
                     _searchController.clear();
@@ -2565,7 +2692,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
         itemCount: filters.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => const SizedBox(width: 4),
         itemBuilder: (context, index) {
           final f = filters[index];
           final isSelected = _selectedStackFilter == f.id;
@@ -2967,10 +3094,10 @@ class _HomePageState extends ConsumerState<HomePage> {
             children: [
               const Icon(
                 LucideIcons.activity,
-                size: 14,
+                size: 16,
                 color: Color(0xFF10B981),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 4),
               Expanded(
                 child: Text(
                   'CPU ${stats.cpuUsage.toStringAsFixed(0)}%  ·  RAM ${stats.ramUsage.toStringAsFixed(0)}%',

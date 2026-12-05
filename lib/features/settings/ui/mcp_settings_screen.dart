@@ -8,6 +8,7 @@ import 'package:quantum_ide/features/agent/domain/agent_tool.dart';
 import 'package:quantum_ide/features/mcp/application/mcp_controller.dart';
 import 'package:quantum_ide/features/mcp/ui/connect_mcp_sheet.dart';
 import 'package:quantum_ide/features/mcp/ui/mcp_marketplace_sheet.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class McpSettingsScreen extends ConsumerWidget {
   const McpSettingsScreen({super.key});
@@ -27,7 +28,7 @@ class McpSettingsScreen extends ConsumerWidget {
         actions: [
           IconButton(
             icon: const Icon(AppIcons.sparkles, size: 20),
-            tooltip: 'AppLocalizations.of(context)!.scrMcpMarketplace3cd9c7',
+            tooltip: AppLocalizations.of(context)!.scrMcpMarketplace3cd9c7,
             onPressed: () => McpMarketplaceSheet.show(context),
           ),
           // Top right corner "+ Connect MCP" action button
@@ -52,7 +53,7 @@ class McpSettingsScreen extends ConsumerWidget {
           if (servers.isNotEmpty)
             IconButton(
               icon: const Icon(AppIcons.rotateCcw, size: 18),
-              tooltip: 'AppLocalizations.of(context)!.scrReconnectAllc27d36',
+              tooltip: AppLocalizations.of(context)!.scrReconnectAllc27d36,
               onPressed: () {
                 ref
                     .read(mcpConnectionsProvider.notifier)

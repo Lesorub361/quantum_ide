@@ -10,6 +10,7 @@ import 'package:quantum_ide/features/providers/application/providers_controller.
 import 'package:quantum_ide/features/providers/data/provider_registry.dart';
 import 'package:quantum_ide/features/providers/domain/provider_types.dart';
 import 'package:quantum_ide/core/db/app_database.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class ProviderEditScreen extends ConsumerStatefulWidget {
   const ProviderEditScreen({super.key, this.configId});
@@ -330,7 +331,7 @@ class _ProviderEditScreenState extends ConsumerState<ProviderEditScreen> {
           DropdownButtonFormField<ProviderType>(
             initialValue: _selectedType,
             decoration: InputDecoration(
-              labelText: 'AppLocalizations.of(context)!.scrProviderTyped67c82',
+              labelText: AppLocalizations.of(context)!.scrProviderTyped67c82,
               filled: true,
               fillColor: tokens.glassColor,
               border: OutlineInputBorder(
@@ -364,7 +365,7 @@ class _ProviderEditScreenState extends ConsumerState<ProviderEditScreen> {
           TextField(
             controller: _nameController,
             decoration: InputDecoration(
-              labelText: 'AppLocalizations.of(context)!.scrDisplayName8d6b34',
+              labelText: AppLocalizations.of(context)!.scrDisplayName8d6b34,
               filled: true,
               fillColor: tokens.glassColor,
               border: OutlineInputBorder(
@@ -398,7 +399,7 @@ class _ProviderEditScreenState extends ConsumerState<ProviderEditScreen> {
           TextField(
             controller: _urlController,
             decoration: InputDecoration(
-              labelText: 'AppLocalizations.of(context)!.scrBaseUrl1dbd61',
+              labelText: AppLocalizations.of(context)!.scrBaseUrl1dbd61,
               hintText: _selectedType.defaultBaseUrl,
               filled: true,
               fillColor: tokens.glassColor,
@@ -418,8 +419,8 @@ class _ProviderEditScreenState extends ConsumerState<ProviderEditScreen> {
                 child: TextField(
                   controller: _modelController,
                   decoration: InputDecoration(
-                    labelText: 'AppLocalizations.of(context)!.scrModelNameId66e1ea',
-                    hintText: 'AppLocalizations.of(context)!.scrEGGpt4oOpencodeZenbf7902',
+                    labelText: AppLocalizations.of(context)!.scrModelNameId66e1ea,
+                    hintText: AppLocalizations.of(context)!.scrEGGpt4oOpencodeZenbf7902,
                     filled: true,
                     fillColor: tokens.glassColor,
                     border: OutlineInputBorder(
@@ -457,7 +458,7 @@ class _ProviderEditScreenState extends ConsumerState<ProviderEditScreen> {
           const SizedBox(height: 14),
 
           SwitchListTile(
-            title: Text('AppLocalizations.of(context)!.scrMakeDefaultProvideraed357'),
+            title: Text(AppLocalizations.of(context)!.scrMakeDefaultProvideraed357),
             value: _makeDefault,
             onChanged: (val) => setState(() => _makeDefault = val),
           ),

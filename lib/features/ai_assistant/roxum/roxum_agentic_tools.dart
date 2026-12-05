@@ -1009,6 +1009,7 @@ class RoxumAgenticTools {
     final file = File(path);
     await file.parent.create(recursive: true);
     await file.writeAsString(newContent);
+    _readCache.remove(path);
 
     final prevOriginal = pendingEdits[path]?.originalContent ?? originalContent;
     final prevExisted = pendingEdits[path]?.existedBefore ?? existedBefore;

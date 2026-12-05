@@ -6,6 +6,7 @@ import 'package:flutter_highlight/themes/atom-one-light.dart';
 
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/glass_tokens.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 /// Terminal-styled code block with language label and copy button.
 class CodeBlock extends StatelessWidget {
@@ -53,8 +54,8 @@ class CodeBlock extends StatelessWidget {
                     HapticFeedback.selectionClick();
                     Clipboard.setData(ClipboardData(text: code));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('AppLocalizations.of(context)!.scrCodeCopiedToClipboard7b46fa'),
+                      SnackBar(
+                        content: Text(AppLocalizations.of(context)!.scrCodeCopiedToClipboard7b46fa),
                         duration: Duration(seconds: 1),
                       ),
                     );

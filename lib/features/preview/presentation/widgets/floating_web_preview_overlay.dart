@@ -495,7 +495,7 @@ class _FloatingWebPreviewOverlayState
           ),
           _buildNavIcon(
             icon: LucideIcons.rotate_cw,
-            tooltip: 'AppLocalizations.of(context)!.scrReloadPage6e41ee',
+            tooltip: AppLocalizations.of(context)!.scrReloadPage6e41ee,
             color: Colors.cyanAccent,
             onTap: () => _hardReload(clearCache: true),
           ),
@@ -536,13 +536,13 @@ class _FloatingWebPreviewOverlayState
           const SizedBox(width: 6),
           _buildNavIcon(
             icon: LucideIcons.qr_code,
-            tooltip: 'AppLocalizations.of(context)!.scrMobileLivePreviewQre25d8e',
+            tooltip: AppLocalizations.of(context)!.scrMobileLivePreviewQre25d8e,
             color: Colors.cyanAccent,
             onTap: () => MobileCompanionQrDialog.show(context, _urlController.text),
           ),
           _buildNavIcon(
             icon: LucideIcons.external_link,
-            tooltip: 'AppLocalizations.of(context)!.scrOpenInBrowser56c8f9',
+            tooltip: AppLocalizations.of(context)!.scrOpenInBrowser56c8f9,
             color: Colors.blueAccent,
             onTap: _openExternalBrowser,
           ),
@@ -855,7 +855,7 @@ class _FloatingWebPreviewOverlayState
                         onPressed: () =>
                             MobileCompanionQrDialog.show(context, _urlController.text),
                         icon: const Icon(LucideIcons.qr_code, size: 14),
-                        label: Text('AppLocalizations.of(context)!.scrQrPreviewbb98ca'),
+                        label: Text(AppLocalizations.of(context)!.scrQrPreviewbb98ca),
                       ),
                     ],
                   ),

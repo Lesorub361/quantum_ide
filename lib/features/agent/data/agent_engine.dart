@@ -64,15 +64,12 @@ class AgentEngine {
     final approved = Set<String>.from(sessionApproved);
     final recentSignatures = <String>[];
 
-    /// Все файлы, которые агент уже читал в этом прогоне. Повторное чтение без
-    /// правок блокируется: слабые модели перечитывают один и тот же файл по
-    /// 3-5 раз и сжигают контекст.
-    final readFiles = <String>{};
     var cancelled = false;
     var emergencyCompactionLevel = 0;
     var stepRetriedOverflow = false;
     var lastStepHadToolError = false;
     var emptyAfterErrorRetries = 0;
+    var proseNudges = 0;
 
     for (var step = 0; step < maxSteps; step++) {
       if (cancelToken?.isCancelled ?? false) {
@@ -101,11 +98,11 @@ class AgentEngine {
           params: params,
           tools: tools.map((t) => t.toSpec()).toList(),
           cancelToken: cancelToken,
-        )).timeout(const Duration(seconds: 90));
+        )).timeout(const Duration(seconds: 240));
       } on TimeoutException catch (_) {
         yield const AgentRunErrorEvent(
-          'Модель не ответила за 90 секунд. Попробуйте другую модель '
-          '(в списке моделей лучше выбирать модели с coder/flash в названии).',
+          'Модель не ответила за 4 минуты. Попробуйте модель быстрее '
+          '(в названии обычно есть coder/flash) или локальный сервер.',
         );
         break;
       }
@@ -191,6 +188,30 @@ class AgentEngine {
                 ? 'Продолжаю после ошибки инструмента…'
                 : 'Продолжаю выполнение задачи…',
           );
+          continue;
+        }
+        // Weak models often narrate a patch ("I'll edit the file") and never
+        // emit a tool call. Nudge once so the agent actually acts.
+        final prose = textBuffer.toString();
+        final looksDeferred = RegExp(
+          r"```|I will |I'll |let me |сейчас (измен|прав|добав|удал|созда)|я (измен|правл|добав|удал|создам)|вот (исправлен|обновл)",
+          caseSensitive: false,
+        ).hasMatch(prose);
+        if (tools.isNotEmpty &&
+            proseNudges < 1 &&
+            !hasExecutedTool &&
+            looksDeferred) {
+          proseNudges++;
+          messages.add(ChatMessage(
+            id: _uuid.v4(),
+            role: MessageRole.user,
+            content:
+                'Do not describe the change or paste a patch. Call the tools '
+                'now (readFile, editFile, writeFile or runCommand) and apply it. '
+                'If nothing needs to change, reply with the final answer only.',
+            createdAt: DateTime.now(),
+          ));
+          yield AgentStatusEvent('Жду реальный вызов инструмента…');
           continue;
         }
         yield AgentAssistantMessageEvent(assistantMessage);
@@ -374,21 +395,10 @@ class AgentEngine {
                 'content in the conversation. Use getLspDiagnostics for the '
                 'exact issues and apply editFile/multiEditFile, then respond.';
             isError = true;
-          } else if (_loopSignature(call.name, call.argumentsJson).startsWith('readFile::') &&
-              readFiles.contains(
-                _loopSignature(call.name, call.argumentsJson).split('::').last,
-              )) {
-            observation =
-                'You have already read this file in this run. Do NOT read it '
-                'again — use the content above. If you need to change it, call '
-                'editFile or multiEditFile now, or finish with a short answer.';
-            isError = true;
           } else {
-            if (_loopSignature(call.name, call.argumentsJson).startsWith('readFile::')) {
-              readFiles.add(
-                _loopSignature(call.name, call.argumentsJson).split('::').last,
-              );
-            }
+            // Repeated full reads are shortened inside the tool itself
+            // (ALREADY READ + outline). Blocking them here made weak models
+            // stop instead of editing.
             // --- Execute ---
             final decoded = _decodeArgsStrict(call.argumentsJson);
             if (decoded.error != null) {
