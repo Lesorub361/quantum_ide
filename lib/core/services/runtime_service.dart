@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:quantum_ide/core/constants/native_channels.dart';
 import 'package:quantum_ide/core/services/runtime/cleanup_category.dart';
 import 'package:quantum_ide/core/services/runtime/runtime_command_queue.dart';
+import 'package:quantum_ide/core/services/runtime/resilient_http.dart';
 import 'package:quantum_ide/core/services/runtime/runtime_network_config.dart';
 import 'package:quantum_ide/core/services/runtime/system_junk_cleaner.dart';
 import 'package:quantum_ide/core/utils/path_mapper.dart';
@@ -41,7 +42,7 @@ class RuntimeService extends ChangeNotifier {
   }();
   String get filesDir => _filesDir;
   String _nativeLibDir = '';
-  final _dio = Dio();
+  final _dio = createResilientDio();
 
   List<String> get _aapt2Targets => [
         p.join(_filesDir, 'rootfs', 'ubuntu', 'usr', 'bin', 'aapt2'),
@@ -63,6 +64,25 @@ class RuntimeService extends ChangeNotifier {
     ubuntu2404RootfsUrl,
     'https://github.com/techjarves/Mobile-Harness/releases/download/runtime-2026.09.4/pocketdev-core-arm64-2026.09.5.tar.zst',
   ];
+
+  /// Prefixes that proxy a full https URL. Empty prefix is the original host.
+  /// Used when github.com itself is blocked after DNS has been recovered.
+  static const List<String> _rootfsMirrorPrefixes = [
+    '',
+    'https://ghfast.top/',
+    'https://gh-proxy.com/',
+    'https://mirror.ghproxy.com/',
+  ];
+
+  List<String> get _rootfsDownloadUrls {
+    final urls = <String>[];
+    for (final url in _rootfsUrls) {
+      for (final prefix in _rootfsMirrorPrefixes) {
+        urls.add(prefix.isEmpty ? url : '$prefix$url');
+      }
+    }
+    return urls;
+  }
 
   bool _isInitializing = false;
   bool _useNativeRootMode = false;
@@ -1095,7 +1115,7 @@ class RuntimeService extends ChangeNotifier {
       ];
 
       List<int>? deb;
-      final dio = Dio(BaseOptions(
+      final dio = createResilientDio(options: BaseOptions(
         connectTimeout: const Duration(seconds: 20),
         receiveTimeout: const Duration(minutes: 3),
       ));
@@ -2453,7 +2473,7 @@ fi
         await marker.writeAsString(DateTime.now().toIso8601String());
       } catch (_) {}
 
-      final dio = Dio(BaseOptions(
+      final dio = createResilientDio(options: BaseOptions(
         connectTimeout: const Duration(seconds: 10),
         receiveTimeout: const Duration(seconds: 30),
       ));
@@ -3163,26 +3183,9 @@ fi
 ''';
   }
 
-  /// Reads the published `<archive>.sha256` sidecar file. Returns '' when the
-  /// mirror does not publish one (third-party mirrors), in which case the
-  /// archive is accepted with a warning rather than silently trusted.
-  Future<String> _fetchRootfsChecksum(String archiveUrl) async {
-    if (archiveUrl == ubuntu2404RootfsUrl) {
-      try {
-        final res = await _dio.get(ubuntu2404RootfsSha256Url);
-        if (res.statusCode == 200) {
-          final firstLine = res.data.toString().trim().split(RegExp(r'\s+')).first;
-          if (RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(firstLine)) {
-            return firstLine.toLowerCase();
-          }
-        }
-      } catch (_) {}
-      return '';
-    }
-    final checksumUrl = archiveUrl.replaceFirst(RegExp(r'\.tar\.(zst|gz|xz)$'), '.sha256');
-    if (checksumUrl == archiveUrl) return '';
+  Future<String> _readSha256Body(String url) async {
     try {
-      final res = await _dio.get(checksumUrl);
+      final res = await _dio.get(url);
       if (res.statusCode == 200) {
         final firstLine = res.data.toString().trim().split(RegExp(r'\s+')).first;
         if (RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(firstLine)) {
@@ -3191,6 +3194,25 @@ fi
       }
     } catch (_) {}
     return '';
+  }
+
+  /// Reads the published `<archive>.sha256` sidecar file. Returns '' when the
+  /// mirror does not publish one (third-party mirrors), in which case the
+  /// archive is accepted with a warning rather than silently trusted.
+  Future<String> _fetchRootfsChecksum(String archiveUrl) async {
+    if (archiveUrl.contains('quantum-core-arm64-ubuntu2404.tar.zst')) {
+      for (final prefix in _rootfsMirrorPrefixes) {
+        final shaUrl = prefix.isEmpty
+            ? ubuntu2404RootfsSha256Url
+            : '$prefix$ubuntu2404RootfsSha256Url';
+        final hex = await _readSha256Body(shaUrl);
+        if (hex.isNotEmpty) return hex;
+      }
+      return '';
+    }
+    final checksumUrl = archiveUrl.replaceFirst(RegExp(r'\.tar\.(zst|gz|xz)$'), '.sha256');
+    if (checksumUrl == archiveUrl) return '';
+    return _readSha256Body(checksumUrl);
   }
 
   Future<String> _fileSha256(File file) async {
@@ -3213,25 +3235,53 @@ fi
 
     bool downloadSuccess = false;
     dynamic lastError;
+    final urls = _rootfsDownloadUrls;
 
-    for (final url in _rootfsUrls) {
+    for (var i = 0; i < urls.length; i++) {
+      final url = urls[i];
       try {
+        if (await file.exists()) await file.delete();
+        final mirrorLabel = i == 0 ? '' : ' (зеркало ${i + 1}/${urls.length})';
+        _status = 'Скачивание Ubuntu$mirrorLabel...';
+        _progress = 0.02;
+        notifyListeners();
         debugPrint('RuntimeService: Attempting to download rootfs from $url');
         await _dio.download(
           url,
           archivePath,
+          options: Options(
+            followRedirects: true,
+            receiveTimeout: const Duration(minutes: 45),
+            headers: const {'user-agent': 'QuantumIDE/1.5 (Android)'},
+          ),
           onReceiveProgress: (count, total) {
             final mb = (count / 1048576).toStringAsFixed(1);
             if (total > 0) {
               _progress = count / total * 0.7;
               final totalMb = (total / 1048576).toStringAsFixed(1);
-              _status = 'Скачивание Ubuntu: $mb / $totalMb МБ (${(count * 100 / total).toStringAsFixed(0)}%)';
+              _status = 'Скачивание Ubuntu$mirrorLabel: $mb / $totalMb МБ (${(count * 100 / total).toStringAsFixed(0)}%)';
             } else {
-              _status = 'Скачивание Ubuntu: $mb МБ';
+              _status = 'Скачивание Ubuntu$mirrorLabel: $mb МБ';
             }
             notifyListeners();
           },
         );
+
+        if (!await file.exists() || await file.length() < 1024 * 1024) {
+          throw Exception('файл образа слишком маленький или пустой');
+        }
+        final header = await file.openRead(0, 4).fold<List<int>>(
+          <int>[],
+          (acc, chunk) => acc..addAll(chunk),
+        );
+        final isZstd = header.length >= 4 &&
+            header[0] == 0x28 &&
+            header[1] == 0xB5 &&
+            header[2] == 0x2F &&
+            header[3] == 0xFD;
+        if (!isZstd) {
+          throw Exception('скачан не архив zstd (зеркало отдало ошибку)');
+        }
 
         // Authenticate the archive before handing it to the native tar
         // extractor (also protects against truncated/corrupt downloads).
@@ -3253,11 +3303,18 @@ fi
       } catch (e) {
         lastError = e;
         debugPrint('RuntimeService: Download from $url failed ($e), trying next fallback mirror...');
+        if (await file.exists()) {
+          await file.delete().catchError((_) => file);
+        }
       }
     }
 
     if (!downloadSuccess) {
-      throw Exception('Не удалось скачать базовый образ Ubuntu: $lastError');
+      throw Exception(
+        'Не удалось скачать базовый образ Ubuntu. '
+        'Система не резолвит github.com (часто из‑за VPN или DNS). '
+        'Повторите без VPN или с другой сетью. $lastError',
+      );
     }
 
     _status = 'Распаковка Ubuntu (zstd)… это может занять 1–3 минуты';
@@ -4936,7 +4993,10 @@ echo "=== QuantumIDE ARM64 Environment Configuration Finished ==="
 ''';
   }
 
+  int _foregroundHolds = 0;
+
   Future<void> startForegroundSession({String title = 'Quantum IDE', String content = 'Терминал и сессия активны в фоне'}) async {
+    _foregroundHolds++;
     if (Platform.isAndroid) {
       try {
         await _channel.invokeMethod('startForegroundSession', {
@@ -4955,6 +5015,8 @@ echo "=== QuantumIDE ARM64 Environment Configuration Finished ==="
   }
 
   Future<void> stopForegroundSession() async {
+    if (_foregroundHolds > 0) _foregroundHolds--;
+    if (_foregroundHolds > 0) return;
     if (Platform.isAndroid) {
       try {
         await _channel.invokeMethod('stopForegroundSession');

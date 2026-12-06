@@ -6,9 +6,11 @@ import 'package:dio/dio.dart';
 import 'package:dio_smart_retry/dio_smart_retry.dart';
 import 'package:http/http.dart' as http;
 import 'package:quantum_ide/core/services/settings_service.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
 
 enum RoxumToolCallingMethod {
   openAiCompatible,
+  openAiResponses,
   anthropicMessages,
   geminiFunctionCalling,
 }
@@ -60,6 +62,7 @@ class RoxumModelOption {
       case RoxumToolCallingMethod.geminiFunctionCalling:
         return {'Content-Type': 'application/json'};
       case RoxumToolCallingMethod.openAiCompatible:
+      case RoxumToolCallingMethod.openAiResponses:
         final isOpenRouter = url.contains('openrouter.ai');
         return {
           'Content-Type': 'application/json',
@@ -72,6 +75,12 @@ class RoxumModelOption {
   }
 
   static List<RoxumModelOption> fromSettings(SettingsState settings) {
+    final connections = AiConnection.decode(settings.aiConnectionsJson);
+    if (connections.isNotEmpty) {
+      return [
+        for (final connection in connections) ...optionsForConnection(connection),
+      ];
+    }
     final list = <RoxumModelOption>[];
     if (settings.geminiApiKey.trim().isNotEmpty) {
       final m = settings.geminiModel.isNotEmpty
@@ -218,6 +227,37 @@ class RoxumModelOption {
       );
     }
     return list;
+  }
+
+  static List<RoxumModelOption> optionsForConnection(AiConnection connection) {
+    final models = connection.models.where((m) => m.trim().isNotEmpty).toList();
+    if (models.isEmpty) return const [];
+    final method = switch (connection.kind) {
+      'responses' => RoxumToolCallingMethod.openAiResponses,
+      'anthropic' => RoxumToolCallingMethod.anthropicMessages,
+      'gemini' => RoxumToolCallingMethod.geminiFunctionCalling,
+      _ => RoxumToolCallingMethod.openAiCompatible,
+    };
+    final base = connection.baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    return [
+      for (final model in models)
+        RoxumModelOption(
+          id: '${connection.kind}:${connection.id}:$model',
+          name: model,
+          provider: connection.name.trim().isEmpty
+              ? connection.kindLabel
+              : connection.name.trim(),
+          url: switch (connection.kind) {
+            'responses' => base.endsWith('/responses') ? base : '$base/responses',
+            'anthropic' => base.endsWith('/v1/messages') ? base : '$base/v1/messages',
+            'gemini' => base,
+            _ => '${normalizeOpenAiBaseUrl(base)}/chat/completions',
+          },
+          apiKey: connection.apiKey.trim(),
+          model: model,
+          method: method,
+        ),
+    ];
   }
 }
 

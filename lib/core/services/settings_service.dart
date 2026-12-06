@@ -40,6 +40,7 @@ class SettingsState {
   final String customApiBaseUrl;
   final String customApiModel;
   final String customApiKey;
+  final String aiConnectionsJson;
   final int dshPort;
   final bool isInitialized;
 
@@ -80,6 +81,7 @@ class SettingsState {
     this.customApiBaseUrl = 'http://127.0.0.1:11434/v1',
     this.customApiModel = 'qwen2.5-coder:7b',
     this.customApiKey = '',
+    this.aiConnectionsJson = '',
     this.dshPort = 3080,
     this.isInitialized = false,
   });
@@ -122,6 +124,7 @@ class SettingsState {
     String? customApiBaseUrl,
     String? customApiModel,
     String? customApiKey,
+    String? aiConnectionsJson,
     int? dshPort,
     bool? isInitialized,
   }) {
@@ -165,6 +168,7 @@ class SettingsState {
       customApiBaseUrl: customApiBaseUrl ?? this.customApiBaseUrl,
       customApiModel: customApiModel ?? this.customApiModel,
       customApiKey: customApiKey ?? this.customApiKey,
+      aiConnectionsJson: aiConnectionsJson ?? this.aiConnectionsJson,
       dshPort: dshPort ?? this.dshPort,
       isInitialized: isInitialized ?? this.isInitialized,
     );
@@ -212,6 +216,7 @@ class SettingsService extends StateNotifier<SettingsState> {
   static const _keyCustomApiBaseUrl = 'settings_custom_api_base_url';
   static const _keyCustomApiModel = 'settings_custom_api_model';
   static const _keyCustomApiKey = 'settings_custom_api_key';
+  static const _keyAiConnections = 'settings_ai_connections';
   static const _keyDshPort = 'settings_dsh_port';
 
   static SettingsState _loadFromPrefs(SharedPreferences prefs) {
@@ -258,6 +263,7 @@ class SettingsService extends StateNotifier<SettingsState> {
           prefs.getString(_keyCustomApiBaseUrl) ?? 'http://127.0.0.1:11434/v1',
       customApiModel: prefs.getString(_keyCustomApiModel) ?? 'qwen2.5-coder:7b',
       customApiKey: prefs.getString(_keyCustomApiKey) ?? '',
+      aiConnectionsJson: prefs.getString(_keyAiConnections) ?? '',
       dshPort: prefs.getInt(_keyDshPort) ?? 3080,
       isInitialized: true,
     );
@@ -425,6 +431,11 @@ class SettingsService extends StateNotifier<SettingsState> {
 
   Future<void> setCustomApiKey(String key) =>
       _update(state.copyWith(customApiKey: key), () => _prefs.setString(_keyCustomApiKey, key));
+
+  Future<void> setAiConnectionsJson(String json) => _update(
+    state.copyWith(aiConnectionsJson: json),
+    () => _prefs.setString(_keyAiConnections, json),
+  );
 
   Future<void> setDshPort(int port) =>
       _update(state.copyWith(dshPort: port), () => _prefs.setInt(_keyDshPort, port));

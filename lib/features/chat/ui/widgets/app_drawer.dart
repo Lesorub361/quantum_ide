@@ -112,18 +112,22 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          'PocketStrike',
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
-                              ?.copyWith(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: -0.2,
-                              ),
+                        Expanded(
+                          child: Text(
+                            'PocketStrike',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: -0.2,
+                                ),
+                          ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: 6),
 
                         // Compact Sleek "New Chat" Pill Button
                         Material(

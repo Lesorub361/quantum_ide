@@ -213,6 +213,78 @@ class _DeviceSimulatorDialogState extends State<DeviceSimulatorDialog> {
     );
   }
 
+  Future<void> _openDeviceMenu() async {
+    final picked = await showDialog<DeviceOption>(
+      context: context,
+      builder: (ctx) {
+        final size = MediaQuery.sizeOf(ctx);
+        return Dialog(
+          alignment: Alignment.topCenter,
+          insetPadding: const EdgeInsets.fromLTRB(8, 64, 8, 12),
+          backgroundColor: const Color(0xFF171B2B),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: size.width,
+              maxHeight: size.height * 0.42,
+            ),
+            child: ListView.builder(
+              shrinkWrap: true,
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              itemCount: _devices.length,
+              itemBuilder: (context, index) {
+                final device = _devices[index];
+                final selected = device.name == _selectedDevice.name;
+                final compact = device.category == 'Маленькие экраны';
+                return InkWell(
+                  onTap: () => Navigator.pop(ctx, device),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    child: Row(
+                      children: [
+                        Icon(
+                          compact ? LucideIcons.smartphone_nfc : LucideIcons.smartphone,
+                          size: 14,
+                          color: selected
+                              ? Colors.cyanAccent
+                              : (compact ? Colors.amberAccent : Colors.white54),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            device.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          device.resolution,
+                          style: GoogleFonts.jetBrainsMono(
+                            color: Colors.white60,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedDevice = picked);
+    }
+  }
+
   Widget _buildTopBar() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -231,68 +303,29 @@ class _DeviceSimulatorDialogState extends State<DeviceSimulatorDialog> {
             child: const Icon(LucideIcons.smartphone, color: Colors.cyanAccent, size: 18),
           ),
           const SizedBox(width: 10),
-          // Device selector dropdown
           Expanded(
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<DeviceOption>(
-                value: _selectedDevice,
-                isExpanded: true,
-                dropdownColor: const Color(0xFF171B2B),
-                borderRadius: BorderRadius.circular(12),
-                icon: const Icon(LucideIcons.chevron_down, color: Colors.cyanAccent, size: 16),
-                selectedItemBuilder: (ctx) {
-                  return _devices.map((d) {
-                    return Align(
-                      alignment: Alignment.centerLeft,
+            child: InkWell(
+              onTap: _openDeviceMenu,
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Expanded(
                       child: Text(
-                        '${d.name} (${d.resolution})',
+                        _selectedDevice.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                           color: Colors.white,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
-                        overflow: TextOverflow.ellipsis,
                       ),
-                    );
-                  }).toList();
-                },
-                items: _devices.map((d) {
-                  final isCompact = d.category == 'Маленькие экраны';
-                  return DropdownMenuItem<DeviceOption>(
-                    value: d,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              isCompact ? LucideIcons.smartphone_nfc : LucideIcons.smartphone,
-                              color: isCompact ? Colors.amberAccent : Colors.cyanAccent,
-                              size: 16,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(d.name, style: const TextStyle(color: Colors.white, fontSize: 13)),
-                          ],
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(d.resolution, style: GoogleFonts.jetBrainsMono(color: Colors.white60, fontSize: 11)),
-                        ),
-                      ],
                     ),
-                  );
-                }).toList(),
-                onChanged: (newDevice) {
-                  if (newDevice != null) {
-                    setState(() {
-                      _selectedDevice = newDevice;
-                    });
-                  }
-                },
+                    const Icon(LucideIcons.chevron_down, color: Colors.cyanAccent, size: 16),
+                  ],
+                ),
               ),
             ),
           ),

@@ -321,6 +321,8 @@ class _ProviderEditScreenState extends ConsumerState<ProviderEditScreen> {
       appBar: AppBar(
         title: Text(
           isEditing ? 'Edit Provider' : 'Add AI Provider',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.titleMedium,
         ),
       ),

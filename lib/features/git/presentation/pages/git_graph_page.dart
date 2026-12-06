@@ -404,19 +404,30 @@ class _GitGraphPageState extends ConsumerState<GitGraphPage> {
         elevation: 0,
         title: Row(
           children: [
-            Icon(LucideIcons.git_graph, color: c.accent, size: 20),
-            const SizedBox(width: 10),
-            Text(AppLocalizations.of(context)!.scrAutocee413, style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 15, color: c.foreground)),
+            Icon(LucideIcons.git_graph, color: c.accent, size: 16),
             const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: c.accent.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(6),
-              ),
+            Flexible(
               child: Text(
-                _currentBranch,
-                style: GoogleFonts.jetBrainsMono(color: c.accent, fontSize: 11, fontWeight: FontWeight.bold),
+                AppLocalizations.of(context)!.scrAutocee413,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 15, color: c.foreground),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: c.accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  _currentBranch,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.jetBrainsMono(color: c.accent, fontSize: 11, fontWeight: FontWeight.bold),
+                ),
               ),
             ),
           ],

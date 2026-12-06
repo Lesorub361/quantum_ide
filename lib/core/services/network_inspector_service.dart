@@ -161,7 +161,12 @@ class _NetworkInspectorScreenState extends State<NetworkInspectorScreen> {
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF12141C) : const Color(0xFFF8FAFC),
       appBar: AppBar(
-        title: Text(l10n.networkInspectorTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        title: Text(
+          l10n.networkInspectorTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        ),
         actions: [
           IconButton(
             icon: const Icon(LucideIcons.trash_2, size: 20),

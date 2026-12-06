@@ -314,12 +314,12 @@ class PackageDetailsDialog extends ConsumerWidget {
 
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 540, maxHeight: 680),
+        constraints: const BoxConstraints(maxWidth: 420, maxHeight: 520),
         decoration: BoxDecoration(
           color: const Color(0xFF131722),
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: isInstalled
                 ? const Color(0xFF10B981).withValues(alpha: 0.3)
@@ -340,13 +340,13 @@ class PackageDetailsDialog extends ConsumerWidget {
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               // Header
               Container(
-                padding: const EdgeInsets.fromLTRB(20, 20, 16, 16),
+                padding: const EdgeInsets.fromLTRB(12, 10, 8, 8),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.02),
                   border: Border(
@@ -360,8 +360,8 @@ class PackageDetailsDialog extends ConsumerWidget {
                   children: [
                     // Icon
                     Container(
-                      width: 54,
-                      height: 54,
+                      width: 40,
+                      height: 40,
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: [
@@ -371,15 +371,15 @@ class PackageDetailsDialog extends ConsumerWidget {
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: categoryColor.withValues(alpha: 0.4),
                           width: 1.2,
                         ),
                       ),
-                      child: Icon(package.icon, color: categoryColor, size: 26),
+                      child: Icon(package.icon, color: categoryColor, size: 20),
                     ),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: 10),
                     // Titles and badges
                     Expanded(
                       child: Column(
@@ -389,7 +389,7 @@ class PackageDetailsDialog extends ConsumerWidget {
                              getPackageName(package, l10n),
                             style: GoogleFonts.outfit(
                               color: Colors.white,
-                              fontSize: 18,
+                              fontSize: 15,
                               fontWeight: FontWeight.bold,
                               letterSpacing: 0.3,
                             ),
@@ -493,7 +493,7 @@ class PackageDetailsDialog extends ConsumerWidget {
               // Scrollable Details
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -660,7 +660,7 @@ class PackageDetailsDialog extends ConsumerWidget {
 
               // Actions Footer
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.02),
                   border: Border(

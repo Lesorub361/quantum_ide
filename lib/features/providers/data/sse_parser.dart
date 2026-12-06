@@ -102,15 +102,19 @@ Future<String> readDioErrorMessage(DioException e) async {
 
 String _formatProviderErrorMap(Map error, int? statusCode) {
   final msg = error['message']?.toString() ?? 'Provider error';
+  final param = error['param']?.toString();
   final code = error['code'] ?? statusCode;
   final meta = error['metadata'];
   final raw = meta is Map ? meta['raw']?.toString() : null;
   final prefix = code != null ? '[$code] ' : '';
+  final detail = (param != null && param.isNotEmpty && param != msg)
+      ? '$msg — $param'
+      : msg;
   if (raw != null && raw.isNotEmpty && raw != msg) {
     final shortRaw = raw.length > 180 ? '${raw.substring(0, 180)}...' : raw;
-    return '$prefix$msg ($shortRaw)';
+    return '$prefix$detail ($shortRaw)';
   }
-  return '$prefix$msg';
+  return '$prefix$detail';
 }
 
 /// Synchronous fallback for legacy callers.

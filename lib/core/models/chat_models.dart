@@ -78,6 +78,7 @@ class ChatMessage {
     this.toolCalls = const [],
     this.toolCallId,
     this.toolName,
+    this.reasoningContent = '',
     this.attachments = const [],
     this.imageDataUrls = const [],
     this.tokensPerSecond,
@@ -95,6 +96,9 @@ class ChatMessage {
   /// Set on [MessageRole.tool] messages: which call this result answers.
   final String? toolCallId;
   final String? toolName;
+
+  /// MiMo / DeepSeek thinking mode: must be sent back on later turns.
+  final String reasoningContent;
   final List<AttachmentMeta> attachments;
 
   /// Inline images (`data:<mime>;base64,...`) sent together with [content].
@@ -106,6 +110,7 @@ class ChatMessage {
   ChatMessage copyWith({
     String? content,
     List<ToolCallInfo>? toolCalls,
+    String? reasoningContent,
     double? tokensPerSecond,
     int? tokenCount,
   }) =>
@@ -116,6 +121,7 @@ class ChatMessage {
         toolCalls: toolCalls ?? this.toolCalls,
         toolCallId: toolCallId,
         toolName: toolName,
+        reasoningContent: reasoningContent ?? this.reasoningContent,
         attachments: attachments,
         imageDataUrls: imageDataUrls,
         tokensPerSecond: tokensPerSecond ?? this.tokensPerSecond,
@@ -191,6 +197,7 @@ class GenerationParams {
     this.frequencyPenalty = 0.0,
     this.presencePenalty = 0.0,
     this.systemPrompt,
+    this.reasoningEffort = 'auto',
   });
 
   final double temperature;
@@ -200,6 +207,9 @@ class GenerationParams {
   final double presencePenalty;
   final String? systemPrompt;
 
+  /// off | auto | low | medium | high. auto means the request omits the field.
+  final String reasoningEffort;
+
   Map<String, dynamic> toJson() => {
         'temperature': temperature,
         'topP': topP,
@@ -207,6 +217,7 @@ class GenerationParams {
         'frequencyPenalty': frequencyPenalty,
         'presencePenalty': presencePenalty,
         'systemPrompt': systemPrompt,
+        'reasoningEffort': reasoningEffort,
       };
 
   factory GenerationParams.fromJson(Map<String, dynamic> json) =>
@@ -219,6 +230,7 @@ class GenerationParams {
         presencePenalty:
             (json['presencePenalty'] as num?)?.toDouble() ?? 0.0,
         systemPrompt: json['systemPrompt'] as String?,
+        reasoningEffort: json['reasoningEffort'] as String? ?? 'auto',
       );
 
   GenerationParams copyWith({
@@ -228,6 +240,7 @@ class GenerationParams {
     double? frequencyPenalty,
     double? presencePenalty,
     String? systemPrompt,
+    String? reasoningEffort,
   }) =>
       GenerationParams(
         temperature: temperature ?? this.temperature,
@@ -236,5 +249,6 @@ class GenerationParams {
         frequencyPenalty: frequencyPenalty ?? this.frequencyPenalty,
         presencePenalty: presencePenalty ?? this.presencePenalty,
         systemPrompt: systemPrompt ?? this.systemPrompt,
+        reasoningEffort: reasoningEffort ?? this.reasoningEffort,
       );
 }

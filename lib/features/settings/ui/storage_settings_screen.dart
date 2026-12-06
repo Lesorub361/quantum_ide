@@ -64,6 +64,8 @@ class _StorageSettingsScreenState
       appBar: AppBar(
         title: Text(
           'Storage & Permissions',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.titleMedium,
         ),
       ),

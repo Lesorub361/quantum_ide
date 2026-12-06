@@ -23,6 +23,8 @@ class McpSettingsScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(
           'MCP Servers',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.titleMedium,
         ),
         actions: [

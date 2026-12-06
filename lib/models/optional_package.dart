@@ -52,7 +52,23 @@ final String _aptPrefix = 'export HOME=/root ; export USER=root ; export DEBIAN_
     'dpkg --configure -a 2>/dev/null || : ; '
     'apt-get install -f -y 2>/dev/null || : ; '
     '(apt-get update -o Acquire::Retries=1 2>/dev/null || apt update 2>/dev/null) ; '
-    'apt-get install -y --no-install-recommends ca-certificates 2>/dev/null || true ; ';
+    'apt-get install -y --no-install-recommends ca-certificates 2>/dev/null || true ; '
+    // OpenJDK depends on systemd | systemd-standalone-sysusers. Full systemd
+    // refuses to unpack in PRoot when /usr is not merged (exit 100).
+    'mkdir -p /etc/apt/preferences.d ; '
+    'printf "%s\\n" "Package: systemd systemd-sysv systemd-timesyncd" "Pin: release *" "Pin-Priority: -1" > /etc/apt/preferences.d/quantum-no-systemd ; '
+    'dpkg --remove --force-all systemd systemd-sysv 2>/dev/null || true ; '
+    'apt-get install -y --no-install-recommends systemd-standalone-sysusers 2>/dev/null || apt-get install -y --no-install-recommends systemd-sysusers 2>/dev/null || true ; ';
+
+/// Node 24 LTS (>=24.9) or an already installed Node 26 LTS.
+/// dsh 0.2.2-rc.5 engines are `>=24.9.0`, so Node 22 LTS is too old.
+/// Node 20 is EOL. Odd majors are not LTS and get replaced by 24 LTS.
+final String ensureNodeLtsShell =
+    'export PATH="\$PATH:/usr/local/bin:/usr/bin"; '
+    'ver=\$(node -v 2>/dev/null | tr -d v); major=\$(printf %s "\$ver" | cut -d. -f1); minor=\$(printf %s "\$ver" | cut -d. -f2); '
+    'if { [ "\$major" != 24 ] && [ "\$major" != 26 ]; } || { [ "\$major" = 24 ] && [ "\${minor:-0}" -lt 9 ]; }; then '
+    '(curl -4 -fsSL https://deb.nodesource.com/setup_24.x || curl -fsSL https://deb.nodesource.com/setup_24.x) | bash - && apt-get install -y nodejs || exit 1; '
+    'fi; hash -r; ';
 
 final String _ensureCmdlineTools = '(if [ ! -f /root/android-sdk/cmdline-tools/latest/bin/sdkmanager ]; then '
     'mkdir -p /root/android-sdk/cmdline-tools /tmp/cmdline-extracted && '
@@ -251,10 +267,10 @@ final defaultPackages = [
   OptionalPackage(
     id: 'nodejs',
     name: 'Node.js & npm (LTS)',
-    version: '20.x LTS',
+    version: '24 LTS',
     isPreinstalledInImage: true,
-    description: 'JavaScript runtime and npm package manager for modern tools, servers and CLI',
-    command: 'if which node >/dev/null 2>&1 && which npm >/dev/null 2>&1; then echo "Node.js & npm already installed: \$(node -v), npm \$(npm -v)"; else echo "Installing Node.js (found: \$(node -v 2>/dev/null || echo none))"; ${_aptPrefix}apt install -y curl ca-certificates && (curl -4 -fsSL https://deb.nodesource.com/setup_20.x || curl -fsSL https://deb.nodesource.com/setup_20.x) | bash - && apt install -y nodejs; hash -r; node -v; fi',
+    description: 'Node.js 24 LTS and npm. CLI packages (dsh, language servers) install against this runtime.',
+    command: '${_aptPrefix}$ensureNodeLtsShell NPM_BIN=\$(npm prefix -g 2>/dev/null)/bin && export PATH="\$NPM_BIN:\$PATH" && mkdir -p /usr/local/lib/nodejs && ln -sfn "\$NPM_BIN" /usr/local/lib/nodejs/bin && for b in "\$NPM_BIN"/*; do [ -e "\$b" ] && ln -sfn "\$b" "/usr/local/bin/\$(basename "\$b")"; done && echo "Node \$(node -v) npm \$(npm -v)"',
     icon: LucideIcons.globe,
     category: 'Languages',
   ),
@@ -313,16 +329,16 @@ final defaultPackages = [
     name: 'Claude Code CLI (claude)',
     version: 'Latest',
     description: 'Anthropic\'s autonomous coding assistant CLI with full terminal execution and file editing',
-    command: 'if which npm >/dev/null 2>&1; then (npm install -g @anthropic-ai/claude-code || sudo npm install -g @anthropic-ai/claude-code); else ${_aptPrefix}apt install -y curl && (curl -4 -fsSL https://deb.nodesource.com/setup_20.x | bash - && apt install -y nodejs) && (npm install -g @anthropic-ai/claude-code || sudo npm install -g @anthropic-ai/claude-code); fi && (ln -sf /usr/local/lib/nodejs/bin/claude /usr/local/bin/claude 2>/dev/null || true)',
+    command: 'if which npm >/dev/null 2>&1; then (npm install -g @anthropic-ai/claude-code || sudo npm install -g @anthropic-ai/claude-code); else ${_aptPrefix}apt install -y curl && (curl -4 -fsSL https://deb.nodesource.com/setup_24.x | bash - && apt install -y nodejs) && (npm install -g @anthropic-ai/claude-code || sudo npm install -g @anthropic-ai/claude-code); fi && (ln -sf /usr/local/lib/nodejs/bin/claude /usr/local/bin/claude 2>/dev/null || true)',
     icon: LucideIcons.bot,
     category: 'AI Tools',
   ),
   OptionalPackage(
     id: 'deepseek-harness',
     name: 'DeepSeek Harness CLI (dsh)',
-    version: '0.2.0',
+    version: '0.2.2-rc.5',
     description: 'DeepSeek autonomous agent runner for complex refactoring, reasoning, and test generation',
-    command: '${_aptPrefix}apt install -y curl && (which node >/dev/null 2>&1 || (curl -4 -fsSL https://deb.nodesource.com/setup_20.x | bash - && apt install -y nodejs)) && npm install -g @deepseek-ai/dsh && (ln -sf /usr/local/lib/nodejs/bin/dsh /usr/local/bin/dsh 2>/dev/null || true) && (ln -sf /usr/local/lib/nodejs/bin/deepseek-harness /usr/local/bin/deepseek-harness 2>/dev/null || true) && echo "DeepSeek Harness installed successfully"',
+    command: '${_aptPrefix}$ensureNodeLtsShell npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@0.2.2-rc.5 && NPM_BIN=\$(npm prefix -g)/bin && ln -sfn "\$NPM_BIN/dsh" /usr/local/bin/dsh && export PATH="\$NPM_BIN:\$PATH" && dsh --version',
     icon: LucideIcons.brain_circuit,
     category: 'AI Tools',
   ),
@@ -381,7 +397,7 @@ final defaultPackages = [
     name: 'APK Signer, Zipalign & Bundletool',
     version: '1.17.2',
     description: 'Tools for signing release APKs, aligning binaries, and converting AAB App Bundles to universal APK',
-    command: '${_aptPrefix}apt install -y apksigner zipalign aapt adb openjdk-21-jdk-headless wget curl && (wget -qO /usr/local/bin/bundletool.jar https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar || curl -fL --retry 3 -o /usr/local/bin/bundletool.jar https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar) && printf \'#!/bin/sh\\nexec java -jar /usr/local/bin/bundletool.jar "\$@"\\n\' > /usr/local/bin/bundletool && chmod +x /usr/local/bin/bundletool && printf \'#!/bin/sh\\nexec java -jar /usr/lib/android-sdk/build-tools/debian/apksigner.jar "\$@"\\n\' > /usr/local/bin/apksigner && chmod +x /usr/local/bin/apksigner && echo "APK Signing & Bundletool ready"',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends apksigner zipalign aapt adb openjdk-21-jdk-headless wget curl && (wget -qO /usr/local/bin/bundletool.jar https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar || curl -fL --retry 3 -o /usr/local/bin/bundletool.jar https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar) && printf \'#!/bin/sh\\nexec java -jar /usr/local/bin/bundletool.jar "\$@"\\n\' > /usr/local/bin/bundletool && chmod +x /usr/local/bin/bundletool && printf \'#!/bin/sh\\nexec java -jar /usr/lib/android-sdk/build-tools/debian/apksigner.jar "\$@"\\n\' > /usr/local/bin/apksigner && chmod +x /usr/local/bin/apksigner && echo "APK Signing & Bundletool ready"',
     icon: LucideIcons.shield_check,
     category: 'Build Tools',
   ),
@@ -492,7 +508,7 @@ final defaultPackages = [
     id: 'typescript-lsp',
     name: 'JavaScript & TypeScript IDE Plugin',
     description: 'Provides autocomplete, hover, diagnostics, and code outline for JavaScript and TypeScript projects',
-    command: _aptPrefix + r'apt install -y curl ca-certificates && (curl -4 -fsSL https://deb.nodesource.com/setup_20.x || curl -fsSL https://deb.nodesource.com/setup_20.x) | bash - && apt install -y nodejs && npm install -g typescript typescript-language-server && (ln -sf /usr/local/lib/nodejs/bin/typescript-language-server /usr/local/bin/typescript-language-server 2>/dev/null || true)',
+    command: _aptPrefix + r'apt install -y curl ca-certificates && (curl -4 -fsSL https://deb.nodesource.com/setup_24.x || curl -fsSL https://deb.nodesource.com/setup_24.x) | bash - && apt install -y nodejs && npm install -g typescript typescript-language-server && (ln -sf /usr/local/lib/nodejs/bin/typescript-language-server /usr/local/bin/typescript-language-server 2>/dev/null || true)',
     icon: LucideIcons.code,
     category: 'IDE Plugins',
   ),
@@ -500,7 +516,7 @@ final defaultPackages = [
     id: 'html-css-lsp',
     name: 'HTML & CSS IDE Plugin',
     description: 'Provides autocomplete, tags helper, and CSS validation for HTML and CSS files',
-    command: _aptPrefix + r'apt install -y curl ca-certificates && (curl -4 -fsSL https://deb.nodesource.com/setup_20.x || curl -fsSL https://deb.nodesource.com/setup_20.x) | bash - && apt install -y nodejs && npm install -g vscode-langservers-extracted && (for b in vscode-html-language-server vscode-css-language-server; do ln -sf /usr/local/lib/nodejs/bin/$b /usr/local/bin/$b 2>/dev/null || true; done)',
+    command: _aptPrefix + r'apt install -y curl ca-certificates && (curl -4 -fsSL https://deb.nodesource.com/setup_24.x || curl -fsSL https://deb.nodesource.com/setup_24.x) | bash - && apt install -y nodejs && npm install -g vscode-langservers-extracted && (for b in vscode-html-language-server vscode-css-language-server; do ln -sf /usr/local/lib/nodejs/bin/$b /usr/local/bin/$b 2>/dev/null || true; done)',
     icon: LucideIcons.globe,
     category: 'IDE Plugins',
   ),
@@ -508,7 +524,7 @@ final defaultPackages = [
     id: 'yaml-json-lsp',
     name: 'YAML & JSON IDE Plugin',
     description: 'Provides autocomplete, validation, and schema support for configuration files (YAML, JSON, Pubspec)',
-    command: _aptPrefix + r'apt install -y curl ca-certificates && (curl -4 -fsSL https://deb.nodesource.com/setup_20.x || curl -fsSL https://deb.nodesource.com/setup_20.x) | bash - && apt install -y nodejs && npm install -g yaml-language-server vscode-langservers-extracted && (for b in yaml-language-server vscode-json-language-server; do ln -sf /usr/local/lib/nodejs/bin/$b /usr/local/bin/$b 2>/dev/null || true; done)',
+    command: _aptPrefix + r'apt install -y curl ca-certificates && (curl -4 -fsSL https://deb.nodesource.com/setup_24.x || curl -fsSL https://deb.nodesource.com/setup_24.x) | bash - && apt install -y nodejs && npm install -g yaml-language-server vscode-langservers-extracted && (for b in yaml-language-server vscode-json-language-server; do ln -sf /usr/local/lib/nodejs/bin/$b /usr/local/bin/$b 2>/dev/null || true; done)',
     icon: LucideIcons.file_text,
     category: 'IDE Plugins',
   ),
@@ -524,7 +540,7 @@ final defaultPackages = [
     id: 'vue-lsp',
     name: 'Vue.js IDE Plugin',
     description: 'Provides Vue 3 autocomplete, formatting, diagnostics, and template checking (Volar language server)',
-    command: _aptPrefix + r'apt update && apt install -y curl && (curl -4 -fsSL https://deb.nodesource.com/setup_20.x || curl -fsSL https://deb.nodesource.com/setup_20.x) | bash - && apt install -y nodejs && npm install -g @vue/language-server && (ln -sf /usr/local/lib/nodejs/bin/vue-language-server /usr/local/bin/vue-language-server 2>/dev/null || true)',
+    command: _aptPrefix + r'apt update && apt install -y curl && (curl -4 -fsSL https://deb.nodesource.com/setup_24.x || curl -fsSL https://deb.nodesource.com/setup_24.x) | bash - && apt install -y nodejs && npm install -g @vue/language-server && (ln -sf /usr/local/lib/nodejs/bin/vue-language-server /usr/local/bin/vue-language-server 2>/dev/null || true)',
     icon: LucideIcons.layout_template,
     category: 'IDE Plugins',
   ),
@@ -532,7 +548,7 @@ final defaultPackages = [
     id: 'php-lsp',
     name: 'PHP IDE Plugin',
     description: 'Provides PHP autocomplete, signature help, code diagnostics, and formatting (Intelephense)',
-    command: _aptPrefix + r'apt update && apt install -y curl && (curl -4 -fsSL https://deb.nodesource.com/setup_20.x || curl -fsSL https://deb.nodesource.com/setup_20.x) | bash - && apt install -y nodejs && npm install -g intelephense && (ln -sf /usr/local/lib/nodejs/bin/intelephense /usr/local/bin/intelephense 2>/dev/null || true)',
+    command: _aptPrefix + r'apt update && apt install -y curl && (curl -4 -fsSL https://deb.nodesource.com/setup_24.x || curl -fsSL https://deb.nodesource.com/setup_24.x) | bash - && apt install -y nodejs && npm install -g intelephense && (ln -sf /usr/local/lib/nodejs/bin/intelephense /usr/local/bin/intelephense 2>/dev/null || true)',
     icon: LucideIcons.server,
     category: 'IDE Plugins',
   ),
@@ -540,7 +556,7 @@ final defaultPackages = [
     id: 'python-lsp',
     name: 'Python IDE Plugin',
     description: 'Provides type checking, auto-imports, autocompletions, and diagnostics for Python projects (Pyright)',
-    command: _aptPrefix + r'apt update && apt install -y curl && (curl -4 -fsSL https://deb.nodesource.com/setup_20.x || curl -fsSL https://deb.nodesource.com/setup_20.x) | bash - && apt install -y nodejs && npm install -g pyright && (ln -sf /usr/local/lib/nodejs/bin/pyright /usr/local/bin/pyright 2>/dev/null || true)',
+    command: _aptPrefix + r'apt update && apt install -y curl && (curl -4 -fsSL https://deb.nodesource.com/setup_24.x || curl -fsSL https://deb.nodesource.com/setup_24.x) | bash - && apt install -y nodejs && npm install -g pyright && (ln -sf /usr/local/lib/nodejs/bin/pyright /usr/local/bin/pyright 2>/dev/null || true)',
     icon: LucideIcons.terminal,
     category: 'IDE Plugins',
   ),
@@ -618,7 +634,7 @@ final defaultPackages = [
     id: 'pnpm',
     name: 'pnpm (Fast Package Manager)',
     description: 'Fast, disk space efficient package manager for modern web projects',
-    command: 'if which npm >/dev/null 2>&1; then (npm install -g pnpm@9 --ignore-scripts || npm install -g pnpm --ignore-scripts); else ${_aptPrefix}apt install -y curl && (curl -4 -fsSL https://deb.nodesource.com/setup_20.x | bash - && apt install -y nodejs) && npm install -g pnpm@9 --ignore-scripts; fi && (ln -sf /usr/local/lib/nodejs/bin/pnpm /usr/local/bin/pnpm 2>/dev/null || true)',
+    command: 'if which npm >/dev/null 2>&1; then (npm install -g pnpm@9 --ignore-scripts || npm install -g pnpm --ignore-scripts); else ${_aptPrefix}apt install -y curl && (curl -4 -fsSL https://deb.nodesource.com/setup_24.x | bash - && apt install -y nodejs) && npm install -g pnpm@9 --ignore-scripts; fi && (ln -sf /usr/local/lib/nodejs/bin/pnpm /usr/local/bin/pnpm 2>/dev/null || true)',
     icon: LucideIcons.package,
     category: 'Tools',
   ),

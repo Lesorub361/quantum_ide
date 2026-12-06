@@ -258,9 +258,8 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
     final done = calls.where((c) => !c.isRunning).length;
     final running = done < total;
     final failed = calls.where((c) => !c.isRunning && !c.success).length;
-    final expanded = _userExpanded ?? (running || total <= 3);
-    final text = widget.textColor;
-    final muted = text.withValues(alpha: 0.65);
+    final expanded = _userExpanded ?? false;
+    final muted = widget.textColor.withValues(alpha: 0.65);
     final accent = failed > 0 ? Colors.redAccent : const Color(0xFF22C55E);
     const runningColor = Color(0xFF38BDF8);
 
@@ -289,111 +288,76 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
     }
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: 2),
       child: RepaintBoundary(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: widget.surfaceColor.withValues(alpha: 0.55),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: text.withValues(alpha: 0.09)),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                InkWell(
-                  onTap: () => setState(() => _userExpanded = !expanded),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 38),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () => setState(() => _userExpanded = !expanded),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+                child: Row(
+                  children: [
+                    if (running)
+                      const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: runningColor,
+                        ),
+                      )
+                    else
+                      Icon(
+                        failed > 0
+                            ? Icons.error_outline
+                            : LucideIcons.circle_check,
+                        size: 15,
+                        color: accent,
                       ),
-                      child: Row(
-                        children: [
-                          if (running)
-                            const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: runningColor,
-                              ),
-                            )
-                          else
-                            Icon(
-                              failed > 0
-                                  ? Icons.error_outline
-                                  : LucideIcons.circle_check,
-                              size: 16,
-                              color: accent,
-                            ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: text.withValues(alpha: 0.85),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '$done/$total',
-                            style: GoogleFonts.jetBrainsMono(
-                              fontSize: 11,
-                              color: muted,
-                            ),
-                          ),
-                          const SizedBox(width: 2),
-                          AnimatedRotation(
-                            turns: expanded ? 0.25 : 0,
-                            duration: const Duration(milliseconds: 180),
-                            child: Icon(
-                              Icons.chevron_right,
-                              size: 18,
-                              color: muted,
-                            ),
-                          ),
-                        ],
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w400,
+                          color: muted,
+                        ),
                       ),
                     ),
-                  ),
-                ),
-                if (running)
-                  TweenAnimationBuilder<double>(
-                    tween: Tween<double>(begin: 0, end: done / total),
-                    duration: const Duration(milliseconds: 300),
-                    builder: (context, value, child) => LinearProgressIndicator(
-                      value: value,
-                      minHeight: 2,
-                      backgroundColor: text.withValues(alpha: 0.06),
-                      color: runningColor,
+                    Text(
+                      '$done/$total',
+                      style: TextStyle(fontSize: 12, color: muted),
                     ),
-                  ),
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
-                  child: expanded
-                      ? Padding(
-                          padding: const EdgeInsets.fromLTRB(6, 2, 6, 6),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: _buildRows(calls, l10n),
-                          ),
-                        )
-                      : const SizedBox(width: double.infinity),
+                    Icon(
+                      expanded ? Icons.keyboard_arrow_down : Icons.chevron_right,
+                      size: 16,
+                      color: muted,
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: expanded
+                  ? Padding(
+                      padding: const EdgeInsets.only(left: 8, bottom: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: _buildRows(calls, l10n),
+                      ),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
+          ],
         ),
       ),
     );

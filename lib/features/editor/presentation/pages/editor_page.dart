@@ -1009,8 +1009,8 @@ class _EditorPageState extends ConsumerState<EditorPage> {
         child: SafeArea(
           child: Row(
             children: [
-              // Боковой ползунок изменения ширины окна ИИ даже на телефоне
-              GestureDetector(
+              if (_mobileAiDrawerFraction <= 0.95)
+                GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onHorizontalDragUpdate: (details) {
                   setState(() {
@@ -1420,16 +1420,23 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                                           ),
                                           if (!isMobile || isSelected) ...[
                                             const SizedBox(width: 5),
-                                            Text(
-                                              _getTabTitle(context, tab),
-                                              style: GoogleFonts.inter(
-                                                color: isSelected
-                                                    ? Colors.white
-                                                    : const Color(0xFF94A3B8),
-                                                fontSize: 10.5,
-                                                fontWeight: isSelected
-                                                    ? FontWeight.w600
-                                                    : FontWeight.w500,
+                                            ConstrainedBox(
+                                              constraints: const BoxConstraints(maxWidth: 72),
+                                              child: Text(
+                                                isMobile && tab == PanelTab.deviceMirror
+                                                    ? 'Экран'
+                                                    : _getTabTitle(context, tab),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: GoogleFonts.inter(
+                                                  color: isSelected
+                                                      ? Colors.white
+                                                      : const Color(0xFF94A3B8),
+                                                  fontSize: 10.5,
+                                                  fontWeight: isSelected
+                                                      ? FontWeight.w600
+                                                      : FontWeight.w500,
+                                                ),
                                               ),
                                             ),
                                           ],

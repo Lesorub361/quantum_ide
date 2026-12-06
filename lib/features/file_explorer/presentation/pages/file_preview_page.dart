@@ -47,10 +47,13 @@ class FilePreviewPage extends ConsumerWidget {
           children: [
             Text(
               fileName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
             ),
             Text(
               filePath,
+              maxLines: 1,
               style: GoogleFonts.inter(fontSize: 9.5, color: Colors.white38),
               overflow: TextOverflow.ellipsis,
             ),

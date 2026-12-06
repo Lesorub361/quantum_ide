@@ -124,6 +124,8 @@ class CronTasksScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(
           'Scheduled Tasks & Cron Jobs',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.titleMedium,
         ),
       ),

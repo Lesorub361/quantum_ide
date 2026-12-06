@@ -70,6 +70,8 @@ class _HermesEvolutionScreenState
       appBar: AppBar(
         title: Text(
           'Hermes Self-Evolving Agent',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.titleMedium,
         ),
         actions: [

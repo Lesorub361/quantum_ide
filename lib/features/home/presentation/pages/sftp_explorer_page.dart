@@ -137,11 +137,15 @@ class _SftpExplorerPageState extends State<SftpExplorerPage> {
         elevation: 0,
         title: Row(
           children: [
-            const Icon(LucideIcons.server, color: Color(0xFF00E5FF), size: 20),
-            const SizedBox(width: 10),
-            Text(
-              'Remote SFTP File Explorer',
-              style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+            const Icon(LucideIcons.server, color: Color(0xFF00E5FF), size: 16),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'SFTP',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+              ),
             ),
           ],
         ),

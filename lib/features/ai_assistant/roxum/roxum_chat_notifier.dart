@@ -1,5 +1,6 @@
 // Ported & adapted from roxum-ide (MIT License) - https://github.com/heckmon/roxum-ide
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart' show CancelToken;
@@ -9,14 +10,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:quantum_ide/core/db/app_database.dart';
 import 'package:quantum_ide/core/models/chat_models.dart';
+import 'package:quantum_ide/core/services/cli_installer_service.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
+import 'package:quantum_ide/core/utils/shell_utils.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/core/services/talker_service.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/features/agent/data/agent_engine.dart';
+import 'package:quantum_ide/features/agent/data/inline_tool_calls.dart';
 import 'package:quantum_ide/features/agent/data/built_in_tools.dart';
 import 'package:quantum_ide/features/agent/domain/agent_event.dart';
 import 'package:quantum_ide/features/agent/domain/agent_tool.dart' as ps;
+import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_provider_factory.dart';
@@ -297,6 +302,13 @@ class RoxumChatSession {
   }
 }
 
+class RoxumQueuedPrompt {
+  final String text;
+  final List<RoxumAttachment> attachments;
+
+  const RoxumQueuedPrompt(this.text, [this.attachments = const []]);
+}
+
 const Object _keep = Object();
 
 class RoxumChatState {
@@ -311,6 +323,9 @@ class RoxumChatState {
   final OpenRouterKeyLimits? openRouterLimits;
   final List<RoxumModelOption> discoveredCustomModels;
   final bool isRefreshingModels;
+  final String thinkingEffort;
+  final String cliAgentId;
+  final List<RoxumQueuedPrompt> queue;
 
   /// Short transient label of what the agent is doing right now.
   final String? statusLine;
@@ -327,6 +342,9 @@ class RoxumChatState {
     this.openRouterLimits,
     this.discoveredCustomModels = const [],
     this.isRefreshingModels = false,
+    this.thinkingEffort = 'auto',
+    this.cliAgentId = 'native',
+    this.queue = const [],
     this.statusLine,
   });
 
@@ -349,6 +367,9 @@ class RoxumChatState {
     OpenRouterKeyLimits? openRouterLimits,
     List<RoxumModelOption>? discoveredCustomModels,
     bool? isRefreshingModels,
+    String? thinkingEffort,
+    String? cliAgentId,
+    List<RoxumQueuedPrompt>? queue,
     Object? statusLine = _keep,
   }) {
     return RoxumChatState(
@@ -364,6 +385,9 @@ class RoxumChatState {
       discoveredCustomModels:
           discoveredCustomModels ?? this.discoveredCustomModels,
       isRefreshingModels: isRefreshingModels ?? this.isRefreshingModels,
+      thinkingEffort: thinkingEffort ?? this.thinkingEffort,
+      cliAgentId: cliAgentId ?? this.cliAgentId,
+      queue: queue ?? this.queue,
       statusLine: identical(statusLine, _keep)
           ? this.statusLine
           : statusLine as String?,
@@ -377,8 +401,11 @@ final roxumChatProvider = NotifierProvider<RoxumChatNotifier, RoxumChatState>(
 
 class RoxumChatNotifier extends Notifier<RoxumChatState> {
   CancelToken? _activeCancelToken;
+  StreamingCommand? _activeCli;
   bool _cancelled = false;
   int _activeRunToken = 0;
+  bool _sessionsDirty = false;
+  bool _agentInForeground = false;
   String _activePrefsKey = 'roxum_chat_sessions_v2_global';
 
   static String _prefsKeyForWorkspace(String? workspacePath) {
@@ -392,6 +419,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   RoxumChatState build() {
     ref.onDispose(() {
       _activeCancelToken?.cancel('disposed');
+      _endAgentForeground();
+      if (_sessionsDirty) {
+        unawaited(_persistSessions());
+      }
     });
     final workspacePath = ref.watch(
       workspaceProvider.select((w) => w.currentPath),
@@ -407,6 +438,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     );
     _restoreSessions(prefsKey);
     Future.microtask(_restoreToolSelections);
+    Future.microtask(_restoreThinkingEffort);
+    Future.microtask(_restoreCliAgent);
     Future.microtask(refreshAllModels);
     return RoxumChatState(
       sessions: [initialSession],
@@ -416,6 +449,103 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   }
 
   static const String _toolSelectionsPrefsKey = 'roxum_tool_selections_v2';
+  static const String _thinkingPrefsKey = 'roxum_thinking_effort';
+  static const String _cliAgentPrefsKey = 'roxum_cli_agent';
+
+  Future<void> _restoreCliAgent() async {
+    state = state.copyWith(cliAgentId: AgentKind.native.stableId);
+  }
+
+  Future<void> setCliAgent(String id) async {
+    final kind = AgentKind.fromStored(id);
+    state = state.copyWith(
+      cliAgentId: kind.stableId,
+      chatMode: kind == AgentKind.native
+          ? state.chatMode
+          : RoxumChatMode.agent,
+    );
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_cliAgentPrefsKey, kind.stableId);
+    } catch (_) {}
+  }
+
+  Future<void> _restoreThinkingEffort() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_thinkingPrefsKey);
+      if (saved == null || !AiConnection.efforts.contains(saved)) return;
+      state = state.copyWith(thinkingEffort: saved);
+    } catch (_) {}
+  }
+
+  String effortForModel(RoxumModelOption model) {
+    final connection = AiConnection.findForModel(
+      model.id,
+      ref.read(settingsProvider).aiConnectionsJson,
+    );
+    if (connection != null) return connection.effort;
+    return state.thinkingEffort;
+  }
+
+  Future<void> setThinkingEffort(String effort, [String? modelId]) async {
+    final nextEffort = AiConnection.efforts.contains(effort) ? effort : 'auto';
+    state = state.copyWith(thinkingEffort: nextEffort);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_thinkingPrefsKey, nextEffort);
+    } catch (_) {}
+    if (modelId == null || modelId.isEmpty) return;
+    final settings = ref.read(settingsProvider);
+    final connections = AiConnection.decode(settings.aiConnectionsJson);
+    var changed = false;
+    final updated = [
+      for (final connection in connections)
+        if (modelId.startsWith('${connection.kind}:${connection.id}:'))
+          () {
+            changed = true;
+            return connection.copyWith(
+              effort: nextEffort,
+              reasoning: nextEffort == 'off' ? false : true,
+            );
+          }()
+        else
+          connection,
+    ];
+    if (changed) {
+      await ref
+          .read(settingsProvider.notifier)
+          .setAiConnectionsJson(AiConnection.encode(updated));
+    }
+  }
+
+  void enqueuePrompt(
+    String prompt, {
+    List<RoxumAttachment> attachments = const [],
+  }) {
+    final trimmed = prompt.trim();
+    if (trimmed.isEmpty && attachments.isEmpty) return;
+    state = state.copyWith(
+      queue: [...state.queue, RoxumQueuedPrompt(trimmed, attachments)],
+    );
+  }
+
+  void removeQueued(int index) {
+    if (index < 0 || index >= state.queue.length) return;
+    final next = [...state.queue]..removeAt(index);
+    state = state.copyWith(queue: next);
+  }
+
+  Future<void> sendImmediately(
+    String prompt, {
+    List<RoxumAttachment> attachments = const [],
+  }) async {
+    if (state.isGenerating) {
+      stopGeneration();
+      await Future<void>.delayed(Duration.zero);
+    }
+    await sendPrompt(prompt, attachments: attachments);
+  }
 
   Future<void> _restoreToolSelections() async {
     try {
@@ -459,12 +589,20 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           .map((e) => RoxumChatSession.fromJson(e.cast<String, dynamic>()))
           .toList();
       if (_activePrefsKey != prefsKey) return;
-      final isStillUntouchedInitial =
+      final stillInitial =
           state.sessions.length == 1 && state.sessions.first.turns.isEmpty;
-      if (parsed.isNotEmpty && isStillUntouchedInitial) {
+      if (parsed.isNotEmpty && !_sessionsDirty && stillInitial) {
         state = state.copyWith(
           sessions: parsed,
           currentSessionId: parsed.first.id,
+        );
+      } else if (parsed.isNotEmpty && _sessionsDirty) {
+        final ids = state.sessions.map((s) => s.id).toSet();
+        state = state.copyWith(
+          sessions: [
+            ...state.sessions,
+            ...parsed.where((s) => !ids.contains(s.id)),
+          ],
         );
       }
     } catch (e) {
@@ -473,14 +611,67 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   }
 
   Future<void> _persistSessions() async {
+    if (!_sessionsDirty) return;
     try {
       final key = _activePrefsKey;
       final prefs = await SharedPreferences.getInstance();
-      final encoded = jsonEncode(
-        state.sessions.take(25).map((s) => s.toJson()).toList(),
-      );
-      await prefs.setString(key, encoded);
+      await prefs.setString(key, _encodeSessionsForDisk());
     } catch (_) {}
+  }
+
+  String _encodeSessionsForDisk() {
+    List<Map<String, dynamic>> slim({
+      required int responseLimit,
+      required int reasoningLimit,
+      required int timelineLimit,
+    }) {
+      return [
+        for (final session in state.sessions.take(25))
+          () {
+            final json = session.toJson();
+            final turns = json['turns'];
+            if (turns is List) {
+              json['turns'] = [
+                for (final raw in turns)
+                  if (raw is Map)
+                    () {
+                      final turn = Map<String, dynamic>.from(raw);
+                      void clip(String field, int limit) {
+                        final value = turn[field]?.toString() ?? '';
+                        if (value.length > limit) {
+                          turn[field] = '${value.substring(0, limit)}…';
+                        }
+                      }
+
+                      clip('aiResponse', responseLimit);
+                      clip('reasoningText', reasoningLimit);
+                      final timeline = turn['timeline'];
+                      if (timeline is List && timeline.length > timelineLimit) {
+                        turn['timeline'] =
+                            timeline.sublist(timeline.length - timelineLimit);
+                      }
+                      return turn;
+                    }(),
+              ];
+            }
+            return json;
+          }(),
+      ];
+    }
+
+    var encoded = jsonEncode(slim(
+      responseLimit: 12000,
+      reasoningLimit: 6000,
+      timelineLimit: 60,
+    ));
+    if (encoded.length > 350000) {
+      encoded = jsonEncode(slim(
+        responseLimit: 4000,
+        reasoningLimit: 1500,
+        timelineLimit: 12,
+      ));
+    }
+    return encoded;
   }
 
   void setChatMode(RoxumChatMode mode) {
@@ -517,6 +708,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       sessions: [session, ...state.sessions],
       currentSessionId: id,
     );
+    _sessionsDirty = true;
     _persistSessions();
   }
 
@@ -536,13 +728,17 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         ? remaining.first.id
         : state.currentSessionId;
     state = state.copyWith(sessions: remaining, currentSessionId: nextId);
+    _sessionsDirty = true;
     _persistSessions();
   }
 
   void stopGeneration() {
     _cancelled = true;
+    _activeRunToken++;
     _activeCancelToken?.cancel('stopped_by_user');
     _activeCancelToken = null;
+    _activeCli?.cancel();
+    _activeCli = null;
     state = state.copyWith(isGenerating: false, statusLine: null);
   }
 
@@ -635,7 +831,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   /// Removes pseudo tool-execution lines that weak models copy as plain text
   /// (e.g. `[Executed tools in this turn: ...]`) instead of making real calls.
   String _stripFakeToolMarkers(String text) {
-    final cleaned = text.replaceAll(
+    final cleaned = InlineToolCalls.strip(text).replaceAll(
       RegExp(
         r'^\s*\[Executed tools in this turn:[^\]]*\]\s*$',
         multiLine: true,
@@ -707,6 +903,114 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     return buf.toString();
   }
 
+  Future<void> _runExternalCli({
+    required String turnId,
+    required String prompt,
+    required String workspace,
+    required int runToken,
+  }) async {
+    final kind = AgentKind.fromStored(state.cliAgentId);
+    final runtime = ref.read(runtimeServiceProvider);
+    final guest = workspace.isEmpty ? '/root' : runtime.toProotPath(workspace);
+    final env = 'export PATH="/usr/local/bin:/usr/bin:/bin:\$PATH:\$(npm prefix -g 2>/dev/null)/bin:/usr/local/lib/nodejs/bin" '
+        'IS_SANDBOX=1';
+    final cwd = shellQuote(guest);
+    final quoted = shellQuote(prompt);
+    final bin = switch (kind) {
+      AgentKind.claudeCode =>
+        'if ! command -v claude >/dev/null 2>&1; then echo "Claude Code не найден. Установите его в Инструментах."; exit 1; fi; '
+            'claude -p --permission-mode bypassPermissions $quoted',
+      AgentKind.antigravity =>
+        'if ! command -v agy >/dev/null 2>&1; then echo "Antigravity не найден. Установите его в Инструментах."; exit 1; fi; '
+            'agy -p $quoted',
+      AgentKind.deepseekHarness =>
+        'if ! command -v dsh >/dev/null 2>&1; then '
+            'echo "dsh не найден, ставлю @deepseek-ai/dsh@0.2.2-rc.5"; '
+            'npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@0.2.2-rc.5 '
+            '|| { echo "Не удалось установить dsh. Откройте Диагностику и пришлите лог."; exit 1; }; '
+            'ln -sfn "\$(npm prefix -g)/bin/dsh" /usr/local/bin/dsh 2>/dev/null || true; '
+            'export PATH="\$(npm prefix -g)/bin:\$PATH"; '
+            'fi; '
+            'dsh --profile headless $quoted',
+      AgentKind.native => 'true',
+    };
+    final buf = StringBuffer();
+    var lastFlush = DateTime.fromMillisecondsSinceEpoch(0);
+    void flush(String text, {bool error = false}) {
+      _updateTurn(
+        turnId,
+        (t) => t.copyWith(aiResponse: text, isError: error),
+      );
+    }
+
+    state = state.copyWith(statusLine: '${kind.title}…');
+    final handle = runtime.runCommandStream(
+      '$env && cd $cwd && $bin',
+      workingDirectory: guest,
+      onLine: (line, {bool isError = false, bool replace = false}) {
+        if (runToken != _activeRunToken) return;
+        if (replace && buf.isNotEmpty) {
+          final raw = buf.toString();
+          final cut = raw.lastIndexOf('\n');
+          buf
+            ..clear()
+            ..write(cut >= 0 ? raw.substring(0, cut + 1) : '');
+        }
+        buf.writeln(line);
+        if (DateTime.now().difference(lastFlush).inMilliseconds >= 120) {
+          lastFlush = DateTime.now();
+          flush(buf.toString());
+        }
+      },
+    );
+    _activeCli = handle;
+    final code = await handle.exitCode;
+    if (identical(_activeCli, handle)) _activeCli = null;
+    if (runToken != _activeRunToken) return;
+    final text = _humanizeCliOutput(buf.toString().trim());
+    flush(
+      text.isEmpty
+          ? (code == 0
+              ? '${kind.title} завершился без вывода.'
+              : '${kind.title} завершился с кодом $code.')
+          : text,
+      error: code != 0 && code != 130,
+    );
+    state = state.copyWith(isGenerating: false, statusLine: null);
+  }
+
+  static String _humanizeCliOutput(String text) {
+    if (text.contains('dsh: command not found')) {
+      return 'DeepSeek Harness не установлен: команды dsh нет. '
+          'Галочка в списке была ошибочной. Откройте Инструменты и поставьте пакет заново.';
+    }
+    if (text.contains('authentication required') ||
+        text.contains('authentication failed')) {
+      return 'Antigravity не вошёл в аккаунт. Откройте терминал приложения и один раз выполните agy, затем повторите сообщение.';
+    }
+    if (text.contains('cannot be used with root')) {
+      return 'Claude Code отказался работать от root. Повторите сообщение: запуск теперь идёт с IS_SANDBOX=1.';
+    }
+    return text;
+  }
+
+  void _beginAgentForeground() {
+    if (_agentInForeground) return;
+    _agentInForeground = true;
+    unawaited(
+      ref.read(runtimeServiceProvider).startForegroundSession(
+            title: 'Quantum IDE',
+            content: 'Агент отвечает',
+          ),
+    );
+  }
+
+  void _endAgentForeground() {
+    if (!_agentInForeground) return;
+    _agentInForeground = false;
+    unawaited(ref.read(runtimeServiceProvider).stopForegroundSession());
+  }
+
   Future<void> sendPrompt(
     String prompt, {
     int? truncateFromIndex,
@@ -718,7 +1022,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     final settings = ref.read(settingsProvider);
     final models = availableModels(settings);
 
-    if (models.isEmpty) {
+    if (models.isEmpty && state.cliAgentId == AgentKind.native.stableId) {
       _appendErrorTurn(
         trimmed,
         'Нет настроенных провайдеров. Нажмите «Подключить API» в шапке чата, чтобы добавить ключ или локальный сервер (например http://IP:8080/v1).',
@@ -726,10 +1030,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       return;
     }
 
-    final model = models.firstWhere(
-      (m) => m.id == state.selectedModelId,
-      orElse: () => models.first,
-    );
+    final model = models.isEmpty
+        ? null
+        : models.firstWhere(
+            (m) => m.id == state.selectedModelId,
+            orElse: () => models.first,
+          );
 
     final workspaceNow = ref.read(workspaceProvider).currentPath ?? '';
     if (state.chatMode == RoxumChatMode.agent && workspaceNow.isEmpty) {
@@ -767,8 +1073,34 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     final runToken = ++_activeRunToken;
     state = state.copyWith(
       isGenerating: true,
-      selectedModelId: model.id,
+      selectedModelId: model?.id ?? state.selectedModelId,
     );
+    _beginAgentForeground();
+
+    if (state.chatMode == RoxumChatMode.agent &&
+        state.cliAgentId != AgentKind.native.stableId) {
+      await _runExternalCli(
+        turnId: turnId,
+        prompt: trimmed.isEmpty ? effectiveDisplay : trimmed,
+        workspace: workspaceNow,
+        runToken: runToken,
+      );
+      _endAgentForeground();
+      return;
+    }
+
+    if (model == null) {
+      state = state.copyWith(isGenerating: false);
+      _updateTurn(
+        turnId,
+        (t) => t.copyWith(
+          aiResponse: 'Нет настроенных провайдеров.',
+          isError: true,
+        ),
+      );
+      _endAgentForeground();
+      return;
+    }
 
     final workspace = ref.read(workspaceProvider).currentPath ?? '';
     final runtime = ref.read(runtimeServiceProvider);
@@ -860,18 +1192,21 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     }
 
     void handleAssistantText(String text) {
+      final visible = InlineToolCalls.strip(text);
       _updateTurn(turnId, (turn) {
-        final tl = text.trim().isEmpty
+        final tl = visible.trim().isEmpty
             ? turn.timeline
+                .where((e) => e.id != 'step_${currentStep}_text')
+                .toList()
             : upsertTimeline(
                 turn.timeline,
                 RoxumTimelineItem(
                   id: 'step_${currentStep}_text',
                   kind: RoxumTimelineKind.text,
-                  text: text,
+                  text: visible,
                 ),
               );
-        return turn.copyWith(aiResponse: text, timeline: tl);
+        return turn.copyWith(aiResponse: visible, timeline: tl);
       });
     }
 
@@ -971,6 +1306,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               id: 'a_${t.id}',
               role: MessageRole.assistant,
               content: _buildTurnHistorySummary(t, workspace),
+              reasoningContent: t.reasoningText,
             ),
         ],
         ChatMessage(
@@ -1045,6 +1381,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         params: GenerationParams(
           systemPrompt: systemPrompt,
           temperature: isAgentMode ? 0.2 : 0.5,
+          reasoningEffort: effortForModel(model),
         ),
         tools: agentTools,
         policy: ps.ConfirmationPolicy.autonomous,
@@ -1246,9 +1583,25 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       }
     } finally {
       if (_activeRunToken == runToken) {
-        state = state.copyWith(isGenerating: false);
+        RoxumQueuedPrompt? next;
+        if (!_cancelled && state.queue.isNotEmpty) {
+          next = state.queue.first;
+          state = state.copyWith(
+            isGenerating: false,
+            queue: state.queue.sublist(1),
+          );
+        } else {
+          state = state.copyWith(isGenerating: false);
+        }
+        _persistSessions();
+        _endAgentForeground();
+        if (next != null) {
+          unawaited(sendPrompt(next.text, attachments: next.attachments));
+        }
+      } else {
+        _persistSessions();
+        _endAgentForeground();
       }
-      _persistSessions();
     }
   }
 
@@ -1385,6 +1738,13 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           'Выберите другую модель в шапке чата (лучше не free) или добавьте '
           'свой ключ провайдера.';
     }
+    if (lower.contains('param incorrect') ||
+        lower.contains('reasoning_content')) {
+      return '$message\n\nMiMo в режиме мышления требует вернуть прошлые '
+          'размышления вместе с вызовами инструментов. Повторите сообщение: '
+          'клиент теперь отправляет их сам. Если ошибка останется, поставьте '
+          'мышление «Выкл».';
+    }
     return message;
   }
 
@@ -1423,6 +1783,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       );
     }).toList();
     state = state.copyWith(sessions: nextSessions);
+    _sessionsDirty = true;
+    unawaited(_persistSessions());
   }
 
   AIProvider _buildPocketStrikeProvider(RoxumModelOption model) =>
@@ -1554,7 +1916,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                 ),
               ],
               model: model.model,
-              params: GenerationParams(systemPrompt: subPrompt),
+              params: GenerationParams(
+                systemPrompt: subPrompt,
+                reasoningEffort: effortForModel(model),
+              ),
               tools: readOnlyTools,
               policy: ps.ConfirmationPolicy.autonomous,
               cancelToken: _activeCancelToken,

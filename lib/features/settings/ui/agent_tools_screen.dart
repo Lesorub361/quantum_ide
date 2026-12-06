@@ -38,6 +38,8 @@ class _AgentToolsScreenState extends ConsumerState<AgentToolsScreen> {
       appBar: AppBar(
         title: Text(
           'Agent Tools & Capabilities',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.titleMedium,
         ),
       ),

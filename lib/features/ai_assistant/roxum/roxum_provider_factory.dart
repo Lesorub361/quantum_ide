@@ -2,23 +2,42 @@ import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/features/providers/data/anthropic_provider.dart';
 import 'package:quantum_ide/features/providers/data/gemini_provider.dart';
 import 'package:quantum_ide/features/providers/data/openai_compatible_provider.dart';
+import 'package:quantum_ide/features/providers/data/openai_responses_provider.dart';
 import 'package:quantum_ide/features/providers/domain/ai_provider.dart';
 import 'package:quantum_ide/features/providers/domain/provider_types.dart';
+
+String _stripSuffix(String url, String suffix) {
+  final clean = url.trim().replaceAll(RegExp(r'/+$'), '');
+  final at = clean.indexOf(suffix);
+  if (at > 0) return clean.substring(0, at);
+  return clean;
+}
 
 /// Создаёт клиент провайдера под выбранную модель (общий для чата-агента и
 /// инлайн-автодополнения).
 AIProvider buildProviderForModel(RoxumModelOption model) {
   switch (model.method) {
+    case RoxumToolCallingMethod.openAiResponses:
+      return OpenAiResponsesProvider(
+        configId: model.id,
+        baseUrl: model.url,
+        apiKey: model.apiKey,
+      );
     case RoxumToolCallingMethod.anthropicMessages:
+      final base = _stripSuffix(model.url, '/v1/messages');
       return AnthropicProvider(
         configId: model.id,
-        baseUrl: 'https://api.anthropic.com',
+        baseUrl: base.isEmpty ? 'https://api.anthropic.com' : base,
         apiKey: model.apiKey,
       );
     case RoxumToolCallingMethod.geminiFunctionCalling:
+      var base = model.url.trim();
+      final modelsAt = base.indexOf('/models/');
+      if (modelsAt > 0) base = base.substring(0, modelsAt);
+      base = base.replaceAll(RegExp(r'/v1beta/?$'), '').replaceAll(RegExp(r'/+$'), '');
       return GeminiProvider(
         configId: model.id,
-        baseUrl: 'https://generativelanguage.googleapis.com',
+        baseUrl: base.isEmpty ? 'https://generativelanguage.googleapis.com' : base,
         apiKey: model.apiKey,
       );
     case RoxumToolCallingMethod.openAiCompatible:

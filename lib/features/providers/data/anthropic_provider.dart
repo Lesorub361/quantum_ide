@@ -17,7 +17,7 @@ class AnthropicProvider implements AIProvider {
   }) : _dio = dio ??
             Dio(BaseOptions(
               connectTimeout: const Duration(seconds: 20),
-              receiveTimeout: const Duration(minutes: 5),
+              receiveTimeout: const Duration(minutes: 30),
             ));
 
   static const _apiVersion = '2023-06-01';
@@ -51,14 +51,26 @@ class AnthropicProvider implements AIProvider {
   Stream<ChatStreamEvent> streamMessage(ChatRequest request) async* {
     final (system, messages) =
         convertMessages(request.messages, request.params.systemPrompt);
+    final effort = request.params.reasoningEffort;
+    final budget = switch (effort) {
+      'low' => 1024,
+      'medium' => 4096,
+      'high' => 16000,
+      _ => null,
+    };
+    final maxTokens = budget != null && request.params.maxTokens <= budget
+        ? budget + 1024
+        : request.params.maxTokens;
     final body = <String, dynamic>{
       'model': request.model,
       'messages': messages,
       'system': ?system,
-      'max_tokens': request.params.maxTokens,
-      'temperature': request.params.temperature,
+      'max_tokens': maxTokens,
+      'temperature': budget != null ? 1 : request.params.temperature,
       'top_p': request.params.topP,
       'stream': true,
+      if (budget != null)
+        'thinking': {'type': 'enabled', 'budget_tokens': budget},
       if (request.tools.isNotEmpty) 'tools': convertTools(request.tools),
     };
 

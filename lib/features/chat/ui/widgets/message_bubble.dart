@@ -104,9 +104,9 @@ class MessageBubble extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   // Left: Avatar + Title + Tools Badge
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+                  Expanded(
+                    child: Row(
+                      children: [
                       Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
@@ -123,6 +123,8 @@ class MessageBubble extends ConsumerWidget {
                       const SizedBox(width: 6),
                       Text(
                         'Strike',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
@@ -132,7 +134,8 @@ class MessageBubble extends ConsumerWidget {
                       ),
                       if (toolCalls.isNotEmpty) ...[
                         const SizedBox(width: 8),
-                        Material(
+                        Flexible(
+                          child: Material(
                           color: Colors.transparent,
                           child: InkWell(
                             borderRadius: BorderRadius.circular(12),
@@ -157,13 +160,17 @@ class MessageBubble extends ConsumerWidget {
                                   Icon(AppIcons.wrench,
                                       size: 10, color: tokens.accent),
                                   const SizedBox(width: 4),
-                                  Text(
+                                  Flexible(
+                                    child: Text(
                                     '${toolCalls.length} tool${toolCalls.length == 1 ? '' : 's'}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.bold,
                                       color: tokens.accent,
                                     ),
+                                  ),
                                   ),
                                   const SizedBox(width: 2),
                                   Icon(Icons.keyboard_arrow_right_rounded,
@@ -173,12 +180,14 @@ class MessageBubble extends ConsumerWidget {
                             ),
                           ),
                         ),
+                        ),
                       ],
                       if (isStreaming) ...[
                         const SizedBox(width: 8),
                         _PulsingDot(color: tokens.accent),
                       ],
                     ],
+                    ),
                   ),
 
                   // Right: 3-Dot More Action Menu

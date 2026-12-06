@@ -673,22 +673,35 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
     );
 
     if (Platform.isAndroid) {
-      await _runtime.runCommand('npm install -g @deepseek-ai/dsh@latest');
-      await _runtime.runCommand('ln -sf /usr/local/lib/nodejs/bin/dsh /usr/local/bin/dsh 2>/dev/null || true');
-      await _runtime.runCommand('ln -sf /usr/local/lib/nodejs/bin/deepseek-harness /usr/local/bin/deepseek-harness 2>/dev/null || true');
+      await _runtime.runCommand(
+        'export PATH="\$PATH:/usr/local/bin:/usr/bin"; ver=\$(node -v 2>/dev/null | tr -d v); major=\$(printf %s "\$ver" | cut -d. -f1); minor=\$(printf %s "\$ver" | cut -d. -f2); if { [ "\$major" != 24 ] && [ "\$major" != 26 ]; } || { [ "\$major" = 24 ] && [ "\${minor:-0}" -lt 9 ]; }; then echo "Нужен Node.js 24 LTS или 26 LTS (сейчас: \${ver:-нет}). Сначала установите пакет Node.js LTS."; exit 1; fi; hash -r; npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@0.2.2-rc.5 && NPM_BIN=\$(npm prefix -g)/bin && ln -sfn "\$NPM_BIN/dsh" /usr/local/bin/dsh && export PATH="\$NPM_BIN:\$PATH" && dsh --version',
+      );
     } else {
-      final res = await Process.run('npm', ['install', '-g', '@deepseek-ai/dsh@latest']);
+      final res = await Process.run('npm', [
+        'install',
+        '-g',
+        '--allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs',
+        '@deepseek-ai/dsh@0.2.2-rc.5',
+      ]);
       if (res.exitCode != 0) {
-        await Process.run('npm', ['install', '-g', '--prefix', p.join(_homeDir, '.local'), '@deepseek-ai/dsh@latest']);
+        await Process.run('npm', [
+          'install',
+          '-g',
+          '--prefix',
+          p.join(_homeDir, '.local'),
+          '--allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs',
+          '@deepseek-ai/dsh@0.2.2-rc.5',
+        ]);
       }
       try {
-        await Process.run('ln', ['-sf', '/usr/local/lib/nodejs/bin/dsh', '/usr/local/bin/dsh']);
-        await Process.run('ln', ['-sf', '/usr/local/lib/nodejs/bin/deepseek-harness', '/usr/local/bin/deepseek-harness']);
+        final prefix = await Process.run('npm', ['prefix', '-g']);
+        final bin = p.join((prefix.stdout as String).trim(), 'bin', 'dsh');
+        await Process.run('ln', ['-sfn', bin, '/usr/local/bin/dsh']);
       } catch (_) {}
     }
 
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('cli_dsh-version', '0.2.0-rc.2');
+    await prefs.setString('cli_dsh-version', '0.2.2-rc.5');
   }
 }
 

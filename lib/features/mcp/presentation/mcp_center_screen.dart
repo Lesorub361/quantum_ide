@@ -688,32 +688,37 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
             Flexible(
               child: Text(
                 l10n.mcpCatalogAndServersTitle,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 17,
+                  fontSize: 15,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ),
-            const SizedBox(width: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: connectedCount > 0
-                    ? const Color(0xFF22C55E).withValues(alpha: 0.16)
-                    : cs.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                connectedCount > 0
-                    ? l10n.mcpActiveToolsSummary(connectedCount, totalToolsCount)
-                    : l10n.mcpNotConnectedBadge,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
+            const SizedBox(width: 8),
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
                   color: connectedCount > 0
-                      ? const Color(0xFF22C55E)
-                      : cs.onSurfaceVariant,
+                      ? const Color(0xFF22C55E).withValues(alpha: 0.16)
+                      : cs.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  connectedCount > 0
+                      ? l10n.mcpActiveToolsSummary(connectedCount, totalToolsCount)
+                      : l10n.mcpNotConnectedBadge,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: connectedCount > 0
+                        ? const Color(0xFF22C55E)
+                        : cs.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),

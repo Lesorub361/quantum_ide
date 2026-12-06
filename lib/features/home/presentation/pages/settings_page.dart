@@ -3,6 +3,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:quantum_ide/core/providers/locale_provider.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/core/services/system_stats_service.dart';
@@ -10,6 +11,11 @@ import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:quantum_ide/core/services/keyboard_sound_service.dart';
 import 'package:quantum_ide/core/services/network_inspector_service.dart';
 import 'package:quantum_ide/features/preview/presentation/widgets/device_simulator_dialog.dart';
+import 'package:quantum_ide/core/services/cli_installer_service.dart';
+import 'package:quantum_ide/core/services/package_service.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/ai_connections_sheet.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/ui_customizer_modal.dart';
 import 'package:quantum_ide/core/theme/conduit_palette.dart';
 import 'package:quantum_ide/features/terminal/conduit/conduit_appearance_sheet.dart';
@@ -42,16 +48,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ),
       (id: 'editor', icon: LucideIcons.code, label: l10n.codeEditor),
       (
-        id: 'appearance',
-        icon: LucideIcons.palette,
-        label: l10n.interfaceAndLocalization,
-      ),
-      (
         id: 'terminal',
         icon: LucideIcons.terminal,
         label: l10n.terminalAndBuildCategory,
       ),
-      (id: 'dsh', icon: LucideIcons.bot, label: 'DeepSeek Harness'),
+      (id: 'dsh', icon: LucideIcons.bot, label: 'AI'),
+      (
+        id: 'appearance',
+        icon: LucideIcons.palette,
+        label: l10n.interfaceAndLocalization,
+      ),
       (id: 'system', icon: LucideIcons.cpu, label: l10n.system),
     ];
 
@@ -73,53 +79,53 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             }
           },
         ),
-        title: ShaderMask(
-          shaderCallback: (b) => LinearGradient(
-            colors: [theme.colorScheme.primary, theme.colorScheme.secondary],
-          ).createShader(b),
-          child: Text(
+        title: Text(
             AppLocalizations.of(context)!.settings,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: GoogleFonts.inter(
-              fontWeight: FontWeight.w900,
-              fontSize: 20,
-              color: Colors.white,
+              fontWeight: FontWeight.w800,
+              fontSize: 16,
+              color: theme.colorScheme.onSurface,
             ),
           ),
-        ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 14),
+            padding: const EdgeInsets.only(right: 8),
             child: Center(
               child: Consumer(
                 builder: (context, ref, _) {
                   final stats = ref.watch(systemStatsProvider);
+                  final narrow = MediaQuery.sizeOf(context).width < 420;
                   return Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
+                      horizontal: 8,
+                      vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.cyanAccent.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(10),
+                      color: theme.colorScheme.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: Colors.cyanAccent.withValues(alpha: 0.25),
+                        color: theme.colorScheme.primary.withValues(alpha: 0.28),
                       ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           LucideIcons.memory_stick,
-                          size: 13,
-                          color: Colors.cyanAccent,
+                          size: 12,
+                          color: theme.colorScheme.primary,
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 4),
                         Text(
-                          'App RAM: ${stats.appRamFormatted}',
+                          narrow
+                              ? stats.appRamFormatted
+                              : 'RAM ${stats.appRamFormatted}',
                           style: GoogleFonts.jetBrainsMono(
-                            fontSize: 11,
+                            fontSize: 10,
                             fontWeight: FontWeight.bold,
-                            color: Colors.cyanAccent,
+                            color: theme.colorScheme.primary,
                           ),
                         ),
                       ],
@@ -276,6 +282,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                               const SizedBox(width: 6),
                               Text(
                                 cat.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
                                   fontWeight: selected
@@ -419,6 +427,118 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ]);
     }
 
+    // ─── 4. Terminal, Build & SDK ────────────────────────────────────────────
+    if (showAll || _selectedCategory == 'terminal') {
+      widgets.addAll([
+        _sectionHeader(context, l10n.terminalApkSdkHeader),
+        _settingsGroup(context, [
+          _tile(
+            context,
+            icon: LucideIcons.sliders_horizontal,
+            title: l10n.customizeUiVirtualKeysTitle,
+            subtitle: l10n.customizeUiVirtualKeysSubtitle,
+            onTap: () => UiCustomizerModal.show(context, isRu: isRu),
+          ),
+          _tile(
+            context,
+            icon: LucideIcons.terminal,
+            title: l10n.terminalFontSize,
+            subtitle: '${s.terminalFontSize.toInt()} px',
+            onTap: () => _showSliderDialog(
+              context,
+              l10n.terminalFontSize,
+              s.terminalFontSize,
+              8,
+              24,
+              sn.setTerminalFontSize,
+            ),
+          ),
+          _tile(
+            context,
+            icon: LucideIcons.type,
+            title: l10n.terminalFontFamilyTitle,
+            subtitle: s.terminalFontFamily,
+            onTap: () => _showFontFamilyDialog(
+              context,
+              s.terminalFontFamily,
+              sn.setTerminalFontFamily,
+            ),
+          ),
+          _tile(
+            context,
+            icon: LucideIcons.palette,
+            title: l10n.terminalTheme,
+            subtitle: resolveConduitPalette(s.terminalTheme).label,
+            onTap: () => showConduitAppearanceSheet(context, ref),
+          ),
+          _tile(
+            context,
+            icon: LucideIcons.package,
+            title: l10n.ubuntuPackages,
+            subtitle: l10n.manageCliTools,
+            onTap: () => context.push('/packages'),
+          ),
+          _tile(
+            context,
+            icon: LucideIcons.smartphone,
+            title: l10n.deviceScreenSimulatorTitle,
+            subtitle: l10n.deviceScreenSimulatorSubtitle,
+            onTap: () => DeviceSimulatorDialog.show(context),
+          ),
+        ]),
+        const SizedBox(height: 24),
+      ]);
+    }
+
+    // ─── 4.5. DeepSeek Harness (AI Agent) ────────────────────────────────────
+    if (showAll || _selectedCategory == 'dsh') {
+      widgets.addAll([
+        _sectionHeader(context, l10n.aiAgentApiKeysHeader),
+        _settingsGroup(context, [
+          ...() {
+            final connections = AiConnection.decode(s.aiConnectionsJson);
+            if (connections.isEmpty) {
+              return [
+                _tile(
+                  context,
+                  icon: LucideIcons.plug,
+                  title: 'Провайдеры',
+                  subtitle: 'OpenAI, Responses API, Claude или Gemini — не подключено',
+                  onTap: () => showAiConnectionsSheet(context, ref),
+                ),
+              ];
+            }
+            return [
+              for (final item in connections)
+                _tile(
+                  context,
+                  icon: LucideIcons.plug,
+                  title: item.name,
+                  subtitle: '${item.kindLabel} · ${item.capabilityLine}',
+                  onTap: () => showAiConnectionsSheet(context, ref),
+                ),
+              _tile(
+                context,
+                icon: LucideIcons.plus,
+                title: 'Добавить провайдер',
+                subtitle: 'Совместимый API: адрес, ключ, модели',
+                onTap: () => showAiConnectionsSheet(context, ref),
+              ),
+            ];
+          }(),
+          _tile(
+            context,
+            icon: LucideIcons.bot,
+            title: 'Агент в чате',
+            subtitle: _cliAgentLabel(ref),
+            onTap: () => _pickCliAgent(context, ref),
+          ),
+        ]),
+        const SizedBox(height: 24),
+      ]);
+    }
+
+
     // ─── 2. Внешний вид и Локализация ────────────────────────────────────────
     if (showAll || _selectedCategory == 'appearance') {
       widgets.addAll([
@@ -519,139 +639,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ]);
     }
 
-    // ─── 4. Terminal, Build & SDK ────────────────────────────────────────────
-    if (showAll || _selectedCategory == 'terminal') {
-      widgets.addAll([
-        _sectionHeader(context, l10n.terminalApkSdkHeader),
-        _settingsGroup(context, [
-          _tile(
-            context,
-            icon: LucideIcons.sliders_horizontal,
-            title: l10n.customizeUiVirtualKeysTitle,
-            subtitle: l10n.customizeUiVirtualKeysSubtitle,
-            onTap: () => UiCustomizerModal.show(context, isRu: isRu),
-          ),
-          _tile(
-            context,
-            icon: LucideIcons.terminal,
-            title: l10n.terminalFontSize,
-            subtitle: '${s.terminalFontSize.toInt()} px',
-            onTap: () => _showSliderDialog(
-              context,
-              l10n.terminalFontSize,
-              s.terminalFontSize,
-              8,
-              24,
-              sn.setTerminalFontSize,
-            ),
-          ),
-          _tile(
-            context,
-            icon: LucideIcons.type,
-            title: l10n.terminalFontFamilyTitle,
-            subtitle: s.terminalFontFamily,
-            onTap: () => _showFontFamilyDialog(
-              context,
-              s.terminalFontFamily,
-              sn.setTerminalFontFamily,
-            ),
-          ),
-          _tile(
-            context,
-            icon: LucideIcons.palette,
-            title: l10n.terminalTheme,
-            subtitle: resolveConduitPalette(s.terminalTheme).label,
-            onTap: () => showConduitAppearanceSheet(context, ref),
-          ),
-          _tile(
-            context,
-            icon: LucideIcons.package,
-            title: l10n.ubuntuPackages,
-            subtitle: l10n.manageCliTools,
-            onTap: () => context.push('/packages'),
-          ),
-          _tile(
-            context,
-            icon: LucideIcons.smartphone,
-            title: l10n.deviceScreenSimulatorTitle,
-            subtitle: l10n.deviceScreenSimulatorSubtitle,
-            onTap: () => DeviceSimulatorDialog.show(context),
-          ),
-        ]),
-        const SizedBox(height: 24),
-      ]);
-    }
-
-    // ─── 4.5. DeepSeek Harness (AI Agent) ────────────────────────────────────
-    if (showAll || _selectedCategory == 'dsh') {
-      widgets.addAll([
-        _sectionHeader(context, l10n.aiAgentApiKeysHeader),
-        _settingsGroup(context, [
-          _tile(
-            context,
-            icon: LucideIcons.key,
-            title: 'DeepSeek API Key',
-            subtitle: s.deepseekApiKey.isNotEmpty
-                ? '••••••••'
-                : l10n.apiKeyNotSet,
-            onTap: () => _showTextInputDialog(
-              context,
-              'DeepSeek API Key',
-              s.deepseekApiKey,
-              sn.setDeepseekApiKey,
-              obscure: true,
-            ),
-          ),
-          _tile(
-            context,
-            icon: LucideIcons.network,
-            title: 'OpenRouter API Key',
-            subtitle: s.openrouterApiKey.isNotEmpty
-                ? '••••••••'
-                : l10n.apiKeyNotSetAllModels,
-            onTap: () => _showTextInputDialog(
-              context,
-              'OpenRouter API Key',
-              s.openrouterApiKey,
-              sn.setOpenrouterApiKey,
-              obscure: true,
-            ),
-          ),
-          _tile(
-            context,
-            icon: LucideIcons.bot,
-            title: 'OpenAI API Key',
-            subtitle: s.openaiApiKey.isNotEmpty
-                ? '••••••••'
-                : l10n.apiKeyNotSet,
-            onTap: () => _showTextInputDialog(
-              context,
-              'OpenAI API Key',
-              s.openaiApiKey,
-              sn.setOpenaiApiKey,
-              obscure: true,
-            ),
-          ),
-          _tile(
-            context,
-            icon: LucideIcons.sparkles,
-            title: 'Anthropic Claude Key',
-            subtitle: s.anthropicApiKey.isNotEmpty
-                ? '••••••••'
-                : l10n.apiKeyNotSet,
-            onTap: () => _showTextInputDialog(
-              context,
-              'Anthropic API Key',
-              s.anthropicApiKey,
-              sn.setAnthropicApiKey,
-              obscure: true,
-            ),
-          ),
-        ]),
-        const SizedBox(height: 24),
-      ]);
-    }
-
     // ─── 5. System & RAM Optimization ────────────────────────────────────────
     if (showAll || _selectedCategory == 'system') {
       widgets.addAll([
@@ -727,14 +714,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   Widget _sectionHeader(BuildContext context, String title) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 12),
+      padding: const EdgeInsets.only(left: 4, bottom: 8, top: 2),
       child: Text(
         title.toUpperCase(),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
         style: GoogleFonts.inter(
           color: Theme.of(context).colorScheme.primary,
           fontWeight: FontWeight.bold,
-          fontSize: 11,
-          letterSpacing: 1.2,
+          fontSize: 10.5,
+          letterSpacing: 0.4,
+          height: 1.2,
         ),
       ),
     );
@@ -798,27 +788,41 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     VoidCallback? onTap,
   }) {
     final theme = Theme.of(context);
-    return ListTile(
+    return Theme(
+      data: Theme.of(context).copyWith(
+        visualDensity: VisualDensity.standard,
+        listTileTheme: const ListTileThemeData(
+          dense: false,
+          minVerticalPadding: 8,
+          visualDensity: VisualDensity.standard,
+        ),
+      ),
+      child: ListTile(
       onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       leading: Icon(
         icon,
         color: theme.colorScheme.primary.withValues(alpha: 0.75),
-        size: 20,
+        size: 18,
       ),
       title: Text(
         title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
         style: GoogleFonts.inter(
           color: theme.colorScheme.onSurface,
-          fontSize: 14,
+          fontSize: 13,
           fontWeight: FontWeight.w600,
         ),
       ),
       subtitle: Text(
         subtitle,
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
         style: GoogleFonts.inter(
           color: theme.colorScheme.onSurfaceVariant,
-          fontSize: 12,
+          fontSize: 11,
+          height: 1.25,
         ),
       ),
       trailing:
@@ -828,6 +832,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             size: 16,
             color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
           ),
+      ),
     );
   }
 
@@ -839,21 +844,35 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     required ValueChanged<bool> onChanged,
   }) {
     final theme = Theme.of(context);
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    return Theme(
+      data: Theme.of(context).copyWith(
+        visualDensity: VisualDensity.standard,
+        listTileTheme: const ListTileThemeData(
+          dense: false,
+          minVerticalPadding: 8,
+          visualDensity: VisualDensity.standard,
+        ),
+      ),
+      child: ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       title: Text(
         title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
         style: GoogleFonts.inter(
           color: theme.colorScheme.onSurface,
-          fontSize: 14,
+          fontSize: 13,
           fontWeight: FontWeight.w600,
         ),
       ),
       subtitle: Text(
         subtitle,
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
         style: GoogleFonts.inter(
           color: theme.colorScheme.onSurfaceVariant,
-          fontSize: 12,
+          fontSize: 11,
+          height: 1.25,
         ),
       ),
       trailing: Switch(
@@ -864,15 +883,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         inactiveThumbColor: theme.colorScheme.outline.withValues(alpha: 0.5),
         inactiveTrackColor: theme.colorScheme.surfaceContainerHighest,
       ),
+      ),
     );
   }
 
-  void _showAbout(BuildContext context) {
+  Future<void> _showAbout(BuildContext context) async {
     final theme = Theme.of(context);
+    final info = await PackageInfo.fromPlatform();
+    if (!context.mounted) return;
     showAboutDialog(
       context: context,
       applicationName: 'Quantum IDE',
-      applicationVersion: '1.0.0',
+      applicationVersion: info.version,
       applicationIcon: Icon(
         LucideIcons.zap,
         color: theme.colorScheme.primary,
@@ -1422,5 +1444,65 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ),
       ),
     );
+  }
+
+  String _cliAgentLabel(WidgetRef ref) {
+    final id = ref.watch(roxumChatProvider.select((s) => s.cliAgentId));
+    return switch (AgentKind.fromStored(id)) {
+      AgentKind.native => 'Встроенный агент',
+      AgentKind.claudeCode => 'Claude Code',
+      AgentKind.antigravity => 'Antigravity CLI',
+      AgentKind.deepseekHarness => 'DeepSeek Harness',
+    };
+  }
+
+  Future<void> _pickCliAgent(BuildContext context, WidgetRef ref) async {
+    final packages = ref.read(packageServiceProvider);
+    final versions = ref.read(cliInstallerProvider).installedVersions;
+    bool ready(String packageId, AgentKind kind) {
+      if (kind == AgentKind.native) return true;
+      if (versions[kind]?.isNotEmpty == true) return true;
+      return packages.any((p) => p.id == packageId && p.isInstalled);
+    }
+
+    final current = ref.read(roxumChatProvider).cliAgentId;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Агент в чате'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'ask'),
+            child: const Text('Ask — только ответ, без правок'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'native'),
+            child: Text(current == 'native' ? 'Встроенный агент · выбран' : 'Встроенный агент'),
+          ),
+          for (final item in const [
+            ('claude-code', AgentKind.claudeCode, 'Claude Code'),
+            ('antigravity-cli', AgentKind.antigravity, 'Antigravity CLI'),
+            ('deepseek-harness', AgentKind.deepseekHarness, 'DeepSeek Harness'),
+          ])
+            SimpleDialogOption(
+              onPressed: ready(item.$1, item.$2)
+                  ? () => Navigator.pop(ctx, item.$2.stableId)
+                  : null,
+              child: Text(ready(item.$1, item.$2)
+                  ? item.$3
+                  : '${item.$3} · сначала установите в Инструментах'),
+            ),
+        ],
+      ),
+    );
+    if (choice == null) return;
+    final notifier = ref.read(roxumChatProvider.notifier);
+    if (choice == 'ask') {
+      notifier.setChatMode(RoxumChatMode.ask);
+      await notifier.setCliAgent('native');
+      return;
+    }
+    notifier.setChatMode(RoxumChatMode.agent);
+    await notifier.setCliAgent(choice);
   }
 }

@@ -412,8 +412,10 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
                   children: [
                     Text(
                       l10n.linuxEnvUpdateAvailable,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.outfit(
-                        fontSize: 20,
+                        fontSize: 16,
                         fontWeight: FontWeight.bold,
                         color: theme.colorScheme.onSurface,
                       ),
@@ -421,8 +423,10 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
                     const SizedBox(height: 2),
                     Text(
                       l10n.ubuntu2404UpdateSubtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
-                        fontSize: 13,
+                        fontSize: 12,
                         color: Colors.amberAccent,
                       ),
                     ),

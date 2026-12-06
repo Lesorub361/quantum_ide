@@ -56,20 +56,36 @@ class QuantumApp extends ConsumerWidget {
         // Small screens (phones / small tablets): tighter widgets so more
         // content fits and controls don't swallow the whole screen.
         final width = MediaQuery.sizeOf(context).width;
-        if (width >= 700) return content;
         final base = Theme.of(context);
-        return Theme(
+        final compact = width < 700;
+        return SafeArea(
+          top: false,
+          child: Theme(
           data: base.copyWith(
-            visualDensity: width < 420
-                ? VisualDensity.compact
-                : const VisualDensity(horizontal: -2, vertical: -2),
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: compact
+                ? const VisualDensity(horizontal: -1, vertical: -1)
+                : base.visualDensity,
+            materialTapTargetSize: compact
+                ? MaterialTapTargetSize.shrinkWrap
+                : base.materialTapTargetSize,
             listTileTheme: base.listTileTheme.copyWith(
-              dense: true,
-              minVerticalPadding: 0,
+              dense: compact ? true : base.listTileTheme.dense,
+              minVerticalPadding:
+                  compact ? 8 : base.listTileTheme.minVerticalPadding,
+            ),
+            appBarTheme: base.appBarTheme.copyWith(
+              toolbarHeight: compact ? 48 : base.appBarTheme.toolbarHeight,
+              titleSpacing: compact ? 8 : base.appBarTheme.titleSpacing,
+              titleTextStyle: (base.appBarTheme.titleTextStyle ??
+                      base.textTheme.titleLarge)
+                  ?.copyWith(
+                fontSize: compact ? 16 : null,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
           child: content,
+        ),
         );
       },
       locale: locale,

@@ -96,13 +96,15 @@ class _GitHubPageState extends ConsumerState<GitHubPage> {
           ),
           title: Text(
             'GitHub',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
           ),
           actions: [
-            TextButton.icon(
+            IconButton(
+              tooltip: AppLocalizations.of(context)!.scrAutoef590d,
               onPressed: () => _showCloneByUrlDialog(context),
-              icon: const Icon(LucideIcons.link, size: 14, color: Colors.cyanAccent),
-              label: Text(AppLocalizations.of(context)!.scrAutoef590d, style: TextStyle(color: Colors.cyanAccent, fontSize: 12)),
+              icon: const Icon(LucideIcons.link, size: 18, color: Colors.cyanAccent),
             ),
           ],
         ),

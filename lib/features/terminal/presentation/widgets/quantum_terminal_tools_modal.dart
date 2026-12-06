@@ -265,14 +265,18 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: [
-                const Icon(LucideIcons.terminal, color: Colors.cyanAccent, size: 18),
+                const Icon(LucideIcons.terminal, color: Colors.cyanAccent, size: 16),
                 const SizedBox(width: 8),
-                Text(
-                  'Quantum Terminal Hub',
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
+                Expanded(
+                  child: Text(
+                    'Terminal Hub',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 const Spacer(),
@@ -293,11 +297,40 @@ class _QuantumTerminalToolsModalState extends ConsumerState<QuantumTerminalTools
             indicatorColor: Colors.cyanAccent,
             indicatorSize: TabBarIndicatorSize.label,
             labelStyle: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold),
+            labelPadding: const EdgeInsets.symmetric(horizontal: 8),
             tabs: [
-              Tab(icon: const Icon(LucideIcons.bot, size: 14), text: l10n.hubTabAiAssistant),
-              Tab(icon: const Icon(LucideIcons.folder, size: 14), text: l10n.hubTabInsertPath),
-              Tab(icon: const Icon(LucideIcons.history, size: 14), text: l10n.hubTabHistory),
-              Tab(icon: const Icon(LucideIcons.cpu, size: 14), text: l10n.hubTabProcesses),
+              Tab(
+                height: 36,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(LucideIcons.bot, size: 14),
+                  const SizedBox(width: 6),
+                  Text(l10n.hubTabAiAssistant),
+                ]),
+              ),
+              Tab(
+                height: 36,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(LucideIcons.folder, size: 14),
+                  const SizedBox(width: 6),
+                  Text(l10n.hubTabInsertPath),
+                ]),
+              ),
+              Tab(
+                height: 36,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(LucideIcons.history, size: 14),
+                  const SizedBox(width: 6),
+                  Text(l10n.hubTabHistory),
+                ]),
+              ),
+              Tab(
+                height: 36,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(LucideIcons.cpu, size: 14),
+                  const SizedBox(width: 6),
+                  Text(l10n.hubTabProcesses),
+                ]),
+              ),
             ],
           ),
           const Divider(height: 1, color: Colors.white10),

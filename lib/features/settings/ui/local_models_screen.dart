@@ -45,6 +45,8 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
       appBar: AppBar(
         title: const Text(
           'Local & Offline Models',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
         ),
         actions: [

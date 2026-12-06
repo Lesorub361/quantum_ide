@@ -28,7 +28,9 @@ class _PreviewPageState extends ConsumerState<PreviewPage> {
 
     if (openFiles.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: Text(l10n.preview)),
+        appBar: AppBar(
+          title: Text(l10n.preview, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
         body: Center(child: Text(AppLocalizations.of(context)!.scrNoFilesOpenToPreview231b60)),
       );
     }
@@ -39,7 +41,11 @@ class _PreviewPageState extends ConsumerState<PreviewPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(AppLocalizations.of(context)!.scrLivePreviewa62da9),
+        title: Text(
+          AppLocalizations.of(context)!.scrLivePreviewa62da9,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         actions: [
           IconButton(
             tooltip: AppLocalizations.of(context)!.scrDeviceSimulatorIphoneGalaxyIpada43ef6,

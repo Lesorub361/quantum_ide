@@ -518,7 +518,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
     final isRoot = state.currentPath == root || state.currentPath.isEmpty;
 
     return SliverAppBar(
-      expandedHeight: 76,
+      expandedHeight: 52,
       pinned: true,
       backgroundColor: bgColor,
       elevation: 0,
@@ -537,10 +537,12 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
       ),
       flexibleSpace: FlexibleSpaceBar(
         centerTitle: false,
-        titlePadding: const EdgeInsets.only(left: 52, bottom: 12),
+        titlePadding: const EdgeInsets.only(left: 48, right: 132, bottom: 10),
         title: Text(
           isRoot ? AppLocalizations.of(context)!.explorer : (pathSegments.isEmpty ? 'Root' : pathSegments.last),
-          style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.white),
         ),
         background: Container(
           decoration: BoxDecoration(
@@ -669,6 +671,8 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
       ),
       title: Text(
         AppLocalizations.of(context)!.selectedCount(_selectedPaths.length),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.white),
       ),
       actions: [
@@ -1064,9 +1068,21 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 ListTile(
+                  dense: true,
+                  visualDensity: VisualDensity.compact,
                   leading: const Icon(LucideIcons.file_text, color: Colors.cyanAccent),
-                  title: Text(node.name, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-                  subtitle: Text(_formatSize(node.size), style: const TextStyle(color: Colors.white38, fontSize: 11)),
+                  title: Text(
+                    node.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 14),
+                  ),
+                  subtitle: Text(
+                    _formatSize(node.size),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white38, fontSize: 11),
+                  ),
                 ),
                 const Divider(color: Colors.white10),
                 if (!node.isDirectory)

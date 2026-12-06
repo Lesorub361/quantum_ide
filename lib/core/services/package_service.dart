@@ -245,7 +245,7 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
     try {
       if (id == 'antigravity-cli') await prefs.setString('cli_antigravity-version', '1.3.4');
       if (id == 'claude-code') await prefs.setString('cli_claude-version', '2.1.296');
-      if (id == 'deepseek-harness') await prefs.setString('cli_dsh-version', '0.2.0-rc.2');
+      if (id == 'deepseek-harness') await prefs.setString('cli_dsh-version', '0.2.2-rc.5');
       _ref.read(cliInstallerProvider.notifier).refreshInstalledAgents();
     } catch (_) {}
 
@@ -404,6 +404,7 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
             case 'deepseek-harness':
               exists = await hasCmd('dsh') ||
                   await hasCmd('deepseek-harness') ||
+                  await Directory('/usr/lib/node_modules/@deepseek-ai/dsh').exists() ||
                   await Directory('/usr/local/lib/nodejs/lib/node_modules/@deepseek-ai/dsh').exists() ||
                   await Directory('/usr/local/lib/node_modules/@deepseek-ai/dsh').exists();
               break;
@@ -577,6 +578,7 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
             case 'deepseek-harness':
               exists = await hasRootfsBin('dsh') ||
                   await hasRootfsBin('deepseek-harness') ||
+                  await Directory(p.join(rootfsPath, 'usr', 'lib', 'node_modules', '@deepseek-ai', 'dsh')).exists() ||
                   await Directory(p.join(rootfsPath, 'usr', 'local', 'lib', 'nodejs', 'lib', 'node_modules', '@deepseek-ai', 'dsh')).exists() ||
                   await Directory(p.join(rootfsPath, 'usr', 'local', 'lib', 'node_modules', '@deepseek-ai', 'dsh')).exists();
               break;

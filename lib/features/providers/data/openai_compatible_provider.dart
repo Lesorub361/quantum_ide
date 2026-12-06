@@ -23,7 +23,7 @@ class OpenAiCompatibleProvider implements AIProvider {
   }) : _dio = dio ??
             Dio(BaseOptions(
               connectTimeout: const Duration(seconds: 20),
-              receiveTimeout: const Duration(minutes: 5),
+              receiveTimeout: const Duration(minutes: 30),
             ));
 
   @override
@@ -74,8 +74,9 @@ class OpenAiCompatibleProvider implements AIProvider {
 
   /// Converts internal messages into OpenAI wire format.
   static List<Map<String, dynamic>> convertMessages(
-    List<ChatMessage> messages,
-  ) {
+    List<ChatMessage> messages, {
+    bool passReasoning = false,
+  }) {
     return messages.map((m) {
       switch (m.role) {
         case MessageRole.system:
@@ -96,9 +97,12 @@ class OpenAiCompatibleProvider implements AIProvider {
           }
           return {'role': 'user', 'content': m.content};
         case MessageRole.assistant:
+          final reasoning = m.reasoningContent.trim();
           return {
             'role': 'assistant',
             'content': m.content.isEmpty ? null : m.content,
+            if (passReasoning && (reasoning.isNotEmpty || m.toolCalls.isNotEmpty))
+              'reasoning_content': reasoning.isEmpty ? ' ' : m.reasoningContent,
             if (m.toolCalls.isNotEmpty)
               'tool_calls': [
                 for (final call in m.toolCalls)
@@ -140,15 +144,35 @@ class OpenAiCompatibleProvider implements AIProvider {
     ];
   }
 
+  bool _passesReasoning(String modelId) {
+    final host = _cleanBaseUrl.toLowerCase();
+    final model = modelId.toLowerCase();
+    return host.contains('mimo') ||
+        host.contains('xiaomi') ||
+        host.contains('deepseek') ||
+        model.contains('mimo') ||
+        model.contains('deepseek');
+  }
+
   @override
   Stream<ChatStreamEvent> streamMessage(ChatRequest request) async* {
+    final passReasoning = _passesReasoning(request.model);
+    final thinkingOn = request.params.reasoningEffort == 'low' ||
+        request.params.reasoningEffort == 'medium' ||
+        request.params.reasoningEffort == 'high';
     final body = <String, dynamic>{
       'model': request.model,
-      'messages': convertMessages(request.messages),
+      'messages': convertMessages(
+        request.messages,
+        passReasoning: passReasoning,
+      ),
       'stream': true,
-      'temperature': request.params.temperature,
-      'top_p': request.params.topP,
+      if (!(passReasoning && thinkingOn)) ...{
+        'temperature': request.params.temperature,
+        'top_p': request.params.topP,
+      },
       'max_tokens': request.params.maxTokens,
+      if (thinkingOn) 'reasoning_effort': request.params.reasoningEffort,
       if (type == ProviderType.openai ||
           type == ProviderType.openrouter ||
           type == ProviderType.groq ||
@@ -168,6 +192,7 @@ class OpenAiCompatibleProvider implements AIProvider {
 
     Response<ResponseBody>? response;
     const maxAttempts = 3;
+    var strippedThinking = false;
     for (var attempt = 0; attempt < maxAttempts; attempt++) {
       try {
         response = await _dio.post<ResponseBody>(
@@ -186,6 +211,33 @@ class OpenAiCompatibleProvider implements AIProvider {
           return;
         }
         final status = e.response?.statusCode;
+        final msg = await readDioErrorMessage(e);
+        final lower = msg.toLowerCase();
+        final paramIncorrect = status == 400 &&
+            (lower.contains('param') || lower.contains('parameter'));
+        if (paramIncorrect && !strippedThinking) {
+          strippedThinking = true;
+          body.remove('reasoning_effort');
+          body.remove('temperature');
+          body.remove('top_p');
+          body.remove('frequency_penalty');
+          body.remove('presence_penalty');
+          body.remove('stream_options');
+          final messages = body['messages'];
+          if (messages is List) {
+            for (final raw in messages) {
+              if (raw is! Map) continue;
+              if (raw['role'] == 'assistant') {
+                if (raw['content'] == null) raw['content'] = '';
+                final rc = raw['reasoning_content'];
+                if (rc is String && rc.trim().isEmpty) {
+                  raw.remove('reasoning_content');
+                }
+              }
+            }
+          }
+          continue;
+        }
         final isRetryable = status == 429 ||
             status == 502 ||
             status == 503 ||
@@ -206,7 +258,6 @@ class OpenAiCompatibleProvider implements AIProvider {
           }
           continue;
         }
-        final msg = await readDioErrorMessage(e);
         yield StreamErrorEvent(msg);
         return;
       }

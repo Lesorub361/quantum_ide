@@ -49,7 +49,10 @@ class StatusBar extends ConsumerWidget {
         ? resolveConduitPalette(settings.terminalTheme)
         : null;
 
-    return RepaintBoundary(
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: RepaintBoundary(
       child: Container(
         height: 22,
         padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -259,6 +262,7 @@ class StatusBar extends ConsumerWidget {
           },
         ),
       ),
+    ),
     );
   }
 
@@ -595,27 +599,32 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Диспетчер задач Quantum IDE',
-                      style: GoogleFonts.inter(
-                        fontSize: 15,
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Диспетчер задач',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 15,
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
-                    ),
-                    Text(
-                      'Мониторинг процессов и пакетов в реальном времени',
-                      style: GoogleFonts.inter(
-                        fontSize: 10.5,
-                        color: Colors.white38,
+                      Text(
+                        'Процессы и пакеты',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 10.5,
+                          color: Colors.white38,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-                const Spacer(),
                 IconButton(
                   tooltip: AppLocalizations.of(context)!.scrAuto198429,
                   onPressed: () =>
@@ -626,7 +635,8 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                     color: Colors.white70,
                   ),
                 ),
-                TextButton.icon(
+                IconButton(
+                  tooltip: 'Очистить ОЗУ',
                   onPressed: () async {
                     await ref
                         .read(systemStatsProvider.notifier)
@@ -644,16 +654,8 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                   },
                   icon: const Icon(
                     LucideIcons.sparkles,
-                    size: 13,
+                    size: 16,
                     color: Colors.cyanAccent,
-                  ),
-                  label: Text(
-                    'Очистить ОЗУ',
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      color: Colors.cyanAccent,
-                      fontWeight: FontWeight.w600,
-                    ),
                   ),
                 ),
               ],
@@ -691,17 +693,21 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                                   ? Colors.cyanAccent
                                   : Colors.white60,
                             ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Процессы и пакеты (${stats.processes.length})',
-                              style: GoogleFonts.inter(
-                                fontSize: 12,
-                                fontWeight: _selectedTab == 0
-                                    ? FontWeight.bold
-                                    : FontWeight.w500,
-                                color: _selectedTab == 0
-                                    ? Colors.white
-                                    : Colors.white60,
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                'Процессы (${stats.processes.length})',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: _selectedTab == 0
+                                      ? FontWeight.bold
+                                      : FontWeight.w500,
+                                  color: _selectedTab == 0
+                                      ? Colors.white
+                                      : Colors.white60,
+                                ),
                               ),
                             ),
                           ],
@@ -731,17 +737,21 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                                   ? Colors.cyanAccent
                                   : Colors.white60,
                             ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Производительность',
-                              style: GoogleFonts.inter(
-                                fontSize: 12,
-                                fontWeight: _selectedTab == 1
-                                    ? FontWeight.bold
-                                    : FontWeight.w500,
-                                color: _selectedTab == 1
-                                    ? Colors.white
-                                    : Colors.white60,
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                'Нагрузка',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: _selectedTab == 1
+                                      ? FontWeight.bold
+                                      : FontWeight.w500,
+                                  color: _selectedTab == 1
+                                      ? Colors.white
+                                      : Colors.white60,
+                                ),
                               ),
                             ),
                           ],

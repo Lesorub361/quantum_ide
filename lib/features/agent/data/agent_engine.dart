@@ -9,6 +9,7 @@ import '../../../shared/widgets/confirm_action_sheet.dart';
 import '../../providers/domain/ai_provider.dart';
 import '../domain/agent_event.dart';
 import '../domain/agent_tool.dart';
+import 'inline_tool_calls.dart';
 
 /// ReAct-style agent loop: think → act → observe → repeat.
 ///
@@ -83,6 +84,7 @@ class AgentEngine {
       );
 
       final textBuffer = StringBuffer();
+      final reasoningBuffer = StringBuffer();
       final toolCalls = <ToolCallInfo>[];
       String? streamError;
 
@@ -98,10 +100,10 @@ class AgentEngine {
           params: params,
           tools: tools.map((t) => t.toSpec()).toList(),
           cancelToken: cancelToken,
-        )).timeout(const Duration(seconds: 240));
+        )).timeout(const Duration(minutes: 8));
       } on TimeoutException catch (_) {
         yield const AgentRunErrorEvent(
-          'Модель не ответила за 4 минуты. Попробуйте модель быстрее '
+          'Модель не ответила за 8 минут. Попробуйте модель быстрее '
           '(в названии обычно есть coder/flash) или локальный сервер.',
         );
         break;
@@ -113,6 +115,7 @@ class AgentEngine {
             textBuffer.write(text);
             yield AgentTextDeltaEvent(text);
           case ReasoningDeltaEvent(:final text):
+            reasoningBuffer.write(text);
             yield AgentReasoningDeltaEvent(text);
           case SpeedMetricsEvent():
             break;
@@ -137,7 +140,7 @@ class AgentEngine {
         // Single-shot context overflow recovery (halves window & truncates old tool output).
         if (!stepRetriedOverflow &&
             emergencyCompactionLevel < 2 &&
-            _isContextOverflowError(streamError)) {
+            _isRecoverableRequestError(streamError)) {
           emergencyCompactionLevel++;
           stepRetriedOverflow = true;
           yield const AgentStatusEvent(
@@ -151,11 +154,25 @@ class AgentEngine {
       }
       stepRetriedOverflow = false;
 
+      final rawText = textBuffer.toString();
+      final inline = InlineToolCalls.parse(rawText);
+      if (tools.isNotEmpty && inline.calls.isNotEmpty) {
+        final seen = toolCalls.map(InlineToolCalls.signature).toSet();
+        for (final call in inline.calls) {
+          if (seen.add(InlineToolCalls.signature(call))) {
+            toolCalls.add(call);
+          }
+        }
+      }
+
       final assistantMessage = ChatMessage(
         id: _uuid.v4(),
         role: MessageRole.assistant,
-        content: textBuffer.toString(),
+        content: rawText.toLowerCase().contains('<tool_call')
+            ? inline.visibleText
+            : rawText,
         toolCalls: toolCalls,
+        reasoningContent: reasoningBuffer.toString(),
         createdAt: DateTime.now(),
       );
       messages.add(assistantMessage);
@@ -472,6 +489,13 @@ class AgentEngine {
     }
 
     yield AgentRunFinishedEvent(cancelled);
+  }
+
+  static bool _isRecoverableRequestError(String error) {
+    final lower = error.toLowerCase();
+    return _isContextOverflowError(error) ||
+        lower.contains('invalid request parameter') ||
+        lower.contains('param incorrect');
   }
 
   /// Detects provider context-window / token-limit overflow errors across

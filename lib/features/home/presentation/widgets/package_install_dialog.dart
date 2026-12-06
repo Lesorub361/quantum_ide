@@ -92,9 +92,28 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
         lower.contains('processing triggers') ||
         lower.contains('updating certificates') ||
         lower.contains('running hooks') ||
-        lower.contains('done.');
+        lower.contains('done.') ||
+        _isTransferProgress(text);
   }
 
+  bool _isTransferProgress(String text) {
+    final lower = text.toLowerCase();
+    if (lower.contains('error') ||
+        lower.contains('failed') ||
+        lower.contains('notarget') ||
+        lower.contains('err!')) {
+      return false;
+    }
+    return lower.contains('% total') ||
+        lower.contains('% received') ||
+        lower.contains('dload') ||
+        lower.contains('average speed') ||
+        lower.contains('elapsed') ||
+        RegExp(r'\d+\s*%').hasMatch(lower);
+  }
+
+  static const _alertColor = Color(0xFFE0A85A);
+  static const _stopColor = Color(0xFFCBD5E1);
   static final _ansiRegex = RegExp(r'\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*\x07|[()][A-Za-z0-9])');
   String _cleanAnsi(String text) => text.replaceAll(_ansiRegex, '');
 
@@ -199,7 +218,7 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
       } else if (widget.package.id == 'claude-code') {
         command = 'npm install -g @anthropic-ai/claude-code@latest';
       } else if (widget.package.id == 'deepseek-harness') {
-        command = 'npm install -g @deepseek-ai/dsh@latest';
+        command = '${ensureNodeLtsShell}npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@0.2.2-rc.5 && NPM_BIN=\$(npm prefix -g)/bin && ln -sfn "\$NPM_BIN/dsh" /usr/local/bin/dsh && export PATH="\$NPM_BIN:\$PATH" && dsh --version';
       } else if (widget.package.id == 'kilocode-cli') {
         command = 'npm install -g @kilocode/cli@latest';
       } else if (widget.package.id == 'opencode-ai') {
@@ -211,7 +230,7 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
       } else if (widget.package.id == 'git') {
         command = 'export HOME=/root ; export USER=root ; apt update && apt install --reinstall -y git ca-certificates';
       } else if (widget.package.id == 'nodejs') {
-        command = 'export HOME=/root ; export USER=root ; curl -4 -fsSL https://deb.nodesource.com/setup_20.x | bash - && apt install -y --reinstall nodejs';
+        command = 'export HOME=/root ; export USER=root ; $ensureNodeLtsShell node -v && npm -v';
       } else if (widget.package.id == 'build-essential') {
         command = 'export HOME=/root ; export USER=root ; apt update && apt install --reinstall -y build-essential';
       } else if (widget.package.id == 'uv') {
@@ -304,7 +323,7 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
               ? 'npm update -g @anthropic-ai/claude-code'
               : 'npm install -g @anthropic-ai/claude-code';
         } else if (widget.package.id == 'deepseek-harness') {
-          desktopCmd = 'npm install -g @deepseek-ai/dsh@latest && (if [ ! -f /usr/local/bin/dsh ]; then printf "#!/bin/sh\\nexec node /usr/local/lib/nodejs/lib/node_modules/@deepseek-ai/dsh/lib/bin.js \\"\$@\\"\\n" > /usr/local/bin/dsh && chmod +x /usr/local/bin/dsh; fi)';
+          desktopCmd = 'npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@0.2.2-rc.5 && NPM_BIN=\$(npm prefix -g)/bin && mkdir -p "\$HOME/.local/bin" && (ln -sfn "\$NPM_BIN/dsh" /usr/local/bin/dsh 2>/dev/null || ln -sfn "\$NPM_BIN/dsh" "\$HOME/.local/bin/dsh") && export PATH="\$NPM_BIN:\$PATH" && dsh --version';
         } else if (widget.package.id == 'antigravity-cli') {
           final isArm = Platform.version.toLowerCase().contains('arm') || Platform.version.toLowerCase().contains('aarch64');
           final url = isArm
@@ -436,6 +455,41 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
     });
   }
 
+  Widget _statusChip({
+    required Color color,
+    required String label,
+    required Widget child,
+  }) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: color.withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            child,
+            const SizedBox(width: 6),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                fontSize: 11,
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -464,7 +518,7 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
           border: Border.all(
             color: _isRunning
                 ? Colors.cyanAccent.withValues(alpha: 0.3)
-                : (_isSuccess ? Colors.greenAccent.withValues(alpha: 0.3) : Colors.redAccent.withValues(alpha: 0.3)),
+                : (_isSuccess ? Colors.greenAccent.withValues(alpha: 0.3) : _alertColor.withValues(alpha: 0.45)),
             width: 1.2,
           ),
           boxShadow: [
@@ -479,23 +533,24 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
           children: [
             // Top Bar
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: const Color(0xFF161B26),
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
                 border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
               ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
                       color: theme.colorScheme.primary.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Icon(widget.package.icon, color: theme.colorScheme.primary, size: 20),
+                    child: Icon(widget.package.icon, color: theme.colorScheme.primary, size: 16),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -504,10 +559,13 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
                           widget.isUpdate
                               ? l10n.packageUpdatingName(packageName)
                               : l10n.packageInstallingName(packageName),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
-                            fontSize: 16,
+                            fontSize: 14,
                             fontWeight: FontWeight.bold,
                             color: Colors.white,
+                            height: 1.15,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -517,64 +575,32 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(fontSize: 11, color: Colors.white60),
                         ),
+                        const SizedBox(height: 6),
+                        if (_isRunning)
+                          _statusChip(
+                            color: Colors.cyanAccent,
+                            label: l10n.packageRunningStatus,
+                            child: const SizedBox(
+                              width: 12,
+                              height: 12,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.cyanAccent),
+                            ),
+                          )
+                        else if (_isSuccess)
+                          _statusChip(
+                            color: Colors.greenAccent,
+                            label: l10n.packageStatusInstalled,
+                            child: const Icon(LucideIcons.circle_check, size: 14, color: Colors.greenAccent),
+                          )
+                        else
+                          _statusChip(
+                            color: _alertColor,
+                            label: l10n.packageErrorStatus,
+                            child: const Icon(LucideIcons.circle_alert, size: 14, color: _alertColor),
+                          ),
                       ],
                     ),
                   ),
-                  if (_isRunning)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: Colors.cyanAccent.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.3)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const SizedBox(
-                            width: 12,
-                            height: 12,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.cyanAccent),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(l10n.packageRunningStatus, style: GoogleFonts.inter(fontSize: 11, color: Colors.cyanAccent, fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    )
-                  else if (_isSuccess)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: Colors.greenAccent.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.greenAccent.withValues(alpha: 0.3)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(LucideIcons.circle_check, size: 14, color: Colors.greenAccent),
-                          const SizedBox(width: 6),
-                          Text(l10n.packageStatusInstalled, style: GoogleFonts.inter(fontSize: 11, color: Colors.greenAccent, fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                    )
-                  else
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: Colors.redAccent.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.redAccent.withValues(alpha: 0.3)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(LucideIcons.circle_alert, size: 14, color: Colors.redAccent),
-                          const SizedBox(width: 6),
-                          Text(l10n.packageErrorStatus, style: GoogleFonts.inter(fontSize: 11, color: Colors.redAccent, fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                    ),
                 ],
               ),
             ),
@@ -603,7 +629,7 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
                       } else if (line.startsWith('✨') || line.startsWith('✅')) {
                         color = Colors.greenAccent;
                       } else if (line.startsWith('❌') || line.startsWith('⚠️')) {
-                        color = Colors.redAccent;
+                        color = _alertColor;
                       } else if (line.startsWith('\$')) {
                         color = Colors.amberAccent;
                       }
@@ -638,8 +664,8 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
                 children: [
                   if (_isRunning)
                     TextButton.icon(
-                      icon: const Icon(LucideIcons.square, size: 14, color: Colors.redAccent),
-                      label: Text(l10n.packageStopAction, style: GoogleFonts.inter(fontSize: 12, color: Colors.redAccent, fontWeight: FontWeight.w600)),
+                      icon: const Icon(LucideIcons.square, size: 14, color: _stopColor),
+                      label: Text(l10n.packageStopAction, style: GoogleFonts.inter(fontSize: 12, color: _stopColor, fontWeight: FontWeight.w600)),
                       onPressed: _stopProcess,
                     )
                   else if (!_isSuccess)

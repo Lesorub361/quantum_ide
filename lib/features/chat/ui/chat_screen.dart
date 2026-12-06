@@ -178,9 +178,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           if (chatState.status != null)
             Padding(
               padding: const EdgeInsets.only(right: 6),
-              child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 88),
                 child: Text(
                   chatState.status!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context)
                       .textTheme.bodySmall
                       ?.copyWith(color: tokens.textSecondary, fontSize: 11),

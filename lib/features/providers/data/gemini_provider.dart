@@ -17,7 +17,7 @@ class GeminiProvider implements AIProvider {
   }) : _dio = dio ??
             Dio(BaseOptions(
               connectTimeout: const Duration(seconds: 20),
-              receiveTimeout: const Duration(minutes: 5),
+              receiveTimeout: const Duration(minutes: 30),
             ));
 
   @override
@@ -44,6 +44,20 @@ class GeminiProvider implements AIProvider {
   Stream<ChatStreamEvent> streamMessage(ChatRequest request) async* {
     final (system, contents) =
         convertMessages(request.messages, request.params.systemPrompt);
+    final effort = request.params.reasoningEffort;
+    final budget = switch (effort) {
+      'off' => 0,
+      'low' => 1024,
+      'medium' => 8192,
+      'high' => 24576,
+      _ => null,
+    };
+    final generationConfig = <String, dynamic>{
+      'temperature': request.params.temperature,
+      'topP': request.params.topP,
+      'maxOutputTokens': request.params.maxTokens,
+      if (budget != null) 'thinkingConfig': {'thinkingBudget': budget},
+    };
     final body = <String, dynamic>{
       'contents': contents,
       if (system != null)
@@ -52,11 +66,7 @@ class GeminiProvider implements AIProvider {
             {'text': system},
           ],
         },
-      'generationConfig': {
-        'temperature': request.params.temperature,
-        'topP': request.params.topP,
-        'maxOutputTokens': request.params.maxTokens,
-      },
+      'generationConfig': generationConfig,
       if (request.tools.isNotEmpty)
         'tools': [
           {'functionDeclarations': convertTools(request.tools)},

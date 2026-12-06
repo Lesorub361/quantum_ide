@@ -48,11 +48,15 @@ class _DevToolsPageState extends State<DevToolsPage> with SingleTickerProviderSt
         elevation: 0,
         title: Row(
           children: [
-            const Icon(LucideIcons.wrench, color: Color(0xFF00E5FF), size: 20),
-            const SizedBox(width: 10),
-            Text(
-              'DevTools Swiss Army Knife',
-              style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+            const Icon(LucideIcons.wrench, color: Color(0xFF00E5FF), size: 16),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'DevTools',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+              ),
             ),
           ],
         ),
@@ -61,15 +65,16 @@ class _DevToolsPageState extends State<DevToolsPage> with SingleTickerProviderSt
           isScrollable: true,
           tabAlignment: TabAlignment.start,
           indicatorColor: const Color(0xFF00E5FF),
-          indicatorWeight: 3,
+          indicatorWeight: 2,
           labelColor: const Color(0xFF00E5FF),
           unselectedLabelColor: Colors.white60,
-          labelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+          labelStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+          labelPadding: const EdgeInsets.symmetric(horizontal: 10),
           tabs: const [
-            Tab(icon: Icon(LucideIcons.regex, size: 16), text: 'Regex Tester'),
-            Tab(icon: Icon(LucideIcons.file_code, size: 16), text: 'JSON / Formatter'),
-            Tab(icon: Icon(LucideIcons.key_round, size: 16), text: 'JWT Decoder'),
-            Tab(icon: Icon(LucideIcons.binary, size: 16), text: 'Base64 & Hash'),
+            Tab(height: 36, text: 'Regex'),
+            Tab(height: 36, text: 'JSON'),
+            Tab(height: 36, text: 'JWT'),
+            Tab(height: 36, text: 'Base64 & Hash'),
           ],
         ),
       ),

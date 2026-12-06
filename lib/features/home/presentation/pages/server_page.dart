@@ -201,10 +201,12 @@ class _ServerPageState extends ConsumerState<ServerPage> {
           const SizedBox(height: 16),
           Text(
             p.basename(path),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: GoogleFonts.inter(
               color: theme.colorScheme.onSurface,
-              fontSize: 22,
-              fontWeight: FontWeight.w900,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 4),

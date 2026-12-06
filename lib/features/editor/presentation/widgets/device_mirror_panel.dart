@@ -756,23 +756,17 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
   Widget _buildTopBar(AdbDeviceState adbState, AdbDevice? selectedDevice) {
     final l10n = AppLocalizations.of(context)!;
     return Container(
-      height: 42,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
       decoration: BoxDecoration(
         color: const Color(0xFF0F121C),
         border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Subtab toggle: Screen / Logcat
-          Container(
-            height: 28,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.05),
-              borderRadius: BorderRadius.circular(6),
-            ),
+          SizedBox(
+            height: 32,
             child: Row(
-              mainAxisSize: MainAxisSize.min,
               children: [
                 _buildSubTabButton(
                   title: l10n.previewScreenMode,
@@ -796,136 +790,141 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                     }
                   },
                 ),
+                const SizedBox(width: 8),
+                Expanded(child: _deviceSelector(adbState, selectedDevice, l10n)),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-
-          // Device Selector Dropdown
-          Expanded(
-            child: Container(
-              height: 28,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.04),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<AdbDevice>(
-                  isDense: true,
-                  value: selectedDevice,
-                  hint: Row(
-                    children: [
-                      Icon(LucideIcons.smartphone, size: 14, color: Colors.white.withValues(alpha: 0.4)),
-                      const SizedBox(width: 6),
-                      Text(
-                        adbState.devices.isEmpty ? l10n.noDevicesConnected : l10n.selectDevice,
-                        style: GoogleFonts.firaCode(fontSize: 11, color: Colors.white60),
-                      ),
-                    ],
-                  ),
-                  dropdownColor: const Color(0xFF161924),
-                  icon: const Icon(LucideIcons.chevron_down, size: 14, color: Colors.white54),
-                  items: adbState.devices.map((device) {
-                    return DropdownMenuItem<AdbDevice>(
-                      value: device,
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: device.isOnline
-                                  ? Colors.greenAccent
-                                  : (device.isUnauthorized ? Colors.orangeAccent : Colors.redAccent),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            device.displayTitle,
-                            style: GoogleFonts.firaCode(fontSize: 11, color: Colors.white),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          if (device.isUsbBridged) ...[
-                            const SizedBox(width: 4),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                              decoration: BoxDecoration(
-                                color: Colors.cyanAccent.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                              child: const Text('USB', style: TextStyle(fontSize: 8, color: Colors.cyanAccent, fontWeight: FontWeight.bold)),
-                            ),
-                          ],
-                        ],
-                      ),
-                    );
-                  }).toList(),
-                  onChanged: (newDev) {
-                    if (newDev != null) {
-                      setState(() {
-                        _currentFrame = null;
-                        _logLines = [];
-                      });
-                      ref.read(adbDeviceServiceProvider.notifier).selectDevice(newDev);
-                      _updateDisplaySize(newDev.id);
-                      _triggerImmediateRefresh();
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 30,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                _buildActionButton(
+                  tooltip: l10n.connectUsbOtgTooltip,
+                  icon: LucideIcons.cable,
+                  color: Colors.greenAccent,
+                  onTap: () async {
+                    final msg = await ref.read(adbDeviceServiceProvider.notifier).connectUsbOtg();
+                    if (mounted) {
+                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                        SnackBar(backgroundColor: const Color(0xFF1E2230), content: Text(msg, style: GoogleFonts.firaCode())),
+                      );
                     }
                   },
                 ),
-              ),
+                _buildActionButton(
+                  tooltip: l10n.connectWifiTooltip,
+                  icon: LucideIcons.wifi,
+                  color: Colors.cyanAccent,
+                  onTap: _showWifiConnectDialog,
+                ),
+                _buildActionButton(
+                  tooltip: l10n.installBuiltApkTooltip,
+                  icon: LucideIcons.arrow_down_to_line,
+                  color: Colors.amberAccent,
+                  onTap: _showInstallApkDialog,
+                ),
+                _buildActionButton(
+                  tooltip: l10n.fixAdbTooltip,
+                  icon: LucideIcons.wrench,
+                  color: Colors.purpleAccent,
+                  onTap: () async {
+                    final res = await ref.read(adbDeviceServiceProvider.notifier).fixAdbEnvironment();
+                    if (mounted) {
+                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                        SnackBar(backgroundColor: const Color(0xFF1E2230), content: Text(res, style: GoogleFonts.firaCode())),
+                      );
+                    }
+                  },
+                ),
+                _buildActionButton(
+                  tooltip: l10n.refreshDevicesTooltip,
+                  icon: LucideIcons.refresh_cw,
+                  color: Colors.white70,
+                  onTap: () => ref.read(adbDeviceServiceProvider.notifier).refreshDevices(),
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: 6),
-
-          // Action buttons
-          _buildActionButton(
-            tooltip: l10n.connectUsbOtgTooltip,
-            icon: LucideIcons.cable,
-            color: Colors.greenAccent,
-            onTap: () async {
-              final msg = await ref.read(adbDeviceServiceProvider.notifier).connectUsbOtg();
-              if (mounted) {
-                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                  SnackBar(backgroundColor: const Color(0xFF1E2230), content: Text(msg, style: GoogleFonts.firaCode())),
-                );
-              }
-            },
-          ),
-          _buildActionButton(
-            tooltip: l10n.connectWifiTooltip,
-            icon: LucideIcons.wifi,
-            color: Colors.cyanAccent,
-            onTap: _showWifiConnectDialog,
-          ),
-          _buildActionButton(
-            tooltip: l10n.installBuiltApkTooltip,
-            icon: LucideIcons.arrow_down_to_line,
-            color: Colors.amberAccent,
-            onTap: _showInstallApkDialog,
-          ),
-          _buildActionButton(
-            tooltip: l10n.fixAdbTooltip,
-            icon: LucideIcons.wrench,
-            color: Colors.purpleAccent,
-            onTap: () async {
-              final res = await ref.read(adbDeviceServiceProvider.notifier).fixAdbEnvironment();
-              if (mounted) {
-                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                  SnackBar(backgroundColor: const Color(0xFF1E2230), content: Text(res, style: GoogleFonts.firaCode())),
-                );
-              }
-            },
-          ),
-          _buildActionButton(
-            tooltip: l10n.refreshDevicesTooltip,
-            icon: LucideIcons.refresh_cw,
-            color: Colors.white70,
-            onTap: () => ref.read(adbDeviceServiceProvider.notifier).refreshDevices(),
-          ),
         ],
+      ),
+    );
+  }
+
+  Widget _deviceSelector(AdbDeviceState adbState, AdbDevice? selectedDevice, AppLocalizations l10n) {
+    return Container(
+      height: 30,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<AdbDevice>(
+          isExpanded: true,
+          isDense: true,
+          value: selectedDevice,
+          hint: Text(
+            adbState.devices.isEmpty ? l10n.noDevicesConnected : l10n.selectDevice,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.firaCode(fontSize: 11, color: Colors.white60),
+          ),
+          dropdownColor: const Color(0xFF161924),
+          icon: const Icon(LucideIcons.chevron_down, size: 14, color: Colors.white54),
+          selectedItemBuilder: (context) => adbState.devices.map((device) {
+            return Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                device.displayTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.firaCode(fontSize: 11, color: Colors.white),
+              ),
+            );
+          }).toList(),
+          items: adbState.devices.map((device) {
+            return DropdownMenuItem<AdbDevice>(
+              value: device,
+              child: Row(
+                children: [
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: device.isOnline
+                          ? Colors.greenAccent
+                          : (device.isUnauthorized ? Colors.orangeAccent : Colors.redAccent),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      device.displayTitle,
+                      style: GoogleFonts.firaCode(fontSize: 11, color: Colors.white),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }).toList(),
+          onChanged: (newDev) {
+            if (newDev != null) {
+              setState(() {
+                _currentFrame = null;
+                _logLines = [];
+              });
+              ref.read(adbDeviceServiceProvider.notifier).selectDevice(newDev);
+              _updateDisplaySize(newDev.id);
+              _triggerImmediateRefresh();
+            }
+          },
+        ),
       ),
     );
   }
@@ -1299,13 +1298,13 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
         // Virtual Navigation Bar
         Container(
           height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
             color: const Color(0xFF0C0E16),
             border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             children: [
               _buildNavButton(
                 tooltip: l10n.navBackTooltip,

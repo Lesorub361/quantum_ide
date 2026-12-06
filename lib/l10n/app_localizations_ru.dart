@@ -1083,7 +1083,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get packagesTooltip => 'Пакеты';
 
   @override
-  String get extensionsAndTools => 'Расширения & Инструменты';
+  String get extensionsAndTools => 'Инструменты';
 
   @override
   String get searchExtensionsHint => 'Поиск расширений...';
@@ -1096,22 +1096,22 @@ class AppLocalizationsRu extends AppLocalizations {
   String get tabAll => 'Все';
 
   @override
-  String get tabInstalled => 'Установленные';
+  String get tabInstalled => 'Уст.';
 
   @override
-  String get tabLanguagesAndAi => 'Языки и ИИ';
+  String get tabLanguagesAndAi => 'Языки';
 
   @override
-  String get tabTools => 'Инструменты';
+  String get tabTools => 'Инстр.';
 
   @override
   String get tabBuild => 'Сборка';
 
   @override
-  String get tabSdkPlatforms => 'Платформы SDK';
+  String get tabSdkPlatforms => 'SDK';
 
   @override
-  String get tabPubLibraries => 'Библиотеки Pub';
+  String get tabPubLibraries => 'Pub';
 
   @override
   String get readyToBuildApk => 'Готовы к сборке APK?';
@@ -7863,7 +7863,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get scrAuto198429 => 'Обновить данные';
 
   @override
-  String get apkBuildTab => 'Сборка APK';
+  String get apkBuildTab => 'APK';
 
   @override
   String get apkBuildSetTitle => 'Набор для сборки Flutter APK';

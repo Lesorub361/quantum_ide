@@ -44,14 +44,18 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
         ),
         title: Row(
           children: [
-            Icon(AppIcons.image, size: 20, color: tokens.accent),
+            Icon(AppIcons.image, size: 16, color: tokens.accent),
             const SizedBox(width: 8),
-            Text(
-              'AI Image Gallery',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: theme.colorScheme.onSurface,
+            Expanded(
+              child: Text(
+                'AI Image Gallery',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: theme.colorScheme.onSurface,
+                ),
               ),
             ),
           ],
