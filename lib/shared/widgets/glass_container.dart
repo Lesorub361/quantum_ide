@@ -43,7 +43,10 @@ class GlassContainer extends ConsumerWidget {
             )
           : null,
         borderRadius: borderRadius,
-        border: border ?? Border.all(color: Colors.white.withValues(alpha: 0.1), width: 0.5),
+        border: border ?? Border.all(
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.12),
+          width: 0.5,
+        ),
       ),
       child: child,
     );
@@ -96,14 +99,14 @@ class GlassAppBar extends ConsumerWidget implements PreferredSizeWidget {
       actions: actions,
       leading: leading,
       bottom: bottom,
-      backgroundColor: Colors.black.withValues(alpha: effectiveOpacity),
+      backgroundColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: effectiveOpacity),
       elevation: 0,
       scrolledUnderElevation: 0,
       flexibleSpace: Container(
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: Colors.white.withValues(alpha: 0.05),
+              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
               width: 0.5,
             ),
           ),
@@ -111,7 +114,7 @@ class GlassAppBar extends ConsumerWidget implements PreferredSizeWidget {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              Colors.white.withValues(alpha: 0.02),
+              Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.03),
               Colors.transparent,
             ],
           ),

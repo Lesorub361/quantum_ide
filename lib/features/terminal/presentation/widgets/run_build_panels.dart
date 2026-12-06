@@ -189,12 +189,12 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
           ),
           content: Text(
             l10n.apkOutdatedMessage(apkInfo.fileName),
-            style: const TextStyle(color: Colors.white70, fontSize: 13),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), fontSize: 13),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: Text(l10n.cancel, style: const TextStyle(color: Colors.white60)),
+              child: Text(l10n.cancel, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6))),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: Colors.amber.shade800),
@@ -303,7 +303,7 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
             _buildActionButton(
               l10n.autoReloadLabel,
               autoHotReload ? LucideIcons.sparkles : LucideIcons.circle_pause,
-              autoHotReload ? Colors.greenAccent : Colors.white54,
+              autoHotReload ? Colors.greenAccent : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54),
               () => ref.read(flutterAutoHotReloadProvider.notifier).state = !autoHotReload,
             ),
             _buildActionButton(
@@ -351,7 +351,7 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
             _buildActionButton(
               l10n.autoReloadLabel,
               autoHotReload ? LucideIcons.sparkles : LucideIcons.circle_pause,
-              autoHotReload ? Colors.greenAccent : Colors.white54,
+              autoHotReload ? Colors.greenAccent : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54),
               () => ref.read(flutterAutoHotReloadProvider.notifier).state = !autoHotReload,
             ),
             _buildActionButton(
@@ -624,7 +624,7 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
                           }
                         },
                       ))
-                : Center(child: Text(l10n.startTheProject, style: const TextStyle(color: Colors.white38))),
+                : Center(child: Text(l10n.startTheProject, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38)))),
           ),
         ),
       ],
@@ -666,19 +666,19 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.05),
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.05),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+            border: Border.all(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.10)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(LucideIcons.ellipsis, size: 13.5, color: Colors.white70),
+              Icon(LucideIcons.ellipsis, size: 13.5, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
               const SizedBox(width: 6),
               Text(
                 l10n.moreTooltip,
                 style: GoogleFonts.inter(
-                  color: Colors.white.withValues(alpha: 0.95),
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.95),
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
                 ),
@@ -693,7 +693,7 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
   void _showExtraActions(List<Widget> extras) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF161922),
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -747,10 +747,10 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.05),
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.10),
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.10),
                 ),
               ),
               child: Row(
@@ -761,7 +761,7 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
                   Text(
                     label,
                     style: GoogleFonts.inter(
-                      color: Colors.white.withValues(alpha: 0.95),
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.95),
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -796,13 +796,13 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 10, color: isActive ? Colors.cyanAccent : Colors.white38),
+            Icon(icon, size: 10, color: isActive ? Colors.cyanAccent : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38)),
             const SizedBox(width: 4),
             Text(
               label,
               style: GoogleFonts.inter(
                 fontSize: 9.5,
-                color: isActive ? Colors.white : Colors.white38,
+                color: isActive ? Colors.white : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
                 fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
               ),
             ),
@@ -1304,7 +1304,7 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
                       _buildActionButton(
                         l10n.moreTooltip,
                         LucideIcons.ellipsis,
-                        Colors.white70,
+                        Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                         () => _showBuildCommandsSheet(context, buildActions, l10n),
                       ),
                       _buildActionButton(
@@ -1360,7 +1360,7 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
                                 },
                               ),
                             )
-                          : Center(child: Text(l10n.buildLogs, style: const TextStyle(color: Colors.white38))),
+                          : Center(child: Text(l10n.buildLogs, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38)))),
                     ),
                   ],
                 )
@@ -1399,7 +1399,7 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
                   ),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(LucideIcons.x, size: 16, color: Colors.white54),
+                    icon: Icon(LucideIcons.x, size: 16, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54)),
                     onPressed: () => Navigator.of(sheetCtx).pop(),
                   ),
                 ],
@@ -1497,7 +1497,7 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
               ),
             ),
             const SizedBox(width: 2),
-            const Icon(LucideIcons.chevron_down, size: 11, color: Colors.white54),
+            Icon(LucideIcons.chevron_down, size: 11, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54)),
           ],
         ),
       ),
@@ -1568,10 +1568,10 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.05),
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.10),
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.10),
                 ),
               ),
               child: Row(
@@ -1582,7 +1582,7 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
                   Text(
                     label,
                     style: GoogleFonts.inter(
-                      color: Colors.white.withValues(alpha: 0.95),
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.95),
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -1751,7 +1751,7 @@ class _BeautifulLogsViewerState extends State<BeautifulLogsViewer> {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             color: Colors.black.withValues(alpha: 0.15),
-            border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.05))),
+            border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.05))),
           ),
           child: Row(
             children: [
@@ -1759,18 +1759,18 @@ class _BeautifulLogsViewerState extends State<BeautifulLogsViewer> {
                 child: Container(
                   height: 28,
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.04),
+                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.04),
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                    border: Border.all(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08)),
                   ),
                   child: TextField(
                     controller: _searchController,
                     style: GoogleFonts.inter(color: Colors.white, fontSize: 11),
                     decoration: InputDecoration(
                       hintText: AppLocalizations.of(context)!.scrSearchLogs1b1751,
-                      hintStyle: GoogleFonts.inter(color: Colors.white24, fontSize: 11),
+                      hintStyle: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24), fontSize: 11),
                       border: InputBorder.none,
-                      prefixIcon: const Icon(LucideIcons.search, size: 12, color: Colors.white38),
+                      prefixIcon: Icon(LucideIcons.search, size: 12, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38)),
                       contentPadding: const EdgeInsets.symmetric(vertical: 8),
                     ),
                     onChanged: (val) {
@@ -1822,7 +1822,7 @@ class _BeautifulLogsViewerState extends State<BeautifulLogsViewer> {
                       padding: const EdgeInsets.only(top: 2.0),
                       child: Text(
                         '• ${issue.filePath != null ? "${issue.filePath}${issue.line != null ? ":${issue.line}" : ""} — " : ""}${issue.detail}',
-                        style: GoogleFonts.jetBrainsMono(color: Colors.white70, fontSize: 10),
+                        style: GoogleFonts.jetBrainsMono(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), fontSize: 10),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -1845,7 +1845,7 @@ class _BeautifulLogsViewerState extends State<BeautifulLogsViewer> {
               ? Center(
                   child: Text(
                     'Logs are empty or do not match the filter',
-                    style: GoogleFonts.inter(color: Colors.white24, fontSize: 11),
+                    style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24), fontSize: 11),
                   ),
                 )
               : ListView.builder(
@@ -1879,7 +1879,7 @@ class _BeautifulLogsViewerState extends State<BeautifulLogsViewer> {
           color: isSelected ? activeColor.withValues(alpha: 0.15) : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
-            color: isSelected ? activeColor.withValues(alpha: 0.3) : Colors.white.withValues(alpha: 0.05),
+            color: isSelected ? activeColor.withValues(alpha: 0.3) : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.05),
             width: 0.8,
           ),
         ),
@@ -1889,7 +1889,7 @@ class _BeautifulLogsViewerState extends State<BeautifulLogsViewer> {
             Text(
               label,
               style: GoogleFonts.inter(
-                color: isSelected ? Colors.white : Colors.white38,
+                color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
                 fontSize: 10,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
               ),
@@ -1899,13 +1899,13 @@ class _BeautifulLogsViewerState extends State<BeautifulLogsViewer> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                 decoration: BoxDecoration(
-                  color: isSelected ? activeColor.withValues(alpha: 0.3) : Colors.white.withValues(alpha: 0.08),
+                  color: isSelected ? activeColor.withValues(alpha: 0.3) : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
                   '$count',
                   style: GoogleFonts.jetBrainsMono(
-                    color: isSelected ? Colors.white : Colors.white54,
+                    color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54),
                     fontSize: 8.5,
                     fontWeight: FontWeight.bold,
                   ),
@@ -1940,9 +1940,9 @@ class _BeautifulLogsViewerState extends State<BeautifulLogsViewer> {
         iconColor = Colors.greenAccent;
         break;
       case LogType.info:
-        textColor = Colors.white.withValues(alpha: 0.85);
+        textColor = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85);
         icon = LucideIcons.info;
-        iconColor = Colors.white38;
+        iconColor = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38);
         break;
     }
 

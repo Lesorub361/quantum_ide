@@ -65,7 +65,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
     final bgColor = palette?.canvas ?? Theme.of(context).scaffoldBackgroundColor;
     final panelColor = palette?.panel ?? const Color(0xFF10131B);
     final accentColor = palette?.accent ?? Theme.of(context).colorScheme.primary;
-    final borderColor = palette?.border ?? Colors.white.withValues(alpha: 0.06);
+    final borderColor = palette?.border ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06);
 
     return DropTarget(
       onDragEntered: (details) {
@@ -206,7 +206,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                       const SizedBox(height: 16),
                       Text(
                         AppLocalizations.of(context)!.dragFilesHereToImport,
-                        style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 14, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -301,7 +301,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                   child: Center(
                     child: Text(
                       AppLocalizations.of(context)!.noFilesFound,
-                      style: const TextStyle(color: Colors.white24),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24)),
                     ),
                   ),
                 );
@@ -334,7 +334,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                     const SizedBox(height: 16),
                     Text(
                       AppLocalizations.of(context)!.errorOccurred(err.toString()),
-                      style: const TextStyle(color: Colors.white38),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38)),
                     ),
                     TextButton(
                       onPressed: () => notifier.scanDirectory(explorerState.currentPath),
@@ -363,20 +363,20 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.white.withValues(alpha: 0.02),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.02),
+              border: Border.all(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06)),
             ),
-            child: const Icon(LucideIcons.file_text, size: 48, color: Colors.white24),
+            child: Icon(LucideIcons.file_text, size: 48, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24)),
           ),
           const SizedBox(height: 16),
           Text(
             'Select a file to inspect',
-            style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white38),
+            style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38)),
           ),
           const SizedBox(height: 6),
           Text(
             'Preview images, code, and file details',
-            style: GoogleFonts.inter(fontSize: 12, color: Colors.white24),
+            style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24)),
           ),
         ],
       ),
@@ -419,12 +419,12 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                     children: [
                       Text(
                         fileName,
-                        style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13.5, color: Colors.white),
+                        style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13.5, color: Theme.of(context).colorScheme.onSurface),
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
                         filePath,
-                        style: GoogleFonts.inter(fontSize: 10, color: Colors.white38),
+                        style: GoogleFonts.inter(fontSize: 10, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38)),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
@@ -446,7 +446,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                 ),
                 const SizedBox(width: 8),
                 IconButton(
-                  icon: const Icon(LucideIcons.x, size: 16, color: Colors.white38),
+                  icon: Icon(LucideIcons.x, size: 16, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38)),
                   tooltip: AppLocalizations.of(context)!.scrClosePreviewed326d,
                   onPressed: () => setState(() => _selectedPreviewPath = null),
                 ),
@@ -455,7 +455,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
           ),
           Expanded(
             child: !exists
-                ? Center(child: Text(AppLocalizations.of(context)!.scrFileDoesNotExist45372e, style: TextStyle(color: Colors.white38)))
+                ? Center(child: Text(AppLocalizations.of(context)!.scrFileDoesNotExist45372e, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38))))
                 : isImg
                     ? Center(
                         child: SingleChildScrollView(
@@ -464,7 +464,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                             child: Image.file(
                               file,
                               fit: BoxFit.contain,
-                              errorBuilder: (context, error, stackTrace) => const Icon(LucideIcons.image_off, size: 48, color: Colors.white24),
+                              errorBuilder: (context, error, stackTrace) => Icon(LucideIcons.image_off, size: 48, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24)),
                             ),
                           ),
                         ),
@@ -494,7 +494,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                             child: SingleChildScrollView(
                               child: SelectableText(
                                 content,
-                                style: GoogleFonts.jetBrainsMono(fontSize: 12, color: Colors.white70, height: 1.4),
+                                style: GoogleFonts.jetBrainsMono(fontSize: 12, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), height: 1.4),
                               ),
                             ),
                           );
@@ -523,7 +523,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
       backgroundColor: bgColor,
       elevation: 0,
       leading: IconButton(
-        icon: Icon(isRoot ? LucideIcons.arrow_left : LucideIcons.chevron_left, color: Colors.white),
+        icon: Icon(isRoot ? LucideIcons.arrow_left : LucideIcons.chevron_left, color: Theme.of(context).colorScheme.onSurface),
         onPressed: () async {
           if (isRoot) {
             await ref.read(workspaceProvider.notifier).closeWorkspace();
@@ -542,7 +542,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
           isRoot ? AppLocalizations.of(context)!.explorer : (pathSegments.isEmpty ? 'Root' : pathSegments.last),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.white),
+          style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 15, color: Theme.of(context).colorScheme.onSurface),
         ),
         background: Container(
           decoration: BoxDecoration(
@@ -559,12 +559,12 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
       ),
       actions: [
         IconButton(
-          icon: const Icon(LucideIcons.refresh_cw, size: 18, color: Colors.white70),
+          icon: Icon(LucideIcons.refresh_cw, size: 18, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
           tooltip: AppLocalizations.of(context)!.refresh,
           onPressed: () => ref.read(fileExplorerProvider.notifier).scanDirectory(state.currentPath),
         ),
         PopupMenuButton<FileSortMode>(
-          icon: const Icon(LucideIcons.arrow_up_down, size: 18, color: Colors.white70),
+          icon: Icon(LucideIcons.arrow_up_down, size: 18, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
           tooltip: AppLocalizations.of(context)!.scrSortFiles0251b8,
           onSelected: (mode) {
             ref.read(fileSortModeProvider.notifier).state = mode;
@@ -574,7 +574,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
               value: FileSortMode.name,
               child: Row(
                 children: [
-                  const Icon(LucideIcons.file_text, size: 16, color: Colors.white70),
+                  Icon(LucideIcons.file_text, size: 16, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
                   const SizedBox(width: 8),
                   Text(AppLocalizations.of(context)!.sortByName),
                 ],
@@ -584,7 +584,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
               value: FileSortMode.size,
               child: Row(
                 children: [
-                  const Icon(LucideIcons.database, size: 16, color: Colors.white70),
+                  Icon(LucideIcons.database, size: 16, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
                   const SizedBox(width: 8),
                   Text(AppLocalizations.of(context)!.sortBySize),
                 ],
@@ -594,7 +594,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
               value: FileSortMode.date,
               child: Row(
                 children: [
-                  const Icon(LucideIcons.calendar, size: 16, color: Colors.white70),
+                  Icon(LucideIcons.calendar, size: 16, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
                   const SizedBox(width: 8),
                   Text(AppLocalizations.of(context)!.sortByDate),
                 ],
@@ -613,18 +613,18 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                 title: Text(
                   AppLocalizations.of(context)!.closeProject,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold),
                 ),
                 content: Text(
                   AppLocalizations.of(context)!.closeProjectConfirm,
-                  style: const TextStyle(color: Colors.white70),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
                 ),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(context, false),
                     child: Text(
                       AppLocalizations.of(context)!.cancel,
-                      style: const TextStyle(color: Colors.white38),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38)),
                     ),
                   ),
                   TextButton(
@@ -661,7 +661,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
       backgroundColor: const Color(0xFF1E2130),
       elevation: 4,
       leading: IconButton(
-        icon: const Icon(LucideIcons.x, color: Colors.white),
+        icon: Icon(LucideIcons.x, color: Theme.of(context).colorScheme.onSurface),
         onPressed: () {
           setState(() {
             _isSelectMode = false;
@@ -673,7 +673,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
         AppLocalizations.of(context)!.selectedCount(_selectedPaths.length),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.white),
+        style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14, color: Theme.of(context).colorScheme.onSurface),
       ),
       actions: [
         IconButton(
@@ -691,7 +691,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
           },
         ),
         IconButton(
-          icon: const Icon(LucideIcons.copy, size: 18, color: Colors.white70),
+          icon: Icon(LucideIcons.copy, size: 18, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
           tooltip: AppLocalizations.of(context)!.copyTooltip,
           onPressed: () {
             ref.read(fileClipboardProvider.notifier).state = ClipboardData(
@@ -708,7 +708,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
           },
         ),
         IconButton(
-          icon: const Icon(LucideIcons.scissors, size: 18, color: Colors.white70),
+          icon: Icon(LucideIcons.scissors, size: 18, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
           tooltip: AppLocalizations.of(context)!.cutTooltip,
           onPressed: () {
             ref.read(fileClipboardProvider.notifier).state = ClipboardData(
@@ -754,7 +754,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
       padding: EdgeInsets.only(left: horizontalPadding, right: horizontalPadding, bottom: 8),
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.03),
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.03),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: borderColor, width: 0.6),
         ),
@@ -769,7 +769,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                 const SizedBox(width: 5),
                 Text(
                   AppLocalizations.of(context)!.foldersCount(folderCount),
-                  style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w500),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), fontSize: 11, fontWeight: FontWeight.w500),
                 ),
               ],
             ),
@@ -780,7 +780,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                 const SizedBox(width: 5),
                 Text(
                   AppLocalizations.of(context)!.filesCount(fileCount),
-                  style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w500),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), fontSize: 11, fontWeight: FontWeight.w500),
                 ),
               ],
             ),
@@ -791,7 +791,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                 const SizedBox(width: 5),
                 Text(
                   sizeStr,
-                  style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w500),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), fontSize: 11, fontWeight: FontWeight.w500),
                 ),
               ],
             ),
@@ -809,13 +809,13 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
       child: TextField(
         controller: _searchController,
         onChanged: (v) => setState(() => _searchQuery = v),
-        style: const TextStyle(color: Colors.white, fontSize: 12.5),
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 12.5),
         decoration: InputDecoration(
           hintText: AppLocalizations.of(context)!.scrSearchInFolder463d56,
-          hintStyle: const TextStyle(color: Colors.white24),
-          prefixIcon: const Icon(LucideIcons.search, size: 14, color: Colors.white38),
+          hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24)),
+          prefixIcon: Icon(LucideIcons.search, size: 14, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38)),
           suffixIcon: _searchQuery.isNotEmpty ? IconButton(
-            icon: const Icon(LucideIcons.x, size: 12, color: Colors.white38),
+            icon: Icon(LucideIcons.x, size: 12, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38)),
             onPressed: () {
               _searchController.clear();
               setState(() => _searchQuery = '');
@@ -850,7 +850,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
   }
 
   Color _getGitStatusColor(WidgetRef ref, String nodePath, bool isDirectory) =>
-      _gitStatusInfo(ref, nodePath, isDirectory, watch: true)?.color ?? Colors.white70;
+      _gitStatusInfo(ref, nodePath, isDirectory, watch: true)?.color ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7);
 
   Widget _buildGitBadge(Color color, WidgetRef ref, String nodePath, bool isDirectory) {
     final letter = _gitStatusInfo(ref, nodePath, isDirectory, watch: false)?.letter;
@@ -901,14 +901,14 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
               ? Colors.cyanAccent.withValues(alpha: 0.08) 
               : (isPreviewActive
                   ? const Color(0xFF00D4FF).withValues(alpha: 0.12)
-                  : Colors.white.withValues(alpha: 0.02)),
+                  : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.02)),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: isSelected 
                 ? Colors.cyanAccent.withValues(alpha: 0.3) 
                 : (isPreviewActive
                     ? const Color(0xFF00D4FF).withValues(alpha: 0.4)
-                    : Colors.white.withValues(alpha: 0.05)),
+                    : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.05)),
           ),
         ),
         child: ListTile(
@@ -931,14 +931,14 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
               child: Text(
                 node.name,
                 style: GoogleFonts.inter(
-                  color: gitColor == Colors.white70 ? Colors.white : gitColor,
+                  color: gitColor == Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7) ? Colors.white : gitColor,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w500,
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            if (gitColor != Colors.white70 && gitColor != Colors.white)
+            if (gitColor != Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7) && gitColor != Colors.white)
               _buildGitBadge(gitColor, ref, node.path, node.isDirectory),
           ],
         ),
@@ -948,23 +948,23 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
             children: [
               Text(
                 node.isDirectory ? 'Folder' : _getFileTypeLabel(node.name),
-                style: const TextStyle(color: Colors.white38, fontSize: 9.5),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38), fontSize: 9.5),
               ),
               if (!node.isDirectory) ...[
                 const SizedBox(width: 4),
-                const Text('•', style: TextStyle(color: Colors.white24, fontSize: 9.5)),
+                Text('•', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24), fontSize: 9.5)),
                 const SizedBox(width: 4),
                 Text(
                   _formatSize(node.size),
-                  style: const TextStyle(color: Colors.white38, fontSize: 9.5),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38), fontSize: 9.5),
                 ),
               ],
               const SizedBox(width: 4),
-              const Text('•', style: TextStyle(color: Colors.white24, fontSize: 9.5)),
+              Text('•', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24), fontSize: 9.5)),
               const SizedBox(width: 4),
               Text(
                 _formatDateTime(node.modified),
-                style: const TextStyle(color: Colors.white38, fontSize: 9.5),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38), fontSize: 9.5),
               ),
             ],
           ),
@@ -976,7 +976,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: isSelected ? Colors.cyanAccent : Colors.white30,
+                    color: isSelected ? Colors.cyanAccent : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
                     width: 1.5,
                   ),
                   color: isSelected ? Colors.cyanAccent : Colors.transparent,
@@ -1059,9 +1059,9 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
           constraints: const BoxConstraints(maxWidth: 480),
           child: Container(
             decoration: BoxDecoration(
-              color: const Color(0xFF161922),
+              color: Theme.of(context).colorScheme.surfaceContainerHigh,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-              border: Border.all(color: Colors.white10),
+              border: Border.all(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)),
             ),
             padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
             child: Column(
@@ -1075,20 +1075,20 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                     node.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 14),
+                    style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface, fontSize: 14),
                   ),
                   subtitle: Text(
                     _formatSize(node.size),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white38, fontSize: 11),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38), fontSize: 11),
                   ),
                 ),
-                const Divider(color: Colors.white10),
+                Divider(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)),
                 if (!node.isDirectory)
                   ListTile(
                     leading: const Icon(LucideIcons.code, color: Colors.cyanAccent, size: 18),
-                    title: Text(AppLocalizations.of(context)!.scrOpenInEditore7f612, style: TextStyle(color: Colors.white, fontSize: 13)),
+                    title: Text(AppLocalizations.of(context)!.scrOpenInEditore7f612, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13)),
                     onTap: () async {
                       Navigator.pop(ctx);
                       await ref.read(editorProvider.notifier).openFile(node.path);
@@ -1096,8 +1096,8 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                     },
                   ),
                 ListTile(
-                  leading: const Icon(LucideIcons.pencil, color: Colors.white70, size: 18),
-                  title: Text(l10n.rename, style: const TextStyle(color: Colors.white, fontSize: 13)),
+                  leading: Icon(LucideIcons.pencil, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), size: 18),
+                  title: Text(l10n.rename, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 13)),
                   onTap: () {
                     Navigator.pop(ctx);
                     _showRenameDialog(context, ref, node);
@@ -1126,8 +1126,8 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
       width: 44,
       height: 44,
       child: PopupMenuButton<String>(
-      icon: const Icon(LucideIcons.ellipsis_vertical, size: 20, color: Colors.white38),
-      color: const Color(0xFF1A1D27),
+      icon: Icon(LucideIcons.ellipsis_vertical, size: 20, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38)),
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
       offset: const Offset(0, 44),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       onSelected: (value) async {
@@ -1142,9 +1142,9 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
         }
       },
       itemBuilder: (context) => [
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'rename',
-          child: Row(children: [Icon(LucideIcons.pencil, size: 14, color: Colors.white70), SizedBox(width: 12), Text('Rename', style: TextStyle(color: Colors.white70))]),
+          child: Row(children: [Icon(LucideIcons.pencil, size: 14, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)), SizedBox(width: 12), Text('Rename', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)))]),
         ),
         if (isZip)
           PopupMenuItem(
@@ -1189,7 +1189,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
         ],
         FloatingActionButton.small(
           heroTag: 'new_folder',
-          backgroundColor: const Color(0xFF1A1D27),
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
           foregroundColor: Colors.amberAccent,
           onPressed: () => _showCreateDialog(context, ref, true),
           child: const Icon(LucideIcons.folder_plus, size: 18),
@@ -1216,8 +1216,8 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
       name = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-          backgroundColor: const Color(0xFF1A1D27),
-          title: Text(isDirectory ? 'New Folder' : 'New File', style: const TextStyle(color: Colors.white)),
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+          title: Text(isDirectory ? 'New Folder' : 'New File', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
           content: StatefulBuilder(
             builder: (context, setStateDialog) {
               return Column(
@@ -1227,11 +1227,11 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                   TextField(
                     controller: controller,
                     autofocus: true,
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                     decoration: InputDecoration(
                       hintText: isDirectory ? 'folder_name' : 'file.dart',
-                      hintStyle: const TextStyle(color: Colors.white24),
-                      enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Colors.white10)),
+                      hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24)),
+                      enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1))),
                       focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFF6C63FF))),
                     ),
                   ),
@@ -1245,8 +1245,8 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                           return Padding(
                             padding: const EdgeInsets.only(right: 8.0),
                             child: ActionChip(
-                              label: Text(ext, style: const TextStyle(fontSize: 12, color: Colors.white)),
-                              backgroundColor: Colors.white.withValues(alpha: 0.05),
+                              label: Text(ext, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface)),
+                              backgroundColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.05),
                               padding: EdgeInsets.zero,
                               onPressed: () {
                                 final text = controller.text;
@@ -1271,7 +1271,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
             },
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel, style: const TextStyle(color: Colors.white38))),
+            TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38)))),
             TextButton(
               onPressed: () => Navigator.pop(context, controller.text),
               child: const Text('Create', style: TextStyle(color: Color(0xFF6C63FF), fontWeight: FontWeight.bold)),
@@ -1306,19 +1306,19 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
       newName = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-          backgroundColor: const Color(0xFF1A1D27),
-          title: Text(l10n.rename, style: const TextStyle(color: Colors.white)),
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+          title: Text(l10n.rename, style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
           content: TextField(
             controller: controller,
             autofocus: true,
-            style: const TextStyle(color: Colors.white),
-            decoration: const InputDecoration(
-              enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Colors.white10)),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+            decoration: InputDecoration(
+              enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1))),
               focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFF6C63FF))),
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel, style: const TextStyle(color: Colors.white38))),
+            TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38)))),
             TextButton(
               onPressed: () => Navigator.pop(context, controller.text),
               child: Text(l10n.rename, style: const TextStyle(color: Color(0xFF6C63FF), fontWeight: FontWeight.bold)),
@@ -1344,11 +1344,11 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1D27),
-        title: Text(l10n.delete, style: const TextStyle(color: Colors.white)),
-        content: Text('Are you sure you want to delete ${node.name}?', style: const TextStyle(color: Colors.white70)),
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+        title: Text(l10n.delete, style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
+        content: Text('Are you sure you want to delete ${node.name}?', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7))),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.cancel, style: const TextStyle(color: Colors.white38))),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.cancel, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38)))),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             child: Text(l10n.delete, style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
@@ -1373,26 +1373,26 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
       zipName = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-          backgroundColor: const Color(0xFF1A1D27),
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text(AppLocalizations.of(context)!.zipTooltip, style: const TextStyle(color: Colors.white)),
+          title: Text(AppLocalizations.of(context)!.zipTooltip, style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
           content: TextField(
             controller: controller,
             autofocus: true,
-            style: const TextStyle(color: Colors.white),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
             decoration: InputDecoration(
               hintText: AppLocalizations.of(context)!.archiveNameHint,
-              hintStyle: const TextStyle(color: Colors.white24),
+              hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24)),
               suffixText: '.zip',
-              suffixStyle: const TextStyle(color: Colors.white54),
-              enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Colors.white10)),
+              suffixStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54)),
+              enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1))),
               focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFF6C63FF))),
             ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: Text(AppLocalizations.of(context)!.cancel, style: const TextStyle(color: Colors.white38)),
+              child: Text(AppLocalizations.of(context)!.cancel, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38))),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, controller.text),
@@ -1470,23 +1470,23 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1D27),
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
             const Icon(LucideIcons.trash_2, color: Colors.redAccent),
             const SizedBox(width: 10),
-            Text(AppLocalizations.of(context)!.deleteSelectedTitle, style: const TextStyle(color: Colors.white)),
+            Text(AppLocalizations.of(context)!.deleteSelectedTitle, style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
           ],
         ),
         content: Text(
           AppLocalizations.of(context)!.deleteSelectedConfirmation(paths.length),
-          style: const TextStyle(color: Colors.white70),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text(AppLocalizations.of(context)!.cancel, style: const TextStyle(color: Colors.white38)),
+            child: Text(AppLocalizations.of(context)!.cancel, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38))),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
@@ -1672,10 +1672,10 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
       height: 32,
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.03),
+        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.03),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.05),
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.05),
           width: 0.5,
         ),
       ),
@@ -1707,7 +1707,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                     style: GoogleFonts.inter(
                       fontSize: 11.5,
                       fontWeight: isLast ? FontWeight.w600 : FontWeight.w400,
-                      color: isLast ? const Color(0xFF00D4FF) : Colors.white70,
+                      color: isLast ? const Color(0xFF00D4FF) : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                     ),
                   ),
                 ),
@@ -1718,7 +1718,7 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                   child: Icon(
                     LucideIcons.chevron_right,
                     size: 11,
-                    color: Colors.white.withValues(alpha: 0.3),
+                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
                   ),
                 ),
             ],

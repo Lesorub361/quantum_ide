@@ -222,12 +222,12 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                   height: 30,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   decoration: BoxDecoration(
-                    color: _palette?.panel ?? const Color(0xFF0D0F14),
+                    color: _palette?.panel ?? Theme.of(context).colorScheme.surfaceContainerLow,
                     border: Border(
                       bottom: BorderSide(
                         color:
                             _palette?.border ??
-                            Colors.white.withValues(alpha: 0.06),
+                            Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06),
                         width: 0.8,
                       ),
                     ),
@@ -239,7 +239,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                           path: activeFile.path,
                           workspacePath: workspacePath,
                           backgroundColor:
-                              _palette?.panel ?? const Color(0xFF0D0F14),
+                              _palette?.panel ?? Theme.of(context).colorScheme.surfaceContainerLow,
                           borderColor: Colors.transparent,
                           accentColor: _palette?.accent,
                           textColor: _palette?.foreground,
@@ -666,7 +666,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                   opacity: 0.1,
                   border: Border(
                     bottom: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.06),
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06),
                       width: 0.5,
                     ),
                   ),
@@ -927,7 +927,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
         activeFile.name.toLowerCase().endsWith('.dart');
     return PopupMenuButton<String>(
       tooltip: l10n.moreTooltip,
-      color: const Color(0xFF161922),
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
       position: PopupMenuPosition.under,
       onSelected: (value) {
         switch (value) {
@@ -957,9 +957,9 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                   color: Color(0xFF22D3EE),
                 ),
                 const SizedBox(width: 10),
-                const Text(
+                Text(
                   'Widget Preview',
-                  style: TextStyle(fontSize: 13, color: Colors.white),
+                  style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
                 ),
               ],
             ),
@@ -969,11 +969,11 @@ class _EditorPageState extends ConsumerState<EditorPage> {
           height: 40,
           child: Row(
             children: [
-              const Icon(LucideIcons.house, size: 15, color: Colors.white70),
+              Icon(LucideIcons.house, size: 15, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
               const SizedBox(width: 10),
               Text(
                 l10n.saveCloseGoHome,
-                style: const TextStyle(fontSize: 13, color: Colors.white),
+                style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
               ),
             ],
           ),
@@ -982,9 +982,9 @@ class _EditorPageState extends ConsumerState<EditorPage> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.04),
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+          border: Border.all(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08)),
         ),
         child: const Icon(
           LucideIcons.ellipsis,
@@ -1004,7 +1004,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     return SizedBox(
       width: drawerWidth,
       child: Drawer(
-        backgroundColor: _palette?.panel ?? const Color(0xFF0D0F14),
+        backgroundColor: _palette?.panel ?? Theme.of(context).colorScheme.surfaceContainerLow,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
         child: SafeArea(
           child: Row(
@@ -1028,7 +1028,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                       width: 2,
                       height: 36,
                       decoration: BoxDecoration(
-                        color: Colors.white24,
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24),
                         borderRadius: BorderRadius.circular(1),
                       ),
                     ),
@@ -1084,13 +1084,13 @@ class _EditorPageState extends ConsumerState<EditorPage> {
         height: targetHeight,
         clipBehavior: Clip.hardEdge,
         decoration: BoxDecoration(
-          color: _palette?.panel ?? const Color(0xFF0D0F14),
+          color: _palette?.panel ?? Theme.of(context).colorScheme.surfaceContainerLow,
           borderRadius: const BorderRadius.only(
             topLeft: Radius.circular(14),
             topRight: Radius.circular(14),
           ),
-          boxShadow: const [
-            BoxShadow(color: Colors.black54, blurRadius: 10, spreadRadius: 2),
+          boxShadow: [
+            BoxShadow(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54), blurRadius: 10, spreadRadius: 2),
           ],
         ),
         child: Column(
@@ -1219,7 +1219,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     required VoidCallback onDragEnd,
   }) {
     final borderSide = BorderSide(
-      color: Colors.white.withValues(alpha: borderAlpha),
+      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: borderAlpha),
       width: 0.5,
     );
     return MouseRegion(
@@ -1241,7 +1241,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                 ? (_palette?.accent ?? const Color(0xFF8B5CF6)).withValues(
                     alpha: hoverAlpha,
                   )
-                : (_palette?.panel ?? const Color(0xFF0D0F14)),
+                : (_palette?.panel ?? Theme.of(context).colorScheme.surfaceContainerLow),
             border: Border(left: borderSide, right: borderSide),
           ),
           child: Center(
@@ -1249,7 +1249,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
               width: 2,
               height: handleHeight,
               decoration: BoxDecoration(
-                color: isResizing ? const Color(0xFFA78BFA) : Colors.white24,
+                color: isResizing ? const Color(0xFFA78BFA) : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24),
                 borderRadius: BorderRadius.circular(1),
               ),
             ),
@@ -1288,14 +1288,14 @@ class _EditorPageState extends ConsumerState<EditorPage> {
       },
       child: Container(
         decoration: BoxDecoration(
-          color: _palette?.panelElevated ?? const Color(0xFF12151E),
+          color: _palette?.panelElevated ?? Theme.of(context).colorScheme.surfaceContainerHigh,
           borderRadius: const BorderRadius.only(
             topLeft: Radius.circular(14),
             topRight: Radius.circular(14),
           ),
           border: Border(
             bottom: BorderSide(
-              color: _palette?.border ?? Colors.white10,
+              color: _palette?.border ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1),
               width: 0.5,
             ),
           ),
@@ -1309,7 +1309,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
               width: 36,
               height: 3,
               decoration: BoxDecoration(
-                color: Colors.white24,
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24),
                 borderRadius: BorderRadius.circular(1.5),
               ),
             ),
@@ -1541,8 +1541,8 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                                                         ),
                                                     child: Text(
                                                       '$count',
-                                                      style: const TextStyle(
-                                                        color: Colors.white,
+                                                      style: TextStyle(
+                                                        color: Theme.of(context).colorScheme.onSurface,
                                                         fontSize: 7.5,
                                                         fontWeight:
                                                             FontWeight.bold,
@@ -1699,14 +1699,14 @@ class _EditorPageState extends ConsumerState<EditorPage> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(LucideIcons.download, size: 12, color: Colors.white),
+            Icon(LucideIcons.download, size: 12, color: Theme.of(context).colorScheme.onSurface),
             const SizedBox(width: 4),
             Text(
               'v${info.versionName}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.bold,
-                color: Colors.white,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
           ],
@@ -1805,7 +1805,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                     style: GoogleFonts.outfit(
                       fontSize: 38,
                       fontWeight: FontWeight.w900,
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.onSurface,
                       letterSpacing: -0.5,
                     ),
                   ),
@@ -1816,7 +1816,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                 child: Text(
                   AppLocalizations.of(context)!.nextGenIdeSubtitle,
                   style: GoogleFonts.inter(
-                    color: Colors.white38,
+                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
                   ),
@@ -1833,7 +1833,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                     opacity: 0.05,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.08),
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(20.0),
@@ -1843,7 +1843,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                           Text(
                             AppLocalizations.of(context)!.systemMonitoring,
                             style: GoogleFonts.inter(
-                              color: Colors.white38,
+                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
                               letterSpacing: 1.0,
@@ -1863,7 +1863,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                               Container(
                                 width: 1,
                                 height: 60,
-                                color: Colors.white.withValues(alpha: 0.08),
+                                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
                               ),
                               _buildCircularGauge(
                                 label: 'GPU',
@@ -1875,7 +1875,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                               Container(
                                 width: 1,
                                 height: 60,
-                                color: Colors.white.withValues(alpha: 0.08),
+                                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
                               ),
                               _buildCircularGauge(
                                 label: 'App RAM',
@@ -1986,14 +1986,14 @@ class _EditorPageState extends ConsumerState<EditorPage> {
               child: CircularProgressIndicator(
                 value: progress,
                 strokeWidth: 5,
-                backgroundColor: Colors.white.withValues(alpha: 0.08),
+                backgroundColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
                 valueColor: AlwaysStoppedAnimation<Color>(color),
               ),
             ),
             Text(
               '${(progress * 100).toInt()}%',
               style: GoogleFonts.jetBrainsMono(
-                color: Colors.white,
+                color: Theme.of(context).colorScheme.onSurface,
                 fontSize: 13,
                 fontWeight: FontWeight.bold,
               ),
@@ -2004,7 +2004,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
         Text(
           label,
           style: GoogleFonts.inter(
-            color: Colors.white,
+            color: Theme.of(context).colorScheme.onSurface,
             fontSize: 11,
             fontWeight: FontWeight.bold,
           ),
@@ -2012,7 +2012,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
         const SizedBox(height: 2),
         Text(
           value.split(' / ').first,
-          style: GoogleFonts.inter(color: Colors.white38, fontSize: 9),
+          style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38), fontSize: 9),
         ),
       ],
     );
@@ -2026,7 +2026,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
       blur: 20,
       opacity: 0.05,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      border: Border.all(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -2035,7 +2035,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
             Text(
               AppLocalizations.of(context)!.recentProjectsHeader,
               style: GoogleFonts.inter(
-                color: Colors.white38,
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
                 fontSize: 10,
                 fontWeight: FontWeight.bold,
                 letterSpacing: 1.0,
@@ -2045,7 +2045,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
             if (recentProjects.isEmpty)
               Text(
                 AppLocalizations.of(context)!.noRecentProjects,
-                style: GoogleFonts.inter(color: Colors.white38, fontSize: 12),
+                style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38), fontSize: 12),
               )
             else
               ...recentProjects.map(
@@ -2075,7 +2075,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.inter(
-                              color: Colors.white,
+                              color: Theme.of(context).colorScheme.onSurface,
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                             ),
@@ -2084,7 +2084,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                         Text(
                           proj.type.name,
                           style: GoogleFonts.inter(
-                            color: Colors.white30,
+                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
                             fontSize: 11,
                           ),
                         ),
@@ -2108,7 +2108,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
       blur: 20,
       opacity: 0.05,
       borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      border: Border.all(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -2120,7 +2120,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                 Text(
                   l10n.gitStatusHeader,
                   style: GoogleFonts.inter(
-                    color: Colors.white38,
+                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 1.0,
@@ -2148,7 +2148,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.jetBrainsMono(
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
                     ),
@@ -2159,7 +2159,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
             const SizedBox(height: 8),
             Text(
               l10n.changedFilesCount(gitChangesCount),
-              style: GoogleFonts.inter(color: Colors.white70, fontSize: 12),
+              style: GoogleFonts.inter(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), fontSize: 12),
             ),
           ],
         ),
@@ -2178,7 +2178,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
       blur: 10,
       opacity: 0.04,
       borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+      border: Border.all(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06)),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
@@ -2203,7 +2203,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                     Text(
                       title,
                       style: GoogleFonts.inter(
-                        color: Colors.white,
+                        color: Theme.of(context).colorScheme.onSurface,
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
                       ),
@@ -2212,7 +2212,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                     Text(
                       subtitle,
                       style: GoogleFonts.inter(
-                        color: Colors.white30,
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
                         fontSize: 10,
                       ),
                       maxLines: 1,
@@ -2221,10 +2221,10 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                   ],
                 ),
               ),
-              const Icon(
+              Icon(
                 LucideIcons.chevron_right,
                 size: 14,
-                color: Colors.white24,
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24),
               ),
             ],
           ),
@@ -2346,7 +2346,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     return Row(
       children: [
         Expanded(child: _buildSingleEditor(ref, settings, activeFile)),
-        Container(width: 2, color: Colors.white.withValues(alpha: 0.1)),
+        Container(width: 2, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)),
         Expanded(child: _buildSingleEditor(ref, settings, splitFile)),
       ],
     );

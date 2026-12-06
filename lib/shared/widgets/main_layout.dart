@@ -8,7 +8,7 @@ class MainLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F1013),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: child,
     );
   }

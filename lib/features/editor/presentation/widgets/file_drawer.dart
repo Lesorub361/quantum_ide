@@ -91,12 +91,12 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
         decoration: BoxDecoration(
           color: isSelected
               ? accentColor.withValues(alpha: 0.18)
-              : Colors.white.withValues(alpha: 0.04),
+              : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
             color: isSelected
                 ? accentColor.withValues(alpha: 0.6)
-                : Colors.white.withValues(alpha: 0.06),
+                : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06),
             width: 0.6,
           ),
         ),
@@ -105,7 +105,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
           style: TextStyle(
             fontSize: isTouchLayout ? 11.5 : 10.5,
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-            color: isSelected ? accentColor : Colors.white60,
+            color: isSelected ? accentColor : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
           ),
         ),
       ),
@@ -132,8 +132,8 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
         child: InkWell(
           onTap: onPressed,
           borderRadius: BorderRadius.circular(6),
-          hoverColor: Colors.white.withValues(alpha: 0.08),
-          splashColor: Colors.white.withValues(alpha: 0.12),
+          hoverColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
+          splashColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.12),
           child: Container(
             width: buttonSize,
             height: buttonSize,
@@ -154,7 +154,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
               size: iconSize,
               color: isActive
                   ? accentColor
-                  : (color ?? Colors.white.withValues(alpha: 0.7)),
+                  : (color ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
             ),
           ),
         ),
@@ -178,14 +178,14 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
       width: buttonSize,
       height: buttonSize,
       child: PopupMenuButton<String>(
-        icon: Icon(LucideIcons.ellipsis, size: iconSize, color: Colors.white70),
+        icon: Icon(LucideIcons.ellipsis, size: iconSize, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
         padding: EdgeInsets.zero,
         tooltip: l10n.actionsTooltip,
         color: const Color(0xFF1E2230),
         elevation: 8,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.1), width: 0.5),
+          side: BorderSide(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1), width: 0.5),
         ),
         onSelected: (value) {
           switch (value) {
@@ -223,9 +223,9 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
             height: itemHeight,
             child: Row(
               children: [
-                const Icon(LucideIcons.folder_plus, size: 15, color: Colors.white70),
+                Icon(LucideIcons.folder_plus, size: 15, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
                 const SizedBox(width: 10),
-                Text(l10n.newFolder, style: const TextStyle(fontSize: 12.5, color: Colors.white)),
+                Text(l10n.newFolder, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface)),
               ],
             ),
           ),
@@ -234,9 +234,9 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
             height: itemHeight,
             child: Row(
               children: [
-                const Icon(LucideIcons.folder_closed, size: 15, color: Colors.white70),
+                Icon(LucideIcons.folder_closed, size: 15, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
                 const SizedBox(width: 10),
-                Text(l10n.collapseAll, style: const TextStyle(fontSize: 12.5, color: Colors.white)),
+                Text(l10n.collapseAll, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface)),
               ],
             ),
           ),
@@ -245,9 +245,9 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
             height: itemHeight,
             child: Row(
               children: [
-                const Icon(LucideIcons.refresh_cw, size: 15, color: Colors.white70),
+                Icon(LucideIcons.refresh_cw, size: 15, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
                 const SizedBox(width: 10),
-                Text(l10n.refresh, style: const TextStyle(fontSize: 12.5, color: Colors.white)),
+                Text(l10n.refresh, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface)),
               ],
             ),
           ),
@@ -257,9 +257,9 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
             height: itemHeight,
             child: Row(
               children: [
-                const Icon(LucideIcons.arrow_up_down, size: 15, color: Colors.white70),
+                Icon(LucideIcons.arrow_up_down, size: 15, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
                 const SizedBox(width: 10),
-                Text(sortLabel, style: const TextStyle(fontSize: 12.5, color: Colors.white)),
+                Text(sortLabel, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface)),
               ],
             ),
           ),
@@ -270,7 +270,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
               children: [
                 const Icon(LucideIcons.cloud_download, size: 15, color: Color(0xFF10B981)),
                 const SizedBox(width: 10),
-                Text(l10n.downloadFromGitMenu, style: const TextStyle(fontSize: 12.5, color: Colors.white)),
+                Text(l10n.downloadFromGitMenu, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface)),
               ],
             ),
           ),
@@ -279,9 +279,9 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
             height: itemHeight,
             child: Row(
               children: [
-                const Icon(LucideIcons.wrench, size: 15, color: Colors.white70),
+                Icon(LucideIcons.wrench, size: 15, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
                 const SizedBox(width: 10),
-                Text(l10n.environment, style: const TextStyle(fontSize: 12.5, color: Colors.white)),
+                Text(l10n.environment, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface)),
               ],
             ),
           ),
@@ -292,7 +292,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
               children: [
                 const Icon(LucideIcons.sparkles, size: 15, color: Colors.amberAccent),
                 const SizedBox(width: 10),
-                Text(l10n.cleanBuildCache, style: const TextStyle(fontSize: 12.5, color: Colors.white)),
+                Text(l10n.cleanBuildCache, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface)),
               ],
             ),
           ),
@@ -361,16 +361,16 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         title: Text(
           l10n.cleanBuildCacheTitle,
-          style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 15, fontWeight: FontWeight.bold),
         ),
         content: Text(
           l10n.cleanBuildCacheConfirm(_formatBytes(totalBytes)),
-          style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), fontSize: 12.5),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx, false),
-            child: Text(l10n.cancel, style: const TextStyle(color: Colors.white54)),
+            child: Text(l10n.cancel, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54))),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx, true),
@@ -447,7 +447,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
     final itemSize = isTouchLayout ? 42.0 : 40.0;
     return PopupMenuButton<String>(
       tooltip: l10n.moreTooltip,
-      color: const Color(0xFF161922),
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
       offset: Offset(itemSize, 0),
       onSelected: (sec) {
         final index = indexOf[sec];
@@ -465,14 +465,14 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                     Icon(
                       _sectionIcon(sec),
                       size: 16,
-                      color: Colors.white70,
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                     ),
                     const SizedBox(width: 10),
                     Text(
                       _sectionLabel(sec, l10n),
                       style: GoogleFonts.inter(
                         fontSize: 13,
-                        color: Colors.white,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                   ],
@@ -486,7 +486,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
         child: Icon(
           LucideIcons.ellipsis,
           size: isTouchLayout ? 17.5 : 16,
-          color: active ? accentColor : Colors.white.withValues(alpha: 0.45),
+          color: active ? accentColor : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45),
         ),
       ),
     );
@@ -528,7 +528,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
     final iconWidget = Icon(
       icon,
       size: isTouchLayout ? 17.5 : 16.0,
-      color: isActive ? accentColor : Colors.white.withValues(alpha: 0.45),
+      color: isActive ? accentColor : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45),
     );
 
     final itemSize = isTouchLayout ? 42.0 : 40.0;
@@ -603,8 +603,8 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                               ),
                               child: Text(
                                 badgeCount > 99 ? '99+' : '$badgeCount',
-                                style: const TextStyle(
-                                  color: Colors.white,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.onSurface,
                                   fontSize: 8.5,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -675,7 +675,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
         ? resolveConduitPalette(settings.terminalTheme)
         : null;
     final accentColor = drawerPalette?.accent ?? Theme.of(context).colorScheme.primary;
-    final dividerColor = drawerPalette?.border ?? Colors.white.withValues(alpha: 0.06);
+    final dividerColor = drawerPalette?.border ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06);
 
     // Activity bar on the left
     final activityBarWidth = isTouchLayout ? 44.0 : 42.0;
@@ -831,7 +831,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
               ),
             ),
           ),
-          const Divider(height: 1, color: Colors.white10),
+          Divider(height: 1, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)),
           const SizedBox(height: 4),
           Tooltip(
             message: l10n.settings,
@@ -845,7 +845,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                 child: Icon(
                   LucideIcons.settings,
                   size: isTouchLayout ? 17.5 : 16.0,
-                  color: Colors.white38,
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
                 ),
               ),
             ),
@@ -872,7 +872,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.8,
-                color: Colors.white70,
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
               ),
             ),
           ),
@@ -913,7 +913,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
               tooltip: l10n.close,
               accentColor: accentColor,
               isTouchLayout: isTouchLayout,
-              color: Colors.white60,
+              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
               onPressed: () {
                 final scaffold = Scaffold.maybeOf(context);
                 if (scaffold != null && scaffold.isDrawerOpen) {
@@ -985,12 +985,12 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                           hintText: l10n.searchFiles,
                           hintStyle: TextStyle(
                             fontSize: isTouchLayout ? 12.5 : 11.5,
-                            color: Colors.white30,
+                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
                           ),
                           prefixIcon: Icon(
                             LucideIcons.list_filter,
                             size: isTouchLayout ? 15 : 13,
-                            color: Colors.white38,
+                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
                           ),
                           prefixIconConstraints: BoxConstraints(
                             minWidth: isTouchLayout ? 32 : 26,
@@ -1001,7 +1001,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                                   icon: Icon(
                                     LucideIcons.x,
                                     size: isTouchLayout ? 14 : 12,
-                                    color: Colors.white54,
+                                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54),
                                   ),
                                   padding: EdgeInsets.zero,
                                   constraints: BoxConstraints(
@@ -1021,22 +1021,22 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                           ),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(6),
-                            borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1), width: 0.5),
+                            borderSide: BorderSide(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1), width: 0.5),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(6),
-                            borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.08), width: 0.5),
+                            borderSide: BorderSide(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08), width: 0.5),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(6),
                             borderSide: BorderSide(color: accentColor, width: 1.0),
                           ),
-                          fillColor: Colors.white.withValues(alpha: 0.04),
+                          fillColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.04),
                           filled: true,
                         ),
                         style: TextStyle(
                           fontSize: isTouchLayout ? 12.5 : 11.5,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                     ),
@@ -1096,7 +1096,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                   ],
                 ),
               ),
-              const Divider(height: 1, color: Colors.white10),
+              Divider(height: 1, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)),
             ],
             if (workspacePath.isNotEmpty)
               Expanded(
@@ -1141,7 +1141,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                               isTouchLayout: isTouchLayout,
                             ),
                             if (ref.watch(bookmarksProvider).isNotEmpty)
-                              const Divider(height: 1, color: Colors.white10, indent: 12, endIndent: 12),
+                              Divider(height: 1, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1), indent: 12, endIndent: 12),
                             FileDrawerTree(
                               key: ValueKey(
                                 'file_tree_${workspacePath}_${_treeRefreshSeed}_${ref.watch(fileTreeRefreshProvider)}',
@@ -1189,11 +1189,11 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
     if (widget.isInline) {
       return Container(
         decoration: BoxDecoration(
-          color: (drawerPalette?.panel ?? const Color(0xFF0D0F14))
+          color: (drawerPalette?.panel ?? Theme.of(context).colorScheme.surfaceContainerLow)
               .withValues(alpha: drawerPalette != null ? 0.92 : 0.5),
           border: Border(
             right: BorderSide(
-              color: drawerPalette?.border ?? Colors.white.withValues(alpha: 0.1),
+              color: drawerPalette?.border ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1),
               width: 0.5,
             ),
           ),
@@ -1217,7 +1217,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
             border: Border(
               right: BorderSide(
                 color: drawerPalette?.border ??
-                    Colors.white.withValues(alpha: 0.1),
+                    Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1),
                 width: 0.5,
               ),
             ),
@@ -1255,12 +1255,12 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
             fontSize: 11,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.7,
-            color: Colors.white60,
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
           ),
         ),
         dense: true,
-        iconColor: Colors.white60,
-        collapsedIconColor: Colors.white30,
+        iconColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+        collapsedIconColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
         childrenPadding: const EdgeInsets.only(bottom: 6),
         initiallyExpanded: true,
         children: bookmarks.map((filePath) {
@@ -1327,7 +1327,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                             style: TextStyle(
                               fontSize: isTouchLayout ? 13.0 : 12.0,
                               fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-                              color: isActive ? Colors.white : Colors.white.withValues(alpha: 0.9),
+                              color: isActive ? Colors.white : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.9),
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1335,7 +1335,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                             relativePath,
                             style: TextStyle(
                               fontSize: 10,
-                              color: Colors.white.withValues(alpha: 0.35),
+                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.35),
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),

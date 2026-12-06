@@ -1520,12 +1520,12 @@ class _HomePageState extends ConsumerState<HomePage> {
           SnackBar(
             content: Row(
               children: [
-                const SizedBox(
+                SizedBox(
                   width: 14,
                   height: 14,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Colors.white,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1573,7 +1573,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           border: Border.all(
             color: hasUpdate
                 ? Colors.amber.withValues(alpha: 0.6)
-                : Colors.white.withValues(alpha: 0.1),
+                : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1),
             width: 1,
           ),
         ),
@@ -1816,7 +1816,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: theme.colorScheme.onSurface,
                     side: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.2),
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.2),
                     ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
@@ -2504,7 +2504,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         gradient: LinearGradient(
           colors: [
             project.color.withValues(alpha: 0.15),
-            Colors.white.withValues(alpha: 0.02),
+            Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.02),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -2612,10 +2612,10 @@ class _HomePageState extends ConsumerState<HomePage> {
     final theme = Theme.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.02),
+        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.02),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.06),
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06),
           width: 0.8,
         ),
       ),
@@ -3170,10 +3170,10 @@ class _HomePageState extends ConsumerState<HomePage> {
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.02),
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.02),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: Colors.white.withValues(alpha: 0.06),
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06),
             width: 0.8,
           ),
         ),
@@ -4317,12 +4317,12 @@ class _HomePageState extends ConsumerState<HomePage> {
                   ),
                 ),
                 child: isCreating
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onSurface,
                         ),
                       )
                     : Text(

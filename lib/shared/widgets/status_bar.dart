@@ -60,7 +60,7 @@ class StatusBar extends ConsumerWidget {
           color: palette?.panel ?? const Color(0xFF090B10),
           border: Border(
             top: BorderSide(
-              color: palette?.border ?? Colors.white.withValues(alpha: 0.06),
+              color: palette?.border ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06),
               width: 0.5,
             ),
           ),
@@ -112,7 +112,7 @@ class StatusBar extends ConsumerWidget {
                                           ? const Color(0xFFFF6B6B)
                                           : (warningsCount > 0
                                                 ? Colors.amberAccent
-                                                : Colors.white54))
+                                                : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54)))
                                       .withValues(alpha: 0.06),
                               borderRadius: BorderRadius.circular(3.5),
                             ),
@@ -124,7 +124,7 @@ class StatusBar extends ConsumerWidget {
                                   size: 10,
                                   color: errorsCount > 0
                                       ? const Color(0xFFFF6B6B)
-                                      : Colors.white38,
+                                      : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
                                 ),
                                 const SizedBox(width: 3),
                                 Text(
@@ -133,7 +133,7 @@ class StatusBar extends ConsumerWidget {
                                     fontSize: 10,
                                     color: errorsCount > 0
                                         ? const Color(0xFFFF6B6B)
-                                        : Colors.white60,
+                                        : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -143,7 +143,7 @@ class StatusBar extends ConsumerWidget {
                                   size: 10,
                                   color: warningsCount > 0
                                       ? Colors.amberAccent
-                                      : Colors.white38,
+                                      : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
                                 ),
                                 const SizedBox(width: 3),
                                 Text(
@@ -152,7 +152,7 @@ class StatusBar extends ConsumerWidget {
                                     fontSize: 10,
                                     color: warningsCount > 0
                                         ? Colors.amberAccent
-                                        : Colors.white60,
+                                        : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -233,9 +233,9 @@ class StatusBar extends ConsumerWidget {
                       SizedBox(width: isNarrow ? 5 : 8),
 
                       if (!isNarrow) ...[
-                        const _StatusBarPill(
+                        _StatusBarPill(
                           label: 'UTF-8',
-                          color: Colors.white38,
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
                         ),
                         const SizedBox(width: 8),
                       ],
@@ -337,7 +337,7 @@ class _SystemStatsChip extends ConsumerWidget {
       width: 26,
       height: 4,
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.07),
+        color: Colors.grey.withValues(alpha: 0.25),
         borderRadius: BorderRadius.circular(2),
       ),
       alignment: Alignment.centerLeft,
@@ -504,7 +504,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
       case 'Терминал':
         return Colors.tealAccent;
       default:
-        return Colors.white70;
+        return Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7);
     }
   }
 
@@ -523,7 +523,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                 label,
                 style: GoogleFonts.inter(
                   fontSize: 13,
-                  color: Colors.white70,
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -544,7 +544,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
             child: LinearProgressIndicator(
               value: usage.clamp(0.0, 1.0),
               minHeight: 6,
-              backgroundColor: Colors.white.withValues(alpha: 0.06),
+              backgroundColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06),
               valueColor: AlwaysStoppedAnimation<Color>(color),
             ),
           ),
@@ -576,7 +576,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white24,
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -609,7 +609,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                           fontSize: 15,
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.onSurface,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -619,7 +619,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                           fontSize: 10.5,
-                          color: Colors.white38,
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
                         ),
                       ),
                     ],
@@ -629,10 +629,10 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                   tooltip: AppLocalizations.of(context)!.scrAuto198429,
                   onPressed: () =>
                       ref.read(systemStatsProvider.notifier).refreshProcesses(),
-                  icon: const Icon(
+                  icon: Icon(
                     LucideIcons.refresh_cw,
                     size: 15,
-                    color: Colors.white70,
+                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                   ),
                 ),
                 IconButton(
@@ -665,7 +665,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
             // ── Navigation Tabs: Процессы и пакеты | Производительность ──
             Container(
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.04),
+                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.04),
                 borderRadius: BorderRadius.circular(10),
               ),
               padding: const EdgeInsets.all(3),
@@ -679,7 +679,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         decoration: BoxDecoration(
                           color: _selectedTab == 0
-                              ? Colors.white.withValues(alpha: 0.1)
+                              ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -691,7 +691,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                               size: 14,
                               color: _selectedTab == 0
                                   ? Colors.cyanAccent
-                                  : Colors.white60,
+                                  : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
                             ),
                             const SizedBox(width: 4),
                             Flexible(
@@ -706,7 +706,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                                       : FontWeight.w500,
                                   color: _selectedTab == 0
                                       ? Colors.white
-                                      : Colors.white60,
+                                      : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
                                 ),
                               ),
                             ),
@@ -723,7 +723,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         decoration: BoxDecoration(
                           color: _selectedTab == 1
-                              ? Colors.white.withValues(alpha: 0.1)
+                              ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -735,7 +735,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                               size: 14,
                               color: _selectedTab == 1
                                   ? Colors.cyanAccent
-                                  : Colors.white60,
+                                  : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
                             ),
                             const SizedBox(width: 4),
                             Flexible(
@@ -750,7 +750,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                                       : FontWeight.w500,
                                   color: _selectedTab == 1
                                       ? Colors.white
-                                      : Colors.white60,
+                                      : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
                                 ),
                               ),
                             ),
@@ -795,7 +795,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                               decoration: BoxDecoration(
                                 color: isSel
                                     ? Colors.cyanAccent.withValues(alpha: 0.18)
-                                    : Colors.white.withValues(alpha: 0.05),
+                                    : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.05),
                                 borderRadius: BorderRadius.circular(6),
                                 border: Border.all(
                                   color: isSel
@@ -809,7 +809,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                                   fontSize: 10.5,
                                   color: isSel
                                       ? Colors.cyanAccent
-                                      : Colors.white60,
+                                      : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
                                   fontWeight: isSel
                                       ? FontWeight.bold
                                       : FontWeight.normal,
@@ -830,7 +830,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.03),
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.03),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Row(
@@ -841,7 +841,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                         'ИМЯ ПРОЦЕССА / ПАКЕТА',
                         style: GoogleFonts.inter(
                           fontSize: 9.5,
-                          color: Colors.white38,
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -853,7 +853,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                         textAlign: TextAlign.right,
                         style: GoogleFonts.inter(
                           fontSize: 9.5,
-                          color: Colors.white38,
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -865,7 +865,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                         textAlign: TextAlign.right,
                         style: GoogleFonts.inter(
                           fontSize: 9.5,
-                          color: Colors.white38,
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -886,7 +886,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                           child: Text(
                             'Нет активных процессов в данной категории',
                             style: GoogleFonts.inter(
-                              color: Colors.white38,
+                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
                               fontSize: 12,
                             ),
                           ),
@@ -897,7 +897,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                         itemCount: processes.length,
                         separatorBuilder: (_, _) => Divider(
                           height: 1,
-                          color: Colors.white.withValues(alpha: 0.04),
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.04),
                         ),
                         itemBuilder: (context, idx) {
                           final proc = processes[idx];
@@ -948,7 +948,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                                               style: GoogleFonts.inter(
                                                 fontSize: 12,
                                                 fontWeight: FontWeight.w600,
-                                                color: Colors.white,
+                                                color: Theme.of(context).colorScheme.onSurface,
                                               ),
                                             ),
                                           ),
@@ -984,7 +984,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                                         overflow: TextOverflow.ellipsis,
                                         style: GoogleFonts.inter(
                                           fontSize: 9.5,
-                                          color: Colors.white38,
+                                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
                                         ),
                                       ),
                                     ],
@@ -1014,7 +1014,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                                     style: GoogleFonts.jetBrainsMono(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w500,
-                                      color: Colors.white70,
+                                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                                     ),
                                   ),
                                 ),
@@ -1112,10 +1112,10 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.04),
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.04),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.07),
+                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.07),
                   ),
                 ),
                 child: Column(
@@ -1147,7 +1147,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                           'SoC / Процессор:',
                           style: GoogleFonts.inter(
                             fontSize: 10,
-                            color: Colors.white54,
+                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54),
                           ),
                         ),
                         Text(
@@ -1155,7 +1155,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                           style: GoogleFonts.inter(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w600,
-                            color: Colors.white,
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
                         ),
                       ],
@@ -1168,7 +1168,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                           'Графика (GPU):',
                           style: GoogleFonts.inter(
                             fontSize: 10,
-                            color: Colors.white54,
+                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54),
                           ),
                         ),
                         Text(
@@ -1176,7 +1176,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                           style: GoogleFonts.inter(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w600,
-                            color: Colors.white,
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
                         ),
                       ],
@@ -1189,7 +1189,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                           'Оперативная память (RAM):',
                           style: GoogleFonts.inter(
                             fontSize: 10,
-                            color: Colors.white54,
+                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54),
                           ),
                         ),
                         Text(
@@ -1197,7 +1197,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                           style: GoogleFonts.inter(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w600,
-                            color: Colors.white,
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
                         ),
                       ],
@@ -1244,7 +1244,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                                   : 'Система работает стабильно. Quantum IDE потребляет всего ${stats.appRamFormatted}. Остальная память распределена между ОС Android и приложениями.'),
                         style: GoogleFonts.inter(
                           fontSize: 11.5,
-                          color: Colors.white70,
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                           height: 1.35,
                         ),
                       ),
@@ -1283,7 +1283,7 @@ class _StatusBarPill extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: GoogleFonts.inter(
         fontSize: 10,
-        color: color ?? Colors.white60,
+        color: color ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
         fontWeight: FontWeight.w500,
       ),
     );
@@ -1294,14 +1294,14 @@ class _StatusBarPill extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 1.5),
         decoration: BoxDecoration(
-          color: (color ?? Colors.white54).withValues(alpha: 0.06),
+          color: (color ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54)).withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(3.5),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 9.5, color: color ?? Colors.white54),
+              Icon(icon, size: 9.5, color: color ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54)),
               const SizedBox(width: 3),
             ],
             if (maxWidth != null)
@@ -1455,7 +1455,7 @@ class _ShizukuStatusChip extends StatelessWidget {
           color = Colors.amberAccent;
           label = compact ? 'Shizuku?' : 'Shizuku: Права';
         } else {
-          color = Colors.white54;
+          color = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54);
           label = 'Shizuku';
         }
 
@@ -1570,7 +1570,7 @@ class _CursorPositionPill extends StatelessWidget {
         return _StatusBarPill(
           icon: isNarrow ? null : LucideIcons.navigation,
           label: cursorLabel,
-          color: Colors.white70,
+          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
         );
       },
     );
