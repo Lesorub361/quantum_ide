@@ -1,7 +1,7 @@
 name: quantum_ide
 description: "QuantumIDE - Next-generation AI-powered mobile & desktop IDE with OpenCode-grade autonomous agent and embedded PocketStrike AI workstation (offline GGUF models, MCP, Hermes memory, Telegram relay). Built with Flutter."
 publish_to: 'none'
-version: 1.5.21+6428
+version: 1.5.25+8432
 
 environment:
   sdk: ^3.14.0
