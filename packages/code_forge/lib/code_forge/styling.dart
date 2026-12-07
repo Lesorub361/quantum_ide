@@ -391,10 +391,15 @@ class CodeSelectionStyle {
   /// The color of the cursor bubble that appears when selecting text.
   final Color cursorBubbleColor;
 
+  /// Full-width band painted behind the line containing the caret.
+  /// Null disables the current-line highlight.
+  final Color? currentLineColor;
+
   CodeSelectionStyle({
     this.cursorColor,
     this.selectionColor = const Color(0x6E2195F3),
     this.cursorBubbleColor = Colors.blue,
+    this.currentLineColor,
   });
 }
 
@@ -708,7 +713,7 @@ class BracketPairStyle {
   /// around each of the the bracket pair.
   PaintingStyle style;
 
-  BracketPairStyle({this.color, this.style = .fill});
+  BracketPairStyle({this.color, this.style = PaintingStyle.stroke});
 }
 
 /// Defines decoration types for line decorations in the editor.

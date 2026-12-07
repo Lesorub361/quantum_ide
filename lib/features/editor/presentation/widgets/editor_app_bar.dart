@@ -183,14 +183,7 @@ class EditorTabBar extends ConsumerWidget {
     return Container(
       height: 42,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            palette?.canvas ?? const Color(0xFF090C14),
-            palette?.panel ?? const Color(0xFF0E121D),
-          ],
-        ),
+        color: palette?.panel ?? const Color(0xFF0E121D),
         border: Border(
           bottom: BorderSide(
             color: palette?.border ?? Colors.white.withValues(alpha: 0.07),
@@ -221,44 +214,23 @@ class EditorTabBar extends ConsumerWidget {
                     onTap: () => notifier.setActiveTab(index),
                     onSecondaryTapDown: (details) => _showTabContextMenu(context, ref, index, details.globalPosition),
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 160),
+                      duration: const Duration(milliseconds: 120),
                       curve: Curves.easeOutCubic,
-                      margin: const EdgeInsets.only(right: 5),
+                      margin: const EdgeInsets.only(right: 4),
                       padding: const EdgeInsets.fromLTRB(10, 2, 8, 2),
                       decoration: BoxDecoration(
-                        gradient: isActive
-                            ? LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  palette?.panelElevated ?? const Color(0xFF1A2234),
-                                  palette?.panel ?? const Color(0xFF141928),
-                                ],
-                              )
-                            : LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  Colors.white.withValues(alpha: 0.02),
-                                  Colors.white.withValues(alpha: 0.01),
-                                ],
-                              ),
-                        borderRadius: BorderRadius.circular(9),
-                        border: Border.all(
-                          color: isActive
-                              ? (palette?.accent ?? Colors.cyanAccent).withValues(alpha: 0.45)
-                              : (palette?.border ?? Colors.white.withValues(alpha: 0.05)),
-                          width: isActive ? 1.0 : 0.6,
+                        color: isActive
+                            ? (palette?.panelElevated ?? const Color(0xFF1A2234))
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border(
+                          top: BorderSide(
+                            color: isActive
+                                ? (palette?.accent ?? Colors.cyanAccent)
+                                : Colors.transparent,
+                            width: 2,
+                          ),
                         ),
-                        boxShadow: isActive
-                            ? [
-                                BoxShadow(
-                                  color: Colors.cyanAccent.withValues(alpha: 0.08),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ]
-                            : null,
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,

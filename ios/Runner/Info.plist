@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Quantum Ide</string>
+	<string>QuantumIDE</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -43,9 +43,42 @@
 					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
 					<key>UISceneStoryboardFile</key>
 					<string>Main</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>QuantumIDE needs photo access to attach images to AI chat.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>QuantumIDE needs microphone access for voice input.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>QuantumIDE connects to local development servers and device mirrors.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 				</dict>
 			</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>QuantumIDE needs photo access to attach images to AI chat.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>QuantumIDE needs microphone access for voice input.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>QuantumIDE connects to local development servers and device mirrors.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 		</dict>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>QuantumIDE needs photo access to attach images to AI chat.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>QuantumIDE needs microphone access for voice input.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>QuantumIDE connects to local development servers and device mirrors.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
@@ -66,5 +99,16 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>QuantumIDE needs photo access to attach images to AI chat.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>QuantumIDE needs microphone access for voice input.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>QuantumIDE connects to local development servers and device mirrors.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 </dict>
 </plist>

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 
 import '../../../core/models/chat_models.dart';
+import '../../../core/services/runtime/resilient_http.dart';
 import '../domain/ai_provider.dart';
 import 'sse_parser.dart';
 
@@ -17,7 +18,7 @@ class OpenAiResponsesProvider implements AIProvider {
     this.apiKey,
     Dio? dio,
   }) : _dio = dio ??
-            Dio(BaseOptions(
+            createResilientDio(options: BaseOptions(
               connectTimeout: const Duration(seconds: 20),
               receiveTimeout: const Duration(minutes: 30),
             ));
@@ -167,14 +168,28 @@ class OpenAiResponsesProvider implements AIProvider {
       } else if (type == 'response.output_item.added') {
         final item = json['item'];
         if (item is Map && item['type'] == 'function_call') {
-          final id = (item['call_id'] ?? item['id'] ?? '').toString();
-          calls[id] = _Fn(id, (item['name'] ?? '').toString());
+          final itemId = (item['id'] ?? '').toString();
+          final callId = (item['call_id'] ?? itemId).toString();
+          final fn = _Fn(callId, (item['name'] ?? '').toString());
+          if (itemId.isNotEmpty) calls[itemId] = fn;
+          if (callId.isNotEmpty) calls[callId] = fn;
         }
       } else if (type == 'response.function_call_arguments.delta') {
-        final id = (json['call_id'] ?? json['item_id'] ?? '').toString();
+        final id = (json['item_id'] ?? json['call_id'] ?? '').toString();
         final delta = json['delta']?.toString() ?? '';
         final fn = calls[id];
         if (fn != null) fn.args.write(delta);
+      } else if (type == 'response.function_call_arguments.done') {
+        final id = (json['item_id'] ?? json['call_id'] ?? '').toString();
+        final fn = calls[id];
+        final full = json['arguments']?.toString();
+        if (fn != null && full != null && full.isNotEmpty) {
+          fn.args.clear();
+          fn.args.write(full);
+        }
+      } else if (type == 'response.incomplete' || type == 'response.failed') {
+        yield StreamErrorEvent('Responses API: $type');
+        return;
       } else if (type == 'error') {
         final message = json['message']?.toString() ??
             (json['error'] is Map ? json['error']['message']?.toString() : null) ??

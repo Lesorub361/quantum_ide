@@ -318,7 +318,6 @@ class _GitDiffPageState extends ConsumerState<GitDiffPage> {
 
   Widget _buildHeader(AppLocalizations l10n, GitThemeColors c) {
     return GlassContainer(
-      blur: 20,
       opacity: 0.05,
       borderRadius: BorderRadius.zero,
       border: Border(bottom: BorderSide(color: c.border)),

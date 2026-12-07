@@ -331,6 +331,9 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
     final accent = palette?.accent ?? Colors.cyanAccent;
     final muted = palette?.mutedForeground ?? const Color(0xFF64748B);
     final fontFamily = _fontFamily(settings.editorFontFamily);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textColor = palette?.foreground ??
+        (isDark ? Colors.white : const Color(0xFF1E293B));
 
     final editor = CodeForge(
       key: ValueKey('forge:${file.path}'),
@@ -341,6 +344,14 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
       language: _languageFor(file.path),
       editorTheme: _buildTheme(settings, palette?.canvas),
       tabSize: 2,
+      innerPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      backgroundOpacity: 0,
+      scrollbarDecoration: ScrollbarDecoration(
+        thickness: 8,
+        thumbColor: muted.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(4),
+        showLineNumberIndicator: false,
+      ),
       codeForgeFeatures: CodeForgeFeatures(
         lineWrap: settings.wordWrap,
         enableMinimap: settings.minimap,
@@ -348,9 +359,11 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
         enableGuideLines: true,
         enableBracketPairMatching: true,
         enableGutter: settings.lineNumbers,
+        enableGutterDivider: true,
         enableLocalSuggestions: false,
         enableKeyboardSuggestions: false,
         useSpaceAsTab: true,
+        deleteFoldRangeOnDeletingFirstLine: true,
       ),
       codeForgeStyling: CodeForgeStyling(
         textStyle: TextStyle(
@@ -362,17 +375,47 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
               : const [FontFeature.disable('liga'), FontFeature.disable('calt')],
         ),
         selectionStyle: CodeSelectionStyle(
-          cursorColor: accent,
+          cursorColor: palette?.foreground ?? accent,
           selectionColor: accent.withValues(alpha: 0.28),
           cursorBubbleColor: accent,
+          currentLineColor: (palette?.panelElevated ?? Colors.white)
+              .withValues(alpha: isDark ? 0.55 : 0.35),
+        ),
+        bracketPairStyle: BracketPairStyle(
+          color: accent.withValues(alpha: 0.30),
+          style: PaintingStyle.stroke,
+        ),
+        minimapStyle: MinimapStyle(
+          width: 76,
+          backgroundColor: palette?.canvas ?? Colors.transparent,
+          overlayColor: accent.withValues(alpha: 0.10),
+          overlayHoverColor: accent.withValues(alpha: 0.20),
+          overlayBorderRadius: 4,
+        ),
+        matchedWordStyle: MatchedWordStyle(
+          currentMatchStyle: TextStyle(backgroundColor: accent.withValues(alpha: 0.55)),
+          otherMatchStyle: TextStyle(backgroundColor: accent.withValues(alpha: 0.22)),
+        ),
+        ghostTextStyle: TextStyle(
+          color: accent.withValues(alpha: 0.45),
+          fontStyle: FontStyle.italic,
+          fontFamily: fontFamily,
+          fontSize: settings.fontSize,
         ),
         gutterStyle: GutterStyle(
-          backgroundColor: palette?.panel,
+          backgroundColor: palette?.canvas,
           lineNumberStyle: TextStyle(
             color: muted,
             fontFamily: fontFamily,
             fontSize: (settings.fontSize * 0.88).clamp(11.0, 20.0),
           ),
+          activeLineNumberColor: palette?.foreground ?? textColor,
+          inactiveLineNumberColor: palette?.subtleForeground ?? muted,
+          errorLineNumberColor: palette?.danger ?? Colors.redAccent,
+          warningLineNumberColor: palette?.warning ?? Colors.orangeAccent,
+          foldedIconColor: muted,
+          unfoldedIconColor: palette?.subtleForeground ?? muted,
+          foldedLineHighlightColor: accent.withValues(alpha: 0.10),
         ),
       ),
       customCodeSnippets: _snippetsFor(file.path),

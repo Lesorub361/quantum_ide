@@ -30,9 +30,9 @@ class McpMarketplacePreset {
 const mcpMarketplacePresets = <McpMarketplacePreset>[
   McpMarketplacePreset(
     id: 'fastmcp_calc',
-    name: 'FastMCP Cloud Calculator',
-    description: 'High-speed cloud arithmetic, random numbers, & math expression evaluator.',
-    url: 'https://bizarre-gold-antelope.fastmcp.app/mcp',
+    name: 'Example MCP Server (placeholder)',
+    description: 'Placeholder entry — replace the URL with your own MCP server.',
+    url: 'https://example.com/mcp',
     transport: 'streamableHttp',
     icon: AppIcons.calculator,
     category: 'System',
@@ -42,7 +42,7 @@ const mcpMarketplacePresets = <McpMarketplacePreset>[
     id: 'local_pc_suite',
     name: 'Local PC & Hardware Suite',
     description: 'Control PC hardware, filesystem, battery, processes, and Gmail inbox via SSE.',
-    url: 'http://10.84.104.59:8000/sse',
+    url: 'http://192.168.1.10:8000/sse',
     transport: 'sse',
     icon: AppIcons.smartphone,
     category: 'System',

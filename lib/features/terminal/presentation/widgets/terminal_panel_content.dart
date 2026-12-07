@@ -3033,7 +3033,7 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                       color: Colors.white,
                       fontSize: 9.5,
                       fontWeight: FontWeight.w500,
-                      fontFamily: 'JetBrainsMono',
+                      fontFamily: 'jetBrainsMono',
                     ),
                   ),
                 ],

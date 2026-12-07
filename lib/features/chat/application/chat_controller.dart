@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:quantum_ide/app/theme/theme_controller.dart';
 import 'package:quantum_ide/core/db/app_database.dart';
 import 'package:quantum_ide/core/models/chat_models.dart';
 import 'package:quantum_ide/features/agent/data/agent_engine.dart';
@@ -506,6 +505,8 @@ class ChatController extends StateNotifier<ChatState> {
           break;
         case AgentReasoningDeltaEvent():
         case AgentStepStartedEvent():
+        case AgentRunStartedEvent():
+        case AgentBudgetExhaustedEvent():
           break;
         case AgentTextDeltaEvent(:final text):
           buffer.write(text);
@@ -719,9 +720,8 @@ class ChatController extends StateNotifier<ChatState> {
   }
 
   ConfirmationPolicy get _policy {
-    return ref.read(themeModeProvider).isDark
-        ? ConfirmationPolicy.destructiveOnly
-        : ConfirmationPolicy.autonomous;
+    // Safe default: ask before destructive actions regardless of theme.
+    return ConfirmationPolicy.destructiveOnly;
   }
 
   Future<List<ChatMessage>> _buildHistory(

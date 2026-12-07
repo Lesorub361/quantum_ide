@@ -1375,7 +1375,7 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
                             style: TextStyle(
                               fontSize: 12,
                               color: cs.onSurfaceVariant,
-                              fontFamily: 'JetBrainsMono',
+                              fontFamily: 'jetBrainsMono',
                             ),
                           ),
                         ],

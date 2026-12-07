@@ -83,12 +83,11 @@ class InlineToolCalls {
       final start = functions[i].end;
       final end = i + 1 < functions.length ? functions[i + 1].start : inner.length;
       final args = _parseParams(inner.substring(start, end));
-      if (args.isEmpty) continue;
       calls.add(
         ToolCallInfo(
           id: 'xml_${idBase + i}_$name',
           name: name,
-          argumentsJson: jsonEncode(args),
+          argumentsJson: args.isEmpty ? '{}' : jsonEncode(args),
         ),
       );
     }

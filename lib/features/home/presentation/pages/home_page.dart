@@ -1501,115 +1501,6 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  Widget _buildVersionChip(BuildContext context) {
-    final updateState = ref.watch(appUpdateServiceProvider);
-    final theme = Theme.of(context);
-    final l10n = AppLocalizations.of(context)!;
-    final hasUpdate = updateState.hasUpdate;
-
-    return InkWell(
-      onTap: () async {
-        if (hasUpdate && updateState.updateInfo != null) {
-          _showUpdateDialog(context, updateState.updateInfo!);
-          return;
-        }
-
-        final messenger = ScaffoldMessenger.of(context);
-        messenger.hideCurrentSnackBar();
-        messenger.showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Text(l10n.checkingUpdatesMsg),
-              ],
-            ),
-            duration: const Duration(seconds: 4),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-
-        final info = await ref
-            .read(appUpdateServiceProvider.notifier)
-            .checkForUpdates();
-        if (!context.mounted) return;
-        messenger.hideCurrentSnackBar();
-
-        if (info != null) {
-          _showUpdateDialog(context, info);
-        } else {
-          final latestState = ref.read(appUpdateServiceProvider);
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text(
-                latestState.errorMessage ??
-                    l10n.upToDateVersionMsg(latestState.currentVersion),
-              ),
-              backgroundColor: latestState.errorMessage != null
-                  ? Colors.redAccent
-                  : null,
-              duration: const Duration(seconds: 3),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
-      },
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: hasUpdate
-              ? Colors.amber.withValues(alpha: 0.15)
-              : theme.colorScheme.onSurface.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: hasUpdate
-                ? Colors.amber.withValues(alpha: 0.6)
-                : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1),
-            width: 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (hasUpdate) ...[
-              Container(
-                width: 6,
-                height: 6,
-                decoration: const BoxDecoration(
-                  color: Colors.amber,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 5),
-            ],
-            Text(
-              'v${updateState.currentVersion}',
-              style: GoogleFonts.firaCode(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: hasUpdate
-                    ? Colors.amber
-                    : theme.colorScheme.onSurface.withValues(alpha: 0.8),
-              ),
-            ),
-            if (hasUpdate) ...[
-              const SizedBox(width: 4),
-              const Icon(LucideIcons.arrow_up, size: 12, color: Colors.amber),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
 
   Widget _buildAppUpdateBanner(BuildContext context) {
     final updateState = ref.watch(appUpdateServiceProvider);
@@ -2733,6 +2624,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   void _showDeveloperToolsSheet(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
+    final lang = Localizations.localeOf(context).languageCode;
     final tools = [
       (
         icon: LucideIcons.package,
@@ -2814,9 +2706,20 @@ class _HomePageState extends ConsumerState<HomePage> {
           context.push('/explorer');
         },
       ),
+      (
+        icon: LucideIcons.cpu,
+        title: 'PocketStrike',
+        subtitle: lang == 'ru'
+            ? 'Локальные модели и чат без сети'
+            : 'Local models & offline chat',
+        color: const Color(0xFFA78BFA),
+        onTap: () {
+          Navigator.pop(context);
+          context.push('/pocketstrike');
+        },
+      ),
     ];
 
-    final lang = Localizations.localeOf(context).languageCode;
     String sectionLabel(String id) => switch (id) {
           'packages' => lang == 'ru' ? 'Пакеты и сборка' : 'Packages & build',
           'network' => lang == 'ru' ? 'Сеть и доступ' : 'Network & remote',
@@ -2824,7 +2727,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         };
     const groupOrder = ['packages', 'network', 'data'];
     final grouped = <String, List<int>>{
-      'packages': [0, 4],
+      'packages': [0, 4, 8],
       'network': [1, 3, 5, 6],
       'data': [2, 7],
     };

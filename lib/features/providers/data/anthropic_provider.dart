@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 
 import '../../../core/models/chat_models.dart';
+import '../../../core/services/runtime/resilient_http.dart';
 import '../domain/ai_provider.dart';
 import '../domain/provider_types.dart';
 import 'sse_parser.dart';
@@ -15,7 +16,7 @@ class AnthropicProvider implements AIProvider {
     this.apiKey,
     Dio? dio,
   }) : _dio = dio ??
-            Dio(BaseOptions(
+            createResilientDio(options: BaseOptions(
               connectTimeout: const Duration(seconds: 20),
               receiveTimeout: const Duration(minutes: 30),
             ));

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 
 import '../../../core/models/chat_models.dart';
+import '../../../core/services/runtime/resilient_http.dart';
 import '../domain/ai_provider.dart';
 import '../domain/provider_types.dart';
 import 'openai_streaming.dart';
@@ -21,7 +22,7 @@ class OpenAiCompatibleProvider implements AIProvider {
     this.apiKey,
     Dio? dio,
   }) : _dio = dio ??
-            Dio(BaseOptions(
+            createResilientDio(options: BaseOptions(
               connectTimeout: const Duration(seconds: 20),
               receiveTimeout: const Duration(minutes: 30),
             ));
@@ -243,7 +244,8 @@ class OpenAiCompatibleProvider implements AIProvider {
             status == 503 ||
             status == 504 ||
             e.type == DioExceptionType.connectionTimeout ||
-            e.type == DioExceptionType.receiveTimeout;
+            e.type == DioExceptionType.receiveTimeout ||
+            e.type == DioExceptionType.connectionError;
         if (isRetryable && attempt + 1 < maxAttempts) {
           final retryAfter = int.tryParse(
             e.response?.headers.value('retry-after') ?? '',

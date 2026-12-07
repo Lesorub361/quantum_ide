@@ -78,7 +78,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     await tester.runAsync(() async {
-      await _captureRepaintKey(phoneKey, '/root/projects/quantum_ide/foto/01_phone_packages_current.png');
+      await _captureRepaintKey(phoneKey, '${Directory.systemTemp.path}/quantum_ide_screenshots/01_phone_packages_current.png');
     });
 
     // 2. Tablet Viewport (1024 x 768)
@@ -111,7 +111,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     await tester.runAsync(() async {
-      await _captureRepaintKey(tabletKey, '/root/projects/quantum_ide/foto/02_tablet_packages_current.png');
+      await _captureRepaintKey(tabletKey, '${Directory.systemTemp.path}/quantum_ide_screenshots/02_tablet_packages_current.png');
     });
   });
 }

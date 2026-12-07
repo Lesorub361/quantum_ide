@@ -12,7 +12,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/services/cli_installer_service.dart';
-import 'package:quantum_ide/core/services/package_service.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/core/theme/conduit_palette.dart';
@@ -385,6 +384,13 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     final models = ref.read(roxumChatProvider.notifier).availableModels(settings);
     final session = chatState.currentSession;
 
+    // Auto-scroll while the agent streams, unless the user scrolled up.
+    ref.listen(roxumChatProvider, (prev, next) {
+      if (next.isGenerating && !_showScrollToBottom) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+      }
+    });
+
     final systemIsDark = Theme.of(context).brightness == Brightness.dark;
     final palette = settings.syncAppWithTerminalPalette
         ? resolveConduitPalette(settings.terminalTheme)
@@ -453,7 +459,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
 
     return Theme(
       data: panelTheme,
-      child: Container(
+      child: Material(
         color: bgColor,
         child: SafeArea(
           top: true,
@@ -606,7 +612,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
 
                   // ── Unified Modern Composer ──
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+                    padding: EdgeInsets.fromLTRB(
+                        10, 4, 10, 8 + MediaQuery.viewInsetsOf(context).bottom),
                     child: wrapExpanded(
                       _buildUnifiedComposer(
                         context: context,
@@ -1260,28 +1267,31 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
 
               // Bottom action bar inside card (height 36px)
               Container(
-                height: 36,
-                padding: const EdgeInsets.fromLTRB(10, 0, 8, 4),
+                height: 40,
+                padding: const EdgeInsets.fromLTRB(8, 0, 6, 0),
                 child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _composerIconBtn(
-                      icon: LucideIcons.paperclip,
-                      tooltip: l10n.attachFileTooltip,
-                      color: mutedColor,
-                      onTap: chatState.isGenerating
-                          ? null
-                          : () => _pickAttachment(imagesOnly: false),
-                    ),
-                    const Spacer(),
-                    _composerIconBtn(
-                      icon: LucideIcons.image,
-                      tooltip: l10n.attachPhotoTooltip,
-                      color: mutedColor,
-                      onTap: chatState.isGenerating
-                          ? null
-                          : () => _pickAttachment(imagesOnly: true),
-                    ),
-                    const Spacer(),
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      _composerIconBtn(
+                        icon: LucideIcons.paperclip,
+                        tooltip: l10n.attachFileTooltip,
+                        color: mutedColor,
+                        onTap: chatState.isGenerating
+                            ? null
+                            : () => _pickAttachment(imagesOnly: false),
+                      ),
+                      const SizedBox(width: 4),
+                      _composerIconBtn(
+                        icon: LucideIcons.image,
+                        tooltip: l10n.attachPhotoTooltip,
+                        color: mutedColor,
+                        onTap: chatState.isGenerating
+                            ? null
+                            : () => _pickAttachment(imagesOnly: true),
+                      ),
+                    ]),
+                    const SizedBox(width: 4),
                     _buildCompactModePill(
                       mode: chatState.chatMode,
                       textColor: textColor,
@@ -1289,20 +1299,22 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       isDark: isDark,
                       l10n: l10n,
                     ),
-                    const Spacer(),
-                    _buildCompactModelPill(
-                        context: context,
-                        models: models,
-                        selectedModel: selectedModel,
-                        isRefreshing: chatState.isRefreshingModels,
-                        textColor: textColor,
-                        mutedColor: mutedColor,
-                        accentColor: accentColor,
-                        surfaceColor: surfaceColor,
-                        isDark: isDark,
-                        l10n: l10n,
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: _buildCompactModelPill(
+                          context: context,
+                          models: models,
+                          selectedModel: selectedModel,
+                          isRefreshing: chatState.isRefreshingModels,
+                          textColor: textColor,
+                          mutedColor: mutedColor,
+                          accentColor: accentColor,
+                          surfaceColor: surfaceColor,
+                          isDark: isDark,
+                          l10n: l10n,
+                      ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 4),
                     _buildTelemetryPill(
                       context: context,
                       chatState: chatState,
@@ -1312,7 +1324,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       accentColor: accentColor,
                       l10n: l10n,
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 4),
                     Builder(
                       builder: (btnContext) {
                         final queueReady = chatState.isGenerating && canSend;
@@ -1467,54 +1479,6 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     );
     if (choice == 'now') _sendNow();
     if (choice == 'queue') _enqueuePrompt();
-  }
-
-  Widget _thinkingChip({
-    required RoxumChatState chatState,
-    required RoxumModelOption? selectedModel,
-    required Color textColor,
-    required Color mutedColor,
-  }) {
-    final settings = ref.watch(settingsProvider);
-    final connection = AiConnection.findForModel(
-      selectedModel?.id,
-      settings.aiConnectionsJson,
-    );
-    final effort = connection?.effort ?? chatState.thinkingEffort;
-    return PopupMenuButton<String>(
-      tooltip: 'Мышление',
-      padding: EdgeInsets.zero,
-      onSelected: (value) => ref
-          .read(roxumChatProvider.notifier)
-          .setThinkingEffort(value, selectedModel?.id),
-      itemBuilder: (context) => [
-        for (final level in AiConnection.efforts)
-          PopupMenuItem(
-            value: level,
-            height: 36,
-            child: Text(AiConnection.effortLabel(level)),
-          ),
-      ],
-      child: Container(
-        height: 24,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        decoration: BoxDecoration(
-          color: textColor.withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(LucideIcons.brain_circuit, size: 12, color: mutedColor),
-            const SizedBox(width: 3),
-            Text(
-              AiConnection.effortLabel(effort),
-              style: TextStyle(fontSize: 10.5, color: textColor),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Widget _buildCompactModePill({
@@ -1966,265 +1930,6 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 400),
             child: buildContent(dialogCtx),
-          ),
-        ),
-      );
-    }
-  }
-
-  Future<void> _showModelPickerDialog(
-    BuildContext context,
-    List<RoxumModelOption> initialModels,
-    String currentSelectedId,
-    Color accentColor,
-  ) async {
-    String query = '';
-    String filterTab = 'ALL'; // ALL, FREE, or provider name
-    final isNarrow = MediaQuery.sizeOf(context).width < 600;
-
-    Widget buildPickerBody(BuildContext modalCtx) {
-      final l10n = AppLocalizations.of(modalCtx)!;
-      return StatefulBuilder(
-        builder: (ctx, setModalState) {
-          return Consumer(
-            builder: (context, modalRef, _) {
-              final chatState = modalRef.watch(roxumChatProvider);
-              final settings = modalRef.watch(settingsProvider);
-              final models = modalRef
-                  .read(roxumChatProvider.notifier)
-                  .availableModels(settings);
-              final providers = <String>{
-                for (final m in models) m.provider,
-              }.toList();
-
-              final filtered = models.where((m) {
-                if (filterTab == 'FREE' && !m.isFree) return false;
-                if (filterTab != 'ALL' &&
-                    filterTab != 'FREE' &&
-                    m.provider != filterTab) {
-                  return false;
-                }
-                if (query.isNotEmpty) {
-                  final q = query.toLowerCase();
-                  return m.name.toLowerCase().contains(q) ||
-                      m.model.toLowerCase().contains(q) ||
-                      m.provider.toLowerCase().contains(q);
-                }
-                return true;
-              }).toList();
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
-                    child: Row(
-                      children: [
-                        Icon(LucideIcons.sparkles,
-                            size: 18, color: accentColor),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            l10n.selectModelTitle,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: chatState.isRefreshingModels
-                              ? null
-                              : () => modalRef
-                                  .read(roxumChatProvider.notifier)
-                                  .refreshAllModels(),
-                          icon: chatState.isRefreshingModels
-                              ? const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(LucideIcons.refresh_cw, size: 17),
-                          tooltip: l10n.refreshModelsTooltip,
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: TextField(
-                      autofocus: !isNarrow,
-                      decoration: InputDecoration(
-                        prefixIcon: const Icon(LucideIcons.search, size: 17),
-                        hintText: l10n.searchModelHint,
-                        isDense: true,
-                        border: const OutlineInputBorder(),
-                      ),
-                      onChanged: (v) => setModalState(() => query = v.trim()),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      children: [
-                        ChoiceChip(
-                          label: Text(l10n.allModelsCount(models.length)),
-                          selected: filterTab == 'ALL',
-                          onSelected: (_) =>
-                              setModalState(() => filterTab = 'ALL'),
-                        ),
-                        const SizedBox(width: 6),
-                        ChoiceChip(
-                          label: Text(
-                            l10n.freeModelsCount(
-                              models.where((m) => m.isFree).length,
-                            ),
-                          ),
-                          selected: filterTab == 'FREE',
-                          selectedColor:
-                              const Color(0xFF22C55E).withValues(alpha: 0.25),
-                          onSelected: (_) =>
-                              setModalState(() => filterTab = 'FREE'),
-                        ),
-                        for (final prov in providers) ...[
-                          const SizedBox(width: 6),
-                          ChoiceChip(
-                            label: Text(prov),
-                            selected: filterTab == prov,
-                            onSelected: (_) =>
-                                setModalState(() => filterTab = prov),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: filtered.isEmpty
-                        ? Center(child: Text(l10n.noModelsFound))
-                        : ListView.builder(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            itemCount: filtered.length,
-                            itemBuilder: (_, i) {
-                              final m = filtered[i];
-                              final isSel = m.id ==
-                                  (chatState.selectedModelId ??
-                                      currentSelectedId);
-                              return ListTile(
-                                dense: true,
-                                selected: isSel,
-                                leading: Icon(
-                                  isSel
-                                      ? Icons.check_circle
-                                      : LucideIcons.cpu,
-                                  size: 16,
-                                  color: isSel ? accentColor : null,
-                                ),
-                                title: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        m.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    if (m.isFree)
-                                      Container(
-                                        margin: const EdgeInsets.only(left: 6),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 5,
-                                          vertical: 1,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFF22C55E)
-                                              .withValues(alpha: 0.2),
-                                          borderRadius:
-                                              BorderRadius.circular(4),
-                                        ),
-                                        child: const Text(
-                                          'FREE',
-                                          style: TextStyle(
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.w700,
-                                            color: Color(0xFF22C55E),
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                subtitle: Text(
-                                  '${m.provider} • ${m.model}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 11),
-                                ),
-                                onTap: () {
-                                  modalRef
-                                      .read(roxumChatProvider.notifier)
-                                      .selectModel(m.id);
-                                  Navigator.of(modalCtx).pop();
-                                },
-                              );
-                            },
-                          ),
-                  ),
-                  const Divider(height: 1),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextButton(
-                          onPressed: () {
-                            Navigator.of(modalCtx).pop();
-                            showAiConnectionsSheet(context, ref);
-                          },
-                          child: Text(l10n.configureApiButton),
-                        ),
-                        const SizedBox(width: 6),
-                        TextButton(
-                          onPressed: () => Navigator.of(modalCtx).pop(),
-                          child: Text(l10n.close),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              );
-            },
-          );
-        },
-      );
-    }
-
-    if (isNarrow) {
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        builder: (sheetCtx) {
-          final maxHeight = MediaQuery.sizeOf(sheetCtx).height * 0.85;
-          return SizedBox(
-            height: maxHeight,
-            child: buildPickerBody(sheetCtx),
-          );
-        },
-      );
-    } else {
-      await showDialog<void>(
-        context: context,
-        builder: (dialogCtx) => Dialog(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480, maxHeight: 540),
-            child: buildPickerBody(dialogCtx),
           ),
         ),
       );
@@ -3499,396 +3204,6 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         ),
       );
     }
-  }
-
-  Future<void> _showProvidersDialog(
-    BuildContext context,
-    Color accentColor,
-  ) async {
-    final s = ref.read(settingsProvider);
-    final openRouterCtrl = TextEditingController(text: s.openrouterApiKey);
-    final customUrlCtrl = TextEditingController(text: s.customApiBaseUrl);
-    final customKeyCtrl = TextEditingController(text: s.customApiKey);
-    final geminiCtrl = TextEditingController(text: s.geminiApiKey);
-    final deepseekCtrl = TextEditingController(text: s.deepseekApiKey);
-    final openaiCtrl = TextEditingController(text: s.openaiApiKey);
-    final anthropicCtrl = TextEditingController(text: s.anthropicApiKey);
-    final groqCtrl = TextEditingController(text: s.groqApiKey);
-    final xaiCtrl = TextEditingController(text: s.xaiApiKey);
-    final mistralCtrl = TextEditingController(text: s.mistralApiKey);
-    String discoveredPrimaryModel = s.customApiModel;
-
-    OpenRouterKeyLimits? limitsPreview;
-    String? limitsError;
-    bool checkingLimits = false;
-
-    List<String> fetchedModels = const [];
-    String? modelsError;
-    bool fetchingModels = false;
-
-    await showDialog<void>(
-      context: context,
-      builder: (dialogCtx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            final l10n = AppLocalizations.of(ctx)!;
-            return AlertDialog(
-              title: Row(
-                children: [
-                  Icon(LucideIcons.plug, size: 18, color: accentColor),
-                  const SizedBox(width: 8),
-                  Text(
-                    l10n.providersAndApiTitle,
-                    style: const TextStyle(fontSize: 16),
-                  ),
-                ],
-              ),
-              content: SizedBox(
-                width: 420,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'OpenRouter',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: openRouterCtrl,
-                        obscureText: true,
-                        decoration: InputDecoration(
-                          labelText: AppLocalizations.of(context)!.scrOpenrouterApiKeySkOrV14cb859,
-                          isDense: true,
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          OutlinedButton.icon(
-                            onPressed: checkingLimits
-                                ? null
-                                : () async {
-                                    final key = openRouterCtrl.text.trim();
-                                    if (key.isEmpty) return;
-                                    setModalState(() {
-                                      checkingLimits = true;
-                                      limitsError = null;
-                                    });
-                                    try {
-                                      final res = await RoxumAiClient
-                                          .fetchOpenRouterKeyLimits(key);
-                                      if (!ctx.mounted) return;
-                                      setModalState(() {
-                                        limitsPreview = res;
-                                        checkingLimits = false;
-                                      });
-                                    } catch (e) {
-                                      if (!ctx.mounted) return;
-                                      setModalState(() {
-                                        limitsError = e.toString();
-                                        checkingLimits = false;
-                                      });
-                                    }
-                                  },
-                            icon: checkingLimits
-                                ? const SizedBox(
-                                    width: 12,
-                                    height: 12,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.speed, size: 14),
-                            label: Text(l10n.checkLimitsBtn),
-                          ),
-                        ],
-                      ),
-                      if (limitsError != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            limitsError!,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Colors.redAccent,
-                            ),
-                          ),
-                        ),
-                      if (limitsPreview != null)
-                        Container(
-                          margin: const EdgeInsets.only(top: 6),
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: accentColor.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                l10n.keyLabel(limitsPreview!.label),
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                l10n.spentTotalAndToday(
-                                  limitsPreview!.usageUsd.toStringAsFixed(4),
-                                  limitsPreview!.usageDailyUsd
-                                      .toStringAsFixed(4),
-                                ),
-                                style: const TextStyle(fontSize: 11),
-                              ),
-                              if (limitsPreview!.limitRemainingUsd != null)
-                                Text(
-                                  l10n.remainingLimitLabel(
-                                    limitsPreview!.limitRemainingUsd!
-                                        .toStringAsFixed(2),
-                                  ),
-                                  style: const TextStyle(fontSize: 11),
-                                ),
-                              if (limitsPreview!.freeDailyRemaining != null)
-                                Text(
-                                  l10n.freeRequestsTodayLabel(
-                                    limitsPreview!.freeDailyRemaining!,
-                                    limitsPreview!.freeDailyLimit!,
-                                  ),
-                                  style: const TextStyle(fontSize: 11),
-                                ),
-                            ],
-                          ),
-                        ),
-                      const Divider(height: 20),
-                      Text(
-                        l10n.localAiCustomOpenAiTitle,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: customUrlCtrl,
-                        decoration: InputDecoration(
-                          labelText: l10n.serverUrlHintLabel,
-                          isDense: true,
-                          border: const OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: customKeyCtrl,
-                        obscureText: true,
-                        decoration: InputDecoration(
-                          labelText: l10n.bearerTokenLabel,
-                          isDense: true,
-                          border: const OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      OutlinedButton.icon(
-                        onPressed: fetchingModels
-                            ? null
-                            : () async {
-                                setModalState(() {
-                                  fetchingModels = true;
-                                  modelsError = null;
-                                });
-                                try {
-                                  final list =
-                                      await RoxumAiClient.fetchRemoteModels(
-                                    baseUrl: customUrlCtrl.text.trim(),
-                                    apiKey: customKeyCtrl.text.trim(),
-                                  );
-                                  if (!ctx.mounted) return;
-                                  setModalState(() {
-                                    fetchedModels = list;
-                                    if (list.isNotEmpty) {
-                                      discoveredPrimaryModel = list.first;
-                                    }
-                                    fetchingModels = false;
-                                  });
-                                } catch (e) {
-                                  if (!ctx.mounted) return;
-                                  setModalState(() {
-                                    modelsError = e.toString();
-                                    fetchingModels = false;
-                                  });
-                                }
-                              },
-                        icon: fetchingModels
-                            ? const SizedBox(
-                                width: 12,
-                                height: 12,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.search, size: 14),
-                        label: Text(l10n.autoFindModelsBtn),
-                      ),
-                      if (modelsError != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            modelsError!,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Colors.redAccent,
-                            ),
-                          ),
-                        ),
-                      if (fetchedModels.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: fetchedModels.map((id) {
-                              final isSelected = discoveredPrimaryModel == id;
-                              return ChoiceChip(
-                                label: Text(
-                                  id,
-                                  style: const TextStyle(fontSize: 11),
-                                ),
-                                selected: isSelected,
-                                onSelected: (_) => setModalState(
-                                  () => discoveredPrimaryModel = id,
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ),
-                      const Divider(height: 20),
-                      Text(
-                        l10n.otherCloudProvidersTitle,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: geminiCtrl,
-                        obscureText: true,
-                        decoration: InputDecoration(
-                          labelText: AppLocalizations.of(context)!.scrGoogleGeminiApiKey8b5435,
-                          isDense: true,
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: deepseekCtrl,
-                        obscureText: true,
-                        decoration: InputDecoration(
-                          labelText: AppLocalizations.of(context)!.scrDeepseekApiKeyce51a0,
-                          isDense: true,
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: openaiCtrl,
-                        obscureText: true,
-                        decoration: InputDecoration(
-                          labelText: AppLocalizations.of(context)!.scrOpenaiApiKeyed0504,
-                          isDense: true,
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: anthropicCtrl,
-                        obscureText: true,
-                        decoration: InputDecoration(
-                          labelText: AppLocalizations.of(context)!.scrAnthropicClaudeApiKeye0b9b6,
-                          isDense: true,
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: groqCtrl,
-                        obscureText: true,
-                        decoration: InputDecoration(
-                          labelText: AppLocalizations.of(context)!.scrGroqApiKey1edb3d,
-                          isDense: true,
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: xaiCtrl,
-                        obscureText: true,
-                        decoration: InputDecoration(
-                          labelText: AppLocalizations.of(context)!.scrXaiGrokApiKey055efa,
-                          isDense: true,
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: mistralCtrl,
-                        obscureText: true,
-                        decoration: InputDecoration(
-                          labelText: AppLocalizations.of(context)!.scrMistralApiKey81c3ad,
-                          isDense: true,
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogCtx).pop(),
-                  child: Text(l10n.cancel),
-                ),
-                FilledButton(
-                  onPressed: () async {
-                    final notifier = ref.read(settingsProvider.notifier);
-                    await notifier.setOpenrouterApiKey(
-                      openRouterCtrl.text.trim(),
-                    );
-                    await notifier.setCustomApiBaseUrl(
-                      customUrlCtrl.text.trim(),
-                    );
-                    await notifier.setCustomApiKey(customKeyCtrl.text.trim());
-                    await notifier.setCustomApiModel(
-                      discoveredPrimaryModel.trim(),
-                    );
-                    await notifier.setGeminiApiKey(geminiCtrl.text.trim());
-                    await notifier.setDeepseekApiKey(deepseekCtrl.text.trim());
-                    await notifier.setOpenaiApiKey(openaiCtrl.text.trim());
-                    await notifier.setAnthropicApiKey(
-                      anthropicCtrl.text.trim(),
-                    );
-                    await notifier.setGroqApiKey(groqCtrl.text.trim());
-                    await notifier.setXaiApiKey(xaiCtrl.text.trim());
-                    await notifier.setMistralApiKey(mistralCtrl.text.trim());
-                    final chatNotifier = ref.read(roxumChatProvider.notifier);
-                    chatNotifier.refreshAllModels();
-                    if (openRouterCtrl.text.trim().isNotEmpty) {
-                      chatNotifier.refreshOpenRouterLimits();
-                    }
-                    if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
-                  },
-                  child: Text(l10n.saveBtn),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-    openRouterCtrl.dispose();
-    customUrlCtrl.dispose();
-    customKeyCtrl.dispose();
-    geminiCtrl.dispose();
-    deepseekCtrl.dispose();
-    openaiCtrl.dispose();
-    anthropicCtrl.dispose();
-    groqCtrl.dispose();
-    xaiCtrl.dispose();
-    mistralCtrl.dispose();
   }
 
 

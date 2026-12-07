@@ -1,11 +1,9 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
 
 class GlassContainer extends ConsumerWidget {
   final Widget child;
-  final double? blur;
   final double? opacity;
   final Color color;
   final BorderRadius? borderRadius;
@@ -16,7 +14,6 @@ class GlassContainer extends ConsumerWidget {
   const GlassContainer({
     super.key,
     required this.child,
-    this.blur,
     this.opacity,
     this.color = Colors.white,
     this.borderRadius,
@@ -28,14 +25,13 @@ class GlassContainer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final userOpacity = ref.watch(settingsProvider.select((s) => s.glassmorphismOpacity));
-    const effectiveBlur = 0.0;
     final effectiveOpacity = opacity ?? userOpacity;
 
     Widget current = Container(
       padding: padding,
       decoration: BoxDecoration(
         color: gradientColors == null ? color.withValues(alpha: effectiveOpacity) : null,
-        gradient: gradientColors != null 
+        gradient: gradientColors != null
           ? LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -51,15 +47,7 @@ class GlassContainer extends ConsumerWidget {
       child: child,
     );
 
-    if (effectiveBlur > 0) {
-      current = ClipRRect(
-        borderRadius: borderRadius ?? BorderRadius.zero,
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: effectiveBlur, sigmaY: effectiveBlur),
-          child: current,
-        ),
-      );
-    } else if (borderRadius != null && borderRadius != BorderRadius.zero) {
+    if (borderRadius != null && borderRadius != BorderRadius.zero) {
       current = ClipRRect(
         borderRadius: borderRadius!,
         child: current,
@@ -75,7 +63,6 @@ class GlassAppBar extends ConsumerWidget implements PreferredSizeWidget {
   final List<Widget>? actions;
   final Widget? leading;
   final PreferredSizeWidget? bottom;
-  final double? blur;
   final double? opacity;
 
   const GlassAppBar({
@@ -84,14 +71,12 @@ class GlassAppBar extends ConsumerWidget implements PreferredSizeWidget {
     this.actions,
     this.leading,
     this.bottom,
-    this.blur,
     this.opacity,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final userOpacity = ref.watch(settingsProvider.select((s) => s.glassmorphismOpacity));
-    const effectiveBlur = 0.0;
     final effectiveOpacity = opacity ?? userOpacity;
 
     final Widget appBar = AppBar(
@@ -122,14 +107,6 @@ class GlassAppBar extends ConsumerWidget implements PreferredSizeWidget {
       ),
     );
 
-    if (effectiveBlur > 0) {
-      return ClipRRect(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: effectiveBlur, sigmaY: effectiveBlur),
-          child: appBar,
-        ),
-      );
-    }
     return ClipRRect(child: appBar);
   }
 
@@ -138,4 +115,3 @@ class GlassAppBar extends ConsumerWidget implements PreferredSizeWidget {
         kToolbarHeight + (bottom?.preferredSize.height ?? 0),
       );
 }
-

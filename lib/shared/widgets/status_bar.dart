@@ -232,14 +232,6 @@ class StatusBar extends ConsumerWidget {
                       ),
                       SizedBox(width: isNarrow ? 5 : 8),
 
-                      if (!isNarrow) ...[
-                        _StatusBarPill(
-                          label: 'UTF-8',
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-
                       // Language pill with genuine file/language icon from FileIconHelper
                       Builder(
                         builder: (context) {
@@ -1469,15 +1461,11 @@ class _ShizukuStatusChip extends StatelessWidget {
             borderRadius: BorderRadius.circular(4),
             onTap: () async {
               if (isReady) {
-                final ok = await bridge.trimBackgroundMemory();
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text(
-                      ok
-                          ? 'Shizuku: фоновая память очищена (am kill-all, uid=${bridge.uid})'
-                          : 'Shizuku активен (uid=${bridge.uid})',
-                    ),
+                    content: Text('Shizuku активен (uid=${bridge.uid}). '
+                        'Очистка памяти — в диспетчере задач.'),
                     backgroundColor: Colors.teal.shade700,
                     duration: const Duration(seconds: 2),
                   ),

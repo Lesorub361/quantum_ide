@@ -8637,6 +8637,14 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
       hasActiveFolds,
     );
 
+    _drawCurrentLineHighlight(
+      canvas,
+      offset,
+      firstVisibleLine,
+      lastVisibleLine,
+      hasActiveFolds,
+    );
+
     _drawLineHighlight(
       canvas,
       offset,
@@ -11284,6 +11292,33 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
         currentY += lineHeight;
       }
     }
+  }
+
+  void _drawCurrentLineHighlight(
+    Canvas canvas,
+    Offset offset,
+    int firstVisibleLine,
+    int lastVisibleLine,
+    bool hasActiveFolds,
+  ) {
+    final color = _selectionStyle.currentLineColor;
+    if (color == null || !focusNode.hasFocus || _readOnly) return;
+    final caretLine =
+        controller.getLineAtOffset(controller.selection.extentOffset);
+    if (caretLine < firstVisibleLine || caretLine > lastVisibleLine) return;
+    if (hasActiveFolds && _isLineFolded(caretLine)) return;
+
+    final lineY = _getLineYOffset(caretLine, hasActiveFolds);
+    final lineHeight =
+        lineWrap ? _getWrappedLineHeight(caretLine) : _lineHeight;
+    final screenY =
+        offset.dy + (innerPadding?.top ?? 0) + lineY - vscrollController.offset;
+    final screenX = offset.dx + _gutterWidth + (innerPadding?.left ?? 0);
+    final width = size.width - _gutterWidth - (innerPadding?.horizontal ?? 0);
+    canvas.drawRect(
+      Rect.fromLTWH(screenX, screenY, width, lineHeight),
+      Paint()..color = color,
+    );
   }
 
   void _drawLineHighlight(

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter/foundation.dart';
@@ -24,6 +25,10 @@ void main() {
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
+
+      // All Google Fonts families are bundled in assets/fonts; never fetch
+      // from the network so the UI is identical offline.
+      GoogleFonts.config.allowRuntimeFetching = false;
 
       // One SharedPreferences instance for QuantumIDE and the embedded
       // PocketStrike workstation (both read it through sharedPreferencesProvider).

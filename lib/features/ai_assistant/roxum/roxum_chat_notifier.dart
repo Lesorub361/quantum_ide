@@ -92,6 +92,7 @@ class RoxumTimelineItem {
         existedBefore: j['existedBefore'] != false,
         addedLines: (j['addedLines'] as num?)?.toInt() ?? 0,
         removedLines: (j['removedLines'] as num?)?.toInt() ?? 0,
+        restored: true,
       );
 
   Map<String, dynamic> toJson() => {
@@ -140,6 +141,7 @@ class RoxumConversationTurn {
   final List<String> attachmentNames;
   final RoxumUsageStats usage;
   final bool isError;
+  final bool budgetExhausted;
   final DateTime timestamp;
 
   const RoxumConversationTurn({
@@ -154,6 +156,7 @@ class RoxumConversationTurn {
     this.attachmentNames = const [],
     this.usage = const RoxumUsageStats(),
     this.isError = false,
+    this.budgetExhausted = false,
     required this.timestamp,
   });
 
@@ -168,6 +171,7 @@ class RoxumConversationTurn {
     List<String>? attachmentNames,
     RoxumUsageStats? usage,
     bool? isError,
+    bool? budgetExhausted,
   }) {
     return RoxumConversationTurn(
       id: id,
@@ -181,6 +185,7 @@ class RoxumConversationTurn {
       attachmentNames: attachmentNames ?? this.attachmentNames,
       usage: usage ?? this.usage,
       isError: isError ?? this.isError,
+      budgetExhausted: budgetExhausted ?? this.budgetExhausted,
       timestamp: timestamp,
     );
   }
@@ -200,6 +205,7 @@ class RoxumConversationTurn {
     'totalTokens': usage.totalTokens,
     'costUsd': usage.costUsd,
     'isError': isError,
+    'budgetExhausted': budgetExhausted,
     'timestamp': timestamp.toIso8601String(),
   };
 
@@ -246,6 +252,7 @@ class RoxumConversationTurn {
         costUsd: cost,
       ),
       isError: json['isError'] == true,
+      budgetExhausted: json['budgetExhausted'] == true,
       timestamp:
           DateTime.tryParse(json['timestamp']?.toString() ?? '') ??
           DateTime.now(),
@@ -403,6 +410,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   CancelToken? _activeCancelToken;
   StreamingCommand? _activeCli;
   bool _cancelled = false;
+  bool _budgetWasExhausted = false;
   int _activeRunToken = 0;
   bool _sessionsDirty = false;
   bool _agentInForeground = false;
@@ -751,6 +759,14 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   Future<void> undoEdit(String filePath) async {
     final edit = state.pendingEdits[filePath];
     if (edit == null) return;
+    // Restored sessions don't carry the original content; writing an empty
+    // string would destroy the file. Skip the write and just clear the entry.
+    if (edit.restored && edit.originalContent.isEmpty) {
+      final next = Map<String, RoxumPendingEdit>.from(state.pendingEdits);
+      next.remove(filePath);
+      state = state.copyWith(pendingEdits: next);
+      return;
+    }
     try {
       final file = File(filePath);
       if (edit.existedBefore) {
@@ -1070,6 +1086,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     _updateCurrentSession(title: updatedTitle, turns: [...baseTurns, newTurn]);
 
     _cancelled = false;
+    _budgetWasExhausted = false;
     final runToken = ++_activeRunToken;
     state = state.copyWith(
       isGenerating: true,
@@ -1372,7 +1389,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       // 12 tool rounds достаточно для сфокусированной задачи; больший лимит
       // позволяет слабым моделям часами перечитывать одни и те же файлы.
       await for (final event in AgentEngine(
-        maxSteps: 12,
+        maxSteps: 30,
         maxContextChars: _contextBudgetChars(model),
       ).run(
         provider: provider,
@@ -1381,6 +1398,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         params: GenerationParams(
           systemPrompt: systemPrompt,
           temperature: isAgentMode ? 0.2 : 0.5,
+          maxTokens: isAgentMode ? 16384 : 8192,
           reasoningEffort: effortForModel(model),
         ),
         tools: agentTools,
@@ -1395,6 +1413,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           flushStream();
         }
         switch (event) {
+          case AgentRunStartedEvent():
+            break;
           case AgentStepStartedEvent(:final step):
             if (stepTextBuffer.toString().trim().isNotEmpty) {
               lastNonEmptyStepText = stepTextBuffer.toString();
@@ -1505,6 +1525,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             }
           case AgentRunFinishedEvent():
             break;
+          case AgentBudgetExhaustedEvent(:final maxSteps):
+            stepTextBuffer
+              ..clear()
+              ..write('\n⚠️ Достигнут лимит шагов ($maxSteps). Задача может быть не завершена.\n');
+            _budgetWasExhausted = true;
+            break;
         }
       }
       flushStream();
@@ -1567,6 +1593,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             return turn.copyWith(
               aiResponse: effectiveAnswer,
               timeline: nextTimeline,
+              budgetExhausted: _budgetWasExhausted,
             );
           },
         );
@@ -1901,7 +1928,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             final subProvider = _buildPocketStrikeProvider(model);
             final subBuffer = StringBuffer();
             String? subError;
-            await for (final ev in AgentEngine(maxSteps: 12).run(
+            await for (final ev in AgentEngine(maxSteps: 30).run(
               provider: subProvider,
               history: [
                 ChatMessage(

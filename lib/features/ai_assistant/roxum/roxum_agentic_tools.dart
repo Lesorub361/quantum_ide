@@ -22,6 +22,10 @@ class RoxumPendingEdit {
   final int addedLines;
   final int removedLines;
 
+  /// True when this edit was restored from a persisted session and the
+  /// original file content was not saved. Undo must not write empty content.
+  final bool restored;
+
   const RoxumPendingEdit({
     required this.filePath,
     required this.originalContent,
@@ -29,6 +33,7 @@ class RoxumPendingEdit {
     required this.existedBefore,
     required this.addedLines,
     required this.removedLines,
+    this.restored = false,
   });
 }
 
@@ -872,7 +877,14 @@ class RoxumAgenticTools {
         timeout: const Duration(seconds: 75),
       );
       if (res.combined.trim().isNotEmpty) {
-        return RoxumToolExecutionResult(success: true, output: res.combined);
+        var out = res.combined;
+        if (out.length > 6000) {
+          final lines = out.split('\n');
+          final errors = lines.where((l) => RegExp(r'^\s*(error|Error)\b').hasMatch(l)).toList();
+          final kept = (errors.isNotEmpty ? errors : lines).take(80).join('\n');
+          out = kept.length > 6000 ? '${kept.substring(0, 6000)}\n… [truncated]' : kept;
+        }
+        return RoxumToolExecutionResult(success: true, output: out);
       }
     } else if (await tsconfig.exists()) {
       final res = await runtime.runCommandDetailed(

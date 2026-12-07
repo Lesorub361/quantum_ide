@@ -258,7 +258,7 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
     final done = calls.where((c) => !c.isRunning).length;
     final running = done < total;
     final failed = calls.where((c) => !c.isRunning && !c.success).length;
-    final expanded = _userExpanded ?? false;
+    final expanded = _userExpanded ?? running;
     final muted = widget.textColor.withValues(alpha: 0.65);
     final accent = failed > 0 ? Colors.redAccent : const Color(0xFF22C55E);
     const runningColor = Color(0xFF38BDF8);

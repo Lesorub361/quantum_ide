@@ -61,8 +61,8 @@ check_prerequisites() {
     else
         local java_version
         java_version=$(java -version 2>&1 | awk -F '"' '/version/ {print $2}' | awk -F '.' '{if ($1 == "1") print $2; else print $1}' | head -n 1)
-        if [[ -n "$java_version" && "$java_version" =~ ^[0-9]+$ && $java_version -lt 11 ]]; then
-            error "Java version must be 11 or higher. Current: $java_version"
+        if [[ -n "$java_version" && "$java_version" =~ ^[0-9]+$ && $java_version -lt 17 ]]; then
+            error "Java version must be 17 or higher. Current: $java_version"
         fi
         log "INFO" "Java version: ${java_version:-unknown}"
     fi
@@ -85,17 +85,27 @@ setup_dependencies() {
 run_analyzer() {
     log "INFO" "Running Dart analyzer..."
     cd "$PROJECT_ROOT"
-    
-    flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee -a "$BUILD_LOG" || warning "Analyzer found issues but continuing..."
+
+    local status=0
+    flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee -a "$BUILD_LOG" || status=$?
+    if [[ $status -ne 0 ]]; then
+        error "Dart analyzer reported errors (exit code $status). Fix them before building."
+    fi
+    success "Analyzer passed (no errors)"
 }
 
 # Function to run tests
 run_tests() {
     log "INFO" "Running tests..."
     cd "$PROJECT_ROOT"
-    
+
     if [[ -d "test" ]]; then
-        flutter test 2>&1 | tee -a "$BUILD_LOG" || warning "Some tests failed"
+        local status=0
+        flutter test 2>&1 | tee -a "$BUILD_LOG" || status=$?
+        if [[ $status -ne 0 ]]; then
+            error "Tests failed (exit code $status). Fix them before building."
+        fi
+        success "All tests passed"
     else
         warning "No test directory found"
     fi

@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/core/storage/prefs_provider.dart';
+import 'package:quantum_ide/core/storage/secure_keys.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SettingsState {
@@ -51,7 +54,7 @@ class SettingsState {
     this.aiAutoCompletion = true,
     this.wordWrap = false,
     this.lineNumbers = true,
-    this.minimap = false,
+    this.minimap = true,
     this.autoSave = true,
     this.terminalFontSize = 13.0,
     this.terminalTheme = 'ubuntu',
@@ -176,9 +179,15 @@ class SettingsState {
 }
 
 class SettingsService extends StateNotifier<SettingsState> {
-  SettingsService(this._prefs) : super(_loadFromPrefs(_prefs));
+  SettingsService(this._prefs, {SecureKeyStore? secureKeyStore})
+      : _secureKeys = secureKeyStore ?? SecureKeyStore(),
+        super(_loadFromPrefs(_prefs)) {
+    // API keys live in the keystore, so they cannot be read synchronously.
+    unawaited(_hydrateApiKeys());
+  }
 
   final SharedPreferences _prefs;
+  final SecureKeyStore _secureKeys;
 
   static const _keyTheme = 'settings_theme';
   static const _keyFontSize = 'settings_font_size';
@@ -219,6 +228,22 @@ class SettingsService extends StateNotifier<SettingsState> {
   static const _keyAiConnections = 'settings_ai_connections';
   static const _keyDshPort = 'settings_dsh_port';
 
+  /// Legacy SharedPreferences key -> `SecureKeyStore` provider-config id.
+  ///
+  /// The plaintext entries are migrated into the keystore on first load and
+  /// then deleted, so nothing sensitive is left in SharedPreferences.
+  static const Map<String, String> _apiKeySecureIds = <String, String>{
+    _keyDeepseekApiKey: 'settings-deepseek',
+    _keyOpenrouterApiKey: 'settings-openrouter',
+    _keyOpenaiApiKey: 'settings-openai',
+    _keyAnthropicApiKey: 'settings-anthropic',
+    _keyGeminiApiKey: 'settings-gemini',
+    _keyGroqApiKey: 'settings-groq',
+    _keyXaiApiKey: 'settings-xai',
+    _keyMistralApiKey: 'settings-mistral',
+    _keyCustomApiKey: 'settings-custom',
+  };
+
   static SettingsState _loadFromPrefs(SharedPreferences prefs) {
     final savedGemini = prefs.getString(_keyGeminiModel);
     return SettingsState(
@@ -229,7 +254,7 @@ class SettingsService extends StateNotifier<SettingsState> {
       aiAutoCompletion: prefs.getBool(_keyAiAutoCompletion) ?? true,
       wordWrap: prefs.getBool(_keyWordWrap) ?? false,
       lineNumbers: prefs.getBool(_keyLineNumbers) ?? true,
-      minimap: prefs.getBool(_keyMinimap) ?? false,
+      minimap: prefs.getBool(_keyMinimap) ?? true,
       autoSave: prefs.getBool(_keyAutoSave) ?? true,
       terminalFontSize: prefs.getDouble(_keyTerminalFontSize) ?? 13.0,
       terminalTheme: prefs.getString(_keyTerminalTheme) ?? 'ubuntu',
@@ -251,22 +276,88 @@ class SettingsService extends StateNotifier<SettingsState> {
       formatOnSave: prefs.getBool(_keyFormatOnSave) ?? false,
       hardwareKeyboardMode: prefs.getBool(_keyHardwareKeyboard) ?? false,
       syncAppWithTerminalPalette: prefs.getBool(_keySyncPalette) ?? true,
-      deepseekApiKey: prefs.getString(_keyDeepseekApiKey) ?? '',
-      openrouterApiKey: prefs.getString(_keyOpenrouterApiKey) ?? '',
-      openaiApiKey: prefs.getString(_keyOpenaiApiKey) ?? '',
-      anthropicApiKey: prefs.getString(_keyAnthropicApiKey) ?? '',
-      geminiApiKey: prefs.getString(_keyGeminiApiKey) ?? '',
-      groqApiKey: prefs.getString(_keyGroqApiKey) ?? '',
-      xaiApiKey: prefs.getString(_keyXaiApiKey) ?? '',
-      mistralApiKey: prefs.getString(_keyMistralApiKey) ?? '',
+      // API keys are hydrated asynchronously from the keystore.
       customApiBaseUrl:
           prefs.getString(_keyCustomApiBaseUrl) ?? 'http://127.0.0.1:11434/v1',
       customApiModel: prefs.getString(_keyCustomApiModel) ?? 'qwen2.5-coder:7b',
-      customApiKey: prefs.getString(_keyCustomApiKey) ?? '',
       aiConnectionsJson: prefs.getString(_keyAiConnections) ?? '',
       dshPort: prefs.getInt(_keyDshPort) ?? 3080,
       isInitialized: true,
     );
+  }
+
+  /// Reads every provider key from the keystore, migrating any legacy
+  /// plaintext copy out of SharedPreferences exactly once.
+  ///
+  /// Keystore failures are swallowed so settings loading never breaks.
+  Future<void> _hydrateApiKeys() async {
+    final values = <String, String>{};
+    for (final entry in _apiKeySecureIds.entries) {
+      final prefsKey = entry.key;
+      final secureId = entry.value;
+
+      String? value;
+      try {
+        value = await _secureKeys.readProviderKey(secureId);
+      } catch (e) {
+        debugPrint('SettingsService: secure read failed ($secureId): $e');
+      }
+
+      if (value == null || value.isEmpty) {
+        final legacy = _prefs.getString(prefsKey);
+        if (legacy != null && legacy.isNotEmpty) {
+          value = legacy;
+          try {
+            await _secureKeys.writeProviderKey(secureId, legacy);
+            await _prefs.remove(prefsKey);
+          } catch (e) {
+            // Keep the plaintext entry so the next launch can retry.
+            debugPrint('SettingsService: key migration failed ($prefsKey): $e');
+          }
+        }
+      } else if (_prefs.containsKey(prefsKey)) {
+        // Leftover plaintext from an interrupted migration.
+        try {
+          await _prefs.remove(prefsKey);
+        } catch (e) {
+          debugPrint('SettingsService: plaintext cleanup failed ($prefsKey): $e');
+        }
+      }
+
+      values[prefsKey] = value ?? '';
+    }
+
+    if (!mounted) return;
+    state = state.copyWith(
+      deepseekApiKey: values[_keyDeepseekApiKey]!,
+      openrouterApiKey: values[_keyOpenrouterApiKey]!,
+      openaiApiKey: values[_keyOpenaiApiKey]!,
+      anthropicApiKey: values[_keyAnthropicApiKey]!,
+      geminiApiKey: values[_keyGeminiApiKey]!,
+      groqApiKey: values[_keyGroqApiKey]!,
+      xaiApiKey: values[_keyXaiApiKey]!,
+      mistralApiKey: values[_keyMistralApiKey]!,
+      customApiKey: values[_keyCustomApiKey]!,
+    );
+  }
+
+  /// Persists a provider key in the keystore and removes any plaintext copy.
+  Future<bool> _writeApiKey(String prefsKey, String key) async {
+    final secureId = _apiKeySecureIds[prefsKey]!;
+    try {
+      if (key.isEmpty) {
+        await _secureKeys.deleteProviderKey(secureId);
+      } else {
+        await _secureKeys.writeProviderKey(secureId, key);
+      }
+      if (_prefs.containsKey(prefsKey)) {
+        await _prefs.remove(prefsKey);
+      }
+      return true;
+    } catch (e) {
+      debugPrint('SettingsService: secure write failed ($secureId): $e');
+      return false;
+    }
   }
 
   Future<void> _update(SettingsState next, Future<bool> Function() write) async {
@@ -391,33 +482,45 @@ class SettingsService extends StateNotifier<SettingsState> {
   Future<void> setFormatOnSave(bool v) =>
       _update(state.copyWith(formatOnSave: v), () => _prefs.setBool(_keyFormatOnSave, v));
 
-  Future<void> setDeepseekApiKey(String key) =>
-      _update(state.copyWith(deepseekApiKey: key), () => _prefs.setString(_keyDeepseekApiKey, key));
+  Future<void> setDeepseekApiKey(String key) => _update(
+    state.copyWith(deepseekApiKey: key),
+    () => _writeApiKey(_keyDeepseekApiKey, key),
+  );
 
   Future<void> setOpenrouterApiKey(String key) => _update(
     state.copyWith(openrouterApiKey: key),
-    () => _prefs.setString(_keyOpenrouterApiKey, key),
+    () => _writeApiKey(_keyOpenrouterApiKey, key),
   );
 
-  Future<void> setOpenaiApiKey(String key) =>
-      _update(state.copyWith(openaiApiKey: key), () => _prefs.setString(_keyOpenaiApiKey, key));
+  Future<void> setOpenaiApiKey(String key) => _update(
+    state.copyWith(openaiApiKey: key),
+    () => _writeApiKey(_keyOpenaiApiKey, key),
+  );
 
   Future<void> setAnthropicApiKey(String key) => _update(
     state.copyWith(anthropicApiKey: key),
-    () => _prefs.setString(_keyAnthropicApiKey, key),
+    () => _writeApiKey(_keyAnthropicApiKey, key),
   );
 
-  Future<void> setGeminiApiKey(String key) =>
-      _update(state.copyWith(geminiApiKey: key), () => _prefs.setString(_keyGeminiApiKey, key));
+  Future<void> setGeminiApiKey(String key) => _update(
+    state.copyWith(geminiApiKey: key),
+    () => _writeApiKey(_keyGeminiApiKey, key),
+  );
 
-  Future<void> setGroqApiKey(String key) =>
-      _update(state.copyWith(groqApiKey: key), () => _prefs.setString(_keyGroqApiKey, key));
+  Future<void> setGroqApiKey(String key) => _update(
+    state.copyWith(groqApiKey: key),
+    () => _writeApiKey(_keyGroqApiKey, key),
+  );
 
-  Future<void> setXaiApiKey(String key) =>
-      _update(state.copyWith(xaiApiKey: key), () => _prefs.setString(_keyXaiApiKey, key));
+  Future<void> setXaiApiKey(String key) => _update(
+    state.copyWith(xaiApiKey: key),
+    () => _writeApiKey(_keyXaiApiKey, key),
+  );
 
-  Future<void> setMistralApiKey(String key) =>
-      _update(state.copyWith(mistralApiKey: key), () => _prefs.setString(_keyMistralApiKey, key));
+  Future<void> setMistralApiKey(String key) => _update(
+    state.copyWith(mistralApiKey: key),
+    () => _writeApiKey(_keyMistralApiKey, key),
+  );
 
   Future<void> setCustomApiBaseUrl(String url) => _update(
     state.copyWith(customApiBaseUrl: url),
@@ -429,8 +532,10 @@ class SettingsService extends StateNotifier<SettingsState> {
     () => _prefs.setString(_keyCustomApiModel, model),
   );
 
-  Future<void> setCustomApiKey(String key) =>
-      _update(state.copyWith(customApiKey: key), () => _prefs.setString(_keyCustomApiKey, key));
+  Future<void> setCustomApiKey(String key) => _update(
+    state.copyWith(customApiKey: key),
+    () => _writeApiKey(_keyCustomApiKey, key),
+  );
 
   Future<void> setAiConnectionsJson(String json) => _update(
     state.copyWith(aiConnectionsJson: json),
@@ -444,5 +549,8 @@ class SettingsService extends StateNotifier<SettingsState> {
 final settingsProvider = StateNotifierProvider<SettingsService, SettingsState>((
   ref,
 ) {
-  return SettingsService(ref.watch(sharedPreferencesProvider));
+  return SettingsService(
+    ref.watch(sharedPreferencesProvider),
+    secureKeyStore: ref.watch(secureKeyStoreProvider),
+  );
 });

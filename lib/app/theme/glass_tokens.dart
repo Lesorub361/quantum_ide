@@ -136,5 +136,11 @@ class GlassTokens extends ThemeExtension<GlassTokens> {
 
 extension GlassTokensX on BuildContext {
   /// Shortcut for the current [GlassTokens].
-  GlassTokens get glass => Theme.of(this).extension<GlassTokens>()!;
+  /// Falls back to a brightness-appropriate default when the extension is not
+  /// registered (e.g. shared widgets used outside the PocketStrike sub-app).
+  GlassTokens get glass =>
+      Theme.of(this).extension<GlassTokens>() ??
+      (Theme.of(this).brightness == Brightness.dark
+          ? GlassTokens.dark()
+          : GlassTokens.light());
 }

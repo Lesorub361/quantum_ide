@@ -78,7 +78,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.runAsync(() async {
-      await _captureRepaintKey(phoneKey, '/root/projects/quantum_ide/foto/03_phone_home.png');
+      await _captureRepaintKey(phoneKey, '${Directory.systemTemp.path}/quantum_ide_screenshots/03_phone_home.png');
     });
 
     // Tablet Home
@@ -109,7 +109,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.runAsync(() async {
-      await _captureRepaintKey(tabletKey, '/root/projects/quantum_ide/foto/04_tablet_home.png');
+      await _captureRepaintKey(tabletKey, '${Directory.systemTemp.path}/quantum_ide_screenshots/04_tablet_home.png');
     });
   });
 
@@ -159,7 +159,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     await tester.runAsync(() async {
-      await _captureRepaintKey(accPhoneKey, '/root/projects/quantum_ide/foto/05_phone_accessory_bar.png');
+      await _captureRepaintKey(accPhoneKey, '${Directory.systemTemp.path}/quantum_ide_screenshots/05_phone_accessory_bar.png');
     });
 
     // Tablet accessory bar (1024 width)
@@ -199,7 +199,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     await tester.runAsync(() async {
-      await _captureRepaintKey(accTabletKey, '/root/projects/quantum_ide/foto/06_tablet_accessory_bar.png');
+      await _captureRepaintKey(accTabletKey, '${Directory.systemTemp.path}/quantum_ide_screenshots/06_tablet_accessory_bar.png');
     });
   });
 }

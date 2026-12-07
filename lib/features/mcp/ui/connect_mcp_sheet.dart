@@ -403,8 +403,8 @@ class _ConnectMcpSheetState extends ConsumerState<ConnectMcpSheet> {
                       label: Text(AppLocalizations.of(context)!.scrFastmcpCalcfa794d),
                       backgroundColor: tokens.glassColor,
                       onPressed: () => _applyPreset(
-                        name: 'FastMCP Calculator',
-                        url: 'https://bizarre-gold-antelope.fastmcp.app/mcp',
+                        name: 'Example MCP Server (placeholder)',
+                        url: 'https://example.com/mcp',
                         transport: 'streamableHttp',
                         authMode: _AuthMode.none,
                       ),
@@ -416,7 +416,7 @@ class _ConnectMcpSheetState extends ConsumerState<ConnectMcpSheet> {
                       backgroundColor: tokens.glassColor,
                       onPressed: () => _applyPreset(
                         name: 'Local PC Tools',
-                        url: 'http://10.84.104.59:8000/sse',
+                        url: 'http://192.168.1.10:8000/sse',
                         transport: 'sse',
                         authMode: _AuthMode.none,
                       ),
@@ -509,7 +509,7 @@ class _ConnectMcpSheetState extends ConsumerState<ConnectMcpSheet> {
                 decoration: InputDecoration(
                   labelText: AppLocalizations.of(context)!.scrServerUrl1d5d1e,
                   hintText: _transport == 'sse'
-                      ? 'http://10.84.104.59:8000/sse'
+                      ? 'http://192.168.1.10:8000/sse'
                       : 'https://mcp.example.com/mcp',
                   filled: true,
                   fillColor: tokens.glassColor,

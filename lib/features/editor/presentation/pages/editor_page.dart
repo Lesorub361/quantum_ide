@@ -579,13 +579,15 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                   bottom: keyboardInset,
                   height: activePanelHeight,
                   child: activePanelHeight > 0
-                      ? _buildBottomPanel(
-                          context,
-                          ref,
-                          panelState,
-                          panelNotifier,
-                          availableHeight,
-                          isKeyboardOpen: isKeyboardOpen,
+                      ? RepaintBoundary(
+                          child: _buildBottomPanel(
+                            context,
+                            ref,
+                            panelState,
+                            panelNotifier,
+                            availableHeight,
+                            isKeyboardOpen: isKeyboardOpen,
+                          ),
                         )
                       : const SizedBox.shrink(),
                 ),
@@ -662,7 +664,6 @@ class _EditorPageState extends ConsumerState<EditorPage> {
             : PreferredSize(
                 preferredSize: const Size.fromHeight(72),
                 child: GlassContainer(
-                  blur: 30,
                   opacity: 0.1,
                   border: Border(
                     bottom: BorderSide(
@@ -1191,16 +1192,18 @@ class _EditorPageState extends ConsumerState<EditorPage> {
           ),
           SizedBox(
             width: effectiveRightWidth,
-            child: QuantumAiAgentPanel(
-              isExpanded: _isAiDockExpanded,
-              onToggleExpand: () {
-                setState(() {
-                  _isAiDockExpanded = !_isAiDockExpanded;
-                });
-              },
-              onClose: () {
-                ref.read(rightAiPanelOpenProvider.notifier).state = false;
-              },
+            child: RepaintBoundary(
+              child: QuantumAiAgentPanel(
+                isExpanded: _isAiDockExpanded,
+                onToggleExpand: () {
+                  setState(() {
+                    _isAiDockExpanded = !_isAiDockExpanded;
+                  });
+                },
+                onClose: () {
+                  ref.read(rightAiPanelOpenProvider.notifier).state = false;
+                },
+              ),
             ),
           ),
         ],
@@ -1829,7 +1832,6 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                 builder: (context, ref, _) {
                   final stats = ref.watch(systemStatsProvider);
                   return GlassContainer(
-                    blur: 0,
                     opacity: 0.05,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
@@ -2023,7 +2025,6 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     final allProjects = ref.watch(projectServiceProvider);
     final recentProjects = allProjects.take(4).toList();
     return GlassContainer(
-      blur: 20,
       opacity: 0.05,
       borderRadius: BorderRadius.circular(16),
       border: Border.all(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08)),
@@ -2105,7 +2106,6 @@ class _EditorPageState extends ConsumerState<EditorPage> {
       gitProvider.select((g) => g.status?.currentBranch ?? 'main'),
     );
     return GlassContainer(
-      blur: 20,
       opacity: 0.05,
       borderRadius: BorderRadius.circular(16),
       border: Border.all(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08)),
@@ -2175,7 +2175,6 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     required VoidCallback onTap,
   }) {
     return GlassContainer(
-      blur: 10,
       opacity: 0.04,
       borderRadius: BorderRadius.circular(12),
       border: Border.all(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06)),

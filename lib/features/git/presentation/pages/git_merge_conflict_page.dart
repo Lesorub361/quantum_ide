@@ -302,7 +302,6 @@ class _GitMergeConflictPageState extends ConsumerState<GitMergeConflictPage> {
   Widget _buildHeader(AppLocalizations l10n) {
     final c = GitThemeColors.resolve(context, ref);
     return GlassContainer(
-      blur: 20,
       opacity: 0.04,
       borderRadius: BorderRadius.zero,
       border: Border(bottom: BorderSide(color: c.border)),

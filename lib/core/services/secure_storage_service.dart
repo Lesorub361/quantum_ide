@@ -3,10 +3,18 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Keystore/Keychain-backed secret storage with an in-memory cache.
+///
+/// Older builds mirrored every secret into SharedPreferences under `sec_<key>`
+/// as a "durable fallback". That plaintext mirror is no longer written; any
+/// value left over from an older install is migrated into secure storage once
+/// and the plaintext copy is deleted.
 class SecureStorageService {
   static final SecureStorageService _instance = SecureStorageService._internal();
   factory SecureStorageService() => _instance;
   SecureStorageService._internal();
+
+  static const _legacyPrefix = 'sec_';
 
   final _storage = const FlutterSecureStorage(
     aOptions: AndroidOptions(),
@@ -24,13 +32,6 @@ class SecureStorageService {
     } catch (e) {
       debugPrint('SecureStorageService write error: $e');
     }
-    // Also save to SharedPreferences as durable fallback
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('sec_$key', value);
-    } catch (e) {
-      debugPrint('SharedPreferences fallback write error: $e');
-    }
   }
 
   Future<String?> retrieve(String key) async {
@@ -46,16 +47,11 @@ class SecureStorageService {
     } catch (e) {
       debugPrint('SecureStorageService read error: $e');
     }
-    // Fallback to SharedPreferences
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final val = prefs.getString('sec_$key');
-      if (val != null && val.isNotEmpty) {
-        _memoryCache[key] = val;
-        return val;
-      }
-    } catch (e) {
-      debugPrint('SharedPreferences fallback read error: $e');
+    // One-time migration of the legacy plaintext mirror.
+    final legacy = await _takeLegacyValue(key);
+    if (legacy != null) {
+      _memoryCache[key] = legacy;
+      return legacy;
     }
     return null;
   }
@@ -67,7 +63,7 @@ class SecureStorageService {
     } catch (_) {}
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.remove('sec_$key');
+      await prefs.remove('$_legacyPrefix$key');
     } catch (_) {}
   }
 
@@ -78,7 +74,7 @@ class SecureStorageService {
     } catch (_) {}
     try {
       final prefs = await SharedPreferences.getInstance();
-      final keys = prefs.getKeys().where((k) => k.startsWith('sec_')).toList();
+      final keys = prefs.getKeys().where((k) => k.startsWith(_legacyPrefix)).toList();
       for (final k in keys) {
         await prefs.remove(k);
       }
@@ -90,20 +86,61 @@ class SecureStorageService {
     try {
       final secure = await _storage.readAll();
       result.addAll(secure);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('SecureStorageService readAll error: $e');
+    }
+    // Migrate any leftover plaintext mirror, then drop it.
     try {
       final prefs = await SharedPreferences.getInstance();
-      for (final k in prefs.getKeys()) {
-        if (k.startsWith('sec_')) {
-          final cleanKey = k.substring(4);
-          final val = prefs.getString(k);
-          if (val != null && !result.containsKey(cleanKey)) {
-            result[cleanKey] = val;
-          }
+      final legacyKeys =
+          prefs.getKeys().where((k) => k.startsWith(_legacyPrefix)).toList();
+      for (final legacyKey in legacyKeys) {
+        final cleanKey = legacyKey.substring(_legacyPrefix.length);
+        final val = prefs.getString(legacyKey);
+        if (val == null || val.isEmpty) {
+          await prefs.remove(legacyKey);
+          continue;
         }
+        if (!result.containsKey(cleanKey)) {
+          try {
+            await _storage.write(key: cleanKey, value: val);
+          } catch (e) {
+            // Keep the plaintext entry so the next run can retry.
+            debugPrint('SecureStorageService legacy migration error: $e');
+            continue;
+          }
+          result[cleanKey] = val;
+          _memoryCache[cleanKey] = val;
+        }
+        await prefs.remove(legacyKey);
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('SecureStorageService legacy migration error: $e');
+    }
     return result;
+  }
+
+  /// Returns the legacy `sec_<key>` value, moving it into secure storage and
+  /// deleting the plaintext copy when the write succeeds.
+  Future<String?> _takeLegacyValue(String key) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final legacyKey = '$_legacyPrefix$key';
+      final val = prefs.getString(legacyKey);
+      if (val == null || val.isEmpty) return null;
+      try {
+        await _storage.write(key: key, value: val);
+      } catch (e) {
+        // Keep the plaintext entry so the next run can retry.
+        debugPrint('SecureStorageService legacy migration error: $e');
+        return val;
+      }
+      await prefs.remove(legacyKey);
+      return val;
+    } catch (e) {
+      debugPrint('SecureStorageService legacy read error: $e');
+      return null;
+    }
   }
 
   Future<void> storeJson(String key, Map<String, dynamic> data) async {

@@ -50,6 +50,12 @@ sealed class AgentEvent {
   const AgentEvent();
 }
 
+/// Emitted once when a run begins.
+class AgentRunStartedEvent extends AgentEvent {
+  const AgentRunStartedEvent(this.maxSteps);
+  final int maxSteps;
+}
+
 /// A new model round-trip (think → act) begins. [step] is zero-based.
 class AgentStepStartedEvent extends AgentEvent {
   const AgentStepStartedEvent(this.step);
@@ -103,6 +109,11 @@ class AgentUsageEvent extends AgentEvent {
 class AgentRunErrorEvent extends AgentEvent {
   const AgentRunErrorEvent(this.message);
   final String message;
+}
+
+class AgentBudgetExhaustedEvent extends AgentEvent {
+  const AgentBudgetExhaustedEvent(this.maxSteps);
+  final int maxSteps;
 }
 
 class AgentRunFinishedEvent extends AgentEvent {

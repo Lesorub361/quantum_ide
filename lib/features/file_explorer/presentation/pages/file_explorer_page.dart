@@ -803,7 +803,6 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
 
   Widget _buildSearchBar() {
     return GlassContainer(
-      blur: 10,
       opacity: 0.05,
       borderRadius: BorderRadius.circular(8),
       child: TextField(

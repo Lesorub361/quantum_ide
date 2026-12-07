@@ -4,8 +4,6 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   audioplayers_windows
-  battery_plus
-  connectivity_plus
   desktop_drop
   flutter_inappwebview_windows
   flutter_secure_storage_windows

@@ -397,17 +397,28 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
     final currentWorkspace = ref.read(workspaceProvider).currentPath;
     if (currentWorkspace == null) return Colors.white;
     final relativePath = p.relative(widget.path, from: currentWorkspace);
-    
+
+    final settings = ref.read(settingsProvider);
+    final palette = settings.syncAppWithTerminalPalette
+        ? resolveConduitPalette(settings.terminalTheme)
+        : null;
+    final modified = palette?.accent ?? Colors.blueAccent;
+    final staged = palette?.success ?? Colors.greenAccent;
+    final untracked = palette?.mutedForeground ?? Colors.orangeAccent;
+    final conflicted = palette?.danger ?? Colors.redAccent;
+
     if (widget.isDirectory) {
-      if (status.modifiedDirPrefixes.contains(relativePath)) return Colors.blueAccent;
-      if (status.stagedDirPrefixes.contains(relativePath)) return Colors.greenAccent;
-      if (status.untrackedDirPrefixes.contains(relativePath)) return Colors.orangeAccent;
+      if (status.conflictedSet.any((f) => f.startsWith(relativePath))) return conflicted;
+      if (status.modifiedDirPrefixes.contains(relativePath)) return modified;
+      if (status.stagedDirPrefixes.contains(relativePath)) return staged;
+      if (status.untrackedDirPrefixes.contains(relativePath)) return untracked;
     } else {
-      if (status.modifiedSet.contains(relativePath)) return Colors.blueAccent;
-      if (status.stagedSet.contains(relativePath)) return Colors.greenAccent;
-      if (status.untrackedSet.contains(relativePath)) return Colors.orangeAccent;
+      if (status.conflictedSet.contains(relativePath)) return conflicted;
+      if (status.modifiedSet.contains(relativePath)) return modified;
+      if (status.stagedSet.contains(relativePath)) return staged;
+      if (status.untrackedSet.contains(relativePath)) return untracked;
     }
-    
+
     return Colors.white70;
   }
 
@@ -1380,7 +1391,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
         indentGuides.add(
           _GuideSegment(
             width: 12,
-            lineColor: Colors.white.withValues(alpha: 0.08),
+            lineColor: Colors.white.withValues(alpha: 0.16),
             showVertical: showLine,
             isNodeConnector: isNodeConnector,
             isLast: false,
@@ -1583,7 +1594,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
         indentGuides.add(
           _GuideSegment(
             width: indentWidth,
-            lineColor: Colors.white.withValues(alpha: 0.08),
+            lineColor: Colors.white.withValues(alpha: 0.16),
             showVertical: showLine,
             isNodeConnector: isNodeConnector,
             isLast: widget.isLast,
