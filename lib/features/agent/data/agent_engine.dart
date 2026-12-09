@@ -31,9 +31,7 @@ class AgentEngine {
   /// identified by file path only, so different line windows still count as a
   /// repetition.
   static String _loopSignature(String name, String argsJson) {
-    if (name == 'readFile' ||
-        name == 'read_file' ||
-        name == 'readFilesBatch') {
+    if (name == 'readFile' || name == 'read_file' || name == 'readFilesBatch') {
       try {
         final args = jsonDecode(argsJson) as Map;
         final path = (args['filePath'] ?? args['path'])?.toString().trim();
@@ -50,10 +48,8 @@ class AgentEngine {
     required GenerationParams params,
     required List<AgentTool> tools,
     required ConfirmationPolicy policy,
-    required Future<ConfirmResult> Function(
-      AgentTool tool,
-      ToolCallInfo call,
-    ) requestConfirmation,
+    required Future<ConfirmResult> Function(AgentTool tool, ToolCallInfo call)
+    requestConfirmation,
 
     /// Tool names the user permanently approved ("Always") this session,
     /// plus per-MCP-tool forced confirmations applied by the caller.
@@ -92,24 +88,31 @@ class AgentEngine {
 
       Stream<ChatStreamEvent>? stream;
       try {
-        stream = provider.streamMessage(ChatRequest(
-          messages: _compactMessagesForModel(
-            messages,
-            level: emergencyCompactionLevel,
-            maxTotalChars: maxContextChars,
+        stream = provider.streamMessage(
+          ChatRequest(
+            messages: _compactMessagesForModel(
+              messages,
+              level: emergencyCompactionLevel,
+              maxTotalChars: maxContextChars,
+            ),
+            model: model,
+            params: params,
+            tools: tools.map((t) => t.toSpec()).toList(),
+            cancelToken: cancelToken,
           ),
-          model: model,
-          params: params,
-          tools: tools.map((t) => t.toSpec()).toList(),
-          cancelToken: cancelToken,
-        ));
+        );
       } catch (e) {
         streamError = '$e';
       }
 
       if (streamError == null && stream != null) {
         try {
-          await for (final event in stream.timeout(const Duration(minutes: 8))) {
+          // Inactivity guard only. Slow reasoning models legitimately think
+          // for 10+ minutes while streaming, so there is no hard per-step cap;
+          // a stream that stays silent past this limit is treated as stuck.
+          await for (final event in stream.timeout(
+            const Duration(minutes: 5),
+          )) {
             switch (event) {
               case TextDeltaEvent(:final text):
                 textBuffer.write(text);
@@ -134,8 +137,9 @@ class AgentEngine {
             }
           }
         } on TimeoutException {
-          streamError = 'Модель не ответила за 8 минут. Попробуйте модель быстрее '
-                        '(в названии обычно есть coder/flash) или локальный сервер.';
+          streamError =
+              'Модель не отвечала 5 минут (не было получено ни одного символа). '
+              'Попробуйте более быструю модель (coder/flash) или локальный сервер.';
         } catch (e) {
           streamError = 'Соединение прервано: $e';
         }
@@ -144,6 +148,14 @@ class AgentEngine {
       if (cancelled) break;
 
       if (streamError != null) {
+        // Do not retry a timed-out generation automatically. A retry here can
+        // make the chat look frozen for 15+ minutes and may duplicate a
+        // provider-side request.
+        if (streamError.startsWith('Модель не отвечала')) {
+          yield AgentRunErrorEvent(streamError);
+          hadFatalError = true;
+          break;
+        }
         // Single-shot context overflow recovery (halves window & truncates old tool output).
         if (!stepRetriedOverflow &&
             emergencyCompactionLevel < 2 &&
@@ -159,7 +171,9 @@ class AgentEngine {
         // Single retry for transient transport errors (socket reset, DNS hiccup).
         if (!stepRetriedOverflow) {
           stepRetriedOverflow = true;
-          yield AgentStatusEvent('Соединение прервано — повторная попытка…');
+          yield const AgentStatusEvent(
+            'Соединение прервано — повторная попытка…',
+          );
           step--;
           continue;
         }
@@ -195,26 +209,27 @@ class AgentEngine {
       // No tool calls → final answer, unless the model stopped silently right
       // after executing tools (common with free/open models).
       if (toolCalls.isEmpty) {
-        final hasExecutedTool =
-            messages.any((m) => m.role == MessageRole.tool);
+        final hasExecutedTool = messages.any((m) => m.role == MessageRole.tool);
         if (textBuffer.toString().trim().isEmpty &&
             (lastStepHadToolError || hasExecutedTool) &&
             emptyAfterErrorRetries < 2) {
           emptyAfterErrorRetries++;
           final hadError = lastStepHadToolError;
           lastStepHadToolError = false;
-          messages.add(ChatMessage(
-            id: _uuid.v4(),
-            role: MessageRole.user,
-            content: hadError
-                ? 'The previous tool call returned an error and you stopped without '
-                    'replying. Continue the task using valid workspace-relative paths, '
-                    'apply the required fixes, or explain the result concisely.'
-                : 'You stopped with an empty response right after inspecting tool '
-                    'outputs. Complete the user\'s request now (apply fixes if needed) '
-                    'and reply concisely.',
-            createdAt: DateTime.now(),
-          ));
+          messages.add(
+            ChatMessage(
+              id: _uuid.v4(),
+              role: MessageRole.user,
+              content: hadError
+                  ? 'The previous tool call returned an error and you stopped without '
+                        'replying. Continue the task using valid workspace-relative paths, '
+                        'apply the required fixes, or explain the result concisely.'
+                  : 'You stopped with an empty response right after inspecting tool '
+                        'outputs. Complete the user\'s request now (apply fixes if needed) '
+                        'and reply concisely.',
+              createdAt: DateTime.now(),
+            ),
+          );
           yield AgentStatusEvent(
             hadError
                 ? 'Продолжаю после ошибки инструмента…'
@@ -229,20 +244,20 @@ class AgentEngine {
           r"```|I will |I'll |I need to|next step|let me|let's|сейчас (измен|прав|добав|удал|созда|я )|я (измен|правл|добав|удал|создам|должен|буду)|вот (исправлен|обновл)|давайте (измен|сдела)|нужно (измен|прав|добав|созда|исправ)|следующ|готово|make the|apply the|update the|fix the|change the",
           caseSensitive: false,
         ).hasMatch(prose);
-        if (tools.isNotEmpty &&
-            proseNudges < 3 &&
-            looksDeferred) {
+        if (tools.isNotEmpty && proseNudges < 3 && looksDeferred) {
           proseNudges++;
-          messages.add(ChatMessage(
-            id: _uuid.v4(),
-            role: MessageRole.user,
-            content:
-                'Do not describe the change or paste a patch. Call the tools '
-                'now (readFile, editFile, writeFile or runCommand) and apply it. '
-                'If nothing needs to change, reply with the final answer only.',
-            createdAt: DateTime.now(),
-          ));
-          yield AgentStatusEvent('Жду реальный вызов инструмента…');
+          messages.add(
+            ChatMessage(
+              id: _uuid.v4(),
+              role: MessageRole.user,
+              content:
+                  'Do not describe the change or paste a patch. Call the tools '
+                  'now (readFile, editFile, writeFile or runCommand) and apply it. '
+                  'If nothing needs to change, reply with the final answer only.',
+              createdAt: DateTime.now(),
+            ),
+          );
+          yield const AgentStatusEvent('Жду реальный вызов инструмента…');
           continue;
         }
         yield AgentAssistantMessageEvent(assistantMessage);
@@ -260,10 +275,12 @@ class AgentEngine {
       final resolvedTools = <AgentTool?>[
         for (final call in toolCalls)
           tools
-              .where((t) =>
-                  t.name == call.name ||
-                  t.name.endsWith('__${call.name}') ||
-                  call.name.endsWith('__${t.name}'))
+              .where(
+                (t) =>
+                    t.name == call.name ||
+                    t.name.endsWith('__${call.name}') ||
+                    call.name.endsWith('__${t.name}'),
+              )
               .firstOrNull,
       ];
 
@@ -277,7 +294,8 @@ class AgentEngine {
         };
       }
 
-      final canRunParallel = toolCalls.length > 1 &&
+      final canRunParallel =
+          toolCalls.length > 1 &&
           resolvedTools.every(
             (t) =>
                 t != null &&
@@ -350,16 +368,21 @@ class AgentEngine {
           } else {
             successfulToolCalls++;
           }
-          yield AgentToolCallCompletedEvent(call, res.observation,
-              res.isError || res.observation.trimLeft().startsWith('Error:'));
-          messages.add(ChatMessage(
-            id: _uuid.v4(),
-            role: MessageRole.tool,
-            content: res.observation,
-            toolCallId: call.id,
-            toolName: call.name,
-            createdAt: DateTime.now(),
-          ));
+          yield AgentToolCallCompletedEvent(
+            call,
+            res.observation,
+            res.isError || res.observation.trimLeft().startsWith('Error:'),
+          );
+          messages.add(
+            ChatMessage(
+              id: _uuid.v4(),
+              role: MessageRole.tool,
+              content: res.observation,
+              toolCallId: call.id,
+              toolName: call.name,
+              createdAt: DateTime.now(),
+            ),
+          );
         }
         if (cancelToken?.isCancelled ?? false) {
           cancelled = true;
@@ -368,8 +391,10 @@ class AgentEngine {
         continue;
       }
 
-      yield AgentStatusEvent('Executing ${toolCalls.length} tool '
-          'call${toolCalls.length > 1 ? 's' : ''}…');
+      yield AgentStatusEvent(
+        'Executing ${toolCalls.length} tool '
+        'call${toolCalls.length > 1 ? 's' : ''}…',
+      );
 
       for (var i = 0; i < toolCalls.length; i++) {
         final call = toolCalls[i];
@@ -402,14 +427,16 @@ class AgentEngine {
                     'Do not retry; explain the limitation instead.';
                 isError = true;
                 yield AgentToolCallDeniedEvent(call);
-                messages.add(ChatMessage(
-                  id: _uuid.v4(),
-                  role: MessageRole.tool,
-                  content: observation,
-                  toolCallId: call.id,
-                  toolName: call.name,
-                  createdAt: DateTime.now(),
-                ));
+                messages.add(
+                  ChatMessage(
+                    id: _uuid.v4(),
+                    role: MessageRole.tool,
+                    content: observation,
+                    toolCallId: call.id,
+                    toolName: call.name,
+                    createdAt: DateTime.now(),
+                  ),
+                );
                 continue;
             }
           }
@@ -424,7 +451,8 @@ class AgentEngine {
           if (recentSignatures.length > 3) {
             recentSignatures.removeAt(0);
           }
-          final isLooping = recentSignatures.length == 3 &&
+          final isLooping =
+              recentSignatures.length == 3 &&
               recentSignatures.every((s) => s == signature);
 
           if (isLooping) {
@@ -459,16 +487,19 @@ class AgentEngine {
         if (isError || observation.trimLeft().startsWith('Error:')) {
           lastStepHadToolError = true;
         }
-        final showAsError = isError || observation.trimLeft().startsWith('Error:');
+        final showAsError =
+            isError || observation.trimLeft().startsWith('Error:');
         yield AgentToolCallCompletedEvent(call, observation, showAsError);
-        messages.add(ChatMessage(
-          id: _uuid.v4(),
-          role: MessageRole.tool,
-          content: observation,
-          toolCallId: call.id,
-          toolName: call.name,
-          createdAt: DateTime.now(),
-        ));
+        messages.add(
+          ChatMessage(
+            id: _uuid.v4(),
+            role: MessageRole.tool,
+            content: observation,
+            toolCallId: call.id,
+            toolName: call.name,
+            createdAt: DateTime.now(),
+          ),
+        );
       }
 
       if (cancelled) break;
@@ -481,23 +512,30 @@ class AgentEngine {
       yield AgentRunFinishedEvent(cancelled);
       return;
     }
-    if (!cancelled && messages.isNotEmpty && messages.last.role == MessageRole.tool) {
+    if (!cancelled &&
+        messages.isNotEmpty &&
+        messages.last.role == MessageRole.tool) {
       yield AgentRunStartedEvent(maxSteps + 1);
       yield AgentBudgetExhaustedEvent(maxSteps);
       yield const AgentStatusEvent('Summarizing actions…');
       final finalBuffer = StringBuffer();
       try {
-        await for (final event in provider.streamMessage(ChatRequest(
-          messages: _compactMessagesForModel(
-            messages,
-            level: emergencyCompactionLevel,
-            maxTotalChars: maxContextChars,
-          ),
-          model: model,
-          params: params,
-          tools: const [],
-          cancelToken: cancelToken,
-        ))) {
+        await for (final event
+            in provider
+                .streamMessage(
+                  ChatRequest(
+                    messages: _compactMessagesForModel(
+                      messages,
+                      level: emergencyCompactionLevel,
+                      maxTotalChars: maxContextChars,
+                    ),
+                    model: model,
+                    params: params,
+                    tools: const [],
+                    cancelToken: cancelToken,
+                  ),
+                )
+                .timeout(const Duration(minutes: 3))) {
           if (event is TextDeltaEvent) {
             finalBuffer.write(event.text);
             yield AgentTextDeltaEvent(event.text);
@@ -622,7 +660,8 @@ class AgentEngine {
     var startTrim = 0;
     while (startTrim < compacted.length &&
         (compacted[startTrim].role == MessageRole.system ||
-            (startTrim <= 1 && compacted[startTrim].role == MessageRole.user))) {
+            (startTrim <= 1 &&
+                compacted[startTrim].role == MessageRole.user))) {
       startTrim++;
     }
     final keepTailStart = compacted.length - keepRecent;
@@ -640,13 +679,14 @@ class AgentEngine {
     if (dropEnd <= startTrim) return compacted;
 
     // Never start the tail with an orphaned tool result.
-    while (dropEnd < compacted.length && compacted[dropEnd].role == MessageRole.tool) {
+    while (dropEnd < compacted.length &&
+        compacted[dropEnd].role == MessageRole.tool) {
       dropEnd++;
     }
     // And never end the head with an assistant that still has pending tool calls.
     while (dropEnd > startTrim &&
-           compacted[dropEnd - 1].role == MessageRole.assistant &&
-           compacted[dropEnd - 1].toolCalls.isNotEmpty) {
+        compacted[dropEnd - 1].role == MessageRole.assistant &&
+        compacted[dropEnd - 1].toolCalls.isNotEmpty) {
       dropEnd--;
     }
 
@@ -687,4 +727,3 @@ class AgentEngine {
     }
   }
 }
-

@@ -7,6 +7,9 @@
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('App starts without crashing',
-      (WidgetTester tester) async {}, skip: 'pending timers in first build');
+  testWidgets(
+    'App starts without crashing',
+    (WidgetTester tester) async {},
+    skip: true,
+  );
 }

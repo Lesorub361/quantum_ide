@@ -53,6 +53,12 @@ class McpConnection {
 /// Holds live [McpClient] connections for all configured servers and
 /// converts discovered tools into the agent's normalized [AgentTool] format.
 class McpConnectionManager {
+  /// A broken MCP server must never leave the chat waiting indefinitely.
+  /// Stdio tools get more time because they may start a local runtime; HTTP
+  /// servers should normally answer much sooner.
+  static const _httpOperationTimeout = Duration(seconds: 60);
+  static const _stdioOperationTimeout = Duration(seconds: 120);
+
   McpConnectionManager({
     required this.onStatusChanged,
     required this.persistStatus,
@@ -78,6 +84,7 @@ class McpConnectionManager {
   final Map<String, McpConnection> _connections = {};
   final Map<String, McpClient> _clients = {};
   final Map<String, int> _retryCounts = {};
+  final Map<String, Future<void>> _connectInFlight = {};
 
   Map<String, McpConnection> get connections =>
       Map.unmodifiable(_connections);
@@ -234,6 +241,25 @@ class McpConnectionManager {
   }
 
   /// Connects (or reconnects) one server and discovers its tools.
+  Future<void> ensureConnected(McpServer server) {
+    final current = _connections[server.id];
+    if (current?.status == McpStatus.connected &&
+        _clients.containsKey(server.id)) {
+      return Future<void>.value();
+    }
+    final pending = _connectInFlight[server.id];
+    if (pending != null) return pending;
+
+    final future = connect(server);
+    _connectInFlight[server.id] = future;
+    unawaited(future.whenComplete(() {
+      if (identical(_connectInFlight[server.id], future)) {
+        _connectInFlight.remove(server.id);
+      }
+    }));
+    return future;
+  }
+
   Future<void> connect(McpServer server) async {
     await disconnect(server.id, silent: true);
     _setConnecting(server);
@@ -252,7 +278,10 @@ class McpConnectionManager {
       await client.connect(transport).timeout(connectTimeout);
       _clients[server.id] = client;
 
-      final result = await client.listTools();
+      final discoveryTimeout = server.transport == 'stdio'
+          ? _stdioOperationTimeout
+          : _httpOperationTimeout;
+      final result = await client.listTools().timeout(discoveryTimeout);
       final tools = [
         for (final tool in result.tools)
           (() {
@@ -281,6 +310,10 @@ class McpConnectionManager {
       await persistStatus(server.id, 'connected');
       onStatusChanged(_connections[server.id]!);
     } catch (e) {
+      // Close the transport after a failed connect/discovery attempt so a
+      // stdio child process cannot survive invisibly after the chat continues.
+      _clients.remove(server.id);
+      unawaited(client.close());
       _connections[server.id] = McpConnection(
         server: server,
         status: McpStatus.error,
@@ -363,9 +396,20 @@ class McpConnectionManager {
     if (client == null) {
       throw StateError('MCP server "$serverId" is not connected.');
     }
-    final result = await client.callTool(
-      CallToolRequest(name: toolName, arguments: args),
-    );
+    final timeout = _connections[serverId]?.server.transport == 'stdio'
+        ? _stdioOperationTimeout
+        : _httpOperationTimeout;
+    late final dynamic result;
+    try {
+      result = await client
+          .callTool(CallToolRequest(name: toolName, arguments: args))
+          .timeout(timeout);
+    } on TimeoutException {
+      await disconnect(serverId);
+      throw StateError(
+        'MCP tool "$toolName" timed out after ${timeout.inSeconds} seconds.',
+      );
+    }
     final buffer = StringBuffer();
     for (final content in result.content) {
       if (content is TextContent) {
@@ -408,7 +452,10 @@ class McpConnectionManager {
           ? const Duration(seconds: 45)
           : const Duration(seconds: 20);
       await client.connect(transportObj).timeout(connectTimeout);
-      final result = await client.listTools();
+      final discoveryTimeout = transport == 'stdio'
+          ? _stdioOperationTimeout
+          : _httpOperationTimeout;
+      final result = await client.listTools().timeout(discoveryTimeout);
       return result.tools;
     } finally {
       unawaited(client.close());

@@ -104,11 +104,11 @@ class McpConnectionsNotifier extends Notifier<Map<String, McpConnection>> {
   Future<void> connectEnabled() async {
     final enabled = await ref.read(appDatabaseProvider).mcpServersDao.getEnabled();
     await Future.wait([
-      for (final server in enabled) manager.connect(server),
+      for (final server in enabled) manager.ensureConnected(server),
     ]);
   }
 
-  Future<void> reconnect(McpServer server) => manager.connect(server);
+  Future<void> reconnect(McpServer server) => manager.ensureConnected(server);
 
   Future<void> disconnect(String serverId) => manager.disconnect(serverId);
 }
