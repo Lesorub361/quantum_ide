@@ -2128,10 +2128,16 @@ class RoxumAgenticTools {
     final runtime = _ref.read(runtimeServiceProvider);
     const script = r'''
 echo "=== QuantumIDE Environment & Toolchain Discovery ==="
+ARCH=$(uname -m 2>/dev/null || echo unknown)
 echo "OS: $(uname -srm 2>/dev/null || echo unknown)"
+echo "Arch: $ARCH"
+if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then
+  echo "[HINT] Running on ARM64 host. For 64-bit-only APKs use: flutter build apk --release --target-platform android-arm64"
+fi
 echo "Mode: $([ -f "$HOME/config/native_root_mode.flag" ] && echo 'Native Root Kernel (uid=0)' || echo 'Standard Runtime')"
 echo "PWD: $(pwd)"
-for tool in flutter dart java javac aapt2 node npm npx python3 pip git cargo rustc go gcc clang cmake ninja; do
+FLUTTER_BIN=""
+for tool in flutter dart java javac aapt2 qemu-x86_64 qemu-x86_64-static node npm npx python3 pip git cargo rustc go gcc clang cmake ninja; do
   BIN_PATH=$(command -v "$tool" 2>/dev/null || true)
   if [ -z "$BIN_PATH" ]; then
     for d in "$HOME/flutter/bin" "$HOME/development/flutter/bin" "$HOME/dev/flutter/bin" "/opt/flutter/bin" "/snap/bin" "$HOME/snap/flutter/common/flutter/bin" "$HOME/.fvm/default/bin" "$HOME/fvm/default/bin" "$HOME/.local/bin" "$HOME/.cargo/bin" "$HOME/.pub-cache/bin" "/usr/local/bin" "/usr/bin"; do
@@ -2142,12 +2148,39 @@ for tool in flutter dart java javac aapt2 node npm npx python3 pip git cargo rus
     done
   fi
   if [ -n "$BIN_PATH" ]; then
+    if [ "$tool" = "flutter" ]; then FLUTTER_BIN="$BIN_PATH"; fi
     VER=$("$BIN_PATH" --version 2>&1 | head -n 1 | cut -c1-80 || true)
     echo "[FOUND] $tool -> $BIN_PATH ($VER)"
   else
     echo "[MISSING] $tool"
   fi
 done
+if [ -n "$FLUTTER_BIN" ]; then
+  FLUTTER_ROOT=$(dirname "$(dirname "$FLUTTER_BIN")")
+  ENGINE_DIR="$FLUTTER_ROOT/bin/cache/artifacts/engine"
+  if [ -d "$ENGINE_DIR" ]; then
+    echo "=== Flutter AOT gen_snapshot Check ($ENGINE_DIR) ==="
+    for target in android-arm-release android-arm64-release android-x64-release; do
+      for host in linux-arm64 linux-x64; do
+        GS="$ENGINE_DIR/$target/$host/gen_snapshot"
+        if [ -e "$GS" ]; then
+          INFO=$(file "$GS" 2>/dev/null | cut -c1-120 || ls -la "$GS" 2>/dev/null)
+          EXTRA=""
+          if [ "$target" = "android-arm-release" ]; then
+            if grep -q "use_integer_division" "$GS" 2>/dev/null; then
+              EXTRA=" [supports use_integer_division]"
+            elif head -c 2 "$GS" 2>/dev/null | grep -q "#!"; then
+              EXTRA=" [wrapper script: $(grep -v '^#' "$GS" 2>/dev/null | head -n 2 | tr '\n' ' ' | cut -c1-100)]"
+            else
+              EXTRA=" [WARNING: missing 32-bit ARM flag use_integer_division — likely wrong arch binary!]"
+            fi
+          fi
+          echo "  $target/$host/gen_snapshot -> $INFO$EXTRA"
+        fi
+      done
+    done
+  fi
+fi
 echo "=== Gradle (Android builds use the Wrapper, not a system gradle) ==="
 if [ -n "$(command -v gradle 2>/dev/null)" ]; then echo "[FOUND] gradle -> $(command -v gradle)"; else echo "[INFO] system gradle absent - OK when the project has a Gradle Wrapper"; fi
 if [ -f android/gradlew ]; then
@@ -2382,9 +2415,11 @@ fi
       combined = res.combined;
     }
     _refreshWorkspaceExplorer();
-    if (combined.length > 6000) {
+    // Keep up to 40k chars so AgentEngine's OutputStore can save the
+    // full log for `readOutput` paging instead of discarding build errors here.
+    if (combined.length > 40000) {
       combined =
-          '${combined.substring(0, 2500)}\n... [middle truncated to save tokens] ...\n${combined.substring(combined.length - 2500)}';
+          '${combined.substring(0, 8000)}\n... [middle truncated; kept 8000 head + 32000 tail] ...\n${combined.substring(combined.length - 32000)}';
     }
     // Distinguish "bare binary not on PATH" (`gradle: command not found`)
     // from "relative/absolute script path does not exist from this cwd"
@@ -2404,6 +2439,18 @@ fi
     } else if (exitCode != 0 && localPathMissing) {
       combined +=
           '\n[Hint: that relative/absolute path does not exist from the current directory. Check where the script actually is (e.g. gradlew is in android/ for Flutter projects) and cd there or use the full relative path.]';
+    } else if (exitCode != 0 && isBuild) {
+      final arm32AotFailure =
+          look.contains('use_integer_division') ||
+          look.contains('android_aot_release_android-arm');
+      final alreadyVerbose = RegExp(r'(^|\s)(-v|--verbose)(\s|$)').hasMatch(command);
+      if (arm32AotFailure) {
+        combined +=
+            '\n[Hint: 32-bit android-arm AOT build failed (likely mismatched/broken gen_snapshot on ARM64 host). Call checkEnvironment to inspect engine gen_snapshot binaries, or build 64-bit APK with: flutter build apk --release --target-platform android-arm64]';
+      } else if (!alreadyVerbose) {
+        combined +=
+            '\n[Hint: Build failed. Re-run with `-v` (`--verbose`) or `--stacktrace` to see the exact failing command instead of searching SDK files.]';
+      }
     }
     final header = exitCode == 0 ? '' : '[Exit code: $exitCode]\n';
     final failed = exitCode != 0;

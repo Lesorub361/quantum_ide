@@ -113,36 +113,122 @@ class RoxumSkillLoader {
           '- When `dart mcp-server` is enabled in MCP settings, prefer its native Dart Analysis Server / DTD tools for `pub.dev` search, `pubspec.yaml` edits, hot reload, and runtime error inspection.\n'
           '- Keep prompts modular: store project-specific workflows in `.agents/skills/<skill-name>/SKILL.md` with YAML frontmatter (`name`, `description`).',
     ),
+    RoxumSkill(
+      id: 'flutter-apk-diagnostics',
+      name: 'Flutter Android APK & ARM64 Build Diagnostics',
+      description:
+          'Diagnoses Flutter APK/Gradle build failures with -v logs and handles ARM64 gen_snapshot issues.',
+      keywords: [
+        'apk',
+        'gradle',
+        'gradlew',
+        'gen_snapshot',
+        'aot',
+        'android-arm',
+        'сборк',
+        'build apk',
+        'use_integer_division',
+      ],
+      instructions:
+          '- When `flutter build apk` fails, FIRST re-run with `-v` (`flutter build apk --release -v`) or read the saved output via `readOutput` to inspect the exact failing subprocess command.\n'
+          '- NEVER grep recursively through `/root/flutter/` when a build fails.\n'
+          '- Call `checkEnvironment` to verify `uname -m`, `qemu-x86_64`, and `gen_snapshot` artifacts under `bin/cache/artifacts/engine/android-*-release/`.\n'
+          '- If 32-bit `android-arm` (`armeabi-v7a`) fails on ARM64 due to a mismatched `gen_snapshot` (e.g. `use_integer_division` unknown flag), either fix the `android-arm-release/linux-arm64/gen_snapshot` artifact/wrapper or build 64-bit only: `flutter build apk --release --target-platform android-arm64`.',
+    ),
   ];
 
-  /// Loads project-local skills from `.agents/skills/*/SKILL.md` and
-  /// `.quantum/skills/*/SKILL.md`.
+  /// Loads global (`~/.quantum/skills`) and project-local
+  /// (`.agents/skills/*/SKILL.md`, `.quantum/skills/*/SKILL.md`) skills.
+  /// Project skills override global skills with the same id.
   static List<RoxumSkill> loadWorkspaceSkills(String workspace) {
-    if (workspace.trim().isEmpty) return const [];
-    final results = <RoxumSkill>[];
-    final seenIds = <String>{};
-    final roots = [
-      Directory('$workspace${Platform.pathSeparator}.agents${Platform.pathSeparator}skills'),
-      Directory('$workspace${Platform.pathSeparator}.quantum${Platform.pathSeparator}skills'),
-    ];
+    final byId = <String, RoxumSkill>{};
+    final roots = <Directory>[];
+    final home = Platform.environment['HOME'] ?? '';
+    if (home.trim().isNotEmpty) {
+      roots.add(
+        Directory(
+          '$home${Platform.pathSeparator}.quantum${Platform.pathSeparator}skills',
+        ),
+      );
+    }
+    if (workspace.trim().isNotEmpty) {
+      roots.add(
+        Directory(
+          '$workspace${Platform.pathSeparator}.agents${Platform.pathSeparator}skills',
+        ),
+      );
+      roots.add(
+        Directory(
+          '$workspace${Platform.pathSeparator}.quantum${Platform.pathSeparator}skills',
+        ),
+      );
+    }
     for (final root in roots) {
       if (!root.existsSync()) continue;
       try {
-        for (final entity in root.listSync()) {
+        final entries = root.listSync()..sort((a, b) => a.path.compareTo(b.path));
+        for (final entity in entries) {
           if (entity is! Directory) continue;
-          final skillFile = File('${entity.path}${Platform.pathSeparator}SKILL.md');
+          final skillFile = File(
+            '${entity.path}${Platform.pathSeparator}SKILL.md',
+          );
           if (!skillFile.existsSync()) continue;
-          final parsed = _parseSkillMarkdown(skillFile);
-          if (parsed != null && seenIds.add(parsed.id)) {
-            results.add(parsed);
+          final parsed = _parseSkillMarkdown(skillFile, maxBodyChars: 12000);
+          if (parsed != null) {
+            byId[parsed.id.toLowerCase()] = parsed;
           }
         }
       } catch (_) {}
     }
-    return results;
+    return byId.values.toList(growable: false);
   }
 
-  static RoxumSkill? _parseSkillMarkdown(File file) {
+  /// Returns all available skills (workspace > global > built-in).
+  static List<RoxumSkill> loadAllSkills(String workspace) {
+    final byId = <String, RoxumSkill>{
+      for (final s in builtinSkills) s.id.toLowerCase(): s,
+    };
+    for (final s in loadWorkspaceSkills(workspace)) {
+      byId[s.id.toLowerCase()] = s;
+    }
+    return byId.values.toList(growable: false);
+  }
+
+  /// Finds a skill by id or name for on-demand loading via `useSkill`.
+  static RoxumSkill? findSkill(String workspace, String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return null;
+    final all = loadAllSkills(workspace);
+    for (final s in all) {
+      if (s.id.toLowerCase() == q || s.name.toLowerCase() == q) return s;
+    }
+    for (final s in all) {
+      if (s.id.toLowerCase().contains(q) || s.name.toLowerCase().contains(q)) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  /// Compact progressive-disclosure catalog listing every available skill's
+  /// id and short description so the agent can load any skill via `useSkill`.
+  static String buildSkillsCatalogBlock(String workspace) {
+    final all = loadAllSkills(workspace);
+    if (all.isEmpty) return '';
+    final buf = StringBuffer(
+      '\n[AVAILABLE SKILLS — call `useSkill` with `name` to load full instructions]:\n',
+    );
+    for (final s in all) {
+      final tag = s.sourcePath != null ? ' (SKILL.md)' : '';
+      buf.writeln('- `${s.id}`$tag: ${s.description.isEmpty ? s.name : s.description}');
+    }
+    return buf.toString().trimRight();
+  }
+
+  static RoxumSkill? _parseSkillMarkdown(
+    File file, {
+    int maxBodyChars = 1100,
+  }) {
     try {
       final raw = file.readAsStringSync().trim();
       if (raw.isEmpty) return null;
@@ -172,7 +258,9 @@ class RoxumSkillLoader {
         ...description.toLowerCase().split(RegExp(r'[^a-zа-яё0-9]+')).where((w) => w.length >= 4),
       }.take(12).toList();
 
-      final clippedBody = body.length > 1100 ? '${body.substring(0, 1100)}\n...' : body;
+      final clippedBody = body.length > maxBodyChars
+          ? '${body.substring(0, maxBodyChars)}\n...'
+          : body;
       return RoxumSkill(
         id: folderName,
         name: name,
@@ -197,10 +285,7 @@ class RoxumSkillLoader {
     final query = '${userPrompt.toLowerCase()} ${(activeFilePath ?? '').toLowerCase()}';
     if (query.trim().isEmpty) return '';
 
-    final allSkills = <RoxumSkill>[
-      ...loadWorkspaceSkills(workspace),
-      ...builtinSkills,
-    ];
+    final allSkills = loadAllSkills(workspace);
 
     final scored = <({RoxumSkill skill, int score})>[];
     for (final skill in allSkills) {
@@ -226,7 +311,10 @@ class RoxumSkillLoader {
     final buf = StringBuffer('\n[ACTIVE AGENT SKILLS (loaded on demand)]:\n');
     for (final s in selected) {
       buf.writeln('### ${s.name}${s.sourcePath != null ? ' (workspace SKILL.md)' : ''}');
-      buf.writeln(s.instructions);
+      final body = s.instructions.length > 1400
+          ? '${s.instructions.substring(0, 1400)}\n... [call useSkill("${s.id}") for full instructions]'
+          : s.instructions;
+      buf.writeln(body);
     }
     return buf.toString();
   }

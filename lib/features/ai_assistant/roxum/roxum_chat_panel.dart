@@ -56,9 +56,19 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
   final List<RoxumAttachment> _attachments = [];
   bool _isInputFocused = false;
   bool _hasPromptText = false;
+  String _slashQuery = '';
   bool _showScrollToBottom = false;
   String? _dismissedActiveFilePath;
   final GlobalKey _composerKey = GlobalKey();
+
+  static const List<({String cmd, String desc, bool needsArg})> _slashCommands =
+      [
+        (cmd: '/plan', desc: 'Составить и выполнить план задачи', needsArg: true),
+        (cmd: '/compact', desc: 'Сжать историю диалога', needsArg: false),
+        (cmd: '/skills', desc: 'Показать доступные скиллы', needsArg: false),
+        (cmd: '/mcp', desc: 'Статус MCP-серверов и инструментов', needsArg: false),
+        (cmd: '/undo', desc: 'Откатить правки последнего хода', needsArg: false),
+      ];
 
   @override
   void initState() {
@@ -87,9 +97,20 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
   }
 
   void _handlePromptTextChange() {
-    final hasText = _promptController.text.trim().isNotEmpty;
-    if (_hasPromptText != hasText) {
-      setState(() => _hasPromptText = hasText);
+    final raw = _promptController.text;
+    final trimmedLeft = raw.trimLeft();
+    final hasText = trimmedLeft.trim().isNotEmpty;
+    final nextSlash =
+        trimmedLeft.startsWith('/') &&
+            !trimmedLeft.contains('\n') &&
+            !trimmedLeft.contains(' ')
+        ? trimmedLeft.toLowerCase()
+        : '';
+    if (_hasPromptText != hasText || _slashQuery != nextSlash) {
+      setState(() {
+        _hasPromptText = hasText;
+        _slashQuery = nextSlash;
+      });
     }
   }
 
@@ -186,10 +207,10 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
             buf.writeln('  Output:');
             buf.writeln('  ```');
             final out = tc.output.trim();
-            const maxOut = 600;
+            const maxOut = 3000;
             buf.writeln(
               out.length > maxOut
-                  ? '${out.substring(0, maxOut)}\n… [обрезано ${out.length - maxOut} симв.]'
+                  ? '${out.substring(0, 1000)}\n… [обрезано ${out.length - maxOut} симв.] …\n${out.substring(out.length - 2000)}'
                   : out,
             );
             buf.writeln('  ```');
@@ -1252,6 +1273,81 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       ),
                     ),
                   ),
+
+                if (_slashQuery.isNotEmpty) ...[
+                  Builder(
+                    builder: (context) {
+                      final matches = _slashCommands
+                          .where((c) => c.cmd.startsWith(_slashQuery))
+                          .toList();
+                      if (matches.isEmpty) return const SizedBox.shrink();
+                      return Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(
+                              color: textColor.withValues(alpha: 0.08),
+                            ),
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final item in matches)
+                              InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () {
+                                  if (item.needsArg) {
+                                    _promptController.text = '${item.cmd} ';
+                                    _promptController.selection =
+                                        TextSelection.collapsed(
+                                          offset: _promptController.text.length,
+                                        );
+                                    _promptFocusNode.requestFocus();
+                                  } else {
+                                    _promptController.text = item.cmd;
+                                    _sendPrompt();
+                                  }
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 5,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Text(
+                                        item.cmd,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: accentColor,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          item.desc,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color: mutedColor,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ],
 
                 // Center: Clean full-width TextField
                 Padding(
@@ -2611,6 +2707,17 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
           ),
           const SizedBox(height: 10),
 
+          if (turn.planItems.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _buildTurnPlanCard(
+                turn.planItems,
+                surfaceColor: surfaceColor,
+                textColor: textColor,
+                accentColor: accentColor,
+              ),
+            ),
+
           if (turn.timeline.isNotEmpty) ...[
             ..._buildChronologicalTimeline(
               turn: turn,
@@ -3136,6 +3243,138 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     );
   }
 
+  Widget _buildTurnPlanCard(
+    List<RoxumPlanItem> items, {
+    required Color surfaceColor,
+    required Color textColor,
+    required Color accentColor,
+  }) {
+    final completed = items.where((e) => e.status == 'completed').length;
+    final total = items.length;
+    final progress = total == 0 ? 0.0 : completed / total;
+    final muted = textColor.withValues(alpha: 0.55);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
+      decoration: BoxDecoration(
+        color: surfaceColor,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: accentColor.withValues(alpha: 0.24)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.checklist_rounded, size: 15, color: accentColor),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'План выполнения',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: textColor,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$completed/$total',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: accentColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(2),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 3,
+              backgroundColor: textColor.withValues(alpha: 0.08),
+              valueColor: AlwaysStoppedAnimation<Color>(accentColor),
+            ),
+          ),
+          const SizedBox(height: 7),
+          for (final item in items)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Icon(
+                      switch (item.status) {
+                        'completed' => Icons.check_circle_rounded,
+                        'in_progress' => Icons.radio_button_checked_rounded,
+                        'blocked' => Icons.error_outline_rounded,
+                        _ => Icons.radio_button_unchecked_rounded,
+                      },
+                      size: 14,
+                      color: switch (item.status) {
+                        'completed' => const Color(0xFF22C55E),
+                        'in_progress' => accentColor,
+                        'blocked' => const Color(0xFFEF4444),
+                        _ => muted,
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.step,
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.3,
+                            fontWeight: item.status == 'in_progress'
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: item.status == 'completed'
+                                ? muted
+                                : textColor,
+                            decoration: item.status == 'completed'
+                                ? TextDecoration.lineThrough
+                                : null,
+                          ),
+                        ),
+                        if (item.note != null && item.note!.trim().isNotEmpty)
+                          Text(
+                            item.note!.trim(),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: muted,
+                              height: 1.25,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTurnFooter(
     int index,
     RoxumConversationTurn turn,
@@ -3145,6 +3384,10 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     final hitStepLimit =
         turn.aiResponse.contains('Достигнут лимит шагов') ||
         turn.aiResponse.contains('Step limit reached');
+    final pendingEdits = ref.read(roxumChatProvider).pendingEdits;
+    final canUndoTurn = turn.fileEdits.any(
+      (e) => !e.restored || pendingEdits.containsKey(e.filePath),
+    );
     final muted = textColor.withValues(alpha: 0.55);
     return Padding(
       padding: const EdgeInsets.only(top: 4, left: 2, right: 2),
@@ -3183,6 +3426,48 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 )
               else
                 const Spacer(),
+              if (canUndoTurn) ...[
+                Tooltip(
+                  message: 'Откатить правки хода',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () async {
+                      final count = await ref
+                          .read(roxumChatProvider.notifier)
+                          .undoTurnEdits(turn);
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            count > 0
+                                ? 'Откачены правки хода (файлов: $count)'
+                                : 'Нет правок для отката',
+                          ),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 5,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.undo_rounded, size: 14, color: muted),
+                          const SizedBox(width: 3),
+                          Text(
+                            'Откатить',
+                            style: TextStyle(fontSize: 11, color: muted),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 2),
+              ],
               Tooltip(
                 message: l10n.retryResponseTooltip,
                 child: InkWell(

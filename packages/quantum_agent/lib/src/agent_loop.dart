@@ -1,0 +1,608 @@
+/// The agent loop: think → act → observe → repeat, with budgets, guardrails,
+/// permissions and context management around the model.
+library;
+
+import 'dart:async';
+
+import 'context_manager.dart';
+import 'events.dart';
+import 'guardrails.dart';
+import 'hooks.dart';
+import 'messages.dart';
+import 'output_store.dart';
+import 'permissions.dart';
+import 'provider.dart';
+import 'tool.dart';
+
+/// Hard limits for one run. Steps are only a safety net; tokens and time are
+/// the real limits. When any is hit the agent is asked to summarise instead of
+/// being cut off silently.
+class Budget {
+  const Budget({this.maxSteps = 40, this.maxTokens, this.maxDuration});
+
+  final int maxSteps;
+
+  /// Cumulative prompt+completion tokens of the run.
+  final int? maxTokens;
+  final Duration? maxDuration;
+}
+
+typedef ConfirmCallback = Future<Decision> Function(Tool tool, ToolCall call);
+
+class AgentLoop {
+  AgentLoop({
+    required this.provider,
+    required this.model,
+    required List<Tool> tools,
+    this.systemPrompt,
+    PermissionPolicy? permissions,
+    Guardrails Function()? guardrailsFactory,
+    ContextManager? context,
+    this.budget = const Budget(),
+    this.outputStore,
+    this.confirm,
+    this.hooks,
+    this.reasoningEffort = 'medium',
+    this.maxToolOutputChars = 8000,
+    this.inactivityTimeout = const Duration(minutes: 5),
+  }) : _tools = {for (final t in tools) t.spec.name: t},
+       permissions = permissions ?? PermissionPolicy(),
+       _guardrailsFactory = guardrailsFactory ?? Guardrails.new,
+       context = context ?? ContextManager();
+
+  final LlmProvider provider;
+  final String model;
+  final String? systemPrompt;
+  final PermissionPolicy permissions;
+  final ContextManager context;
+  final Budget budget;
+  final OutputStore? outputStore;
+  final ConfirmCallback? confirm;
+  final AgentHooks? hooks;
+  final String reasoningEffort;
+  final int maxToolOutputChars;
+  final Duration inactivityTimeout;
+
+  final Map<String, Tool> _tools;
+  final Guardrails Function() _guardrailsFactory;
+
+  static final _overflow = RegExp(
+    r'context.{0,20}(length|window|exceed)|too (long|many tokens)|'
+    r'maximum.{0,20}(context|tokens)|prompt is too long',
+    caseSensitive: false,
+  );
+
+  static String _lowerEffort(String effort) => switch (effort) {
+    'high' => 'medium',
+    'medium' => 'low',
+    _ => 'off',
+  };
+
+  static final _deferredProse = RegExp(
+    r"```|I will |I'll |I need to|next step|let me|let's|"
+    r'сейчас (измен|прав|добав|удал|созда|я )|'
+    r'я (измен|правл|добав|удал|создам|должен|буду)|'
+    r'вот (исправлен|обновл)|давайте (измен|сдела)|'
+    r'нужно (измен|прав|добав|созда|исправ)|'
+    r'make the|apply the|update the|fix the|change the',
+    caseSensitive: false,
+  );
+
+  static bool _looksDeferredProse(String prose, List<Message> messages) {
+    if (prose.trim().isEmpty || !_deferredProse.hasMatch(prose)) return false;
+    final lastUser = messages
+        .lastWhere((m) => m.role == Role.user, orElse: () => messages.last)
+        .content
+        .trim();
+    if (lastUser.endsWith('?') || lastUser.endsWith('？')) return false;
+    return true;
+  }
+
+  Tool? _resolve(String name) {
+    final direct = _tools[name];
+    if (direct != null) return direct;
+    for (final entry in _tools.entries) {
+      if (entry.key.endsWith('__$name')) return entry.value;
+    }
+    return null;
+  }
+
+  ChatRequest _request(
+    List<Message> messages,
+    int level,
+    String effort, {
+    bool withTools = true,
+  }) => ChatRequest(
+    model: model,
+    messages: [
+      if (systemPrompt != null) Message.system(systemPrompt!),
+      ...context.prepare(messages, level: level),
+    ],
+    tools: withTools ? [for (final t in _tools.values) t.spec] : const [],
+    reasoningEffort: effort,
+  );
+
+  /// Runs the agent on [history] (which should end with the user message).
+  /// Every message the loop adds is announced via [MessageAdded] so callers
+  /// can persist it.
+  Stream<AgentEvent> run(List<Message> history, {CancelToken? cancel}) async* {
+    final messages = List<Message>.of(history);
+    final guard = _guardrailsFactory();
+    final watch = Stopwatch()..start();
+    var totalTokens = 0;
+    var step = 0;
+    var level = 0;
+    var effort = reasoningEffort;
+    var transportRetries = 0;
+    var lengthRetries = 0;
+    var emptyRetries = 0;
+    var proseNudges = 0;
+    var executedTools = false;
+
+    while (true) {
+      if (cancel?.isCancelled ?? false) {
+        yield* _finish(FinishReason.cancelled, messages);
+        return;
+      }
+
+      final exhausted =
+          step >= budget.maxSteps ||
+          (budget.maxTokens != null && totalTokens >= budget.maxTokens!) ||
+          (budget.maxDuration != null && watch.elapsed >= budget.maxDuration!);
+      if (exhausted) {
+        yield* _synthesize(
+          FinishReason.budgetExhausted,
+          messages,
+          'The work budget for this run is exhausted. Do not call tools. '
+          'Summarise what was done, what remains undone and the exact next '
+          'step the user should take.',
+          cancel,
+          level,
+          effort,
+        );
+        yield* _finish(FinishReason.budgetExhausted, messages);
+        return;
+      }
+
+      yield StepStarted(step);
+      final out = _StepResult();
+      yield* _streamModel(_request(messages, level, effort), cancel, out);
+
+      if (out.tokens > 0) {
+        totalTokens += out.tokens;
+        yield UsageUpdated(
+          Usage(
+            promptTokens: out.promptTokens,
+            completionTokens: out.completionTokens,
+          ),
+          totalTokens,
+        );
+      }
+      if (out.cancelled) {
+        yield* _finish(FinishReason.cancelled, messages);
+        return;
+      }
+
+      final error = out.error;
+      if (error != null) {
+        if (!out.timedOut) {
+          if (_overflow.hasMatch(error) && level < 2) {
+            level++;
+            yield const StatusEvent(
+              'Context window exceeded — compacting history and retrying…',
+            );
+            continue;
+          }
+          if (transportRetries < 2) {
+            transportRetries++;
+            yield const StatusEvent('Connection problem — retrying…');
+            await Future<void>.delayed(
+              Duration(milliseconds: 500 * transportRetries),
+            );
+            continue;
+          }
+        }
+        yield* _finish(FinishReason.error, messages, error: error);
+        return;
+      }
+      transportRetries = 0;
+
+      final finish = out.finishReason;
+      if ((finish == 'length' || finish == 'max_tokens') &&
+          out.calls.isEmpty &&
+          lengthRetries < 2) {
+        lengthRetries++;
+        effort = _lowerEffort(effort);
+        yield const StatusEvent(
+          'Response was cut off by the token limit — retrying with less '
+          'reasoning…',
+        );
+        continue;
+      }
+
+      step++;
+      final text = out.text.toString();
+
+      if (out.calls.isEmpty) {
+        if (text.trim().isEmpty && executedTools && emptyRetries < 2) {
+          emptyRetries++;
+          const nudge = Message.system(
+            'You stopped with an empty reply right after using tools. '
+            'Continue the task, or give the final answer concisely.',
+          );
+          messages.add(nudge);
+          yield const MessageAdded(nudge);
+          continue;
+        }
+        if (_tools.isNotEmpty && proseNudges < 2 && _looksDeferredProse(text, messages)) {
+          proseNudges++;
+          final narrated = Message.assistant(text, reasoning: out.reasoning.toString());
+          messages.add(narrated);
+          const nudge = Message.system(
+            'Do not describe the change or paste a patch. Call the tools now '
+            '(readFile, editFile, writeFile, or runCommand) to apply it. '
+            'If nothing needs to change, reply with the concise final answer only.',
+          );
+          messages.add(nudge);
+          yield const StatusEvent('Жду реальный вызов инструмента…');
+          continue;
+        }
+        if (text.trim().isNotEmpty) {
+          final m = Message.assistant(text, reasoning: out.reasoning.toString());
+          messages.add(m);
+          yield MessageAdded(m);
+        }
+        yield* _finish(FinishReason.completed, messages);
+        return;
+      }
+
+      final assistant = Message.assistant(
+        text,
+        toolCalls: out.calls,
+        reasoning: out.reasoning.toString(),
+      );
+      messages.add(assistant);
+      yield MessageAdded(assistant);
+      executedTools = true;
+      emptyRetries = 0;
+      proseNudges = 0;
+
+      // 1) Prepare: resolve, validate, guard, permissions, pre-hooks.
+      final prepared = <_Prepared>[];
+      for (final call in out.calls) {
+        yield ToolStarted(call);
+        final p = await _prepare(call, guard);
+        prepared.add(p);
+        for (final e in p.events) {
+          yield e;
+        }
+      }
+
+      // 2) Execute. Read-only batches run in parallel.
+      final runnable = prepared.where((p) => p.immediate == null).toList();
+      final parallel =
+          runnable.length > 1 &&
+          runnable.every((p) => p.tool!.risk == ToolRisk.read);
+      if (parallel) {
+        final results = await Future.wait([
+          for (final p in runnable) _run(p.tool!, p.effectiveCall, cancel),
+        ]);
+        for (var i = 0; i < runnable.length; i++) {
+          runnable[i].ran = results[i];
+        }
+      }
+
+      // 3) Report in the original order.
+      String? escalation;
+      for (final p in prepared) {
+        if (p.immediate == null && p.ran == null) {
+          p.ran = (cancel?.isCancelled ?? false)
+              ? const ToolOutcome.error('Cancelled by the user.')
+              : await _run(p.tool!, p.effectiveCall, cancel);
+        }
+        final raw = p.immediate ?? p.ran!;
+        var content = _render(_cap(raw));
+        var reported = raw;
+
+        if (p.immediate == null) {
+          final verdict = guard.afterCall(
+            p.tool!.spec.name,
+            p.effectiveCall.arguments,
+            exploratory: p.exploratory,
+            output: raw.output,
+            isEmptyResult: raw.isEmptyResult,
+            isError: raw.isError,
+          );
+          if (verdict is GuardNudge) {
+            content += '\n${verdict.message}';
+            reported = raw.isError
+                ? ToolOutcome.error('${raw.output}\n${verdict.message}', hint: raw.hint)
+                : ToolOutcome.ok('${raw.output}\n${verdict.message}');
+            yield GuardNotice('nudge', verdict.message);
+          }
+        }
+        escalation ??= p.escalation;
+
+        final msg = Message.tool(
+          toolCallId: p.call.id,
+          toolName: p.call.name,
+          content: content,
+          isError: raw.isError,
+        );
+        messages.add(msg);
+        yield ToolCompleted(p.call, reported);
+        yield MessageAdded(msg);
+      }
+
+      if (escalation != null) {
+        yield* _synthesize(
+          FinishReason.stalled,
+          messages,
+          'You are stuck in an unproductive loop ($escalation). Do not call '
+          'tools. Briefly state what you tried, what you learned, what is '
+          'blocking you, and ask the user for the one piece of information or '
+          'decision that would unblock you.',
+          cancel,
+          level,
+          effort,
+        );
+        yield* _finish(FinishReason.stalled, messages);
+        return;
+      }
+    }
+  }
+
+  Stream<AgentEvent> _finish(
+    FinishReason reason,
+    List<Message> messages, {
+    String? error,
+  }) async* {
+    try {
+      await hooks?.onStop(reason, List.unmodifiable(messages));
+    } catch (_) {
+      // Stop hooks must never prevent the run from terminating cleanly.
+    }
+    yield AgentFinished(reason, error: error);
+  }
+
+  Stream<AgentEvent> _streamModel(
+    ChatRequest request,
+    CancelToken? cancel,
+    _StepResult out,
+  ) async* {
+    try {
+      await for (final ev in provider
+          .stream(request, cancel: cancel)
+          .timeout(inactivityTimeout)) {
+        switch (ev) {
+          case TextDelta(:final text):
+            out.text.write(text);
+            yield TextChunk(text);
+          case TextReplace(:final text):
+            out.text
+              ..clear()
+              ..write(text);
+          case ReasoningDelta(:final text):
+            out.reasoning.write(text);
+            yield ReasoningChunk(text);
+          case ToolCallsEvent(:final calls):
+            out.calls.addAll(calls);
+          case UsageEvent(:final usage):
+            // The last usage event of a step is authoritative.
+            out.promptTokens = usage.promptTokens;
+            out.completionTokens = usage.completionTokens;
+          case StreamDone(:final finishReason):
+            out.finishReason = finishReason;
+          case StreamError(:final message):
+            out.error = message;
+        }
+        if (cancel?.isCancelled ?? false) {
+          out.cancelled = true;
+          break;
+        }
+      }
+    } on TimeoutException {
+      out.timedOut = true;
+      out.error =
+          'The model sent nothing for ${inactivityTimeout.inMinutes} minutes. '
+          'Try a faster model or a local server.';
+    } catch (e) {
+      out.error = 'Connection interrupted: $e';
+    }
+  }
+
+  Stream<AgentEvent> _synthesize(
+    FinishReason reason,
+    List<Message> messages,
+    String instruction,
+    CancelToken? cancel,
+    int level,
+    String effort,
+  ) async* {
+    yield SynthesisStarted(reason);
+    final note = Message.system(instruction);
+    messages.add(note);
+    yield MessageAdded(note);
+    yield const StatusEvent('Summarising…');
+    final out = _StepResult();
+    yield* _streamModel(
+      _request(messages, level, effort, withTools: false),
+      cancel,
+      out,
+    );
+    final text = out.text.toString().trim();
+    if (out.error == null && text.isNotEmpty) {
+      final m = Message.assistant(text);
+      messages.add(m);
+      yield MessageAdded(m);
+    }
+  }
+
+  Future<_Prepared> _prepare(ToolCall call, Guardrails guard) async {
+    final p = _Prepared(call);
+    final tool = _resolve(call.name);
+    if (tool == null) {
+      p.immediate = ToolOutcome.error(
+        'Unknown tool "${call.name}".',
+        hint: 'Available tools: ${_tools.keys.join(', ')}.',
+      );
+      return p;
+    }
+    p.tool = tool;
+    if (call.parseError != null) {
+      p.immediate = ToolOutcome.error(
+        'Invalid JSON arguments for "${call.name}": ${call.parseError}',
+        hint: 'Resend the call with valid JSON that matches the schema.',
+      );
+      return p;
+    }
+    p.exploratory = tool.isExploratory(call.arguments);
+
+    final verdict = guard.beforeCall(
+      tool.spec.name,
+      call.arguments,
+      exploratory: p.exploratory,
+    );
+    switch (verdict) {
+      case GuardBlock(:final message):
+        p.immediate = ToolOutcome.error(message);
+        p.events.add(GuardNotice('block', message));
+        return p;
+      case GuardEscalate(:final message):
+        p.immediate = const ToolOutcome.error(
+          'Blocked: repeating unproductive calls.',
+        );
+        p.escalation = message;
+        p.events.add(GuardNotice('escalate', message));
+        return p;
+      case GuardProceed() || GuardNudge():
+        break;
+    }
+
+    final check = permissions.check(tool, call.arguments);
+    switch (check) {
+      case PermissionDenied(:final reason):
+        p.immediate = ToolOutcome.error(
+          reason,
+          hint: 'Do not retry. Use an allowed alternative or explain the '
+              'limitation to the user.',
+        );
+        p.events.add(ToolDenied(call, reason));
+        return p;
+      case PermissionNeedsConfirmation():
+        final decision = confirm == null
+            ? Decision.deny
+            : await confirm!(tool, call);
+        if (decision == Decision.deny) {
+          const reason = 'The user denied permission for this call.';
+          p.immediate = const ToolOutcome.error(
+            reason,
+            hint: 'Do not retry. Propose an alternative or explain the '
+                'limitation.',
+          );
+          p.events.add(ToolDenied(call, reason));
+          return p;
+        } else if (decision == Decision.allowAlways) {
+          permissions.approveForSession(tool.spec.name);
+        }
+      case PermissionAllowed():
+        break;
+    }
+
+    if (hooks != null) {
+      final decision = await hooks!.beforeTool(call, tool);
+      switch (decision) {
+        case HookProceed():
+          break;
+        case HookModifyArgs(:final arguments):
+          p.effectiveCall = ToolCall(
+            id: call.id,
+            name: call.name,
+            arguments: arguments,
+          );
+          p.exploratory = tool.isExploratory(arguments);
+        case HookBlock(:final reason, :final hint):
+          p.immediate = ToolOutcome.error(reason, hint: hint);
+          p.events.add(ToolDenied(call, reason));
+      }
+    }
+    return p;
+  }
+
+  Future<ToolOutcome> _run(Tool tool, ToolCall call, CancelToken? cancel) async {
+    ToolOutcome outcome;
+    try {
+      outcome = await tool
+          .run(
+            call.arguments,
+            ToolContext(cancel: cancel, outputStore: outputStore),
+          )
+          .timeout(tool.timeout);
+    } on TimeoutException {
+      outcome = ToolOutcome.error(
+        'Timed out after ${tool.timeout.inSeconds}s.',
+        hint: 'Split the work into smaller pieces or narrow the scope.',
+      );
+    } catch (e) {
+      outcome = ToolOutcome.error('Tool crashed: $e');
+    }
+    if (hooks != null) {
+      try {
+        outcome = await hooks!.afterTool(call, tool, outcome);
+      } catch (_) {
+        // Post-hooks must not discard the tool's actual result.
+      }
+    }
+    return outcome;
+  }
+
+  /// Saves oversized output and shows head+tail (build errors live at the
+  /// end), so nothing is silently lost.
+  ToolOutcome _cap(ToolOutcome o) {
+    if (o.output.length <= maxToolOutputChars) return o;
+    final id = outputStore?.save(o.output);
+    final note = id == null
+        ? ''
+        : '\n[full output saved as "$id" (${o.output.length} chars); '
+              'use readOutput to page through it]';
+    final shown = truncateHeadTail(o.output) + note;
+    return o.isError
+        ? ToolOutcome.error(shown, hint: o.hint)
+        : ToolOutcome.ok(shown);
+  }
+
+  String _render(ToolOutcome o) {
+    final b = StringBuffer();
+    if (o.isError) b.write('Error: ');
+    b.write(o.output.trim().isEmpty && !o.isError ? '(no output)' : o.output);
+    if (o.hint != null) b.write('\n[hint] ${o.hint}');
+    return b.toString();
+  }
+}
+
+class _StepResult {
+  final text = StringBuffer();
+  final reasoning = StringBuffer();
+  final calls = <ToolCall>[];
+  String? finishReason;
+  String? error;
+  var timedOut = false;
+  var cancelled = false;
+  var promptTokens = 0;
+  var completionTokens = 0;
+
+  int get tokens => promptTokens + completionTokens;
+}
+
+class _Prepared {
+  _Prepared(this.call) : effectiveCall = call;
+
+  final ToolCall call;
+  ToolCall effectiveCall;
+  Tool? tool;
+  var exploratory = false;
+  ToolOutcome? immediate;
+  ToolOutcome? ran;
+  String? escalation;
+  final events = <AgentEvent>[];
+}

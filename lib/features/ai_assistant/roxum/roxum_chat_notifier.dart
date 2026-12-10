@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quantum_agent/quantum_agent.dart' as qa;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:quantum_ide/core/db/app_database.dart';
@@ -132,6 +133,28 @@ class RoxumTimelineItem {
   }
 }
 
+class RoxumPlanItem {
+  final String step;
+
+  /// One of `pending`, `in_progress`, `completed`, `blocked`.
+  final String status;
+  final String? note;
+
+  const RoxumPlanItem({required this.step, required this.status, this.note});
+
+  Map<String, dynamic> toJson() => {
+    'step': step,
+    'status': status,
+    if (note != null && note!.isNotEmpty) 'note': note,
+  };
+
+  factory RoxumPlanItem.fromJson(Map<String, dynamic> json) => RoxumPlanItem(
+    step: json['step']?.toString() ?? '',
+    status: json['status']?.toString() ?? 'pending',
+    note: json['note']?.toString(),
+  );
+}
+
 class RoxumConversationTurn {
   final String id;
   final String userRequest;
@@ -140,6 +163,7 @@ class RoxumConversationTurn {
   final int thinkingDurationMs;
   final List<RoxumToolCallRecord> toolCalls;
   final List<RoxumPendingEdit> fileEdits;
+  final List<RoxumPlanItem> planItems;
   final List<RoxumTimelineItem> timeline;
   final List<String> attachmentNames;
   final RoxumUsageStats usage;
@@ -155,6 +179,7 @@ class RoxumConversationTurn {
     this.thinkingDurationMs = 0,
     this.toolCalls = const [],
     this.fileEdits = const [],
+    this.planItems = const [],
     this.timeline = const [],
     this.attachmentNames = const [],
     this.usage = const RoxumUsageStats(),
@@ -170,6 +195,7 @@ class RoxumConversationTurn {
     int? thinkingDurationMs,
     List<RoxumToolCallRecord>? toolCalls,
     List<RoxumPendingEdit>? fileEdits,
+    List<RoxumPlanItem>? planItems,
     List<RoxumTimelineItem>? timeline,
     List<String>? attachmentNames,
     RoxumUsageStats? usage,
@@ -184,6 +210,7 @@ class RoxumConversationTurn {
       thinkingDurationMs: thinkingDurationMs ?? this.thinkingDurationMs,
       toolCalls: toolCalls ?? this.toolCalls,
       fileEdits: fileEdits ?? this.fileEdits,
+      planItems: planItems ?? this.planItems,
       timeline: timeline ?? this.timeline,
       attachmentNames: attachmentNames ?? this.attachmentNames,
       usage: usage ?? this.usage,
@@ -201,6 +228,7 @@ class RoxumConversationTurn {
     'thinkingDurationMs': thinkingDurationMs,
     'toolCalls': toolCalls.map(RoxumTimelineItem._toolCallToJson).toList(),
     'fileEdits': fileEdits.map(RoxumTimelineItem._pendingEditToJson).toList(),
+    'planItems': planItems.map((e) => e.toJson()).toList(),
     'timeline': timeline.map((e) => e.toJson()).toList(),
     'attachmentNames': attachmentNames,
     'promptTokens': usage.promptTokens,
@@ -220,6 +248,7 @@ class RoxumConversationTurn {
     final cost = (json['costUsd'] as num?)?.toDouble() ?? 0.0;
     final rawTools = (json['toolCalls'] as List?) ?? const [];
     final rawEdits = (json['fileEdits'] as List?) ?? const [];
+    final rawPlan = (json['planItems'] as List?) ?? const [];
     final rawTimeline = (json['timeline'] as List?) ?? const [];
     final rawAtts = (json['attachmentNames'] as List?) ?? const [];
     return RoxumConversationTurn(
@@ -243,6 +272,11 @@ class RoxumConversationTurn {
               Map<String, dynamic>.from(e),
             ),
           )
+          .toList(),
+      planItems: rawPlan
+          .whereType<Map>()
+          .map((e) => RoxumPlanItem.fromJson(Map<String, dynamic>.from(e)))
+          .where((e) => e.step.isNotEmpty)
           .toList(),
       timeline: rawTimeline
           .whereType<Map>()
@@ -793,6 +827,251 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     }
   }
 
+  /// Reverts all revertible file edits made during a single [turn] and
+  /// returns the number of restored/deleted files.
+  Future<int> undoTurnEdits(RoxumConversationTurn turn) async {
+    var reverted = 0;
+    final nextPending = Map<String, RoxumPendingEdit>.from(state.pendingEdits);
+    final seen = <String>{};
+    for (final edit in turn.fileEdits) {
+      if (!seen.add(edit.filePath)) continue;
+      final source = nextPending[edit.filePath] ?? edit;
+      if (source.restored && source.originalContent.isEmpty) {
+        nextPending.remove(edit.filePath);
+        continue;
+      }
+      try {
+        final file = File(source.filePath);
+        if (source.existedBefore) {
+          await file.writeAsString(source.originalContent);
+        } else if (await file.exists()) {
+          await file.delete();
+        }
+        await ref
+            .read(editorProvider.notifier)
+            .reloadFileFromDisk(source.filePath);
+        reverted++;
+      } catch (e) {
+        TalkerService.error(
+          '[RoxumChat] Failed to undo turn edit for ${source.filePath}: $e',
+        );
+      }
+      nextPending.remove(edit.filePath);
+    }
+    state = state.copyWith(pendingEdits: nextPending);
+    if (reverted > 0) {
+      _updateTurn(
+        turn.id,
+        (t) => t.copyWith(
+          fileEdits: [
+            for (final fe in t.fileEdits)
+              RoxumPendingEdit(
+                filePath: fe.filePath,
+                originalContent: '',
+                updatedContent: fe.updatedContent,
+                existedBefore: fe.existedBefore,
+                addedLines: fe.addedLines,
+                removedLines: fe.removedLines,
+                restored: true,
+              ),
+          ],
+        ),
+      );
+    }
+    return reverted;
+  }
+
+  /// Compacts earlier turns in the active session into a single factual
+  /// summary turn to reduce prompt token usage while keeping recent context.
+  int compactSession() {
+    final turns = state.currentSession.turns;
+    if (turns.length <= 1) return 0;
+    final workspace = ref.read(workspaceProvider).currentPath ?? '';
+    final toCompact = turns.sublist(0, turns.length - 1);
+    final kept = turns.last;
+    final buf = StringBuffer(
+      'Сжата история (${toCompact.length} ходов):\n',
+    );
+    for (var i = 0; i < toCompact.length; i++) {
+      final t = toCompact[i];
+      final summary = _buildTurnHistorySummary(t, workspace);
+      final shortSummary = summary.length > 400
+          ? '${summary.substring(0, 400)}…'
+          : summary;
+      buf.writeln('- **Ход ${i + 1}**: ${t.userRequest}');
+      if (shortSummary.trim().isNotEmpty) {
+        buf.writeln('  ${shortSummary.replaceAll('\n', ' ')}');
+      }
+    }
+    final summaryTurn = RoxumConversationTurn(
+      id: const Uuid().v4(),
+      userRequest: '/compact',
+      aiResponse: buf.toString().trimRight(),
+      timestamp: DateTime.now(),
+    );
+    _updateCurrentSession(turns: [summaryTurn, kept]);
+    return toCompact.length;
+  }
+
+  void _appendInfoTurn(String request, String text) {
+    final turn = RoxumConversationTurn(
+      id: const Uuid().v4(),
+      userRequest: request,
+      aiResponse: text,
+      timestamp: DateTime.now(),
+    );
+    _updateCurrentSession(turns: [...state.currentSession.turns, turn]);
+  }
+
+  /// Executes built-in CLI-style slash commands (`/plan`, `/compact`,
+  /// `/skills`, `/mcp`, `/undo`). Returns `true` if handled locally.
+  Future<bool> handleSlashCommand(String raw) async {
+    final trimmed = raw.trim();
+    if (!trimmed.startsWith('/')) return false;
+    final spaceIdx = trimmed.indexOf(RegExp(r'\s'));
+    final cmd = (spaceIdx == -1 ? trimmed : trimmed.substring(0, spaceIdx))
+        .toLowerCase();
+    final arg = spaceIdx == -1 ? '' : trimmed.substring(spaceIdx + 1).trim();
+
+    switch (cmd) {
+      case '/skills':
+        final workspace = ref.read(workspaceProvider).currentPath ?? '';
+        final skills = RoxumSkillLoader.loadAllSkills(workspace);
+        if (skills.isEmpty) {
+          _appendInfoTurn(trimmed, 'Установленных скиллов пока нет.');
+          return true;
+        }
+        final b = StringBuffer('**Доступные скиллы (${skills.length})**:\n');
+        for (final s in skills) {
+          final src = s.sourcePath != null ? 'SKILL.md' : 'встроенный';
+          final desc = s.description.isEmpty ? s.name : s.description;
+          b.writeln('- `${s.id}` ($src) — $desc');
+        }
+        b.writeln(
+          '\nАгент подгружает полные инструкции по мере необходимости через `useSkill`.',
+        );
+        _appendInfoTurn(trimmed, b.toString().trimRight());
+        return true;
+
+      case '/mcp':
+        final servers =
+            ref.read(mcpServersProvider).value ??
+            await ref.read(appDatabaseProvider).mcpServersDao.getEnabled();
+        final connections = ref.read(mcpConnectionsProvider);
+        if (servers.isEmpty) {
+          _appendInfoTurn(
+            trimmed,
+            'MCP-серверы не настроены. Откройте «MCP» в верхней панели, чтобы подключить сервер.',
+          );
+          return true;
+        }
+        final b = StringBuffer('**MCP-серверы (${servers.length})**:\n');
+        for (final s in servers) {
+          final conn = connections[s.id];
+          final status = conn?.status.name ?? (s.enabled ? 'idle' : 'disabled');
+          final toolCount = conn?.tools.length ?? 0;
+          final err = conn?.errorMessage;
+          b.writeln(
+            '- **${s.name}** (`${s.transport}`) — `$status`, инструментов: $toolCount'
+            '${err != null && err.isNotEmpty ? ' · ошибка: $err' : ''}',
+          );
+        }
+        _appendInfoTurn(trimmed, b.toString().trimRight());
+        return true;
+
+      case '/compact':
+        final compacted = compactSession();
+        if (compacted == 0) {
+          _appendInfoTurn(
+            trimmed,
+            'Контекст уже компактный — в текущей сессии меньше двух ходов.',
+          );
+        }
+        return true;
+
+      case '/undo':
+        final turns = state.currentSession.turns;
+        RoxumConversationTurn? lastEditable;
+        for (var i = turns.length - 1; i >= 0; i--) {
+          final t = turns[i];
+          final hasRevertible = t.fileEdits.any(
+            (e) => !e.restored || state.pendingEdits.containsKey(e.filePath),
+          );
+          if (hasRevertible) {
+            lastEditable = t;
+            break;
+          }
+        }
+        if (lastEditable != null) {
+          final count = await undoTurnEdits(lastEditable);
+          _appendInfoTurn(
+            trimmed,
+            count > 0
+                ? 'Откачены изменения последнего хода (восстановлено файлов: $count).'
+                : 'Нет доступных для отката правок в последнем ходе.',
+          );
+        } else if (state.pendingEdits.isNotEmpty) {
+          final count = state.pendingEdits.length;
+          await undoAllEdits();
+          _appendInfoTurn(
+            trimmed,
+            'Откачены все ожидающие правки (файлов: $count).',
+          );
+        } else {
+          _appendInfoTurn(trimmed, 'Нет правок для отката.');
+        }
+        return true;
+
+      case '/plan':
+        if (arg.isEmpty) {
+          final turns = state.currentSession.turns;
+          RoxumConversationTurn? latestWithPlan;
+          for (var i = turns.length - 1; i >= 0; i--) {
+            if (turns[i].planItems.isNotEmpty) {
+              latestWithPlan = turns[i];
+              break;
+            }
+          }
+          if (latestWithPlan != null) {
+            final b = StringBuffer('**Текущий план**:\n');
+            for (var i = 0; i < latestWithPlan.planItems.length; i++) {
+              final item = latestWithPlan.planItems[i];
+              final mark = switch (item.status) {
+                'completed' => '[x]',
+                'in_progress' => '[/]',
+                'blocked' => '[!]',
+                _ => '[ ]',
+              };
+              b.writeln(
+                '${i + 1}. `$mark` ${item.step}'
+                '${item.note != null && item.note!.isNotEmpty ? ' — ${item.note}' : ''}',
+              );
+            }
+            _appendInfoTurn(trimmed, b.toString().trimRight());
+          } else {
+            _appendInfoTurn(
+              trimmed,
+              'Использование: `/plan <описание задачи>` — агент сначала составит пошаговый план через `updatePlan`, а затем выполнит шаги.',
+            );
+          }
+          return true;
+        }
+        if (state.chatMode != RoxumChatMode.agent) {
+          setChatMode(RoxumChatMode.agent);
+        }
+        unawaited(
+          sendPrompt(
+            'Сначала составь короткий пошаговый план через инструмент `updatePlan`, '
+            'затем выполни задачу шаг за шагом, обновляя статусы шагов.\n\nЗадача: $arg',
+          ),
+        );
+        return true;
+
+      default:
+        return false;
+    }
+  }
+
   List<RoxumModelOption> availableModels(SettingsState settings) {
     final base = RoxumModelOption.fromSettings(settings);
     if (state.discoveredCustomModels.isEmpty) return base;
@@ -933,32 +1212,19 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   }
 
   String _loadProjectContextBlocks(String workspace) {
-    if (workspace.isEmpty) return '';
     final buf = StringBuffer();
-    var filesTaken = 0;
-    for (final rel in const [
-      '.quantum/AGENTS.md',
-      'AGENTS.md',
-      '.quantumrules',
-      'GEMINI.md',
-      'CLAUDE.md',
-      '.cursorrules',
-    ]) {
-      if (filesTaken >= 2) break;
-      try {
-        final f = File('$workspace/$rel');
-        if (f.existsSync()) {
-          final text = f.readAsStringSync().trim();
-          if (text.isNotEmpty) {
-            final clipped = text.length > 3000
-                ? '${text.substring(0, 3000)}\n...'
-                : text;
-            buf.writeln('\n[PROJECT RULES ($rel)]:\n$clipped');
-            filesTaken++;
-          }
-        }
-      } catch (_) {}
+    final home = Platform.environment['HOME'] ?? '';
+    final globalQuantumDir = home.trim().isEmpty
+        ? null
+        : '$home${Platform.pathSeparator}.quantum';
+    final rules = qa.PromptBuilder.loadRules(
+      workspace: workspace,
+      globalRulesDir: globalQuantumDir,
+    );
+    for (final rule in rules) {
+      buf.writeln('\n[PROJECT RULES (${rule.label})]:\n${rule.content}');
     }
+    if (workspace.isEmpty) return buf.toString();
     try {
       final memFile = File('$workspace/.quantum_memory.json');
       if (memFile.existsSync()) {
@@ -1105,6 +1371,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   }) async {
     final trimmed = prompt.trim();
     if ((trimmed.isEmpty && attachments.isEmpty) || state.isGenerating) return;
+
+    if (trimmed.startsWith('/') &&
+        attachments.isEmpty &&
+        truncateFromIndex == null) {
+      if (await handleSlashCommand(trimmed)) return;
+    }
 
     final settings = ref.read(settingsProvider);
     final models = availableModels(settings);
@@ -1389,11 +1661,18 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       }
 
       final projectBlocks = _loadProjectContextBlocks(workspace);
+      final skillsCatalogBlock = state.chatMode == RoxumChatMode.agent
+          ? RoxumSkillLoader.buildSkillsCatalogBlock(workspace)
+          : '';
       final matchedSkillsBlock = RoxumSkillLoader.buildMatchedSkillsBlock(
         workspace: workspace,
         userPrompt: trimmed,
         activeFilePath: activeFilePath,
       );
+      final combinedSkillsBlock = [
+        if (skillsCatalogBlock.isNotEmpty) skillsCatalogBlock,
+        if (matchedSkillsBlock.isNotEmpty) matchedSkillsBlock,
+      ].join('\n');
 
       final systemPrompt = await _buildSystemPrompt(
         isAgent: state.chatMode == RoxumChatMode.agent,
@@ -1401,7 +1680,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         guestWorkspace: guestWorkspace,
         activeFilePath: activeFilePath,
         projectBlocks: projectBlocks,
-        skillsBlock: matchedSkillsBlock,
+        skillsBlock: combinedSkillsBlock,
       );
 
       final textBuffer = StringBuffer(trimmed);
@@ -1502,11 +1781,66 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       var lastNonEmptyStepText = '';
       final isAgentMode = state.chatMode == RoxumChatMode.agent;
 
+      final extraCoreTools = <qa.Tool>[];
+      if (isAgentMode) {
+        final skillRegistry = qa.SkillRegistry(
+          builtins: [
+            for (final s in RoxumSkillLoader.loadAllSkills(workspace))
+              qa.Skill(
+                id: s.id,
+                name: s.name,
+                description: s.description,
+                instructions: s.instructions,
+                sourcePath: s.sourcePath,
+                keywords: s.keywords,
+              ),
+          ],
+        );
+        final planStore = qa.PlanStore(
+          onChanged: (items) {
+            final uiItems = [
+              for (final item in items)
+                RoxumPlanItem(
+                  step: item.step,
+                  status: switch (item.status) {
+                    qa.PlanItemStatus.inProgress => 'in_progress',
+                    qa.PlanItemStatus.completed => 'completed',
+                    qa.PlanItemStatus.blocked => 'blocked',
+                    qa.PlanItemStatus.pending => 'pending',
+                  },
+                  note: item.note,
+                ),
+            ];
+            _updateTurn(turnId, (t) => t.copyWith(planItems: uiItems));
+            final active = items
+                .where((i) => i.status == qa.PlanItemStatus.inProgress)
+                .firstOrNull;
+            if (active != null) {
+              setStatus('План: ${active.step}');
+            }
+          },
+        );
+        extraCoreTools.addAll([
+          qa.UseSkillTool(skillRegistry),
+          qa.UpdatePlanTool(planStore),
+          qa.ToolSearchTool(
+            () => [
+              for (final t in agentTools)
+                qa.ToolSpec(
+                  name: t.name,
+                  description: t.description,
+                  parameters: Map<String, Object?>.from(t.inputSchema),
+                ),
+            ],
+          ),
+        ]);
+      }
+
       // Keep the agent bounded: weak/free models can otherwise spend a long
       // time repeating reads instead of completing the requested edit.
       await for (final event
           in AgentEngine(
-            maxSteps: 30,
+            maxSteps: 40,
             maxContextChars: _contextBudgetChars(model),
           ).run(
             provider: provider,
@@ -1519,6 +1853,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               reasoningEffort: effortForModel(model),
             ),
             tools: agentTools,
+            extraCoreTools: extraCoreTools,
             policy: ps.ConfirmationPolicy.autonomous,
             cancelToken: cancelToken,
             requestConfirmation: (tool, call) async => ConfirmResult.allow,
@@ -1793,6 +2128,20 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     final shellNote = guestWorkspace != workspace && guestWorkspace.isNotEmpty
         ? ' (inside the shell: `$guestWorkspace`)'
         : '';
+    final env = qa.EnvironmentSnapshot.current(
+      workspace: workspace,
+      shellWorkspace: guestWorkspace,
+      activeFile: activeFilePath,
+    );
+    final envLines = <String>[
+      '- Host runtime: ${env.os} (${env.arch}), date: ${env.date ?? ''}',
+      if (env.isArm64 || env.os == 'android')
+        '- ARM64 runtime note: Flutter SDK on Android/linux-arm64 uses '
+            'custom/wrapped engine binaries (`gen_snapshot`). Never grep '
+            'recursively across `/root/flutter`; inspect toolchains with '
+            '`checkEnvironment` and use `--target-platform android-arm64` if '
+            '32-bit `android-arm` AOT fails.',
+    ].join('\n');
     String block(String text) =>
         text.trim().isEmpty ? '' : '\n${text.trim()}\n';
     return template
@@ -1802,6 +2151,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         )
         .replaceAll('{{shell_note}}', shellNote)
         .replaceAll('{{active_file}}', activeFilePath ?? 'none')
+        .replaceAll('{{env_info}}', envLines)
         .replaceAll('{{project_context}}', block(projectBlocks))
         .replaceAll('{{skills}}', block(skillsBlock))
         .trim();
@@ -1848,11 +2198,17 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     final target = path == null || path.isEmpty ? '' : ' $path';
     return switch (name) {
       'readFile' || 'readFilesBatch' => 'Читаю$target',
+      'readOutput' => 'Дочитываю полный вывод',
       'writeFile' || 'editFile' || 'multiEditFile' => 'Правлю$target',
       'grepInFiles' || 'globSearchFiles' => 'Ищу$target',
       'listFiles' => 'Смотрю структуру$target',
       'runCommand' => 'Выполняю команду',
-      'getLspDiagnostics' => 'Проверяю диагностику',
+      'getLspDiagnostics' || 'verifyProject' => 'Проверяю диагностику',
+      'checkEnvironment' => 'Проверяю окружение и SDK',
+      'useSkill' => 'Загружаю скилл',
+      'updatePlan' => 'Обновляю план',
+      'searchTools' => 'Ищу инструменты',
+      'delegateSubagent' => 'Запускаю подагента',
       _ => 'Выполняю $name',
     };
   }

@@ -1,0 +1,149 @@
+/// Builds the message list sent to the model within a character budget.
+library;
+
+import 'messages.dart';
+
+class ContextManager {
+  ContextManager({
+    this.maxChars = 100000,
+    this.keepRecentToolResults = 6,
+    this.oldResultChars = 400,
+  });
+
+  /// Soft cap (~4 chars per token).
+  final int maxChars;
+
+  /// Tool results among the latest N are kept intact.
+  final int keepRecentToolResults;
+
+  /// Older tool results are shrunk to this many characters (head+tail).
+  final int oldResultChars;
+
+  /// [level] shrinks the budget for emergency recovery from context-overflow
+  /// errors (each level halves it).
+  List<Message> prepare(List<Message> history, {int level = 0}) {
+    final budget = (maxChars / (1 << level)).floor();
+    final shrunk = _shrinkOldToolResults(history);
+    if (_size(shrunk) <= budget) return shrunk;
+    return _dropMiddle(shrunk, budget);
+  }
+
+  List<Message> _shrinkOldToolResults(List<Message> history) {
+    var seen = 0;
+    final out = List<Message>.of(history);
+    for (var i = out.length - 1; i >= 0; i--) {
+      final m = out[i];
+      if (m.role != Role.tool) continue;
+      seen++;
+      if (seen <= keepRecentToolResults) continue;
+      final text = m.content.trim();
+      if (text.isEmpty) {
+        out[i] = m.copyWith(content: '[empty result]');
+      } else if (text.length > oldResultChars) {
+        final head = oldResultChars ~/ 2;
+        final tail = oldResultChars ~/ 2;
+        final omitted = text.length - head - tail;
+        out[i] = m.copyWith(
+          content:
+              '${text.substring(0, head)}\n… [compacted: $omitted chars omitted] …\n'
+              '${text.substring(text.length - tail)}',
+        );
+      }
+    }
+    return out;
+  }
+
+  /// Drops the oldest turn groups while keeping system messages, the first
+  /// user message (the goal) and the most recent messages. Assistant
+  /// tool-call messages are never separated from their tool results, and
+  /// dropped tool calls are retained as a compact factual log.
+  List<Message> _dropMiddle(List<Message> messages, int budget) {
+    final groups = <List<Message>>[];
+    for (var i = 0; i < messages.length; i++) {
+      final m = messages[i];
+      if (m.role == Role.assistant && m.toolCalls.isNotEmpty) {
+        final group = [m];
+        while (i + 1 < messages.length && messages[i + 1].role == Role.tool) {
+          group.add(messages[++i]);
+        }
+        groups.add(group);
+      } else {
+        groups.add([m]);
+      }
+    }
+
+    final firstUser = groups.indexWhere((g) => g.first.role == Role.user);
+    bool pinned(int i) =>
+        groups[i].first.role == Role.system ||
+        i == firstUser ||
+        i >= groups.length - 2;
+
+    final dropped = <int>{};
+    var total = _size(messages);
+    for (var i = 0; i < groups.length && total > budget; i++) {
+      if (pinned(i)) continue;
+      dropped.add(i);
+      total -= groups[i].fold<int>(0, (s, m) => s + _len(m));
+    }
+    if (dropped.isEmpty) return messages;
+
+    final facts = _summarizeDropped([
+      for (final d in (dropped.toList()..sort())) ...groups[d],
+    ]);
+
+    final out = <Message>[];
+    var noted = false;
+    for (var i = 0; i < groups.length; i++) {
+      if (dropped.contains(i)) {
+        if (!noted) {
+          final count = dropped.fold<int>(0, (s, d) => s + groups[d].length);
+          final body = facts.isEmpty
+              ? '[Context note: $count earlier messages were omitted to fit the context window.]'
+              : '[Context summary of $count earlier omitted messages:\n$facts]';
+          out.add(Message.system(body));
+          noted = true;
+        }
+        continue;
+      }
+      out.addAll(groups[i]);
+    }
+    return out;
+  }
+
+  static String _summarizeDropped(List<Message> dropped) {
+    final lines = <String>[];
+    for (final m in dropped) {
+      if (m.role == Role.assistant && m.toolCalls.isNotEmpty) {
+        for (final c in m.toolCalls) {
+          final target =
+              (c.arguments['filePath'] ??
+                      c.arguments['path'] ??
+                      c.arguments['command'] ??
+                      c.arguments['pattern'])
+                  ?.toString()
+                  .trim();
+          final argSummary = target != null && target.isNotEmpty
+              ? (target.length > 80 ? '${target.substring(0, 80)}…' : target)
+              : '';
+          lines.add(
+            argSummary.isEmpty
+                ? '- CALLED ${c.name}'
+                : '- CALLED ${c.name} ($argSummary)',
+          );
+          if (lines.length >= 24) break;
+        }
+      }
+      if (lines.length >= 24) break;
+    }
+    return lines.join('\n');
+  }
+
+  static int _len(Message m) =>
+      m.content.length +
+      m.toolCalls.fold<int>(
+        0,
+        (s, c) => s + c.name.length + c.arguments.toString().length,
+      );
+
+  static int _size(List<Message> ms) => ms.fold<int>(0, (s, m) => s + _len(m));
+}

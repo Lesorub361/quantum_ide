@@ -1,16 +1,16 @@
 {
-  "versionCode": 8432,
-  "versionName": "1.5.25",
-  "notes": "## 1.5.21\n- Агент больше не останавливается раньше времени\n- Чат: исправлена вёрстка кнопок\n- Редактор: подсветка текущей строки, миникарта\n- Шрифты встроены (офлайн)\n- PocketStrike доступен из инструментов",
+  "versionCode": 8433,
+  "versionName": "1.5.26",
+  "notes": "## 1.5.26\n- Новое ядро ИИ-агента (`quantum_agent`): защита от зацикливания пустых поисков и повторяющихся ошибок, бюджеты шагов/токенов/времени, умное сжатие контекста с фактами\n- Сохранение полных логов сборок (`readOutput`) и расширенная диагностика ARM64/`gen_snapshot` в `checkEnvironment`\n- Progressive disclosure скиллов (`useSkill`), поиск MCP/инструментов (`searchTools`), жизненные хуки (`AgentHooks`)\n- UI чата: живая карточка плана (`updatePlan`), слэш-команды (`/plan`, `/compact`, `/skills`, `/mcp`, `/undo`), кнопка отката хода и улучшенный экспорт логов",
   "artifacts": {
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.5.1/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.5.26/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "1.5.25",
-  "buildNumber": 8432,
-  "tag_name": "v1.5.25",
-  "releaseNotes": "Агент: 30 шагов, повтор при обрыве, контракт завершения. Чат: вёрстка и автопрокрутка. Редактор: подсветка строки, миникарта. Шрифты офлайн. PocketStrike подключён."
+  "version": "1.5.26",
+  "buildNumber": 8433,
+  "tag_name": "v1.5.26",
+  "releaseNotes": "Новое ядро ИИ-агента (quantum_agent): защита от зацикливания, readOutput для полных логов сборок, useSkill, searchTools, живой план (updatePlan), слэш-команды (/plan, /compact, /skills, /mcp, /undo), кнопка отката хода и диагностика ARM64/gen_snapshot."
 }

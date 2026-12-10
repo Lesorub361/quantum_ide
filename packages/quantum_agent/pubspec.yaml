@@ -1,0 +1,10 @@
+name: quantum_agent
+description: Provider-agnostic, UI-agnostic AI agent core (loop, tools, permissions, guardrails, context management) for QuantumIDE.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.0.0
+
+dev_dependencies:
+  test: ^1.25.0
