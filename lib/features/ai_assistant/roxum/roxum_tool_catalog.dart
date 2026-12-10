@@ -193,6 +193,22 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     requiresWriteAccess: false,
     defaultEnabled: false,
   ),
+  AgenticToolSpec(
+    name: 'webSearch',
+    label: 'Поиск в интернете',
+    description:
+        'Ищет актуальную документацию, версии пакетов, ошибки и информацию в интернете.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+  ),
+  AgenticToolSpec(
+    name: 'fetchWebPage',
+    label: 'Чтение веб-страницы',
+    description:
+        'Загружает веб-страницу, документацию или URL по HTTP/HTTPS и извлекает читаемый текст.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+  ),
 ];
 
 Map<String, bool> normalizeAgenticToolSelections(

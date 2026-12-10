@@ -8,6 +8,7 @@ class ContextManager {
     this.maxChars = 100000,
     this.keepRecentToolResults = 6,
     this.oldResultChars = 400,
+    this.preserveCacheUntilBudget = false,
   });
 
   /// Soft cap (~4 chars per token).
@@ -19,10 +20,20 @@ class ContextManager {
   /// Older tool results are shrunk to this many characters (head+tail).
   final int oldResultChars;
 
+  /// When true, avoids mutating older tool results while the conversation is
+  /// comfortably inside [maxChars] (<= 65%), keeping the message prefix
+  /// immutable so provider KV prompt caching stays hot across agent steps.
+  final bool preserveCacheUntilBudget;
+
   /// [level] shrinks the budget for emergency recovery from context-overflow
   /// errors (each level halves it).
   List<Message> prepare(List<Message> history, {int level = 0}) {
     final budget = (maxChars / (1 << level)).floor();
+    if (preserveCacheUntilBudget &&
+        level == 0 &&
+        _size(history) <= (budget * 0.65).floor()) {
+      return List<Message>.of(history);
+    }
     final shrunk = _shrinkOldToolResults(history);
     if (_size(shrunk) <= budget) return shrunk;
     return _dropMiddle(shrunk, budget);

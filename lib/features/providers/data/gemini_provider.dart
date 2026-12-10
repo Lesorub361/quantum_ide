@@ -112,6 +112,7 @@ class GeminiProvider implements AIProvider {
             promptTokens: (usage['promptTokenCount'] as num?)?.toInt(),
             completionTokens: (usage['candidatesTokenCount'] as num?)?.toInt(),
             reasoningTokens: (usage['thoughtsTokenCount'] as num?)?.toInt(),
+            cachedTokens: (usage['cachedContentTokenCount'] as num?)?.toInt(),
           ),
         );
       }
@@ -146,17 +147,25 @@ class GeminiProvider implements AIProvider {
   }
 
   /// Gemini roles are `user`/`model`; tool results ride in a user turn as
-  /// `functionResponse` parts.
+  /// `functionResponse` parts. Deduplicates [extraSystemPrompt] against
+  /// system messages already present in [messages].
   static (String?, List<Map<String, dynamic>>) convertMessages(
     List<ChatMessage> messages,
     String? extraSystemPrompt,
   ) {
-    final systemParts = <String>[
-      if (extraSystemPrompt != null && extraSystemPrompt.isNotEmpty)
-        extraSystemPrompt,
-      for (final m in messages)
-        if (m.role == MessageRole.system && m.content.isNotEmpty) m.content,
-    ];
+    final seenSystem = <String>{};
+    final systemParts = <String>[];
+    void addSystem(String? raw) {
+      if (raw == null) return;
+      final trimmed = raw.trim();
+      if (trimmed.isEmpty) return;
+      if (seenSystem.add(trimmed)) systemParts.add(raw);
+    }
+
+    addSystem(extraSystemPrompt);
+    for (final m in messages) {
+      if (m.role == MessageRole.system) addSystem(m.content);
+    }
 
     final out = <Map<String, dynamic>>[];
     for (final m in messages) {

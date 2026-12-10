@@ -9,6 +9,7 @@ import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:quantum_ide/core/utils/shell_utils.dart';
+import 'package:quantum_ide/models/optional_package.dart';
 
 enum DevStack {
   web(
@@ -235,8 +236,9 @@ class _BootstrapPageState extends ConsumerState<BootstrapPage> {
         _addLog(
           'Installing missing toolchain packages: ${aptPackages.join(' ')}...',
         );
+        final aptGuard = Platform.isAndroid ? aptProotGuardShell : '';
         final cmd =
-            'export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y --no-install-recommends ${shellQuoteAll(aptPackages)}';
+            '${aptGuard}export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y --no-install-recommends ${shellQuoteAll(aptPackages)}';
         _addLog('\$ $cmd');
         final job = runtime.runCommandStream(
           cmd,

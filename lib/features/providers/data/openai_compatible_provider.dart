@@ -81,10 +81,23 @@ class OpenAiCompatibleProvider implements AIProvider {
   static List<Map<String, dynamic>> convertMessages(
     List<ChatMessage> messages, {
     bool passReasoning = false,
+    bool cacheSystemPrompt = false,
   }) {
     return messages.map((m) {
       switch (m.role) {
         case MessageRole.system:
+          if (cacheSystemPrompt && m.content.isNotEmpty) {
+            return {
+              'role': 'system',
+              'content': [
+                {
+                  'type': 'text',
+                  'text': m.content,
+                  'cache_control': {'type': 'ephemeral'},
+                },
+              ],
+            };
+          }
           return {'role': 'system', 'content': m.content};
         case MessageRole.user:
           if (m.imageDataUrls.isNotEmpty) {
@@ -161,6 +174,8 @@ class OpenAiCompatibleProvider implements AIProvider {
   @override
   Stream<ChatStreamEvent> streamMessage(ChatRequest request) async* {
     final passReasoning = _passesReasoning(request.model);
+    final cacheClaudeOnOpenRouter =
+        _isOpenRouter && request.model.toLowerCase().contains('claude');
     final thinkingOn =
         request.params.reasoningEffort == 'low' ||
         request.params.reasoningEffort == 'medium' ||
@@ -170,6 +185,7 @@ class OpenAiCompatibleProvider implements AIProvider {
       'messages': convertMessages(
         request.messages,
         passReasoning: passReasoning,
+        cacheSystemPrompt: cacheClaudeOnOpenRouter,
       ),
       'stream': true,
       if (!(passReasoning && thinkingOn)) ...{
@@ -185,6 +201,7 @@ class OpenAiCompatibleProvider implements AIProvider {
           _isOpenRouter) ...{
         'stream_options': {'include_usage': true},
       },
+      if (_isOpenRouter) 'usage': {'include': true},
       if (type.supportsPenalties) ...{
         'frequency_penalty': request.params.frequencyPenalty,
         'presence_penalty': request.params.presencePenalty,
@@ -229,6 +246,7 @@ class OpenAiCompatibleProvider implements AIProvider {
           body.remove('frequency_penalty');
           body.remove('presence_penalty');
           body.remove('stream_options');
+          body.remove('usage');
           final messages = body['messages'];
           if (messages is List) {
             for (final raw in messages) {
@@ -286,14 +304,21 @@ class OpenAiCompatibleProvider implements AIProvider {
     await for (final json in parseSseJsonStream(body1.stream)) {
       final usage = json['usage'];
       if (usage is Map<String, dynamic>) {
-        final details = usage['completion_tokens_details'];
+        final compDetails = usage['completion_tokens_details'];
+        final promptDetails = usage['prompt_tokens_details'];
+        final cached = promptDetails is Map
+            ? (promptDetails['cached_tokens'] as num?)?.toInt()
+            : (usage['prompt_cache_hit_tokens'] as num?)?.toInt();
+        final cost = (usage['cost'] as num?)?.toDouble();
         yield UsageEvent(
           UsageInfo(
             promptTokens: (usage['prompt_tokens'] as num?)?.toInt(),
             completionTokens: (usage['completion_tokens'] as num?)?.toInt(),
-            reasoningTokens: details is Map
-                ? (details['reasoning_tokens'] as num?)?.toInt()
+            reasoningTokens: compDetails is Map
+                ? (compDetails['reasoning_tokens'] as num?)?.toInt()
                 : null,
+            cachedTokens: cached,
+            costUsd: cost,
           ),
         );
       }

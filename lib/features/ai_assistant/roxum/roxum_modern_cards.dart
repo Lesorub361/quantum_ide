@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:diff_match_patch/diff_match_patch.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/utils/file_icon_helper.dart';
+import 'package:quantum_ide/features/agent/data/web_agent_tools.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
@@ -827,24 +829,34 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
           iconColor: const Color(0xFF22C55E),
           isMono: true,
         );
+      case 'webSearch':
+      case 'web_search':
+        final q = tc.arguments['query']?.toString().trim() ?? '';
+        return _StepDescriptor(
+          verb: 'Интернет',
+          primaryTarget: q.isNotEmpty ? '"$q"' : 'Поиск в сети',
+          icon: LucideIcons.globe,
+          iconColor: const Color(0xFF0EA5E9),
+        );
+      case 'fetchWebPage':
+        final rawUrl = tc.arguments['url']?.toString().trim() ?? '';
+        final uri = Uri.tryParse(rawUrl);
+        final host = (uri != null && uri.host.isNotEmpty)
+            ? uri.host.replaceFirst(RegExp(r'^www\.'), '')
+            : rawUrl;
+        return _StepDescriptor(
+          verb: 'Веб-страница',
+          primaryTarget: host.isNotEmpty ? host : 'URL',
+          icon: LucideIcons.globe,
+          iconColor: const Color(0xFF06B6D4),
+        );
       default:
-        if (tc.name.startsWith('mcp__')) {
-          final parts = tc.name.split('__');
-          final srv = parts.length > 1 ? parts[1] : 'mcp';
-          final friendly = switch (srv) {
-            'preset_dart_flutter_mcp' => 'Dart/Flutter',
-            'preset_context7' => 'Context7',
-            'preset_gitmcp_flutter' => 'Flutter Docs',
-            'preset_gitmcp_dart' => 'Dart Docs',
-            'preset_gitmcp_packages' => 'Packages',
-            'preset_gitmcp_riverpod' => 'Riverpod',
-            _ => srv,
-          };
-          final fn = parts.length > 2 ? parts.sublist(2).join('_') : tc.name;
+        if (isMcpServerCall(tc.name)) {
+          final parsed = parseMcpToolCall(tc.name);
           return _StepDescriptor(
-            verb: 'MCP · $friendly',
-            primaryTarget: fn,
-            icon: LucideIcons.blocks,
+            verb: 'MCP · ${parsed.serverLabel}',
+            primaryTarget: parsed.toolName,
+            icon: LucideIcons.plug,
             iconColor: const Color(0xFFA78BFA),
           );
         }
@@ -1484,6 +1496,668 @@ class _RoxumCodeBlockCardState extends State<RoxumCodeBlockCard> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// True when [toolName] is a real MCP server tool invocation (`mcp__<srv>__<fn>`).
+bool isMcpServerCall(String toolName) => toolName.startsWith('mcp__');
+
+/// True when [toolName] accesses the live internet (`webSearch` / `fetchWebPage`).
+bool isWebToolName(String toolName) =>
+    toolName == 'webSearch' ||
+    toolName == 'web_search' ||
+    toolName == 'fetchWebPage';
+
+/// Splits an MCP tool name (`mcp__<server>__<tool>`) into human-readable parts.
+({String serverRaw, String serverLabel, String toolName}) parseMcpToolCall(
+  String rawName, {
+  Map<String, String> serverNamesById = const {},
+}) {
+  final parts = rawName.split('__');
+  final rawServer = parts.length > 1 ? parts[1] : 'mcp';
+  final fn = parts.length > 2 ? parts.sublist(2).join('__') : rawName;
+  final fromDb = serverNamesById[rawServer]?.trim();
+  final label = (fromDb != null && fromDb.isNotEmpty)
+      ? fromDb
+      : switch (rawServer) {
+          'preset_dart_flutter_mcp' => 'Dart/Flutter',
+          'preset_context7' => 'Context7',
+          'preset_gitmcp_flutter' => 'Flutter Docs',
+          'preset_gitmcp_dart' => 'Dart Docs',
+          'preset_gitmcp_packages' => 'Packages',
+          'preset_gitmcp_riverpod' => 'Riverpod',
+          'preset_github' => 'GitHub',
+          'preset_filesystem' => 'Filesystem',
+          'preset_fetch' => 'Fetch',
+          _ => rawServer
+              .replaceFirst(RegExp(r'^preset_'), '')
+              .replaceAll('_', ' ')
+              .trim(),
+        };
+  return (
+    serverRaw: rawServer,
+    serverLabel: label.isEmpty ? 'MCP' : label,
+    toolName: fn,
+  );
+}
+
+String _compactArgPreview(Map<String, dynamic> args) {
+  if (args.isEmpty) return '';
+  final pieces = <String>[];
+  for (final entry in args.entries) {
+    final val = entry.value;
+    if (val == null) continue;
+    final raw = val is String ? val.trim() : jsonEncode(val);
+    if (raw.isEmpty || raw == '{}' || raw == '[]') continue;
+    final clipped = raw.length > 56 ? '${raw.substring(0, 56)}…' : raw;
+    pieces.add('${entry.key}: $clipped');
+    if (pieces.length >= 2) break;
+  }
+  return pieces.join(' · ');
+}
+
+/// Always-visible rich card rendered directly in the chat dialog whenever the
+/// agent invokes an MCP server tool so the user can immediately see which MCP
+/// server was called, with what arguments, and inspect its live output.
+class RoxumMcpCallCard extends StatefulWidget {
+  final RoxumToolCallRecord record;
+  final Map<String, String> serverNamesById;
+  final Color surfaceColor;
+  final Color textColor;
+
+  const RoxumMcpCallCard({
+    super.key,
+    required this.record,
+    this.serverNamesById = const {},
+    required this.surfaceColor,
+    required this.textColor,
+  });
+
+  @override
+  State<RoxumMcpCallCard> createState() => _RoxumMcpCallCardState();
+}
+
+class _RoxumMcpCallCardState extends State<RoxumMcpCallCard> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tc = widget.record;
+    final parsed = parseMcpToolCall(
+      tc.name,
+      serverNamesById: widget.serverNamesById,
+    );
+    final failed = !tc.isRunning && !tc.success;
+    const mcpColor = Color(0xFF8B5CF6);
+    const okColor = Color(0xFF22C55E);
+    final accent = failed ? Colors.redAccent : mcpColor;
+    final text = widget.textColor;
+    final muted = text.withValues(alpha: 0.65);
+    final argPreview = _compactArgPreview(tc.arguments);
+    final hasDetails = tc.output.trim().isNotEmpty || tc.arguments.isNotEmpty;
+
+    final statusColor = tc.isRunning
+        ? mcpColor
+        : (failed ? Colors.redAccent : okColor);
+    final statusLabel = tc.isRunning
+        ? 'Запрос…'
+        : (failed ? 'Ошибка' : 'Готово');
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 3, bottom: 5),
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              accent.withValues(alpha: 0.11),
+              widget.surfaceColor.withValues(alpha: 0.85),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: accent.withValues(alpha: 0.34)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: hasDetails
+                  ? () => setState(() => _expanded = !_expanded)
+                  : null,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          alignment: Alignment.center,
+                          child: tc.isRunning
+                              ? SizedBox(
+                                  width: 12,
+                                  height: 12,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 1.8,
+                                    color: accent,
+                                  ),
+                                )
+                              : Icon(
+                                  failed
+                                      ? LucideIcons.circle_alert
+                                      : LucideIcons.plug,
+                                  size: 13,
+                                  color: accent,
+                                ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5.5,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            'MCP',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.4,
+                              color: accent,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: text.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            parsed.serverLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: text.withValues(alpha: 0.9),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            parsed.toolName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.jetBrainsMono(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: text.withValues(alpha: 0.92),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: statusColor.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (!tc.isRunning)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 3),
+                                  child: Icon(
+                                    failed
+                                        ? LucideIcons.circle_alert
+                                        : LucideIcons.circle_check,
+                                    size: 10,
+                                    color: statusColor,
+                                  ),
+                                ),
+                              Text(
+                                statusLabel,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: statusColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (hasDetails) ...[
+                          const SizedBox(width: 2),
+                          AnimatedRotation(
+                            turns: _expanded ? 0.25 : 0,
+                            duration: const Duration(milliseconds: 180),
+                            child: Icon(
+                              Icons.chevron_right,
+                              size: 16,
+                              color: muted,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (argPreview.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 32),
+                        child: Text(
+                          argPreview,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.jetBrainsMono(
+                            fontSize: 10.5,
+                            color: muted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: (_expanded && hasDetails)
+                  ? Container(
+                      margin: const EdgeInsets.fromLTRB(10, 0, 10, 9),
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(
+                        color: widget.surfaceColor.withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: accent.withValues(alpha: 0.22),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (tc.arguments.isNotEmpty) ...[
+                            Text(
+                              'Параметры запроса',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: accent,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            SelectableText(
+                              const JsonEncoder.withIndent(
+                                '  ',
+                              ).convert(tc.arguments),
+                              style: GoogleFonts.jetBrainsMono(
+                                fontSize: 10.5,
+                                height: 1.35,
+                                color: text.withValues(alpha: 0.78),
+                              ),
+                            ),
+                            if (tc.output.trim().isNotEmpty)
+                              Divider(
+                                height: 14,
+                                color: text.withValues(alpha: 0.1),
+                              ),
+                          ],
+                          if (tc.output.trim().isNotEmpty) ...[
+                            Text(
+                              'Ответ MCP · ${parsed.serverLabel}',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: failed ? Colors.redAccent : okColor,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            SelectableText(
+                              tc.output.length > 2400
+                                  ? '${tc.output.substring(0, 2400)}\n… [обрезано ${tc.output.length - 2400} симв.]'
+                                  : tc.output,
+                              style: GoogleFonts.jetBrainsMono(
+                                fontSize: 10.5,
+                                height: 1.38,
+                                color: failed
+                                    ? Colors.redAccent
+                                    : text.withValues(alpha: 0.85),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
+          ],
+        ),
+      ),
+    ).animate().fadeIn(duration: 200.ms).slideY(
+      begin: 0.08,
+      end: 0,
+      duration: 200.ms,
+      curve: Curves.easeOutCubic,
+    );
+  }
+}
+
+/// Always-visible rich card rendered directly in the chat dialog whenever the
+/// agent accesses the live internet (`webSearch` or `fetchWebPage`), displaying
+/// the query/URL, live fetching state, extracted source domain chips, and
+/// expandable results.
+class RoxumWebCallCard extends StatefulWidget {
+  final RoxumToolCallRecord record;
+  final Color surfaceColor;
+  final Color textColor;
+
+  const RoxumWebCallCard({
+    super.key,
+    required this.record,
+    required this.surfaceColor,
+    required this.textColor,
+  });
+
+  @override
+  State<RoxumWebCallCard> createState() => _RoxumWebCallCardState();
+}
+
+class _RoxumWebCallCardState extends State<RoxumWebCallCard> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tc = widget.record;
+    final isFetch = tc.name == 'fetchWebPage';
+    final failed = !tc.isRunning && !tc.success;
+    const webColor = Color(0xFF0EA5E9);
+    const fetchColor = Color(0xFF06B6D4);
+    const okColor = Color(0xFF22C55E);
+    final accent = failed ? Colors.redAccent : (isFetch ? fetchColor : webColor);
+    final text = widget.textColor;
+    final muted = text.withValues(alpha: 0.65);
+
+    final query = tc.arguments['query']?.toString().trim() ?? '';
+    final rawUrl = tc.arguments['url']?.toString().trim() ?? '';
+    final parsedUri = Uri.tryParse(rawUrl);
+    final fetchHost = (parsedUri != null && parsedUri.host.isNotEmpty)
+        ? parsedUri.host.replaceFirst(RegExp(r'^www\.'), '')
+        : rawUrl;
+    final headline = isFetch
+        ? (fetchHost.isNotEmpty ? fetchHost : 'Веб-страница')
+        : (query.isNotEmpty ? '«$query»' : 'Поиск в интернете');
+
+    final sourceUrls = tc.output.isNotEmpty
+        ? WebAgentTools.extractSourceUrls(tc.output, max: 5)
+        : (rawUrl.isNotEmpty ? [rawUrl] : const <String>[]);
+    final sourceHosts = <String>[
+      for (final u in sourceUrls)
+        () {
+          final uri = Uri.tryParse(u);
+          final h = uri?.host ?? '';
+          return h.startsWith('www.') ? h.substring(4) : h;
+        }(),
+    ].where((h) => h.isNotEmpty).toSet().toList();
+
+    final hasOutput = tc.output.trim().isNotEmpty;
+    final statusColor = tc.isRunning
+        ? accent
+        : (failed ? Colors.redAccent : okColor);
+    final statusLabel = tc.isRunning
+        ? (isFetch ? 'Загружаю…' : 'Ищу…')
+        : (failed
+              ? 'Ошибка'
+              : (!isFetch && sourceHosts.isNotEmpty
+                    ? '${sourceHosts.length} источн.'
+                    : 'Готово'));
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 3, bottom: 5),
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              accent.withValues(alpha: 0.11),
+              widget.surfaceColor.withValues(alpha: 0.85),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: accent.withValues(alpha: 0.34)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: hasOutput
+                  ? () => setState(() => _expanded = !_expanded)
+                  : null,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          alignment: Alignment.center,
+                          child: tc.isRunning
+                              ? SizedBox(
+                                  width: 12,
+                                  height: 12,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 1.8,
+                                    color: accent,
+                                  ),
+                                )
+                              : Icon(
+                                  failed
+                                      ? LucideIcons.circle_alert
+                                      : LucideIcons.globe,
+                                  size: 13,
+                                  color: accent,
+                                ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5.5,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            isFetch ? 'ВЕБ' : 'ИНТЕРНЕТ',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.4,
+                              color: accent,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            headline,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: text.withValues(alpha: 0.92),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: statusColor.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (!tc.isRunning)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 3),
+                                  child: Icon(
+                                    failed
+                                        ? LucideIcons.circle_alert
+                                        : LucideIcons.circle_check,
+                                    size: 10,
+                                    color: statusColor,
+                                  ),
+                                ),
+                              Text(
+                                statusLabel,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: statusColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (hasOutput) ...[
+                          const SizedBox(width: 2),
+                          AnimatedRotation(
+                            turns: _expanded ? 0.25 : 0,
+                            duration: const Duration(milliseconds: 180),
+                            child: Icon(
+                              Icons.chevron_right,
+                              size: 16,
+                              color: muted,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (sourceHosts.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 32),
+                        child: Wrap(
+                          spacing: 5,
+                          runSpacing: 4,
+                          children: [
+                            for (final host in sourceHosts)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: accent.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: accent.withValues(alpha: 0.22),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      LucideIcons.link,
+                                      size: 9.5,
+                                      color: accent,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      host,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w500,
+                                        color: text.withValues(alpha: 0.8),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: (_expanded && hasOutput)
+                  ? Container(
+                      margin: const EdgeInsets.fromLTRB(10, 0, 10, 9),
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(
+                        color: widget.surfaceColor.withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: accent.withValues(alpha: 0.22),
+                        ),
+                      ),
+                      child: SelectableText(
+                        tc.output.length > 2600
+                            ? '${tc.output.substring(0, 2600)}\n… [обрезано ${tc.output.length - 2600} симв.]'
+                            : tc.output,
+                        style: GoogleFonts.jetBrainsMono(
+                          fontSize: 10.5,
+                          height: 1.4,
+                          color: failed
+                              ? Colors.redAccent
+                              : text.withValues(alpha: 0.85),
+                        ),
+                      ),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
+          ],
+        ),
+      ),
+    ).animate().fadeIn(duration: 200.ms).slideY(
+      begin: 0.08,
+      end: 0,
+      duration: 200.ms,
+      curve: Curves.easeOutCubic,
     );
   }
 }

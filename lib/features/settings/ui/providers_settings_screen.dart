@@ -6,6 +6,7 @@ import 'package:quantum_ide/app/theme/glass_tokens.dart';
 import 'package:quantum_ide/shared/widgets/app_icons.dart';
 import 'package:quantum_ide/shared/widgets/glass_button.dart';
 import 'package:quantum_ide/shared/widgets/status_dot.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/ai_brand_icon.dart';
 import 'package:quantum_ide/features/providers/application/providers_controller.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 
@@ -74,10 +75,25 @@ class ProvidersSettingsScreen extends ConsumerWidget {
                       color: Colors.transparent,
                       borderRadius: BorderRadius.circular(tokens.radiusSm),
                       child: ListTile(
-                        leading: StatusDot(
-                          state: config.hasKey
-                              ? StatusDotState.connected
-                              : StatusDotState.idle,
+                        leading: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            AiProviderIcon(
+                              provider: config.name,
+                              url: config.baseUrl,
+                              kind: config.type,
+                              size: 32,
+                            ),
+                            Positioned(
+                              right: -2,
+                              bottom: -2,
+                              child: StatusDot(
+                                state: config.hasKey
+                                    ? StatusDotState.connected
+                                    : StatusDotState.idle,
+                              ),
+                            ),
+                          ],
                         ),
                         title: Row(
                           children: [

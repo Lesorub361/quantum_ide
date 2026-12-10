@@ -187,7 +187,44 @@ class OpenAiResponsesProvider implements AIProvider {
           fn.args.clear();
           fn.args.write(full);
         }
+      } else if (type == 'response.completed') {
+        final resp = json['response'];
+        final usage = resp is Map ? resp['usage'] : json['usage'];
+        if (usage is Map) {
+          final inDetails = usage['input_tokens_details'];
+          final outDetails = usage['output_tokens_details'];
+          yield UsageEvent(
+            UsageInfo(
+              promptTokens: (usage['input_tokens'] as num?)?.toInt(),
+              completionTokens: (usage['output_tokens'] as num?)?.toInt(),
+              cachedTokens: inDetails is Map
+                  ? (inDetails['cached_tokens'] as num?)?.toInt()
+                  : null,
+              reasoningTokens: outDetails is Map
+                  ? (outDetails['reasoning_tokens'] as num?)?.toInt()
+                  : null,
+            ),
+          );
+        }
       } else if (type == 'response.incomplete' || type == 'response.failed') {
+        final resp = json['response'];
+        final usage = resp is Map ? resp['usage'] : json['usage'];
+        if (usage is Map) {
+          final inDetails = usage['input_tokens_details'];
+          final outDetails = usage['output_tokens_details'];
+          yield UsageEvent(
+            UsageInfo(
+              promptTokens: (usage['input_tokens'] as num?)?.toInt(),
+              completionTokens: (usage['output_tokens'] as num?)?.toInt(),
+              cachedTokens: inDetails is Map
+                  ? (inDetails['cached_tokens'] as num?)?.toInt()
+                  : null,
+              reasoningTokens: outDetails is Map
+                  ? (outDetails['reasoning_tokens'] as num?)?.toInt()
+                  : null,
+            ),
+          );
+        }
         yield StreamErrorEvent('Responses API: $type');
         return;
       } else if (type == 'error') {

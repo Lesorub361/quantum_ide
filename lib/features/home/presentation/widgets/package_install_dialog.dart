@@ -122,24 +122,7 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
     final nativeTmp = '$filesDir/tmp';
     final nativeBin = '$filesDir/bin';
 
-    var adapted = command;
-    const lockMarker = 'ca-certificates 2>/dev/null || true ; ';
-    if (adapted.contains(lockMarker)) {
-      adapted = adapted.substring(adapted.indexOf(lockMarker) + lockMarker.length);
-    } else if (adapted.contains('kill -9 \$(pgrep')) {
-      final parts = adapted.split(' ; ');
-      adapted = parts
-          .where((part) =>
-              !part.contains('pgrep') &&
-              !part.contains('/var/lib/') &&
-              !part.contains('/var/cache/') &&
-              !part.contains('dpkg --configure') &&
-              !part.contains('dpkg --remove') &&
-              !part.contains('apt-get install -f') &&
-              !part.contains('export HOME=/root') &&
-              !part.contains('export USER=root'))
-          .join(' ; ');
-    }
+    var adapted = stripProotAptPrefix(command);
 
     adapted = adapted
         .replaceAll('(/bin/bash /root/setup-arm64.sh 2>/dev/null || true)', 'true')
@@ -218,7 +201,7 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
       } else if (widget.package.id == 'claude-code') {
         command = 'npm install -g @anthropic-ai/claude-code@latest';
       } else if (widget.package.id == 'deepseek-harness') {
-        command = '${ensureNodeLtsShell}npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@0.2.2-rc.5 && NPM_BIN=\$(npm prefix -g)/bin && ln -sfn "\$NPM_BIN/dsh" /usr/local/bin/dsh && export PATH="\$NPM_BIN:\$PATH" && dsh --version';
+        command = '$aptProotPrefix${ensureNodeLtsShell}npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@0.2.2-rc.5 && NPM_BIN=\$(npm prefix -g)/bin && ln -sfn "\$NPM_BIN/dsh" /usr/local/bin/dsh && export PATH="\$NPM_BIN:\$PATH" && dsh --version';
       } else if (widget.package.id == 'kilocode-cli') {
         command = 'npm install -g @kilocode/cli@latest';
       } else if (widget.package.id == 'opencode-ai') {
@@ -226,13 +209,13 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
       } else if (widget.package.id == 'flutter') {
         command = 'if [ -d /root/flutter/.git ]; then cd /root/flutter && git pull && /root/flutter/bin/flutter precache; else ${widget.package.command}; fi';
       } else if (widget.package.id == 'python') {
-        command = 'export HOME=/root ; export USER=root ; apt update && apt install --reinstall -y python3 python3-pip python-is-python3';
+        command = '${aptProotPrefix}apt-get install --reinstall -y --no-install-recommends python3 python3-pip python3-venv python-is-python3';
       } else if (widget.package.id == 'git') {
-        command = 'export HOME=/root ; export USER=root ; apt update && apt install --reinstall -y git ca-certificates';
+        command = '${aptProotPrefix}apt-get install --reinstall -y --no-install-recommends git ca-certificates';
       } else if (widget.package.id == 'nodejs') {
-        command = 'export HOME=/root ; export USER=root ; $ensureNodeLtsShell node -v && npm -v';
+        command = '$aptProotPrefix$ensureNodeLtsShell node -v && npm -v';
       } else if (widget.package.id == 'build-essential') {
-        command = 'export HOME=/root ; export USER=root ; apt update && apt install --reinstall -y build-essential';
+        command = '${aptProotPrefix}apt-get install --reinstall -y --no-install-recommends build-essential pkg-config';
       } else if (widget.package.id == 'uv') {
         command = 'uv self update || (curl -LsSf https://astral.sh/uv/install.sh | sh)';
       } else if (widget.package.id == 'bun') {
@@ -330,38 +313,42 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
               ? 'https://storage.googleapis.com/antigravity-public/antigravity-cli/1.1.27-5211191891591168/linux-arm/cli_linux_arm64.tar.gz'
               : 'https://storage.googleapis.com/antigravity-public/antigravity-cli/1.1.27-5211191891591168/linux-x64/cli_linux_x64.tar.gz';
           desktopCmd = 'mkdir -p ~/.local/bin /tmp/agy_dl && curl -fL --retry 3 "$url" | tar -xz -C /tmp/agy_dl && (mv /tmp/agy_dl/antigravity ~/.local/bin/agy 2>/dev/null || mv /tmp/agy_dl/antigravity /usr/local/bin/agy 2>/dev/null || true) && (chmod +x ~/.local/bin/agy 2>/dev/null || true) && (chmod +x /usr/local/bin/agy 2>/dev/null || true) && rm -rf /tmp/agy_dl && agy --version';
-        } else if (!isRoot) {
-          const lockMarker = 'ca-certificates 2>/dev/null || true ; ';
-          if (desktopCmd.contains(lockMarker)) {
-            final idx = desktopCmd.indexOf(lockMarker);
-            desktopCmd = desktopCmd.substring(idx + lockMarker.length);
-          } else if (desktopCmd.contains('kill -9 \$(pgrep')) {
-            final parts = desktopCmd.split(' ; ');
-            desktopCmd = parts.where((p) => 
-              !p.contains('pgrep') && 
-              !p.contains('/var/lib/') && 
-              !p.contains('/var/cache/') && 
-              !p.contains('dpkg --configure') &&
-              !p.contains('export HOME=/root') &&
-              !p.contains('export USER=root')
-            ).join(' ; ');
+        } else {
+          // Always strip PRoot-specific APT prelude (systemd pin / dpkg force-remove)
+          // on desktop Linux regardless of whether running as root.
+          final stripped = stripProotAptPrefix(desktopCmd);
+          final hadAptPrefix = stripped.length != desktopCmd.length;
+          desktopCmd = stripped;
+
+          if (hadAptPrefix &&
+              (desktopCmd.startsWith('apt-get install') ||
+                  desktopCmd.startsWith('apt install'))) {
+            desktopCmd = isRoot
+                ? '(apt-get update -o Acquire::Retries=1 2>/dev/null || true) && $desktopCmd'
+                : '(sudo apt-get update -o Acquire::Retries=1 2>/dev/null || true) && $desktopCmd';
           }
-          desktopCmd = desktopCmd.replaceAll('apt update', '(sudo apt-get update -o Acquire::Retries=1 2>/dev/null || sudo apt update 2>/dev/null || true)')
-                                 .replaceAll('apt install', 'sudo apt install')
-                                  .replaceAll('/root/android-sdk', r'$HOME/Android/Sdk')
-                                  .replaceAll('/root/flutter', r'$HOME/flutter')
-                                  .replaceAll('/root/.bashrc', r'$HOME/.bashrc')
-                                  .replaceAll('/root/.profile', r'$HOME/.profile')
-                                  .replaceAll('/root/projects', r'$HOME/projects')
-                                  .replaceAll('/root/', r'$HOME/')
-                                 .replaceAll('npm install -g', 'sudo npm install -g')
-                                 .replaceAll('npm i -g', 'sudo npm i -g')
-                                 .replaceAll('| bash', '| sudo bash')
-                                 .replaceAll('cp {} /usr/bin/', 'sudo cp {} /usr/bin/')
-                                 .replaceAll('cp {} /usr/lib/', 'sudo cp {} /usr/lib/')
-                                 .replaceAll('chmod +x /usr/bin/', 'sudo chmod +x /usr/bin/')
-                                 .replaceAll('ln -sf ', 'sudo ln -sf ')
-                                 .replaceAll('chown -R root:root', 'chown -R \$(id -u):\$(id -g)');
+
+          if (!isRoot) {
+            desktopCmd = desktopCmd
+                .replaceAll(RegExp(r'(?<!sudo )apt-get update'), 'sudo apt-get update')
+                .replaceAll(RegExp(r'(?<!sudo )apt-get install'), 'sudo apt-get install')
+                .replaceAll(RegExp(r'(?<!sudo )apt update'), '(sudo apt-get update -o Acquire::Retries=1 2>/dev/null || sudo apt update 2>/dev/null || true)')
+                .replaceAll(RegExp(r'(?<!sudo )apt install'), 'sudo apt install')
+                .replaceAll('/root/android-sdk', r'$HOME/Android/Sdk')
+                .replaceAll('/root/flutter', r'$HOME/flutter')
+                .replaceAll('/root/.bashrc', r'$HOME/.bashrc')
+                .replaceAll('/root/.profile', r'$HOME/.profile')
+                .replaceAll('/root/projects', r'$HOME/projects')
+                .replaceAll('/root/', r'$HOME/')
+                .replaceAll('npm install -g', 'sudo npm install -g')
+                .replaceAll('npm i -g', 'sudo npm i -g')
+                .replaceAll('| bash', '| sudo bash')
+                .replaceAll('cp {} /usr/bin/', 'sudo cp {} /usr/bin/')
+                .replaceAll('cp {} /usr/lib/', 'sudo cp {} /usr/lib/')
+                .replaceAll('chmod +x /usr/bin/', 'sudo chmod +x /usr/bin/')
+                .replaceAll('ln -sf ', 'sudo ln -sf ')
+                .replaceAll('chown -R root:root', 'chown -R \$(id -u):\$(id -g)');
+          }
         }
 
         final env = Map<String, String>.from(Platform.environment);

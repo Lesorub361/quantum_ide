@@ -34,6 +34,7 @@ class AgentLoop {
     required this.provider,
     required this.model,
     required List<Tool> tools,
+    List<Tool> deferredTools = const [],
     this.systemPrompt,
     PermissionPolicy? permissions,
     Guardrails Function()? guardrailsFactory,
@@ -46,6 +47,7 @@ class AgentLoop {
     this.maxToolOutputChars = 8000,
     this.inactivityTimeout = const Duration(minutes: 5),
   }) : _tools = {for (final t in tools) t.spec.name: t},
+       _deferredTools = {for (final t in deferredTools) t.spec.name: t},
        permissions = permissions ?? PermissionPolicy(),
        _guardrailsFactory = guardrailsFactory ?? Guardrails.new,
        context = context ?? ContextManager();
@@ -64,7 +66,32 @@ class AgentLoop {
   final Duration inactivityTimeout;
 
   final Map<String, Tool> _tools;
+  final Map<String, Tool> _deferredTools;
   final Guardrails Function() _guardrailsFactory;
+
+  /// Registers an additional active tool before [run] starts (e.g. a
+  /// `ToolSearchTool` bound to [allToolSpecs] and [activateDeferredTools]).
+  void registerTool(Tool tool) {
+    _tools[tool.spec.name] = tool;
+  }
+
+  /// Promotes deferred tools (e.g. MCP tools discovered via `searchTools`)
+  /// into the active tool list so their JSON schemas are sent on subsequent steps.
+  void activateDeferredTools(Iterable<String> names) {
+    for (final name in names) {
+      final deferred = _deferredTools[name];
+      if (deferred != null) {
+        _tools[deferred.spec.name] = deferred;
+      }
+    }
+  }
+
+  /// All registered tool specs (active + deferred) for `searchTools` discovery.
+  List<ToolSpec> get allToolSpecs => [
+    for (final t in _tools.values) t.spec,
+    for (final t in _deferredTools.values)
+      if (!_tools.containsKey(t.spec.name)) t.spec,
+  ];
 
   static final _overflow = RegExp(
     r'context.{0,20}(length|window|exceed)|too (long|many tokens)|'
@@ -103,6 +130,18 @@ class AgentLoop {
     if (direct != null) return direct;
     for (final entry in _tools.entries) {
       if (entry.key.endsWith('__$name')) return entry.value;
+    }
+    // Also resolve deferred tools seamlessly (and promote them for follow-ups).
+    final deferred = _deferredTools[name];
+    if (deferred != null) {
+      _tools[deferred.spec.name] = deferred;
+      return deferred;
+    }
+    for (final entry in _deferredTools.entries) {
+      if (entry.key.endsWith('__$name')) {
+        _tools[entry.key] = entry.value;
+        return entry.value;
+      }
     }
     return null;
   }
@@ -159,6 +198,7 @@ class AgentLoop {
           cancel,
           level,
           effort,
+          totalTokensSoFar: totalTokens,
         );
         yield* _finish(FinishReason.budgetExhausted, messages);
         return;
@@ -174,6 +214,9 @@ class AgentLoop {
           Usage(
             promptTokens: out.promptTokens,
             completionTokens: out.completionTokens,
+            reasoningTokens: out.reasoningTokens,
+            cachedTokens: out.cachedTokens,
+            costUsd: out.costUsd,
           ),
           totalTokens,
         );
@@ -345,6 +388,7 @@ class AgentLoop {
           cancel,
           level,
           effort,
+          totalTokensSoFar: totalTokens,
         );
         yield* _finish(FinishReason.stalled, messages);
         return;
@@ -388,9 +432,16 @@ class AgentLoop {
           case ToolCallsEvent(:final calls):
             out.calls.addAll(calls);
           case UsageEvent(:final usage):
-            // The last usage event of a step is authoritative.
-            out.promptTokens = usage.promptTokens;
-            out.completionTokens = usage.completionTokens;
+            // The last non-zero usage fields of a step are authoritative.
+            if (usage.promptTokens > 0) out.promptTokens = usage.promptTokens;
+            if (usage.completionTokens > 0) {
+              out.completionTokens = usage.completionTokens;
+            }
+            if (usage.reasoningTokens > 0) {
+              out.reasoningTokens = usage.reasoningTokens;
+            }
+            if (usage.cachedTokens > 0) out.cachedTokens = usage.cachedTokens;
+            if (usage.costUsd > 0) out.costUsd = usage.costUsd;
           case StreamDone(:final finishReason):
             out.finishReason = finishReason;
           case StreamError(:final message):
@@ -417,8 +468,9 @@ class AgentLoop {
     String instruction,
     CancelToken? cancel,
     int level,
-    String effort,
-  ) async* {
+    String effort, {
+    int totalTokensSoFar = 0,
+  }) async* {
     yield SynthesisStarted(reason);
     final note = Message.system(instruction);
     messages.add(note);
@@ -430,6 +482,18 @@ class AgentLoop {
       cancel,
       out,
     );
+    if (out.tokens > 0) {
+      yield UsageUpdated(
+        Usage(
+          promptTokens: out.promptTokens,
+          completionTokens: out.completionTokens,
+          reasoningTokens: out.reasoningTokens,
+          cachedTokens: out.cachedTokens,
+          costUsd: out.costUsd,
+        ),
+        totalTokensSoFar + out.tokens,
+      );
+    }
     final text = out.text.toString().trim();
     if (out.error == null && text.isNotEmpty) {
       final m = Message.assistant(text);
@@ -590,6 +654,9 @@ class _StepResult {
   var cancelled = false;
   var promptTokens = 0;
   var completionTokens = 0;
+  var reasoningTokens = 0;
+  var cachedTokens = 0;
+  var costUsd = 0.0;
 
   int get tokens => promptTokens + completionTokens;
 }

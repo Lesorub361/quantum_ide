@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:quantum_ide/core/providers/locale_provider.dart';
+import 'package:quantum_ide/models/optional_package.dart';
 import 'runtime_service.dart';
 
 class ToolStatus {
@@ -126,11 +127,12 @@ class EnvironmentService extends StateNotifier<EnvironmentState> {
     state = state.copyWith(isChecking: true);
 
     try {
-      // 1. Установить необходимые пакеты
+      // 1. Установить необходимые пакеты (headless JDK + PRoot APT guard без systemd)
       await runtime.runCommand(
-        'apt-get update && apt-get install -y '
+        '$aptProotPrefix'
+        'apt-get install -y --no-install-recommends '
         'adb aapt zipalign apksigner clang lld llvm cmake ninja-build '
-        'pkg-config libgtk-3-dev openjdk-21-jdk python3 curl wget unzip',
+        'pkg-config openjdk-21-jdk-headless python3 curl wget unzip',
       );
 
       // 2. Запустить скрипт настройки ARM64

@@ -8,18 +8,22 @@ import 'dart:convert';
 import '../tool.dart';
 
 class ToolSearchTool extends Tool {
-  const ToolSearchTool(this.catalogProvider);
+  const ToolSearchTool(this.catalogProvider, {this.onActivated});
 
-  /// Returns the current list of available tools (built-in + MCP).
+  /// Returns the current list of available tools (built-in + deferred MCP).
   final List<ToolSpec> Function() catalogProvider;
+
+  /// Optional callback invoked with matched tool names so [AgentLoop] can
+  /// promote deferred tools into the active request schema for subsequent steps.
+  final void Function(List<String> names)? onActivated;
 
   @override
   ToolSpec get spec => const ToolSpec(
     name: 'searchTools',
     description:
-        'Search available tools (including MCP tools) by keyword or server '
-        'name and return their exact names, descriptions, and JSON parameter '
-        'schemas.',
+        'Search available tools (including deferred MCP tools) by keyword or '
+        'server name, load their full JSON parameter schemas, and activate '
+        'them for calling.',
     parameters: {
       'type': 'object',
       'properties': {
@@ -69,15 +73,23 @@ class ToolSearchTool extends Tool {
       );
     }
 
+    final top = matches.take(15).toList();
+    if (query.isNotEmpty && onActivated != null) {
+      onActivated!([for (final t in top) t.name]);
+    }
+
     final b = StringBuffer();
-    for (final t in matches.take(20)) {
+    for (final t in top) {
       b.writeln('- `${t.name}`: ${t.description}');
       if (includeSchema) {
         b.writeln('  params: ${jsonEncode(t.parameters)}');
       }
     }
-    if (matches.length > 20) {
-      b.writeln('… (${matches.length - 20} more tools; narrow query)');
+    if (matches.length > top.length) {
+      b.writeln('… (${matches.length - top.length} more tools; narrow query)');
+    }
+    if (query.isNotEmpty && onActivated != null) {
+      b.writeln('\n[Matched tools activated and ready to call.]');
     }
     return ToolOutcome.ok(b.toString().trimRight());
   }

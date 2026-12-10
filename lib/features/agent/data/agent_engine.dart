@@ -26,6 +26,7 @@ class AgentEngine {
     this.maxTokens,
     this.maxDuration,
     this.hooks,
+    this.preserveCacheUntilBudget = false,
   });
 
   /// Safety net on model round-trips. Tokens and time are the real limits.
@@ -39,6 +40,10 @@ class AgentEngine {
   /// Optional lifecycle hooks (PreToolUse / PostToolUse / OnStop).
   final qa.AgentHooks? hooks;
 
+  /// Keep message prefixes untouched until history exceeds 65% of
+  /// [maxContextChars], preserving provider KV prompt caching.
+  final bool preserveCacheUntilBudget;
+
   static const _uuid = Uuid();
 
   Stream<AgentEvent> run({
@@ -47,6 +52,8 @@ class AgentEngine {
     required String model,
     required GenerationParams params,
     required List<AgentTool> tools,
+    List<AgentTool> deferredTools = const [],
+    bool enableToolSearch = false,
     required ConfirmationPolicy policy,
     required Future<ConfirmResult> Function(AgentTool tool, ToolCallInfo call)
     requestConfirmation,
@@ -69,7 +76,8 @@ class AgentEngine {
       permissions.approveForSession(name);
     }
 
-    final hasAnyTools = tools.isNotEmpty || extraCoreTools.isNotEmpty;
+    final hasAnyTools =
+        tools.isNotEmpty || deferredTools.isNotEmpty || extraCoreTools.isNotEmpty;
     final loop = qa.AgentLoop(
       provider: AppProviderAdapter(provider, params, cancelToken),
       model: model,
@@ -78,8 +86,14 @@ class AgentEngine {
         ...extraCoreTools,
         if (hasAnyTools) const qa.ReadOutputTool(),
       ],
+      deferredTools: [
+        for (final t in deferredTools) AppToolAdapter(t),
+      ],
       permissions: permissions,
-      context: qa.ContextManager(maxChars: maxContextChars),
+      context: qa.ContextManager(
+        maxChars: maxContextChars,
+        preserveCacheUntilBudget: preserveCacheUntilBudget,
+      ),
       budget: qa.Budget(
         maxSteps: maxSteps,
         maxTokens: maxTokens,
@@ -99,6 +113,14 @@ class AgentEngine {
         };
       },
     );
+    if (enableToolSearch || deferredTools.isNotEmpty) {
+      loop.registerTool(
+        qa.ToolSearchTool(
+          () => loop.allToolSpecs,
+          onActivated: loop.activateDeferredTools,
+        ),
+      );
+    }
 
     yield AgentRunStartedEvent(maxSteps);
 
@@ -135,6 +157,11 @@ class AgentEngine {
             UsageInfo(
               promptTokens: usage.promptTokens,
               completionTokens: usage.completionTokens,
+              reasoningTokens: usage.reasoningTokens > 0
+                  ? usage.reasoningTokens
+                  : null,
+              cachedTokens: usage.cachedTokens > 0 ? usage.cachedTokens : null,
+              costUsd: usage.costUsd > 0 ? usage.costUsd : null,
             ),
           );
         case qa.MessageAdded(:final message):
@@ -289,6 +316,9 @@ class AppProviderAdapter implements qa.LlmProvider {
             qa.Usage(
               promptTokens: usage.promptTokens ?? 0,
               completionTokens: usage.completionTokens ?? 0,
+              reasoningTokens: usage.reasoningTokens ?? 0,
+              cachedTokens: usage.cachedTokens ?? 0,
+              costUsd: usage.costUsd ?? 0.0,
             ),
           );
         case StreamDoneEvent(finishReason: final reason):

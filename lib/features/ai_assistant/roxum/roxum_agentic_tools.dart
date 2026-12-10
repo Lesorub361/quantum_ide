@@ -14,6 +14,7 @@ import 'package:quantum_ide/core/services/workspace_path_resolver.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_tool_catalog.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/features/file_explorer/presentation/notifiers/file_explorer_notifier.dart';
+import 'package:quantum_ide/models/optional_package.dart';
 
 class RoxumPendingEdit {
   final String filePath;
@@ -2244,7 +2245,7 @@ fi
         '(pip3 install --break-system-packages $pkgArgs 2>&1 || pip3 install $pkgArgs 2>&1)',
       'cargo' => 'cargo add $pkgArgs 2>&1',
       _ =>
-        'export DEBIAN_FRONTEND=noninteractive; (apt-get update -y && apt-get install -y --no-install-recommends $pkgArgs) 2>&1 || (pkg install $pkgArgs) 2>&1',
+        '${Platform.isAndroid ? aptProotGuardShell : ''}export DEBIAN_FRONTEND=noninteractive; (apt-get update -y && apt-get install -y --no-install-recommends $pkgArgs) 2>&1 || (pkg install $pkgArgs) 2>&1',
     };
 
     final runtime = _ref.read(runtimeServiceProvider);

@@ -9,6 +9,7 @@ import 'package:quantum_ide/core/constants/native_channels.dart';
 import 'package:quantum_ide/core/providers/locale_provider.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:quantum_ide/models/adb_device.dart';
+import 'package:quantum_ide/models/optional_package.dart';
 import 'runtime_service.dart';
 
 class AdbDeviceState {
@@ -763,10 +764,11 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
   Future<String> fixAdbEnvironment() async {
     final runtime = _ref.read(runtimeServiceProvider);
     try {
+      final aptGuard = Platform.isAndroid ? aptProotGuardShell : '';
       await runtime.runCommand(
         'mkdir -p /root/android-sdk/platform-tools && '
         '(if [ ! -f /usr/bin/adb ]; then '
-        'apt update -qq && apt install -y -qq adb 2>/dev/null || true; '
+        '${aptGuard}export DEBIAN_FRONTEND=noninteractive; apt-get update -qq && apt-get install -y --no-install-recommends -qq adb 2>/dev/null || true; '
         'fi) && '
         'if [ -f /usr/bin/adb ]; then '
         'cp -f /usr/bin/adb /root/android-sdk/platform-tools/adb && '

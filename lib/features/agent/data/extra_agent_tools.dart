@@ -1,95 +1,19 @@
-import 'package:dio/dio.dart';
+import 'package:quantum_ide/features/agent/data/web_agent_tools.dart';
 import 'package:quantum_ide/features/agent/domain/agent_tool.dart';
 
-/// Extra agent tools: Web Search, Code Execution Sandbox, and AI Image Generation.
+/// Extra agent tools: Web Search, Web Page Fetch, and Code Execution Sandbox.
 class ExtraAgentTools {
   const ExtraAgentTools._();
 
-  static List<AgentTool> all() => [webSearch(), codeSandbox()];
+  static List<AgentTool> all() => [
+    webSearch(),
+    fetchWebPage(),
+    codeSandbox(),
+  ];
 
-  static AgentTool webSearch() => AgentTool(
-        name: 'web_search',
-        description:
-            'Searches the web for up-to-date live information, news, weather, and facts.',
-        inputSchema: const {
-          'type': 'object',
-          'properties': {
-            'query': {
-              'type': 'string',
-              'description': 'Search query string (e.g. "latest tech news").',
-            },
-          },
-          'required': ['query'],
-        },
-        risk: ToolRisk.safe,
-        run: (args) async {
-          final query = args['query'] as String? ?? '';
-          if (query.trim().isEmpty) return 'Error: Query cannot be empty.';
+  static AgentTool webSearch() => WebAgentTools.webSearch(name: 'web_search');
 
-          try {
-            final dio = Dio(BaseOptions(
-              connectTimeout: const Duration(seconds: 8),
-              receiveTimeout: const Duration(seconds: 8),
-            ));
-
-            // 1. Try DuckDuckGo HTML search for live snippets & news
-            final response = await dio.get(
-              'https://html.duckduckgo.com/html/',
-              queryParameters: {'q': query},
-              options: Options(
-                headers: {
-                  'User-Agent':
-                      'Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
-                },
-              ),
-            );
-
-            final html = response.data.toString();
-            final matches = RegExp(r'<a class="result__snippet[^>]*>(.*?)<\/a>', dotAll: true)
-                .allMatches(html);
-
-            final buffer = StringBuffer();
-            buffer.writeln('Live web search results for "$query":\n');
-            int count = 0;
-            for (final m in matches) {
-              final snippet = m
-                  .group(1)
-                  ?.replaceAll(RegExp(r'<[^>]*>'), '')
-                  .replaceAll('&quot;', '"')
-                  .replaceAll('&amp;', '&')
-                  .trim();
-              if (snippet != null && snippet.isNotEmpty) {
-                count++;
-                buffer.writeln('$count. $snippet\n');
-                if (count >= 5) break;
-              }
-            }
-
-            if (count > 0) return buffer.toString().trim();
-
-            // 2. Fallback: DuckDuckGo Instant Answer API
-            final apiResp = await dio.get(
-              'https://api.duckduckgo.com/',
-              queryParameters: {
-                'q': query,
-                'format': 'json',
-                'no_html': '1',
-              },
-            );
-
-            if (apiResp.data is Map<String, dynamic>) {
-              final abstractText = apiResp.data['AbstractText'] as String? ?? '';
-              if (abstractText.isNotEmpty) {
-                return 'Web search result for "$query":\n$abstractText';
-              }
-            }
-
-            return 'Web search completed for "$query".';
-          } catch (e) {
-            return 'Web search failed for "$query": ${e.toString()}';
-          }
-        },
-      );
+  static AgentTool fetchWebPage() => WebAgentTools.fetchWebPage();
 
   static AgentTool codeSandbox() => AgentTool(
         name: 'code_sandbox',

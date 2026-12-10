@@ -91,10 +91,19 @@ class Message {
 }
 
 class Usage {
-  const Usage({this.promptTokens = 0, this.completionTokens = 0});
+  const Usage({
+    this.promptTokens = 0,
+    this.completionTokens = 0,
+    this.reasoningTokens = 0,
+    this.cachedTokens = 0,
+    this.costUsd = 0.0,
+  });
 
   final int promptTokens;
   final int completionTokens;
+  final int reasoningTokens;
+  final int cachedTokens;
+  final double costUsd;
 
   int get total => promptTokens + completionTokens;
 }

@@ -134,6 +134,8 @@ class UsageInfo {
     this.promptTokens,
     this.completionTokens,
     this.reasoningTokens,
+    this.cachedTokens,
+    this.costUsd,
   });
 
   final int? promptTokens;
@@ -143,6 +145,15 @@ class UsageInfo {
   /// separately (OpenAI `completion_tokens_details`, Gemini
   /// `thoughtsTokenCount`). Already included in [completionTokens].
   final int? reasoningTokens;
+
+  /// Prompt tokens served from provider prompt cache (OpenAI/OpenRouter
+  /// `prompt_tokens_details.cached_tokens`, DeepSeek `prompt_cache_hit_tokens`,
+  /// Anthropic `cache_read_input_tokens`, Gemini `cachedContentTokenCount`).
+  final int? cachedTokens;
+
+  /// Exact USD cost reported by the provider/router for this step (e.g.
+  /// OpenRouter `usage.cost`), when available.
+  final double? costUsd;
 
   int get total => (promptTokens ?? 0) + (completionTokens ?? 0);
 }

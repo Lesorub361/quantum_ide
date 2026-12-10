@@ -1,9 +1,13 @@
-import 'package:dio/dio.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/ai_brand_icon.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
 
 Future<void> showAiConnectionsSheet(BuildContext context, WidgetRef ref) {
   return showModalBottomSheet<void>(
@@ -23,10 +27,12 @@ class AiConnectionsSheet extends ConsumerStatefulWidget {
 
 class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
   final _name = TextEditingController();
-  final _base = TextEditingController(text: 'https://api.openai.com/v1');
+  final _base = TextEditingController(text: 'https://openrouter.ai/api/v1');
   final _key = TextEditingController();
+  final _modelSearch = TextEditingController();
   String _kind = 'openai';
-  List<String> _found = const [];
+  String _selectedPresetLabel = 'OpenRouter';
+  List<({String id, RoxumModelMetadata metadata})> _found = const [];
   final Set<String> _picked = {};
   bool _loading = false;
   String? _error;
@@ -36,11 +42,21 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
   bool _reasoning = false;
   String _effort = 'auto';
 
-  static const _kinds = <(String, String, String)>[
-    ('openai', 'OpenAI', 'https://api.openai.com/v1'),
-    ('responses', 'Responses', 'https://api.openai.com/v1'),
-    ('anthropic', 'Claude', 'https://api.anthropic.com'),
-    ('gemini', 'Gemini', 'https://generativelanguage.googleapis.com'),
+  static const _presets = <({String kind, String label, String url})>[
+    (kind: 'openai', label: 'OpenRouter', url: 'https://openrouter.ai/api/v1'),
+    (kind: 'openai', label: 'OpenAI', url: 'https://api.openai.com/v1'),
+    (kind: 'responses', label: 'Responses', url: 'https://api.openai.com/v1'),
+    (kind: 'anthropic', label: 'Claude', url: 'https://api.anthropic.com'),
+    (
+      kind: 'gemini',
+      label: 'Gemini',
+      url: 'https://generativelanguage.googleapis.com',
+    ),
+    (kind: 'openai', label: 'DeepSeek', url: 'https://api.deepseek.com'),
+    (kind: 'openai', label: 'Groq', url: 'https://api.groq.com/openai/v1'),
+    (kind: 'openai', label: 'xAI', url: 'https://api.x.ai/v1'),
+    (kind: 'openai', label: 'Mistral', url: 'https://api.mistral.ai/v1'),
+    (kind: 'openai', label: 'Ollama', url: 'http://127.0.0.1:11434/v1'),
   ];
 
   @override
@@ -48,14 +64,18 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
     _name.dispose();
     _base.dispose();
     _key.dispose();
+    _modelSearch.dispose();
     super.dispose();
   }
 
   List<AiConnection> get _saved =>
       AiConnection.decode(ref.watch(settingsProvider).aiConnectionsJson);
 
-  Future<void> _persist(List<AiConnection> next) {
-    return ref.read(settingsProvider.notifier).setAiConnectionsJson(AiConnection.encode(next));
+  Future<void> _persist(List<AiConnection> next) async {
+    await ref
+        .read(settingsProvider.notifier)
+        .setAiConnectionsJson(AiConnection.encode(next));
+    unawaited(ref.read(roxumChatProvider.notifier).refreshAllModels());
   }
 
   Future<void> _loadModels() async {
@@ -64,49 +84,34 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
       _error = null;
     });
     try {
-      final base = _base.text.trim().replaceAll(RegExp(r'/+$'), '');
-      final dio = Dio(BaseOptions(
-        connectTimeout: const Duration(seconds: 15),
-        receiveTimeout: const Duration(seconds: 20),
-      ));
-      final headers = <String, dynamic>{
-        if (_kind == 'anthropic' && _key.text.trim().isNotEmpty) 'x-api-key': _key.text.trim(),
-        if (_kind == 'anthropic') 'anthropic-version': '2023-06-01',
-        if (_kind != 'anthropic' && _kind != 'gemini' && _key.text.trim().isNotEmpty)
-          'Authorization': 'Bearer ${_key.text.trim()}',
-      };
-      final url = switch (_kind) {
-        'anthropic' => '$base/v1/models',
-        'gemini' => '$base/v1beta/models?key=${Uri.encodeQueryComponent(_key.text.trim())}',
-        _ => '$base/models',
-      };
-      final res = await dio.get<dynamic>(url, options: Options(headers: headers));
-      final data = res.data;
-      final ids = <String>[];
-      if (data is Map && data['data'] is List) {
-        for (final item in data['data'] as List) {
-          if (item is Map && item['id'] != null) ids.add(item['id'].toString());
-        }
-      } else if (data is Map && data['models'] is List) {
-        for (final item in data['models'] as List) {
-          if (item is Map) {
-            final name = (item['name'] ?? item['id'] ?? '').toString();
-            if (name.isEmpty) continue;
-            ids.add(name.startsWith('models/') ? name.substring(7) : name);
-          }
-        }
-      }
+      await ModelMetadataCatalog.instance.ensureLoaded().timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => false,
+      );
+      final catalog = await RoxumAiClient.fetchEndpointCatalog(
+        kind: _kind,
+        baseUrl: _base.text.trim(),
+        apiKey: _key.text.trim(),
+        providerHint: _name.text.trim().isNotEmpty
+            ? _name.text.trim()
+            : _selectedPresetLabel,
+      );
       if (!mounted) return;
       setState(() {
-        _found = ids;
+        _found = catalog;
         _picked
           ..clear()
-          ..addAll(ids.take(1));
+          ..addAll(catalog.take(1).map((e) => e.id));
         _loading = false;
-        if (ids.isEmpty) {
+        if (catalog.isEmpty) {
           _error = 'Сервер не вернул список моделей';
         } else {
-          final facts = AiConnection.infer(_kind, ids.first);
+          final first = catalog.first;
+          final facts = AiConnection.infer(
+            _kind,
+            first.id,
+            metadata: first.metadata,
+          );
           _images = facts.images;
           _tools = facts.tools;
           _reasoning = facts.reasoning;
@@ -136,16 +141,24 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
       setState(() => _error = 'Нужны адрес и хотя бы одна модель');
       return;
     }
-    final kind = _kinds.firstWhere((k) => k.$1 == _kind);
+    final metaById = <String, RoxumModelMetadata>{
+      for (final item in _found)
+        if (_picked.contains(item.id) && item.metadata.hasAnyData)
+          item.id: item.metadata,
+    };
+    final firstId = models.first;
     final facts = AiConnection.infer(
       _kind,
-      models.isEmpty ? '' : models.first,
+      firstId,
+      metadata: metaById[firstId],
     );
     final next = [
       ..._saved,
       AiConnection(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
-        name: _name.text.trim().isEmpty ? kind.$2 : _name.text.trim(),
+        name: _name.text.trim().isEmpty
+            ? _selectedPresetLabel
+            : _name.text.trim(),
         kind: _kind,
         baseUrl: _base.text.trim(),
         apiKey: _key.text.trim(),
@@ -154,6 +167,7 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
         tools: _picked.isEmpty ? facts.tools : _tools,
         reasoning: _picked.isEmpty ? facts.reasoning : _reasoning,
         effort: _effort,
+        modelMetadata: metaById,
       ),
     ];
     await _persist(next);
@@ -162,6 +176,7 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
       _adding = false;
       _found = const [];
       _picked.clear();
+      _modelSearch.clear();
       _error = null;
       _key.clear();
     });
@@ -172,10 +187,22 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
     final theme = Theme.of(context);
     final saved = _saved;
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
+    final query = _modelSearch.text.trim().toLowerCase();
+    final filteredFound = query.isEmpty
+        ? _found
+        : _found
+              .where(
+                (e) =>
+                    e.id.toLowerCase().contains(query) ||
+                    (e.metadata.displayName?.toLowerCase().contains(query) ??
+                        false),
+              )
+              .toList();
+
     return Padding(
       padding: EdgeInsets.only(bottom: bottom),
       child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.78,
+        height: MediaQuery.sizeOf(context).height * 0.82,
         child: Column(
           children: [
             Padding(
@@ -187,7 +214,10 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
                   const Expanded(
                     child: Text(
                       'Провайдеры',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   IconButton(
@@ -200,7 +230,7 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text(
-                'OpenAI-совместимый, Responses API, Claude или Gemini. Адрес, ключ и модели.',
+                'OpenRouter, OpenAI, Claude, Gemini, DeepSeek, Groq, xAI, Mistral или локальный сервер. Автозагрузка окна контекста и возможностей моделей.',
                 style: TextStyle(fontSize: 12),
               ),
             ),
@@ -211,10 +241,12 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
                   if (saved.isEmpty)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Text('Нет подключённых API', style: TextStyle(fontSize: 13)),
+                      child: Text(
+                        'Нет подключённых API',
+                        style: TextStyle(fontSize: 13),
+                      ),
                     ),
-                  for (final item in saved)
-                    _connectionCard(item),
+                  for (final item in saved) _connectionCard(item),
                   const SizedBox(height: 8),
                   if (!_adding)
                     FilledButton.icon(
@@ -227,16 +259,36 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        for (final kind in _kinds)
+                        for (final preset in _presets)
                           ChoiceChip(
-                            label: Text(kind.$2, style: const TextStyle(fontSize: 12)),
-                            selected: _kind == kind.$1,
+                            avatar: AiProviderIcon(
+                              provider: preset.label,
+                              url: preset.url,
+                              kind: preset.kind,
+                              size: 16,
+                              circularFrame: false,
+                            ),
+                            label: Text(
+                              preset.label,
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            selected:
+                                _selectedPresetLabel == preset.label &&
+                                _kind == preset.kind,
                             visualDensity: VisualDensity.compact,
                             onSelected: (_) => setState(() {
-                              _kind = kind.$1;
-                              _base.text = kind.$3;
+                              _selectedPresetLabel = preset.label;
+                              _kind = preset.kind;
+                              _base.text = preset.url;
+                              if (_name.text.trim().isEmpty ||
+                                  _presets.any(
+                                    (p) => p.label == _name.text.trim(),
+                                  )) {
+                                _name.text = preset.label;
+                              }
                               _found = const [];
                               _picked.clear();
+                              _modelSearch.clear();
                             }),
                           ),
                       ],
@@ -272,9 +324,20 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
                     const SizedBox(height: 8),
                     Row(
                       children: [
-                        OutlinedButton(
+                        OutlinedButton.icon(
                           onPressed: _loading ? null : _loadModels,
-                          child: Text(_loading ? '...' : 'Модели'),
+                          icon: _loading
+                              ? const SizedBox(
+                                  width: 12,
+                                  height: 12,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 1.8,
+                                  ),
+                                )
+                              : const Icon(LucideIcons.download, size: 14),
+                          label: Text(
+                            _loading ? 'Загрузка...' : 'Загрузить модели',
+                          ),
                         ),
                         const SizedBox(width: 8),
                         FilledButton(
@@ -286,7 +349,13 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
                     if (_error != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
-                        child: Text(_error!, style: TextStyle(color: theme.colorScheme.error, fontSize: 12)),
+                        child: Text(
+                          _error!,
+                          style: TextStyle(
+                            color: theme.colorScheme.error,
+                            fontSize: 12,
+                          ),
+                        ),
                       ),
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
@@ -308,29 +377,95 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
                         }),
                       ),
                     ),
-                    if (_found.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            for (final model in _found.take(40))
-                              FilterChip(
-                                label: Text(model, style: const TextStyle(fontSize: 11)),
-                                selected: _picked.contains(model),
-                                visualDensity: VisualDensity.compact,
-                                onSelected: (on) => setState(() {
-                                  if (on) {
-                                    _picked.add(model);
-                                  } else {
-                                    _picked.remove(model);
-                                  }
-                                }),
-                              ),
-                          ],
+                    if (_found.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _modelSearch,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          hintText:
+                              'Поиск среди ${_found.length} моделей (выбрано ${_picked.length})...',
+                          prefixIcon: const Icon(LucideIcons.search, size: 15),
+                          border: const OutlineInputBorder(),
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 240),
+                        child: ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: filteredFound.length.clamp(0, 80),
+                          itemBuilder: (context, idx) {
+                            final item = filteredFound[idx];
+                            final selected = _picked.contains(item.id);
+                            final meta = item.metadata.mergeWith(
+                              RoxumModelMetadata.fallbackHeuristics(
+                                item.id,
+                                provider: _selectedPresetLabel,
+                              ),
+                            );
+                            final ctxLabel = RoxumModelOption.formatTokenCount(
+                              meta.contextLength ?? 131072,
+                            );
+                            final caps = <String>[
+                              ctxLabel,
+                              if (meta.supportsCoding == true) 'Code',
+                              if (meta.supportsVision == true) 'Vision',
+                              if (meta.supportsReasoning == true) 'Thinking',
+                              if (meta.supportsTools == true) 'Tools',
+                              if (meta.isFree == true) 'Free',
+                            ].join(' · ');
+                            final spec = AiBrandResolver.resolveModel(
+                              modelId: item.id,
+                              name: meta.displayName ?? item.id,
+                              provider: _selectedPresetLabel,
+                              url: _base.text.trim(),
+                            );
+                            return CheckboxListTile(
+                              dense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
+                              value: selected,
+                              secondary: AiBrandLogo(spec: spec, size: 24),
+                              title: Text(
+                                meta.displayName ?? item.id,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12.5),
+                              ),
+                              subtitle: Text(
+                                caps,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: theme.colorScheme.onSurface
+                                      .withValues(alpha: 0.65),
+                                ),
+                              ),
+                              onChanged: (on) => setState(() {
+                                if (on == true) {
+                                  _picked.add(item.id);
+                                  final facts = AiConnection.infer(
+                                    _kind,
+                                    item.id,
+                                    metadata: item.metadata,
+                                  );
+                                  _images = facts.images;
+                                  _tools = facts.tools;
+                                  _reasoning = facts.reasoning;
+                                  _effort = facts.reasoning ? 'auto' : 'off';
+                                } else {
+                                  _picked.remove(item.id);
+                                }
+                              }),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
                   ],
                 ],
               ),
@@ -354,6 +489,13 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
         children: [
           Row(
             children: [
+              AiProviderIcon(
+                provider: item.name,
+                url: item.baseUrl,
+                kind: item.kind,
+                size: 26,
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   item.name,
@@ -365,7 +507,8 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
               IconButton(
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(LucideIcons.trash_2, size: 16),
-                onPressed: () => _persist(_saved.where((c) => c.id != item.id).toList()),
+                onPressed: () =>
+                    _persist(_saved.where((c) => c.id != item.id).toList()),
               ),
             ],
           ),
@@ -387,7 +530,9 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
               item,
               item.copyWith(
                 reasoning: v,
-                effort: v ? (item.effort == 'off' ? 'auto' : item.effort) : 'off',
+                effort: v
+                    ? (item.effort == 'off' ? 'auto' : item.effort)
+                    : 'off',
               ),
             ),
             onEffort: (v) => _patch(

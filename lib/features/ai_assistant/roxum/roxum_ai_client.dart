@@ -7,6 +7,9 @@ import 'package:dio_smart_retry/dio_smart_retry.dart';
 import 'package:http/http.dart' as http;
 import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/model_metadata_catalog.dart';
+
+export 'package:quantum_ide/features/ai_assistant/roxum/model_metadata_catalog.dart';
 
 enum RoxumToolCallingMethod {
   openAiCompatible,
@@ -24,6 +27,7 @@ class RoxumModelOption {
   final String model;
   final RoxumToolCallingMethod method;
   final bool isFree;
+  final RoxumModelMetadata? metadata;
 
   const RoxumModelOption({
     required this.id,
@@ -34,7 +38,43 @@ class RoxumModelOption {
     required this.model,
     required this.method,
     this.isFree = false,
+    this.metadata,
   });
+
+  RoxumModelOption copyWith({
+    String? name,
+    bool? isFree,
+    RoxumModelMetadata? metadata,
+  }) {
+    return RoxumModelOption(
+      id: id,
+      name: name ?? this.name,
+      provider: provider,
+      url: url,
+      apiKey: apiKey,
+      model: model,
+      method: method,
+      isFree: isFree ?? this.isFree,
+      metadata: metadata ?? this.metadata,
+    );
+  }
+
+  /// Returns a copy enriched with additional [extra] metadata (direct metadata
+  /// on `this` keeps higher priority; missing fields are filled from [extra]).
+  RoxumModelOption enrichedWith(RoxumModelMetadata? extra) {
+    if (extra == null || !extra.hasAnyData) return this;
+    final merged = metadata == null ? extra : metadata!.mergeWith(extra);
+    final betterName = (name == model &&
+            merged.displayName != null &&
+            merged.displayName!.isNotEmpty)
+        ? merged.displayName!
+        : name;
+    return copyWith(
+      name: betterName,
+      isFree: isFree || (merged.isFree ?? false),
+      metadata: merged,
+    );
+  }
 
   static String normalizeOpenAiBaseUrl(String raw) {
     var base = raw.trim().replaceAll(RegExp(r'/+$'), '');
@@ -74,129 +114,95 @@ class RoxumModelOption {
     }
   }
 
-  String get _haystack => '${model} ${name} ${id}'.toLowerCase();
+  String get _haystack => '$model $name $id'.toLowerCase();
 
   bool get isLocalModel {
     final p = provider.toLowerCase();
     final u = url.toLowerCase();
     return p.contains('ollama') ||
         p.contains('local') ||
+        p.contains('локальн') ||
         u.contains('localhost') ||
         u.contains('127.0.0.1') ||
         u.contains('192.168.') ||
         u.contains(':11434') ||
+        u.contains(':1234') ||
         u.contains(':8080');
+  }
+
+  /// Layered metadata resolution:
+  /// 1. Direct provider `/models` response ([metadata])
+  /// 2. Cached public reference catalog ([ModelMetadataCatalog])
+  /// 3. Up-to-date offline fallback heuristics
+  RoxumModelMetadata get resolvedMetadata {
+    final direct = metadata;
+    final catalog = ModelMetadataCatalog.instance.lookup(
+      model,
+      provider: provider,
+    );
+    final fallback = RoxumModelMetadata.fallbackHeuristics(
+      model,
+      provider: provider,
+      isLocal: isLocalModel,
+    );
+    return (direct ?? const RoxumModelMetadata())
+        .mergeWith(catalog)
+        .mergeWith(fallback);
   }
 
   static String formatTokenCount(int v) {
     if (v >= 1000000) {
+      // Display 1,048,576 (2^20) as clean "1M", 2,097,152 as "2M".
       final m = v / 1000000;
-      return '${m.toStringAsFixed(m == m.truncateToDouble() ? 0 : 1)}M';
+      if ((v - 1048576).abs() <= 2000) return '1M';
+      if ((v - 2097152).abs() <= 4000) return '2M';
+      final rounded = double.parse(m.toStringAsFixed(1));
+      return '${rounded == rounded.truncateToDouble() ? rounded.toInt() : rounded}M';
     }
     if (v >= 1000) {
       final k = v / 1000;
-      return '${k.toStringAsFixed(k == k.truncateToDouble() ? 0 : 1)}k';
+      final rounded = double.parse(k.toStringAsFixed(1));
+      return '${rounded == rounded.truncateToDouble() ? rounded.toInt() : rounded}k';
     }
     return '$v';
   }
 
-  /// Approximate context window in tokens for this model family.
-  int get contextWindowTokens {
-    final m = _haystack;
-    if (m.contains('gemini') || m.contains('gpt-4.1') || m.contains('gpt-5')) {
-      return 1048576;
-    }
-    if (m.contains('claude')) return 200000;
-    if (m.contains('llama-4')) return 1048576;
-    if (m.contains('gemma-3') || m.contains('gemma-4')) return 131072;
-    if (m.contains('gemma')) return 8192;
-    if (m.contains('grok-4')) return 256000;
-    if (m.contains('o1') || m.contains('o3') || m.contains('o4')) return 200000;
-    if (m.contains('llama') ||
-        m.contains('qwen') ||
-        m.contains('deepseek') ||
-        m.contains('mistral') ||
-        m.contains('codestral') ||
-        m.contains('magistral') ||
-        m.contains('nemotron') ||
-        m.contains('grok') ||
-        m.contains('gpt-4')) {
-      return 131072;
-    }
-    return isLocalModel ? 32768 : 131072;
-  }
+  /// Exact context window in tokens reported by the provider or reference catalog.
+  int get contextWindowTokens =>
+      resolvedMetadata.contextLength ?? (isLocalModel ? 32768 : 131072);
 
-  bool get supportsVision {
-    const markers = [
-      'vl',
-      'vision',
-      'gemini',
-      'gpt-4o',
-      'gpt-4.1',
-      'gpt-5',
-      'claude',
-      'llava',
-      'pixtral',
-      'llama-4',
-      'gemma-3',
-      'gemma-4',
-      'molmo',
-      'internvl',
-    ];
-    return markers.any(_haystack.contains);
-  }
+  /// Max output completion tokens reported by the provider or catalog.
+  int get maxOutputTokens => resolvedMetadata.maxOutputTokens ?? 16384;
 
-  bool get supportsImageGen {
-    const markers = [
-      'flux',
-      'dall-e',
-      'dalle',
-      'imagen',
-      'stable-diffusion',
-      'sdxl',
-      'sd3',
-      'midjourney',
-      'ideogram',
-      'recraft',
-      'text-to-image',
-    ];
-    return markers.any(_haystack.contains);
-  }
-
-  bool get supportsVideoGen {
-    const markers = [
-      'sora',
-      'veo',
-      'kling',
-      'runway',
-      'pika',
-      'luma',
-      'text-to-video',
-      'video-generation',
-      'wan2',
-      'mochi',
-      'cogvideo',
-    ];
-    return markers.any(_haystack.contains);
-  }
-
-  bool get supportsReasoning {
-    const markers = [
-      'reasoner',
-      'reasoning',
-      'thinking',
-      'qwq',
-      'deepseek-r1',
-      'magistral',
-      '-r1',
-    ];
-    return markers.any(_haystack.contains);
-  }
-
+  bool get supportsVision => resolvedMetadata.supportsVision ?? false;
+  bool get supportsAudio => resolvedMetadata.supportsAudio ?? false;
+  bool get supportsVideo => resolvedMetadata.supportsVideo ?? false;
+  bool get supportsFiles => resolvedMetadata.supportsFiles ?? false;
+  bool get supportsImageGen => resolvedMetadata.supportsImageGen ?? false;
+  bool get supportsVideoGen => resolvedMetadata.supportsVideoGen ?? false;
+  bool get supportsReasoning => resolvedMetadata.supportsReasoning ?? false;
   bool get supportsTools =>
-      !supportsImageGen && !supportsVideoGen && !_haystack.contains('embed');
+      resolvedMetadata.supportsTools ??
+      (!supportsImageGen && !supportsVideoGen && !_haystack.contains('embed'));
+  bool get supportsCoding => resolvedMetadata.supportsCoding ?? false;
+  bool get effectiveIsFree => isFree || (resolvedMetadata.isFree ?? false);
 
-  /// Family key used to pick an avatar icon/color in the UI.
+  double? get promptPricePerMillion => resolvedMetadata.promptPricePerMillion;
+  double? get completionPricePerMillion =>
+      resolvedMetadata.completionPricePerMillion;
+  String? get description => resolvedMetadata.description;
+
+  String? get formattedPriceLabel {
+    if (effectiveIsFree) return 'Free';
+    final pIn = promptPricePerMillion;
+    if (pIn == null) return null;
+    if (pIn == 0) return 'Free';
+    if (pIn < 0.01) return '\$${pIn.toStringAsFixed(3)}/M';
+    if (pIn < 1) return '\$${pIn.toStringAsFixed(2)}/M';
+    return '\$${pIn.toStringAsFixed(pIn == pIn.truncateToDouble() ? 0 : 2)}/M';
+  }
+
+  /// Canonical model family key used to pick a real brand logo in the UI.
   String get iconFamily {
     final m = _haystack;
     final p = provider.toLowerCase();
@@ -206,15 +212,21 @@ class RoxumModelOption {
     if (m.contains('gpt') || m.contains('openai') || m.contains('chatgpt')) {
       return 'openai';
     }
-    if (m.contains('llama')) return 'llama';
-    if (m.contains('qwen')) return 'qwen';
+    if (m.contains('llama') || m.contains('muse-') || m.contains('meta/')) {
+      return 'meta';
+    }
+    if (m.contains('qwen') || m.contains('qwq')) return 'qwen';
     if (m.contains('deepseek')) return 'deepseek';
     if (m.contains('mistral') ||
         m.contains('codestral') ||
+        m.contains('devstral') ||
         m.contains('magistral')) {
       return 'mistral';
     }
     if (m.contains('grok') || p.contains('xai')) return 'grok';
+    if (m.contains('kimi') || m.contains('moonshot')) return 'kimi';
+    if (m.contains('glm') || m.contains('z-ai/')) return 'chatglm';
+    if (m.contains('minimax')) return 'minimax';
     if (m.contains('nemotron') || p.contains('nvidia')) return 'nvidia';
     if (m.contains('phi') || p.contains('microsoft')) return 'phi';
     if (p.contains('groq')) return 'groq';
@@ -388,26 +400,44 @@ class RoxumModelOption {
       _ => RoxumToolCallingMethod.openAiCompatible,
     };
     final base = connection.baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final providerName = connection.name.trim().isEmpty
+        ? connection.kindLabel
+        : connection.name.trim();
     return [
       for (final model in models)
-        RoxumModelOption(
-          id: '${connection.kind}:${connection.id}:$model',
-          name: model,
-          provider: connection.name.trim().isEmpty
-              ? connection.kindLabel
-              : connection.name.trim(),
-          url: switch (connection.kind) {
-            'responses' =>
-              base.endsWith('/responses') ? base : '$base/responses',
-            'anthropic' =>
-              base.endsWith('/v1/messages') ? base : '$base/v1/messages',
-            'gemini' => base,
-            _ => '${normalizeOpenAiBaseUrl(base)}/chat/completions',
-          },
-          apiKey: connection.apiKey.trim(),
-          model: model,
-          method: method,
-        ),
+        () {
+          final storedMeta = connection.modelMetadata[model];
+          final catalogMeta = ModelMetadataCatalog.instance.lookup(
+            model,
+            provider: providerName,
+          );
+          final meta = storedMeta != null
+              ? storedMeta.mergeWith(catalogMeta)
+              : catalogMeta;
+          final displayName = (meta?.displayName != null &&
+                  meta!.displayName!.trim().isNotEmpty)
+              ? meta.displayName!.trim()
+              : model;
+          return RoxumModelOption(
+            id: '${connection.kind}:${connection.id}:$model',
+            name: displayName,
+            provider: providerName,
+            url: switch (connection.kind) {
+              'responses' =>
+                base.endsWith('/responses') ? base : '$base/responses',
+              'anthropic' =>
+                base.endsWith('/v1/messages') ? base : '$base/v1/messages',
+              'gemini' => base,
+              _ => '${normalizeOpenAiBaseUrl(base)}/chat/completions',
+            },
+            apiKey: connection.apiKey.trim(),
+            model: model,
+            method: method,
+            isFree: model.toLowerCase().contains(':free') ||
+                (meta?.isFree ?? false),
+            metadata: meta,
+          );
+        }(),
     ];
   }
 }
@@ -464,30 +494,51 @@ class RoxumAttachment {
 }
 
 class RoxumUsageStats {
+  /// Cumulative input tokens billed across all LLM calls in a turn/session.
   final int promptTokens;
+
+  /// Cumulative output tokens billed across all LLM calls in a turn/session.
   final int completionTokens;
   final int totalTokens;
 
   /// Reasoning ("thinking") tokens when the provider reports them;
   /// 0 when unknown (the UI then estimates from reasoning text length).
   final int reasoningTokens;
+
+  /// Cumulative prompt tokens served from provider prompt cache (KV cache).
+  final int cachedTokens;
   final double costUsd;
+
+  /// Context window occupancy of the most recent single LLM call
+  /// (`lastPromptTokens + lastCompletionTokens`). Unlike [promptTokens], this
+  /// is NOT summed across multi-step tool loops, so the context progress bar
+  /// reflects actual window utilization rather than cumulative spend.
+  final int lastContextTokens;
 
   const RoxumUsageStats({
     this.promptTokens = 0,
     this.completionTokens = 0,
     this.totalTokens = 0,
     this.reasoningTokens = 0,
+    this.cachedTokens = 0,
     this.costUsd = 0.0,
+    this.lastContextTokens = 0,
   });
 
   RoxumUsageStats operator +(RoxumUsageStats other) {
+    final nextContext = other.lastContextTokens > 0
+        ? other.lastContextTokens
+        : (other.promptTokens > 0
+              ? other.promptTokens + other.completionTokens
+              : lastContextTokens);
     return RoxumUsageStats(
       promptTokens: promptTokens + other.promptTokens,
       completionTokens: completionTokens + other.completionTokens,
       totalTokens: totalTokens + other.totalTokens,
       reasoningTokens: reasoningTokens + other.reasoningTokens,
+      cachedTokens: cachedTokens + other.cachedTokens,
       costUsd: costUsd + other.costUsd,
+      lastContextTokens: nextContext,
     );
   }
 }
@@ -604,9 +655,135 @@ class RoxumAiClient {
     return const [];
   }
 
+  /// Fetches model IDs AND full [RoxumModelMetadata] from any supported
+  /// endpoint kind (`openai`, `responses`, `anthropic`, `gemini`).
+  static Future<List<({String id, RoxumModelMetadata metadata})>>
+  fetchEndpointCatalog({
+    required String kind,
+    required String baseUrl,
+    String apiKey = '',
+    String providerHint = '',
+  }) async {
+    final raw = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (raw.isEmpty) return const [];
+    final key = apiKey.trim();
+
+    final candidates = <String>[];
+    final headers = <String, String>{'Content-Type': 'application/json'};
+
+    if (kind == 'anthropic') {
+      final url = raw.endsWith('/models')
+          ? raw
+          : (raw.endsWith('/v1') ? '$raw/models' : '$raw/v1/models');
+      candidates.add(url);
+      if (key.isNotEmpty) headers['x-api-key'] = key;
+      headers['anthropic-version'] = '2023-06-01';
+    } else if (kind == 'gemini') {
+      final base = raw.endsWith('/v1beta') ? raw : '$raw/v1beta';
+      candidates.add('$base/models?key=${Uri.encodeQueryComponent(key)}');
+    } else {
+      final normalized = RoxumModelOption.normalizeOpenAiBaseUrl(raw);
+      final rawClean = raw.endsWith('/models')
+          ? raw
+          : (raw.endsWith('/chat/completions')
+                ? '${raw.substring(0, raw.length - '/chat/completions'.length)}/models'
+                : '$raw/models');
+      final rootBase = normalized.endsWith('/v1')
+          ? normalized.substring(0, normalized.length - 3)
+          : normalized;
+      candidates.addAll({
+        if (raw.contains('api.x.ai')) '$normalized/language-models',
+        '$normalized/models',
+        rawClean,
+        if (rootBase.isNotEmpty) '$rootBase/api/tags',
+      });
+      if (key.isNotEmpty) headers['Authorization'] = 'Bearer $key';
+      if (raw.contains('openrouter.ai')) {
+        headers['HTTP-Referer'] = 'https://github.com/Lesorub361/quantum_ide';
+        headers['X-Title'] = 'Quantum IDE';
+      }
+    }
+
+    Object? lastError;
+    for (final url in candidates) {
+      try {
+        final res = await _retryDio.get<dynamic>(
+          url,
+          options: Options(headers: headers),
+        );
+        final status = res.statusCode ?? 0;
+        if (status < 200 || status >= 300) {
+          lastError = Exception('HTTP $status ($url)');
+          continue;
+        }
+        final decoded = res.data is String
+            ? jsonDecode(res.data as String)
+            : res.data;
+        final items = <Map<dynamic, dynamic>>[];
+        if (decoded is Map && decoded['data'] is List) {
+          if (url.contains('openrouter.ai/api/v1/models')) {
+            ModelMetadataCatalog.instance.ingestOpenRouterList(
+              decoded['data'] as List,
+              persist: true,
+            );
+          }
+          for (final item in decoded['data'] as List) {
+            if (item is Map && item['id'] != null) items.add(item);
+          }
+        } else if (decoded is Map && decoded['models'] is List) {
+          for (final item in decoded['models'] as List) {
+            if (item is Map && (item['name'] ?? item['id']) != null) {
+              if (kind == 'gemini') {
+                final methods =
+                    (item['supportedGenerationMethods'] as List?) ?? const [];
+                if (methods.isNotEmpty &&
+                    !methods.contains('generateContent')) {
+                  continue;
+                }
+              }
+              items.add(item);
+            }
+          }
+        }
+        if (items.isEmpty) continue;
+
+        final out = <({String id, RoxumModelMetadata metadata})>[];
+        for (final item in items) {
+          var id = (item['id'] ?? item['name'] ?? '').toString().trim();
+          if (id.startsWith('models/')) id = id.substring(7);
+          if (id.isEmpty) continue;
+          final parsed = RoxumModelMetadata.parseProviderModelJson(
+            item,
+            providerHint: providerHint.isNotEmpty ? providerHint : kind,
+          );
+          if (parsed.hasAnyData) {
+            ModelMetadataCatalog.instance.put(id, parsed);
+          }
+          final enriched = parsed.mergeWith(
+            ModelMetadataCatalog.instance.lookup(id, provider: providerHint),
+          );
+          out.add((id: id, metadata: enriched));
+        }
+        if (out.isNotEmpty) return out;
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    if (lastError != null) throw lastError;
+    return const [];
+  }
+
   static Future<List<RoxumModelOption>> fetchAllProviderModels(
     SettingsState settings,
   ) async {
+    // Ensure public reference catalog is warm so providers whose /models omits
+    // context_length / capabilities (OpenAI, DeepSeek, xAI, saved connections)
+    // still get accurate metadata.
+    await ModelMetadataCatalog.instance.ensureLoaded().timeout(
+      const Duration(seconds: 6),
+      onTimeout: () => false,
+    );
+
     final futures = <Future<List<RoxumModelOption>>>[];
 
     Future<List<RoxumModelOption>> fetchOpenAiStyle({
@@ -618,12 +795,16 @@ class RoxumAiClient {
       bool defaultFree = false,
     }) async {
       try {
+        final isOpenRouter = modelsUrl.contains('openrouter.ai');
         final res = await _retryDio.get<dynamic>(
           modelsUrl,
           options: Options(
             headers: {
               'Content-Type': 'application/json',
               if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
+              if (isOpenRouter)
+                'HTTP-Referer': 'https://github.com/Lesorub361/quantum_ide',
+              if (isOpenRouter) 'X-Title': 'Quantum IDE',
             },
           ),
         );
@@ -633,26 +814,41 @@ class RoxumAiClient {
             ? jsonDecode(res.data as String)
             : res.data;
         if (decoded is! Map || decoded['data'] is! List) return const [];
+        final rawList = decoded['data'] as List;
+        if (isOpenRouter) {
+          ModelMetadataCatalog.instance.ingestOpenRouterList(
+            rawList,
+            persist: true,
+          );
+        }
         final out = <RoxumModelOption>[];
-        for (final item in decoded['data'] as List) {
+        for (final item in rawList) {
           if (item is! Map || item['id'] == null) continue;
           final id = item['id'].toString();
           if (filter != null && !filter(id)) continue;
-          final pricing = item['pricing'];
+          final parsed = RoxumModelMetadata.parseProviderModelJson(
+            item,
+            providerHint: provider,
+          );
+          if (parsed.hasAnyData) {
+            ModelMetadataCatalog.instance.put(id, parsed);
+          }
+          final merged = parsed.mergeWith(
+            ModelMetadataCatalog.instance.lookup(id, provider: provider),
+          );
           final isFree =
-              defaultFree ||
-              id.contains(':free') ||
-              (pricing is Map && pricing['prompt']?.toString() == '0');
+              defaultFree || id.contains(':free') || (merged.isFree ?? false);
           out.add(
             RoxumModelOption(
               id: '${provider.toLowerCase()}:$id',
-              name: item['name']?.toString() ?? id,
+              name: item['name']?.toString() ?? merged.displayName ?? id,
               provider: provider,
               url: chatUrl,
               apiKey: apiKey,
               model: id,
               method: RoxumToolCallingMethod.openAiCompatible,
               isFree: isFree,
+              metadata: merged,
             ),
           );
         }
@@ -660,6 +856,31 @@ class RoxumAiClient {
       } catch (_) {
         return const [];
       }
+    }
+
+    // 0. Enrich all user-configured AiConnections with live provider metadata.
+    final connections = AiConnection.decode(settings.aiConnectionsJson);
+    for (final conn in connections) {
+      if (conn.baseUrl.trim().isEmpty || conn.models.isEmpty) continue;
+      futures.add(() async {
+        try {
+          final remote = await fetchEndpointCatalog(
+            kind: conn.kind,
+            baseUrl: conn.baseUrl,
+            apiKey: conn.apiKey,
+            providerHint: conn.name,
+          );
+          final byId = <String, RoxumModelMetadata>{
+            for (final r in remote) r.id: r.metadata,
+          };
+          return [
+            for (final opt in RoxumModelOption.optionsForConnection(conn))
+              opt.enrichedWith(byId[opt.model]),
+          ];
+        } catch (_) {
+          return RoxumModelOption.optionsForConnection(conn);
+        }
+      }());
     }
 
     if (settings.openrouterApiKey.trim().isNotEmpty) {
@@ -675,7 +896,9 @@ class RoxumAiClient {
         if (m.contains('codestral') ||
             m.contains('devstral') ||
             m.contains('gpt-4o') ||
-            m.contains('gpt-4.1'))
+            m.contains('gpt-4.1') ||
+            m.contains('muse-spark') ||
+            m.contains('muse-ember'))
           return 4;
         if (m.contains('llama-3.3-70b') ||
             m.contains('qwen3') ||
@@ -714,21 +937,24 @@ class RoxumAiClient {
           final base = RoxumModelOption.normalizeOpenAiBaseUrl(
             settings.customApiBaseUrl,
           );
-          final ids = await fetchRemoteModels(
+          final catalog = await fetchEndpointCatalog(
+            kind: 'openai',
             baseUrl: settings.customApiBaseUrl,
             apiKey: settings.customApiKey.trim(),
+            providerHint: 'Local / Custom',
           );
-          return ids
+          return catalog
               .map(
-                (id) => RoxumModelOption(
-                  id: 'custom:$id',
-                  name: id,
+                (entry) => RoxumModelOption(
+                  id: 'custom:${entry.id}',
+                  name: entry.metadata.displayName ?? entry.id,
                   provider: 'Local / Custom',
                   url: '$base/chat/completions',
                   apiKey: settings.customApiKey.trim(),
-                  model: id,
+                  model: entry.id,
                   method: RoxumToolCallingMethod.openAiCompatible,
-                  isFree: true,
+                  isFree: entry.metadata.isFree ?? true,
+                  metadata: entry.metadata,
                 ),
               )
               .toList();
@@ -748,7 +974,7 @@ class RoxumAiClient {
                   'https://generativelanguage.googleapis.com/v1beta/models?key=$key',
                 ),
               )
-              .timeout(const Duration(seconds: 7));
+              .timeout(const Duration(seconds: 8));
           if (res.statusCode < 200 || res.statusCode >= 300) {
             return const <RoxumModelOption>[];
           }
@@ -765,6 +991,14 @@ class RoxumAiClient {
             var id = m['name']?.toString() ?? '';
             if (id.startsWith('models/')) id = id.substring(7);
             if (id.isEmpty) continue;
+            final parsed = RoxumModelMetadata.parseProviderModelJson(
+              m,
+              providerHint: 'Gemini',
+            );
+            ModelMetadataCatalog.instance.put(id, parsed);
+            final merged = parsed.mergeWith(
+              ModelMetadataCatalog.instance.lookup(id, provider: 'Gemini'),
+            );
             out.add(
               RoxumModelOption(
                 id: 'gemini:$id',
@@ -776,6 +1010,7 @@ class RoxumAiClient {
                 model: id,
                 method: RoxumToolCallingMethod.geminiFunctionCalling,
                 isFree: id.contains('flash'),
+                metadata: merged,
               ),
             );
           }
@@ -823,7 +1058,7 @@ class RoxumAiClient {
                 Uri.parse('https://api.anthropic.com/v1/models'),
                 headers: {'x-api-key': key, 'anthropic-version': '2023-06-01'},
               )
-              .timeout(const Duration(seconds: 7));
+              .timeout(const Duration(seconds: 8));
           if (res.statusCode < 200 || res.statusCode >= 300) {
             return const <RoxumModelOption>[];
           }
@@ -834,17 +1069,32 @@ class RoxumAiClient {
           return (decoded['data'] as List)
               .whereType<Map>()
               .where((m) => m['id'] != null)
-              .map(
-                (m) => RoxumModelOption(
-                  id: 'anthropic:${m['id']}',
-                  name: m['display_name']?.toString() ?? m['id'].toString(),
+              .map((m) {
+                final id = m['id'].toString();
+                final parsed = RoxumModelMetadata.parseProviderModelJson(
+                  m,
+                  providerHint: 'Anthropic',
+                );
+                if (parsed.hasAnyData) {
+                  ModelMetadataCatalog.instance.put(id, parsed);
+                }
+                final merged = parsed.mergeWith(
+                  ModelMetadataCatalog.instance.lookup(
+                    id,
+                    provider: 'Anthropic',
+                  ),
+                );
+                return RoxumModelOption(
+                  id: 'anthropic:$id',
+                  name: m['display_name']?.toString() ?? id,
                   provider: 'Anthropic',
                   url: 'https://api.anthropic.com/v1/messages',
                   apiKey: key,
-                  model: m['id'].toString(),
+                  model: id,
                   method: RoxumToolCallingMethod.anthropicMessages,
-                ),
-              )
+                  metadata: merged,
+                );
+              })
               .toList();
         } catch (_) {
           return const <RoxumModelOption>[];
@@ -865,14 +1115,21 @@ class RoxumAiClient {
     }
 
     if (settings.xaiApiKey.trim().isNotEmpty) {
-      futures.add(
-        fetchOpenAiStyle(
+      futures.add(() async {
+        final rich = await fetchOpenAiStyle(
+          provider: 'xAI',
+          modelsUrl: 'https://api.x.ai/v1/language-models',
+          chatUrl: 'https://api.x.ai/v1/chat/completions',
+          apiKey: settings.xaiApiKey.trim(),
+        );
+        if (rich.isNotEmpty) return rich;
+        return fetchOpenAiStyle(
           provider: 'xAI',
           modelsUrl: 'https://api.x.ai/v1/models',
           chatUrl: 'https://api.x.ai/v1/chat/completions',
           apiKey: settings.xaiApiKey.trim(),
-        ),
-      );
+        );
+      }());
     }
 
     if (settings.mistralApiKey.trim().isNotEmpty) {

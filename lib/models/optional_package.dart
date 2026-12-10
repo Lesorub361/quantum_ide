@@ -46,19 +46,76 @@ const apkBuildPackageIds = <String>{
   'build-clean',
 };
 
-final String _aptPrefix = 'export HOME=/root ; export USER=root ; export DEBIAN_FRONTEND=noninteractive ; '
+/// Configures APT for Android PRoot / non-merged-`/usr` containers:
+/// - disables `Recommends`/`Suggests` globally so desktop/systemd chains are
+///   never dragged in by CLI packages;
+/// - pins `systemd` / `udev` / `networkd-dispatcher` out with `Pin: version *`
+///   (`Pin-Priority: -1`) BEFORE `dpkg --configure -a` and `apt-get install -f`
+///   so Ubuntu 24.04 `systemd.preinst` never aborts with exit code 100;
+/// - purges any previously half-unpacked `systemd*.deb` archives so users who
+///   already hit the error self-heal automatically.
+const String aptProotGuardShell =
+    'mkdir -p /etc/apt/apt.conf.d /etc/apt/preferences.d 2>/dev/null || true ; '
+    'printf "APT::Install-Recommends \\"false\\";\\nAPT::Install-Suggests \\"false\\";\\nAPT::Sandbox::User \\"root\\";\\n" > /etc/apt/apt.conf.d/99quantum-proot 2>/dev/null || true ; '
+    'printf "Package: systemd systemd-sysv systemd-resolved systemd-timesyncd systemd-udev udev systemd-boot systemd-container systemd-coredump libpam-systemd networkd-dispatcher\\nPin: version *\\nPin-Priority: -1\\n" > /etc/apt/preferences.d/quantum-no-systemd 2>/dev/null || true ; '
+    'rm -f /var/cache/apt/archives/systemd*.deb /var/cache/apt/archives/udev*.deb 2>/dev/null || true ; '
+    'dpkg --remove --force-all systemd systemd-sysv systemd-resolved systemd-timesyncd systemd-udev udev 2>/dev/null || true ; ';
+
+/// Sentinel placed at the very end of [aptProotPrefix] so Desktop PC and
+/// Native Root command translators strip the entire PRoot prelude cleanly and
+/// never touch a desktop host's `systemd`.
+const String aptPrefixEndMarker = ': quantum-apt-ready ; ';
+
+final String aptProotPrefix =
+    'export HOME=/root ; export USER=root ; export DEBIAN_FRONTEND=noninteractive ; '
     'rm -f /var/lib/apt/lists/lock /var/cache/apt/archives/lock /var/lib/dpkg/lock /var/lib/dpkg/lock-frontend 2>/dev/null ; '
+    '$aptProotGuardShell'
     'dpkg --remove --force-all linux-libc-dev 2>/dev/null || : ; '
     'dpkg --configure -a 2>/dev/null || : ; '
-    'apt-get install -f -y 2>/dev/null || : ; '
-    '(apt-get update -o Acquire::Retries=1 2>/dev/null || apt update 2>/dev/null) ; '
+    'apt-get install -f -y --no-install-recommends 2>/dev/null || : ; '
+    '(apt-get update -o Acquire::Retries=1 2>/dev/null || apt-get update 2>/dev/null) ; '
     'apt-get install -y --no-install-recommends ca-certificates 2>/dev/null || true ; '
-    // OpenJDK depends on systemd | systemd-standalone-sysusers. Full systemd
-    // refuses to unpack in PRoot when /usr is not merged (exit 100).
-    'mkdir -p /etc/apt/preferences.d ; '
-    'printf "%s\\n" "Package: systemd systemd-sysv systemd-timesyncd" "Pin: release *" "Pin-Priority: -1" > /etc/apt/preferences.d/quantum-no-systemd ; '
-    'dpkg --remove --force-all systemd systemd-sysv 2>/dev/null || true ; '
-    'apt-get install -y --no-install-recommends systemd-standalone-sysusers 2>/dev/null || apt-get install -y --no-install-recommends systemd-sysusers 2>/dev/null || true ; ';
+    'apt-get install -y --no-install-recommends systemd-standalone-sysusers 2>/dev/null || apt-get install -y --no-install-recommends opensysusers 2>/dev/null || true ; '
+    '$aptPrefixEndMarker';
+
+final String _aptPrefix = aptProotPrefix;
+
+/// Removes Android PRoot-specific APT prelude (systemd pin, dpkg force-remove,
+/// lock cleanup, `/root` env exports) so Desktop Linux and Native Root hosts
+/// never run PRoot workarounds against their own OS.
+String stripProotAptPrefix(String command) {
+  var out = command
+      .replaceAll(aptProotPrefix, '')
+      .replaceAll(aptProotGuardShell, '');
+
+  if (out.contains(aptPrefixEndMarker)) {
+    final idx = out.lastIndexOf(aptPrefixEndMarker);
+    out = out.substring(idx + aptPrefixEndMarker.length);
+  } else if (out.contains('ca-certificates 2>/dev/null || true ; ')) {
+    const legacyMarker = 'ca-certificates 2>/dev/null || true ; ';
+    final idx = out.lastIndexOf(legacyMarker);
+    out = out.substring(idx + legacyMarker.length);
+  } else if (out.contains('kill -9 \$(pgrep') ||
+      out.contains('quantum-no-systemd') ||
+      out.contains('99quantum-proot')) {
+    final parts = out.split(' ; ');
+    out = parts
+        .where((part) =>
+            !part.contains('pgrep') &&
+            !part.contains('/var/lib/') &&
+            !part.contains('/var/cache/') &&
+            !part.contains('dpkg --configure') &&
+            !part.contains('dpkg --remove') &&
+            !part.contains('apt-get install -f') &&
+            !part.contains('quantum-no-systemd') &&
+            !part.contains('99quantum-proot') &&
+            !part.contains('export HOME=/root') &&
+            !part.contains('export USER=root'))
+        .join(' ; ');
+  }
+
+  return out.trimLeft();
+}
 
 /// Node 24 LTS (>=24.9) or an already installed Node 26 LTS.
 /// dsh 0.2.2-rc.5 engines are `>=24.9.0`, so Node 22 LTS is too old.
@@ -67,14 +124,16 @@ final String ensureNodeLtsShell =
     'export PATH="\$PATH:/usr/local/bin:/usr/bin"; '
     'ver=\$(node -v 2>/dev/null | tr -d v); major=\$(printf %s "\$ver" | cut -d. -f1); minor=\$(printf %s "\$ver" | cut -d. -f2); '
     'if { [ "\$major" != 24 ] && [ "\$major" != 26 ]; } || { [ "\$major" = 24 ] && [ "\${minor:-0}" -lt 9 ]; }; then '
-    '(curl -4 -fsSL https://deb.nodesource.com/setup_24.x || curl -fsSL https://deb.nodesource.com/setup_24.x) | bash - && apt-get install -y nodejs || exit 1; '
+    'apt-get install -y --no-install-recommends curl ca-certificates 2>/dev/null || true; '
+    '(curl -4 -fsSL https://deb.nodesource.com/setup_24.x || curl -fsSL https://deb.nodesource.com/setup_24.x) | bash - && apt-get install -y --no-install-recommends nodejs || exit 1; '
     'fi; hash -r; ';
 
 final String _ensureCmdlineTools = '(if [ ! -f /root/android-sdk/cmdline-tools/latest/bin/sdkmanager ]; then '
     'mkdir -p /root/android-sdk/cmdline-tools /tmp/cmdline-extracted && '
+    '$aptProotGuardShell'
     'dpkg --remove --force-all linux-libc-dev 2>/dev/null || : ; '
     'dpkg --configure -a 2>/dev/null || : ; '
-    'apt-get install -f -y 2>/dev/null || : ; '
+    'apt-get install -f -y --no-install-recommends 2>/dev/null || : ; '
     '(which wget >/dev/null 2>&1 && which curl >/dev/null 2>&1 && which unzip >/dev/null 2>&1 || (apt-get update && apt-get install -y --no-install-recommends wget curl unzip openjdk-17-jdk-headless ca-certificates)) && '
     '(wget -qO /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip || curl -fL --retry 3 -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip) && '
     'rm -rf /root/android-sdk/cmdline-tools/latest && '
@@ -99,7 +158,7 @@ String _cmakeArm64Command(String version, String sdkDirName) {
   final qVersion = shellQuote(version);
   final qSdkDir = shellQuote(sdkDirName);
   return '${_aptPrefix}CM_VER=$qVersion && SDK_DIR=$qSdkDir && '
-      'apt install -y curl wget tar ninja-build ca-certificates && '
+      'apt-get install -y --no-install-recommends curl wget tar ninja-build ca-certificates && '
       'mkdir -p "/opt/cmake-\$CM_VER" "/root/android-sdk/cmake/\$SDK_DIR/bin" && '
       '(curl -fL --retry 3 -o /tmp/cmake.tar.gz "https://github.com/Kitware/CMake/releases/download/v\$CM_VER/cmake-\$CM_VER-linux-aarch64.tar.gz" || '
       'wget -qO /tmp/cmake.tar.gz "https://github.com/Kitware/CMake/releases/download/v\$CM_VER/cmake-\$CM_VER-linux-aarch64.tar.gz") && '
@@ -130,7 +189,7 @@ String _ndkArm64Command({
       : ' || curl -fL --retry 3 -o /tmp/ndk.tar.xz "\$NDK_URL2" || '
           'wget -qO /tmp/ndk.tar.xz "\$NDK_URL2"';
   return '${_aptPrefix}NDK_VER=$qVersionDir && NDK_ALIAS=$qAliasName && NDK_URL1=$qPrimaryUrl && NDK_URL2=$qFallbackUrl && '
-      'apt install -y --no-install-recommends curl wget tar xz-utils ca-certificates && '
+      'apt-get install -y --no-install-recommends curl wget tar xz-utils ca-certificates && '
       'mkdir -p "/root/android-sdk/ndk/\$NDK_VER" && '
       'echo "Downloading Android NDK (\$NDK_VER ARM64 native)..." && '
       '(curl -fL --retry 3 -o /tmp/ndk.tar.xz "\$NDK_URL1" || '
@@ -162,7 +221,7 @@ String _ndkArm64Command({
 String _releaseEngineArm64Command() {
   return '${_aptPrefix}mkdir -p /tmp/qemu_inst /usr/bin /usr/local/bin && '
       'echo "==> [Quantum IDE] Configuring Flutter Release Build Engine (Box64 + QEMU x86_64)..." && '
-      '(which box64 >/dev/null 2>&1 || (apt-get update 2>/dev/null && apt-get install -y box64 2>/dev/null) || :) && '
+      '(which box64 >/dev/null 2>&1 || (apt-get update 2>/dev/null && apt-get install -y --no-install-recommends box64 2>/dev/null) || :) && '
       '(if [ -f /sdcard/qemu-x86_64-static ]; then '
       'echo "Found /sdcard/qemu-x86_64-static, copying to /usr/bin..." && '
       'cp -f /sdcard/qemu-x86_64-static /usr/bin/qemu-x86_64-static && '
@@ -191,8 +250,9 @@ String _releaseEngineArm64Command() {
       'echo "✓ Flutter Release APK Build Engine (Box64/QEMU) successfully configured!"';
 }
 
-String _sdkToolsArm64Command() {
-  return '${_aptPrefix}apt install -y --no-install-recommends curl wget unzip ca-certificates && '
+String _sdkToolsArm64Command({bool includeAptPrefix = true}) {
+  final prefix = includeAptPrefix ? _aptPrefix : '';
+  return '${prefix}apt-get install -y --no-install-recommends curl wget unzip ca-certificates && '
       'mkdir -p /root/android-sdk/build-tools/36.0.0 /root/android-sdk/build-tools/35.0.1 /root/android-sdk/build-tools/35.0.0 /root/android-sdk/build-tools/34.0.0 /tmp/sdk_tools && '
       '(if [ ! -f /root/android-sdk/build-tools/34.0.0/core-lambda-stubs.jar ]; then '
       '($_sdkPrefix "build-tools;34.0.0" "platforms;android-34" || :); fi) && '
@@ -235,7 +295,7 @@ String _sdkToolsArm64Command() {
 }
 
 String _rustArm64Command() {
-  return '${_aptPrefix}apt install -y curl build-essential ca-certificates && '
+  return '${_aptPrefix}apt-get install -y --no-install-recommends curl build-essential ca-certificates && '
       '(which rustc >/dev/null 2>&1 || (curl --proto "=https" --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-host aarch64-unknown-linux-gnu)) && '
       'export PATH="\$HOME/.cargo/bin:\$PATH" && '
       'rustup target add aarch64-linux-android armv7-linux-androideabi 2>/dev/null || true && '
@@ -244,7 +304,7 @@ String _rustArm64Command() {
 }
 
 String _moldLinkerCommand() {
-  return '${_aptPrefix}apt install -y mold clang lld ca-certificates && '
+  return '${_aptPrefix}apt-get install -y --no-install-recommends mold clang lld ca-certificates && '
       '(ln -sf /usr/bin/mold /usr/local/bin/ld 2>/dev/null || true) && '
       'mold --version && '
       'echo "High-speed Mold linker (ARM64) successfully enabled!"';
@@ -260,7 +320,7 @@ final defaultPackages = [
     version: '3.50.0 (Ubuntu 24.04) / 3.47.8',
     isPreinstalledInImage: true,
     description: 'Google\'s UI toolkit for building natively compiled Dart and Flutter applications. Automatically selects 3.50.0 on Ubuntu 24.04 (GLIBC 2.34+) or 3.47.8 on older rootfs.',
-    command: '${_aptPrefix}apt install -y git curl unzip xz-utils libglu1-mesa debianutils ca-certificates && TARGET_VER="3.47.8" && if grep -qa "GLIBC_2.34" /lib/aarch64-linux-gnu/libc.so.6 /usr/lib/aarch64-linux-gnu/libc.so.6 2>/dev/null; then TARGET_VER="3.50.0"; fi && git config --global --add safe.directory \'*\' 2>/dev/null || true && rm -f /root/flutter/.git/*.lock 2>/dev/null || true && if [ -d /root/flutter/.git ]; then cd /root/flutter && (git fetch --depth 1 origin tag \$TARGET_VER 2>/dev/null || git fetch --tags origin 2>/dev/null || true) && git checkout \$TARGET_VER -f && /root/flutter/bin/flutter precache --android; else rm -rf /root/flutter && git clone --depth 1 --branch \$TARGET_VER https://github.com/flutter/flutter.git /root/flutter && /root/flutter/bin/flutter precache --android; fi && ln -sf /root/flutter/bin/flutter /usr/local/bin/flutter 2>/dev/null || true && ln -sf /root/flutter/bin/dart /usr/local/bin/dart 2>/dev/null || true && (grep -q "/root/flutter/bin" /root/.bashrc 2>/dev/null || echo "export PATH=\\\$PATH:/root/flutter/bin" >> /root/.bashrc) && (grep -q "/root/flutter/bin" /root/.profile 2>/dev/null || echo "export PATH=\\\$PATH:/root/flutter/bin" >> /root/.profile) && (/bin/bash /root/setup-arm64.sh 2>/dev/null || true)',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends git curl unzip xz-utils libglu1-mesa debianutils ca-certificates && TARGET_VER="3.47.8" && if grep -qa "GLIBC_2.34" /lib/aarch64-linux-gnu/libc.so.6 /usr/lib/aarch64-linux-gnu/libc.so.6 2>/dev/null; then TARGET_VER="3.50.0"; fi && git config --global --add safe.directory \'*\' 2>/dev/null || true && rm -f /root/flutter/.git/*.lock 2>/dev/null || true && if [ -d /root/flutter/.git ]; then cd /root/flutter && (git fetch --depth 1 origin tag \$TARGET_VER 2>/dev/null || git fetch --tags origin 2>/dev/null || true) && git checkout \$TARGET_VER -f && /root/flutter/bin/flutter precache --android; else rm -rf /root/flutter && git clone --depth 1 --branch \$TARGET_VER https://github.com/flutter/flutter.git /root/flutter && /root/flutter/bin/flutter precache --android; fi && ln -sf /root/flutter/bin/flutter /usr/local/bin/flutter 2>/dev/null || true && ln -sf /root/flutter/bin/dart /usr/local/bin/dart 2>/dev/null || true && (grep -q "/root/flutter/bin" /root/.bashrc 2>/dev/null || echo "export PATH=\\\$PATH:/root/flutter/bin" >> /root/.bashrc) && (grep -q "/root/flutter/bin" /root/.profile 2>/dev/null || echo "export PATH=\\\$PATH:/root/flutter/bin" >> /root/.profile) && (/bin/bash /root/setup-arm64.sh 2>/dev/null || true)',
     icon: LucideIcons.smartphone,
     category: 'Languages',
   ),
@@ -280,7 +340,7 @@ final defaultPackages = [
     version: '3.12',
     isPreinstalledInImage: true,
     description: 'General-purpose programming language (python3, pip, venv)',
-    command: '${_aptPrefix}apt install -y python3 python3-pip python3-venv python-is-python3',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends python3 python3-pip python3-venv python-is-python3',
     icon: LucideIcons.terminal,
     category: 'Languages',
   ),
@@ -298,7 +358,7 @@ final defaultPackages = [
     name: 'C++ Build Tools (GCC / Clang)',
     version: '13.x',
     description: 'GCC, G++, Make, and essential headers for C/C++ and native plugin compilation',
-    command: '${_aptPrefix}apt update && apt install -y build-essential pkg-config',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends build-essential pkg-config',
     icon: LucideIcons.hammer,
     category: 'Languages',
   ),
@@ -307,7 +367,7 @@ final defaultPackages = [
     name: 'Go & Gopls Language Server',
     version: 'Latest',
     description: 'Google Go compiler and official gopls language server for full Go language support',
-    command: '${_aptPrefix}apt update && apt install -y golang-go gopls 2>/dev/null || (apt install -y golang-go && go install golang.org/x/tools/gopls@latest && cp ~/go/bin/gopls /usr/local/bin/ 2>/dev/null || true)',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends golang-go gopls 2>/dev/null || (apt-get install -y --no-install-recommends golang-go && go install golang.org/x/tools/gopls@latest && cp ~/go/bin/gopls /usr/local/bin/ 2>/dev/null || true)',
     icon: LucideIcons.send,
     category: 'Languages',
   ),
@@ -320,7 +380,7 @@ final defaultPackages = [
     name: 'Antigravity CLI (agy)',
     version: '1.3.4',
     description: 'Official CLI tool for Google Antigravity AI models and autonomous agent orchestration',
-    command: '${_aptPrefix}apt install -y curl tar gzip && ARCH=\$(uname -m) && if [ "\$ARCH" = "aarch64" ] || [ "\$ARCH" = "arm64" ]; then URL="https://storage.googleapis.com/antigravity-public/antigravity-cli/1.1.27-5211191891591168/linux-arm/cli_linux_arm64.tar.gz"; else URL="https://storage.googleapis.com/antigravity-public/antigravity-cli/1.1.27-5211191891591168/linux-x64/cli_linux_x64.tar.gz"; fi && mkdir -p /tmp/agy_dl && curl -fL --retry 3 "\$URL" | tar -xz -C /tmp/agy_dl && mkdir -p /usr/local/bin && mv /tmp/agy_dl/antigravity /usr/local/bin/agy && ln -sf /usr/local/bin/agy /usr/local/bin/antigravity && chmod +x /usr/local/bin/agy && rm -rf /tmp/agy_dl && echo "Antigravity CLI installed successfully"',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends curl tar gzip ca-certificates && ARCH=\$(uname -m) && if [ "\$ARCH" = "aarch64" ] || [ "\$ARCH" = "arm64" ]; then URL="https://storage.googleapis.com/antigravity-public/antigravity-cli/1.1.27-5211191891591168/linux-arm/cli_linux_arm64.tar.gz"; else URL="https://storage.googleapis.com/antigravity-public/antigravity-cli/1.1.27-5211191891591168/linux-x64/cli_linux_x64.tar.gz"; fi && mkdir -p /tmp/agy_dl && curl -fL --retry 3 "\$URL" | tar -xz -C /tmp/agy_dl && mkdir -p /usr/local/bin && mv /tmp/agy_dl/antigravity /usr/local/bin/agy && ln -sf /usr/local/bin/agy /usr/local/bin/antigravity && chmod +x /usr/local/bin/agy && rm -rf /tmp/agy_dl && echo "Antigravity CLI installed successfully"',
     icon: LucideIcons.sparkles,
     category: 'AI Tools',
   ),
@@ -329,7 +389,7 @@ final defaultPackages = [
     name: 'Claude Code CLI (claude)',
     version: 'Latest',
     description: 'Anthropic\'s autonomous coding assistant CLI with full terminal execution and file editing',
-    command: 'if which npm >/dev/null 2>&1; then (npm install -g @anthropic-ai/claude-code || sudo npm install -g @anthropic-ai/claude-code); else ${_aptPrefix}apt install -y curl && (curl -4 -fsSL https://deb.nodesource.com/setup_24.x | bash - && apt install -y nodejs) && (npm install -g @anthropic-ai/claude-code || sudo npm install -g @anthropic-ai/claude-code); fi && (ln -sf /usr/local/lib/nodejs/bin/claude /usr/local/bin/claude 2>/dev/null || true)',
+    command: '${_aptPrefix}$ensureNodeLtsShell (npm install -g @anthropic-ai/claude-code || sudo npm install -g @anthropic-ai/claude-code) && NPM_BIN=\$(npm prefix -g 2>/dev/null)/bin && (ln -sf "\$NPM_BIN/claude" /usr/local/bin/claude 2>/dev/null || ln -sf /usr/local/lib/nodejs/bin/claude /usr/local/bin/claude 2>/dev/null || true)',
     icon: LucideIcons.bot,
     category: 'AI Tools',
   ),
@@ -351,7 +411,7 @@ final defaultPackages = [
     name: 'Android SDK & Java 17',
     version: 'API 34 + JDK 17',
     description: 'Essential base for Android builds (Java 17, cmdline-tools, platform-tools, Android 34)',
-    command: '$_aptPrefix(apt install -y openjdk-17-jdk-headless wget curl unzip debianutils libstdc++6 zlib1g ca-certificates 2>/dev/null || true) && mkdir -p /root/android-sdk/cmdline-tools /tmp/cmdline-extracted && (wget -qO /tmp/sdk.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip || curl -fL --retry 3 -o /tmp/sdk.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip) && rm -rf /root/android-sdk/cmdline-tools/latest && unzip -qo /tmp/sdk.zip -d /tmp/cmdline-extracted && mkdir -p /root/android-sdk/cmdline-tools/latest && (if [ -d /tmp/cmdline-extracted/cmdline-tools ]; then cp -r /tmp/cmdline-extracted/cmdline-tools/* /root/android-sdk/cmdline-tools/latest/; else cp -r /tmp/cmdline-extracted/* /root/android-sdk/cmdline-tools/latest/; fi) && rm -rf /tmp/sdk.zip /tmp/cmdline-extracted && chmod +x /root/android-sdk/cmdline-tools/latest/bin/* 2>/dev/null || true && mkdir -p ~/.gradle /root/android-sdk/licenses && echo "systemProp.java.net.preferIPv4Stack=true" >> ~/.gradle/gradle.properties && echo "org.gradle.java.home=/usr/lib/jvm/java-17-openjdk-arm64" >> ~/.gradle/gradle.properties && printf "24333f8a63b6825ea9c5514f83c2829b004d1fee\\nd56f5187479451eabf01fb78af6dfcb131a6481e\\n2fa2d150aa0a1204d10e5ed57ab8369e7b50077c\\n" > /root/android-sdk/licenses/android-sdk-license && printf "84831b9409646a918e30573bab4c9c91346d8abd\\n" > /root/android-sdk/licenses/android-sdk-preview-license && printf "859f317696f67ef3d7f30a50a5560e7834b43903\\n" > /root/android-sdk/licenses/android-sdk-arm-dbt-license && printf "601085b94cd77f0b54ff86406957099ebe79c4d6\\n" > /root/android-sdk/licenses/android-googletv-license && printf "ceff83576aac4f7f37cb98fe189e9fb3c49d3b81\\n" > /root/android-sdk/licenses/android-googlexr-license && printf "33b6a2b64607f11b759f320ef9dff4ae5c47d97a\\n" > /root/android-sdk/licenses/google-gdk-license && printf "3a7848b1d7366ca5cfa0be477627644ca73f47e3\\n" > /root/android-sdk/licenses/microxr-sysimage-license && printf "e9acab5b5fbb560a72cfaecce8946896ff6aab9d\\n" > /root/android-sdk/licenses/mips-android-sysimage-license && export JAVA_HOME=\${JAVA_HOME:-\$(ls -d /usr/lib/jvm/java-17-openjdk-* /usr/lib/jvm/java-21-openjdk-* /usr/lib/jvm/java-*-openjdk-* 2>/dev/null | head -n 1)} && export PATH=\$JAVA_HOME/bin:/root/android-sdk/cmdline-tools/latest/bin:\$PATH && (yes 2>/dev/null | /root/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/root/android-sdk --licenses >/dev/null 2>&1 || true) && /root/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/root/android-sdk "platform-tools" "build-tools;34.0.0" "platforms;android-34" && (${_sdkToolsArm64Command()}) && ln -sf /root/android-sdk/cmdline-tools/latest/bin/sdkmanager /usr/local/bin/sdkmanager 2>/dev/null || true && ln -sf /root/android-sdk/platform-tools/adb /usr/local/bin/adb 2>/dev/null || true && (grep -q "ANDROID_HOME" /root/.bashrc 2>/dev/null || echo "export ANDROID_HOME=/root/android-sdk" >> /root/.bashrc) && (grep -q "ANDROID_HOME" /root/.profile 2>/dev/null || echo "export ANDROID_HOME=/root/android-sdk" >> /root/.profile) && (flutter config --android-sdk /root/android-sdk 2>/dev/null || true) && (flutter config --jdk-dir \$JAVA_HOME 2>/dev/null || true) && echo "Android SDK and Java installed successfully"',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends openjdk-17-jdk-headless wget curl unzip debianutils libstdc++6 zlib1g ca-certificates && mkdir -p /root/android-sdk/cmdline-tools /tmp/cmdline-extracted && (wget -qO /tmp/sdk.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip || curl -fL --retry 3 -o /tmp/sdk.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip) && rm -rf /root/android-sdk/cmdline-tools/latest && unzip -qo /tmp/sdk.zip -d /tmp/cmdline-extracted && mkdir -p /root/android-sdk/cmdline-tools/latest && (if [ -d /tmp/cmdline-extracted/cmdline-tools ]; then cp -r /tmp/cmdline-extracted/cmdline-tools/* /root/android-sdk/cmdline-tools/latest/; else cp -r /tmp/cmdline-extracted/* /root/android-sdk/cmdline-tools/latest/; fi) && rm -rf /tmp/sdk.zip /tmp/cmdline-extracted && chmod +x /root/android-sdk/cmdline-tools/latest/bin/* 2>/dev/null || true && mkdir -p ~/.gradle /root/android-sdk/licenses && (grep -q "preferIPv4Stack" ~/.gradle/gradle.properties 2>/dev/null || echo "systemProp.java.net.preferIPv4Stack=true" >> ~/.gradle/gradle.properties) && (grep -q "org.gradle.java.home" ~/.gradle/gradle.properties 2>/dev/null || echo "org.gradle.java.home=/usr/lib/jvm/java-17-openjdk-arm64" >> ~/.gradle/gradle.properties) && printf "24333f8a63b6825ea9c5514f83c2829b004d1fee\\nd56f5187479451eabf01fb78af6dfcb131a6481e\\n2fa2d150aa0a1204d10e5ed57ab8369e7b50077c\\n" > /root/android-sdk/licenses/android-sdk-license && printf "84831b9409646a918e30573bab4c9c91346d8abd\\n" > /root/android-sdk/licenses/android-sdk-preview-license && printf "859f317696f67ef3d7f30a50a5560e7834b43903\\n" > /root/android-sdk/licenses/android-sdk-arm-dbt-license && printf "601085b94cd77f0b54ff86406957099ebe79c4d6\\n" > /root/android-sdk/licenses/android-googletv-license && printf "ceff83576aac4f7f37cb98fe189e9fb3c49d3b81\\n" > /root/android-sdk/licenses/android-googlexr-license && printf "33b6a2b64607f11b759f320ef9dff4ae5c47d97a\\n" > /root/android-sdk/licenses/google-gdk-license && printf "3a7848b1d7366ca5cfa0be477627644ca73f47e3\\n" > /root/android-sdk/licenses/microxr-sysimage-license && printf "e9acab5b5fbb560a72cfaecce8946896ff6aab9d\\n" > /root/android-sdk/licenses/mips-android-sysimage-license && export JAVA_HOME=\${JAVA_HOME:-\$(ls -d /usr/lib/jvm/java-17-openjdk-* /usr/lib/jvm/java-21-openjdk-* /usr/lib/jvm/java-*-openjdk-* 2>/dev/null | head -n 1)} && export PATH=\$JAVA_HOME/bin:/root/android-sdk/cmdline-tools/latest/bin:\$PATH && (yes 2>/dev/null | /root/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/root/android-sdk --licenses >/dev/null 2>&1 || true) && /root/android-sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/root/android-sdk "platform-tools" "build-tools;34.0.0" "platforms;android-34" && (${_sdkToolsArm64Command(includeAptPrefix: false)}) && ln -sf /root/android-sdk/cmdline-tools/latest/bin/sdkmanager /usr/local/bin/sdkmanager 2>/dev/null || true && ln -sf /root/android-sdk/platform-tools/adb /usr/local/bin/adb 2>/dev/null || true && (grep -q "ANDROID_HOME" /root/.bashrc 2>/dev/null || echo "export ANDROID_HOME=/root/android-sdk" >> /root/.bashrc) && (grep -q "ANDROID_HOME" /root/.profile 2>/dev/null || echo "export ANDROID_HOME=/root/android-sdk" >> /root/.profile) && (flutter config --android-sdk /root/android-sdk 2>/dev/null || true) && (flutter config --jdk-dir \$JAVA_HOME 2>/dev/null || true) && echo "Android SDK and Java installed successfully"',
     icon: LucideIcons.smartphone,
     category: 'Build Tools',
   ),
@@ -370,7 +430,7 @@ final defaultPackages = [
     version: '17 LTS',
     isPreinstalledInImage: true,
     description: 'Standard Java 17 JDK for Android/Flutter Gradle builds (pre-installed in Ubuntu 24.04 image; can be switched as default)',
-    command: '${_aptPrefix}apt install -y openjdk-17-jdk-headless && update-java-alternatives -s \$(update-java-alternatives -l | grep "17" | awk \'{print \$1}\' | head -n 1) 2>/dev/null || true && java -version',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends openjdk-17-jdk-headless && (update-java-alternatives -s \$(update-java-alternatives -l | grep "17" | awk \'{print \$1}\' | head -n 1) 2>/dev/null || true) && java -version',
     icon: LucideIcons.coffee,
     category: 'Build Tools',
   ),
@@ -379,7 +439,7 @@ final defaultPackages = [
     name: 'Java OpenJDK 21 (LTS)',
     version: '21 LTS',
     description: 'Modern Java 21 JDK required for Android Gradle Plugin 8.5+, Gradle 8.10+, and modern Flutter builds',
-    command: '${_aptPrefix}apt install -y openjdk-21-jdk openjdk-21-jdk-headless && update-java-alternatives -s \$(update-java-alternatives -l | grep "21" | awk \'{print \$1}\' | head -n 1) 2>/dev/null || true && java -version',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends openjdk-21-jdk-headless && (update-java-alternatives -s \$(update-java-alternatives -l | grep "21" | awk \'{print \$1}\' | head -n 1) 2>/dev/null || true) && java -version',
     icon: LucideIcons.coffee,
     category: 'Build Tools',
   ),
@@ -388,7 +448,7 @@ final defaultPackages = [
     name: 'Gradle 8.13 & Build Accelerator',
     version: '8.13',
     description: 'Installs Gradle 8.13 distribution and pre-caches wrapper for fast offline/online APK builds',
-    command: '${_aptPrefix}apt install -y wget curl unzip openjdk-21-jdk-headless && mkdir -p /opt/gradle /root/.gradle/wrapper/dists && (wget -qO /tmp/gradle-8.13-bin.zip https://services.gradle.org/distributions/gradle-8.13-bin.zip || curl -fL --retry 3 -o /tmp/gradle-8.13-bin.zip https://services.gradle.org/distributions/gradle-8.13-bin.zip) && unzip -qo /tmp/gradle-8.13-bin.zip -d /opt/gradle && ln -sf /opt/gradle/gradle-8.13/bin/gradle /usr/local/bin/gradle && ln -sf /opt/gradle/gradle-8.13/bin/gradle /usr/bin/gradle && rm -f /tmp/gradle-8.13-bin.zip && gradle -v',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends wget curl unzip openjdk-21-jdk-headless ca-certificates && mkdir -p /opt/gradle /root/.gradle/wrapper/dists && (wget -qO /tmp/gradle-8.13-bin.zip https://services.gradle.org/distributions/gradle-8.13-bin.zip || curl -fL --retry 3 -o /tmp/gradle-8.13-bin.zip https://services.gradle.org/distributions/gradle-8.13-bin.zip) && unzip -qo /tmp/gradle-8.13-bin.zip -d /opt/gradle && ln -sf /opt/gradle/gradle-8.13/bin/gradle /usr/local/bin/gradle && ln -sf /opt/gradle/gradle-8.13/bin/gradle /usr/bin/gradle && rm -f /tmp/gradle-8.13-bin.zip && gradle -v',
     icon: LucideIcons.gauge,
     category: 'Build Tools',
   ),
@@ -397,15 +457,15 @@ final defaultPackages = [
     name: 'APK Signer, Zipalign & Bundletool',
     version: '1.17.2',
     description: 'Tools for signing release APKs, aligning binaries, and converting AAB App Bundles to universal APK',
-    command: '${_aptPrefix}apt-get install -y --no-install-recommends apksigner zipalign aapt adb openjdk-21-jdk-headless wget curl && (wget -qO /usr/local/bin/bundletool.jar https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar || curl -fL --retry 3 -o /usr/local/bin/bundletool.jar https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar) && printf \'#!/bin/sh\\nexec java -jar /usr/local/bin/bundletool.jar "\$@"\\n\' > /usr/local/bin/bundletool && chmod +x /usr/local/bin/bundletool && printf \'#!/bin/sh\\nexec java -jar /usr/lib/android-sdk/build-tools/debian/apksigner.jar "\$@"\\n\' > /usr/local/bin/apksigner && chmod +x /usr/local/bin/apksigner && echo "APK Signing & Bundletool ready"',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends openjdk-21-jdk-headless apksigner zipalign aapt adb wget curl ca-certificates && (wget -qO /usr/local/bin/bundletool.jar https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar || curl -fL --retry 3 -o /usr/local/bin/bundletool.jar https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar) && printf \'#!/bin/sh\\nexec java -jar /usr/local/bin/bundletool.jar "\$@"\\n\' > /usr/local/bin/bundletool && chmod +x /usr/local/bin/bundletool && (if [ -f /usr/lib/android-sdk/build-tools/debian/apksigner.jar ]; then printf \'#!/bin/sh\\nexec java -jar /usr/lib/android-sdk/build-tools/debian/apksigner.jar "\$@"\\n\' > /usr/local/bin/apksigner && chmod +x /usr/local/bin/apksigner; elif [ -x /usr/bin/apksigner ]; then ln -sf /usr/bin/apksigner /usr/local/bin/apksigner; fi) && echo "APK Signing & Bundletool ready"',
     icon: LucideIcons.shield_check,
     category: 'Build Tools',
   ),
   OptionalPackage(
     id: 'build-fix',
     name: 'Build Environment Fix',
-    version: 'v2.7 ARM64',
-    description: 'Fixes AAPT2 daemon errors, repairs AAPT/zipalign binaries, cleans legacy VM flags, enables AndroidX/Jetifier, and applies NDK & IPv4 Gradle patches',
+    version: 'v2.8 ARM64',
+    description: 'Fixes AAPT2 daemon errors, repairs AAPT/zipalign binaries, blocks systemd in PRoot, cleans legacy VM flags, enables AndroidX/Jetifier, and applies NDK & IPv4 Gradle patches',
     command: '$_aptPrefix( if ! ( /usr/bin/aapt2 compile --help 2>&1 | grep -q -- \'--source-path\' ); then echo "Upgrading aapt2 to modern ARM64 binary with --source-path support..." && mkdir -p /tmp/aapt2_download && ( curl -fsSL --retry 3 "https://github.com/lzhiyong/android-sdk-tools/releases/download/35.0.2/android-sdk-tools-static-aarch64.zip" -o /tmp/aapt2_download/tools.zip || wget -qO /tmp/aapt2_download/tools.zip "https://github.com/lzhiyong/android-sdk-tools/releases/download/35.0.2/android-sdk-tools-static-aarch64.zip" || curl -fsSL --retry 3 "https://github.com/Lesorub361/quantum_ide/releases/download/v1.2.32/android-sdk-tools-static-aarch64.zip" -o /tmp/aapt2_download/tools.zip ) && unzip -qo /tmp/aapt2_download/tools.zip build-tools/aapt2 -d /tmp/aapt2_download && chmod +x /tmp/aapt2_download/build-tools/aapt2 && mv /tmp/aapt2_download/build-tools/aapt2 /usr/bin/aapt2 && rm -rf /tmp/aapt2_download && echo "aapt2 successfully upgraded."; fi ) && ( if (/usr/bin/aapt2 compile --help 2>&1 | grep -q -- \'--source-path\'); then find /root/android-sdk -name "aapt2" -exec cp -f /usr/bin/aapt2 {} \\; 2>/dev/null || true; find /root/.gradle -name "aapt2" -exec cp -f /usr/bin/aapt2 {} \\; 2>/dev/null || true; for bt in /root/android-sdk/build-tools/*; do if [ -d "\$bt" ]; then ln -sf /usr/bin/aapt2 "\$bt/aapt2" 2>/dev/null || true; fi; done; fi ) && mkdir -p ~/.gradle /root/.gradle && sed -i \'/extra-gen-snapshot-options/d\' ~/.gradle/gradle.properties /root/.gradle/gradle.properties 2>/dev/null || true && printf "systemProp.java.net.preferIPv4Stack=true\\nandroid.aapt2.daemon=false\\norg.gradle.daemon=false\\norg.gradle.parallel=false\\norg.gradle.workers.max=1\\nandroid.aapt2FromMaven=false\\nandroid.aapt2FromMavenOverride=/usr/bin/aapt2\\nandroid.useAndroidX=true\\nandroid.enableJetifier=true\\n" > ~/.gradle/gradle.properties && cp -f ~/.gradle/gradle.properties /root/.gradle/gradle.properties 2>/dev/null || true && chown -R root:root /root/projects 2>/dev/null || true && chmod -R 755 /root/projects 2>/dev/null || true && git config --global --add safe.directory \'*\' 2>/dev/null || true && (/usr/local/bin/quantum-heal-x64 2>/dev/null || true) && (/usr/local/bin/quantum-patch-ndk 2>/dev/null || true) && (apt-get update -o Acquire::Retries=1 >/dev/null 2>&1 || true) && (apt-get install -y --no-install-recommends zipalign adb apksigner clang lld cmake ninja-build pkg-config libstdc++6 zlib1g zlib1g-dev libncurses6 libtinfo6 libc++1 python3 python3-minimal libpython3-stdlib 2>/dev/null || true) && ([ -x /usr/lib/jvm/java-17-openjdk-arm64/bin/javac ] || [ -x /usr/lib/jvm/java-21-openjdk-arm64/bin/javac ] || apt-get install -y --no-install-recommends openjdk-17-jdk-headless 2>/dev/null || apt-get install -y --no-install-recommends openjdk-21-jdk-headless 2>/dev/null || true) && touch /root/.quantum_build_fix_installed ~/.quantum_build_fix_installed /root/.quantum_flutter_release_fix_installed ~/.quantum_flutter_release_fix_installed 2>/dev/null || true && echo "Fixed global build environment, C++ dependencies, Git directories, disabled AAPT2 daemon, upgraded aapt2 binary, and cleared Gradle cache"',
     icon: LucideIcons.wrench,
     category: 'Build Tools',
@@ -468,7 +528,7 @@ final defaultPackages = [
     id: 'desktop-build-tools',
     name: 'Linux Desktop (PC) Build Tools',
     description: 'Essential C++ libraries and tools (clang, cmake, ninja, GTK 3, libsecret) required to compile Flutter Desktop apps',
-    command: '${_aptPrefix}apt update && apt install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev liblzma-dev libepoxy-dev libjsoncpp-dev && (flutter config --enable-linux-desktop 2>/dev/null || true) && echo "Linux Desktop build tools installed and desktop enabled in Flutter"',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev liblzma-dev libepoxy-dev libjsoncpp-dev && (flutter config --enable-linux-desktop 2>/dev/null || true) && echo "Linux Desktop build tools installed and desktop enabled in Flutter"',
     icon: LucideIcons.monitor,
     category: 'Build Tools',
   ),
@@ -508,7 +568,7 @@ final defaultPackages = [
     id: 'typescript-lsp',
     name: 'JavaScript & TypeScript IDE Plugin',
     description: 'Provides autocomplete, hover, diagnostics, and code outline for JavaScript and TypeScript projects',
-    command: _aptPrefix + r'apt install -y curl ca-certificates && (curl -4 -fsSL https://deb.nodesource.com/setup_24.x || curl -fsSL https://deb.nodesource.com/setup_24.x) | bash - && apt install -y nodejs && npm install -g typescript typescript-language-server && (ln -sf /usr/local/lib/nodejs/bin/typescript-language-server /usr/local/bin/typescript-language-server 2>/dev/null || true)',
+    command: '$_aptPrefix$ensureNodeLtsShell npm install -g typescript typescript-language-server && NPM_BIN=\$(npm prefix -g 2>/dev/null)/bin && (ln -sf "\$NPM_BIN/typescript-language-server" /usr/local/bin/typescript-language-server 2>/dev/null || ln -sf /usr/local/lib/nodejs/bin/typescript-language-server /usr/local/bin/typescript-language-server 2>/dev/null || true)',
     icon: LucideIcons.code,
     category: 'IDE Plugins',
   ),
@@ -516,7 +576,7 @@ final defaultPackages = [
     id: 'html-css-lsp',
     name: 'HTML & CSS IDE Plugin',
     description: 'Provides autocomplete, tags helper, and CSS validation for HTML and CSS files',
-    command: _aptPrefix + r'apt install -y curl ca-certificates && (curl -4 -fsSL https://deb.nodesource.com/setup_24.x || curl -fsSL https://deb.nodesource.com/setup_24.x) | bash - && apt install -y nodejs && npm install -g vscode-langservers-extracted && (for b in vscode-html-language-server vscode-css-language-server; do ln -sf /usr/local/lib/nodejs/bin/$b /usr/local/bin/$b 2>/dev/null || true; done)',
+    command: '$_aptPrefix$ensureNodeLtsShell npm install -g vscode-langservers-extracted && NPM_BIN=\$(npm prefix -g 2>/dev/null)/bin && (for b in vscode-html-language-server vscode-css-language-server; do ln -sf "\$NPM_BIN/\$b" "/usr/local/bin/\$b" 2>/dev/null || ln -sf "/usr/local/lib/nodejs/bin/\$b" "/usr/local/bin/\$b" 2>/dev/null || true; done)',
     icon: LucideIcons.globe,
     category: 'IDE Plugins',
   ),
@@ -524,7 +584,7 @@ final defaultPackages = [
     id: 'yaml-json-lsp',
     name: 'YAML & JSON IDE Plugin',
     description: 'Provides autocomplete, validation, and schema support for configuration files (YAML, JSON, Pubspec)',
-    command: _aptPrefix + r'apt install -y curl ca-certificates && (curl -4 -fsSL https://deb.nodesource.com/setup_24.x || curl -fsSL https://deb.nodesource.com/setup_24.x) | bash - && apt install -y nodejs && npm install -g yaml-language-server vscode-langservers-extracted && (for b in yaml-language-server vscode-json-language-server; do ln -sf /usr/local/lib/nodejs/bin/$b /usr/local/bin/$b 2>/dev/null || true; done)',
+    command: '$_aptPrefix$ensureNodeLtsShell npm install -g yaml-language-server vscode-langservers-extracted && NPM_BIN=\$(npm prefix -g 2>/dev/null)/bin && (for b in yaml-language-server vscode-json-language-server; do ln -sf "\$NPM_BIN/\$b" "/usr/local/bin/\$b" 2>/dev/null || ln -sf "/usr/local/lib/nodejs/bin/\$b" "/usr/local/bin/\$b" 2>/dev/null || true; done)',
     icon: LucideIcons.file_text,
     category: 'IDE Plugins',
   ),
@@ -532,7 +592,7 @@ final defaultPackages = [
     id: 'markdown-lsp',
     name: 'Markdown IDE Plugin (Marksman)',
     description: 'Provides smart autocomplete, link tracking, wiki-link support, and formatting for Markdown documents',
-    command: _aptPrefix + r'apt install -y curl wget ca-certificates && ARCH=$(uname -m) && if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then M_ARCH="arm64"; else M_ARCH="x64"; fi && ( wget -qO /usr/local/bin/marksman-bin "https://github.com/artempyanykh/marksman/releases/latest/download/marksman-linux-${M_ARCH}" || curl -fL --retry 3 -o /usr/local/bin/marksman-bin "https://github.com/artempyanykh/marksman/releases/latest/download/marksman-linux-${M_ARCH}" ) && chmod +x /usr/local/bin/marksman-bin && printf "#!/bin/sh\nexport DOTNET_GCHeapHardLimit=0x10000000\nexec /usr/local/bin/marksman-bin \"\$@\"\n" > /usr/local/bin/marksman && chmod +x /usr/local/bin/marksman && ln -sf /usr/local/bin/marksman /usr/bin/marksman 2>/dev/null || true',
+    command: _aptPrefix + r'apt-get install -y --no-install-recommends curl wget ca-certificates && ARCH=$(uname -m) && if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then M_ARCH="arm64"; else M_ARCH="x64"; fi && ( wget -qO /usr/local/bin/marksman-bin "https://github.com/artempyanykh/marksman/releases/latest/download/marksman-linux-${M_ARCH}" || curl -fL --retry 3 -o /usr/local/bin/marksman-bin "https://github.com/artempyanykh/marksman/releases/latest/download/marksman-linux-${M_ARCH}" ) && chmod +x /usr/local/bin/marksman-bin && printf "#!/bin/sh\nexport DOTNET_GCHeapHardLimit=0x10000000\nexec /usr/local/bin/marksman-bin \"\$@\"\n" > /usr/local/bin/marksman && chmod +x /usr/local/bin/marksman && ln -sf /usr/local/bin/marksman /usr/bin/marksman 2>/dev/null || true',
     icon: LucideIcons.file_text,
     category: 'IDE Plugins',
   ),
@@ -540,7 +600,7 @@ final defaultPackages = [
     id: 'vue-lsp',
     name: 'Vue.js IDE Plugin',
     description: 'Provides Vue 3 autocomplete, formatting, diagnostics, and template checking (Volar language server)',
-    command: _aptPrefix + r'apt update && apt install -y curl && (curl -4 -fsSL https://deb.nodesource.com/setup_24.x || curl -fsSL https://deb.nodesource.com/setup_24.x) | bash - && apt install -y nodejs && npm install -g @vue/language-server && (ln -sf /usr/local/lib/nodejs/bin/vue-language-server /usr/local/bin/vue-language-server 2>/dev/null || true)',
+    command: '$_aptPrefix$ensureNodeLtsShell npm install -g @vue/language-server && NPM_BIN=\$(npm prefix -g 2>/dev/null)/bin && (ln -sf "\$NPM_BIN/vue-language-server" /usr/local/bin/vue-language-server 2>/dev/null || ln -sf /usr/local/lib/nodejs/bin/vue-language-server /usr/local/bin/vue-language-server 2>/dev/null || true)',
     icon: LucideIcons.layout_template,
     category: 'IDE Plugins',
   ),
@@ -548,7 +608,7 @@ final defaultPackages = [
     id: 'php-lsp',
     name: 'PHP IDE Plugin',
     description: 'Provides PHP autocomplete, signature help, code diagnostics, and formatting (Intelephense)',
-    command: _aptPrefix + r'apt update && apt install -y curl && (curl -4 -fsSL https://deb.nodesource.com/setup_24.x || curl -fsSL https://deb.nodesource.com/setup_24.x) | bash - && apt install -y nodejs && npm install -g intelephense && (ln -sf /usr/local/lib/nodejs/bin/intelephense /usr/local/bin/intelephense 2>/dev/null || true)',
+    command: '$_aptPrefix$ensureNodeLtsShell npm install -g intelephense && NPM_BIN=\$(npm prefix -g 2>/dev/null)/bin && (ln -sf "\$NPM_BIN/intelephense" /usr/local/bin/intelephense 2>/dev/null || ln -sf /usr/local/lib/nodejs/bin/intelephense /usr/local/bin/intelephense 2>/dev/null || true)',
     icon: LucideIcons.server,
     category: 'IDE Plugins',
   ),
@@ -556,7 +616,7 @@ final defaultPackages = [
     id: 'python-lsp',
     name: 'Python IDE Plugin',
     description: 'Provides type checking, auto-imports, autocompletions, and diagnostics for Python projects (Pyright)',
-    command: _aptPrefix + r'apt update && apt install -y curl && (curl -4 -fsSL https://deb.nodesource.com/setup_24.x || curl -fsSL https://deb.nodesource.com/setup_24.x) | bash - && apt install -y nodejs && npm install -g pyright && (ln -sf /usr/local/lib/nodejs/bin/pyright /usr/local/bin/pyright 2>/dev/null || true)',
+    command: '$_aptPrefix$ensureNodeLtsShell npm install -g pyright && NPM_BIN=\$(npm prefix -g 2>/dev/null)/bin && (ln -sf "\$NPM_BIN/pyright" /usr/local/bin/pyright 2>/dev/null || ln -sf /usr/local/lib/nodejs/bin/pyright /usr/local/bin/pyright 2>/dev/null || true)',
     icon: LucideIcons.terminal,
     category: 'IDE Plugins',
   ),
@@ -564,7 +624,7 @@ final defaultPackages = [
     id: 'clangd-lsp',
     name: 'C/C++ Language Server (Clangd)',
     description: 'Provides fast autocompletion, compile errors, goto definition, and refactoring for C and C++',
-    command: '${_aptPrefix}apt update && apt install -y clangd clang-tools',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends clangd clang-tools',
     icon: LucideIcons.cpu,
     category: 'IDE Plugins',
   ),
@@ -572,7 +632,7 @@ final defaultPackages = [
     id: 'java-lsp',
     name: 'Java Language Server (JDTLS)',
     description: 'Eclipse JDT Language Server for Java code completion, errors, and analysis',
-    command: _aptPrefix + r'apt install -y openjdk-21-jdk-headless wget curl unzip tar ca-certificates && mkdir -p /usr/share/jdtls && (curl -fL --retry 3 -o /tmp/jdtls.tar.gz https://download.eclipse.org/jdtls/snapshots/jdt-language-server-latest.tar.gz || wget -qO /tmp/jdtls.tar.gz https://download.eclipse.org/jdtls/snapshots/jdt-language-server-latest.tar.gz) && tar -xzf /tmp/jdtls.tar.gz -C /usr/share/jdtls && rm -f /tmp/jdtls.tar.gz && printf "#!/bin/sh\nLAUNCHER_JAR=\$(ls /usr/share/jdtls/plugins/org.eclipse.equinox.launcher_*.jar | head -n 1)\nexec java -jar \$LAUNCHER_JAR -configuration /usr/share/jdtls/config_linux -data /root/.jdtls-workspace \"\$@\"\n" > /usr/local/bin/jdtls && chmod +x /usr/local/bin/jdtls && ln -sf /usr/local/bin/jdtls /usr/bin/jdtls 2>/dev/null || true',
+    command: _aptPrefix + r'apt-get install -y --no-install-recommends openjdk-21-jdk-headless wget curl unzip tar ca-certificates && mkdir -p /usr/share/jdtls && (curl -fL --retry 3 -o /tmp/jdtls.tar.gz https://download.eclipse.org/jdtls/snapshots/jdt-language-server-latest.tar.gz || wget -qO /tmp/jdtls.tar.gz https://download.eclipse.org/jdtls/snapshots/jdt-language-server-latest.tar.gz) && tar -xzf /tmp/jdtls.tar.gz -C /usr/share/jdtls && rm -f /tmp/jdtls.tar.gz && printf "#!/bin/sh\nLAUNCHER_JAR=\$(ls /usr/share/jdtls/plugins/org.eclipse.equinox.launcher_*.jar | head -n 1)\nexec java -jar \$LAUNCHER_JAR -configuration /usr/share/jdtls/config_linux -data /root/.jdtls-workspace \"\$@\"\n" > /usr/local/bin/jdtls && chmod +x /usr/local/bin/jdtls && ln -sf /usr/local/bin/jdtls /usr/bin/jdtls 2>/dev/null || true',
     icon: LucideIcons.coffee,
     category: 'IDE Plugins',
   ),
@@ -580,7 +640,7 @@ final defaultPackages = [
     id: 'kotlin-lsp',
     name: 'Kotlin Language Server',
     description: 'Kotlin Language Server for code autocompletion, diagnostics, and hover information',
-    command: _aptPrefix + r'apt install -y openjdk-21-jdk-headless wget curl unzip ca-certificates && mkdir -p /usr/share/kotlin-language-server && (wget -qO /tmp/ktls.zip https://github.com/fwcd/kotlin-language-server/releases/latest/download/server.zip || curl -fL --retry 3 -o /tmp/ktls.zip https://github.com/fwcd/kotlin-language-server/releases/latest/download/server.zip) && unzip -qo /tmp/ktls.zip -d /usr/share/kotlin-language-server && rm -f /tmp/ktls.zip && chmod +x /usr/share/kotlin-language-server/server/bin/kotlin-language-server 2>/dev/null || true && ln -sf /usr/share/kotlin-language-server/server/bin/kotlin-language-server /usr/local/bin/kotlin-language-server 2>/dev/null || true && ln -sf /usr/local/bin/kotlin-language-server /usr/bin/kotlin-language-server 2>/dev/null || true',
+    command: _aptPrefix + r'apt-get install -y --no-install-recommends openjdk-21-jdk-headless wget curl unzip ca-certificates && mkdir -p /usr/share/kotlin-language-server && (wget -qO /tmp/ktls.zip https://github.com/fwcd/kotlin-language-server/releases/latest/download/server.zip || curl -fL --retry 3 -o /tmp/ktls.zip https://github.com/fwcd/kotlin-language-server/releases/latest/download/server.zip) && unzip -qo /tmp/ktls.zip -d /usr/share/kotlin-language-server && rm -f /tmp/ktls.zip && chmod +x /usr/share/kotlin-language-server/server/bin/kotlin-language-server 2>/dev/null || true && ln -sf /usr/share/kotlin-language-server/server/bin/kotlin-language-server /usr/local/bin/kotlin-language-server 2>/dev/null || true && ln -sf /usr/share/kotlin-language-server/server/bin/kotlin-language-server /usr/bin/kotlin-language-server 2>/dev/null || true',
     icon: LucideIcons.file_code,
     category: 'IDE Plugins',
   ),
@@ -593,7 +653,7 @@ final defaultPackages = [
     name: 'Git',
     version: '2.43+',
     description: 'Distributed version control system',
-    command: '${_aptPrefix}apt install -y git ca-certificates',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends git ca-certificates',
     icon: LucideIcons.git_branch,
     category: 'Tools',
   ),
@@ -602,7 +662,7 @@ final defaultPackages = [
     name: 'Git LFS (Large File Storage)',
     version: '3.5+',
     description: 'Git extension for versioning large assets, APKs, and AI model weights',
-    command: '${_aptPrefix}apt install -y git git-lfs && git lfs install',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends git git-lfs ca-certificates && git lfs install',
     icon: LucideIcons.hard_drive_download,
     category: 'Tools',
   ),
@@ -610,7 +670,7 @@ final defaultPackages = [
     id: 'gh-cli',
     name: 'GitHub CLI (gh)',
     description: 'Official command-line tool for GitHub issues, pull requests, and repository cloning',
-    command: '${_aptPrefix}apt update && (apt install -y gh 2>/dev/null || (curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | dd of=/usr/share/keyrings/githubcli-archive-keyring.gpg && chmod go+r /usr/share/keyrings/githubcli-archive-keyring.gpg && echo "deb [arch=\$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | tee /etc/apt/sources.list.d/github-cli.list > /dev/null && apt update && apt install -y gh))',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends curl ca-certificates && (apt-get install -y --no-install-recommends gh 2>/dev/null || (mkdir -p /usr/share/keyrings /etc/apt/sources.list.d && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | dd of=/usr/share/keyrings/githubcli-archive-keyring.gpg && chmod go+r /usr/share/keyrings/githubcli-archive-keyring.gpg && echo "deb [arch=\$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | tee /etc/apt/sources.list.d/github-cli.list > /dev/null && apt-get update && apt-get install -y --no-install-recommends gh))',
     icon: LucideIcons.git_pull_request,
     category: 'Tools',
   ),
@@ -618,7 +678,7 @@ final defaultPackages = [
     id: 'ripgrep',
     name: 'Ripgrep (rg)',
     description: 'Ultra-fast recursive search utility for instant workspace symbol and text search',
-    command: '${_aptPrefix}apt update && apt install -y ripgrep',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends ripgrep',
     icon: LucideIcons.search,
     category: 'Tools',
   ),
@@ -626,7 +686,7 @@ final defaultPackages = [
     id: 'bun',
     name: 'Bun (Fast JS/TS Runtime)',
     description: 'Incredibly fast all-in-one JavaScript and TypeScript runtime, bundler, and package manager',
-    command: '${_aptPrefix}apt install -y curl unzip ca-certificates && (curl -fsSL https://bun.sh/install | bash) && (ln -sf /root/.bun/bin/bun /usr/local/bin/bun 2>/dev/null || true)',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends curl unzip ca-certificates && (curl -fsSL https://bun.sh/install | bash) && (ln -sf /root/.bun/bin/bun /usr/local/bin/bun 2>/dev/null || true)',
     icon: LucideIcons.flame,
     category: 'Tools',
   ),
@@ -634,7 +694,7 @@ final defaultPackages = [
     id: 'pnpm',
     name: 'pnpm (Fast Package Manager)',
     description: 'Fast, disk space efficient package manager for modern web projects',
-    command: 'if which npm >/dev/null 2>&1; then (npm install -g pnpm@9 --ignore-scripts || npm install -g pnpm --ignore-scripts); else ${_aptPrefix}apt install -y curl && (curl -4 -fsSL https://deb.nodesource.com/setup_24.x | bash - && apt install -y nodejs) && npm install -g pnpm@9 --ignore-scripts; fi && (ln -sf /usr/local/lib/nodejs/bin/pnpm /usr/local/bin/pnpm 2>/dev/null || true)',
+    command: '${_aptPrefix}$ensureNodeLtsShell (npm install -g pnpm@9 --ignore-scripts || npm install -g pnpm --ignore-scripts) && NPM_BIN=\$(npm prefix -g 2>/dev/null)/bin && (ln -sf "\$NPM_BIN/pnpm" /usr/local/bin/pnpm 2>/dev/null || ln -sf /usr/local/lib/nodejs/bin/pnpm /usr/local/bin/pnpm 2>/dev/null || true)',
     icon: LucideIcons.package,
     category: 'Tools',
   ),
@@ -642,7 +702,7 @@ final defaultPackages = [
     id: 'uv',
     name: 'uv (Fast Python Toolchain)',
     description: 'Extremely fast Python package installer and resolver written in Rust',
-    command: '${_aptPrefix}apt install -y curl ca-certificates && (curl -LsSf https://astral.sh/uv/install.sh | sh) && (ln -sf /root/.cargo/bin/uv /usr/local/bin/uv 2>/dev/null || ln -sf /root/.local/bin/uv /usr/local/bin/uv 2>/dev/null || true)',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends curl ca-certificates && (curl -LsSf https://astral.sh/uv/install.sh | sh) && (ln -sf /root/.cargo/bin/uv /usr/local/bin/uv 2>/dev/null || ln -sf /root/.local/bin/uv /usr/local/bin/uv 2>/dev/null || true)',
     icon: LucideIcons.zap,
     category: 'Tools',
   ),
@@ -651,7 +711,7 @@ final defaultPackages = [
     name: 'Protobuf & gRPC Compiler (protoc)',
     version: '3.21+',
     description: 'Protocol Buffers compiler and headers for gRPC and binary serialization builds',
-    command: '${_aptPrefix}apt install -y protobuf-compiler libprotobuf-dev',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends protobuf-compiler libprotobuf-dev',
     icon: LucideIcons.binary,
     category: 'Tools',
   ),
@@ -660,7 +720,7 @@ final defaultPackages = [
     name: 'SQLite3, OpenSSL & FFI Dev Libraries',
     version: '3.45+',
     description: 'Native headers and libraries (libsqlite3-dev, libssl-dev, libffi-dev) for Drift, SQLite, and FFI builds',
-    command: '${_aptPrefix}apt install -y sqlite3 libsqlite3-dev libssl-dev libffi-dev',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends sqlite3 libsqlite3-dev libssl-dev libffi-dev',
     icon: LucideIcons.database,
     category: 'Tools',
   ),
@@ -669,7 +729,7 @@ final defaultPackages = [
     name: 'Box64 (x86_64 Emulator)',
     version: '0.4.5',
     description: 'Enables running x86_64 Linux executables with full Vulkan 1.4 and OpenGL hardware acceleration on ARM64 Android',
-    command: 'which box64 >/dev/null 2>&1 || which box64 >/dev/null 2>&1 || (apt-get update -o Acquire::Retries=1 >/dev/null 2>&1 && apt-get install -y --no-install-recommends python3 python3-minimal libpython3-stdlib git cmake ninja-build clang libvulkan-dev libvulkan1 2>/dev/null && rm -rf /tmp/box64 && git clone --depth 1 https://github.com/ptitSeb/box64.git /tmp/box64 && cd /tmp/box64 && mkdir build && cd build && cmake .. -DARM_DYNAREC=ON -DCMAKE_BUILD_TYPE=Release -GNinja && ninja -j2 && ninja install && rm -rf /tmp/box64) || (apt-get install -y --no-install-recommends qemu-user-static 2>/dev/null && ln -sf /usr/bin/qemu-x86_64-static /usr/local/bin/box64 2>/dev/null || true); box64 -v 2>/dev/null || which qemu-x86_64-static 2>/dev/null || echo "Emulator installed"',
+    command: 'which box64 >/dev/null 2>&1 || (${_aptPrefix}apt-get install -y --no-install-recommends python3 python3-minimal libpython3-stdlib git cmake ninja-build clang libvulkan-dev libvulkan1 && rm -rf /tmp/box64 && git clone --depth 1 https://github.com/ptitSeb/box64.git /tmp/box64 && cd /tmp/box64 && mkdir build && cd build && cmake .. -DARM_DYNAREC=ON -DCMAKE_BUILD_TYPE=Release -GNinja && ninja -j2 && ninja install && rm -rf /tmp/box64) || (${aptProotGuardShell}apt-get install -y --no-install-recommends qemu-user-static 2>/dev/null && ln -sf /usr/bin/qemu-x86_64-static /usr/local/bin/box64 2>/dev/null || true); box64 -v 2>/dev/null || which qemu-x86_64-static 2>/dev/null || echo "Emulator installed"',
     icon: LucideIcons.cpu,
     category: 'Tools',
   ),
@@ -678,7 +738,7 @@ final defaultPackages = [
     name: 'Vulkan 3D & Mesa Turnip Drivers',
     version: '1.4.304',
     description: 'Hardware GPU 3D acceleration for ARM64 Android. Installs Vulkan loader, tools, Turnip Adreno drivers, and Zink',
-    command: '${_aptPrefix}apt install -y vulkan-tools libvulkan1 libvulkan-dev mesa-vulkan-drivers libgl1-mesa-dri && (if [ -f /system/lib64/libvulkan.so ]; then mkdir -p /usr/lib/aarch64-linux-gnu && ln -sf /system/lib64/libvulkan.so /usr/lib/aarch64-linux-gnu/libvulkan.so.1 2>/dev/null || true; fi) && vulkaninfo --summary 2>/dev/null || echo "Vulkan 3D graphics stack ready"',
+    command: '${_aptPrefix}apt-get install -y --no-install-recommends vulkan-tools libvulkan1 libvulkan-dev mesa-vulkan-drivers libgl1-mesa-dri && (if [ -f /system/lib64/libvulkan.so ]; then mkdir -p /usr/lib/aarch64-linux-gnu && ln -sf /system/lib64/libvulkan.so /usr/lib/aarch64-linux-gnu/libvulkan.so.1 2>/dev/null || true; fi) && vulkaninfo --summary 2>/dev/null || echo "Vulkan 3D graphics stack ready"',
     icon: LucideIcons.zap,
     category: 'Tools',
   ),

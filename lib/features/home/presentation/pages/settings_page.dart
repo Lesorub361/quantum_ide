@@ -13,6 +13,7 @@ import 'package:quantum_ide/core/services/network_inspector_service.dart';
 import 'package:quantum_ide/features/preview/presentation/widgets/device_simulator_dialog.dart';
 import 'package:quantum_ide/core/services/cli_installer_service.dart';
 import 'package:quantum_ide/core/services/package_service.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/ai_brand_icon.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connections_sheet.dart';
@@ -513,6 +514,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 _tile(
                   context,
                   icon: LucideIcons.plug,
+                  leading: AiProviderIcon(
+                    provider: item.name,
+                    url: item.baseUrl,
+                    kind: item.kind,
+                    size: 24,
+                  ),
                   title: item.name,
                   subtitle: '${item.kindLabel} · ${item.capabilityLine}',
                   onTap: () => showAiConnectionsSheet(context, ref),
@@ -782,6 +789,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget _tile(
     BuildContext context, {
     required IconData icon,
+    Widget? leading,
     required String title,
     required String subtitle,
     Widget? trailing,
@@ -800,11 +808,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       child: ListTile(
       onTap: onTap,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      leading: Icon(
-        icon,
-        color: theme.colorScheme.primary.withValues(alpha: 0.75),
-        size: 18,
-      ),
+      leading: leading ??
+          Icon(
+            icon,
+            color: theme.colorScheme.primary.withValues(alpha: 0.75),
+            size: 18,
+          ),
       title: Text(
         title,
         maxLines: 2,

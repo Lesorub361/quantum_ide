@@ -1,9 +1,10 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quantum_ide/app/theme/glass_tokens.dart';
 import 'package:quantum_ide/core/models/chat_models.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/ai_brand_icon.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/shared/widgets/app_icons.dart';
 import 'package:quantum_ide/shared/widgets/glass_button.dart';
 import 'package:quantum_ide/features/providers/application/providers_controller.dart';
@@ -76,76 +77,64 @@ class _ProviderEditScreenState extends ConsumerState<ProviderEditScreen> {
         ? _urlController.text.trim()
         : _selectedType.defaultBaseUrl;
     final apiKey = _keyController.text.trim();
+    final kind = switch (_selectedType) {
+      ProviderType.gemini => 'gemini',
+      ProviderType.anthropic => 'anthropic',
+      _ => 'openai',
+    };
 
     try {
-      final dio = Dio(BaseOptions(
-        connectTimeout: const Duration(seconds: 8),
-        receiveTimeout: const Duration(seconds: 8),
-      ));
+      await ModelMetadataCatalog.instance.ensureLoaded().timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => false,
+      );
+      var catalog = await RoxumAiClient.fetchEndpointCatalog(
+        kind: kind,
+        baseUrl: baseUrl,
+        apiKey: apiKey,
+        providerHint: _selectedType.displayName,
+      );
 
-      List<String> models = [];
-
-      if (_selectedType == ProviderType.gemini) {
-        final url = '$baseUrl/v1beta/models?key=$apiKey';
-        final resp = await dio.get(url);
-        if (resp.data is Map<String, dynamic> && resp.data['models'] is List) {
-          final list = resp.data['models'] as List;
-          models = list
-              .map((m) =>
-                  m['name']?.toString().replaceFirst('models/', '') ?? '')
-              .where((s) => s.isNotEmpty)
-              .toList();
-        }
-      } else if (_selectedType == ProviderType.anthropic) {
-        final url =
-            baseUrl.endsWith('/v1') ? '$baseUrl/models' : '$baseUrl/v1/models';
-        final resp = await dio.get(
-          url,
-          options: Options(headers: {
-            'x-api-key': apiKey,
-            'anthropic-version': '2023-06-01',
-          }),
-        );
-        if (resp.data is Map<String, dynamic> && resp.data['data'] is List) {
-          final list = resp.data['data'] as List;
-          models = list
-              .map((m) => m['id']?.toString() ?? '')
-              .where((s) => s.isNotEmpty)
-              .toList();
-        }
-      } else {
-        // OpenAI, Groq, OpenRouter, Ollama, OpenCode Zen, NVIDIA NIM, Custom
-        final url = baseUrl.endsWith('/models') ? baseUrl : '$baseUrl/models';
-        final headers = <String, String>{};
-        if (apiKey.isNotEmpty) {
-          headers['Authorization'] = 'Bearer $apiKey';
-        }
-        final resp = await dio.get(url, options: Options(headers: headers));
-        if (resp.data is Map<String, dynamic>) {
-          final dataArr = resp.data['data'] ?? resp.data['models'];
-          if (dataArr is List) {
-            models = dataArr
-                .map((m) {
-                  if (m is Map) {
-                    return m['id']?.toString() ?? m['name']?.toString() ?? '';
-                  }
-                  return m.toString();
-                })
-                .where((s) => s.isNotEmpty)
-                .toList();
-          }
-        }
-      }
-
-      if (models.isEmpty) {
-        models = _selectedType.suggestedModels;
+      if (catalog.isEmpty) {
+        catalog = _selectedType.suggestedModels
+            .map(
+              (id) => (
+                id: id,
+                metadata:
+                    ModelMetadataCatalog.instance.lookup(
+                      id,
+                      provider: _selectedType.displayName,
+                    ) ??
+                    RoxumModelMetadata.fallbackHeuristics(
+                      id,
+                      provider: _selectedType.displayName,
+                    ),
+              ),
+            )
+            .toList();
       }
 
       if (mounted) {
-        _showModelsSheet(models);
+        _showModelsSheet(catalog);
       }
     } catch (e) {
       final fallback = _selectedType.suggestedModels;
+      final list = (fallback.isNotEmpty ? fallback : ['gpt-4o'])
+          .map(
+            (id) => (
+              id: id,
+              metadata:
+                  ModelMetadataCatalog.instance.lookup(
+                    id,
+                    provider: _selectedType.displayName,
+                  ) ??
+                  RoxumModelMetadata.fallbackHeuristics(
+                    id,
+                    provider: _selectedType.displayName,
+                  ),
+            ),
+          )
+          .toList();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -154,99 +143,172 @@ class _ProviderEditScreenState extends ConsumerState<ProviderEditScreen> {
             backgroundColor: Colors.orangeAccent,
           ),
         );
-        _showModelsSheet(fallback.isNotEmpty ? fallback : ['gpt-4o']);
+        _showModelsSheet(list);
       }
     } finally {
       if (mounted) setState(() => _fetchingModels = false);
     }
   }
 
-  void _showModelsSheet(List<String> models) {
+  void _showModelsSheet(
+    List<({String id, RoxumModelMetadata metadata})> models,
+  ) {
     final tokens = context.glass;
+    var query = '';
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (context) {
-        return Container(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.7,
-          ),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius:
-                const BorderRadius.vertical(top: Radius.circular(16)),
-            border: Border(top: BorderSide(color: tokens.glassBorder)),
-          ),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            final q = query.trim().toLowerCase();
+            final filtered = q.isEmpty
+                ? models
+                : models
+                      .where(
+                        (e) =>
+                            e.id.toLowerCase().contains(q) ||
+                            (e.metadata.displayName
+                                    ?.toLowerCase()
+                                    .contains(q) ??
+                                false),
+                      )
+                      .toList();
+            return Container(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.75,
+              ),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(16)),
+                border: Border(top: BorderSide(color: tokens.glassBorder)),
+              ),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(AppIcons.sparkles, color: tokens.accent, size: 20),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Available Models (${models.length})',
-                    style: Theme.of(context).textTheme.titleMedium,
+                  Row(
+                    children: [
+                      AiProviderIcon(
+                        provider: _selectedType.displayName,
+                        url: _urlController.text.trim().isNotEmpty
+                            ? _urlController.text.trim()
+                            : _selectedType.defaultBaseUrl,
+                        kind: _selectedType.id,
+                        size: 24,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(
+                        'Available Models (${filtered.length})',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: 'Search models...',
+                      prefixIcon: const Icon(Icons.search, size: 18),
+                      filled: true,
+                      fillColor: tokens.glassColor,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(tokens.radiusSm),
+                        borderSide: BorderSide(color: tokens.glassBorder),
+                      ),
+                    ),
+                    onChanged: (v) => setModalState(() => query = v),
+                  ),
+                  const SizedBox(height: 10),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: filtered.length,
+                      itemBuilder: (context, index) {
+                        final entry = filtered[index];
+                        final model = entry.id;
+                        final meta = entry.metadata.mergeWith(
+                          RoxumModelMetadata.fallbackHeuristics(
+                            model,
+                            provider: _selectedType.displayName,
+                          ),
+                        );
+                        final isSelected =
+                            _modelController.text.trim() == model;
+                        final spec = AiBrandResolver.resolveModel(
+                          modelId: model,
+                          name: meta.displayName ?? model,
+                          provider: _selectedType.displayName,
+                          url: _urlController.text.trim(),
+                        );
+                        final subtitleParts = <String>[
+                          RoxumModelOption.formatTokenCount(
+                            meta.contextLength ?? 131072,
+                          ),
+                          if (meta.supportsCoding == true) 'Code',
+                          if (meta.supportsVision == true) 'Vision',
+                          if (meta.supportsReasoning == true) 'Thinking',
+                          if (meta.supportsTools == true) 'Tools',
+                          if (meta.isFree == true) 'Free',
+                        ];
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? tokens.accent.withValues(alpha: 0.15)
+                                : tokens.glassColor,
+                            borderRadius:
+                                BorderRadius.circular(tokens.radiusSm),
+                            border: Border.all(
+                              color: isSelected
+                                  ? tokens.accent
+                                  : tokens.glassBorder,
+                            ),
+                          ),
+                          child: ListTile(
+                            leading: AiBrandLogo(spec: spec, size: 28),
+                            title: Text(
+                              meta.displayName ?? model,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: isSelected
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                                color: isSelected ? tokens.accent : null,
+                              ),
+                            ),
+                            subtitle: Text(
+                              subtitleParts.join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: tokens.textSecondary,
+                              ),
+                            ),
+                            trailing: isSelected
+                                ? Icon(AppIcons.checkCircle2,
+                                    color: tokens.accent, size: 18)
+                                : const Icon(AppIcons.chevronRight, size: 16),
+                            onTap: () {
+                              setState(() {
+                                _modelController.text = model;
+                              });
+                              Navigator.of(context).pop();
+                            },
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Tap any model to select it, or type your custom model name directly.',
-                style: TextStyle(fontSize: 12, color: tokens.textSecondary),
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: ListView.builder(
-                  itemCount: models.length,
-                  itemBuilder: (context, index) {
-                    final model = models[index];
-                    final isSelected =
-                        _modelController.text.trim() == model;
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 6),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? tokens.accent.withValues(alpha: 0.15)
-                            : tokens.glassColor,
-                        borderRadius: BorderRadius.circular(tokens.radiusSm),
-                        border: Border.all(
-                          color: isSelected
-                              ? tokens.accent
-                              : tokens.glassBorder,
-                        ),
-                      ),
-                      child: ListTile(
-                        title: Text(
-                          model,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: isSelected
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                            color: isSelected ? tokens.accent : null,
-                          ),
-                        ),
-                        trailing: isSelected
-                            ? Icon(AppIcons.checkCircle2,
-                                color: tokens.accent, size: 18)
-                            : const Icon(AppIcons.chevronRight, size: 16),
-                        onTap: () {
-                          setState(() {
-                            _modelController.text = model;
-                          });
-                          Navigator.of(context).pop();
-                        },
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -345,7 +407,19 @@ class _ProviderEditScreenState extends ConsumerState<ProviderEditScreen> {
                 .where((t) => t != ProviderType.mock)
                 .map((t) => DropdownMenuItem(
                       value: t,
-                      child: Text(t.displayName),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AiProviderIcon(
+                            provider: t.displayName,
+                            url: t.defaultBaseUrl,
+                            kind: t.id,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(t.displayName),
+                        ],
+                      ),
                     ))
                 .toList(),
             onChanged: (val) {

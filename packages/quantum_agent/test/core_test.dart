@@ -184,4 +184,203 @@ void main() {
       expect(tool.isExploratory({'command': 'flutter build apk'}), isFalse);
     });
   });
+
+  group('Prompt cache & deferred tools', () {
+    test('preserveCacheUntilBudget keeps prefix intact under 65% budget', () {
+      final h = [
+        const Message.user('goal'),
+        for (var i = 0; i < 6; i++) ...[
+          Message.assistant('', toolCalls: [ToolCall(id: '$i', name: 't')]),
+          Message.tool(toolCallId: '$i', toolName: 't', content: 'x' * 2000),
+        ],
+      ];
+      final preserved = ContextManager(
+        maxChars: 100000,
+        keepRecentToolResults: 2,
+        preserveCacheUntilBudget: true,
+      ).prepare(h);
+      final firstTool = preserved.firstWhere((m) => m.role == Role.tool);
+      expect(firstTool.content.length, 2000);
+
+      // Once emergency level > 0 or over 65% of budget, compaction kicks in.
+      final tight = ContextManager(
+        maxChars: 15000,
+        keepRecentToolResults: 2,
+        preserveCacheUntilBudget: true,
+      ).prepare(h);
+      final shrunkFirst = tight.firstWhere((m) => m.role == Role.tool);
+      expect(shrunkFirst.content.length, lessThan(600));
+    });
+
+    test('deferredTools are omitted initially, activated by searchTools, and preserve extended Usage', () async {
+      final seenToolLists = <List<String>>[];
+      var step = 0;
+      final provider = _ScriptedUsageProvider((req) async* {
+        seenToolLists.add([for (final t in req.tools) t.name]);
+        step++;
+        if (step == 1) {
+          yield const UsageEvent(
+            Usage(
+              promptTokens: 3200,
+              completionTokens: 120,
+              reasoningTokens: 80,
+              cachedTokens: 0,
+              costUsd: 0.0012,
+            ),
+          );
+          yield const ToolCallsEvent([
+            ToolCall(
+              id: 'c1',
+              name: 'searchTools',
+              arguments: {'query': 'github'},
+            ),
+          ]);
+          yield const StreamDone();
+        } else if (step == 2) {
+          yield const UsageEvent(
+            Usage(
+              promptTokens: 3600,
+              completionTokens: 90,
+              reasoningTokens: 40,
+              cachedTokens: 2800,
+              costUsd: 0.0005,
+            ),
+          );
+          yield const ToolCallsEvent([
+            ToolCall(
+              id: 'c2',
+              name: 'mcp__github__list_issues',
+              arguments: {'repo': 'quantum_ide'},
+            ),
+          ]);
+          yield const StreamDone();
+        } else {
+          yield const UsageEvent(
+            Usage(
+              promptTokens: 3900,
+              completionTokens: 50,
+              reasoningTokens: 10,
+              cachedTokens: 3400,
+              costUsd: 0.0003,
+            ),
+          );
+          yield const TextDelta('Done.');
+          yield const StreamDone();
+        }
+      });
+
+      final deferredMcp = _EchoTool(
+        name: 'mcp__github__list_issues',
+        description: 'Lists GitHub issues for a repository.',
+      );
+      final unusedDeferred = _EchoTool(
+        name: 'mcp__playwright__click',
+        description: 'Clicks a DOM element in browser.',
+      );
+
+      final loop = AgentLoop(
+        provider: provider,
+        model: 'test-model',
+        tools: const [],
+        deferredTools: [deferredMcp, unusedDeferred],
+        permissions: PermissionPolicy(mode: PermissionMode.autonomous),
+      );
+      loop.registerTool(
+        ToolSearchTool(
+          () => loop.allToolSpecs,
+          onActivated: loop.activateDeferredTools,
+        ),
+      );
+
+      final usages = <Usage>[];
+      final completedTools = <String>[];
+      await for (final ev in loop.run(const [Message.user('check github issues')])) {
+        if (ev is UsageUpdated) usages.add(ev.usage);
+        if (ev is ToolCompleted) completedTools.add(ev.call.name);
+      }
+
+      // Step 1: ONLY searchTools is sent (0 deferred MCP schemas sent!).
+      expect(seenToolLists[0], ['searchTools']);
+      // Step 2: github tool was activated, playwright stays deferred!
+      expect(seenToolLists[1], contains('mcp__github__list_issues'));
+      expect(seenToolLists[1], isNot(contains('mcp__playwright__click')));
+      expect(completedTools, ['searchTools', 'mcp__github__list_issues']);
+
+      // Extended Usage fields forwarded accurately on every step.
+      expect(usages, hasLength(3));
+      expect(usages[0].reasoningTokens, 80);
+      expect(usages[0].costUsd, closeTo(0.0012, 1e-6));
+      expect(usages[1].cachedTokens, 2800);
+      expect(usages[2].cachedTokens, 3400);
+    });
+
+    test('deferred tool can also be called directly by name or suffix without prior searchTools', () async {
+      var step = 0;
+      final provider = _ScriptedUsageProvider((req) async* {
+        step++;
+        if (step == 1) {
+          yield const ToolCallsEvent([
+            ToolCall(
+              id: 'c1',
+              name: 'analyze_files',
+              arguments: {'repo': 'direct'},
+            ),
+          ]);
+          yield const StreamDone();
+        } else {
+          yield const TextDelta('Analyzed.');
+          yield const StreamDone();
+        }
+      });
+
+      final deferredDart = _EchoTool(
+        name: 'mcp__dart__analyze_files',
+        description: 'Analyzes Dart project files.',
+      );
+      final loop = AgentLoop(
+        provider: provider,
+        model: 'test-model',
+        tools: const [],
+        deferredTools: [deferredDart],
+        permissions: PermissionPolicy(mode: PermissionMode.autonomous),
+      );
+
+      final outputs = <String>[];
+      await for (final ev in loop.run(const [Message.user('analyze')])) {
+        if (ev is ToolCompleted) outputs.add(ev.outcome.output);
+      }
+      expect(outputs, ['ok:direct']);
+    });
+  });
+}
+
+class _ScriptedUsageProvider implements LlmProvider {
+  _ScriptedUsageProvider(this._handler);
+  final Stream<StreamEvent> Function(ChatRequest request) _handler;
+
+  @override
+  Stream<StreamEvent> stream(ChatRequest request, {CancelToken? cancel}) =>
+      _handler(request);
+}
+
+class _EchoTool extends Tool {
+  _EchoTool({required String name, required String description})
+    : spec = ToolSpec(
+        name: name,
+        description: description,
+        parameters: const {
+          'type': 'object',
+          'properties': {'repo': {'type': 'string'}},
+        },
+      );
+
+  @override
+  final ToolSpec spec;
+
+  @override
+  ToolRisk get risk => ToolRisk.read;
+
+  @override
+  Future<ToolOutcome> run(Map<String, Object?> args, ToolContext ctx) async =>
+      ToolOutcome.ok('ok:${args['repo'] ?? ''}');
 }

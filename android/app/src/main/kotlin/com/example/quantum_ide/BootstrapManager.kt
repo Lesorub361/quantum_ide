@@ -236,8 +236,19 @@ class BootstrapManager(
         val aptConfDir = File("$rootfsDir/etc/apt/apt.conf.d")
         aptConfDir.mkdirs()
         File(aptConfDir, "01-proot").writeText(
-            "APT::Sandbox::User \"root\";\nDpkg::Use-Pty \"0\";\n" +
+            "APT::Sandbox::User \"root\";\n" +
+            "APT::Install-Recommends \"false\";\n" +
+            "APT::Install-Suggests \"false\";\n" +
+            "Dpkg::Use-Pty \"0\";\n" +
             "Dpkg::Options { \"--force-confnew\"; \"--force-overwrite\"; };\n"
+        )
+
+        val aptPrefsDir = File("$rootfsDir/etc/apt/preferences.d")
+        aptPrefsDir.mkdirs()
+        File(aptPrefsDir, "quantum-no-systemd").writeText(
+            "Package: systemd systemd-sysv systemd-resolved systemd-timesyncd systemd-udev udev systemd-boot systemd-container systemd-coredump libpam-systemd networkd-dispatcher\n" +
+            "Pin: version *\n" +
+            "Pin-Priority: -1\n"
         )
 
         val dpkgConfDir = File("$rootfsDir/etc/dpkg/dpkg.cfg.d")

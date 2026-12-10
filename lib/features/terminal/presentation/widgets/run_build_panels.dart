@@ -13,6 +13,7 @@ import 'package:quantum_ide/features/terminal/presentation/notifiers/terminal_ta
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/core/services/project_service.dart';
 import 'package:quantum_ide/models/project_model.dart';
+import 'package:quantum_ide/models/optional_package.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/core/utils/ansi_text_parser.dart';
 import 'package:quantum_ide/features/terminal/presentation/widgets/apk_signer_widget.dart';
@@ -875,9 +876,10 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
   }
 
   Future<void> _installBuildAccelerators(String? workspacePath) async {
-    const cmd =
+    final aptGuard = Platform.isAndroid ? aptProotGuardShell : '';
+    final cmd =
         'echo "⚡ Установка ускорителей сборки (mold, ccache, Box64, AAPT2)..." && '
-        'export DEBIAN_FRONTEND=noninteractive && '
+        '${aptGuard}export DEBIAN_FRONTEND=noninteractive && '
         '(apt-get update -o Acquire::Retries=1 >/dev/null 2>&1 || true) && '
         '(apt-get install -y --no-install-recommends ccache mold unzip curl 2>/dev/null || true) && '
         'mkdir -p /root/.ccache 2>/dev/null || true && '

@@ -103,9 +103,14 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
     'flutter': 'winget install -e --id Google.Flutter',
     'java': 'winget install -e --id EclipseAdoptium.Temurin.17.JDK',
     'jdk17': 'winget install -e --id EclipseAdoptium.Temurin.17.JDK',
+    'openjdk-17': 'winget install -e --id EclipseAdoptium.Temurin.17.JDK',
+    'openjdk-21': 'winget install -e --id EclipseAdoptium.Temurin.21.JDK',
     'cmake': 'winget install -e --id Kitware.CMake',
+    'cmake-3.31': 'winget install -e --id Kitware.CMake',
     'rust': 'winget install -e --id Rustlang.Rustup',
+    'rust-arm64': 'winget install -e --id Rustlang.Rustup',
     'go': 'winget install -e --id GoLang.Go',
+    'go-lsp': 'winget install -e --id GoLang.Go',
     'docker': 'winget install -e --id Docker.DockerDesktop',
   };
 
@@ -116,9 +121,14 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
     'flutter': 'brew install --cask flutter',
     'java': 'brew install openjdk@17',
     'jdk17': 'brew install openjdk@17',
+    'openjdk-17': 'brew install openjdk@17',
+    'openjdk-21': 'brew install openjdk@21',
     'cmake': 'brew install cmake',
+    'cmake-3.31': 'brew install cmake',
     'rust': 'brew install rustup-init && rustup-init -y',
+    'rust-arm64': 'brew install rustup-init && rustup-init -y',
     'go': 'brew install go',
+    'go-lsp': 'brew install go gopls',
   };
 
   static const _archPackages = <String, String>{
@@ -127,9 +137,14 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
     'nodejs': 'sudo pacman -S --noconfirm nodejs npm',
     'java': 'sudo pacman -S --noconfirm jdk17-openjdk',
     'jdk17': 'sudo pacman -S --noconfirm jdk17-openjdk',
+    'openjdk-17': 'sudo pacman -S --noconfirm jdk17-openjdk',
+    'openjdk-21': 'sudo pacman -S --noconfirm jdk21-openjdk',
     'cmake': 'sudo pacman -S --noconfirm cmake ninja',
+    'cmake-3.31': 'sudo pacman -S --noconfirm cmake ninja',
     'rust': 'sudo pacman -S --noconfirm rustup && rustup default stable',
+    'rust-arm64': 'sudo pacman -S --noconfirm rustup && rustup default stable',
     'go': 'sudo pacman -S --noconfirm go',
+    'go-lsp': 'sudo pacman -S --noconfirm go gopls',
   };
 
   static const _dnfPackages = <String, String>{
@@ -138,9 +153,14 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
     'nodejs': 'sudo dnf install -y nodejs npm',
     'java': 'sudo dnf install -y java-17-openjdk-devel',
     'jdk17': 'sudo dnf install -y java-17-openjdk-devel',
+    'openjdk-17': 'sudo dnf install -y java-17-openjdk-devel',
+    'openjdk-21': 'sudo dnf install -y java-21-openjdk-devel',
     'cmake': 'sudo dnf install -y cmake ninja-build',
+    'cmake-3.31': 'sudo dnf install -y cmake ninja-build',
     'rust': 'sudo dnf install -y rust cargo',
+    'rust-arm64': 'sudo dnf install -y rust cargo',
     'go': 'sudo dnf install -y golang',
+    'go-lsp': 'sudo dnf install -y golang',
   };
 
   static const _zypPackages = <String, String>{
@@ -149,7 +169,10 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
     'nodejs': 'sudo zypper install -y nodejs npm',
     'java': 'sudo zypper install -y java-17-openjdk-devel',
     'jdk17': 'sudo zypper install -y java-17-openjdk-devel',
+    'openjdk-17': 'sudo zypper install -y java-17-openjdk-devel',
+    'openjdk-21': 'sudo zypper install -y java-21-openjdk-devel',
     'cmake': 'sudo zypper install -y cmake ninja',
+    'cmake-3.31': 'sudo zypper install -y cmake ninja',
   };
 
   String _translateCommandForPC(String cmd, {String packageId = ''}) {
@@ -173,34 +196,41 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
       }
     }
 
+    // Always strip Android PRoot-specific APT prelude (systemd pin, dpkg
+    // force-remove) on Desktop Linux — even when running as root.
+    final stripped = stripProotAptPrefix(cmd);
+    final hadAptPrefix = stripped.length != cmd.length;
+    String translated = stripped;
+
     final isRoot = (Platform.environment['USER'] == 'root') || (Platform.environment['HOME'] == '/root');
-    if (isRoot) {
-      return cmd;
+    if (hadAptPrefix &&
+        (translated.startsWith('apt-get install') ||
+            translated.startsWith('apt install'))) {
+      translated = isRoot
+          ? '(apt-get update -o Acquire::Retries=1 2>/dev/null || true) && $translated'
+          : '(sudo apt-get update -o Acquire::Retries=1 2>/dev/null || true) && $translated';
     }
 
-    String translated = cmd;
-    const lockMarker = 'ca-certificates 2>/dev/null || true ; ';
-    if (translated.contains(lockMarker)) {
-      final index = translated.indexOf(lockMarker);
-      translated = translated.substring(index + lockMarker.length);
-    } else if (translated.contains('kill -9 \$(pgrep')) {
-      final parts = translated.split(' ; ');
-      translated = parts
-          .where((p) =>
-              !p.contains('pgrep') &&
-              !p.contains('/var/lib/') &&
-              !p.contains('/var/cache/') &&
-              !p.contains('dpkg --configure') &&
-              !p.contains('export HOME=/root') &&
-              !p.contains('export USER=root'))
-          .join(' ; ');
+    if (isRoot) {
+      return translated;
     }
 
     translated = translated.replaceAll(
-      'apt update',
+      RegExp(r'(?<!sudo )apt-get update'),
+      'sudo apt-get update',
+    );
+    translated = translated.replaceAll(
+      RegExp(r'(?<!sudo )apt update'),
       '(sudo apt-get update -o Acquire::Retries=1 2>/dev/null || sudo apt update 2>/dev/null || true)',
     );
-    translated = translated.replaceAll('apt install', 'sudo apt install');
+    translated = translated.replaceAll(
+      RegExp(r'(?<!sudo )apt-get install'),
+      'sudo apt-get install',
+    );
+    translated = translated.replaceAll(
+      RegExp(r'(?<!sudo )apt install'),
+      'sudo apt install',
+    );
 
     // `$HOME` also expands inside double-quoted paths; `~/...` does not.
     translated = translated.replaceAll('/root/android-sdk', r'$HOME/Android/Sdk');
@@ -315,6 +345,7 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
         'r26b': '26.1.10909125',
         'r27b': '27.0.12077973',
         'r28': '28.0.12433547',
+        'r28b': '28.2.13676358',
         'r29': '29.0.14206865',
       };
       Future<bool> hasRootfsBin(String bin) async {
@@ -665,13 +696,15 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
                   await hasRootfsEntity(p.join('usr', 'local', 'bin', 'box64'));
               final hasLd = await hasRootfsEntity(p.join('lib64', 'ld-linux-x86-64.so.2')) ||
                   await hasRootfsEntity(p.join('lib', 'x86_64-linux-gnu', 'ld-linux-x86-64.so.2')) ||
-                  await hasRootfsEntity(p.join('lib', 'x86_64-linux-gnu', 'libc.so.6'));
+                  await hasRootfsEntity(p.join('lib', 'x86_64-linux-gnu', 'libc.so.6')) ||
+                  await hasRootfsEntity(p.join('usr', 'lib', 'x86_64-linux-gnu', 'libc.so.6'));
               exists = hasQemu && hasLd;
               break;
             case 'flutter-release-fix':
               final hasLd = await hasRootfsEntity(p.join('lib64', 'ld-linux-x86-64.so.2')) ||
                   await hasRootfsEntity(p.join('lib', 'x86_64-linux-gnu', 'ld-linux-x86-64.so.2')) ||
-                  await hasRootfsEntity(p.join('lib', 'x86_64-linux-gnu', 'libc.so.6'));
+                  await hasRootfsEntity(p.join('lib', 'x86_64-linux-gnu', 'libc.so.6')) ||
+                  await hasRootfsEntity(p.join('usr', 'lib', 'x86_64-linux-gnu', 'libc.so.6'));
               exists = hasLd;
               break;
             case 'box64-emulator':

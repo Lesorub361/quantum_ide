@@ -21,6 +21,7 @@ import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/features/agent/data/agent_engine.dart';
 import 'package:quantum_ide/features/agent/data/inline_tool_calls.dart';
 import 'package:quantum_ide/features/agent/data/built_in_tools.dart';
+import 'package:quantum_ide/features/agent/data/web_agent_tools.dart';
 import 'package:quantum_ide/features/agent/domain/agent_event.dart';
 import 'package:quantum_ide/features/agent/domain/agent_tool.dart' as ps;
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
@@ -235,6 +236,8 @@ class RoxumConversationTurn {
     'completionTokens': usage.completionTokens,
     'totalTokens': usage.totalTokens,
     'reasoningTokens': usage.reasoningTokens,
+    'cachedTokens': usage.cachedTokens,
+    'lastContextTokens': usage.lastContextTokens,
     'costUsd': usage.costUsd,
     'isError': isError,
     'budgetExhausted': budgetExhausted,
@@ -245,6 +248,7 @@ class RoxumConversationTurn {
     final pTok = (json['promptTokens'] as num?)?.toInt() ?? 0;
     final cTok = (json['completionTokens'] as num?)?.toInt() ?? 0;
     final tTok = (json['totalTokens'] as num?)?.toInt() ?? (pTok + cTok);
+    final lastCtx = (json['lastContextTokens'] as num?)?.toInt() ?? 0;
     final cost = (json['costUsd'] as num?)?.toDouble() ?? 0.0;
     final rawTools = (json['toolCalls'] as List?) ?? const [];
     final rawEdits = (json['fileEdits'] as List?) ?? const [];
@@ -288,6 +292,8 @@ class RoxumConversationTurn {
         completionTokens: cTok,
         totalTokens: tTok,
         reasoningTokens: (json['reasoningTokens'] as num?)?.toInt() ?? 0,
+        cachedTokens: (json['cachedTokens'] as num?)?.toInt() ?? 0,
+        lastContextTokens: lastCtx,
         costUsd: cost,
       ),
       isError: json['isError'] == true,
@@ -373,6 +379,10 @@ class RoxumChatState {
   final String cliAgentId;
   final List<RoxumQueuedPrompt> queue;
 
+  /// Incremented whenever [ModelMetadataCatalog] updates so widgets rebuild
+  /// with freshly fetched context windows and capabilities.
+  final int metadataRevision;
+
   /// Short transient label of what the agent is doing right now.
   final String? statusLine;
 
@@ -391,6 +401,7 @@ class RoxumChatState {
     this.thinkingEffort = 'auto',
     this.cliAgentId = 'native',
     this.queue = const [],
+    this.metadataRevision = 0,
     this.statusLine,
   });
 
@@ -416,6 +427,7 @@ class RoxumChatState {
     String? thinkingEffort,
     String? cliAgentId,
     List<RoxumQueuedPrompt>? queue,
+    int? metadataRevision,
     Object? statusLine = _keep,
   }) {
     return RoxumChatState(
@@ -434,6 +446,7 @@ class RoxumChatState {
       thinkingEffort: thinkingEffort ?? this.thinkingEffort,
       cliAgentId: cliAgentId ?? this.cliAgentId,
       queue: queue ?? this.queue,
+      metadataRevision: metadataRevision ?? this.metadataRevision,
       statusLine: identical(statusLine, _keep)
           ? this.statusLine
           : statusLine as String?,
@@ -464,7 +477,15 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
 
   @override
   RoxumChatState build() {
+    void onCatalogUpdated() {
+      try {
+        state = state.copyWith(metadataRevision: state.metadataRevision + 1);
+      } catch (_) {}
+    }
+
+    ModelMetadataCatalog.instance.addListener(onCatalogUpdated);
     ref.onDispose(() {
+      ModelMetadataCatalog.instance.removeListener(onCatalogUpdated);
       _activeCancelToken?.cancel('disposed');
       _endAgentForeground();
       if (_sessionsDirty) {
@@ -487,6 +508,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     Future.microtask(_restoreToolSelections);
     Future.microtask(_restoreThinkingEffort);
     Future.microtask(_restoreCliAgent);
+    Future.microtask(() => ModelMetadataCatalog.instance.ensureLoaded());
     Future.microtask(refreshAllModels);
     return RoxumChatState(
       sessions: [initialSession],
@@ -639,6 +661,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         state = state.copyWith(
           sessions: parsed,
           currentSessionId: parsed.first.id,
+          sessionUsage: _usageForSession(parsed.first),
         );
       } else if (parsed.isNotEmpty && _sessionsDirty) {
         final ids = state.sessions.map((s) => s.id).toSet();
@@ -652,6 +675,16 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     } catch (e) {
       TalkerService.warning('[RoxumChat] Failed to restore sessions: $e');
     }
+  }
+
+  static RoxumUsageStats _usageForSession(RoxumChatSession session) {
+    var acc = const RoxumUsageStats();
+    for (final t in session.turns) {
+      if (t.usage.totalTokens > 0) {
+        acc = acc + t.usage;
+      }
+    }
+    return acc;
   }
 
   Future<void> _persistSessions() async {
@@ -730,6 +763,14 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     _persistToolSelections(next);
   }
 
+  void toggleInternetAccess(bool enabled) {
+    final next = Map<String, bool>.from(state.toolSelections);
+    next['webSearch'] = enabled;
+    next['fetchWebPage'] = enabled;
+    state = state.copyWith(toolSelections: next);
+    _persistToolSelections(next);
+  }
+
   void resetToolSelections() {
     final defaults = normalizeAgenticToolSelections(null);
     state = state.copyWith(toolSelections: defaults);
@@ -748,6 +789,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     state = state.copyWith(
       sessions: [session, ...state.sessions],
       currentSessionId: id,
+      sessionUsage: const RoxumUsageStats(),
     );
     _sessionsDirty = true;
     _persistSessions();
@@ -755,7 +797,14 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
 
   void switchSession(String id) {
     if (state.isGenerating) return;
-    state = state.copyWith(currentSessionId: id);
+    final target = state.sessions.firstWhere(
+      (s) => s.id == id,
+      orElse: () => state.currentSession,
+    );
+    state = state.copyWith(
+      currentSessionId: id,
+      sessionUsage: _usageForSession(target),
+    );
   }
 
   void deleteSession(String id) {
@@ -768,7 +817,15 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     final nextId = state.currentSessionId == id
         ? remaining.first.id
         : state.currentSessionId;
-    state = state.copyWith(sessions: remaining, currentSessionId: nextId);
+    final nextSession = remaining.firstWhere(
+      (s) => s.id == nextId,
+      orElse: () => remaining.first,
+    );
+    state = state.copyWith(
+      sessions: remaining,
+      currentSessionId: nextId,
+      sessionUsage: _usageForSession(nextSession),
+    );
     _sessionsDirty = true;
     _persistSessions();
   }
@@ -1074,12 +1131,30 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
 
   List<RoxumModelOption> availableModels(SettingsState settings) {
     final base = RoxumModelOption.fromSettings(settings);
-    if (state.discoveredCustomModels.isEmpty) return base;
-    final seen = base.map((m) => m.id).toSet();
-    return [
-      ...base,
-      ...state.discoveredCustomModels.where((m) => !seen.contains(m.id)),
-    ];
+    final discoveredById = <String, RoxumModelOption>{
+      for (final m in state.discoveredCustomModels) m.id: m,
+    };
+    final out = <RoxumModelOption>[];
+    final seen = <String>{};
+    for (final m in base) {
+      final live = discoveredById[m.id];
+      final merged = live != null
+          ? live.enrichedWith(m.metadata)
+          : m.enrichedWith(
+              ModelMetadataCatalog.instance.lookup(
+                m.model,
+                provider: m.provider,
+              ),
+            );
+      out.add(merged);
+      seen.add(merged.id);
+    }
+    for (final m in state.discoveredCustomModels) {
+      if (seen.add(m.id)) {
+        out.add(m);
+      }
+    }
+    return out;
   }
 
   Future<void> refreshAllModels() async {
@@ -1636,6 +1711,18 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final mcpToolsInTurn = agentTools
           .where((t) => t.mcpServerId != null)
           .toList();
+      // When more than 4 MCP tools are attached (e.g. 6 servers / 32 tools),
+      // defer their full JSON Schemas so we do not burn 10k-15k tokens per LLM
+      // step on unused MCP schemas. A compact ~150-token directory lets the
+      // model load schemas on demand via `searchTools` or call tools directly.
+      final deferMcpTools = mcpToolsInTurn.length > 4;
+      final activeAgentTools = deferMcpTools
+          ? agentTools.where((t) => t.mcpServerId == null).toList()
+          : agentTools;
+      final deferredMcpTools = deferMcpTools
+          ? mcpToolsInTurn
+          : const <ps.AgentTool>[];
+
       if (mcpToolsInTurn.isNotEmpty) {
         final mcpServerCount = mcpToolsInTurn
             .map((t) => t.mcpServerId)
@@ -1649,15 +1736,41 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               RoxumTimelineItem(
                 id: 'mcp_availability',
                 kind: RoxumTimelineKind.text,
-                text:
-                    'MCP: подключено серверов — $mcpServerCount, '
-                    'доступно инструментов — ${mcpToolsInTurn.length}. '
-                    'Вызовы MCP появятся ниже и будут подписаны '
-                    '«MCP · инструмент (сервер)».',
+                text: deferMcpTools
+                    ? 'MCP: подключено серверов — $mcpServerCount, '
+                          'инструментов — ${mcpToolsInTurn.length} '
+                          '(подгружаются по требованию для экономии токенов).'
+                    : 'MCP: подключено серверов — $mcpServerCount, '
+                          'доступно инструментов — ${mcpToolsInTurn.length}. '
+                          'Вызовы MCP появятся ниже и будут подписаны '
+                          '«MCP · инструмент (сервер)».',
               ),
             ),
           ),
         );
+      }
+
+      String deferredMcpCatalog = '';
+      if (deferredMcpTools.isNotEmpty) {
+        final byServer = <String, List<String>>{};
+        for (final t in deferredMcpTools) {
+          final parts = t.name.split('__');
+          final serverLabel = parts.length >= 2 && parts[0] == 'mcp'
+              ? parts[1]
+              : (t.mcpServerId ?? 'mcp');
+          byServer.putIfAbsent(serverLabel, () => []).add(t.name);
+        }
+        final sortedServers = byServer.keys.toList()..sort();
+        final buf = StringBuffer(
+          '[CONNECTED MCP SERVERS (${deferredMcpTools.length} tools loaded on demand — '
+          'call `searchTools` with a keyword to load full parameter schemas before calling, '
+          'or call a known tool by exact name)]:\n',
+        );
+        for (final srv in sortedServers) {
+          final names = byServer[srv]!..sort();
+          buf.writeln('- $srv: ${names.join(', ')}');
+        }
+        deferredMcpCatalog = buf.toString().trimRight();
       }
 
       final projectBlocks = _loadProjectContextBlocks(workspace);
@@ -1674,7 +1787,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         if (matchedSkillsBlock.isNotEmpty) matchedSkillsBlock,
       ].join('\n');
 
-      final systemPrompt = await _buildSystemPrompt(
+      final baseSystemPrompt = await _buildSystemPrompt(
         isAgent: state.chatMode == RoxumChatMode.agent,
         workspace: workspace,
         guestWorkspace: guestWorkspace,
@@ -1682,6 +1795,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         projectBlocks: projectBlocks,
         skillsBlock: combinedSkillsBlock,
       );
+      final systemPrompt = deferredMcpCatalog.isEmpty
+          ? baseSystemPrompt
+          : '$baseSystemPrompt\n\n$deferredMcpCatalog';
 
       final textBuffer = StringBuffer(trimmed);
       final imageDataUrls = <String>[];
@@ -1823,16 +1939,6 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         extraCoreTools.addAll([
           qa.UseSkillTool(skillRegistry),
           qa.UpdatePlanTool(planStore),
-          qa.ToolSearchTool(
-            () => [
-              for (final t in agentTools)
-                qa.ToolSpec(
-                  name: t.name,
-                  description: t.description,
-                  parameters: Map<String, Object?>.from(t.inputSchema),
-                ),
-            ],
-          ),
         ]);
       }
 
@@ -1842,6 +1948,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           in AgentEngine(
             maxSteps: 40,
             maxContextChars: _contextBudgetChars(model),
+            preserveCacheUntilBudget: true,
           ).run(
             provider: provider,
             history: turnMessages,
@@ -1849,10 +1956,16 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             params: GenerationParams(
               systemPrompt: systemPrompt,
               temperature: isAgentMode ? 0.2 : 0.5,
-              maxTokens: isAgentMode ? 16384 : 8192,
+              maxTokens: () {
+                final desired = isAgentMode ? 16384 : 8192;
+                final cap = model.maxOutputTokens;
+                return (cap > 0 && cap < desired) ? cap : desired;
+              }(),
               reasoningEffort: effortForModel(model),
             ),
-            tools: agentTools,
+            tools: activeAgentTools,
+            deferredTools: deferredMcpTools,
+            enableToolSearch: isAgentMode,
             extraCoreTools: extraCoreTools,
             policy: ps.ConfirmationPolicy.autonomous,
             cancelToken: cancelToken,
@@ -1955,12 +2068,34 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           case AgentUsageEvent(:final usage):
             final total = usage.total;
             if (total > 0) {
+              final stepPrompt = usage.promptTokens ?? 0;
+              final stepCompletion = usage.completionTokens ?? 0;
+              final stepCached = usage.cachedTokens ?? 0;
+              var stepCost = usage.costUsd ?? 0.0;
+              if (stepCost == 0.0 && !model.effectiveIsFree) {
+                final pRate = model.promptPricePerMillion;
+                final cRate = model.completionPricePerMillion;
+                if (pRate != null || cRate != null) {
+                  final uncached = (stepPrompt - stepCached).clamp(
+                    0,
+                    stepPrompt,
+                  );
+                  stepCost =
+                      (uncached * (pRate ?? 0.0) +
+                          stepCached * (pRate ?? 0.0) * 0.1 +
+                          stepCompletion * (cRate ?? 0.0)) /
+                      1000000.0;
+                }
+              }
               handleUsage(
                 RoxumUsageStats(
-                  promptTokens: usage.promptTokens ?? 0,
-                  completionTokens: usage.completionTokens ?? 0,
+                  promptTokens: stepPrompt,
+                  completionTokens: stepCompletion,
                   reasoningTokens: usage.reasoningTokens ?? 0,
+                  cachedTokens: stepCached,
                   totalTokens: total,
+                  costUsd: stepCost,
+                  lastContextTokens: stepPrompt + stepCompletion,
                 ),
               );
             }
@@ -2157,21 +2292,15 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         .trim();
   }
 
-  /// Characters of context we are willing to send per request. Local models
-  /// usually run with a small window, cloud models with a large one.
+  /// Characters of context we are willing to send per request, scaled from the
+  /// model's actual context window (~3.2 chars/token with safety headroom for
+  /// system prompt, tool schemas, and output tokens).
   int _contextBudgetChars(RoxumModelOption model) {
-    final url = model.url.toLowerCase();
-    final provider = model.provider.toLowerCase();
-    final isLocal =
-        provider.contains('ollama') ||
-        provider.contains('local') ||
-        url.contains('localhost') ||
-        url.contains('127.0.0.1') ||
-        url.contains('192.168.') ||
-        url.contains('10.0.') ||
-        url.contains(':11434') ||
-        url.contains(':8080');
-    return isLocal ? 32000 : 120000;
+    final window = model.contextWindowTokens;
+    if (model.isLocalModel) {
+      return (window * 2.0).round().clamp(12000, 96000);
+    }
+    return (window * 2.4).round().clamp(16000, 600000);
   }
 
   static Map<String, dynamic>? _tryDecodeArgs(String json) {
@@ -2190,8 +2319,29 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     if (name.startsWith('mcp__')) {
       final parts = name.split('__');
       final tool = parts.length >= 3 ? parts.sublist(2).join('__') : name;
-      final server = parts.length >= 2 ? parts[1] : 'mcp';
-      return 'MCP · $tool ($server)';
+      final rawServer = parts.length >= 2 ? parts[1] : 'mcp';
+      final server = switch (rawServer) {
+        'preset_dart_flutter_mcp' => 'Dart/Flutter',
+        'preset_context7' => 'Context7',
+        'preset_gitmcp_flutter' => 'Flutter Docs',
+        'preset_gitmcp_dart' => 'Dart Docs',
+        'preset_gitmcp_packages' => 'Packages',
+        'preset_gitmcp_riverpod' => 'Riverpod',
+        _ => rawServer,
+      };
+      return 'MCP · $server → $tool';
+    }
+    if (name == 'webSearch' || name == 'web_search') {
+      final q = args?['query']?.toString().trim() ?? '';
+      return q.isEmpty ? 'Ищу в интернете…' : 'Ищу в интернете: "$q"';
+    }
+    if (name == 'fetchWebPage') {
+      final rawUrl = args?['url']?.toString().trim() ?? '';
+      final uri = Uri.tryParse(rawUrl);
+      final host = (uri != null && uri.host.isNotEmpty) ? uri.host : rawUrl;
+      return host.isEmpty
+          ? 'Загружаю веб-страницу…'
+          : 'Читаю страницу: $host';
     }
     final path = (args?['filePath'] ?? args?['path'] ?? args?['pattern'])
         ?.toString();
@@ -2492,6 +2642,17 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           },
         ),
       );
+    }
+
+    // Live internet access tools (enabled by default; toggleable via the
+    // composer globe button or the tools sheet).
+    if ((state.toolSelections['webSearch'] ?? true) &&
+        seenNames.add('webSearch')) {
+      tools.add(WebAgentTools.webSearch());
+    }
+    if ((state.toolSelections['fetchWebPage'] ?? true) &&
+        seenNames.add('fetchWebPage')) {
+      tools.add(WebAgentTools.fetchWebPage());
     }
 
     // Keep only non-overlapping safe utilities; file/search/terminal tools

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:quantum_ide/core/services/settings_service.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/model_metadata_catalog.dart';
 
 /// One user-added model endpoint, in the same shape as Leostryx:
 /// OpenAI-compatible, OpenAI Responses, Claude-compatible, or Gemini-compatible.
@@ -16,6 +17,7 @@ class AiConnection {
     this.tools = true,
     this.reasoning = false,
     this.effort = 'auto',
+    this.modelMetadata = const {},
   });
 
   final String id;
@@ -30,6 +32,10 @@ class AiConnection {
 
   /// off | auto | low | medium | high
   final String effort;
+
+  /// Optional per-model metadata captured from the provider's `/models` API
+  /// (context window, max output, modalities, reasoning, tools, pricing).
+  final Map<String, RoxumModelMetadata> modelMetadata;
 
   static const kinds = ['openai', 'responses', 'anthropic', 'gemini'];
   static const efforts = ['off', 'auto', 'low', 'medium', 'high'];
@@ -65,6 +71,7 @@ class AiConnection {
     bool? reasoning,
     String? effort,
     List<String>? models,
+    Map<String, RoxumModelMetadata>? modelMetadata,
   }) {
     return AiConnection(
       id: id,
@@ -77,6 +84,7 @@ class AiConnection {
       tools: tools ?? this.tools,
       reasoning: reasoning ?? this.reasoning,
       effort: effort ?? this.effort,
+      modelMetadata: modelMetadata ?? this.modelMetadata,
     );
   }
 
@@ -91,6 +99,10 @@ class AiConnection {
         'tools': tools,
         'reasoning': reasoning,
         'effort': effort,
+        if (modelMetadata.isNotEmpty)
+          'modelMetadata': {
+            for (final e in modelMetadata.entries) e.key: e.value.toJson(),
+          },
       };
 
   factory AiConnection.fromJson(Map<String, dynamic> json) {
@@ -99,7 +111,19 @@ class AiConnection {
         ? rawModels.map((e) => e.toString()).where((e) => e.isNotEmpty).toList()
         : <String>[];
     final kind = json['kind']?.toString() ?? 'openai';
-    final inferred = infer(kind, models.isEmpty ? '' : models.first);
+    final rawMeta = json['modelMetadata'];
+    final parsedMeta = <String, RoxumModelMetadata>{};
+    if (rawMeta is Map) {
+      for (final entry in rawMeta.entries) {
+        if (entry.value is Map) {
+          parsedMeta[entry.key.toString()] = RoxumModelMetadata.fromJson(
+            Map<String, dynamic>.from(entry.value as Map),
+          );
+        }
+      }
+    }
+    final firstModel = models.isEmpty ? '' : models.first;
+    final inferred = infer(kind, firstModel, metadata: parsedMeta[firstModel]);
     final rawEffort = json['effort']?.toString() ?? 'auto';
     return AiConnection(
       id: json['id']?.toString() ?? '',
@@ -114,6 +138,7 @@ class AiConnection {
           ? json['reasoning'] == true
           : inferred.reasoning,
       effort: efforts.contains(rawEffort) ? rawEffort : 'auto',
+      modelMetadata: parsedMeta,
     );
   }
 
@@ -145,19 +170,19 @@ class AiConnection {
     return null;
   }
 
-  /// Guess what a model can do from its id. The user can override the chips.
-  static ({bool images, bool tools, bool reasoning}) infer(String kind, String model) {
-    final m = model.toLowerCase();
-    final reasoning = kind == 'responses' ||
-        RegExp(
-          r'o1|o3|o4|reasoner|thinking|qwq|\br1\b|deepseek-r|claude|gemini-2\.5|gemini-3|grok-3|grok-4',
-        ).hasMatch(m);
-    final images = kind == 'anthropic' ||
-        kind == 'gemini' ||
-        RegExp(
-          r'gpt-4o|gpt-4\.1|gpt-5|vision|-vl|pixtral|llava|gemini|claude|grok-2|grok-3|grok-4',
-        ).hasMatch(m);
-    final tools = !RegExp(r'dall-e|whisper|tts-|embed').hasMatch(m);
+  /// Resolve capabilities from live API metadata -> public catalog -> fallback heuristics.
+  static ({bool images, bool tools, bool reasoning}) infer(
+    String kind,
+    String model, {
+    RoxumModelMetadata? metadata,
+  }) {
+    final merged = (metadata ?? const RoxumModelMetadata())
+        .mergeWith(ModelMetadataCatalog.instance.lookup(model, provider: kind))
+        .mergeWith(RoxumModelMetadata.fallbackHeuristics(model, provider: kind));
+    final reasoning = kind == 'responses' || (merged.supportsReasoning ?? false);
+    final images =
+        merged.supportsVision ?? (kind == 'anthropic' || kind == 'gemini');
+    final tools = merged.supportsTools ?? true;
     return (images: images, tools: tools, reasoning: reasoning);
   }
 

@@ -485,6 +485,9 @@ class RuntimeService extends ChangeNotifier {
         // 5. Ensure CA certificate bundle includes Mozilla + Android system roots
         await _repairCaCertificatesIfNeeded();
 
+        // 6. Ensure PRoot APT config disables Recommends and pins out systemd/udev
+        await _ensureProotAptGuards();
+
         final bool complete = await _channel.invokeMethod('isBootstrapComplete');
         if (complete) {
           _isInitialized = true;
@@ -502,6 +505,7 @@ class RuntimeService extends ChangeNotifier {
         await _ensureBinaries();
         await _repairTerminfoIfNeeded();
         await _repairCaCertificatesIfNeeded();
+        await _ensureProotAptGuards();
       } else {
         // Desktop platform — use a persistent directory in user home
         final desktopDataDir = Directory(PlatformUtils.desktopDataDir);
@@ -2317,6 +2321,63 @@ fi
   Future<void> updateScripts() async {
     await _ensureBinaries();
     await _repairTerminfoIfNeeded();
+    await _ensureProotAptGuards();
+  }
+
+  /// Writes APT guards directly onto the Android PRoot rootfs so even manual
+  /// `apt install` commands in interactive terminals never pull in Recommends
+  /// or `systemd`/`udev` (which fail on non-merged `/usr` or PRoot containers).
+  Future<void> _ensureProotAptGuards() async {
+    if (!Platform.isAndroid || _filesDir.isEmpty) return;
+    try {
+      final rootfs = p.join(_filesDir, 'rootfs', 'ubuntu');
+      final etcDir = Directory(p.join(rootfs, 'etc'));
+      if (!etcDir.existsSync()) return;
+
+      final aptConfDir = Directory(p.join(rootfs, 'etc', 'apt', 'apt.conf.d'));
+      if (!aptConfDir.existsSync()) {
+        aptConfDir.createSync(recursive: true);
+      }
+      final confFile = File(p.join(aptConfDir.path, '99quantum-proot'));
+      const confContent =
+          'APT::Install-Recommends "false";\n'
+          'APT::Install-Suggests "false";\n'
+          'APT::Sandbox::User "root";\n';
+      if (!confFile.existsSync() || confFile.readAsStringSync() != confContent) {
+        confFile.writeAsStringSync(confContent);
+      }
+
+      final aptPrefsDir = Directory(p.join(rootfs, 'etc', 'apt', 'preferences.d'));
+      if (!aptPrefsDir.existsSync()) {
+        aptPrefsDir.createSync(recursive: true);
+      }
+      final prefsFile = File(p.join(aptPrefsDir.path, 'quantum-no-systemd'));
+      const prefsContent =
+          'Package: systemd systemd-sysv systemd-resolved systemd-timesyncd '
+          'systemd-udev udev systemd-boot systemd-container systemd-coredump '
+          'libpam-systemd networkd-dispatcher\n'
+          'Pin: version *\n'
+          'Pin-Priority: -1\n';
+      if (!prefsFile.existsSync() || prefsFile.readAsStringSync() != prefsContent) {
+        prefsFile.writeAsStringSync(prefsContent);
+      }
+
+      final archivesDir = Directory(p.join(rootfs, 'var', 'cache', 'apt', 'archives'));
+      if (archivesDir.existsSync()) {
+        for (final entry in archivesDir.listSync(followLinks: false)) {
+          final name = p.basename(entry.path);
+          if (entry is File &&
+              name.endsWith('.deb') &&
+              (name.startsWith('systemd') || name.startsWith('udev'))) {
+            try {
+              entry.deleteSync();
+            } catch (_) {}
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('RuntimeService: _ensureProotAptGuards warning: $e');
+    }
   }
 
   Future<void> _repairTerminfoIfNeeded() async {
@@ -4386,11 +4447,16 @@ if ! (/usr/bin/aapt2 compile --help 2>&1 | grep -q -- '--source-path'); then
     # spawns curl/dpkg, which is only needed for Flutter release AOT builds.
 fi
 
+# Ensure PRoot APT config disables Recommends and pins out systemd/udev before any apt-get
+mkdir -p /etc/apt/apt.conf.d /etc/apt/preferences.d 2>/dev/null || true
+printf 'APT::Install-Recommends "false";\nAPT::Install-Suggests "false";\nAPT::Sandbox::User "root";\n' > /etc/apt/apt.conf.d/99quantum-proot 2>/dev/null || true
+printf 'Package: systemd systemd-sysv systemd-resolved systemd-timesyncd systemd-udev udev systemd-boot systemd-container systemd-coredump libpam-systemd networkd-dispatcher\nPin: version *\nPin-Priority: -1\n' > /etc/apt/preferences.d/quantum-no-systemd 2>/dev/null || true
+
 # Always auto-heal terminfo database if missing xterm-256color or broken
 if [ ! -e /lib/terminfo/x/xterm-256color ] && [ ! -e /usr/share/terminfo/x/xterm-256color ]; then
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -o Acquire::Retries=1 >/dev/null 2>&1 || true
-    apt-get install --reinstall -y ncurses-base ncurses-term >/dev/null 2>&1 || true
+    apt-get install --reinstall -y --no-install-recommends ncurses-base ncurses-term >/dev/null 2>&1 || true
 fi
 if [ ! -e /lib/terminfo/x/xterm-256color ] && [ -e /lib/terminfo/x/xterm ]; then
     cp -f /lib/terminfo/x/xterm /lib/terminfo/x/xterm-256color 2>/dev/null || true
@@ -4714,7 +4780,7 @@ if [ -f /root/.quantum_flutter_release_requested ] || [ "$1" = "--force-x64" ]; 
     if [ -x /usr/local/bin/quantum-heal-x64 ]; then
         [ "${QUANTUM_NEED_X64_ENGINE:-0}" = "1" ] && /usr/local/bin/quantum-heal-x64 2>/dev/null || true
     elif [ ! -x /usr/bin/qemu-x86_64-static ] && ! command -v box64 >/dev/null 2>&1; then
-        (apt-get update -y && apt-get install -y qemu-user-static) 2>/dev/null || true
+        (apt-get update -y && apt-get install -y --no-install-recommends qemu-user-static) 2>/dev/null || true
     fi
 fi
 if [ -x /usr/local/bin/quantum-patch-ndk ]; then
@@ -4862,7 +4928,21 @@ if command -v flutter >/dev/null 2>&1; then
   flutter precache --android >/dev/null 2>&1 &
 fi
 
-# 5. Environment Self-Healing (Auto-repair missing ca-certificates and java.security)
+# 5. Environment Self-Healing (Auto-repair APT PRoot guard, ca-certificates, and java.security)
+# Prevent APT from installing Recommends or pulling systemd/udev in non-merged-/usr PRoot
+mkdir -p /etc/apt/apt.conf.d /etc/apt/preferences.d 2>/dev/null || true
+cat << 'APTCFG' > /etc/apt/apt.conf.d/99quantum-proot
+APT::Install-Recommends "false";
+APT::Install-Suggests "false";
+APT::Sandbox::User "root";
+APTCFG
+cat << 'APTPIN' > /etc/apt/preferences.d/quantum-no-systemd
+Package: systemd systemd-sysv systemd-resolved systemd-timesyncd systemd-udev udev systemd-boot systemd-container systemd-coredump libpam-systemd networkd-dispatcher
+Pin: version *
+Pin-Priority: -1
+APTPIN
+rm -f /var/cache/apt/archives/systemd*.deb /var/cache/apt/archives/udev*.deb 2>/dev/null || true
+
 # Check and restore missing /etc/apt/sources.list (crucial for apt to operate)
 if [ ! -f "/etc/apt/sources.list" ] || [ ! -s "/etc/apt/sources.list" ]; then
   echo "Restoring missing /etc/apt/sources.list..."
@@ -4882,7 +4962,7 @@ if [ ! -f "/etc/ssl/certs/ca-certificates.crt" ] || [ ! -s "/etc/ssl/certs/ca-ce
   fi
   if [ ! -f "/etc/ssl/certs/ca-certificates.crt" ] || [ ! -s "/etc/ssl/certs/ca-certificates.crt" ] || [ ! -f "/etc/ca-certificates.conf" ]; then
     apt-get update >/dev/null 2>&1 || true
-    apt-get install -y --reinstall ca-certificates >/dev/null 2>&1 || true
+    apt-get install -y --no-install-recommends --reinstall ca-certificates >/dev/null 2>&1 || true
     update-ca-certificates -f >/dev/null 2>&1 || true
   fi
   if [ ! -s "/etc/ssl/certs/ca-certificates.crt" ]; then
@@ -4897,7 +4977,7 @@ if [ -d "/usr/lib/jvm/java-17-openjdk-arm64" ]; then
     echo "Healing Java 17 security config..."
     mkdir -p "/etc/java-17-openjdk/security"
     apt-get update >/dev/null 2>&1 || true
-    apt-get install -y --reinstall -o Dpkg::Options::="--force-confmiss" openjdk-17-jre-headless ca-certificates-java >/dev/null 2>&1 || true
+    apt-get install -y --no-install-recommends --reinstall -o Dpkg::Options::="--force-confmiss" openjdk-17-jre-headless ca-certificates-java >/dev/null 2>&1 || true
   fi
 fi
 
@@ -4908,7 +4988,7 @@ if [ -d "/usr/lib/jvm/java-21-openjdk-arm64" ]; then
     echo "Healing Java 21 security config..."
     mkdir -p "/etc/java-21-openjdk/security"
     apt-get update >/dev/null 2>&1 || true
-    apt-get install -y --reinstall -o Dpkg::Options::="--force-confmiss" openjdk-21-jre-headless ca-certificates-java >/dev/null 2>&1 || true
+    apt-get install -y --no-install-recommends --reinstall -o Dpkg::Options::="--force-confmiss" openjdk-21-jre-headless ca-certificates-java >/dev/null 2>&1 || true
   fi
 fi
 
