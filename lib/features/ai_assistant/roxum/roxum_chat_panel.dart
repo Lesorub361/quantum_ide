@@ -158,7 +158,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
       if (t.reasoningText.trim().isNotEmpty) {
         buf.writeln();
         buf.writeln('### Thinking (${t.thinkingDurationMs} ms)');
-        final noise = RegExp(r'^(Executing \d+ tool calls?…|Thinking \(step \d+\)…)$');
+        final noise = RegExp(
+          r'^(Executing \d+ tool calls?…|Thinking \(step \d+\)…)$',
+        );
         final reasoning = t.reasoningText
             .split('\n')
             .where((l) => !noise.hasMatch(l.trim()))
@@ -241,7 +243,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         if (filePath == null) continue;
         final bytes = await File(filePath).readAsBytes();
         final ext = p.extension(file.name).toLowerCase();
-        final isImg = imagesOnly ||
+        final isImg =
+            imagesOnly ||
             const ['.png', '.jpg', '.jpeg', '.webp', '.gif'].contains(ext);
         if (isImg) {
           final mime = switch (ext) {
@@ -282,9 +285,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     } catch (e) {
       if (!mounted) return;
       final l10n = AppLocalizations.of(context)!;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.attachFileFailed('$e'))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.attachFileFailed('$e'))));
     }
   }
 
@@ -300,7 +303,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
       _attachments.clear();
       _hasPromptText = false;
     });
-    ref.read(roxumChatProvider.notifier).sendPrompt(
+    ref
+        .read(roxumChatProvider.notifier)
+        .sendPrompt(
           text,
           truncateFromIndex: truncateIdx,
           attachments: attached,
@@ -319,10 +324,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
       _attachments.clear();
       _hasPromptText = false;
     });
-    ref.read(roxumChatProvider.notifier).sendImmediately(
-          text,
-          attachments: attached,
-        );
+    ref
+        .read(roxumChatProvider.notifier)
+        .sendImmediately(text, attachments: attached);
     _scrollToBottom();
   }
 
@@ -336,10 +340,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
       _attachments.clear();
       _hasPromptText = false;
     });
-    ref.read(roxumChatProvider.notifier).enqueuePrompt(
-          text,
-          attachments: attached,
-        );
+    ref
+        .read(roxumChatProvider.notifier)
+        .enqueuePrompt(text, attachments: attached);
   }
 
   bool _blockedImages(List<RoxumAttachment> attached) {
@@ -353,7 +356,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     if (connection == null || connection.images) return false;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Этот провайдер без картинок. Включите «Картинки» в его карточке.'),
+        content: Text(
+          'Этот провайдер без картинок. Включите «Картинки» в его карточке.',
+        ),
       ),
     );
     return true;
@@ -380,8 +385,12 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
   Widget build(BuildContext context) {
     final chatState = ref.watch(roxumChatProvider);
     final settings = ref.watch(settingsProvider);
-    final activeFilePathForChat = ref.watch(editorProvider.select((s) => s.activeFilePath));
-    final models = ref.read(roxumChatProvider.notifier).availableModels(settings);
+    final activeFilePathForChat = ref.watch(
+      editorProvider.select((s) => s.activeFilePath),
+    );
+    final models = ref
+        .read(roxumChatProvider.notifier)
+        .availableModels(settings);
     final session = chatState.currentSession;
 
     // Auto-scroll while the agent streams, unless the user scrolled up.
@@ -395,11 +404,13 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     final palette = settings.syncAppWithTerminalPalette
         ? resolveConduitPalette(settings.terminalTheme)
         : null;
-    final bgColor = palette?.canvas ??
+    final bgColor =
+        palette?.canvas ??
         (systemIsDark ? const Color(0xFF0D0F14) : const Color(0xFFF8FAFC));
     final isDark =
         ThemeData.estimateBrightnessForColor(bgColor) == Brightness.dark;
-    final rawSurface = palette?.panel ??
+    final rawSurface =
+        palette?.panel ??
         (isDark ? const Color(0xFF151924) : const Color(0xFFFFFFFF));
     final surfaceIsDark =
         ThemeData.estimateBrightnessForColor(rawSurface) == Brightness.dark;
@@ -407,13 +418,15 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         ? rawSurface
         : (isDark ? const Color(0xFF151924) : const Color(0xFFFFFFFF));
     final rawFg = palette?.foreground;
-    final textColor = (rawFg != null &&
+    final textColor =
+        (rawFg != null &&
             (ThemeData.estimateBrightnessForColor(rawFg) == Brightness.dark) !=
                 isDark)
         ? rawFg
         : (isDark ? const Color(0xFFE2E8F0) : const Color(0xFF0F172A));
     final mutedColor = textColor.withValues(alpha: 0.65);
-    final accentColor = palette?.accent ??
+    final accentColor =
+        palette?.accent ??
         (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7));
 
     final selectedModelId = models.any((m) => m.id == chatState.selectedModelId)
@@ -443,18 +456,17 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     final panelTheme = Theme.of(context).copyWith(
       brightness: isDark ? Brightness.dark : Brightness.light,
       colorScheme: Theme.of(context).colorScheme.copyWith(
-            brightness: isDark ? Brightness.dark : Brightness.light,
-            surface: surfaceColor,
-            surfaceContainerHighest: isDark
-                ? Color.lerp(surfaceColor, Colors.white, 0.08)!
-                : Color.lerp(surfaceColor, Colors.black, 0.06)!,
-            onSurface: textColor,
-            primary: accentColor,
-          ),
-      textTheme: Theme.of(context).textTheme.apply(
-            bodyColor: textColor,
-            displayColor: textColor,
-          ),
+        brightness: isDark ? Brightness.dark : Brightness.light,
+        surface: surfaceColor,
+        surfaceContainerHighest: isDark
+            ? Color.lerp(surfaceColor, Colors.white, 0.08)!
+            : Color.lerp(surfaceColor, Colors.black, 0.06)!,
+        onSurface: textColor,
+        primary: accentColor,
+      ),
+      textTheme: Theme.of(
+        context,
+      ).textTheme.apply(bodyColor: textColor, displayColor: textColor),
     );
 
     return Theme(
@@ -564,8 +576,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                               child: Material(
                                 color: surfaceColor,
                                 elevation: 3,
-                                shadowColor:
-                                    Colors.black.withValues(alpha: 0.3),
+                                shadowColor: Colors.black.withValues(
+                                  alpha: 0.3,
+                                ),
                                 borderRadius: BorderRadius.circular(18),
                                 child: InkWell(
                                   borderRadius: BorderRadius.circular(18),
@@ -578,8 +591,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(18),
                                       border: Border.all(
-                                        color:
-                                            accentColor.withValues(alpha: 0.4),
+                                        color: accentColor.withValues(
+                                          alpha: 0.4,
+                                        ),
                                       ),
                                     ),
                                     child: Row(
@@ -592,7 +606,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                                         ),
                                         const SizedBox(width: 4),
                                         Text(
-                                          AppLocalizations.of(context)!.scrollToBottomLabel,
+                                          AppLocalizations.of(
+                                            context,
+                                          )!.scrollToBottomLabel,
                                           style: TextStyle(
                                             fontSize: 11.5,
                                             fontWeight: FontWeight.w600,
@@ -613,15 +629,20 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   // ── Unified Modern Composer ──
                   Padding(
                     padding: EdgeInsets.fromLTRB(
-                        10, 4, 10, 8 + MediaQuery.viewInsetsOf(context).bottom),
+                      10,
+                      4,
+                      10,
+                      8 + MediaQuery.viewInsetsOf(context).bottom,
+                    ),
                     child: wrapExpanded(
                       _buildUnifiedComposer(
                         context: context,
                         chatState: chatState,
                         models: models,
                         selectedModelId: selectedModelId,
-                        activeFilePath:
-                            showActiveFileChip ? activeFilePath : null,
+                        activeFilePath: showActiveFileChip
+                            ? activeFilePath
+                            : null,
                         hasOpenRouterKey: hasOpenRouterKey,
                         surfaceColor: surfaceColor,
                         textColor: textColor,
@@ -663,8 +684,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               borderRadius: BorderRadius.circular(8),
               onTap: () => _showHistoryDialog(context, chatState, accentColor),
               child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -687,11 +707,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    Icon(
-                      LucideIcons.chevron_down,
-                      size: 14,
-                      color: mutedColor,
-                    ),
+                    Icon(LucideIcons.chevron_down, size: 14, color: mutedColor),
                   ],
                 ),
               ),
@@ -701,11 +717,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
           IconButton(
             onPressed: () =>
                 ref.read(roxumChatProvider.notifier).createNewSession(),
-            icon: Icon(
-              LucideIcons.square_pen,
-              size: 17,
-              color: mutedColor,
-            ),
+            icon: Icon(LucideIcons.square_pen, size: 17, color: mutedColor),
             tooltip: l10n.newChatTooltip,
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
@@ -715,11 +727,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
           IconButton(
             onPressed: () =>
                 _showHistoryDialog(context, chatState, accentColor),
-            icon: Icon(
-              LucideIcons.history,
-              size: 17,
-              color: mutedColor,
-            ),
+            icon: Icon(LucideIcons.history, size: 17, color: mutedColor),
             tooltip: l10n.chatHistoryTitle,
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
@@ -805,8 +813,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                             vertical: 1,
                           ),
                           decoration: BoxDecoration(
-                            color:
-                                const Color(0xFF22C55E).withValues(alpha: 0.18),
+                            color: const Color(
+                              0xFF22C55E,
+                            ).withValues(alpha: 0.18),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
@@ -828,8 +837,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       Icon(
                         LucideIcons.plug,
                         size: 16,
-                        color:
-                            models.isEmpty ? Colors.orangeAccent : accentColor,
+                        color: models.isEmpty
+                            ? Colors.orangeAccent
+                            : accentColor,
                       ),
                       const SizedBox(width: 10),
                       Text(l10n.apiProvidersLabel),
@@ -917,11 +927,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   session,
                   modelId: chatState.selectedModelId,
                 ),
-                icon: Icon(
-                  LucideIcons.copy,
-                  size: 16.5,
-                  color: mutedColor,
-                ),
+                icon: Icon(LucideIcons.copy, size: 16.5, color: mutedColor),
                 tooltip: l10n.copyFullChatTooltip,
                 visualDensity: VisualDensity.compact,
                 constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
@@ -929,11 +935,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               ),
               IconButton(
                 onPressed: () => _clearCurrentChat(chatState),
-                icon: Icon(
-                  LucideIcons.trash_2,
-                  size: 17,
-                  color: mutedColor,
-                ),
+                icon: Icon(LucideIcons.trash_2, size: 17, color: mutedColor),
                 tooltip: l10n.clearChatTooltip,
                 visualDensity: VisualDensity.compact,
                 constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
@@ -951,8 +953,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 size: 17,
                 color: mutedColor,
               ),
-              tooltip:
-                  widget.isExpanded ? l10n.collapseTooltip : l10n.expandTooltip,
+              tooltip: widget.isExpanded
+                  ? l10n.collapseTooltip
+                  : l10n.expandTooltip,
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
               padding: EdgeInsets.zero,
@@ -960,11 +963,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
           if (widget.onClose != null)
             IconButton(
               onPressed: widget.onClose,
-              icon: Icon(
-                LucideIcons.x,
-                size: 18,
-                color: mutedColor,
-              ),
+              icon: Icon(LucideIcons.x, size: 18, color: mutedColor),
               tooltip: l10n.close,
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
@@ -990,7 +989,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
   }) {
     final l10n = AppLocalizations.of(context)!;
     final canSend = _hasPromptText || _attachments.isNotEmpty;
-    final hasTopChips = activeFilePath != null ||
+    final hasTopChips =
+        activeFilePath != null ||
         _attachments.isNotEmpty ||
         chatState.queue.isNotEmpty;
 
@@ -1004,304 +1004,325 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     return KeyedSubtree(
       key: _composerKey,
       child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Editing indicator banner directly above input
-        if (_editingTurnIndex != null)
-          Container(
-            margin: const EdgeInsets.only(bottom: 5),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: accentColor.withValues(alpha: 0.35)),
-            ),
-            child: Row(
-              children: [
-                Icon(LucideIcons.pencil, size: 13, color: accentColor),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    l10n.editingMessageBanner,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: textColor,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Editing indicator banner directly above input
+          if (_editingTurnIndex != null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: accentColor.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+              ),
+              child: Row(
+                children: [
+                  Icon(LucideIcons.pencil, size: 13, color: accentColor),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      l10n.editingMessageBanner,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: textColor,
+                      ),
                     ),
                   ),
-                ),
-                InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () {
-                    setState(() => _editingTurnIndex = null);
-                    _promptController.clear();
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.all(2),
-                    child: Icon(LucideIcons.x, size: 15, color: mutedColor),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      setState(() => _editingTurnIndex = null);
+                      _promptController.clear();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: Icon(LucideIcons.x, size: 15, color: mutedColor),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
 
-        // Unified Composer Card
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          decoration: BoxDecoration(
-            color: surfaceColor,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: _isInputFocused
-                  ? accentColor
-                  : textColor.withValues(alpha: 0.13),
-              width: _isInputFocused ? 1.4 : 1,
+          // Unified Composer Card
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            decoration: BoxDecoration(
+              color: surfaceColor,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: _isInputFocused
+                    ? accentColor
+                    : textColor.withValues(alpha: 0.13),
+                width: _isInputFocused ? 1.4 : 1,
+              ),
             ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Top context / attachments strip
-              if (hasTopChips)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        if (activeFilePath != null)
-                          Container(
-                            margin: const EdgeInsets.only(right: 6),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: accentColor.withValues(alpha: 0.13),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: accentColor.withValues(alpha: 0.32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Context meter above the input field (was a pill in the
+                // bottom bar; now a slim, always-visible usage strip).
+                _buildContextMeter(
+                  chatState: chatState,
+                  selectedModel: selectedModel,
+                  hasOpenRouterKey: hasOpenRouterKey,
+                  textColor: textColor,
+                  mutedColor: mutedColor,
+                  accentColor: accentColor,
+                ),
+                // Top context / attachments strip
+                if (hasTopChips)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          if (activeFilePath != null)
+                            Container(
+                              margin: const EdgeInsets.only(right: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3.5,
                               ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  LucideIcons.file_code,
-                                  size: 12,
-                                  color: accentColor,
+                              decoration: BoxDecoration(
+                                color: accentColor.withValues(alpha: 0.13),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: accentColor.withValues(alpha: 0.32),
                                 ),
-                                const SizedBox(width: 5),
-                                ConstrainedBox(
-                                  constraints:
-                                      const BoxConstraints(maxWidth: 160),
-                                  child: Text(
-                                    p.basename(activeFilePath),
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: accentColor,
-                                      fontWeight: FontWeight.w500,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    LucideIcons.file_code,
+                                    size: 12,
+                                    color: accentColor,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 160,
+                                    ),
+                                    child: Text(
+                                      p.basename(activeFilePath),
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: accentColor,
+                                        fontWeight: FontWeight.w500,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 4),
-                                InkWell(
-                                  borderRadius: BorderRadius.circular(8),
-                                  onTap: () => setState(
-                                    () => _dismissedActiveFilePath =
-                                        activeFilePath,
-                                  ),
-                                  child: Tooltip(
-                                    message: l10n.hideFileFromContext,
-                                    child: Icon(
-                                      LucideIcons.x,
-                                      size: 12,
-                                      color: accentColor.withValues(alpha: 0.8),
+                                  const SizedBox(width: 4),
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(8),
+                                    onTap: () => setState(
+                                      () => _dismissedActiveFilePath =
+                                          activeFilePath,
+                                    ),
+                                    child: Tooltip(
+                                      message: l10n.hideFileFromContext,
+                                      child: Icon(
+                                        LucideIcons.x,
+                                        size: 12,
+                                        color: accentColor.withValues(
+                                          alpha: 0.8,
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ...chatState.queue.asMap().entries.map((entry) {
-                          final text = entry.value.text;
-                          return Container(
-                            margin: const EdgeInsets.only(right: 6),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: textColor.withValues(alpha: 0.06),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: textColor.withValues(alpha: 0.14),
+                                ],
                               ),
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  LucideIcons.list_ordered,
-                                  size: 12,
-                                  color: mutedColor,
-                                ),
-                                const SizedBox(width: 5),
-                                ConstrainedBox(
-                                  constraints: const BoxConstraints(maxWidth: 140),
-                                  child: Text(
-                                    text.isEmpty ? 'Вложение' : text,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 11, color: textColor),
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                InkWell(
-                                  onTap: () => ref
-                                      .read(roxumChatProvider.notifier)
-                                      .removeQueued(entry.key),
-                                  child: Icon(LucideIcons.x, size: 12, color: mutedColor),
-                                ),
-                              ],
-                            ),
-                          );
-                        }),
-                        ..._attachments.asMap().entries.map((entry) {
-                          final idx = entry.key;
-                          final att = entry.value;
-                          return Container(
-                            margin: const EdgeInsets.only(right: 6),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: textColor.withValues(alpha: 0.06),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: textColor.withValues(alpha: 0.14),
+                          ...chatState.queue.asMap().entries.map((entry) {
+                            final text = entry.value.text;
+                            return Container(
+                              margin: const EdgeInsets.only(right: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3.5,
                               ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  att.isImage
-                                      ? LucideIcons.image
-                                      : LucideIcons.paperclip,
-                                  size: 12,
-                                  color: accentColor,
+                              decoration: BoxDecoration(
+                                color: textColor.withValues(alpha: 0.06),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: textColor.withValues(alpha: 0.14),
                                 ),
-                                const SizedBox(width: 5),
-                                ConstrainedBox(
-                                  constraints:
-                                      const BoxConstraints(maxWidth: 130),
-                                  child: Text(
-                                    att.name,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: textColor,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                InkWell(
-                                  borderRadius: BorderRadius.circular(8),
-                                  onTap: () => setState(
-                                    () => _attachments.removeAt(idx),
-                                  ),
-                                  child: Icon(
-                                    LucideIcons.x,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    LucideIcons.list_ordered,
                                     size: 12,
                                     color: mutedColor,
                                   ),
+                                  const SizedBox(width: 5),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 140,
+                                    ),
+                                    child: Text(
+                                      text.isEmpty ? 'Вложение' : text,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: textColor,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  InkWell(
+                                    onTap: () => ref
+                                        .read(roxumChatProvider.notifier)
+                                        .removeQueued(entry.key),
+                                    child: Icon(
+                                      LucideIcons.x,
+                                      size: 12,
+                                      color: mutedColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                          ..._attachments.asMap().entries.map((entry) {
+                            final idx = entry.key;
+                            final att = entry.value;
+                            return Container(
+                              margin: const EdgeInsets.only(right: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: textColor.withValues(alpha: 0.06),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: textColor.withValues(alpha: 0.14),
                                 ),
-                              ],
-                            ),
-                          );
-                        }),
-                      ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    att.isImage
+                                        ? LucideIcons.image
+                                        : LucideIcons.paperclip,
+                                    size: 12,
+                                    color: accentColor,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 130,
+                                    ),
+                                    child: Text(
+                                      att.name,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: textColor,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(8),
+                                    onTap: () => setState(
+                                      () => _attachments.removeAt(idx),
+                                    ),
+                                    child: Icon(
+                                      LucideIcons.x,
+                                      size: 12,
+                                      color: mutedColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }),
+                        ],
+                      ),
                     ),
                   ),
-                ),
 
-              // Center: Clean full-width TextField
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  12,
-                  hasTopChips ? 4 : 10,
-                  12,
-                  4,
-                ),
-                child: TextField(
-                  controller: _promptController,
-                  focusNode: _promptFocusNode,
-                  cursorColor: accentColor,
-                  style: TextStyle(
-                    color: textColor,
-                    fontSize: 13.5,
-                    height: 1.4,
-                  ),
-                  minLines: 1,
-                  maxLines: 5,
-                  textInputAction: TextInputAction.newline,
-                  decoration: InputDecoration(
-                    hintText: chatState.chatMode == RoxumChatMode.agent
-                        ? l10n.describeTaskForAgentHint
-                        : l10n.askAboutCodeHint,
-                    hintStyle: TextStyle(
-                      color: mutedColor.withValues(alpha: 0.7),
+                // Center: Clean full-width TextField
+                Padding(
+                  padding: EdgeInsets.fromLTRB(12, hasTopChips ? 4 : 10, 12, 4),
+                  child: TextField(
+                    controller: _promptController,
+                    focusNode: _promptFocusNode,
+                    cursorColor: accentColor,
+                    style: TextStyle(
+                      color: textColor,
                       fontSize: 13.5,
+                      height: 1.4,
                     ),
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: EdgeInsets.zero,
+                    minLines: 1,
+                    maxLines: 5,
+                    textInputAction: TextInputAction.newline,
+                    decoration: InputDecoration(
+                      hintText: chatState.chatMode == RoxumChatMode.agent
+                          ? l10n.describeTaskForAgentHint
+                          : l10n.askAboutCodeHint,
+                      hintStyle: TextStyle(
+                        color: mutedColor.withValues(alpha: 0.7),
+                        fontSize: 13.5,
+                      ),
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.zero,
+                    ),
                   ),
                 ),
-              ),
 
-              // Bottom action bar inside card (height 36px)
-              Container(
-                height: 40,
-                padding: const EdgeInsets.fromLTRB(8, 0, 6, 0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(mainAxisSize: MainAxisSize.min, children: [
-                      _composerIconBtn(
-                        icon: LucideIcons.paperclip,
-                        tooltip: l10n.attachFileTooltip,
-                        color: mutedColor,
-                        onTap: chatState.isGenerating
-                            ? null
-                            : () => _pickAttachment(imagesOnly: false),
+                // Bottom action bar inside card (height 36px)
+                Container(
+                  height: 40,
+                  padding: const EdgeInsets.fromLTRB(8, 0, 6, 0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _composerIconBtn(
+                            icon: LucideIcons.paperclip,
+                            tooltip: l10n.attachFileTooltip,
+                            color: mutedColor,
+                            onTap: chatState.isGenerating
+                                ? null
+                                : () => _pickAttachment(imagesOnly: false),
+                          ),
+                          const SizedBox(width: 4),
+                          _composerIconBtn(
+                            icon: LucideIcons.image,
+                            tooltip: l10n.attachPhotoTooltip,
+                            color: mutedColor,
+                            onTap: chatState.isGenerating
+                                ? null
+                                : () => _pickAttachment(imagesOnly: true),
+                          ),
+                        ],
                       ),
                       const SizedBox(width: 4),
-                      _composerIconBtn(
-                        icon: LucideIcons.image,
-                        tooltip: l10n.attachPhotoTooltip,
-                        color: mutedColor,
-                        onTap: chatState.isGenerating
-                            ? null
-                            : () => _pickAttachment(imagesOnly: true),
+                      _buildCompactModePill(
+                        mode: chatState.chatMode,
+                        textColor: textColor,
+                        accentColor: accentColor,
+                        isDark: isDark,
+                        l10n: l10n,
                       ),
-                    ]),
-                    const SizedBox(width: 4),
-                    _buildCompactModePill(
-                      mode: chatState.chatMode,
-                      textColor: textColor,
-                      accentColor: accentColor,
-                      isDark: isDark,
-                      l10n: l10n,
-                    ),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: _buildCompactModelPill(
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: _buildCompactModelPill(
                           context: context,
                           models: models,
                           selectedModel: selectedModel,
@@ -1312,79 +1333,72 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                           surfaceColor: surfaceColor,
                           isDark: isDark,
                           l10n: l10n,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 4),
-                    _buildTelemetryPill(
-                      context: context,
-                      chatState: chatState,
-                      hasOpenRouterKey: hasOpenRouterKey,
-                      textColor: textColor,
-                      mutedColor: mutedColor,
-                      accentColor: accentColor,
-                      l10n: l10n,
-                    ),
-                    const SizedBox(width: 4),
-                    Builder(
-                      builder: (btnContext) {
-                        final queueReady = chatState.isGenerating && canSend;
-                        return Tooltip(
-                          message: chatState.isGenerating
-                              ? (queueReady
-                                  ? 'Стоп. Удерживайте: сразу или в очередь'
-                                  : l10n.stopGenerationTooltip)
-                              : l10n.sendAction,
-                          child: GestureDetector(
-                            onLongPress: queueReady
-                                ? () => _openQueueMenu(btnContext)
-                                : null,
-                            child: Material(
-                              color: chatState.isGenerating
-                                  ? Colors.redAccent
-                                  : (canSend
-                                      ? accentColor
-                                      : textColor.withValues(alpha: 0.12)),
-                              shape: const CircleBorder(),
-                              child: InkWell(
-                                customBorder: const CircleBorder(),
-                                onTap: chatState.isGenerating
-                                    ? () => ref
-                                        .read(roxumChatProvider.notifier)
-                                        .stopGeneration()
-                                    : (canSend ? _sendPrompt : null),
-                                child: SizedBox(
-                                  width: 32,
-                                  height: 32,
-                                  child: Icon(
-                                    chatState.isGenerating
-                                        ? Icons.stop_rounded
-                                        : LucideIcons.arrow_up,
-                                    size: 17,
-                                    color: chatState.isGenerating
-                                        ? Colors.white
-                                        : (canSend
-                                            ? (ThemeData.estimateBrightnessForColor(
-                                                        accentColor) ==
-                                                    Brightness.dark
-                                                ? Colors.white
-                                                : const Color(0xFF0F172A))
-                                            : mutedColor.withValues(alpha: 0.5)),
+                      const SizedBox(width: 4),
+                      Builder(
+                        builder: (btnContext) {
+                          final queueReady = chatState.isGenerating && canSend;
+                          return Tooltip(
+                            message: chatState.isGenerating
+                                ? (queueReady
+                                      ? 'Стоп. Удерживайте: сразу или в очередь'
+                                      : l10n.stopGenerationTooltip)
+                                : l10n.sendAction,
+                            child: GestureDetector(
+                              onLongPress: queueReady
+                                  ? () => _openQueueMenu(btnContext)
+                                  : null,
+                              child: Material(
+                                color: chatState.isGenerating
+                                    ? Colors.redAccent
+                                    : (canSend
+                                          ? accentColor
+                                          : textColor.withValues(alpha: 0.12)),
+                                shape: const CircleBorder(),
+                                child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: chatState.isGenerating
+                                      ? () => ref
+                                            .read(roxumChatProvider.notifier)
+                                            .stopGeneration()
+                                      : (canSend ? _sendPrompt : null),
+                                  child: SizedBox(
+                                    width: 32,
+                                    height: 32,
+                                    child: Icon(
+                                      chatState.isGenerating
+                                          ? Icons.stop_rounded
+                                          : LucideIcons.arrow_up,
+                                      size: 17,
+                                      color: chatState.isGenerating
+                                          ? Colors.white
+                                          : (canSend
+                                                ? (ThemeData.estimateBrightnessForColor(
+                                                            accentColor,
+                                                          ) ==
+                                                          Brightness.dark
+                                                      ? Colors.white
+                                                      : const Color(0xFF0F172A))
+                                                : mutedColor.withValues(
+                                                    alpha: 0.5,
+                                                  )),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
+        ],
+      ),
     );
   }
 
@@ -1414,15 +1428,21 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
 
   Future<void> _openQueueMenu(BuildContext btnContext) async {
     final box = btnContext.findRenderObject() as RenderBox?;
-    final overlay = Overlay.of(btnContext).context.findRenderObject() as RenderBox?;
+    final overlay =
+        Overlay.of(btnContext).context.findRenderObject() as RenderBox?;
     if (box == null || overlay == null) return;
     final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
     final scheme = Theme.of(btnContext).colorScheme;
     const width = 108.0;
     const menuHeight = 84.0;
-    final left = (origin.dx + box.size.width - width)
-        .clamp(12.0, overlay.size.width - width - 12);
-    final top = (origin.dy - menuHeight - 14).clamp(8.0, overlay.size.height - menuHeight);
+    final left = (origin.dx + box.size.width - width).clamp(
+      12.0,
+      overlay.size.width - width - 12,
+    );
+    final top = (origin.dy - menuHeight - 14).clamp(
+      8.0,
+      overlay.size.height - menuHeight,
+    );
     final choice = await showGeneralDialog<String>(
       context: btnContext,
       barrierDismissible: true,
@@ -1462,13 +1482,13 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 shadowColor: Colors.black54,
                 borderRadius: BorderRadius.circular(16),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 4,
+                    horizontal: 4,
+                  ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
-                    children: [
-                      item('now', 'Сразу'),
-                      item('queue', 'Очередь'),
-                    ],
+                    children: [item('now', 'Сразу'), item('queue', 'Очередь')],
                   ),
                 ),
               ),
@@ -1513,8 +1533,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 color: isAgent
                     ? accentColor.withValues(alpha: 0.16)
                     : (isDark
-                        ? Colors.white.withValues(alpha: 0.06)
-                        : Colors.black.withValues(alpha: 0.05)),
+                          ? Colors.white.withValues(alpha: 0.06)
+                          : Colors.black.withValues(alpha: 0.05)),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
                   color: isAgent
@@ -1632,7 +1652,11 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(LucideIcons.plug, size: 12, color: Colors.orangeAccent),
+              const Icon(
+                LucideIcons.plug,
+                size: 12,
+                color: Colors.orangeAccent,
+              ),
               const SizedBox(width: 4),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 108),
@@ -1668,15 +1692,15 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         height: 26,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
-            color: textColor.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: textColor.withValues(alpha: 0.11)),
-          ),
+          color: textColor.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: textColor.withValues(alpha: 0.11)),
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(LucideIcons.sparkles, size: 12, color: accentColor),
-            const SizedBox(width: 4),
+            _modelAvatar(selectedModel, size: 16),
+            const SizedBox(width: 5),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 108),
               child: Text(
@@ -1699,11 +1723,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               ),
             ] else ...[
               const SizedBox(width: 2),
-              Icon(
-                LucideIcons.chevron_down,
-                size: 12,
-                color: mutedColor,
-              ),
+              Icon(LucideIcons.chevron_down, size: 12, color: mutedColor),
             ],
           ],
         ),
@@ -1711,58 +1731,117 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     );
   }
 
-  Widget _buildTelemetryPill({
-    required BuildContext context,
+  /// Compact context-usage meter shown above the input field: last turn's
+  /// prompt/completion/reasoning tokens plus % of the selected model's
+  /// context window. Tap opens the detailed telemetry sheet.
+  Widget _buildContextMeter({
     required RoxumChatState chatState,
+    required RoxumModelOption? selectedModel,
     required bool hasOpenRouterKey,
     required Color textColor,
     required Color mutedColor,
     required Color accentColor,
-    required AppLocalizations l10n,
   }) {
-    final total = chatState.sessionUsage.totalTokens;
-    final compactLabel = total >= 1000
-        ? '${(total / 1000).toStringAsFixed(1)}k'
-        : (total > 0 ? '$total' : '0');
+    if (selectedModel == null) return const SizedBox.shrink();
+    final turns = chatState.currentSession.turns;
+    RoxumConversationTurn? last;
+    for (final t in turns.reversed) {
+      if (t.usage.totalTokens > 0) {
+        last = t;
+        break;
+      }
+    }
+    final session = chatState.sessionUsage;
+    final prompt = last?.usage.promptTokens ?? session.promptTokens;
+    final completion = last?.usage.completionTokens ?? session.completionTokens;
+    var reasoning = last?.usage.reasoningTokens ?? 0;
+    var reasoningEstimated = false;
+    if (reasoning == 0 && (last?.reasoningText.isNotEmpty ?? false)) {
+      reasoning = last!.reasoningText.length ~/ 4;
+      reasoningEstimated = true;
+    }
+    final window = selectedModel.contextWindowTokens;
+    final pct = window > 0 ? (prompt / window).clamp(0.0, 1.0) : 0.0;
+    String fmt(int v) => RoxumModelOption.formatTokenCount(v);
 
-    return Tooltip(
-      message: l10n.tokenUsageAndLimitsTooltip,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => _showUsageTelemetrySheet(
-          context: context,
-          hasOpenRouterKey: hasOpenRouterKey,
-          accentColor: accentColor,
-        ),
-        child: Container(
-          height: 26,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          decoration: BoxDecoration(
-            color: textColor.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: textColor.withValues(alpha: 0.11)),
+    Widget seg(IconData icon, String label, Color color) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 11, color: color),
+        const SizedBox(width: 3),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: textColor.withValues(alpha: 0.8),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(LucideIcons.gauge, size: 12, color: accentColor),
-              const SizedBox(width: 4),
-              Text(
-                compactLabel,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w500,
-                  color: textColor.withValues(alpha: 0.9),
+        ),
+      ],
+    );
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => _showUsageTelemetrySheet(
+        context: context,
+        hasOpenRouterKey: hasOpenRouterKey,
+        accentColor: accentColor,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 7, 12, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(LucideIcons.gauge, size: 12, color: accentColor),
+                const SizedBox(width: 5),
+                Text(
+                  'Контекст',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: mutedColor,
+                  ),
+                ),
+                const Spacer(),
+                seg(
+                  LucideIcons.arrow_down,
+                  fmt(prompt),
+                  const Color(0xFF38BDF8),
+                ),
+                const SizedBox(width: 10),
+                seg(
+                  LucideIcons.arrow_up,
+                  fmt(completion),
+                  const Color(0xFF22C55E),
+                ),
+                const SizedBox(width: 10),
+                seg(
+                  LucideIcons.brain,
+                  '${reasoningEstimated ? '~' : ''}${fmt(reasoning)}',
+                  const Color(0xFFA78BFA),
+                ),
+              ],
+            ),
+            const SizedBox(height: 5),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: pct,
+                minHeight: 3,
+                backgroundColor: textColor.withValues(alpha: 0.1),
+                valueColor: AlwaysStoppedAnimation(
+                  pct > 0.9 ? Colors.redAccent : accentColor,
                 ),
               ),
-              const SizedBox(width: 2),
-              Icon(
-                LucideIcons.chevron_down,
-                size: 12,
-                color: mutedColor,
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${fmt(prompt)} / ${fmt(window)} · ${(pct * 100).round()}% окна модели',
+              style: TextStyle(fontSize: 10.5, color: mutedColor),
+            ),
+          ],
         ),
       ),
     );
@@ -1815,7 +1894,11 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(LucideIcons.arrow_down, size: 16, color: accentColor),
+                  leading: Icon(
+                    LucideIcons.arrow_down,
+                    size: 16,
+                    color: accentColor,
+                  ),
                   title: Text(l10n.promptTokensLabel),
                   trailing: Text(
                     '${u.promptTokens}',
@@ -1825,7 +1908,11 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(LucideIcons.arrow_up, size: 16, color: accentColor),
+                  leading: Icon(
+                    LucideIcons.arrow_up,
+                    size: 16,
+                    color: accentColor,
+                  ),
                   title: Text(l10n.completionTokensLabel),
                   trailing: Text(
                     '${u.completionTokens}',
@@ -1953,9 +2040,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
       decoration: BoxDecoration(
         color: surfaceColor,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: accentColor.withValues(alpha: 0.4),
-        ),
+        border: Border.all(color: accentColor.withValues(alpha: 0.4)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2026,7 +2111,10 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                     ),
                     child: Text(
                       l10n.undoAction,
-                      style: const TextStyle(fontSize: 11.5, color: Color(0xFFEF4444)),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: Color(0xFFEF4444),
+                      ),
                     ),
                   ),
                   TextButton(
@@ -2039,7 +2127,10 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                     ),
                     child: Text(
                       l10n.acceptAction,
-                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF22C55E)),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: Color(0xFF22C55E),
+                      ),
                     ),
                   ),
                 ],
@@ -2169,8 +2260,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     }
 
     final isAgent = chatState.chatMode == RoxumChatMode.agent;
-    final activeFileName =
-        activeFilePath != null ? p.basename(activeFilePath) : null;
+    final activeFileName = activeFilePath != null
+        ? p.basename(activeFilePath)
+        : null;
 
     final List<({IconData icon, String title, String prompt})> quickCards;
     if (isAgent) {
@@ -2274,11 +2366,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               Text(
                 isAgent ? l10n.roxumAgentEmptyDesc : l10n.roxumAskEmptyDesc,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.4,
-                  color: mutedColor,
-                ),
+                style: TextStyle(fontSize: 12, height: 1.4, color: mutedColor),
               ),
               const SizedBox(height: 16),
               for (final card in quickCards)
@@ -2396,8 +2484,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                                           color: textColor.withValues(
                                             alpha: 0.08,
                                           ),
-                                          borderRadius:
-                                              BorderRadius.circular(6),
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
                                         ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
@@ -2409,8 +2498,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                                             ),
                                             const SizedBox(width: 4),
                                             ConstrainedBox(
-                                              constraints:
-                                                  const BoxConstraints(
+                                              constraints: const BoxConstraints(
                                                 maxWidth: 150,
                                               ),
                                               child: Text(
@@ -2469,7 +2557,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                                 _promptController.text = turn.userRequest;
                                 _promptFocusNode.requestFocus();
                               } else if (action == 'retry') {
-                                ref.read(roxumChatProvider.notifier).sendPrompt(
+                                ref
+                                    .read(roxumChatProvider.notifier)
+                                    .sendPrompt(
                                       turn.userRequest,
                                       truncateFromIndex: index,
                                     );
@@ -2500,7 +2590,10 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                                 value: 'retry',
                                 child: Row(
                                   children: [
-                                    const Icon(LucideIcons.refresh_cw, size: 15),
+                                    const Icon(
+                                      LucideIcons.refresh_cw,
+                                      size: 15,
+                                    ),
                                     const SizedBox(width: 8),
                                     Text(l10n.retryAction),
                                   ],
@@ -2587,81 +2680,194 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
   }) {
     final widgets = <Widget>[];
     final items = turn.timeline;
-    final reasonings = <RoxumTimelineItem>[];
-    final tools = <RoxumToolCallRecord>[];
-    final edits = <RoxumPendingEdit>[];
-    RoxumTimelineItem? lastText;
-    var lastTextIndex = -1;
 
-    for (var i = 0; i < items.length; i++) {
+    // Final-text item: the last non-empty text item with a visible body.
+    // Intermediate per-step narration is intentionally not rendered (it only
+    // flickered in and out as steps replaced each other); the MCP
+    // availability note is always kept.
+    var lastTextIndex = -1;
+    for (var i = items.length - 1; i >= 0; i--) {
       final item = items[i];
-      switch (item.kind) {
-        case RoxumTimelineKind.reasoning:
-          if (item.text.trim().isNotEmpty) reasonings.add(item);
-        case RoxumTimelineKind.toolCall:
-          final call = item.toolCall;
-          if (call != null) tools.add(call);
-        case RoxumTimelineKind.fileEdit:
-          final edit = item.fileEdit;
-          if (edit != null) edits.add(edit);
-        case RoxumTimelineKind.text:
-          final visible = InlineToolCalls.strip(item.text);
-          if (visible.isNotEmpty) {
-            lastText = item;
-            lastTextIndex = i;
-          }
+      if (item.kind == RoxumTimelineKind.text &&
+          InlineToolCalls.strip(item.text).trim().isNotEmpty) {
+        lastTextIndex = i;
+        break;
       }
     }
 
-    if (reasonings.isNotEmpty) {
-      final text = reasonings.map((e) => e.text.trim()).join('\n\n');
-      final summed = reasonings.fold<int>(0, (sum, e) => sum + e.durationMs);
-      widgets.add(
-        RoxumThinkingCard(
-          reasoningText: text,
-          durationMs: summed > 0 ? summed : turn.thinkingDurationMs,
-          isStreaming: isGeneratingThis &&
-              items.isNotEmpty &&
-              items.last.kind == RoxumTimelineKind.reasoning,
-          surfaceColor: surfaceColor,
-          textColor: textColor,
-        ),
-      );
-    }
+    // One merged thinking card, anchored at the first reasoning item.
+    // Per-step cards repeated "Thinking · 2s" on every step and buried the
+    // actual tool calls.
+    final reasoningItems = items
+        .where(
+          (e) =>
+              e.kind == RoxumTimelineKind.reasoning && e.text.trim().isNotEmpty,
+        )
+        .toList();
+    final firstReasoningIndex = reasoningItems.isEmpty
+        ? -1
+        : items.indexOf(reasoningItems.first);
+    final mergedReasoningText = reasoningItems
+        .map((e) => e.text.trim())
+        .join('\n\n');
+    final summedReasoningMs = reasoningItems.fold<int>(
+      0,
+      (s, e) => s + e.durationMs,
+    );
 
-    if (tools.isNotEmpty) {
+    final toolBuffer = <RoxumToolCallRecord>[];
+    void flushTools() {
+      if (toolBuffer.isEmpty) return;
       widgets.add(
         RoxumAgentTimeline(
-          toolCalls: tools,
+          toolCalls: List.of(toolBuffer),
           surfaceColor: surfaceColor,
           textColor: textColor,
           onOpenFile: (fp) => ref.read(editorProvider.notifier).openFile(fp),
         ),
       );
+      toolBuffer.clear();
     }
 
-    for (final edit in edits) {
-      widgets.add(_buildDiffCard(edit, surfaceColor, textColor));
-    }
-
-    if (lastText != null) {
-      final visible = InlineToolCalls.strip(lastText.text);
-      if (visible.isNotEmpty) {
-        widgets.add(
-          Padding(
-            padding: const EdgeInsets.only(top: 4, bottom: 8),
-            child: _buildAssistantTextCard(
-              text: visible,
-              isError: turn.isError && lastTextIndex == items.length - 1,
-              surfaceColor: surfaceColor,
-              textColor: textColor,
-              accentColor: accentColor,
-            ),
-          ),
-        );
+    for (var i = 0; i < items.length; i++) {
+      final item = items[i];
+      switch (item.kind) {
+        case RoxumTimelineKind.reasoning:
+          flushTools();
+          if (i == firstReasoningIndex) {
+            widgets.add(
+              RoxumThinkingCard(
+                reasoningText: mergedReasoningText,
+                durationMs: summedReasoningMs > 0
+                    ? summedReasoningMs
+                    : turn.thinkingDurationMs,
+                isStreaming:
+                    isGeneratingThis &&
+                    items.isNotEmpty &&
+                    items.last.kind == RoxumTimelineKind.reasoning,
+                surfaceColor: surfaceColor,
+                textColor: textColor,
+              ),
+            );
+          }
+        case RoxumTimelineKind.toolCall:
+          final call = item.toolCall;
+          if (call != null) toolBuffer.add(call);
+        case RoxumTimelineKind.fileEdit:
+          flushTools();
+          final edit = item.fileEdit;
+          if (edit != null) {
+            widgets.add(_buildDiffCard(edit, surfaceColor, textColor));
+          }
+        case RoxumTimelineKind.text:
+          flushTools();
+          final isMcpNote = item.id == 'mcp_availability';
+          if (!isMcpNote && i != lastTextIndex) break;
+          final visible = InlineToolCalls.strip(item.text);
+          if (visible.trim().isNotEmpty) {
+            widgets.add(
+              isMcpNote
+                  ? _buildMcpAvailabilityCard(
+                      visible,
+                      surfaceColor,
+                      textColor,
+                      accentColor,
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 4, bottom: 8),
+                      child: _buildAssistantTextCard(
+                        text: visible,
+                        isError: turn.isError && i == items.length - 1,
+                        surfaceColor: surfaceColor,
+                        textColor: textColor,
+                        accentColor: accentColor,
+                      ),
+                    ),
+            );
+          }
       }
     }
+    flushTools();
     return widgets;
+  }
+
+  /// Dedicated card for the per-turn MCP availability note (item id
+  /// `mcp_availability`): parses "серверов — N, ... инструментов — M" and
+  /// renders a compact status row instead of a plain text bubble.
+  Widget _buildMcpAvailabilityCard(
+    String text,
+    Color surfaceColor,
+    Color textColor,
+    Color accentColor,
+  ) {
+    final numbers = RegExp(
+      r'—\s*(\d+)',
+    ).allMatches(text).map((m) => m.group(1)).toList();
+    final servers = numbers.isNotEmpty ? numbers[0] : '?';
+    final tools = numbers.length > 1 ? numbers[1] : '?';
+    const green = Color(0xFF22C55E);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _showMcpServersDialog(context, accentColor),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: green.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: green.withValues(alpha: 0.35)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 26,
+                height: 26,
+                decoration: const BoxDecoration(
+                  color: green,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: const Icon(
+                  LucideIcons.blocks,
+                  size: 13,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'MCP-серверы подключены: $servers',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      '$tools инструментов доступно · вызовы MCP появятся ниже',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: textColor.withValues(alpha: 0.65),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                LucideIcons.chevron_right,
+                size: 15,
+                color: textColor.withValues(alpha: 0.5),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildDiffCard(
@@ -2676,9 +2882,12 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
       isPending: isPending,
       surfaceColor: surfaceColor,
       textColor: textColor,
-      onOpenFile: () => ref.read(editorProvider.notifier).openFile(edit.filePath),
-      onKeep: () => ref.read(roxumChatProvider.notifier).keepEdit(edit.filePath),
-      onUndo: () => ref.read(roxumChatProvider.notifier).undoEdit(edit.filePath),
+      onOpenFile: () =>
+          ref.read(editorProvider.notifier).openFile(edit.filePath),
+      onKeep: () =>
+          ref.read(roxumChatProvider.notifier).keepEdit(edit.filePath),
+      onUndo: () =>
+          ref.read(roxumChatProvider.notifier).undoEdit(edit.filePath),
     );
   }
 
@@ -2688,28 +2897,34 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     required Color textColor,
   }) {
     final status = ref.read(roxumChatProvider).statusLine;
-    final label =
+    final baseLabel =
         (status == null || status.isEmpty || status.startsWith('Thinking'))
-            ? 'Working'
-            : status;
+        ? 'Working'
+        : status;
+    final usageTokens = ref.read(roxumChatProvider).sessionUsage.totalTokens;
+    final budgetLabel = usageTokens > 0
+        ? ' · ${usageTokens >= 1000 ? '${(usageTokens / 1000).toStringAsFixed(1)}k' : usageTokens} ток.'
+        : '';
+    final label = '$baseLabel$budgetLabel';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: textColor.withValues(alpha: 0.72),
-              ),
-            )
-                .animate(onPlay: (c) => c.repeat())
-                .shimmer(duration: 1300.ms, color: textColor),
+            child:
+                Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: textColor.withValues(alpha: 0.72),
+                      ),
+                    )
+                    .animate(onPlay: (c) => c.repeat())
+                    .shimmer(duration: 1300.ms, color: textColor),
           ),
         ],
       ),
@@ -2761,18 +2976,14 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
           rowStripeColor: textColor.withValues(alpha: 0.03),
           overflow: TableOverflow.wrap,
         ),
-        hr: HrStyle(
-          color: textColor.withValues(alpha: 0.14),
-          thickness: 1,
-        ),
-        link: LinkStyle(
-          color: inlineAccent,
-        ),
+        hr: HrStyle(color: textColor.withValues(alpha: 0.14), thickness: 1),
+        link: LinkStyle(color: inlineAccent),
       ),
       codeBuilder: (ctx, name, code, closed) {
         final isShell = _isShellCommandBlock(name, code);
         final ed = ref.read(editorProvider);
-        final activeFile = (ed.openFiles.isNotEmpty &&
+        final activeFile =
+            (ed.openFiles.isNotEmpty &&
                 ed.activeTabIndex >= 0 &&
                 ed.activeTabIndex < ed.openFiles.length)
             ? ed.openFiles[ed.activeTabIndex]
@@ -2795,9 +3006,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   final panel = ref.read(panelProvider.notifier);
                   panel.selectTab(PanelTab.terminal);
                   panel.openPanel();
-                  ref
-                      .read(terminalTabsProvider.notifier)
-                      .sendCommand(cleaned);
+                  ref.read(terminalTabsProvider.notifier).sendCommand(cleaned);
                 }
               : null,
           onInsertIntoEditor: (!isShell)
@@ -2819,9 +3028,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         decoration: BoxDecoration(
           color: Colors.redAccent.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: Colors.redAccent.withValues(alpha: 0.35),
-          ),
+          border: Border.all(color: Colors.redAccent.withValues(alpha: 0.35)),
         ),
         child: markdown,
       );
@@ -2892,8 +3099,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         if (File(candidatePath).existsSync()) {
           await ref.read(editorProvider.notifier).openFile(candidatePath);
           final ed = ref.read(editorProvider);
-          final openedIdx =
-              ed.openFiles.indexWhere((f) => f.path == candidatePath);
+          final openedIdx = ed.openFiles.indexWhere(
+            (f) => f.path == candidatePath,
+          );
           if (openedIdx >= 0) {
             target = ed.openFiles[openedIdx];
             payload = lines.skip(1).join('\n').trimLeft();
@@ -2905,7 +3113,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     if (target == null) return;
     final ctrl = target.controller;
     final hasSelection = !ctrl.selection.isCollapsed;
-    final looksLikeFullFile = !hasSelection &&
+    final looksLikeFullFile =
+        !hasSelection &&
         lines.length >= 12 &&
         (payload.trimLeft().startsWith('import ') ||
             payload.trimLeft().startsWith('library ') ||
@@ -2933,7 +3142,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     Color textColor,
   ) {
     final l10n = AppLocalizations.of(context)!;
-    final hitStepLimit = turn.aiResponse.contains('Достигнут лимит шагов') ||
+    final hitStepLimit =
+        turn.aiResponse.contains('Достигнут лимит шагов') ||
         turn.aiResponse.contains('Step limit reached');
     final muted = textColor.withValues(alpha: 0.55);
     return Padding(
@@ -2946,9 +3156,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               padding: const EdgeInsets.only(bottom: 6),
               child: FilledButton.tonalIcon(
                 onPressed: () {
-                  ref.read(roxumChatProvider.notifier).sendPrompt(
-                        l10n.continueExecutionPrompt,
-                      );
+                  ref
+                      .read(roxumChatProvider.notifier)
+                      .sendPrompt(l10n.continueExecutionPrompt);
                 },
                 icon: const Icon(Icons.play_arrow_rounded, size: 16),
                 label: Text(
@@ -2978,18 +3188,13 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(8),
                   onTap: () {
-                    ref.read(roxumChatProvider.notifier).sendPrompt(
-                          turn.userRequest,
-                          truncateFromIndex: index,
-                        );
+                    ref
+                        .read(roxumChatProvider.notifier)
+                        .sendPrompt(turn.userRequest, truncateFromIndex: index);
                   },
                   child: Padding(
                     padding: const EdgeInsets.all(7),
-                    child: Icon(
-                      LucideIcons.refresh_cw,
-                      size: 14,
-                      color: muted,
-                    ),
+                    child: Icon(LucideIcons.refresh_cw, size: 14, color: muted),
                   ),
                 ),
               ),
@@ -3009,11 +3214,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   },
                   child: Padding(
                     padding: const EdgeInsets.all(7),
-                    child: Icon(
-                      LucideIcons.copy,
-                      size: 14,
-                      color: muted,
-                    ),
+                    child: Icon(LucideIcons.copy, size: 14, color: muted),
                   ),
                 ),
               ),
@@ -3206,16 +3407,13 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     }
   }
 
-
   Future<void> _showMcpServersDialog(
     BuildContext context,
     Color accentColor,
   ) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const McpCenterScreen(),
-      ),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const McpCenterScreen()));
   }
 
   Future<void> _showComposerMenu({
@@ -3235,7 +3433,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
       builder: (sheetCtx) {
         final height = MediaQuery.sizeOf(sheetCtx).height;
         return Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheetCtx).bottom),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(sheetCtx).bottom,
+          ),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: height * 0.62),
             child: _ComposerMenuCard(
@@ -3252,6 +3452,41 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
       },
     );
   }
+}
+
+/// Colored monogram avatar for a model, keyed by [RoxumModelOption.iconFamily].
+Widget _modelAvatar(RoxumModelOption model, {double size = 22}) {
+  final (color, label) = switch (model.iconFamily) {
+    'claude' => (const Color(0xFFD97757), 'Cl'),
+    'gemini' => (const Color(0xFF4285F4), 'Ge'),
+    'gemma' => (const Color(0xFF5B8DEF), 'Gm'),
+    'openai' => (const Color(0xFF10A37F), 'AI'),
+    'llama' => (const Color(0xFF0082FB), 'La'),
+    'qwen' => (const Color(0xFF6C4CF1), 'Qw'),
+    'deepseek' => (const Color(0xFF4D6BFE), 'Ds'),
+    'mistral' => (const Color(0xFFFF7000), 'Mi'),
+    'grok' => (const Color(0xFF8E8EA0), 'Gr'),
+    'nvidia' => (const Color(0xFF76B900), 'Nv'),
+    'phi' => (const Color(0xFF00BCF2), 'Ph'),
+    'groq' => (const Color(0xFFF55036), 'Gq'),
+    'local' => (const Color(0xFF9CA3AF), 'Lo'),
+    _ => (const Color(0xFF64748B), 'AI'),
+  };
+  return Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    alignment: Alignment.center,
+    child: Text(
+      label,
+      style: TextStyle(
+        color: Colors.white,
+        fontSize: size * 0.36,
+        fontWeight: FontWeight.w700,
+        height: 1,
+      ),
+    ),
+  );
 }
 
 class _ComposerMenuCard extends ConsumerStatefulWidget {
@@ -3285,23 +3520,25 @@ class _ComposerMenuCardState extends ConsumerState<_ComposerMenuCard> {
   static const _efforts = ['auto', 'off', 'low', 'medium', 'high'];
 
   String _effortTitle(String value) => switch (value) {
-        'off' => 'Выкл',
-        'low' => 'Низкое',
-        'medium' => 'Среднее',
-        'high' => 'Высокое',
-        _ => 'По умолчанию',
-      };
+    'off' => 'Выкл',
+    'low' => 'Низкое',
+    'medium' => 'Среднее',
+    'high' => 'Высокое',
+    _ => 'По умолчанию',
+  };
 
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final chat = ref.watch(roxumChatProvider);
-    final models = ref.read(roxumChatProvider.notifier).availableModels(settings);
+    final models = ref
+        .read(roxumChatProvider.notifier)
+        .availableModels(settings);
     final shown = models.isEmpty ? widget.models : models;
     final selected = shown.cast<RoxumModelOption?>().firstWhere(
-          (m) => m!.id == (chat.selectedModelId ?? widget.selectedId),
-          orElse: () => shown.isEmpty ? null : shown.first,
-        );
+      (m) => m!.id == (chat.selectedModelId ?? widget.selectedId),
+      orElse: () => shown.isEmpty ? null : shown.first,
+    );
     final connection = AiConnection.findForModel(
       selected?.id,
       settings.aiConnectionsJson,
@@ -3324,11 +3561,7 @@ class _ComposerMenuCardState extends ConsumerState<_ComposerMenuCard> {
     );
   }
 
-  Widget _rootPage(
-    RoxumModelOption? selected,
-    String effort,
-    Color line,
-  ) {
+  Widget _rootPage(RoxumModelOption? selected, String effort, Color line) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -3434,6 +3667,52 @@ class _ComposerMenuCardState extends ConsumerState<_ComposerMenuCard> {
     );
   }
 
+  Widget _modelBadges(RoxumModelOption m) {
+    Widget badge(IconData icon, String label, Color color) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 10, color: color),
+          const SizedBox(width: 3),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+    return Wrap(
+      spacing: 4,
+      runSpacing: 3,
+      children: [
+        badge(
+          LucideIcons.database,
+          RoxumModelOption.formatTokenCount(m.contextWindowTokens),
+          widget.accentColor,
+        ),
+        if (m.supportsVision)
+          badge(LucideIcons.eye, 'Vision', const Color(0xFF38BDF8)),
+        if (m.supportsReasoning)
+          badge(LucideIcons.brain, 'Thinking', const Color(0xFFA78BFA)),
+        if (m.supportsImageGen)
+          badge(LucideIcons.image, 'Image', const Color(0xFFF472B6)),
+        if (m.supportsVideoGen)
+          badge(LucideIcons.video, 'Video', const Color(0xFFFB923C)),
+        if (m.supportsTools)
+          badge(LucideIcons.wrench, 'Tools', const Color(0xFF22C55E)),
+      ],
+    );
+  }
+
   Widget _modelPage(
     List<RoxumModelOption> models,
     String? selectedId,
@@ -3443,13 +3722,13 @@ class _ComposerMenuCardState extends ConsumerState<_ComposerMenuCard> {
     final filtered = q.isEmpty
         ? models
         : models
-            .where(
-              (m) =>
-                  m.name.toLowerCase().contains(q) ||
-                  m.model.toLowerCase().contains(q) ||
-                  m.provider.toLowerCase().contains(q),
-            )
-            .toList();
+              .where(
+                (m) =>
+                    m.name.toLowerCase().contains(q) ||
+                    m.model.toLowerCase().contains(q) ||
+                    m.provider.toLowerCase().contains(q),
+              )
+              .toList();
     final groups = <String, List<RoxumModelOption>>{};
     for (final m in filtered) {
       groups.putIfAbsent(m.provider, () => []).add(m);
@@ -3468,7 +3747,11 @@ class _ComposerMenuCardState extends ConsumerState<_ComposerMenuCard> {
               isDense: true,
               hintText: 'Поиск моделей...',
               hintStyle: TextStyle(fontSize: 13.5, color: widget.mutedColor),
-              prefixIcon: Icon(LucideIcons.search, size: 16, color: widget.mutedColor),
+              prefixIcon: Icon(
+                LucideIcons.search,
+                size: 16,
+                color: widget.mutedColor,
+              ),
               filled: true,
               fillColor: widget.textColor.withValues(alpha: 0.05),
               contentPadding: const EdgeInsets.symmetric(vertical: 8),
@@ -3484,7 +3767,10 @@ class _ComposerMenuCardState extends ConsumerState<_ComposerMenuCard> {
         SizedBox(
           height: filtered.isEmpty
               ? 64
-              : (filtered.length * 38.0 + groups.length * 26.0).clamp(72.0, 220.0),
+              : (filtered.length * 56.0 + groups.length * 26.0).clamp(
+                  72.0,
+                  340.0,
+                ),
           child: filtered.isEmpty
               ? Center(
                   child: Text(
@@ -3510,7 +3796,9 @@ class _ComposerMenuCardState extends ConsumerState<_ComposerMenuCard> {
                       for (final m in entry.value)
                         InkWell(
                           onTap: () {
-                            ref.read(roxumChatProvider.notifier).selectModel(m.id);
+                            ref
+                                .read(roxumChatProvider.notifier)
+                                .selectModel(m.id);
                             Navigator.of(context).pop();
                           },
                           child: Padding(
@@ -3520,18 +3808,28 @@ class _ComposerMenuCardState extends ConsumerState<_ComposerMenuCard> {
                             ),
                             child: Row(
                               children: [
+                                _modelAvatar(m, size: 30),
+                                const SizedBox(width: 10),
                                 Expanded(
-                                  child: Text(
-                                    m.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 14.5,
-                                      fontWeight: m.id == selectedId
-                                          ? FontWeight.w600
-                                          : FontWeight.w400,
-                                      color: widget.textColor,
-                                    ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        m.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: m.id == selectedId
+                                              ? FontWeight.w600
+                                              : FontWeight.w400,
+                                          color: widget.textColor,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      _modelBadges(m),
+                                    ],
                                   ),
                                 ),
                                 if (m.id == selectedId)
@@ -3575,8 +3873,9 @@ class _ComposerMenuCardState extends ConsumerState<_ComposerMenuCard> {
                       _effortTitle(level),
                       style: TextStyle(
                         fontSize: 14.5,
-                        fontWeight:
-                            level == effort ? FontWeight.w600 : FontWeight.w400,
+                        fontWeight: level == effort
+                            ? FontWeight.w600
+                            : FontWeight.w400,
                         color: widget.textColor,
                       ),
                     ),

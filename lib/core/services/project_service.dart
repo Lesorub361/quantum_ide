@@ -93,7 +93,9 @@ class ProjectService extends StateNotifier<List<Project>> {
         'SD export [${project.name}]: copied=${result.copiedFiles}, skipped=${result.skippedFiles}, apks=${result.copiedApks} -> ${result.destinationPath}',
       );
     } else {
-      TalkerService.error('SD export failed [${project.name}]: ${result.errorMessage}');
+      TalkerService.error(
+        'SD export failed [${project.name}]: ${result.errorMessage}',
+      );
     }
     return result;
   }
@@ -142,7 +144,9 @@ class ProjectService extends StateNotifier<List<Project>> {
       skippedFiles: totalSkipped,
       copiedApks: totalApks,
       destinationPath: _externalPath,
-      errorMessage: exportedProjects == 0 && lastError != null ? lastError : null,
+      errorMessage: exportedProjects == 0 && lastError != null
+          ? lastError
+          : null,
     );
 
     if (summary.isSuccess) {
@@ -155,7 +159,9 @@ class ProjectService extends StateNotifier<List<Project>> {
     return summary;
   }
 
-  Future<SdCardExportResult> _exportSingleProjectToSdCard(Project project) async {
+  Future<SdCardExportResult> _exportSingleProjectToSdCard(
+    Project project,
+  ) async {
     final destRoot = p.join(_externalPath, project.name);
     final sourceDir = Directory(project.path);
     if (!await sourceDir.exists()) {
@@ -192,7 +198,10 @@ class ProjectService extends StateNotifier<List<Project>> {
         if (!await dst.exists()) {
           await dst.create(recursive: true);
         }
-        await for (final entity in src.list(recursive: false, followLinks: false)) {
+        await for (final entity in src.list(
+          recursive: false,
+          followLinks: false,
+        )) {
           if (await FileSystemEntity.isLink(entity.path)) continue;
           final name = p.basename(entity.path);
           if (entity is Directory) {
@@ -230,7 +239,10 @@ class ProjectService extends StateNotifier<List<Project>> {
       for (final buildDir in apkSearchDirs) {
         if (!await buildDir.exists()) continue;
         try {
-          await for (final entity in buildDir.list(recursive: true, followLinks: false)) {
+          await for (final entity in buildDir.list(
+            recursive: true,
+            followLinks: false,
+          )) {
             if (entity is! File) continue;
             if (!entity.path.toLowerCase().endsWith('.apk')) continue;
             if (await FileSystemEntity.isLink(entity.path)) continue;
@@ -238,7 +250,10 @@ class ProjectService extends StateNotifier<List<Project>> {
               if (!await apkDestDir.exists()) {
                 await apkDestDir.create(recursive: true);
               }
-              final apkTargetPath = p.join(apkDestDir.path, p.basename(entity.path));
+              final apkTargetPath = p.join(
+                apkDestDir.path,
+                p.basename(entity.path),
+              );
               final apkTargetFile = File(apkTargetPath);
               final srcStat = await entity.stat();
               if (await shouldCopyFile(entity, apkTargetFile, srcStat)) {
@@ -291,11 +306,18 @@ class ProjectService extends StateNotifier<List<Project>> {
         if (Directory(proj.path).existsSync()) return proj;
         String newPath = proj.path;
         if (proj.path.startsWith('/root/projects/')) {
-          newPath = p.join(pcProjectsDir, proj.path.substring('/root/projects/'.length));
+          newPath = p.join(
+            pcProjectsDir,
+            proj.path.substring('/root/projects/'.length),
+          );
           modified = true;
-        } else if (proj.path.startsWith('/data/user/') && proj.path.contains('/projects/')) {
+        } else if (proj.path.startsWith('/data/user/') &&
+            proj.path.contains('/projects/')) {
           final index = proj.path.indexOf('/projects/');
-          newPath = p.join(pcProjectsDir, proj.path.substring(index + '/projects/'.length));
+          newPath = p.join(
+            pcProjectsDir,
+            proj.path.substring(index + '/projects/'.length),
+          );
           modified = true;
         }
         if (newPath != proj.path) {
@@ -315,13 +337,19 @@ class ProjectService extends StateNotifier<List<Project>> {
 
       // Also scan visible ~/QuantumIDEProjects on Desktop so projects created there are always listed
       try {
-        final desktopDefaultDir = Directory(PlatformUtils.defaultDesktopProjectsDir);
+        final desktopDefaultDir = Directory(
+          PlatformUtils.defaultDesktopProjectsDir,
+        );
         if (await desktopDefaultDir.exists()) {
-          await for (final entity in desktopDefaultDir.list(followLinks: false)) {
+          await for (final entity in desktopDefaultDir.list(
+            followLinks: false,
+          )) {
             if (entity is Directory) {
               final name = p.basename(entity.path);
               if (name.startsWith('.')) continue;
-              final alreadySaved = savedProjects.any((pr) => pr.path == entity.path);
+              final alreadySaved = savedProjects.any(
+                (pr) => pr.path == entity.path,
+              );
               if (!alreadySaved) {
                 savedProjects.add(
                   Project(
@@ -341,7 +369,10 @@ class ProjectService extends StateNotifier<List<Project>> {
       } catch (_) {}
 
       if (modified) {
-        await prefs.setString(_key, json.encode(savedProjects.map((e) => e.toJson()).toList()));
+        await prefs.setString(
+          _key,
+          json.encode(savedProjects.map((e) => e.toJson()).toList()),
+        );
       }
     }
 
@@ -373,12 +404,20 @@ class ProjectService extends StateNotifier<List<Project>> {
 
   Future<void> _persistProjects() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_key, json.encode(state.map((e) => e.toJson()).toList()));
+    await prefs.setString(
+      _key,
+      json.encode(state.map((e) => e.toJson()).toList()),
+    );
   }
 
   Future<void> saveProject(Project project) async {
-    final existingIndex = state.indexWhere((p) => p.id == project.id || p.path == project.path || (p.name == project.name && p.type == project.type));
-    
+    final existingIndex = state.indexWhere(
+      (p) =>
+          p.id == project.id ||
+          p.path == project.path ||
+          (p.name == project.name && p.type == project.type),
+    );
+
     if (existingIndex >= 0) {
       state[existingIndex] = project;
       // Trigger a re-sort and UI update
@@ -387,7 +426,7 @@ class ProjectService extends StateNotifier<List<Project>> {
       state = [project, ...state];
       state.sort((a, b) => b.lastOpened.compareTo(a.lastOpened));
     }
-    
+
     await _persistProjects();
   }
 
@@ -403,7 +442,9 @@ class ProjectService extends StateNotifier<List<Project>> {
     // Validation: prevent naming project 'flutter' or 'dart'
     final normalizedName = name.toLowerCase().trim();
     if (normalizedName == 'flutter' || normalizedName == 'dart') {
-      throw Exception('Project name "$name" is reserved and will cause conflicts.');
+      throw Exception(
+        'Project name "$name" is reserved and will cause conflicts.',
+      );
     }
 
     final runtime = _ref.read(runtimeServiceProvider);
@@ -413,9 +454,7 @@ class ProjectService extends StateNotifier<List<Project>> {
       final baseDir = path.trim().isNotEmpty
           ? path.trim()
           : PlatformUtils.defaultDesktopProjectsDir;
-      finalPath = p.basename(baseDir) == name
-          ? baseDir
-          : p.join(baseDir, name);
+      finalPath = p.basename(baseDir) == name ? baseDir : p.join(baseDir, name);
       isInternalProject = false;
     } else {
       // Android/iOS: use fast internal app storage for performance and exec permissions
@@ -433,7 +472,7 @@ class ProjectService extends StateNotifier<List<Project>> {
       platforms: platforms,
       sdkVersion: sdkVersion,
     );
-    
+
     // Ensure parent directory exists
     final projectDir = Directory(finalPath);
     if (!await projectDir.exists()) {
@@ -498,9 +537,14 @@ class ProjectService extends StateNotifier<List<Project>> {
   }
 
   Future<void> _copyDirectory(Directory source, Directory destination) async {
-    await for (final entity in source.list(recursive: false, followLinks: false)) {
+    await for (final entity in source.list(
+      recursive: false,
+      followLinks: false,
+    )) {
       final baseName = p.basename(entity.path);
-      if (baseName == 'build' || baseName == '.dart_tool' || baseName == 'node_modules') {
+      if (baseName == 'build' ||
+          baseName == '.dart_tool' ||
+          baseName == 'node_modules') {
         continue;
       }
       try {
@@ -556,30 +600,52 @@ class ProjectService extends StateNotifier<List<Project>> {
       if (type == ProjectType.flutter) {
         bool flutterExists = false;
         try {
-          final flutterFile = File(p.join(runtime.appDirectory, 'rootfs', 'ubuntu', 'root', 'flutter', 'bin', 'flutter'));
+          final flutterFile = File(
+            p.join(
+              runtime.appDirectory,
+              'rootfs',
+              'ubuntu',
+              'root',
+              'flutter',
+              'bin',
+              'flutter',
+            ),
+          );
           flutterExists = await flutterFile.exists();
         } catch (_) {
           flutterExists = false;
         }
         if (!flutterExists) {
           try {
-            final usrLocalFlutter = File(p.join(runtime.appDirectory, 'rootfs', 'ubuntu', 'usr', 'local', 'bin', 'flutter'));
+            final usrLocalFlutter = File(
+              p.join(
+                runtime.appDirectory,
+                'rootfs',
+                'ubuntu',
+                'usr',
+                'local',
+                'bin',
+                'flutter',
+              ),
+            );
             flutterExists = await usrLocalFlutter.exists();
           } catch (_) {}
         }
 
         if (flutterExists || Platform.isAndroid) {
           // Run flutter create inside the guest container using native runCommand
-          String cmd = 'flutter create --project-name ${name.replaceAll("-", "_")}';
+          String cmd =
+              'flutter create --project-name ${name.replaceAll("-", "_")}';
           final orgArg = flutterOrgArg();
           if (orgArg != null) cmd += orgArg;
           if (platforms != null && platforms.isNotEmpty) {
             cmd += ' --platforms ${platforms.join(",")}';
           }
           cmd += ' ${PathMapper.mapToGuest(path, runtime.appDirectory)}';
-          
+
           final res = await runtime.runCommand(cmd);
-          if (!res.contains('command not found') && !res.contains('flutter: not found')) {
+          if (!res.contains('command not found') &&
+              !res.contains('flutter: not found')) {
             // Patch Android build files to fix AGP + compileSdk compatibility
             await _patchAndroidBuildFiles(path, sdkVersion: sdkVersion);
             usedCli = true;
@@ -590,12 +656,15 @@ class ProjectService extends StateNotifier<List<Project>> {
           // Always include the current desktop platform so 'flutter run' works out of the box
           if (Platform.isLinux && !effectivePlatforms.contains('linux')) {
             effectivePlatforms = [...effectivePlatforms, 'linux'];
-          } else if (Platform.isMacOS && !effectivePlatforms.contains('macos')) {
+          } else if (Platform.isMacOS &&
+              !effectivePlatforms.contains('macos')) {
             effectivePlatforms = [...effectivePlatforms, 'macos'];
-          } else if (Platform.isWindows && !effectivePlatforms.contains('windows')) {
+          } else if (Platform.isWindows &&
+              !effectivePlatforms.contains('windows')) {
             effectivePlatforms = [...effectivePlatforms, 'windows'];
           }
-          String cmd = 'flutter create --project-name ${name.replaceAll("-", "_")}';
+          String cmd =
+              'flutter create --project-name ${name.replaceAll("-", "_")}';
           final orgArg = flutterOrgArg();
           if (orgArg != null) cmd += orgArg;
           if (effectivePlatforms.isNotEmpty) {
@@ -608,15 +677,27 @@ class ProjectService extends StateNotifier<List<Project>> {
       } else if (type == ProjectType.dart) {
         bool dartExists = false;
         try {
-          final dartFile = File(p.join(runtime.appDirectory, 'rootfs', 'ubuntu', 'root', 'flutter', 'bin', 'dart'));
+          final dartFile = File(
+            p.join(
+              runtime.appDirectory,
+              'rootfs',
+              'ubuntu',
+              'root',
+              'flutter',
+              'bin',
+              'dart',
+            ),
+          );
           dartExists = await dartFile.exists();
         } catch (_) {}
 
         if (dartExists || Platform.isAndroid) {
           // Run dart create inside the guest container using native runCommand
-          final cmd = 'dart create --force ${PathMapper.mapToGuest(path, runtime.appDirectory)}';
+          final cmd =
+              'dart create --force ${PathMapper.mapToGuest(path, runtime.appDirectory)}';
           final res = await runtime.runCommand(cmd);
-          if (!res.contains('command not found') && !res.contains('dart: not found')) {
+          if (!res.contains('command not found') &&
+              !res.contains('dart: not found')) {
             usedCli = true;
           }
         }
@@ -632,39 +713,86 @@ class ProjectService extends StateNotifier<List<Project>> {
 
     switch (type) {
       case ProjectType.flutter:
-        await _createFile(p.join(path, 'pubspec.yaml'), _flutterPubspec(name, sdkVersion: sdkVersion));
+        await _createFile(
+          p.join(path, 'pubspec.yaml'),
+          _flutterPubspec(name, sdkVersion: sdkVersion),
+        );
         await _createFile(p.join(path, 'lib', 'main.dart'), _flutterMain());
-        await _createFile(p.join(path, 'analysis_options.yaml'), _analysisOptions());
-        await _createFile(p.join(path, 'README.md'), '# $name\n\nA Flutter project created with QuantumIDE.\n');
-        await _createFile(p.join(path, '.gitignore'), '.dart_tool/\n.flutter-plugins\n.flutter-plugins-dependencies\n.packages\n.pub-cache/\n.pub/\nbuild/\n*.iml\n.idea/\n');
-        if (platforms == null || platforms.isEmpty || platforms.contains('android')) {
+        await _createFile(
+          p.join(path, 'analysis_options.yaml'),
+          _analysisOptions(),
+        );
+        await _createFile(
+          p.join(path, 'README.md'),
+          '# $name\n\nA Flutter project created with QuantumIDE.\n',
+        );
+        await _createFile(
+          p.join(path, '.gitignore'),
+          '.dart_tool/\n.flutter-plugins\n.flutter-plugins-dependencies\n.packages\n.pub-cache/\n.pub/\nbuild/\n*.iml\n.idea/\n',
+        );
+        if (platforms == null ||
+            platforms.isEmpty ||
+            platforms.contains('android')) {
           await _writeAndroidBuildFiles(path, name, sdkVersion: sdkVersion);
         }
         break;
       case ProjectType.dart:
         await _createFile(p.join(path, 'pubspec.yaml'), _dartPubspec(name));
         await _createFile(p.join(path, 'bin', 'main.dart'), _dartMain());
-        await _createFile(p.join(path, 'README.md'), '# $name\n\nA Dart project created with QuantumIDE.\n');
-        await _createFile(p.join(path, '.gitignore'), '.dart_tool/\n.packages\n.pub/\nbuild/\n*.iml\n.idea/\n');
+        await _createFile(
+          p.join(path, 'README.md'),
+          '# $name\n\nA Dart project created with QuantumIDE.\n',
+        );
+        await _createFile(
+          p.join(path, '.gitignore'),
+          '.dart_tool/\n.packages\n.pub/\nbuild/\n*.iml\n.idea/\n',
+        );
         break;
       case ProjectType.nodejs:
         await _createFile(p.join(path, 'package.json'), _nodePackage(name));
         await _createFile(p.join(path, 'index.js'), _nodeIndexJs(name));
-        await _createFile(p.join(path, 'README.md'), '# $name\n\nA Node.js project created with QuantumIDE.\n');
-        await _createFile(p.join(path, '.gitignore'), 'node_modules/\nbuild/\n*.iml\n.idea/\n');
+        await _createFile(
+          p.join(path, 'README.md'),
+          '# $name\n\nA Node.js project created with QuantumIDE.\n',
+        );
+        await _createFile(
+          p.join(path, '.gitignore'),
+          'node_modules/\nbuild/\n*.iml\n.idea/\n',
+        );
         break;
       case ProjectType.python:
-        await _createFile(p.join(path, 'main.py'), "print('Hello from QuantumIDE Python!')\n");
+        await _createFile(
+          p.join(path, 'main.py'),
+          "print('Hello from QuantumIDE Python!')\n",
+        );
         await _createFile(p.join(path, 'requirements.txt'), '');
-        await _createFile(p.join(path, 'README.md'), '# $name\n\nA Python project created with QuantumIDE.\n');
-        await _createFile(p.join(path, '.gitignore'), '__pycache__/\n*.pyc\n.idea/\n.venv/\nvenv/\n');
+        await _createFile(
+          p.join(path, 'README.md'),
+          '# $name\n\nA Python project created with QuantumIDE.\n',
+        );
+        await _createFile(
+          p.join(path, '.gitignore'),
+          '__pycache__/\n*.pyc\n.idea/\n.venv/\nvenv/\n',
+        );
         break;
       case ProjectType.web:
         await _createFile(p.join(path, 'index.html'), _webHtml(name));
-        await _createFile(p.join(path, 'style.css'), 'body { background: #0f1117; color: white; font-family: sans-serif; }\n');
-        await _createFile(p.join(path, 'script.js'), "console.log('Web project loaded');\n");
-        await _createFile(p.join(path, 'README.md'), '# $name\n\nA web project created with QuantumIDE.\n');
-        await _createFile(p.join(path, '.gitignore'), 'node_modules/\nbuild/\n*.iml\n.idea/\n');
+        await _createFile(
+          p.join(path, 'style.css'),
+          'body { background: #0f1117; color: white; font-family: sans-serif; }\n',
+        );
+        await _createFile(
+          p.join(path, 'script.js'),
+          "console.log('Web project loaded');\n",
+        );
+        await _createFile(
+          p.join(path, 'README.md'),
+          '# $name\n\nA web project created with QuantumIDE.\n',
+        );
+        await _createFile(
+          p.join(path, '.gitignore'),
+          'node_modules/\nbuild/\n*.iml\n.idea/\n',
+        );
         break;
       case ProjectType.androidJava:
       case ProjectType.androidKotlin:
@@ -681,7 +809,10 @@ class ProjectService extends StateNotifier<List<Project>> {
         await _createRustProject(path, name);
         break;
       default:
-        await _createFile(p.join(path, 'README.md'), '# $name\nCreated with QuantumIDE\n');
+        await _createFile(
+          p.join(path, 'README.md'),
+          '# $name\nCreated with QuantumIDE\n',
+        );
     }
 
     // Auto-create QuantumIDE AI rules and agents file
@@ -701,47 +832,53 @@ edition = "2021"
     println!("Hello from $name!");
 }
 ''');
-    await _createFile(p.join(path, 'README.md'), '# $name\n\nA Rust project created with QuantumIDE.\n');
-    await _createFile(p.join(path, '.gitignore'), 'target/\nCargo.lock\n*.iml\n.idea/\n');
+    await _createFile(
+      p.join(path, 'README.md'),
+      '# $name\n\nA Rust project created with QuantumIDE.\n',
+    );
+    await _createFile(
+      p.join(path, '.gitignore'),
+      'target/\nCargo.lock\n*.iml\n.idea/\n',
+    );
   }
 
   Future<void> _createQuantumRulesFiles(String path, String name) async {
     final quantumRules = File(p.join(path, '.quantumrules'));
     if (!await quantumRules.exists()) {
       await quantumRules.writeAsString(
-'# QuantumIDE Project Rules\n'
-'# These rules guide the AI assistant for the "$name" project.\n'
-'\n'
-'## Code Style\n'
-'- Keep code clean, readable and well-commented.\n'
-'- Prefer small focused functions/widgets over large monolithic ones.\n'
-'- Always handle errors and edge cases.\n'
-'\n'
-'## AI Behavior\n'
-'- Be concise. No unnecessary filler text.\n'
-'- When modifying files, show only the changed sections with context.\n'
-'- Always explain what was changed and why.\n'
-'- Prefer incremental changes over full rewrites.\n',
+        '# QuantumIDE Project Rules\n'
+        '# These rules guide the AI assistant for the "$name" project.\n'
+        '\n'
+        '## Code Style\n'
+        '- Keep code clean, readable and well-commented.\n'
+        '- Prefer small focused functions/widgets over large monolithic ones.\n'
+        '- Always handle errors and edge cases.\n'
+        '\n'
+        '## AI Behavior\n'
+        '- Be concise. No unnecessary filler text.\n'
+        '- When modifying files, show only the changed sections with context.\n'
+        '- Always explain what was changed and why.\n'
+        '- Prefer incremental changes over full rewrites.\n',
       );
     }
     final agentsMd = File(p.join(path, 'AGENTS.md'));
     if (!await agentsMd.exists()) {
       await agentsMd.writeAsString(
-'# AGENTS\n'
-'## Project: $name\n'
-'\n'
-'This file defines AI agent behavior for this project.\n'
-'\n'
-'## Context\n'
-'- Project name: $name\n'
-'- IDE: QuantumIDE\n'
-'\n'
-'## Rules\n'
-'1. Read existing code before making changes.\n'
-'2. Follow the code style already used in the project.\n'
-'3. When adding dependencies, update pubspec.yaml and run flutter pub get.\n'
-'4. Write tests when adding new business logic.\n'
-'5. Avoid breaking existing functionality.\n',
+        '# AGENTS\n'
+        '## Project: $name\n'
+        '\n'
+        'This file defines AI agent behavior for this project.\n'
+        '\n'
+        '## Context\n'
+        '- Project name: $name\n'
+        '- IDE: QuantumIDE\n'
+        '\n'
+        '## Rules\n'
+        '1. Read existing code before making changes.\n'
+        '2. Follow the code style already used in the project.\n'
+        '3. When adding dependencies, update pubspec.yaml and run flutter pub get.\n'
+        '4. Write tests when adding new business logic.\n'
+        '5. Avoid breaking existing functionality.\n',
       );
     }
   }
@@ -751,143 +888,180 @@ edition = "2021"
   // ---------------------------------------------------------------------------
 
   /// Патчит Android build файлы существующего проекта (после flutter create).
-  /// Устанавливает AGP 8.11.1 и compileSdk 34 чтобы избежать проблем с
-  /// повреждённым android-36/android.jar.
-  Future<void> _patchAndroidBuildFiles(String projectPath, {String? sdkVersion}) async {
-    final sdk = sdkVersion ?? '34';
-    debugPrint('[ProjectService] Patching Android build files in $projectPath with compileSdk $sdk');
+  /// Поднимает compileSdk/targetSdk минимум до 36: AGP 9.x, который требует
+  /// Flutter 3.50, не поддерживает compileSdk ниже 36.
+  Future<void> _patchAndroidBuildFiles(
+    String projectPath, {
+    String? sdkVersion,
+  }) async {
+    final sdk = sdkVersion ?? '36';
+    debugPrint(
+      '[ProjectService] Patching Android build files in $projectPath with compileSdk $sdk',
+    );
 
     // --- android/app/build.gradle.kts ---
-    final appBuildFile = File(p.join(projectPath, 'android', 'app', 'build.gradle.kts'));
+    final appBuildFile = File(
+      p.join(projectPath, 'android', 'app', 'build.gradle.kts'),
+    );
     if (await appBuildFile.exists()) {
       String content = await appBuildFile.readAsString();
-      // Зафиксировать compileSdk = sdk чтобы не грузить сломанный android-36
+      // Зафиксировать compileSdk = sdk (минимум 36 для AGP 9.x)
       content = content
-          .replaceAll('compileSdk = flutter.compileSdkVersion', 'compileSdk = $sdk')
+          .replaceAll(
+            'compileSdk = flutter.compileSdkVersion',
+            'compileSdk = $sdk',
+          )
           .replaceAll('compileSdk = 36', 'compileSdk = $sdk')
           .replaceAll('compileSdk = 35', 'compileSdk = $sdk')
+          .replaceAll('compileSdk = 34', 'compileSdk = $sdk')
           .replaceAll('compileSdk flutter.compileSdkVersion', 'compileSdk $sdk')
           .replaceAll('compileSdkVersion 36', 'compileSdkVersion $sdk')
           .replaceAll('compileSdkVersion 35', 'compileSdkVersion $sdk')
-          .replaceAll('targetSdk = flutter.targetSdkVersion', 'targetSdk = $sdk')
+          .replaceAll('compileSdkVersion 34', 'compileSdkVersion $sdk')
+          .replaceAll(
+            'targetSdk = flutter.targetSdkVersion',
+            'targetSdk = $sdk',
+          )
           .replaceAll('targetSdk = 36', 'targetSdk = $sdk')
-          .replaceAll('targetSdk = 35', 'targetSdk = $sdk');
-      
+          .replaceAll('targetSdk = 35', 'targetSdk = $sdk')
+          .replaceAll('targetSdk = 34', 'targetSdk = $sdk');
+
       // Автоматически добавить abiFilters для arm64-v8a если они отсутствуют
-      if (content.contains('defaultConfig {') && !content.contains('abiFilters')) {
+      if (content.contains('defaultConfig {') &&
+          !content.contains('abiFilters')) {
         content = content.replaceFirst(
           'defaultConfig {',
           'defaultConfig {\n        ndk {\n            abiFilters += listOf("arm64-v8a")\n        }',
         );
       }
-      
+
       await appBuildFile.writeAsString(content);
       debugPrint('[ProjectService] Patched app/build.gradle.kts');
     }
 
     // --- android/app/build.gradle (Groovy fallback) ---
-    final appBuildGroovy = File(p.join(projectPath, 'android', 'app', 'build.gradle'));
+    final appBuildGroovy = File(
+      p.join(projectPath, 'android', 'app', 'build.gradle'),
+    );
     if (await appBuildGroovy.exists()) {
       String content = await appBuildGroovy.readAsString();
       content = content
-          .replaceAll('compileSdkVersion flutter.compileSdkVersion', 'compileSdkVersion $sdk')
+          .replaceAll(
+            'compileSdkVersion flutter.compileSdkVersion',
+            'compileSdkVersion $sdk',
+          )
           .replaceAll('compileSdkVersion 36', 'compileSdkVersion $sdk')
           .replaceAll('compileSdkVersion 35', 'compileSdkVersion $sdk')
+          .replaceAll('compileSdkVersion 34', 'compileSdkVersion $sdk')
           .replaceAll('compileSdk flutter.compileSdkVersion', 'compileSdk $sdk')
           .replaceAll('compileSdk 36', 'compileSdk $sdk')
-          .replaceAll('compileSdk 35', 'compileSdk $sdk');
-      
-      if (content.contains('defaultConfig {') && !content.contains('abiFilters')) {
+          .replaceAll('compileSdk 35', 'compileSdk $sdk')
+          .replaceAll('compileSdk 34', 'compileSdk $sdk');
+
+      if (content.contains('defaultConfig {') &&
+          !content.contains('abiFilters')) {
         content = content.replaceFirst(
           'defaultConfig {',
           'defaultConfig {\n        ndk {\n            abiFilters \x27arm64-v8a\x27\n        }',
         );
       }
-      
+
       await appBuildGroovy.writeAsString(content);
       debugPrint('[ProjectService] Patched app/build.gradle');
     }
-
     // --- android/build.gradle.kts (top-level) ---
-    final topBuildFile = File(p.join(projectPath, 'android', 'build.gradle.kts'));
+    final topBuildFile = File(
+      p.join(projectPath, 'android', 'build.gradle.kts'),
+    );
     if (await topBuildFile.exists()) {
-      String content = await topBuildFile.readAsString();
-      // Обновить AGP до 8.11.1
-      content = content.replaceAllMapped(
-        RegExp(r'com\.android\.tools\.build:gradle:[\d.]+'),
-        (_) => 'com.android.tools.build:gradle:8.11.1',
+      // NOTE: Do NOT force AGP version - Flutter manages it via flutter-gradle-plugin.
+      debugPrint(
+        '[ProjectService] Preserving existing AGP version in build.gradle.kts',
       );
-      await topBuildFile.writeAsString(content);
-      debugPrint('[ProjectService] Patched build.gradle.kts (top-level)');
     }
 
     // --- android/build.gradle (Groovy fallback) ---
     final topBuildGroovy = File(p.join(projectPath, 'android', 'build.gradle'));
     if (await topBuildGroovy.exists()) {
-      String content = await topBuildGroovy.readAsString();
-      content = content.replaceAllMapped(
-        RegExp(r'com\.android\.tools\.build:gradle:[\d.]+'),
-        (_) => 'com.android.tools.build:gradle:8.11.1',
+      // NOTE: Do NOT force AGP version - Flutter manages it.
+      debugPrint(
+        '[ProjectService] Preserving existing AGP version in build.gradle',
       );
-      await topBuildGroovy.writeAsString(content);
-      debugPrint('[ProjectService] Patched build.gradle (Groovy)');
     }
 
     // --- android/settings.gradle.kts ---
-    final settingsFile = File(p.join(projectPath, 'android', 'settings.gradle.kts'));
+    final settingsFile = File(
+      p.join(projectPath, 'android', 'settings.gradle.kts'),
+    );
     if (await settingsFile.exists()) {
-      String content = await settingsFile.readAsString();
-      // Обновить версию AGP плагина в секции plugins {}
-      content = content.replaceAllMapped(
-        RegExp(r'id\("com\.android\.application"\)\s+version\s+"[\d.]+"'),
-        (_) => 'id("com.android.application") version "8.11.1"',
+      // NOTE: Do NOT force AGP/Kotlin versions - let Flutter's gradle plugin manage them.
+      // Forcing versions breaks compatibility with newer Flutter releases.
+      // Flutter 3.41+ uses AGP 9.x and may not require org.jetbrains.kotlin.android in settings.
+      debugPrint(
+        '[ProjectService] Preserving existing AGP/Kotlin versions in settings.gradle.kts',
       );
-      content = content.replaceAllMapped(
-        RegExp(r'id\("com\.android\.library"\)\s+version\s+"[\d.]+"'),
-        (_) => 'id("com.android.library") version "8.11.1"',
-      );
-      content = content.replaceAllMapped(
-        RegExp(r'id\("org\.jetbrains\.kotlin\.android"\)\s+version\s+"[\d.]+"'),
-        (_) => 'id("org.jetbrains.kotlin.android") version "2.2.20"',
-      );
-      await settingsFile.writeAsString(content);
-      debugPrint('[ProjectService] Patched settings.gradle.kts');
     }
 
     // --- android/settings.gradle (Groovy fallback) ---
-    final settingsGroovy = File(p.join(projectPath, 'android', 'settings.gradle'));
+    final settingsGroovy = File(
+      p.join(projectPath, 'android', 'settings.gradle'),
+    );
     if (await settingsGroovy.exists()) {
-      String groovyContent = await settingsGroovy.readAsString();
-      groovyContent = groovyContent.replaceAllMapped(
-        RegExp(r"id 'com\.android\.application' version '[\d.]+' apply false"),
-        (_) => "id 'com.android.application' version '8.11.1' apply false",
+      // NOTE: Do NOT force AGP version - let Flutter's gradle plugin manage it.
+      debugPrint(
+        '[ProjectService] Preserving existing AGP version in settings.gradle',
       );
-      await settingsGroovy.writeAsString(groovyContent);
-      debugPrint('[ProjectService] Patched settings.gradle (Groovy)');
     }
 
     // --- android/gradle/wrapper/gradle-wrapper.properties ---
-    final wrapperFile = File(p.join(projectPath, 'android', 'gradle', 'wrapper', 'gradle-wrapper.properties'));
+    final wrapperFile = File(
+      p.join(
+        projectPath,
+        'android',
+        'gradle',
+        'wrapper',
+        'gradle-wrapper.properties',
+      ),
+    );
     if (await wrapperFile.exists()) {
       String wrapperContent = await wrapperFile.readAsString();
-      if (!wrapperContent.contains('gradle-8.14')) {
+      // Flutter 3.50 requires Gradle >= 9.3.1. Only upgrade outdated wrappers;
+      // never downgrade a newer one (the old code forced 8.14 over every
+      // project, which broke AGP 9 builds).
+      final versionMatch = RegExp(
+        r'gradle-(\d+)\.(\d+)\.(\d+)',
+      ).firstMatch(wrapperContent);
+      final isOutdated =
+          versionMatch == null ||
+          int.parse(versionMatch.group(1)!) < 9 ||
+          (int.parse(versionMatch.group(1)!) == 9 &&
+              int.parse(versionMatch.group(2)!) < 3);
+      if (isOutdated) {
         wrapperContent = wrapperContent.replaceAllMapped(
           RegExp(r'distributionUrl=.*'),
-          (_) => r'distributionUrl=https\://services.gradle.org/distributions/gradle-8.14-all.zip',
+          (_) =>
+              r'distributionUrl=https\://services.gradle.org/distributions/gradle-9.5.0-all.zip',
         );
         await wrapperFile.writeAsString(wrapperContent);
-        debugPrint('[ProjectService] Patched gradle-wrapper.properties to 8.14-all');
+        debugPrint(
+          '[ProjectService] Upgraded gradle-wrapper.properties to 9.5.0-all',
+        );
       }
     } else {
       await _copyGradleWrapper(p.join(projectPath, 'android'));
     }
 
     // --- android/gradle.properties (Dynamically auto-tuned for hardware) ---
-    final gradlePropsFile = File(p.join(projectPath, 'android', 'gradle.properties'));
+    final gradlePropsFile = File(
+      p.join(projectPath, 'android', 'gradle.properties'),
+    );
     final resourceConfig = BuildResourceOptimizer.computeResourceConfig();
-    final safeProps = '''org.gradle.jvmargs=-Xmx${resourceConfig.jvmHeapMb}m -XX:MaxMetaspaceSize=${resourceConfig.jvmMetaspaceMb}m
+    final safeProps =
+        '''org.gradle.jvmargs=-Xmx${resourceConfig.jvmHeapMb}m -XX:MaxMetaspaceSize=${resourceConfig.jvmMetaspaceMb}m
 android.useAndroidX=true
 android.enableJetifier=true
+android.newDsl=false
+android.builtInKotlin=false
 org.gradle.daemon=false
 org.gradle.parallel=${resourceConfig.parallel}
 org.gradle.workers.max=${resourceConfig.workers}
@@ -895,7 +1069,9 @@ android.aapt2.daemon=false
 org.gradle.java.home=/usr/lib/jvm/java-17-openjdk-arm64
 ''';
     await gradlePropsFile.writeAsString(safeProps);
-    debugPrint('[ProjectService] Injected adaptive mobile gradle.properties (workers=${resourceConfig.workers}, jvm=${resourceConfig.jvmHeapMb}m)');
+    debugPrint(
+      '[ProjectService] Injected adaptive mobile gradle.properties (workers=${resourceConfig.workers}, jvm=${resourceConfig.jvmHeapMb}m)',
+    );
 
     // --- android/local.properties ---
     final localProps = File(p.join(projectPath, 'android', 'local.properties'));
@@ -905,11 +1081,18 @@ org.gradle.java.home=/usr/lib/jvm/java-17-openjdk-arm64
   }
 
   /// Создаёт совместимые Android build файлы для ручного шаблона Flutter проекта.
-  Future<void> _writeAndroidBuildFiles(String projectPath, String name, {String? sdkVersion}) async {
+  Future<void> _writeAndroidBuildFiles(
+    String projectPath,
+    String name, {
+    String? sdkVersion,
+  }) async {
     final androidDir = p.join(projectPath, 'android');
     final appDir = p.join(androidDir, 'app');
-    final sdk = sdkVersion ?? '35';
-    final safeName = name.toLowerCase().replaceAll('-', '_').replaceAll(' ', '_');
+    final sdk = sdkVersion ?? '36';
+    final safeName = name
+        .toLowerCase()
+        .replaceAll('-', '_')
+        .replaceAll(' ', '_');
     final appId = 'com.example.$safeName';
     final pkgPath = appId.replaceAll('.', '/');
 
@@ -935,8 +1118,7 @@ pluginManagement {
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    id("com.android.application") version "8.11.1" apply false
-    id("org.jetbrains.kotlin.android") version "2.2.20" apply false
+    id("com.android.application") version "9.3.1" apply false
 }
 
 include(":app")
@@ -1015,17 +1197,27 @@ flutter {
 
     // ── gradle.properties (Adaptive) ──
     final newProjConfig = BuildResourceOptimizer.computeResourceConfig();
-    await _createFile(p.join(androidDir, 'gradle.properties'), 'org.gradle.jvmargs=-Xmx${newProjConfig.jvmHeapMb}m -XX:MaxMetaspaceSize=${newProjConfig.jvmMetaspaceMb}m\nandroid.useAndroidX=true\nandroid.enableJetifier=true\norg.gradle.daemon=false\norg.gradle.parallel=${newProjConfig.parallel}\norg.gradle.workers.max=${newProjConfig.workers}\norg.gradle.java.home=/usr/lib/jvm/java-17-openjdk-arm64\n');
+    await _createFile(
+      p.join(androidDir, 'gradle.properties'),
+      'org.gradle.jvmargs=-Xmx${newProjConfig.jvmHeapMb}m -XX:MaxMetaspaceSize=${newProjConfig.jvmMetaspaceMb}m\nandroid.useAndroidX=true\nandroid.enableJetifier=true\nandroid.newDsl=false\nandroid.builtInKotlin=false\norg.gradle.daemon=false\norg.gradle.parallel=${newProjConfig.parallel}\norg.gradle.workers.max=${newProjConfig.workers}\norg.gradle.java.home=/usr/lib/jvm/java-17-openjdk-arm64\n',
+    );
 
     // ── local.properties ──
-    await _createFile(p.join(androidDir, 'local.properties'), 'flutter.sdk=/root/flutter\nflutter.buildMode=debug\nflutter.versionName=1.0.0\nflutter.versionCode=1\n');
+    await _createFile(
+      p.join(androidDir, 'local.properties'),
+      'flutter.sdk=/root/flutter\nflutter.buildMode=debug\nflutter.versionName=1.0.0\nflutter.versionCode=1\n',
+    );
 
     // ── gradle/wrapper/gradle-wrapper.properties ──
-    await _createFile(p.join(androidDir, 'gradle', 'wrapper', 'gradle-wrapper.properties'),
-        'distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-8.14-all.zip\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n');
+    await _createFile(
+      p.join(androidDir, 'gradle', 'wrapper', 'gradle-wrapper.properties'),
+      'distributionBase=GRADLE_USER_HOME\ndistributionPath=wrapper/dists\ndistributionUrl=https\\://services.gradle.org/distributions/gradle-9.5.0-all.zip\nzipStoreBase=GRADLE_USER_HOME\nzipStorePath=wrapper/dists\n',
+    );
 
     // ── app/src/main/AndroidManifest.xml ──
-    await _createFile(p.join(appDir, 'src', 'main', 'AndroidManifest.xml'), '''<?xml version="1.0" encoding="utf-8"?>
+    await _createFile(
+      p.join(appDir, 'src', 'main', 'AndroidManifest.xml'),
+      '''<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:label="$name"
@@ -1053,39 +1245,62 @@ flutter {
             android:value="2" />
     </application>
 </manifest>
-''');
+''',
+    );
 
     // ── app/src/debug/AndroidManifest.xml ──
-    await _createFile(p.join(appDir, 'src', 'debug', 'AndroidManifest.xml'),
-        '<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.INTERNET"/>\n</manifest>\n');
+    await _createFile(
+      p.join(appDir, 'src', 'debug', 'AndroidManifest.xml'),
+      '<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.INTERNET"/>\n</manifest>\n',
+    );
 
     // ── app/src/profile/AndroidManifest.xml ──
-    await _createFile(p.join(appDir, 'src', 'profile', 'AndroidManifest.xml'),
-        '<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.INTERNET"/>\n</manifest>\n');
+    await _createFile(
+      p.join(appDir, 'src', 'profile', 'AndroidManifest.xml'),
+      '<?xml version="1.0" encoding="utf-8"?>\n<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.INTERNET"/>\n</manifest>\n',
+    );
 
     // ── app/src/main/res/values/strings.xml ──
-    await _createFile(p.join(appDir, 'src', 'main', 'res', 'values', 'strings.xml'),
-        '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="app_name">$name</string>\n</resources>\n');
+    await _createFile(
+      p.join(appDir, 'src', 'main', 'res', 'values', 'strings.xml'),
+      '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="app_name">$name</string>\n</resources>\n',
+    );
 
     // ── app/src/main/res/values/styles.xml ──
-    await _createFile(p.join(appDir, 'src', 'main', 'res', 'values', 'styles.xml'),
-        '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">\n        <item name="android:windowBackground">@android:color/white</item>\n    </style>\n    <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">\n        <item name="android:windowBackground">?android:colorBackground</item>\n    </style>\n</resources>\n');
+    await _createFile(
+      p.join(appDir, 'src', 'main', 'res', 'values', 'styles.xml'),
+      '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">\n        <item name="android:windowBackground">@android:color/white</item>\n    </style>\n    <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">\n        <item name="android:windowBackground">?android:colorBackground</item>\n    </style>\n</resources>\n',
+    );
 
     // ── app/src/main/kotlin/.../MainActivity.kt ──
-    await _createFile(p.join(appDir, 'src', 'main', 'kotlin', pkgPath, 'MainActivity.kt'),
-        'package $appId\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n');
+    await _createFile(
+      p.join(appDir, 'src', 'main', 'kotlin', pkgPath, 'MainActivity.kt'),
+      'package $appId\n\nimport io.flutter.embedding.android.FlutterActivity\n\nclass MainActivity : FlutterActivity()\n',
+    );
 
     // ── .gitignore ──
-    await _createFile(p.join(projectPath, '.gitignore'),
-        '.dart_tool/\n.flutter-plugins\n.flutter-plugins-dependencies\n.packages\n.pub-cache/\n.pub/\nbuild/\nandroid/.gradle/\nandroid/local.properties\n*.iml\n');
+    await _createFile(
+      p.join(projectPath, '.gitignore'),
+      '.dart_tool/\n.flutter-plugins\n.flutter-plugins-dependencies\n.packages\n.pub-cache/\n.pub/\nbuild/\nandroid/.gradle/\nandroid/local.properties\n*.iml\n',
+    );
 
     // Попытка скопировать gradlew и gradle-wrapper.jar
     await _copyGradleWrapper(androidDir);
   }
 
   @visibleForTesting
-  Future<void> writeNativeAndroidFilesForTesting(String projectPath, String name, ProjectType type, {String? sdkVersion}) {
-    return _writeNativeAndroidFiles(projectPath, name, type, sdkVersion: sdkVersion);
+  Future<void> writeNativeAndroidFilesForTesting(
+    String projectPath,
+    String name,
+    ProjectType type, {
+    String? sdkVersion,
+  }) {
+    return _writeNativeAndroidFiles(
+      projectPath,
+      name,
+      type,
+      sdkVersion: sdkVersion,
+    );
   }
 
   Future<void> _writeNativeAndroidFiles(
@@ -1105,14 +1320,16 @@ flutter {
     final pkg = (packageName != null && packageName.trim().contains('.'))
         ? packageName.trim().toLowerCase()
         : fallbackPkg;
-    final compileSdkInt = int.tryParse(sdkVersion ?? '') ?? 35;
+    final compileSdkInt = int.tryParse(sdkVersion ?? '') ?? 36;
     final minSdkInt = int.tryParse(minSdk ?? '') ?? 24;
-    
+
     final pkgPath = pkg.replaceAll('.', '/');
     final isKotlin = type == ProjectType.androidKotlin;
 
     // 1. root settings.gradle.kts
-    await _createFile(p.join(projectPath, 'settings.gradle.kts'), '''pluginManagement {
+    await _createFile(
+      p.join(projectPath, 'settings.gradle.kts'),
+      '''pluginManagement {
     repositories {
         google()
         mavenCentral()
@@ -1129,25 +1346,36 @@ dependencyResolutionManagement {
 
 rootProject.name = "$name"
 include(":app")
-''');
+''',
+    );
 
     // 2. root build.gradle.kts
-    final rootPluginsBlock = isKotlin ? '''plugins {
-    id("com.android.application") version "8.11.1" apply false
-    id("org.jetbrains.kotlin.android") version "2.2.20" apply false
-}''' : '''plugins {
-    id("com.android.application") version "8.11.1" apply false
+    final rootPluginsBlock = isKotlin
+        ? '''plugins {
+    id("com.android.application") version "9.3.1" apply false
+    id("org.jetbrains.kotlin.android") version "2.4.20" apply false
+}'''
+        : '''plugins {
+    id("com.android.application") version "9.3.1" apply false
 }''';
 
-    await _createFile(p.join(projectPath, 'build.gradle.kts'), '''$rootPluginsBlock
-''');
+    await _createFile(
+      p.join(projectPath, 'build.gradle.kts'),
+      '''$rootPluginsBlock
+''',
+    );
 
     // 2.1 local.properties
     final sdkPath = _getAndroidSdkPath();
-    await _createFile(p.join(projectPath, 'local.properties'), 'sdk.dir=$sdkPath\n');
+    await _createFile(
+      p.join(projectPath, 'local.properties'),
+      'sdk.dir=$sdkPath\n',
+    );
 
     // 2.2 gradle.properties (Optimized for ARM64 PRoot / Android tablets)
-    await _createFile(p.join(projectPath, 'gradle.properties'), '''android.useAndroidX=true
+    await _createFile(
+      p.join(projectPath, 'gradle.properties'),
+      '''android.useAndroidX=true
 android.enableJetifier=false
 kotlin.code.style=official
 android.nonTransitiveRClass=true
@@ -1162,25 +1390,31 @@ kotlin.compiler.execution.strategy=in-process
 android.aapt2.daemon=false
 android.aapt2FromMaven=false
 android.aapt2FromMavenOverride=/usr/bin/aapt2
-''');
+''',
+    );
 
     // 3. app/build.gradle.kts
-    final pluginsBlock = isKotlin ? '''plugins {
+    final pluginsBlock = isKotlin
+        ? '''plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-}''' : '''plugins {
+}'''
+        : '''plugins {
     id("com.android.application")
 }''';
 
-    final kotlinOptionsBlock = isKotlin ? '''
+    final kotlinOptionsBlock = isKotlin
+        ? '''
 
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
-}''' : '';
+}'''
+        : '';
 
-    final dependenciesBlock = isKotlin ? '''dependencies {
+    final dependenciesBlock = isKotlin
+        ? '''dependencies {
     implementation("androidx.core:core-ktx:1.12.0")
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("com.google.android.material:material:1.11.0")
@@ -1188,7 +1422,8 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
-}''' : '''dependencies {
+}'''
+        : '''dependencies {
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("com.google.android.material:material:1.11.0")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
@@ -1197,7 +1432,9 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
 }''';
 
-    await _createFile(p.join(projectPath, 'app', 'build.gradle.kts'), '''$pluginsBlock
+    await _createFile(
+      p.join(projectPath, 'app', 'build.gradle.kts'),
+      '''$pluginsBlock
 
 android {
     namespace = "$pkg"
@@ -1234,10 +1471,13 @@ android {
 $kotlinOptionsBlock
 
 $dependenciesBlock
-''');
+''',
+    );
 
     // 4. app/src/main/AndroidManifest.xml
-    await _createFile(p.join(projectPath, 'app', 'src', 'main', 'AndroidManifest.xml'), '''<?xml version="1.0" encoding="utf-8"?>
+    await _createFile(
+      p.join(projectPath, 'app', 'src', 'main', 'AndroidManifest.xml'),
+      '''<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application
@@ -1257,7 +1497,8 @@ $dependenciesBlock
     </application>
 
 </manifest>
-''');
+''',
+    );
 
     // 4.1 default adaptive mipmap icons
     const iconXml = '''<?xml version="1.0" encoding="utf-8"?>
@@ -1266,17 +1507,52 @@ $dependenciesBlock
     <foreground android:drawable="@android:drawable/sym_def_app_icon"/>
 </adaptive-icon>
 ''';
-    await _createFile(p.join(projectPath, 'app', 'src', 'main', 'res', 'mipmap-anydpi-v26', 'ic_launcher.xml'), iconXml);
-    await _createFile(p.join(projectPath, 'app', 'src', 'main', 'res', 'mipmap-anydpi-v26', 'ic_launcher_round.xml'), iconXml);
+    await _createFile(
+      p.join(
+        projectPath,
+        'app',
+        'src',
+        'main',
+        'res',
+        'mipmap-anydpi-v26',
+        'ic_launcher.xml',
+      ),
+      iconXml,
+    );
+    await _createFile(
+      p.join(
+        projectPath,
+        'app',
+        'src',
+        'main',
+        'res',
+        'mipmap-anydpi-v26',
+        'ic_launcher_round.xml',
+      ),
+      iconXml,
+    );
 
     // 5. app/src/main/res/values/strings.xml
-    await _createFile(p.join(projectPath, 'app', 'src', 'main', 'res', 'values', 'strings.xml'), '''<resources>
+    await _createFile(
+      p.join(projectPath, 'app', 'src', 'main', 'res', 'values', 'strings.xml'),
+      '''<resources>
     <string name="app_name">$name</string>
 </resources>
-''');
+''',
+    );
 
     // 6. app/src/main/res/layout/activity_main.xml
-    await _createFile(p.join(projectPath, 'app', 'src', 'main', 'res', 'layout', 'activity_main.xml'), '''<?xml version="1.0" encoding="utf-8"?>
+    await _createFile(
+      p.join(
+        projectPath,
+        'app',
+        'src',
+        'main',
+        'res',
+        'layout',
+        'activity_main.xml',
+      ),
+      '''<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -1308,11 +1584,22 @@ $dependenciesBlock
         android:text="Click Me!" />
 
 </LinearLayout>
-''');
+''',
+    );
 
     // 7. MainActivity
     if (isKotlin) {
-      await _createFile(p.join(projectPath, 'app', 'src', 'main', 'java', pkgPath, 'MainActivity.kt'), '''package $pkg
+      await _createFile(
+        p.join(
+          projectPath,
+          'app',
+          'src',
+          'main',
+          'java',
+          pkgPath,
+          'MainActivity.kt',
+        ),
+        '''package $pkg
 
 import android.os.Bundle
 import android.widget.Button
@@ -1339,9 +1626,20 @@ class MainActivity : AppCompatActivity() {
         }
     }
 }
-''');
+''',
+      );
     } else {
-      await _createFile(p.join(projectPath, 'app', 'src', 'main', 'java', pkgPath, 'MainActivity.java'), '''package $pkg;
+      await _createFile(
+        p.join(
+          projectPath,
+          'app',
+          'src',
+          'main',
+          'java',
+          pkgPath,
+          'MainActivity.java',
+        ),
+        '''package $pkg;
 
 import android.os.Bundle;
 import android.widget.Button;
@@ -1369,11 +1667,15 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 }
-''');
+''',
+      );
     }
 
     // 8. Proguard rules
-    await _createFile(p.join(projectPath, 'app', 'proguard-rules.pro'), '# Add project specific ProGuard rules here.\n');
+    await _createFile(
+      p.join(projectPath, 'app', 'proguard-rules.pro'),
+      '# Add project specific ProGuard rules here.\n',
+    );
 
     // 9. Copy Gradle wrapper
     await _copyGradleWrapper(projectPath);
@@ -1432,24 +1734,31 @@ public class MainActivity extends AppCompatActivity {
     }
 
     // Fallback: extract bundled gradle-wrapper.jar from assets if missing
-    final destWrapperJar = File(p.join(destPath, 'gradle', 'wrapper', 'gradle-wrapper.jar'));
+    final destWrapperJar = File(
+      p.join(destPath, 'gradle', 'wrapper', 'gradle-wrapper.jar'),
+    );
     if (!await destWrapperJar.exists()) {
       try {
         final byteData = await rootBundle.load('assets/bin/gradle-wrapper.jar');
         await destWrapperJar.parent.create(recursive: true);
         await destWrapperJar.writeAsBytes(
-          byteData.buffer.asUint8List(byteData.offsetInBytes, byteData.lengthInBytes),
+          byteData.buffer.asUint8List(
+            byteData.offsetInBytes,
+            byteData.lengthInBytes,
+          ),
           flush: true,
         );
       } catch (_) {}
     }
 
     try {
-      final propFile = File(p.join(destPath, 'gradle', 'wrapper', 'gradle-wrapper.properties'));
+      final propFile = File(
+        p.join(destPath, 'gradle', 'wrapper', 'gradle-wrapper.properties'),
+      );
       if (!await propFile.exists()) {
         await _createFile(propFile.path, '''distributionBase=GRADLE_USER_HOME
 distributionPath=wrapper/dists
-distributionUrl=https\\://services.gradle.org/distributions/gradle-8.14-bin.zip
+distributionUrl=https\\://services.gradle.org/distributions/gradle-9.5.0-all.zip
 zipStoreBase=GRADLE_USER_HOME
 zipStorePath=wrapper/dists
 ''');
@@ -1507,7 +1816,7 @@ elif [ -n "\$GRADLE_BIN" ]; then
 else
     echo "Downloading Gradle Wrapper..."
     mkdir -p "\$DIR/gradle/wrapper"
-    if curl -k -fsSL --retry 2 "https://raw.githubusercontent.com/gradle/gradle/v8.11.1/gradle/wrapper/gradle-wrapper.jar" -o "\$DIR/gradle/wrapper/gradle-wrapper.jar" 2>/dev/null; then
+    if curl -k -fsSL --retry 2 "https://raw.githubusercontent.com/gradle/gradle/v9.5.0/gradle/wrapper/gradle-wrapper.jar" -o "\$DIR/gradle/wrapper/gradle-wrapper.jar" 2>/dev/null; then
         exec "\$JAVACMD" -Dorg.gradle.appname=gradlew -classpath "\$DIR/gradle/wrapper/gradle-wrapper.jar" org.gradle.wrapper.GradleWrapperMain "\$@"
     fi
     echo "ERROR: Gradle not found. Please install Gradle in QuantumIDE Packages." >&2
@@ -1535,10 +1844,7 @@ fi
     if (Platform.isAndroid) {
       return '/root/android-sdk';
     }
-    const candidates = <String>[
-      '/root/android-sdk',
-      '/usr/lib/android-sdk',
-    ];
+    const candidates = <String>['/root/android-sdk', '/usr/lib/android-sdk'];
     for (final candidate in candidates) {
       if (_dirExists(candidate)) return candidate;
     }
@@ -1547,7 +1853,8 @@ fi
     if (_dirExists(userSdk)) {
       return userSdk;
     }
-    final envSdk = Platform.environment['ANDROID_HOME'] ??
+    final envSdk =
+        Platform.environment['ANDROID_HOME'] ??
         Platform.environment['ANDROID_SDK_ROOT'];
     if (envSdk != null && envSdk.isNotEmpty) return envSdk;
     return p.join(home, 'android-sdk');
@@ -1648,9 +1955,11 @@ dev_dependencies:
   test: ^1.21.0
 ''';
 
-  String _dartMain() => "void main() {\n  print('Hello from QuantumIDE Dart!');\n}\n";
+  String _dartMain() =>
+      "void main() {\n  print('Hello from QuantumIDE Dart!');\n}\n";
 
-  String _nodePackage(String name) => '''{
+  String _nodePackage(String name) =>
+      '''{
   "name": "$name",
   "version": "1.0.0",
   "main": "index.js",
@@ -1661,7 +1970,8 @@ dev_dependencies:
 }
 ''';
 
-  String _nodeIndexJs(String name) => '''const http = require('http');
+  String _nodeIndexJs(String name) =>
+      '''const http = require('http');
 const port = process.env.PORT || 3000;
 
 const server = http.createServer((req, res) => {
@@ -1693,7 +2003,8 @@ server.listen(port, () => {
 });
 ''';
 
-  String _webHtml(String name) => '''<!DOCTYPE html>
+  String _webHtml(String name) =>
+      '''<!DOCTYPE html>
 <html>
 <head>
     <title>$name</title>
@@ -1707,11 +2018,12 @@ server.listen(port, () => {
 </html>
 ''';
 
-  String _analysisOptions() => 'include: package:flutter_lints/analysis_options.yaml\n';
+  String _analysisOptions() =>
+      'include: package:flutter_lints/analysis_options.yaml\n';
 
   Future<void> removeProject(String id, {bool deleteFiles = false}) async {
     final project = state.firstWhere((p) => p.id == id);
-    
+
     // If this is the current workspace, close it
     final workspace = _ref.read(workspaceProvider);
     if (workspace.currentPath == project.path) {
@@ -1731,12 +2043,18 @@ server.listen(port, () => {
 
     state = state.where((p) => p.id != id).toList();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_key, json.encode(state.map((e) => e.toJson()).toList()));
+    await prefs.setString(
+      _key,
+      json.encode(state.map((e) => e.toJson()).toList()),
+    );
   }
 
   void runProject(Project project, {String? targetDevice}) {
     final terminal = _ref.read(terminalTabsProvider.notifier);
-    final guestPath = PathMapper.mapToGuest(project.path, _ref.read(runtimeServiceProvider).appDirectory);
+    final guestPath = PathMapper.mapToGuest(
+      project.path,
+      _ref.read(runtimeServiceProvider).appDirectory,
+    );
 
     final String command = switch (project.type) {
       ProjectType.flutter =>
@@ -1744,7 +2062,8 @@ server.listen(port, () => {
       ProjectType.python => 'cd "$guestPath" && python3 main.py',
       ProjectType.nodejs => 'cd "$guestPath" && node index.js',
       ProjectType.dart => 'cd "$guestPath" && dart bin/main.dart',
-      ProjectType.shell => 'cd "$guestPath" && [ -f main.sh ] && chmod +x main.sh && ./main.sh || ls -la',
+      ProjectType.shell =>
+        'cd "$guestPath" && [ -f main.sh ] && chmod +x main.sh && ./main.sh || ls -la',
       ProjectType.androidJava || ProjectType.androidKotlin =>
         'cd "$guestPath" && (gradlew installDebug || gradlew assembleDebug)',
       ProjectType.rust => 'cd "$guestPath" && cargo run',
@@ -1756,15 +2075,31 @@ server.listen(port, () => {
 
   /// Генерирует нативную Android WebView обёртку (.quantum_android_apk) для любого
   /// Web / HTML5 / JS / React / Node.js проекта, чтобы собрать готовый .apk в 1 клик.
-  Future<String> prepareWebApkWrapper(String projectPath, String rawName) async {
+  Future<String> prepareWebApkWrapper(
+    String projectPath,
+    String rawName,
+  ) async {
     final wrapperDir = p.join(projectPath, '.quantum_android_apk');
 
-    await _writeNativeAndroidFiles(wrapperDir, rawName, ProjectType.androidKotlin);
+    await _writeNativeAndroidFiles(
+      wrapperDir,
+      rawName,
+      ProjectType.androidKotlin,
+    );
 
     // Заменяем MainActivity.kt на полноценный полноэкранный WebView-контейнер
-    final defaultPkg = 'com.example.${rawName.toLowerCase().replaceAll('-', '_')}';
+    final defaultPkg =
+        'com.example.${rawName.toLowerCase().replaceAll('-', '_')}';
     final defaultPkgPath = defaultPkg.replaceAll('.', '/');
-    final targetActivityPath = p.join(wrapperDir, 'app', 'src', 'main', 'java', defaultPkgPath, 'MainActivity.kt');
+    final targetActivityPath = p.join(
+      wrapperDir,
+      'app',
+      'src',
+      'main',
+      'java',
+      defaultPkgPath,
+      'MainActivity.kt',
+    );
     await _createFile(targetActivityPath, '''package $defaultPkg
 
 import android.annotation.SuppressLint
@@ -1819,7 +2154,13 @@ class MainActivity : AppCompatActivity() {
 ''');
 
     // Добавим разрешение INTERNET в AndroidManifest.xml обёртки
-    final manifestPath = p.join(wrapperDir, 'app', 'src', 'main', 'AndroidManifest.xml');
+    final manifestPath = p.join(
+      wrapperDir,
+      'app',
+      'src',
+      'main',
+      'AndroidManifest.xml',
+    );
     await _createFile(manifestPath, '''<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
@@ -1843,7 +2184,9 @@ class MainActivity : AppCompatActivity() {
 </manifest>
 ''');
 
-    final assetsWwwDir = Directory(p.join(wrapperDir, 'app', 'src', 'main', 'assets', 'www'));
+    final assetsWwwDir = Directory(
+      p.join(wrapperDir, 'app', 'src', 'main', 'assets', 'www'),
+    );
     if (await assetsWwwDir.exists()) {
       await assetsWwwDir.delete(recursive: true);
     }
@@ -1863,7 +2206,10 @@ class MainActivity : AppCompatActivity() {
   /// Запустить сборку APK (Flutter, Native Android Kotlin/Java, Web/HTML/JS/Node.js) или Linux desktop.
   Future<void> buildProject(Project project, {String? target}) async {
     final terminal = _ref.read(terminalTabsProvider.notifier);
-    final guestPath = PathMapper.mapToGuest(project.path, _ref.read(runtimeServiceProvider).appDirectory);
+    final guestPath = PathMapper.mapToGuest(
+      project.path,
+      _ref.read(runtimeServiceProvider).appDirectory,
+    );
 
     if (project.type == ProjectType.flutter) {
       final buildTarget = target ?? (Platform.isAndroid ? 'apk' : 'linux');
@@ -1875,10 +2221,12 @@ class MainActivity : AppCompatActivity() {
         ].join(' && ');
         terminal.sendCommand(patchCmd);
       } else {
-        final buildCmd = 'cd "$guestPath" && flutter build linux --release 2>&1';
+        final buildCmd =
+            'cd "$guestPath" && flutter build linux --release 2>&1';
         terminal.sendCommand(buildCmd);
       }
-    } else if (project.type == ProjectType.androidJava || project.type == ProjectType.androidKotlin) {
+    } else if (project.type == ProjectType.androidJava ||
+        project.type == ProjectType.androidKotlin) {
       final buildCmd = [
         'cd "$guestPath"',
         'chmod +x ./gradlew 2>/dev/null || true',
@@ -1886,7 +2234,8 @@ class MainActivity : AppCompatActivity() {
         'cp app/build/outputs/apk/debug/app-debug.apk ./app-debug.apk 2>/dev/null || true',
       ].join(' && ');
       terminal.sendCommand(buildCmd);
-    } else if (project.type == ProjectType.web || project.type == ProjectType.nodejs) {
+    } else if (project.type == ProjectType.web ||
+        project.type == ProjectType.nodejs) {
       await prepareWebApkWrapper(project.path, project.name);
       final buildCmd = [
         'cd "$guestPath"',
@@ -1906,7 +2255,7 @@ class MainActivity : AppCompatActivity() {
   }
 }
 
-final projectServiceProvider = StateNotifierProvider<ProjectService, List<Project>>((Ref ref) {
-  return ProjectService(ref);
-});
-
+final projectServiceProvider =
+    StateNotifierProvider<ProjectService, List<Project>>((Ref ref) {
+      return ProjectService(ref);
+    });

@@ -4744,20 +4744,8 @@ find "/root/projects" "/sdcard/QuantumIDE" -maxdepth 4 -name "gradle.properties"
     fi
 done
 
-# Patch settings.gradle.kts and settings.gradle to upgrade AGP to 8.11.1 and Kotlin to 2.2.20
-find "/root/projects" "/sdcard/QuantumIDE" -maxdepth 4 \( -name "settings.gradle.kts" -o -name "settings.gradle" \) 2>/dev/null | while read f; do
-    # Replace com.android.application version with 8.11.1
-    sed -i -E 's/id\("com.android.application"\)\s*version\s*"[^"]+"/id("com.android.application") version "8.11.1"/g' "$f"
-    sed -i -E "s/id\('com.android.application'\)\s*version\s*'[^']+'/id('com.android.application') version '8.11.1'/g" "$f"
-    sed -i -E 's/id\s+"com.android.application"\s+version\s+"[^"]+"/id "com.android.application" version "8.11.1"/g' "$f"
-    sed -i -E "s/id\s+'com.android.application'\s+version\s+'[^']+'/id 'com.android.application' version '8.11.1'/g" "$f"
-
-    # Replace org.jetbrains.kotlin.android version with 2.2.20
-    sed -i -E 's/id\("org.jetbrains.kotlin.android"\)\s*version\s*"[^"]+"/id("org.jetbrains.kotlin.android") version "2.2.20"/g' "$f"
-    sed -i -E "s/id\('org.jetbrains.kotlin.android'\)\s*version\s*'[^']+'/id('org.jetbrains.kotlin.android') version '2.2.20'/g" "$f"
-    sed -i -E 's/id\s+"org.jetbrains.kotlin.android"\s+version\s+"[^"]+"/id "org.jetbrains.kotlin.android" version "2.2.20"/g' "$f"
-    sed -i -E "s/id\s+'org.jetbrains.kotlin.android'\s+version\s+'[^']+'/id 'org.jetbrains.kotlin.android' version '2.2.20'/g" "$f"
-done
+# NOTE: DO NOT force AGP/Kotlin versions here - let Flutter's gradle plugin manage them.
+# Forcing versions breaks compatibility across Flutter releases (3.41+ uses AGP 9.x).
 
 # Ensure modern ARM64 aapt2 or universal compatibility wrapper for AGP 8.x
 # 1. Preserve real binary if /usr/bin/aapt2 is not already a wrapper

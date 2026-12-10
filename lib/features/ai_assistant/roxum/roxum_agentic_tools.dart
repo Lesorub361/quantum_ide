@@ -1,5 +1,6 @@
 // Ported & adapted from roxum-ide (MIT License) - https://github.com/heckmon/roxum-ide
 
+import 'dart:async';
 import 'dart:convert';
 import 'package:quantum_ide/features/editor/utils/forge_controller_ext.dart';
 import 'dart:io';
@@ -69,10 +70,20 @@ class RoxumAgenticTools {
   final Map<String, RoxumPendingEdit> pendingEdits;
   final void Function(Map<String, RoxumPendingEdit>)? onPendingEditsChanged;
 
+  /// Optional live-output sink for `runCommand` (status line in the chat).
+  /// When set, shell commands stream through `runCommandStream` instead of
+  /// blocking silently until they finish.
+  final void Function(String line)? onCommandLine;
+
+  /// True while the user pressed Stop: streaming commands are killed.
+  final bool Function()? isCancelled;
+
   RoxumAgenticTools(
     this._ref, {
     required this.pendingEdits,
     this.onPendingEditsChanged,
+    this.onCommandLine,
+    this.isCancelled,
   });
 
   String get workspacePath =>
@@ -156,6 +167,16 @@ class RoxumAgenticTools {
         'Gets compiler/analyzer diagnostics for open files or a given file.',
         {
           'filePath': {'type': 'string', 'description': 'Optional file path.'},
+        },
+      ),
+      _toolDef(
+        'verifyProject',
+        'Runs full `flutter analyze` for the workspace and, when runTests is true, `flutter test`. Returns compact errors-only output. Call after edits, before claiming the task is done.',
+        {
+          'runTests': {
+            'type': 'boolean',
+            'description': 'Also run `flutter test` after analyze.',
+          },
         },
       ),
       _toolDef(
@@ -333,6 +354,11 @@ class RoxumAgenticTools {
         },
       ),
       _toolDef('gitStatus', 'Runs git status --short in the workspace.', {}),
+      _toolDef(
+        'createCheckpoint',
+        'Creates a git commit snapshot of the current workspace state (git add -A && git commit --allow-empty). Call before risky batch edits, deletions or renames so the user can roll back in one git command.',
+        {},
+      ),
       _toolDef('gitDiff', 'Runs git diff in the workspace.', {
         'filePath': {'type': 'string'},
       }),
@@ -554,6 +580,32 @@ class RoxumAgenticTools {
     'super',
     'this',
     'build',
+    // Common widget/constructor calls are not declarations: flagging them
+    // ("Container was removed but is still referenced") wastes a model turn.
+    'Container',
+    'SizedBox',
+    'Column',
+    'Row',
+    'Text',
+    'Padding',
+    'Center',
+    'Expanded',
+    'Flexible',
+    'Stack',
+    'Positioned',
+    'GestureDetector',
+    'InkWell',
+    'Scaffold',
+    'MaterialApp',
+    'Widget',
+    'EdgeInsets',
+    'BoxDecoration',
+    'BorderRadius',
+    'ListView',
+    'SingleChildScrollView',
+    'SafeArea',
+    'Align',
+    'Wrap',
   };
 
   /// Detects declarations removed by an edit whose identifier is still used in
@@ -573,7 +625,9 @@ class RoxumAgenticTools {
     final buf = StringBuffer();
     for (final n in names) {
       final re = RegExp('\\b${RegExp.escape(n)}\\b');
-      final stillDeclared = lines.any((l) => _declRe.firstMatch(l)?.group(1) == n);
+      final stillDeclared = lines.any(
+        (l) => _declRe.firstMatch(l)?.group(1) == n,
+      );
       if (stillDeclared) continue;
       final hits = <int>[];
       for (var i = 0; i < lines.length; i++) {
@@ -636,7 +690,8 @@ class RoxumAgenticTools {
       if (args.containsKey('__parse_error__')) {
         return RoxumToolExecutionResult(
           success: false,
-          output: args['__parse_error__']?.toString() ??
+          output:
+              args['__parse_error__']?.toString() ??
               'Tool arguments JSON could not be parsed.',
         );
       }
@@ -645,7 +700,8 @@ class RoxumAgenticTools {
         // not by this legacy runner.
         return const RoxumToolExecutionResult(
           success: false,
-          output: 'MCP tool must be executed through the PocketStrike MCP manager.',
+          output:
+              'MCP tool must be executed through the PocketStrike MCP manager.',
         );
       }
       switch (name) {
@@ -657,6 +713,10 @@ class RoxumAgenticTools {
         case 'diagnostics':
           return await _getLspDiagnostics(
             (args['filePath'] ?? args['path'])?.toString(),
+          );
+        case 'verifyProject':
+          return await _verifyProject(
+            runTests: _parseBool(args['runTests'], defaultValue: false),
           );
         case 'readFile':
         case 'read':
@@ -741,16 +801,14 @@ class RoxumAgenticTools {
         case 'glob':
           return await _globSearchFiles(
             args['pattern']?.toString() ?? '',
-            directoryPath:
-                (args['directoryPath'] ?? args['path'])?.toString(),
+            directoryPath: (args['directoryPath'] ?? args['path'])?.toString(),
           );
         case 'grepInFiles':
         case 'searchInFiles':
         case 'grep':
           return await _grepInFiles(
             (args['query'] ?? args['pattern'])?.toString() ?? '',
-            directoryPath:
-                (args['directoryPath'] ?? args['path'])?.toString(),
+            directoryPath: (args['directoryPath'] ?? args['path'])?.toString(),
             isRegex: _parseBool(args['isRegex'], defaultValue: false),
             caseSensitive: _parseBool(
               args['caseSensitive'],
@@ -771,6 +829,8 @@ class RoxumAgenticTools {
         case 'gitLog':
           final limit = ((args['limit'] as num?)?.toInt() ?? 10).clamp(1, 50);
           return await _runGitCommand('git log -n $limit --oneline');
+        case 'createCheckpoint':
+          return await _createCheckpoint();
         case 'codeOutline':
           return await _codeOutline(args['path']?.toString() ?? '');
         case 'checkEnvironment':
@@ -823,10 +883,20 @@ class RoxumAgenticTools {
       success: true,
       output: jsonEncode({
         'path': _relativePath(active.path),
+        // Count lines the same way readFile does (readAsLines), not via the
+        // editor controller — they disagreed by one on trailing newlines.
+        'lineCount': _fileLineCount(active.path, active.controller.lineCount),
         'absolutePath': active.path,
-        'lineCount': active.controller.lineCount,
       }),
     );
+  }
+
+  int _fileLineCount(String path, int fallback) {
+    try {
+      final f = File(path);
+      if (f.existsSync()) return f.readAsLinesSync().length;
+    } catch (_) {}
+    return fallback;
   }
 
   RoxumToolExecutionResult _currentlySelectedText() {
@@ -867,11 +937,11 @@ class RoxumAgenticTools {
     if (await pubspec.exists()) {
       final res = await runtime.runCommandDetailed(
         'if command -v dart >/dev/null 2>&1; then '
-        '  dart analyze$safeTarget 2>&1; '
+        '  dart analyze --no-fatal-infos --no-fatal-warnings$safeTarget 2>&1; '
         'elif [ -x "\$HOME/flutter/bin/dart" ]; then '
-        '  "\$HOME/flutter/bin/dart" analyze$safeTarget 2>&1; '
+        '  "\$HOME/flutter/bin/dart" analyze --no-fatal-infos --no-fatal-warnings$safeTarget 2>&1; '
         'else '
-        '  flutter analyze --no-pub$safeTarget 2>&1; '
+        '  flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings$safeTarget 2>&1; '
         'fi',
         workingDirectory: workspacePath,
         timeout: const Duration(seconds: 75),
@@ -880,11 +950,33 @@ class RoxumAgenticTools {
         var out = res.combined;
         if (out.length > 6000) {
           final lines = out.split('\n');
-          final errors = lines.where((l) => RegExp(r'^\s*(error|Error)\b').hasMatch(l)).toList();
-          final kept = (errors.isNotEmpty ? errors : lines).take(80).join('\n');
-          out = kept.length > 6000 ? '${kept.substring(0, 6000)}\n… [truncated]' : kept;
+          // Keep errors AND warnings: truncating to errors only silently
+          // dropped every warning the user explicitly asked to see.
+          final important = lines
+              .where(
+                (l) =>
+                    RegExp(
+                      r'^\s*(error|warning)\b',
+                      caseSensitive: false,
+                    ).hasMatch(l) ||
+                    l.contains('issues found'),
+              )
+              .toList();
+          final kept = (important.isNotEmpty ? important : lines)
+              .take(80)
+              .join('\n');
+          out = kept.length > 6000
+              ? '${kept.substring(0, 6000)}\n… [truncated]'
+              : kept;
         }
-        return RoxumToolExecutionResult(success: true, output: out);
+        final errorCount = res.combined
+            .split('\n')
+            .where((l) => l.contains('error •'))
+            .length;
+        return RoxumToolExecutionResult(
+          success: errorCount == 0 && res.exitCode != 124,
+          output: out,
+        );
       }
     } else if (await tsconfig.exists()) {
       final res = await runtime.runCommandDetailed(
@@ -894,7 +986,7 @@ class RoxumAgenticTools {
       );
       final compact = res.combined;
       return RoxumToolExecutionResult(
-        success: true,
+        success: compact.trim().isEmpty,
         output: compact.trim().isEmpty
             ? 'Summary: 0 error(s). No issues found.'
             : compact,
@@ -915,7 +1007,13 @@ class RoxumAgenticTools {
       }
     }
     if (items.isNotEmpty) {
-      return RoxumToolExecutionResult(success: true, output: jsonEncode(items));
+      final hasError = items.any(
+        (i) => '${i['severity']}'.toLowerCase().contains('error'),
+      );
+      return RoxumToolExecutionResult(
+        success: !hasError,
+        output: jsonEncode(items),
+      );
     }
 
     return const RoxumToolExecutionResult(
@@ -1067,7 +1165,9 @@ class RoxumAgenticTools {
         if (await pubspec.exists()) {
           try {
             final rel = _relativePath(path);
-            if (!rel.contains(';') && !rel.contains('`') && !rel.contains(r'$')) {
+            if (!rel.contains(';') &&
+                !rel.contains('`') &&
+                !rel.contains(r'$')) {
               final runtime = _ref.read(runtimeServiceProvider);
               final res = await runtime.runCommandDetailed(
                 'if command -v dart >/dev/null 2>&1; then '
@@ -1100,6 +1200,18 @@ class RoxumAgenticTools {
     final added = b.where((l) => !setA.contains(l)).length;
     final removed = a.where((l) => !setB.contains(l)).length;
     return (added: added, removed: removed);
+  }
+
+  /// Git snapshot before risky operations, so any batch edit can be rolled
+  /// back with one `git reset --hard HEAD~1` (or by checking out the commit).
+  Future<RoxumToolExecutionResult> _createCheckpoint() async {
+    final stamp = DateTime.now()
+        .toIso8601String()
+        .replaceAll('T', ' ')
+        .substring(0, 19);
+    return await _runGitCommand(
+      'git add -A && git commit --allow-empty -m "QuantumIDE checkpoint $stamp"',
+    );
   }
 
   Future<RoxumToolExecutionResult> _runGitCommand(String command) async {
@@ -1726,11 +1838,7 @@ class RoxumAgenticTools {
       followLinks: false,
     )) {
       final rel = _relativePath(entity.path);
-      if (recursive &&
-          (rel.startsWith('.git/') ||
-              rel.contains('/.git/') ||
-              rel.contains('/.dart_tool/') ||
-              rel.contains('/build/'))) {
+      if (_isIgnored(entity.path)) {
         continue;
       }
       final suffix = entity is Directory ? '/' : '';
@@ -1744,6 +1852,40 @@ class RoxumAgenticTools {
     );
   }
 
+  /// Converts a glob pattern to an anchored regex.
+  ///
+  /// `**/` matches zero or more directories, `**` matches any path,
+  /// `*` matches anything except `/`, `?` matches one non-separator char.
+  static RegExp globPatternToRegExp(String pattern) {
+    final buf = StringBuffer('^');
+    var i = 0;
+    while (i < pattern.length) {
+      final ch = pattern[i];
+      if (ch == '*') {
+        if (i + 1 < pattern.length && pattern[i + 1] == '*') {
+          if (i + 2 < pattern.length && pattern[i + 2] == '/') {
+            buf.write('(?:.*/)?');
+            i += 3;
+          } else {
+            buf.write('.*');
+            i += 2;
+          }
+        } else {
+          buf.write('[^/]*');
+          i++;
+        }
+      } else if (ch == '?') {
+        buf.write('[^/]');
+        i++;
+      } else {
+        buf.write(RegExp.escape(ch));
+        i++;
+      }
+    }
+    buf.write(r'$');
+    return RegExp(buf.toString(), caseSensitive: false);
+  }
+
   Future<RoxumToolExecutionResult> _globSearchFiles(
     String pattern, {
     String? directoryPath,
@@ -1755,10 +1897,7 @@ class RoxumAgenticTools {
         output: 'Workspace directory does not exist.',
       );
     }
-    final regex = RegExp(
-      '^${RegExp.escape(pattern).replaceAll(r'\*', '.*').replaceAll(r'\?', '.')}\$',
-      caseSensitive: false,
-    );
+    final regex = globPatternToRegExp(pattern);
     final matches = <String>[];
     await for (final entity in root.list(recursive: true, followLinks: false)) {
       if (entity is! File) continue;
@@ -1820,11 +1959,13 @@ class RoxumAgenticTools {
       if (regex!.hasMatch(line)) return true;
       for (final p in patterns.skip(1)) {
         try {
-          if (RegExp(p, caseSensitive: caseSensitive).hasMatch(line)) return true;
+          if (RegExp(p, caseSensitive: caseSensitive).hasMatch(line))
+            return true;
         } catch (_) {}
       }
       return false;
     }
+
     await for (final entity in dir.list(recursive: true, followLinks: false)) {
       if (entity is! File) continue;
       final rel = _relativePath(entity.path);
@@ -1990,7 +2131,7 @@ echo "=== QuantumIDE Environment & Toolchain Discovery ==="
 echo "OS: $(uname -srm 2>/dev/null || echo unknown)"
 echo "Mode: $([ -f "$HOME/config/native_root_mode.flag" ] && echo 'Native Root Kernel (uid=0)' || echo 'Standard Runtime')"
 echo "PWD: $(pwd)"
-for tool in flutter dart java javac gradle aapt2 node npm npx python3 pip git cargo rustc go gcc clang cmake ninja; do
+for tool in flutter dart java javac aapt2 node npm npx python3 pip git cargo rustc go gcc clang cmake ninja; do
   BIN_PATH=$(command -v "$tool" 2>/dev/null || true)
   if [ -z "$BIN_PATH" ]; then
     for d in "$HOME/flutter/bin" "$HOME/development/flutter/bin" "$HOME/dev/flutter/bin" "/opt/flutter/bin" "/snap/bin" "$HOME/snap/flutter/common/flutter/bin" "$HOME/.fvm/default/bin" "$HOME/fvm/default/bin" "$HOME/.local/bin" "$HOME/.cargo/bin" "$HOME/.pub-cache/bin" "/usr/local/bin" "/usr/bin"; do
@@ -2007,6 +2148,17 @@ for tool in flutter dart java javac gradle aapt2 node npm npx python3 pip git ca
     echo "[MISSING] $tool"
   fi
 done
+echo "=== Gradle (Android builds use the Wrapper, not a system gradle) ==="
+if [ -n "$(command -v gradle 2>/dev/null)" ]; then echo "[FOUND] gradle -> $(command -v gradle)"; else echo "[INFO] system gradle absent - OK when the project has a Gradle Wrapper"; fi
+if [ -f android/gradlew ]; then
+  echo "[FOUND] android/gradlew (Gradle Wrapper present - run ./gradlew from android/)"
+  grep -E '^[[:space:]]*distributionUrl' android/gradle/wrapper/gradle-wrapper.properties 2>/dev/null | head -n 1
+elif [ -f gradlew ]; then
+  echo "[FOUND] ./gradlew (Gradle Wrapper present)"
+  grep -E '^[[:space:]]*distributionUrl' gradle/wrapper/gradle-wrapper.properties 2>/dev/null | head -n 1
+else
+  echo "[INFO] no Gradle Wrapper (android/gradlew or ./gradlew) in this workspace"
+fi
 ''';
     final res = await runtime.runCommandDetailed(
       script,
@@ -2078,6 +2230,75 @@ done
     );
   }
 
+  /// Full-project verification: `flutter analyze`, optionally `flutter test`.
+  /// Returns compact, errors-first output so the model fixes real problems
+  /// instead of trusting its own claim that the code compiles.
+  Future<RoxumToolExecutionResult> _verifyProject({
+    bool runTests = false,
+  }) async {
+    if (!await File(p.join(workspacePath, 'pubspec.yaml')).exists()) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'No pubspec.yaml in the workspace — nothing to verify.',
+      );
+    }
+    final runtime = _ref.read(runtimeServiceProvider);
+    String compact(String raw) {
+      final lines = raw.split('\n');
+      final interesting = lines
+          .where(
+            (l) =>
+                l.contains('error •') ||
+                l.contains('warning •') ||
+                l.contains('issues found') ||
+                l.contains('No issues found') ||
+                l.contains('All tests passed') ||
+                l.contains('Some tests failed') ||
+                l.contains('[E]'),
+          )
+          .toList();
+      final text = interesting.isEmpty
+          ? lines.take(30).join('\n')
+          : interesting.take(80).join('\n');
+      return text.length > 6000
+          ? '${text.substring(0, 6000)}\n… [truncated]'
+          : text;
+    }
+
+    // `flutter analyze` exits 1 when only info/warning lints exist, which
+    // made the model treat a clean check as failed and re-verify in a loop.
+    // Success = zero `error •` lines (and no timeout), regardless of exit code.
+    final analyze = await runtime.runCommandDetailed(
+      'flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings 2>&1',
+      workingDirectory: workspacePath,
+      timeout: const Duration(seconds: 600),
+    );
+    final errorCount = analyze.combined
+        .split('\n')
+        .where((l) => l.contains('error •'))
+        .length;
+    final analyzeOk = analyze.exitCode != 124 && errorCount == 0;
+    final out = StringBuffer(
+      '[flutter analyze | ${analyzeOk ? 'OK' : 'FAILED ($errorCount errors)'}]\n'
+      '${compact(analyze.combined)}',
+    );
+    var ok = analyzeOk;
+    if (runTests) {
+      final tests = await runtime.runCommandDetailed(
+        'flutter test --no-pub 2>&1',
+        workingDirectory: workspacePath,
+        timeout: const Duration(seconds: 600),
+      );
+      final testsOk =
+          tests.exitCode == 0 && !tests.combined.contains('Some tests failed');
+      out.write(
+        '\n\n[flutter test | ${testsOk ? 'OK' : 'FAILED'}]\n${compact(tests.combined)}',
+      );
+      ok = ok && testsOk;
+    }
+    return RoxumToolExecutionResult(success: ok, output: out.toString());
+  }
+
   Future<RoxumToolExecutionResult> _runShell(String command) async {
     if (command.trim().isEmpty) {
       return const RoxumToolExecutionResult(
@@ -2086,33 +2307,117 @@ done
       );
     }
     final runtime = _ref.read(runtimeServiceProvider);
-    final res = await runtime.runCommandDetailed(
-      command,
-      workingDirectory: workspacePath,
-      timeout: const Duration(seconds: 180),
+    // Builds routinely take longer than the default cap (a release APK build
+    // on this hardware took ~15 min). Killing them at 180s made the agent
+    // report a timeout for a build that was merely slow. Give known
+    // long-running commands a budget that matches reality.
+    final lower = command.toLowerCase();
+    final isBuild =
+        lower.contains('build apk') ||
+        lower.contains('build appbundle') ||
+        lower.contains('gradlew') ||
+        lower.contains('gradle ') ||
+        lower.contains('flutter build');
+    final isTest =
+        lower.contains('flutter test') ||
+        lower.contains('flutter pub get') ||
+        lower.contains('pub get') ||
+        lower.contains('pub upgrade');
+    final timeout = Duration(
+      seconds: isBuild
+          ? 20 * 60
+          : isTest
+          ? 10 * 60
+          : 180,
     );
+    var exitCode = 1;
+    String combined;
+    if (onCommandLine != null) {
+      // Streamed execution: forward lines to the chat status line so a long
+      // build visibly progresses instead of looking frozen.
+      final buffer = StringBuffer();
+      final handle = runtime.runCommandStream(
+        command,
+        workingDirectory: workspacePath,
+        onLine: (line, {bool isError = false, bool replace = false}) {
+          if (!replace) {
+            buffer.writeln(line);
+            if (buffer.length > 60000) {
+              buffer.clear();
+              buffer.write('... [earlier output truncated] ...\n');
+            }
+          }
+          onCommandLine!(line);
+        },
+      );
+      // Stop button kills the running process instead of waiting it out.
+      final cancelTimer = isCancelled == null
+          ? null
+          : Timer.periodic(const Duration(milliseconds: 400), (_) {
+              if (isCancelled!()) {
+                unawaited(handle.kill());
+              }
+            });
+      try {
+        exitCode = await handle.exitCode.timeout(
+          timeout,
+          onTimeout: () {
+            unawaited(handle.kill());
+            return 124;
+          },
+        );
+      } catch (_) {
+        exitCode = 1;
+      } finally {
+        cancelTimer?.cancel();
+      }
+      combined = buffer.toString();
+    } else {
+      final res = await runtime.runCommandDetailed(
+        command,
+        workingDirectory: workspacePath,
+        timeout: timeout,
+      );
+      exitCode = res.exitCode;
+      combined = res.combined;
+    }
     _refreshWorkspaceExplorer();
-    var combined = res.combined;
     if (combined.length > 6000) {
       combined =
           '${combined.substring(0, 2500)}\n... [middle truncated to save tokens] ...\n${combined.substring(combined.length - 2500)}';
     }
-    if (res.exitCode != 0 &&
-        (combined.contains('command not found') ||
-            combined.contains('not found') ||
-            res.exitCode == 127)) {
+    // Distinguish "bare binary not on PATH" (`gradle: command not found`)
+    // from "relative/absolute script path does not exist from this cwd"
+    // (`./gradlew: No such file or directory` — wrong directory, e.g.
+    // gradlew lives in android/, not the project root). Only the former
+    // warrants checkEnvironment/installPackages; the latter needs a path
+    // fix, and suggesting a system-wide install sends weak models astray.
+    final look = combined.toLowerCase();
+    final bareBinaryMissing =
+        exitCode != 0 && look.contains('command not found');
+    final localPathMissing = RegExp(
+      r'(\./|/)[^\s:]+\s*:\s*(no such file|not found)',
+    ).hasMatch(look);
+    if (bareBinaryMissing && !localPathMissing) {
       combined +=
           '\n[Hint: Call checkEnvironment to locate installed SDK binaries on this machine, or call installPackages to install missing packages.]';
+    } else if (exitCode != 0 && localPathMissing) {
+      combined +=
+          '\n[Hint: that relative/absolute path does not exist from the current directory. Check where the script actually is (e.g. gradlew is in android/ for Flutter projects) and cd there or use the full relative path.]';
     }
-    final header = res.exitCode == 0 ? '' : '[Exit code: ${res.exitCode}]\n';
+    final header = exitCode == 0 ? '' : '[Exit code: $exitCode]\n';
+    final failed = exitCode != 0;
     return RoxumToolExecutionResult(
-      // Return success: true even on non-zero command exit codes unless the command timed out,
-      // so the UI doesn't show a fatal tool crash when `grep`, `which`, or `analyze` finds issues.
-      success: res.exitCode != 124,
+      // Build commands: a non-zero exit is a real failure — report it as
+      // such so the agent loop/UI do not treat a broken build as success.
+      // Other commands keep the lenient behaviour (grep/which/analyze exit
+      // non-zero on "no matches"/lint findings without a tool crash).
+      success: isBuild ? exitCode == 0 : exitCode != 124,
       output: combined.trim().isEmpty
-          ? '$header(command completed with exit code ${res.exitCode} and no output)'
-          : '$header$combined',
+          ? '$header(command completed with exit code $exitCode and no output)'
+          : (failed && isBuild
+                ? '$header[FAILURE]\n$combined'
+                : '$header$combined'),
     );
   }
 }
-

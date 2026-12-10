@@ -50,25 +50,21 @@ class _RoxumThinkingCardState extends State<RoxumThinkingCard> {
     final label = widget.isStreaming
         ? l10n.roxumThinking
         : (widget.durationMs > 0
-            ? l10n.roxumThoughtFor(secDisplay)
-            : l10n.roxumThought);
+              ? l10n.roxumThoughtFor(secDisplay)
+              : l10n.roxumThought);
 
     final muted = widget.textColor.withValues(alpha: 0.62);
 
     final Widget labelWidget = Text(
       label,
-      style: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w400,
-        color: muted,
-      ),
+      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: muted),
     );
 
     final displayReasoning = _expanded
         ? widget.reasoningText
         : (widget.isStreaming
-            ? _tailLines(widget.reasoningText, 3)
-            : widget.reasoningText);
+              ? _tailLines(widget.reasoningText, 3)
+              : widget.reasoningText);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
@@ -118,8 +114,9 @@ class _RoxumThinkingCardState extends State<RoxumThinkingCard> {
               child: Text(
                 displayReasoning,
                 maxLines: _expanded ? null : 3,
-                overflow:
-                    _expanded ? TextOverflow.visible : TextOverflow.ellipsis,
+                overflow: _expanded
+                    ? TextOverflow.visible
+                    : TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12,
                   height: 1.45,
@@ -254,6 +251,21 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
     final calls = widget.toolCalls;
     if (calls.isEmpty) return const SizedBox.shrink();
 
+    // Single call: render just its row. A "Completed steps: 1" group header
+    // for every individual call is pure clutter when calls are already
+    // anchored chronologically by the panel.
+    if (calls.length == 1) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 2),
+        child: RepaintBoundary(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: _buildRows(calls, l10n),
+          ),
+        ),
+      );
+    }
+
     final total = calls.length;
     final done = calls.where((c) => !c.isRunning).length;
     final running = done < total;
@@ -335,7 +347,9 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
                       style: TextStyle(fontSize: 12, color: muted),
                     ),
                     Icon(
-                      expanded ? Icons.keyboard_arrow_down : Icons.chevron_right,
+                      expanded
+                          ? Icons.keyboard_arrow_down
+                          : Icons.chevron_right,
                       size: 16,
                       color: muted,
                     ),
@@ -489,7 +503,8 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
     final isCmd = tc.name == 'runCommand';
     final hasOutput = tc.output.isNotEmpty;
     final expandable = hasOutput || isCmd;
-    final canOpenFile = info.filePath != null &&
+    final canOpenFile =
+        info.filePath != null &&
         info.filePath!.isNotEmpty &&
         widget.onOpenFile != null &&
         (tc.name == 'readFile' ||
@@ -523,7 +538,8 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
       if (out.length <= 1600) {
         shown = out;
       } else if (isCmd) {
-        shown = '${l10n.roxumOutputTruncated}\n${out.substring(out.length - 1600)}';
+        shown =
+            '${l10n.roxumOutputTruncated}\n${out.substring(out.length - 1600)}';
       } else {
         shown = '${out.substring(0, 1600)}\n${l10n.roxumOutputTruncated}';
       }
@@ -534,8 +550,8 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
           color: failed
               ? Colors.redAccent.withValues(alpha: 0.08)
               : (isCmd
-                  ? Colors.black.withValues(alpha: 0.35)
-                  : widget.surfaceColor.withValues(alpha: 0.8)),
+                    ? Colors.black.withValues(alpha: 0.35)
+                    : widget.surfaceColor.withValues(alpha: 0.8)),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: failed
@@ -589,13 +605,15 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
             borderRadius: BorderRadius.circular(8),
             onTap: expandable
                 ? () => setState(() {
-                      if (isExpanded) {
-                        _expandedIds.remove(tc.id);
-                      } else {
-                        _expandedIds.add(tc.id);
-                      }
-                    })
-                : (canOpenFile ? () => widget.onOpenFile!(info.filePath!) : null),
+                    if (isExpanded) {
+                      _expandedIds.remove(tc.id);
+                    } else {
+                      _expandedIds.add(tc.id);
+                    }
+                  })
+                : (canOpenFile
+                      ? () => widget.onOpenFile!(info.filePath!)
+                      : null),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 34),
               child: Padding(
@@ -700,12 +718,18 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
       child: row
           .animate()
           .fadeIn(duration: 200.ms)
-          .slideY(begin: 0.1, end: 0, duration: 200.ms, curve: Curves.easeOutCubic),
+          .slideY(
+            begin: 0.1,
+            end: 0,
+            duration: 200.ms,
+            curve: Curves.easeOutCubic,
+          ),
     );
   }
 
   _StepDescriptor _describeStep(RoxumToolCallRecord tc) {
-    final fp = tc.arguments['filePath']?.toString() ??
+    final fp =
+        tc.arguments['filePath']?.toString() ??
         tc.arguments['directoryPath']?.toString() ??
         '';
     final base = fp.isNotEmpty ? p.basename(fp) : '';
@@ -750,7 +774,8 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
         );
       case 'grepInFiles':
       case 'searchInFiles':
-        final q = tc.arguments['query']?.toString() ??
+        final q =
+            tc.arguments['query']?.toString() ??
             tc.arguments['pattern']?.toString() ??
             '';
         return _StepDescriptor(
@@ -761,7 +786,8 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
         );
       case 'listFiles':
       case 'globSearchFiles':
-        final pat = tc.arguments['pattern']?.toString() ??
+        final pat =
+            tc.arguments['pattern']?.toString() ??
             (base.isNotEmpty ? base : 'workspace');
         return _StepDescriptor(
           verb: 'Explored',
@@ -805,9 +831,18 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
         if (tc.name.startsWith('mcp__')) {
           final parts = tc.name.split('__');
           final srv = parts.length > 1 ? parts[1] : 'mcp';
+          final friendly = switch (srv) {
+            'preset_dart_flutter_mcp' => 'Dart/Flutter',
+            'preset_context7' => 'Context7',
+            'preset_gitmcp_flutter' => 'Flutter Docs',
+            'preset_gitmcp_dart' => 'Dart Docs',
+            'preset_gitmcp_packages' => 'Packages',
+            'preset_gitmcp_riverpod' => 'Riverpod',
+            _ => srv,
+          };
           final fn = parts.length > 2 ? parts.sublist(2).join('_') : tc.name;
           return _StepDescriptor(
-            verb: 'MCP [$srv]',
+            verb: 'MCP · $friendly',
             primaryTarget: fn,
             icon: LucideIcons.blocks,
             iconColor: const Color(0xFFA78BFA),
@@ -850,11 +885,7 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
       );
     }
     final info = FileIconHelper.getIconInfo(filename, false);
-    return (
-      icon: info.icon,
-      color: info.color,
-      badge: null,
-    );
+    return (icon: info.icon, color: info.color, badge: null);
   }
 }
 
@@ -932,16 +963,16 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
 
   @override
   Widget build(BuildContext context) {
-    final visibleLines =
-        _showAllLines ? _diffLines : _diffLines.take(16).toList();
+    final visibleLines = _showAllLines
+        ? _diffLines
+        : _diffLines.take(16).toList();
     final hiddenCount = _diffLines.length - visibleLines.length;
 
-    final isDark = ThemeData.estimateBrightnessForColor(widget.surfaceColor) ==
+    final isDark =
+        ThemeData.estimateBrightnessForColor(widget.surfaceColor) ==
         Brightness.dark;
-    final insertFg =
-        isDark ? const Color(0xFF86EFAC) : const Color(0xFF15803D);
-    final deleteFg =
-        isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C);
+    final insertFg = isDark ? const Color(0xFF86EFAC) : const Color(0xFF15803D);
+    final deleteFg = isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -1010,7 +1041,10 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  _statPill('+${widget.edit.addedLines}', const Color(0xFF22C55E)),
+                  _statPill(
+                    '+${widget.edit.addedLines}',
+                    const Color(0xFF22C55E),
+                  ),
                   const SizedBox(width: 4),
                   _statPill('-${widget.edit.removedLines}', Colors.redAccent),
                   if (widget.isPending) ...[
@@ -1055,8 +1089,9 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
                               width: 28,
                               height: 28,
                               decoration: BoxDecoration(
-                                color: const Color(0xFF22C55E)
-                                    .withValues(alpha: 0.14),
+                                color: const Color(
+                                  0xFF22C55E,
+                                ).withValues(alpha: 0.14),
                                 borderRadius: BorderRadius.circular(7),
                               ),
                               child: const Icon(
@@ -1104,10 +1139,12 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: visibleLines.map((dl) {
                               final bg = switch (dl.op) {
-                                DIFF_INSERT => const Color(0xFF22C55E)
-                                    .withValues(alpha: 0.14),
-                                DIFF_DELETE =>
-                                  Colors.redAccent.withValues(alpha: 0.14),
+                                DIFF_INSERT => const Color(
+                                  0xFF22C55E,
+                                ).withValues(alpha: 0.14),
+                                DIFF_DELETE => Colors.redAccent.withValues(
+                                  alpha: 0.14,
+                                ),
                                 _ => Colors.transparent,
                               };
                               final prefix = switch (dl.op) {
@@ -1146,8 +1183,9 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
               ),
             if (hiddenCount > 0 || (_showAllLines && _diffLines.length > 16))
               InkWell(
-                borderRadius:
-                    const BorderRadius.vertical(bottom: Radius.circular(11)),
+                borderRadius: const BorderRadius.vertical(
+                  bottom: Radius.circular(11),
+                ),
                 onTap: () => setState(() => _showAllLines = !_showAllLines),
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 7),
@@ -1161,8 +1199,9 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
                   ),
                   child: Text(
                     hiddenCount > 0
-                        ? AppLocalizations.of(context)!
-                            .roxumShowMoreLines(hiddenCount)
+                        ? AppLocalizations.of(
+                            context,
+                          )!.roxumShowMoreLines(hiddenCount)
                         : AppLocalizations.of(context)!.roxumCollapse,
                     style: const TextStyle(
                       fontSize: 11.5,
@@ -1270,14 +1309,16 @@ class _RoxumCodeBlockCardState extends State<RoxumCodeBlockCard> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final baseBg = widget.surfaceColor ??
+    final baseBg =
+        widget.surfaceColor ??
         (isDark ? const Color(0xFF0A0D14) : const Color(0xFFF1F5F9));
     final bg = widget.surfaceColor != null
         ? (isDark
-            ? Color.lerp(baseBg, Colors.black, 0.12)!
-            : Color.lerp(baseBg, Colors.black, 0.04)!)
+              ? Color.lerp(baseBg, Colors.black, 0.12)!
+              : Color.lerp(baseBg, Colors.black, 0.04)!)
         : baseBg;
-    final fg = widget.textColor ??
+    final fg =
+        widget.textColor ??
         (isDark ? const Color(0xFFE2E8F0) : const Color(0xFF0F172A));
     final accent = isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
     final muted = fg.withValues(alpha: 0.65);
@@ -1296,8 +1337,9 @@ class _RoxumCodeBlockCardState extends State<RoxumCodeBlockCard> {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
             decoration: BoxDecoration(
               color: fg.withValues(alpha: 0.05),
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(9)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(9),
+              ),
             ),
             child: Row(
               children: [
@@ -1344,11 +1386,7 @@ class _RoxumCodeBlockCardState extends State<RoxumCodeBlockCard> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            LucideIcons.terminal,
-                            size: 13,
-                            color: accent,
-                          ),
+                          Icon(LucideIcons.terminal, size: 13, color: accent),
                           const SizedBox(width: 4),
                           Text(
                             AppLocalizations.of(context)!.terminal,
@@ -1419,8 +1457,9 @@ class _RoxumCodeBlockCardState extends State<RoxumCodeBlockCard> {
                               : AppLocalizations.of(context)!.copy,
                           style: TextStyle(
                             fontSize: 11,
-                            fontWeight:
-                                _copied ? FontWeight.w600 : FontWeight.w400,
+                            fontWeight: _copied
+                                ? FontWeight.w600
+                                : FontWeight.w400,
                             color: _copied ? const Color(0xFF22C55E) : muted,
                           ),
                         ),

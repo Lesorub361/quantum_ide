@@ -74,11 +74,160 @@ class RoxumModelOption {
     }
   }
 
+  String get _haystack => '${model} ${name} ${id}'.toLowerCase();
+
+  bool get isLocalModel {
+    final p = provider.toLowerCase();
+    final u = url.toLowerCase();
+    return p.contains('ollama') ||
+        p.contains('local') ||
+        u.contains('localhost') ||
+        u.contains('127.0.0.1') ||
+        u.contains('192.168.') ||
+        u.contains(':11434') ||
+        u.contains(':8080');
+  }
+
+  static String formatTokenCount(int v) {
+    if (v >= 1000000) {
+      final m = v / 1000000;
+      return '${m.toStringAsFixed(m == m.truncateToDouble() ? 0 : 1)}M';
+    }
+    if (v >= 1000) {
+      final k = v / 1000;
+      return '${k.toStringAsFixed(k == k.truncateToDouble() ? 0 : 1)}k';
+    }
+    return '$v';
+  }
+
+  /// Approximate context window in tokens for this model family.
+  int get contextWindowTokens {
+    final m = _haystack;
+    if (m.contains('gemini') || m.contains('gpt-4.1') || m.contains('gpt-5')) {
+      return 1048576;
+    }
+    if (m.contains('claude')) return 200000;
+    if (m.contains('llama-4')) return 1048576;
+    if (m.contains('gemma-3') || m.contains('gemma-4')) return 131072;
+    if (m.contains('gemma')) return 8192;
+    if (m.contains('grok-4')) return 256000;
+    if (m.contains('o1') || m.contains('o3') || m.contains('o4')) return 200000;
+    if (m.contains('llama') ||
+        m.contains('qwen') ||
+        m.contains('deepseek') ||
+        m.contains('mistral') ||
+        m.contains('codestral') ||
+        m.contains('magistral') ||
+        m.contains('nemotron') ||
+        m.contains('grok') ||
+        m.contains('gpt-4')) {
+      return 131072;
+    }
+    return isLocalModel ? 32768 : 131072;
+  }
+
+  bool get supportsVision {
+    const markers = [
+      'vl',
+      'vision',
+      'gemini',
+      'gpt-4o',
+      'gpt-4.1',
+      'gpt-5',
+      'claude',
+      'llava',
+      'pixtral',
+      'llama-4',
+      'gemma-3',
+      'gemma-4',
+      'molmo',
+      'internvl',
+    ];
+    return markers.any(_haystack.contains);
+  }
+
+  bool get supportsImageGen {
+    const markers = [
+      'flux',
+      'dall-e',
+      'dalle',
+      'imagen',
+      'stable-diffusion',
+      'sdxl',
+      'sd3',
+      'midjourney',
+      'ideogram',
+      'recraft',
+      'text-to-image',
+    ];
+    return markers.any(_haystack.contains);
+  }
+
+  bool get supportsVideoGen {
+    const markers = [
+      'sora',
+      'veo',
+      'kling',
+      'runway',
+      'pika',
+      'luma',
+      'text-to-video',
+      'video-generation',
+      'wan2',
+      'mochi',
+      'cogvideo',
+    ];
+    return markers.any(_haystack.contains);
+  }
+
+  bool get supportsReasoning {
+    const markers = [
+      'reasoner',
+      'reasoning',
+      'thinking',
+      'qwq',
+      'deepseek-r1',
+      'magistral',
+      '-r1',
+    ];
+    return markers.any(_haystack.contains);
+  }
+
+  bool get supportsTools =>
+      !supportsImageGen && !supportsVideoGen && !_haystack.contains('embed');
+
+  /// Family key used to pick an avatar icon/color in the UI.
+  String get iconFamily {
+    final m = _haystack;
+    final p = provider.toLowerCase();
+    if (m.contains('claude')) return 'claude';
+    if (m.contains('gemini')) return 'gemini';
+    if (m.contains('gemma')) return 'gemma';
+    if (m.contains('gpt') || m.contains('openai') || m.contains('chatgpt')) {
+      return 'openai';
+    }
+    if (m.contains('llama')) return 'llama';
+    if (m.contains('qwen')) return 'qwen';
+    if (m.contains('deepseek')) return 'deepseek';
+    if (m.contains('mistral') ||
+        m.contains('codestral') ||
+        m.contains('magistral')) {
+      return 'mistral';
+    }
+    if (m.contains('grok') || p.contains('xai')) return 'grok';
+    if (m.contains('nemotron') || p.contains('nvidia')) return 'nvidia';
+    if (m.contains('phi') || p.contains('microsoft')) return 'phi';
+    if (p.contains('groq')) return 'groq';
+    if (p.contains('ollama') || isLocalModel) return 'local';
+    return 'custom';
+  }
+
   static List<RoxumModelOption> fromSettings(SettingsState settings) {
     final connections = AiConnection.decode(settings.aiConnectionsJson);
     if (connections.isNotEmpty) {
       return [
-        for (final connection in connections) ...optionsForConnection(connection),
+        for (final connection in connections)
+          ...optionsForConnection(connection),
       ];
     }
     final list = <RoxumModelOption>[];
@@ -248,8 +397,10 @@ class RoxumModelOption {
               ? connection.kindLabel
               : connection.name.trim(),
           url: switch (connection.kind) {
-            'responses' => base.endsWith('/responses') ? base : '$base/responses',
-            'anthropic' => base.endsWith('/v1/messages') ? base : '$base/v1/messages',
+            'responses' =>
+              base.endsWith('/responses') ? base : '$base/responses',
+            'anthropic' =>
+              base.endsWith('/v1/messages') ? base : '$base/v1/messages',
             'gemini' => base,
             _ => '${normalizeOpenAiBaseUrl(base)}/chat/completions',
           },
@@ -316,12 +467,17 @@ class RoxumUsageStats {
   final int promptTokens;
   final int completionTokens;
   final int totalTokens;
+
+  /// Reasoning ("thinking") tokens when the provider reports them;
+  /// 0 when unknown (the UI then estimates from reasoning text length).
+  final int reasoningTokens;
   final double costUsd;
 
   const RoxumUsageStats({
     this.promptTokens = 0,
     this.completionTokens = 0,
     this.totalTokens = 0,
+    this.reasoningTokens = 0,
     this.costUsd = 0.0,
   });
 
@@ -330,6 +486,7 @@ class RoxumUsageStats {
       promptTokens: promptTokens + other.promptTokens,
       completionTokens: completionTokens + other.completionTokens,
       totalTokens: totalTokens + other.totalTokens,
+      reasoningTokens: reasoningTokens + other.reasoningTokens,
       costUsd: costUsd + other.costUsd,
     );
   }
@@ -509,12 +666,26 @@ class RoxumAiClient {
       int codingRank(String modelId) {
         final m = modelId.toLowerCase();
         if (m.contains('qwen3-coder') || m.contains('qwen-2.5-coder')) return 0;
-        if (m.contains('claude-sonnet') || m.contains('claude-3.7') || m.contains('claude-3.5')) return 1;
+        if (m.contains('claude-sonnet') ||
+            m.contains('claude-3.7') ||
+            m.contains('claude-3.5'))
+          return 1;
         if (m.contains('deepseek-chat') || m.contains('deepseek-v3')) return 2;
         if (m.contains('gemini-2.5') || m.contains('gemini-2.0')) return 3;
-        if (m.contains('codestral') || m.contains('devstral') || m.contains('gpt-4o') || m.contains('gpt-4.1')) return 4;
-        if (m.contains('llama-3.3-70b') || m.contains('qwen3') || m.contains('deepseek-r1')) return 5;
-        if (m.contains('preview') || m.contains('ernie') || m.contains('nemotron') || m.contains('vl')) return 9;
+        if (m.contains('codestral') ||
+            m.contains('devstral') ||
+            m.contains('gpt-4o') ||
+            m.contains('gpt-4.1'))
+          return 4;
+        if (m.contains('llama-3.3-70b') ||
+            m.contains('qwen3') ||
+            m.contains('deepseek-r1'))
+          return 5;
+        if (m.contains('preview') ||
+            m.contains('ernie') ||
+            m.contains('nemotron') ||
+            m.contains('vl'))
+          return 9;
         return 7;
       }
 

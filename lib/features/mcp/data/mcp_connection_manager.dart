@@ -4,8 +4,15 @@ import 'dart:convert';
 import 'package:mcp_dart/mcp_dart.dart'
     show
         CallToolRequest,
+        ClientCapabilities,
+        ClientCapabilitiesRoots,
         Implementation,
+        JsonRpcListRootsRequest,
+        ListRootsResult,
         McpClient,
+        McpClientOptions,
+        Method,
+        Root,
         // ignore: deprecated_member_use — legacy SSE kept for old servers
         SseClientTransport,
         // ignore: deprecated_member_use
@@ -17,6 +24,8 @@ import 'package:mcp_dart/mcp_dart.dart'
         TextContent,
         Tool,
         Transport;
+
+import 'package:package_info_plus/package_info_plus.dart' show PackageInfo;
 
 import '../../../core/db/app_database.dart' show McpServer;
 import '../../agent/domain/agent_tool.dart';
@@ -41,13 +50,12 @@ class McpConnection {
     McpStatus? status,
     List<AgentTool>? tools,
     String? errorMessage,
-  }) =>
-      McpConnection(
-        server: server,
-        status: status ?? this.status,
-        tools: tools ?? this.tools,
-        errorMessage: errorMessage,
-      );
+  }) => McpConnection(
+    server: server,
+    status: status ?? this.status,
+    tools: tools ?? this.tools,
+    errorMessage: errorMessage,
+  );
 }
 
 /// Holds live [McpClient] connections for all configured servers and
@@ -64,6 +72,7 @@ class McpConnectionManager {
     required this.persistStatus,
     this.getHeaders,
     this.resolveStdio,
+    this.rootsProvider,
   });
 
   /// Called whenever a server's status/tools change (drives UI dots).
@@ -79,22 +88,27 @@ class McpConnectionManager {
   final Future<StdioServerParameters> Function(
     String commandLine,
     Map<String, String> env,
-  )? resolveStdio;
+  )?
+  resolveStdio;
+
+  /// Workspace roots advertised to servers via the MCP `roots/list`
+  /// capability. Without this, tools such as the Dart server's
+  /// `analyze_files`/`lsp` fail with "No roots set".
+  final List<Root> Function()? rootsProvider;
 
   final Map<String, McpConnection> _connections = {};
   final Map<String, McpClient> _clients = {};
   final Map<String, int> _retryCounts = {};
   final Map<String, Future<void>> _connectInFlight = {};
 
-  Map<String, McpConnection> get connections =>
-      Map.unmodifiable(_connections);
+  Map<String, McpConnection> get connections => Map.unmodifiable(_connections);
 
   List<AgentTool> toolsForServers(Set<String> serverIds) => [
-        for (final conn in _connections.values)
-          if (conn.status == McpStatus.connected &&
-              serverIds.contains(conn.server.id))
-            ...conn.tools,
-      ];
+    for (final conn in _connections.values)
+      if (conn.status == McpStatus.connected &&
+          serverIds.contains(conn.server.id))
+        ...conn.tools,
+  ];
 
   /// Splits a shell-style command string into executable + arguments,
   /// respecting single and double quotes.
@@ -170,16 +184,16 @@ class McpConnectionManager {
     return switch (server.transport) {
       // ignore: deprecated_member_use — legacy SSE kept per brief for old servers
       'sse' => SseClientTransport(
-          uri,
-          // ignore: deprecated_member_use
-          opts: SseClientTransportOptions(headers: headers),
-        ),
+        uri,
+        // ignore: deprecated_member_use
+        opts: SseClientTransportOptions(headers: headers),
+      ),
       _ => StreamableHttpClientTransport(
-          uri,
-          opts: StreamableHttpClientTransportOptions(
-            requestInit: headers.isNotEmpty ? {'headers': headers} : null,
-          ),
+        uri,
+        opts: StreamableHttpClientTransportOptions(
+          requestInit: headers.isNotEmpty ? {'headers': headers} : null,
         ),
+      ),
     };
   }
 
@@ -240,6 +254,43 @@ class McpConnectionManager {
     return ToolRisk.external;
   }
 
+  String? _clientVersion;
+
+  /// Real app version for the MCP handshake (cached after first lookup).
+  Future<String> _resolveClientVersion() async {
+    final cached = _clientVersion;
+    if (cached != null) return cached;
+    try {
+      final version = (await PackageInfo.fromPlatform()).version.trim();
+      if (version.isNotEmpty) {
+        _clientVersion = version;
+        return version;
+      }
+    } catch (_) {}
+    return '1.0.0';
+  }
+
+  /// Creates an MCP client advertising the `roots` capability and serving
+  /// `roots/list` from [rootsProvider] (current workspace file URI).
+  McpClient _createClient(String version) {
+    final client = McpClient(
+      Implementation(name: 'QuantumIDE', version: version),
+      options: const McpClientOptions(
+        capabilities: ClientCapabilities(
+          roots: ClientCapabilitiesRoots(listChanged: true),
+        ),
+      ),
+    );
+    if (rootsProvider != null) {
+      client.setRequestHandler<JsonRpcListRootsRequest>(
+        Method.rootsList,
+        (request, extra) async => ListRootsResult(roots: rootsProvider!()),
+        (id, params, meta) => JsonRpcListRootsRequest(id: id, meta: meta),
+      );
+    }
+    return client;
+  }
+
   /// Connects (or reconnects) one server and discovers its tools.
   Future<void> ensureConnected(McpServer server) {
     final current = _connections[server.id];
@@ -252,11 +303,13 @@ class McpConnectionManager {
 
     final future = connect(server);
     _connectInFlight[server.id] = future;
-    unawaited(future.whenComplete(() {
-      if (identical(_connectInFlight[server.id], future)) {
-        _connectInFlight.remove(server.id);
-      }
-    }));
+    unawaited(
+      future.whenComplete(() {
+        if (identical(_connectInFlight[server.id], future)) {
+          _connectInFlight.remove(server.id);
+        }
+      }),
+    );
     return future;
   }
 
@@ -264,9 +317,7 @@ class McpConnectionManager {
     await disconnect(server.id, silent: true);
     _setConnecting(server);
 
-    final client = McpClient(
-      const Implementation(name: 'QuantumIDE', version: '1.3.17'),
-    );
+    final client = _createClient(await _resolveClientVersion());
 
     try {
       final headers =
@@ -295,7 +346,7 @@ class McpConnectionManager {
               run: (args) => _callTool(
                 server.id,
                 tool.name,
-                _normalizeMcpArgs(args, schema),
+                _normalizeMcpArgs(args, schema, tool.name),
               ),
             );
           })(),
@@ -343,14 +394,44 @@ class McpConnectionManager {
 
   /// Normalizes legacy/weak-model stringified JSON arguments (e.g. JSON-encoded
   /// arrays/objects or string booleans/numbers) according to [schema].
+  /// Also repairs Dart-server `roots`/`root` arguments: weak models pass
+  /// "." or host paths, but the server requires file:// URIs inside the
+  /// advertised workspace root.
   Map<String, dynamic> _normalizeMcpArgs(
     Map<String, dynamic> args,
     Map<String, dynamic> schema,
+    String toolName,
   ) {
+    var working = args;
+    final roots = rootsProvider?.call() ?? const <Root>[];
+    if (roots.isNotEmpty) {
+      final workspaceUri = roots.first.uri;
+      bool isValidRoots(Object? v) =>
+          v is List &&
+          v.isNotEmpty &&
+          v.every(
+            (e) =>
+                e is Map &&
+                e['root'] is String &&
+                (e['root'] as String).startsWith('file://'),
+          );
+      final patched = Map<String, dynamic>.from(args);
+      if (patched.containsKey('roots') && !isValidRoots(patched['roots'])) {
+        patched['roots'] = [
+          {'root': workspaceUri},
+        ];
+      }
+      if (toolName == 'rip_grep_packages' &&
+          patched['root'] is String &&
+          !(patched['root'] as String).startsWith('file://')) {
+        patched['root'] = workspaceUri;
+      }
+      working = patched;
+    }
     final props = schema['properties'];
-    if (props is! Map || args.isEmpty) return args;
+    if (props is! Map || working.isEmpty) return working;
     final out = <String, dynamic>{};
-    for (final entry in args.entries) {
+    for (final entry in working.entries) {
       final key = entry.key;
       final value = entry.value;
       final propSchema = props[key];
@@ -442,12 +523,9 @@ class McpConnectionManager {
       toolConfirmations: '{}',
       createdAt: DateTime.now(),
     );
-    final client = McpClient(
-      const Implementation(name: 'QuantumIDE', version: '1.3.17'),
-    );
+    final client = _createClient(await _resolveClientVersion());
     try {
-      final transportObj =
-          await _buildTransport(probeServer, headers: headers);
+      final transportObj = await _buildTransport(probeServer, headers: headers);
       final connectTimeout = transport == 'stdio'
           ? const Duration(seconds: 45)
           : const Duration(seconds: 20);
@@ -486,15 +564,16 @@ class McpConnectionManager {
     if (retries > 3) return; // give up after 3 attempts
 
     final delay = Duration(seconds: 5 * retries);
-    unawaited(Future.delayed(delay, () async {
-      final conn = _connections[server.id];
-      if (conn == null || conn.status == McpStatus.connected) return;
-      if (!conn.server.enabled) return;
-      _connections[server.id] =
-          conn.copyWith(status: McpStatus.reconnecting);
-      onStatusChanged(_connections[server.id]!);
-      await connect(server);
-    }));
+    unawaited(
+      Future.delayed(delay, () async {
+        final conn = _connections[server.id];
+        if (conn == null || conn.status == McpStatus.connected) return;
+        if (!conn.server.enabled) return;
+        _connections[server.id] = conn.copyWith(status: McpStatus.reconnecting);
+        onStatusChanged(_connections[server.id]!);
+        await connect(server);
+      }),
+    );
   }
 
   Future<void> disposeAll() async {

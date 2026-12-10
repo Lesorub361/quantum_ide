@@ -3,12 +3,13 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mcp_dart/mcp_dart.dart' show StdioServerParameters, Tool;
+import 'package:mcp_dart/mcp_dart.dart' show Root, StdioServerParameters, Tool;
 import 'package:uuid/uuid.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../../core/db/daos.dart';
 import '../../../core/services/runtime_service.dart';
+import '../../../core/services/workspace_service.dart';
 import '../../../core/storage/secure_keys.dart';
 import '../data/mcp_connection_manager.dart';
 
@@ -20,7 +21,8 @@ final mcpServersProvider = StreamProvider<List<McpServer>>((ref) {
 /// Live connection states keyed by server id.
 final mcpConnectionsProvider =
     NotifierProvider<McpConnectionsNotifier, Map<String, McpConnection>>(
-        McpConnectionsNotifier.new);
+      McpConnectionsNotifier.new,
+    );
 
 class McpConnectionsNotifier extends Notifier<Map<String, McpConnection>> {
   late final McpConnectionManager manager;
@@ -83,16 +85,22 @@ class McpConnectionsNotifier extends Notifier<Map<String, McpConnection>> {
             restartOnUnexpectedExit: false,
           );
         }
-        final mergedEnv = <String, String>{
-          ...runtime.desktopEnv,
-          ...env,
-        };
+        final mergedEnv = <String, String>{...runtime.desktopEnv, ...env};
         return StdioServerParameters(
           command: parts.first,
           args: parts.sublist(1),
           environment: mergedEnv,
           restartOnUnexpectedExit: false,
         );
+      },
+      // Advertise the current workspace (guest/PRoot path inside the
+      // sandbox, host path on desktop) as the MCP root, so servers such as
+      // `dart mcp-server` know where the project lives.
+      rootsProvider: () {
+        final ws = ref.read(workspaceProvider).currentPath;
+        if (ws == null || ws.isEmpty) return const <Root>[];
+        final guest = ref.read(runtimeServiceProvider).toProotPath(ws);
+        return [Root(uri: Uri.file(guest).toString(), name: 'workspace')];
       },
     );
     ref.onDispose(manager.disposeAll);
@@ -102,7 +110,10 @@ class McpConnectionsNotifier extends Notifier<Map<String, McpConnection>> {
   }
 
   Future<void> connectEnabled() async {
-    final enabled = await ref.read(appDatabaseProvider).mcpServersDao.getEnabled();
+    final enabled = await ref
+        .read(appDatabaseProvider)
+        .mcpServersDao
+        .getEnabled();
     await Future.wait([
       for (final server in enabled) manager.ensureConnected(server),
     ]);
@@ -130,11 +141,10 @@ class McpActions {
     String transport, {
     Map<String, String> headers = const {},
   }) {
-    return _ref.read(mcpConnectionsProvider.notifier).manager.probe(
-          url,
-          transport,
-          headers: headers,
-        );
+    return _ref
+        .read(mcpConnectionsProvider.notifier)
+        .manager
+        .probe(url, transport, headers: headers);
   }
 
   Future<String> saveServer({
@@ -153,13 +163,15 @@ class McpActions {
     } else {
       await _ref.read(secureKeyStoreProvider).deleteMcpHeaders(serverId);
     }
-    await _dao.upsert(McpServersCompanion.insert(
-      id: serverId,
-      name: name,
-      transport: Value(transport),
-      url: url,
-      createdAt: DateTime.now(),
-    ));
+    await _dao.upsert(
+      McpServersCompanion.insert(
+        id: serverId,
+        name: name,
+        transport: Value(transport),
+        url: url,
+        createdAt: DateTime.now(),
+      ),
+    );
     if (connectNow) {
       final conn = _ref.read(mcpConnectionsProvider)[serverId];
       final server = McpServer(

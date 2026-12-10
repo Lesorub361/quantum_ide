@@ -206,6 +206,7 @@ class RoxumConversationTurn {
     'promptTokens': usage.promptTokens,
     'completionTokens': usage.completionTokens,
     'totalTokens': usage.totalTokens,
+    'reasoningTokens': usage.reasoningTokens,
     'costUsd': usage.costUsd,
     'isError': isError,
     'budgetExhausted': budgetExhausted,
@@ -252,6 +253,7 @@ class RoxumConversationTurn {
         promptTokens: pTok,
         completionTokens: cTok,
         totalTokens: tTok,
+        reasoningTokens: (json['reasoningTokens'] as num?)?.toInt() ?? 0,
         costUsd: cost,
       ),
       isError: json['isError'] == true,
@@ -859,12 +861,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     String workspace,
   ) {
     final cleanText = _stripFakeToolMarkers(turn.aiResponse);
-    // A turn cut off by the step limit or an error carries its tool log, so a
-    // follow-up "continue" resumes after the last action instead of starting
-    // over and re-reading every file.
-    final toolLog = turn.budgetExhausted || turn.isError
-        ? _toolLogSummary(turn)
-        : '';
+    // Always carry the tool log (not only for cut-off/errored turns): a
+    // follow-up must know what was already done/failed in previous turns,
+    // otherwise the model re-runs the same exploration and failing commands.
+    final toolLog = turn.toolCalls.isNotEmpty ? _toolLogSummary(turn) : '';
     if (turn.fileEdits.isEmpty) return '$cleanText$toolLog';
     final wsPrefix = workspace.isNotEmpty
         ? '${workspace.replaceAll('\\', '/')}/'
@@ -935,23 +935,26 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   String _loadProjectContextBlocks(String workspace) {
     if (workspace.isEmpty) return '';
     final buf = StringBuffer();
+    var filesTaken = 0;
     for (final rel in const [
       '.quantum/AGENTS.md',
       'AGENTS.md',
+      '.quantumrules',
       'GEMINI.md',
       'CLAUDE.md',
       '.cursorrules',
     ]) {
+      if (filesTaken >= 2) break;
       try {
         final f = File('$workspace/$rel');
         if (f.existsSync()) {
           final text = f.readAsStringSync().trim();
           if (text.isNotEmpty) {
-            final clipped = text.length > 4000
-                ? '${text.substring(0, 4000)}\n...'
+            final clipped = text.length > 3000
+                ? '${text.substring(0, 3000)}\n...'
                 : text;
             buf.writeln('\n[PROJECT RULES ($rel)]:\n$clipped');
-            break;
+            filesTaken++;
           }
         }
       } catch (_) {}
@@ -966,6 +969,20 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               : memText;
           buf.writeln(
             '\n[PERSISTENT PROJECT MEMORY (.quantum_memory.json)]:\n$clipped',
+          );
+        }
+      }
+    } catch (_) {}
+    try {
+      final memFile = File('$workspace/.quantum/agent_memory.md');
+      if (memFile.existsSync()) {
+        final memText = memFile.readAsStringSync().trim();
+        if (memText.isNotEmpty) {
+          final clipped = memText.length > 4000
+              ? '${memText.substring(0, 4000)}\n...'
+              : memText;
+          buf.writeln(
+            '\n[PROJECT MEMORY (.quantum/agent_memory.md)]:\n$clipped',
           );
         }
       }
@@ -1180,6 +1197,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
 
     final startedAt = DateTime.now();
     var stepStartedAt = startedAt;
+    var lastCmdStatusAt = DateTime.fromMillisecondsSinceEpoch(0);
     var currentStep = 0;
     final stepReasonings = <int, String>{};
     final turnEditedPaths = <String>{};
@@ -1322,8 +1340,53 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               model: model,
               pendingCopy: pendingCopy,
               onPendingEditsChanged: handlePendingEditsChanged,
+              onCommandLine: (line) {
+                final trimmed = line.trim();
+                if (trimmed.isEmpty) return;
+                final now = DateTime.now();
+                if (now.difference(lastCmdStatusAt).inMilliseconds < 300) {
+                  return;
+                }
+                lastCmdStatusAt = now;
+                final text = trimmed.length > 120
+                    ? trimmed.substring(0, 120)
+                    : trimmed;
+                if (state.statusLine != text) {
+                  state = state.copyWith(statusLine: text);
+                }
+              },
+              isCancelled: () => _cancelled,
             )
           : const <ps.AgentTool>[];
+
+      // Visible proof that MCP is wired into this turn: without it the user
+      // cannot tell a connected-but-unused MCP from a broken one.
+      final mcpToolsInTurn = agentTools
+          .where((t) => t.mcpServerId != null)
+          .toList();
+      if (mcpToolsInTurn.isNotEmpty) {
+        final mcpServerCount = mcpToolsInTurn
+            .map((t) => t.mcpServerId)
+            .toSet()
+            .length;
+        _updateTurn(
+          turnId,
+          (turn) => turn.copyWith(
+            timeline: upsertTimeline(
+              turn.timeline,
+              RoxumTimelineItem(
+                id: 'mcp_availability',
+                kind: RoxumTimelineKind.text,
+                text:
+                    'MCP: подключено серверов — $mcpServerCount, '
+                    'доступно инструментов — ${mcpToolsInTurn.length}. '
+                    'Вызовы MCP появятся ниже и будут подписаны '
+                    '«MCP · инструмент (сервер)».',
+              ),
+            ),
+          ),
+        );
+      }
 
       final projectBlocks = _loadProjectContextBlocks(workspace);
       final matchedSkillsBlock = RoxumSkillLoader.buildMatchedSkillsBlock(
@@ -1374,8 +1437,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             ChatMessage(
               id: 'a_${t.id}',
               role: MessageRole.assistant,
+              // No reasoningContent: past chain-of-thought only burns the
+              // context budget; facts belong in the history summary above.
               content: _buildTurnHistorySummary(t, workspace),
-              reasoningContent: t.reasoningText,
             ),
         ],
         ChatMessage(
@@ -1442,7 +1506,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       // time repeating reads instead of completing the requested edit.
       await for (final event
           in AgentEngine(
-            maxSteps: 12,
+            maxSteps: 30,
             maxContextChars: _contextBudgetChars(model),
           ).run(
             provider: provider,
@@ -1520,7 +1584,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               if (p != null && p.isNotEmpty) editedPaths.add(p);
             }
             if (call.name == 'getLspDiagnostics' ||
-                call.name == 'diagnostics') {
+                call.name == 'diagnostics' ||
+                call.name == 'verifyProject') {
               lastDiagnostics = result;
             }
             final recordId = callRecordIds.putIfAbsent(
@@ -1559,6 +1624,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                 RoxumUsageStats(
                   promptTokens: usage.promptTokens ?? 0,
                   completionTokens: usage.completionTokens ?? 0,
+                  reasoningTokens: usage.reasoningTokens ?? 0,
                   totalTokens: total,
                 ),
               );
@@ -1601,9 +1667,25 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       }
 
       if (!_cancelled) {
+        // Enforcement: if the model edited files but never ran diagnostics,
+        // run them programmatically now instead of trusting its claim.
+        if (editedPaths.isNotEmpty && lastDiagnostics == null) {
+          try {
+            final diagTool = agentTools
+                .where(
+                  (t) =>
+                      t.name == 'getLspDiagnostics' || t.name == 'diagnostics',
+                )
+                .firstOrNull;
+            if (diagTool != null) {
+              lastDiagnostics = await diagTool.run(const {});
+            }
+          } catch (_) {}
+        }
         final cleanedAnswer = _stripFakeToolMarkers(finalAnswer).trim();
-        final cleanedStepText = _stripFakeToolMarkers(stepTextBuffer.toString())
-            .trim();
+        final cleanedStepText = _stripFakeToolMarkers(
+          stepTextBuffer.toString(),
+        ).trim();
         final verifiedFooter = _buildVerifiedSummary(
           editedPaths,
           lastDiagnostics,
@@ -1752,6 +1834,15 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   }
 
   static String _toolStatusLabel(String name, Map<String, dynamic>? args) {
+    if (name == 'listMcpTools') {
+      return 'Смотрю доступные MCP-инструменты';
+    }
+    if (name.startsWith('mcp__')) {
+      final parts = name.split('__');
+      final tool = parts.length >= 3 ? parts.sublist(2).join('__') : name;
+      final server = parts.length >= 2 ? parts[1] : 'mcp';
+      return 'MCP · $tool ($server)';
+    }
     final path = (args?['filePath'] ?? args?['path'] ?? args?['pattern'])
         ?.toString();
     final target = path == null || path.isEmpty ? '' : ' $path';
@@ -1893,11 +1984,15 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     required RoxumModelOption model,
     required Map<String, RoxumPendingEdit> pendingCopy,
     required void Function(Map<String, RoxumPendingEdit>) onPendingEditsChanged,
+    void Function(String line)? onCommandLine,
+    bool Function()? isCancelled,
   }) async {
     final agenticRunner = RoxumAgenticTools(
       ref,
       pendingEdits: pendingCopy,
       onPendingEditsChanged: onPendingEditsChanged,
+      onCommandLine: onCommandLine,
+      isCancelled: isCancelled,
     );
     final openAiSpecs = RoxumAgenticTools.buildOpenAiTools(
       state.toolSelections,
@@ -1966,11 +2061,13 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               'role': {
                 'type': 'string',
                 'enum': ['research', 'reviewer'],
-                'description': 'Subagent role: "research" for codebase exploration or "reviewer" for code/diff review.',
+                'description':
+                    'Subagent role: "research" for codebase exploration or "reviewer" for code/diff review.',
               },
               'task': {
                 'type': 'string',
-                'description': 'Specific task and what exact findings/file paths/lines to return.',
+                'description':
+                    'Specific task and what exact findings/file paths/lines to return.',
               },
             },
             'required': ['task'],
@@ -1996,7 +2093,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             final subProvider = _buildPocketStrikeProvider(model);
             final subBuffer = StringBuffer();
             String? subError;
-            await for (final ev in AgentEngine(maxSteps: 12).run(
+            await for (final ev in AgentEngine(maxSteps: 30).run(
               provider: subProvider,
               history: [
                 ChatMessage(
@@ -2071,7 +2168,18 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           mcpNotifier.manager.ensureConnected(server),
       ]);
     }
-    tools.addAll(mcpNotifier.manager.toolsForServers(enabledIds));
+    final attachedMcpTools = mcpNotifier.manager.toolsForServers(enabledIds);
+    tools.addAll(attachedMcpTools);
+    if (enabledIds.isNotEmpty) {
+      final attachedServers = attachedMcpTools
+          .map((t) => t.mcpServerId)
+          .whereType<String>()
+          .toSet();
+      TalkerService.info(
+        '[Roxum] MCP attached: ${attachedServers.length}/${enabledIds.length} '
+        'servers connected, ${attachedMcpTools.length} tools available',
+      );
+    }
 
     // Do not make the model guess MCP tool names or JSON schemas. This
     // read-only inventory tool is built from the live connection manager and

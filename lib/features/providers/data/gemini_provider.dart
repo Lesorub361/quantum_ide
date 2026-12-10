@@ -15,11 +15,14 @@ class GeminiProvider implements AIProvider {
     required this.baseUrl,
     this.apiKey,
     Dio? dio,
-  }) : _dio = dio ??
-            createResilientDio(options: BaseOptions(
-              connectTimeout: const Duration(seconds: 20),
-              receiveTimeout: const Duration(minutes: 30),
-            ));
+  }) : _dio =
+           dio ??
+           createResilientDio(
+             options: BaseOptions(
+               connectTimeout: const Duration(seconds: 20),
+               receiveTimeout: const Duration(minutes: 30),
+             ),
+           );
 
   @override
   final String configId;
@@ -37,14 +40,16 @@ class GeminiProvider implements AIProvider {
   bool get supportsVision => true;
 
   Map<String, String> get _headers => {
-        if (apiKey != null && apiKey!.isNotEmpty) 'x-goog-api-key': apiKey!,
-        'Content-Type': 'application/json',
-      };
+    if (apiKey != null && apiKey!.isNotEmpty) 'x-goog-api-key': apiKey!,
+    'Content-Type': 'application/json',
+  };
 
   @override
   Stream<ChatStreamEvent> streamMessage(ChatRequest request) async* {
-    final (system, contents) =
-        convertMessages(request.messages, request.params.systemPrompt);
+    final (system, contents) = convertMessages(
+      request.messages,
+      request.params.systemPrompt,
+    );
     final effort = request.params.reasoningEffort;
     final budget = switch (effort) {
       'off' => 0,
@@ -79,10 +84,7 @@ class GeminiProvider implements AIProvider {
       response = await _dio.post<ResponseBody>(
         '$baseUrl/v1beta/models/${request.model}:streamGenerateContent?alt=sse',
         data: jsonEncode(body),
-        options: Options(
-          headers: _headers,
-          responseType: ResponseType.stream,
-        ),
+        options: Options(headers: _headers, responseType: ResponseType.stream),
         cancelToken: request.cancelToken,
       );
     } on DioException catch (e) {
@@ -105,16 +107,18 @@ class GeminiProvider implements AIProvider {
     await for (final json in parseSseJsonStream(body1.stream)) {
       final usage = json['usageMetadata'] as Map<String, dynamic>?;
       if (usage != null) {
-        yield UsageEvent(UsageInfo(
-          promptTokens: (usage['promptTokenCount'] as num?)?.toInt(),
-          completionTokens: (usage['candidatesTokenCount'] as num?)?.toInt(),
-        ));
+        yield UsageEvent(
+          UsageInfo(
+            promptTokens: (usage['promptTokenCount'] as num?)?.toInt(),
+            completionTokens: (usage['candidatesTokenCount'] as num?)?.toInt(),
+            reasoningTokens: (usage['thoughtsTokenCount'] as num?)?.toInt(),
+          ),
+        );
       }
 
       final candidates = json['candidates'];
       if (candidates is! List || candidates.isEmpty) continue;
-      final content =
-          (candidates.first as Map<String, dynamic>)['content'];
+      final content = (candidates.first as Map<String, dynamic>)['content'];
       final parts = (content as Map<String, dynamic>?)?['parts'];
       if (parts is! List) continue;
 
@@ -126,11 +130,13 @@ class GeminiProvider implements AIProvider {
         }
         final fnCall = part['functionCall'] as Map<String, dynamic>?;
         if (fnCall != null) {
-          toolCalls.add(ToolCallInfo(
-            id: 'gemini_${toolCalls.length}_${fnCall['name']}',
-            name: fnCall['name'] as String? ?? '',
-            argumentsJson: jsonEncode(fnCall['args'] ?? const {}),
-          ));
+          toolCalls.add(
+            ToolCallInfo(
+              id: 'gemini_${toolCalls.length}_${fnCall['name']}',
+              name: fnCall['name'] as String? ?? '',
+              argumentsJson: jsonEncode(fnCall['args'] ?? const {}),
+            ),
+          );
         }
       }
     }
@@ -203,9 +209,7 @@ class GeminiProvider implements AIProvider {
     }
   }
 
-  static List<Map<String, dynamic>> convertTools(
-    List<ProviderToolSpec> tools,
-  ) {
+  static List<Map<String, dynamic>> convertTools(List<ProviderToolSpec> tools) {
     return [
       for (final tool in tools)
         {
@@ -227,8 +231,9 @@ class GeminiProvider implements AIProvider {
       if (data is List) {
         final models = data
             .whereType<Map<String, dynamic>>()
-            .map((m) => (m['name'] as String? ?? '')
-                .replaceFirst('models/', ''))
+            .map(
+              (m) => (m['name'] as String? ?? '').replaceFirst('models/', ''),
+            )
             .where((m) => m.isNotEmpty)
             .toList();
         if (models.isNotEmpty) return models;
@@ -239,4 +244,3 @@ class GeminiProvider implements AIProvider {
     }
   }
 }
-

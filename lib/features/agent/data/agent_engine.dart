@@ -16,7 +16,7 @@ import 'inline_tool_calls.dart';
 /// The engine is UI-agnostic: confirmations are requested through the
 /// [requestConfirmation] callback and surfaced by the chat layer.
 class AgentEngine {
-  AgentEngine({this.maxSteps = 12, this.maxContextChars = 100000});
+  AgentEngine({this.maxSteps = 30, this.maxContextChars = 100000});
 
   static const _uuid = Uuid();
 
@@ -38,7 +38,79 @@ class AgentEngine {
         if (path != null && path.isNotEmpty) return '$name::$path';
       } catch (_) {}
     }
+    if (name == 'runCommand' || name == 'bash' || name == 'run_command') {
+      try {
+        final args = jsonDecode(argsJson) as Map;
+        final cmd = (args['command'] as String?)?.trim();
+        if (cmd != null && cmd.isNotEmpty) {
+          // Normalize so cosmetic differences (extra spaces, trailing
+          // "2>&1", timeout prefixes) still count as the same command.
+          var normalized = cmd
+              .replaceAll(RegExp(r'\s+'), ' ')
+              .replaceAll(RegExp(r'\s*2>&1\s*$'), '')
+              .replaceAll(RegExp(r'^timeout\s+\d+\s+'), '');
+          if (normalized.length > 140) {
+            normalized = normalized.substring(0, 140);
+          }
+          return '$name::$normalized';
+        }
+      } catch (_) {}
+    }
     return '$name::${argsJson.trim()}';
+  }
+
+  static String _lowerEffort(String effort) => switch (effort) {
+    'high' => 'medium',
+    'medium' => 'low',
+    _ => 'off',
+  };
+
+  /// Signature of a *failed* tool result for loop detection across
+  /// non-consecutive calls: exit code + first significant error line with
+  /// numbers normalised away, so `gradle-9.5-all.zip` 404 and
+  /// `gradle-9.5.0-all.zip` 404 count as the same repeating failure even
+  /// when the model varies the command between attempts.
+  static String _errorSignature(String observation) {
+    final exit =
+        RegExp(
+          r'exit(?:\s*code)?[:=\s]*(\d+)',
+          caseSensitive: false,
+        ).firstMatch(observation)?.group(1) ??
+        '';
+    final lines = observation
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+    var line = '';
+    String? headerCandidate;
+    for (final l in lines) {
+      final low = l.toLowerCase();
+      final isHeader =
+          low.startsWith('[exit code') || low.startsWith('error: [exit code');
+      if (low.contains('error') ||
+          low.contains('exception') ||
+          low.contains('fail') ||
+          low.contains('404') ||
+          low.contains('not found') ||
+          low.contains('no such file')) {
+        if (isHeader) {
+          headerCandidate ??= l;
+          continue;
+        }
+        line = l;
+        break;
+      }
+    }
+    if (line.isEmpty) line = headerCandidate ?? '';
+    if (line.isEmpty && lines.isNotEmpty) line = lines.first;
+    var norm = line
+        .toLowerCase()
+        .replaceAll(RegExp(r'\d+(\.\d+)*'), '#')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (norm.length > 140) norm = norm.substring(0, 140);
+    return '$exit::$norm';
   }
 
   Stream<AgentEvent> run({
@@ -69,6 +141,9 @@ class AgentEngine {
     var emptyAfterErrorRetries = 0;
     var proseNudges = 0;
     var successfulToolCalls = 0;
+    var lengthRetries = 0;
+    var effectiveParams = params;
+    final errorSignatures = <String, int>{};
 
     for (var step = 0; step < maxSteps; step++) {
       if (cancelToken?.isCancelled ?? false) {
@@ -85,6 +160,7 @@ class AgentEngine {
       final reasoningBuffer = StringBuffer();
       final toolCalls = <ToolCallInfo>[];
       String? streamError;
+      String? stepFinishReason;
 
       Stream<ChatStreamEvent>? stream;
       try {
@@ -96,7 +172,7 @@ class AgentEngine {
               maxTotalChars: maxContextChars,
             ),
             model: model,
-            params: params,
+            params: effectiveParams,
             tools: tools.map((t) => t.toSpec()).toList(),
             cancelToken: cancelToken,
           ),
@@ -126,7 +202,8 @@ class AgentEngine {
                 toolCalls.addAll(calls);
               case UsageEvent(:final usage):
                 yield AgentUsageEvent(usage);
-              case StreamDoneEvent():
+              case StreamDoneEvent(:final finishReason):
+                stepFinishReason = finishReason;
                 break;
               case StreamErrorEvent(:final message):
                 streamError = message;
@@ -183,6 +260,25 @@ class AgentEngine {
       }
       stepRetriedOverflow = false;
 
+      // Truncated generation (reasoning ate the whole budget, stream cut
+      // mid-word, no tool call emitted): retry the same step with lowered
+      // reasoning effort instead of presenting the fragment as the final
+      // answer. The truncated assistant message is discarded.
+      if ((stepFinishReason == 'length' || stepFinishReason == 'max_tokens') &&
+          toolCalls.isEmpty &&
+          tools.isNotEmpty &&
+          lengthRetries < 2) {
+        lengthRetries++;
+        effectiveParams = effectiveParams.copyWith(
+          reasoningEffort: _lowerEffort(effectiveParams.reasoningEffort),
+        );
+        yield const AgentStatusEvent(
+          'Ответ оборвался по лимиту токенов — повторяю с меньшим reasoning…',
+        );
+        step--;
+        continue;
+      }
+
       final rawText = textBuffer.toString();
       final inline = InlineToolCalls.parse(rawText);
       if (tools.isNotEmpty && inline.calls.isNotEmpty) {
@@ -219,7 +315,7 @@ class AgentEngine {
           messages.add(
             ChatMessage(
               id: _uuid.v4(),
-              role: MessageRole.user,
+              role: MessageRole.system,
               content: hadError
                   ? 'The previous tool call returned an error and you stopped without '
                         'replying. Continue the task using valid workspace-relative paths, '
@@ -244,12 +340,27 @@ class AgentEngine {
           r"```|I will |I'll |I need to|next step|let me|let's|сейчас (измен|прав|добав|удал|созда|я )|я (измен|правл|добав|удал|создам|должен|буду)|вот (исправлен|обновл)|давайте (измен|сдела)|нужно (измен|прав|добав|созда|исправ)|следующ|готово|make the|apply the|update the|fix the|change the",
           caseSensitive: false,
         ).hasMatch(prose);
-        if (tools.isNotEmpty && proseNudges < 3 && looksDeferred) {
+        // Never nudge a pure question ("what can you add?"): the user asked
+        // for an answer, not for unrequested changes. Nudges are system
+        // messages, so the model cannot mistake them for user demands.
+        final lastUserContent = messages
+            .lastWhere(
+              (m) => m.role == MessageRole.user,
+              orElse: () => messages.last,
+            )
+            .content
+            .trim();
+        final userAskedQuestion =
+            lastUserContent.endsWith('?') || lastUserContent.endsWith('？');
+        if (!userAskedQuestion &&
+            tools.isNotEmpty &&
+            proseNudges < 3 &&
+            looksDeferred) {
           proseNudges++;
           messages.add(
             ChatMessage(
               id: _uuid.v4(),
-              role: MessageRole.user,
+              role: MessageRole.system,
               content:
                   'Do not describe the change or paste a patch. Call the tools '
                   'now (readFile, editFile, writeFile or runCommand) and apply it. '
@@ -268,6 +379,7 @@ class AgentEngine {
       if (successfulToolCalls > 0) {
         proseNudges = 0;
         emptyAfterErrorRetries = 0;
+        lengthRetries = 0;
       }
 
       // Fast path: execute batched read-only (safe) tool calls in parallel when
@@ -457,10 +569,11 @@ class AgentEngine {
 
           if (isLooping) {
             observation =
-                'Loop detected: "${tool.name}" was called 3 times in a row for '
-                'the same file. DO NOT read it again — you already have its '
-                'content in the conversation. Use getLspDiagnostics for the '
-                'exact issues and apply editFile/multiEditFile, then respond.';
+                'Loop detected: "${tool.name}" was called 3 times in a row '
+                'with the same target. DO NOT repeat it — change approach '
+                '(different command or tool), read the last error carefully, '
+                'check what was already tried above, or explain the blocker '
+                'and stop.';
             isError = true;
           } else {
             // Repeated full reads are shortened inside the tool itself
@@ -484,11 +597,27 @@ class AgentEngine {
           }
         }
 
-        if (isError || observation.trimLeft().startsWith('Error:')) {
+        final rawShowAsError =
+            isError ||
+            observation.trimLeft().startsWith('Error:') ||
+            observation.trimLeft().startsWith('[FAILURE');
+        if (rawShowAsError) {
           lastStepHadToolError = true;
+          // Repeated-error loop guard: the same failure (exit code + error
+          // line) surfacing 3 times — consecutive or interleaved with other
+          // calls — means the current approach is stuck. Warn once, loudly.
+          final sig = _errorSignature(observation);
+          final count = errorSignatures[sig] = (errorSignatures[sig] ?? 0) + 1;
+          if (count == 3) {
+            observation =
+                '$observation\n[Loop guard: this same error has now occurred '
+                '3 times. Stop re-running variants of the same approach: '
+                'read the full error, verify paths/URLs/versions directly '
+                '(ls, grep the config, check the exact string), fix the '
+                'root cause, or explain the blocker and stop.]';
+          }
         }
-        final showAsError =
-            isError || observation.trimLeft().startsWith('Error:');
+        final showAsError = rawShowAsError;
         yield AgentToolCallCompletedEvent(call, observation, showAsError);
         messages.add(
           ChatMessage(
@@ -535,7 +664,7 @@ class AgentEngine {
                     cancelToken: cancelToken,
                   ),
                 )
-                .timeout(const Duration(minutes: 3))) {
+                .timeout(const Duration(minutes: 5))) {
           if (event is TextDeltaEvent) {
             finalBuffer.write(event.text);
             yield AgentTextDeltaEvent(event.text);
@@ -697,12 +826,60 @@ class AgentEngine {
       ChatMessage(
         id: 'compacted_summary',
         role: MessageRole.system,
-        content:
-            '[Earlier ${dropEnd - startTrim} intermediate messages omitted to save tokens.]',
+        content: _factualMiddleSummary(compacted.sublist(startTrim, dropEnd)),
         createdAt: DateTime.now(),
       ),
       ...compacted.sublist(dropEnd),
     ];
+  }
+
+  static String _oneLine(String s, int max) {
+    final t = s.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return t.length > max ? '${t.substring(0, max)}…' : t;
+  }
+
+  /// Factual one-line-per-action digest of dropped middle messages, so the
+  /// model keeps knowing what was already done/failed instead of starting
+  /// over. Bounded to ~1800 chars; identical calls are listed once.
+  static String _factualMiddleSummary(List<ChatMessage> dropped) {
+    final buf = StringBuffer(
+      '[Earlier ${dropped.length} intermediate messages were compacted. '
+      'Facts preserved from them (do NOT repeat completed calls; continue '
+      'from the last state):',
+    );
+    final seenCalls = <String>{};
+    for (final m in dropped) {
+      switch (m.role) {
+        case MessageRole.user:
+          buf.writeln('\n- USER: ${_oneLine(m.content, 160)}');
+        case MessageRole.tool:
+          final firstLine =
+              m.content
+                  .split('\n')
+                  .where((l) => l.trim().isNotEmpty)
+                  .firstOrNull ??
+              '';
+          buf.writeln(
+            '\n- ${m.toolName ?? 'tool'} -> ${_oneLine(firstLine, 160)}',
+          );
+        case MessageRole.assistant:
+          for (final tc in m.toolCalls) {
+            if (seenCalls.add('${tc.name}:${tc.argumentsJson}')) {
+              buf.writeln(
+                '\n- CALLED ${tc.name} ${_oneLine(tc.argumentsJson, 120)}',
+              );
+            }
+          }
+          if (m.content.trim().isNotEmpty) {
+            buf.writeln('\n- ASSISTANT: ${_oneLine(m.content, 160)}');
+          }
+        case MessageRole.system:
+          break;
+      }
+      if (buf.length > 1800) break;
+    }
+    buf.write('\n]');
+    return buf.toString();
   }
 
   static ({Map<String, dynamic> args, String? error}) _decodeArgsStrict(

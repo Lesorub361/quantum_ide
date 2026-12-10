@@ -72,7 +72,8 @@ const List<AgenticToolSpec> agenticToolSpecs = [
   AgenticToolSpec(
     name: 'getLspDiagnostics',
     label: 'Диагностика / ошибки',
-    description: 'Получает ошибки компилятора и анализатора по проекту или файлу.',
+    description:
+        'Получает ошибки компилятора и анализатора по проекту или файлу.',
     requiresWriteAccess: false,
   ),
   AgenticToolSpec(
@@ -105,6 +106,13 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description: 'Возвращает git diff изменений.',
     requiresWriteAccess: false,
   ),
+  AgenticToolSpec(
+    name: 'createCheckpoint',
+    label: 'Git-чекпоинт',
+    description:
+        'Создаёт git-коммит-снимок текущего состояния перед рискованными операциями.',
+    requiresWriteAccess: true,
+  ),
   // Дополнительные инструменты (можно включить вручную, всегда поддерживаются при вызове)
   AgenticToolSpec(
     name: 'readFilesBatch',
@@ -126,6 +134,13 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description: 'Вставляет текст перед или после указанной строки.',
     requiresWriteAccess: true,
     defaultEnabled: false,
+  ),
+  AgenticToolSpec(
+    name: 'verifyProject',
+    label: 'Полная проверка проекта',
+    description:
+        'Запускает полный flutter analyze (и тесты при включённой опции) после правок.',
+    requiresWriteAccess: false,
   ),
   AgenticToolSpec(
     name: 'checkEnvironment',

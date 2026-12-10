@@ -89,8 +89,8 @@ class RoxumSkillLoader {
       ],
       instructions:
           '- Always add packages via `flutter pub add <pkg>` (or `dart pub add <pkg>`) instead of manually editing `pubspec.yaml`.\n'
-          '- After editing Dart files, run `mcp__quantum_token_saver__smart_analyze_errors` (or `dart mcp-server` if enabled) and fix all errors with `editFile`.\n'
-          '- Write fast, deterministic tests using `flutter_test` (`WidgetTester`) or `package:test` and verify with `mcp__quantum_token_saver__run_tests`.',
+          '- After editing Dart files, check errors with `getLspDiagnostics` and fix them with `editFile` (or verify with `runCommand` running `flutter analyze`).\n'
+          '- Write fast, deterministic tests using `flutter_test` (`WidgetTester`) or `package:test` and verify with `runCommand` running `flutter test`.',
     ),
     RoxumSkill(
       id: 'genkit-dart-ai-flows',

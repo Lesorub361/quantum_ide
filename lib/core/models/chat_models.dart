@@ -21,20 +21,20 @@ class ToolCallInfo {
   final bool? isError;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'argumentsJson': argumentsJson,
-        if (result != null) 'result': result,
-        if (isError != null) 'isError': isError,
-      };
+    'id': id,
+    'name': name,
+    'argumentsJson': argumentsJson,
+    if (result != null) 'result': result,
+    if (isError != null) 'isError': isError,
+  };
 
   factory ToolCallInfo.fromJson(Map<String, dynamic> json) => ToolCallInfo(
-        id: (json['id'] as String?) ?? '',
-        name: (json['name'] as String?) ?? 'tool',
-        argumentsJson: (json['argumentsJson'] as String?) ?? '{}',
-        result: json['result'] as String?,
-        isError: json['isError'] as bool?,
-      );
+    id: (json['id'] as String?) ?? '',
+    name: (json['name'] as String?) ?? 'tool',
+    argumentsJson: (json['argumentsJson'] as String?) ?? '{}',
+    result: json['result'] as String?,
+    isError: json['isError'] as bool?,
+  );
 }
 
 /// Metadata for a file/image attached to a message.
@@ -54,19 +54,18 @@ class AttachmentMeta {
   bool get isImage => mimeType.startsWith('image/');
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'path': path,
-        'mimeType': mimeType,
-        'sizeBytes': sizeBytes,
-      };
+    'name': name,
+    'path': path,
+    'mimeType': mimeType,
+    'sizeBytes': sizeBytes,
+  };
 
-  factory AttachmentMeta.fromJson(Map<String, dynamic> json) =>
-      AttachmentMeta(
-        name: json['name'] as String,
-        path: json['path'] as String,
-        mimeType: json['mimeType'] as String,
-        sizeBytes: json['sizeBytes'] as int?,
-      );
+  factory AttachmentMeta.fromJson(Map<String, dynamic> json) => AttachmentMeta(
+    name: json['name'] as String,
+    path: json['path'] as String,
+    mimeType: json['mimeType'] as String,
+    sizeBytes: json['sizeBytes'] as int?,
+  );
 }
 
 /// A single message in a conversation.
@@ -113,29 +112,37 @@ class ChatMessage {
     String? reasoningContent,
     double? tokensPerSecond,
     int? tokenCount,
-  }) =>
-      ChatMessage(
-        id: id,
-        role: role,
-        content: content ?? this.content,
-        toolCalls: toolCalls ?? this.toolCalls,
-        toolCallId: toolCallId,
-        toolName: toolName,
-        reasoningContent: reasoningContent ?? this.reasoningContent,
-        attachments: attachments,
-        imageDataUrls: imageDataUrls,
-        tokensPerSecond: tokensPerSecond ?? this.tokensPerSecond,
-        tokenCount: tokenCount ?? this.tokenCount,
-        createdAt: createdAt,
-      );
+  }) => ChatMessage(
+    id: id,
+    role: role,
+    content: content ?? this.content,
+    toolCalls: toolCalls ?? this.toolCalls,
+    toolCallId: toolCallId,
+    toolName: toolName,
+    reasoningContent: reasoningContent ?? this.reasoningContent,
+    attachments: attachments,
+    imageDataUrls: imageDataUrls,
+    tokensPerSecond: tokensPerSecond ?? this.tokensPerSecond,
+    tokenCount: tokenCount ?? this.tokenCount,
+    createdAt: createdAt,
+  );
 }
 
 /// Token usage reported by a provider.
 class UsageInfo {
-  const UsageInfo({this.promptTokens, this.completionTokens});
+  const UsageInfo({
+    this.promptTokens,
+    this.completionTokens,
+    this.reasoningTokens,
+  });
 
   final int? promptTokens;
   final int? completionTokens;
+
+  /// Tokens spent on internal reasoning, when the provider reports them
+  /// separately (OpenAI `completion_tokens_details`, Gemini
+  /// `thoughtsTokenCount`). Already included in [completionTokens].
+  final int? reasoningTokens;
 
   int get total => (promptTokens ?? 0) + (completionTokens ?? 0);
 }
@@ -179,7 +186,12 @@ class UsageEvent extends ChatStreamEvent {
 }
 
 class StreamDoneEvent extends ChatStreamEvent {
-  const StreamDoneEvent();
+  const StreamDoneEvent([this.finishReason]);
+
+  /// Provider finish reason when known: `stop`, `tool_calls`, `length`
+  /// (output truncated by the token budget), … Null for providers that do
+  /// not report one. Consumers must not treat `length` as a final answer.
+  final String? finishReason;
 }
 
 class StreamErrorEvent extends ChatStreamEvent {
@@ -211,24 +223,22 @@ class GenerationParams {
   final String reasoningEffort;
 
   Map<String, dynamic> toJson() => {
-        'temperature': temperature,
-        'topP': topP,
-        'maxTokens': maxTokens,
-        'frequencyPenalty': frequencyPenalty,
-        'presencePenalty': presencePenalty,
-        'systemPrompt': systemPrompt,
-        'reasoningEffort': reasoningEffort,
-      };
+    'temperature': temperature,
+    'topP': topP,
+    'maxTokens': maxTokens,
+    'frequencyPenalty': frequencyPenalty,
+    'presencePenalty': presencePenalty,
+    'systemPrompt': systemPrompt,
+    'reasoningEffort': reasoningEffort,
+  };
 
   factory GenerationParams.fromJson(Map<String, dynamic> json) =>
       GenerationParams(
         temperature: (json['temperature'] as num?)?.toDouble() ?? 0.7,
         topP: (json['topP'] as num?)?.toDouble() ?? 1.0,
         maxTokens: (json['maxTokens'] as num?)?.toInt() ?? 8192,
-        frequencyPenalty:
-            (json['frequencyPenalty'] as num?)?.toDouble() ?? 0.0,
-        presencePenalty:
-            (json['presencePenalty'] as num?)?.toDouble() ?? 0.0,
+        frequencyPenalty: (json['frequencyPenalty'] as num?)?.toDouble() ?? 0.0,
+        presencePenalty: (json['presencePenalty'] as num?)?.toDouble() ?? 0.0,
         systemPrompt: json['systemPrompt'] as String?,
         reasoningEffort: json['reasoningEffort'] as String? ?? 'auto',
       );
@@ -241,14 +251,13 @@ class GenerationParams {
     double? presencePenalty,
     String? systemPrompt,
     String? reasoningEffort,
-  }) =>
-      GenerationParams(
-        temperature: temperature ?? this.temperature,
-        topP: topP ?? this.topP,
-        maxTokens: maxTokens ?? this.maxTokens,
-        frequencyPenalty: frequencyPenalty ?? this.frequencyPenalty,
-        presencePenalty: presencePenalty ?? this.presencePenalty,
-        systemPrompt: systemPrompt ?? this.systemPrompt,
-        reasoningEffort: reasoningEffort ?? this.reasoningEffort,
-      );
+  }) => GenerationParams(
+    temperature: temperature ?? this.temperature,
+    topP: topP ?? this.topP,
+    maxTokens: maxTokens ?? this.maxTokens,
+    frequencyPenalty: frequencyPenalty ?? this.frequencyPenalty,
+    presencePenalty: presencePenalty ?? this.presencePenalty,
+    systemPrompt: systemPrompt ?? this.systemPrompt,
+    reasoningEffort: reasoningEffort ?? this.reasoningEffort,
+  );
 }

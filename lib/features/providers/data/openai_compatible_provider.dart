@@ -21,11 +21,14 @@ class OpenAiCompatibleProvider implements AIProvider {
     required this.baseUrl,
     this.apiKey,
     Dio? dio,
-  }) : _dio = dio ??
-            createResilientDio(options: BaseOptions(
-              connectTimeout: const Duration(seconds: 20),
-              receiveTimeout: const Duration(minutes: 30),
-            ));
+  }) : _dio =
+           dio ??
+           createResilientDio(
+             options: BaseOptions(
+               connectTimeout: const Duration(seconds: 20),
+               receiveTimeout: const Duration(minutes: 30),
+             ),
+           );
 
   @override
   final String configId;
@@ -61,17 +64,18 @@ class OpenAiCompatibleProvider implements AIProvider {
   }
 
   bool get _isOpenRouter =>
-      type == ProviderType.openrouter || _cleanBaseUrl.contains('openrouter.ai');
+      type == ProviderType.openrouter ||
+      _cleanBaseUrl.contains('openrouter.ai');
 
   Map<String, String> get _headers => {
-        if (apiKey != null && apiKey!.trim().isNotEmpty)
-          'Authorization': 'Bearer ${apiKey!.trim()}',
-        'Content-Type': 'application/json',
-        if (_isOpenRouter) ...{
-          'HTTP-Referer': 'https://github.com/Lesorub361/quantum_ide',
-          'X-Title': 'Quantum IDE',
-        },
-      };
+    if (apiKey != null && apiKey!.trim().isNotEmpty)
+      'Authorization': 'Bearer ${apiKey!.trim()}',
+    'Content-Type': 'application/json',
+    if (_isOpenRouter) ...{
+      'HTTP-Referer': 'https://github.com/Lesorub361/quantum_ide',
+      'X-Title': 'Quantum IDE',
+    },
+  };
 
   /// Converts internal messages into OpenAI wire format.
   static List<Map<String, dynamic>> convertMessages(
@@ -102,7 +106,8 @@ class OpenAiCompatibleProvider implements AIProvider {
           return {
             'role': 'assistant',
             'content': m.content.isEmpty ? null : m.content,
-            if (passReasoning && (reasoning.isNotEmpty || m.toolCalls.isNotEmpty))
+            if (passReasoning &&
+                (reasoning.isNotEmpty || m.toolCalls.isNotEmpty))
               'reasoning_content': reasoning.isEmpty ? ' ' : m.reasoningContent,
             if (m.toolCalls.isNotEmpty)
               'tool_calls': [
@@ -129,9 +134,7 @@ class OpenAiCompatibleProvider implements AIProvider {
   }
 
   /// OpenAI function-calling tool schema.
-  static List<Map<String, dynamic>> convertTools(
-    List<ProviderToolSpec> tools,
-  ) {
+  static List<Map<String, dynamic>> convertTools(List<ProviderToolSpec> tools) {
     return [
       for (final tool in tools)
         {
@@ -158,7 +161,8 @@ class OpenAiCompatibleProvider implements AIProvider {
   @override
   Stream<ChatStreamEvent> streamMessage(ChatRequest request) async* {
     final passReasoning = _passesReasoning(request.model);
-    final thinkingOn = request.params.reasoningEffort == 'low' ||
+    final thinkingOn =
+        request.params.reasoningEffort == 'low' ||
         request.params.reasoningEffort == 'medium' ||
         request.params.reasoningEffort == 'high';
     final body = <String, dynamic>{
@@ -214,7 +218,8 @@ class OpenAiCompatibleProvider implements AIProvider {
         final status = e.response?.statusCode;
         final msg = await readDioErrorMessage(e);
         final lower = msg.toLowerCase();
-        final paramIncorrect = status == 400 &&
+        final paramIncorrect =
+            status == 400 &&
             (lower.contains('param') || lower.contains('parameter'));
         if (paramIncorrect && !strippedThinking) {
           strippedThinking = true;
@@ -239,7 +244,8 @@ class OpenAiCompatibleProvider implements AIProvider {
           }
           continue;
         }
-        final isRetryable = status == 429 ||
+        final isRetryable =
+            status == 429 ||
             status == 502 ||
             status == 503 ||
             status == 504 ||
@@ -250,7 +256,8 @@ class OpenAiCompatibleProvider implements AIProvider {
           final retryAfter = int.tryParse(
             e.response?.headers.value('retry-after') ?? '',
           );
-          final delaySeconds = retryAfter != null && retryAfter > 0 && retryAfter <= 15
+          final delaySeconds =
+              retryAfter != null && retryAfter > 0 && retryAfter <= 15
               ? retryAfter
               : (1 << attempt) * 2;
           await Future<void>.delayed(Duration(seconds: delaySeconds));
@@ -279,10 +286,16 @@ class OpenAiCompatibleProvider implements AIProvider {
     await for (final json in parseSseJsonStream(body1.stream)) {
       final usage = json['usage'];
       if (usage is Map<String, dynamic>) {
-        yield UsageEvent(UsageInfo(
-          promptTokens: (usage['prompt_tokens'] as num?)?.toInt(),
-          completionTokens: (usage['completion_tokens'] as num?)?.toInt(),
-        ));
+        final details = usage['completion_tokens_details'];
+        yield UsageEvent(
+          UsageInfo(
+            promptTokens: (usage['prompt_tokens'] as num?)?.toInt(),
+            completionTokens: (usage['completion_tokens'] as num?)?.toInt(),
+            reasoningTokens: details is Map
+                ? (details['reasoning_tokens'] as num?)?.toInt()
+                : null,
+          ),
+        );
       }
 
       final choices = json['choices'];
@@ -310,7 +323,8 @@ class OpenAiCompatibleProvider implements AIProvider {
       if (content is String && content.isNotEmpty) {
         // Some models inline their reasoning as <think>…</think> in the content.
         final parts = thinkSplitter.feed(content);
-        if (parts.reasoning.isNotEmpty) yield ReasoningDeltaEvent(parts.reasoning);
+        if (parts.reasoning.isNotEmpty)
+          yield ReasoningDeltaEvent(parts.reasoning);
         if (parts.text.isNotEmpty) yield TextDeltaEvent(parts.text);
       }
 
@@ -320,8 +334,10 @@ class OpenAiCompatibleProvider implements AIProvider {
           if (raw is! Map) continue;
           final call = Map<String, dynamic>.from(raw);
           final index = (call['index'] as num?)?.toInt() ?? toolBuilders.length;
-          final builder =
-              toolBuilders.putIfAbsent(index, ToolCallFragmentBuilder.new);
+          final builder = toolBuilders.putIfAbsent(
+            index,
+            ToolCallFragmentBuilder.new,
+          );
           builder.absorb(call);
         }
       }
@@ -343,7 +359,7 @@ class OpenAiCompatibleProvider implements AIProvider {
           .toList();
       if (calls.isNotEmpty) yield ToolCallsEvent(calls);
     }
-    yield const StreamDoneEvent();
+    yield StreamDoneEvent(finishReason);
   }
 
   @override
@@ -355,12 +371,13 @@ class OpenAiCompatibleProvider implements AIProvider {
       );
       final data = response.data?['data'];
       if (data is List) {
-        final models = data
-            .whereType<Map<String, dynamic>>()
-            .map((m) => m['id'])
-            .whereType<String>()
-            .toList()
-          ..sort();
+        final models =
+            data
+                .whereType<Map<String, dynamic>>()
+                .map((m) => m['id'])
+                .whereType<String>()
+                .toList()
+              ..sort();
         if (models.isNotEmpty) return models;
       }
       return type.suggestedModels;
