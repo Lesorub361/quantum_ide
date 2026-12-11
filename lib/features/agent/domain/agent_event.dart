@@ -117,6 +117,13 @@ class AgentBudgetExhaustedEvent extends AgentEvent {
 }
 
 class AgentRunFinishedEvent extends AgentEvent {
-  const AgentRunFinishedEvent(this.cancelled);
+  const AgentRunFinishedEvent(
+    this.cancelled, {
+    this.finalMessages = const [],
+  });
   final bool cancelled;
+
+  /// Full wire-level message transcript after the run completed (including
+  /// tool calls, tool outputs, and any compactions performed during the run).
+  final List<ChatMessage> finalMessages;
 }

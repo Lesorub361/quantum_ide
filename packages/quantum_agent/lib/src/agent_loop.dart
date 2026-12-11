@@ -14,13 +14,14 @@ import 'permissions.dart';
 import 'provider.dart';
 import 'tool.dart';
 
-/// Hard limits for one run. Steps are only a safety net; tokens and time are
-/// the real limits. When any is hit the agent is asked to summarise instead of
-/// being cut off silently.
+/// Hard limits for one run. Pass `maxSteps: null` (or `<= 0`) for unlimited
+/// steps (relying on stagnation guardrails and user stop). When any limit is
+/// hit the agent is asked to summarise instead of being cut off silently.
 class Budget {
   const Budget({this.maxSteps = 40, this.maxTokens, this.maxDuration});
 
-  final int maxSteps;
+  /// Optional maximum model round-trips (`null` or `<= 0` = unlimited).
+  final int? maxSteps;
 
   /// Cumulative prompt+completion tokens of the run.
   final int? maxTokens;
@@ -43,6 +44,7 @@ class AgentLoop {
     this.outputStore,
     this.confirm,
     this.hooks,
+    this.followUpMessages,
     this.reasoningEffort = 'medium',
     this.maxToolOutputChars = 8000,
     this.inactivityTimeout = const Duration(minutes: 5),
@@ -61,6 +63,12 @@ class AgentLoop {
   final OutputStore? outputStore;
   final ConfirmCallback? confirm;
   final AgentHooks? hooks;
+
+  /// Optional callback invoked after a tool succeeds to append synthetic
+  /// follow-up messages (e.g. a multimodal user message carrying a rendered
+  /// UI preview screenshot for visual self-inspection).
+  final List<Message> Function(ToolCall call, ToolOutcome outcome)?
+  followUpMessages;
   final String reasoningEffort;
   final int maxToolOutputChars;
   final Duration inactivityTimeout;
@@ -184,8 +192,9 @@ class AgentLoop {
         return;
       }
 
+      final stepCap = budget.maxSteps;
       final exhausted =
-          step >= budget.maxSteps ||
+          (stepCap != null && stepCap > 0 && step >= stepCap) ||
           (budget.maxTokens != null && totalTokens >= budget.maxTokens!) ||
           (budget.maxDuration != null && watch.elapsed >= budget.maxDuration!);
       if (exhausted) {
@@ -337,6 +346,7 @@ class AgentLoop {
 
       // 3) Report in the original order.
       String? escalation;
+      final pendingFollowUps = <Message>[];
       for (final p in prepared) {
         if (p.immediate == null && p.ran == null) {
           p.ran = (cancel?.isCancelled ?? false)
@@ -375,6 +385,14 @@ class AgentLoop {
         messages.add(msg);
         yield ToolCompleted(p.call, reported);
         yield MessageAdded(msg);
+        if (!raw.isError && followUpMessages != null) {
+          pendingFollowUps.addAll(followUpMessages!(p.call, raw));
+        }
+      }
+
+      for (final extra in pendingFollowUps) {
+        messages.add(extra);
+        yield MessageAdded(extra);
       }
 
       if (escalation != null) {
@@ -406,7 +424,11 @@ class AgentLoop {
     } catch (_) {
       // Stop hooks must never prevent the run from terminating cleanly.
     }
-    yield AgentFinished(reason, error: error);
+    yield AgentFinished(
+      reason,
+      error: error,
+      messages: List.unmodifiable(messages),
+    );
   }
 
   Stream<AgentEvent> _streamModel(

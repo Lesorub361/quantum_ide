@@ -88,7 +88,8 @@ class WebAgentTools {
         }
       }
 
-      // 1. Primary: DuckDuckGo Lite POST (clean direct URLs, titles & snippets).
+      // 1. Primary: DuckDuckGo Lite POST with Referer/Origin (prevents HTTP 202
+      // bot challenge and returns clean direct URLs, titles & snippets).
       try {
         final resp = await dio.post<String>(
           'https://lite.duckduckgo.com/lite/',
@@ -96,6 +97,11 @@ class WebAgentTools {
           options: Options(
             contentType: Headers.formUrlEncodedContentType,
             responseType: ResponseType.plain,
+            headers: const {
+              'Referer': 'https://lite.duckduckgo.com/',
+              'Origin': 'https://lite.duckduckgo.com',
+              'Accept': 'text/html,application/xhtml+xml,*/*;q=0.8',
+            },
           ),
         );
         if (resp.statusCode == 200 && resp.data != null) {
@@ -103,7 +109,7 @@ class WebAgentTools {
         }
       } catch (_) {}
 
-      // 2. Fallback: DuckDuckGo HTML POST endpoint.
+      // 2. Fallback: DuckDuckGo HTML POST endpoint with Referer/Origin.
       if (hits.isEmpty) {
         try {
           final resp = await dio.post<String>(
@@ -112,6 +118,11 @@ class WebAgentTools {
             options: Options(
               contentType: Headers.formUrlEncodedContentType,
               responseType: ResponseType.plain,
+              headers: const {
+                'Referer': 'https://html.duckduckgo.com/',
+                'Origin': 'https://html.duckduckgo.com',
+                'Accept': 'text/html,application/xhtml+xml,*/*;q=0.8',
+              },
             ),
           );
           if (resp.statusCode == 200 && resp.data != null) {
@@ -120,7 +131,21 @@ class WebAgentTools {
         } catch (_) {}
       }
 
-      // 3. Fallback: DuckDuckGo Instant Answer JSON API.
+      // 3. Fallback: Bing RSS search (clean XML with real URLs & snippets).
+      if (hits.isEmpty) {
+        try {
+          final resp = await dio.get<String>(
+            'https://www.bing.com/search',
+            queryParameters: {'q': query, 'format': 'rss'},
+            options: Options(responseType: ResponseType.plain),
+          );
+          if (resp.statusCode == 200 && resp.data != null) {
+            addHits(parseRssItems(resp.data!, maxResults: maxResults));
+          }
+        } catch (_) {}
+      }
+
+      // 4. Fallback: DuckDuckGo Instant Answer JSON API.
       if (hits.isEmpty) {
         try {
           final resp = await dio.get<dynamic>(
@@ -173,7 +198,7 @@ class WebAgentTools {
         } catch (_) {}
       }
 
-      // 4. Fallback: Wikipedia OpenSearch (RU for Cyrillic queries, EN otherwise).
+      // 5. Fallback: Wikipedia full-text search API (RU for Cyrillic, EN otherwise).
       if (hits.isEmpty) {
         final hasCyrillic = RegExp(r'[А-Яа-яЁё]').hasMatch(query);
         final lang = hasCyrillic ? 'ru' : 'en';
@@ -181,29 +206,58 @@ class WebAgentTools {
           final resp = await dio.get<dynamic>(
             'https://$lang.wikipedia.org/w/api.php',
             queryParameters: {
-              'action': 'opensearch',
-              'search': query,
-              'limit': maxResults,
-              'namespace': 0,
+              'action': 'query',
+              'list': 'search',
+              'srsearch': query,
+              'srlimit': maxResults,
               'format': 'json',
             },
+            options: Options(
+              headers: const {
+                'User-Agent':
+                    'QuantumIDE/1.5 (https://github.com/Lesorub361/quantum_ide)',
+              },
+            ),
           );
           final data = resp.data is String
               ? jsonDecode(resp.data as String)
               : resp.data;
-          if (data is List && data.length >= 4) {
-            final titles = data[1] is List ? data[1] as List : const [];
-            final descs = data[2] is List ? data[2] as List : const [];
-            final urls = data[3] is List ? data[3] as List : const [];
-            for (var i = 0; i < titles.length && hits.length < maxResults; i++) {
-              final title = titles[i]?.toString().trim() ?? '';
-              final url = i < urls.length ? urls[i]?.toString().trim() ?? '' : '';
-              final desc =
-                  i < descs.length ? descs[i]?.toString().trim() ?? '' : '';
-              if (title.isNotEmpty && url.isNotEmpty) {
-                addHits([WebSearchHit(title: title, url: url, snippet: desc)]);
-              }
+          final items = (data is Map && data['query'] is Map)
+              ? data['query']['search']
+              : null;
+          if (items is List) {
+            for (final raw in items) {
+              if (hits.length >= maxResults) break;
+              if (raw is! Map) continue;
+              final title = raw['title']?.toString().trim() ?? '';
+              if (title.isEmpty) continue;
+              final slug = Uri.encodeComponent(title.replaceAll(' ', '_'));
+              final url = 'https://$lang.wikipedia.org/wiki/$slug';
+              final snippet = decodeHtmlEntities(
+                _stripTags(raw['snippet']?.toString() ?? ''),
+              ).replaceAll(RegExp(r'\s+'), ' ').trim();
+              addHits([WebSearchHit(title: title, url: url, snippet: snippet)]);
             }
+          }
+        } catch (_) {}
+      }
+
+      // 6. Fallback: Google News RSS (fresh dated headlines for live queries).
+      if (hits.isEmpty) {
+        final hasCyrillic = RegExp(r'[А-Яа-яЁё]').hasMatch(query);
+        try {
+          final resp = await dio.get<String>(
+            'https://news.google.com/rss/search',
+            queryParameters: {
+              'q': query,
+              'hl': hasCyrillic ? 'ru' : 'en-US',
+              'gl': hasCyrillic ? 'RU' : 'US',
+              'ceid': hasCyrillic ? 'RU:ru' : 'US:en',
+            },
+            options: Options(responseType: ResponseType.plain),
+          );
+          if (resp.statusCode == 200 && resp.data != null) {
+            addHits(parseRssItems(resp.data!, maxResults: maxResults));
           }
         } catch (_) {}
       }
@@ -322,9 +376,10 @@ class WebAgentTools {
             : '[Web Page]\nURL: $rawUrl\n\n';
         return '$header$readable$truncatedNote';
       } on DioException catch (e) {
-        return 'Error fetching $rawUrl: ${e.message ?? e.type.name}';
+        final detail = e.error?.toString() ?? e.message ?? e.type.name;
+        return 'Error: fetching $rawUrl: $detail';
       } catch (e) {
-        return 'Error fetching $rawUrl: $e';
+        return 'Error: fetching $rawUrl: $e';
       }
     },
   );
@@ -424,6 +479,51 @@ class WebAgentTools {
     return hits;
   }
 
+  /// Parses standard RSS 2.0 `<item>` entries (Bing RSS, Google News RSS, etc.)
+  /// into structured [WebSearchHit]s.
+  static List<WebSearchHit> parseRssItems(String xml, {int maxResults = 6}) {
+    final hits = <WebSearchHit>[];
+    final itemRe = RegExp(
+      r'<item\b[^>]*>(.*?)</item>',
+      caseSensitive: false,
+      dotAll: true,
+    );
+    String readTag(String block, String tag) {
+      final m = RegExp(
+        '<$tag\\b[^>]*>(.*?)</$tag>',
+        caseSensitive: false,
+        dotAll: true,
+      ).firstMatch(block);
+      if (m == null) return '';
+      var raw = m.group(1) ?? '';
+      raw = raw.replaceAll(RegExp(r'^\s*<!\[CDATA\[|\]\]>\s*$'), '');
+      return decodeHtmlEntities(_stripTags(raw))
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+    }
+
+    for (final m in itemRe.allMatches(xml)) {
+      if (hits.length >= maxResults) break;
+      final block = m.group(1) ?? '';
+      final title = readTag(block, 'title');
+      final link = readTag(block, 'link');
+      final desc = readTag(block, 'description');
+      final pubDate = readTag(block, 'pubDate');
+      if (title.isEmpty && desc.isEmpty) continue;
+      final snippet = pubDate.isNotEmpty && desc.isNotEmpty
+          ? '[$pubDate] $desc'
+          : (desc.isNotEmpty ? desc : pubDate);
+      hits.add(
+        WebSearchHit(
+          title: title.isNotEmpty ? title : link,
+          url: link,
+          snippet: snippet,
+        ),
+      );
+    }
+    return hits;
+  }
+
   /// Unwraps DuckDuckGo redirect links (`//duckduckgo.com/l/?uddg=...`) into
   /// the true destination URL.
   static String unwrapDuckDuckGoUrl(String rawHref) {
@@ -457,18 +557,55 @@ class WebAgentTools {
     return urls;
   }
 
-  /// Converts an HTML document into clean, readable plain text / markdown.
+  /// Converts an HTML document into clean, readable plain text / markdown,
+  /// preferring primary `<main>` / `<article>` content and stripping site
+  /// navigation/sidebar boilerplate (such as Wikipedia's 175-language menu).
   static String htmlToReadableText(String html) {
     var text = html;
-    // Remove non-content blocks completely.
-    for (final tag in ['script', 'style', 'noscript', 'svg', 'iframe', 'template']) {
+    // Remove script/style/non-content blocks first so regexes on <main>/<article> stay clean.
+    for (final tag in [
+      'script',
+      'style',
+      'noscript',
+      'svg',
+      'iframe',
+      'template',
+    ]) {
       text = text.replaceAll(
         RegExp('<$tag\\b[^>]*>.*?</$tag>', caseSensitive: false, dotAll: true),
         ' ',
       );
     }
-    // Remove HTML comments.
     text = text.replaceAll(RegExp(r'<!--.*?-->', dotAll: true), ' ');
+
+    // Prefer <main> or <article> when it carries real prose (>= 200 chars),
+    // skipping top navigation bars and language sidebars.
+    for (final container in ['main', 'article']) {
+      final m = RegExp(
+        '<$container\\b[^>]*>(.*?)</$container>',
+        caseSensitive: false,
+        dotAll: true,
+      ).firstMatch(text);
+      if (m != null) {
+        final candidate = m.group(1) ?? '';
+        if (_stripTags(candidate).trim().length >= 200) {
+          text = candidate;
+          break;
+        }
+      }
+    }
+
+    // Strip navigation/chrome blocks inside or outside main.
+    for (final chrome in ['nav', 'header', 'footer', 'aside', 'form', 'menu']) {
+      text = text.replaceAll(
+        RegExp(
+          '<$chrome\\b[^>]*>.*?</$chrome>',
+          caseSensitive: false,
+          dotAll: true,
+        ),
+        ' ',
+      );
+    }
     // Preserve structure for headings, paragraphs, list items, and line breaks.
     text = text.replaceAll(
       RegExp(r'<br\s*/?>', caseSensitive: false),

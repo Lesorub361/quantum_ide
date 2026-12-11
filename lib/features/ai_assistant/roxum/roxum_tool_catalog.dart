@@ -209,6 +209,30 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     requiresWriteAccess: false,
     defaultEnabled: true,
   ),
+  AgenticToolSpec(
+    name: 'findSymbol',
+    label: 'Поиск символа (LSP-индекс)',
+    description:
+        'Мгновенно находит классы, функции, провайдеры и методы по всему проекту с file:line.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+  ),
+  AgenticToolSpec(
+    name: 'findReferences',
+    label: 'Все использования символа',
+    description:
+        'Находит все объявления и вызовы символа в проекте перед правкой или рефакторингом.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+  ),
+  AgenticToolSpec(
+    name: 'captureUiPreview',
+    label: 'Визуальное превью UI',
+    description:
+        'Рендерит экран/виджет Flutter в PNG-скриншот для визуальной самопроверки и показа в чате.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+  ),
 ];
 
 Map<String, bool> normalizeAgenticToolSelections(

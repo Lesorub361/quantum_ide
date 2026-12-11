@@ -5099,6 +5099,23 @@ echo "=== QuantumIDE ARM64 Environment Configuration Finished ==="
     }
   }
 
+  /// Posts a completion notification on Android so long autonomous agent runs
+  /// (builds, refactors, tests) alert the user even when the screen is off.
+  Future<void> showAgentNotification({
+    required String title,
+    required String content,
+  }) async {
+    try {
+      if (!Platform.isAndroid) return;
+      await _channel.invokeMethod('showAgentNotification', {
+        'title': title,
+        'content': content,
+      });
+    } catch (e) {
+      debugPrint('showAgentNotification error: $e');
+    }
+  }
+
   /// Scans common cache and temporary directories inside the Linux environment
   /// and returns categories with their sizes in kilobytes.
   Future<List<CleanupCategory>> scanSystemJunk({String? activeProjectGuestPath}) async {

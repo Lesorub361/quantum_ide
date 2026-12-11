@@ -1,0 +1,80 @@
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
+
+/// Selects the optimal model for lightweight subagent/helper roles
+/// (`research`, `reviewer`, `search`) when Smart Model Routing is enabled.
+///
+/// Main coding, architecture, and file edits always stay on the user's primary
+/// selected flagship model; read-only subagents can automatically route to a
+/// fast/economical tool-capable model from the user's configured providers to
+/// cut latency and cost.
+class SmartModelRouter {
+  const SmartModelRouter._();
+
+  static final _fastTier = RegExp(
+    r'(flash|mini|haiku|small|lite|fast|nano|turbo|deepseek-chat|:free)',
+    caseSensitive: false,
+  );
+
+  static final _heavyReasoning = RegExp(
+    r'(opus|o1|o3|pro|r1|reasoner|thinking|ultra|405b|671b)',
+    caseSensitive: false,
+  );
+
+  /// Picks a fast, tool-capable model from [available] for a subagent [role],
+  /// or returns [primary] if routing is disabled or no faster/cheaper valid
+  /// alternative is configured.
+  static RoxumModelOption pickForSubagent({
+    required RoxumModelOption primary,
+    required List<RoxumModelOption> available,
+    required String role,
+    bool enabled = true,
+  }) {
+    if (!enabled || available.length <= 1) return primary;
+    // Code review benefits from strong reasoning — keep primary unless it's
+    // very expensive and a strong non-tiny fast model exists.
+    final preferPrimary = role == 'reviewer';
+    if (preferPrimary) return primary;
+
+    // If primary is already free/fast/local, keep it to maximize cache reuse.
+    if (primary.effectiveIsFree ||
+        primary.isLocalModel ||
+        (_fastTier.hasMatch(primary.model) &&
+            !_heavyReasoning.hasMatch(primary.model))) {
+      return primary;
+    }
+
+    final primaryPrice = primary.promptPricePerMillion;
+
+    RoxumModelOption? best;
+    var bestScore = -1;
+    for (final candidate in available) {
+      if (candidate.id == primary.id) continue;
+      if (!candidate.supportsTools) continue;
+      if (candidate.supportsImageGen || candidate.supportsVideoGen) continue;
+
+      final isFast = _fastTier.hasMatch(candidate.model) &&
+          !_heavyReasoning.hasMatch(candidate.model);
+      final isFree = candidate.effectiveIsFree;
+      final candPrice = candidate.promptPricePerMillion;
+      final muchCheaper = primaryPrice != null &&
+          candPrice != null &&
+          candPrice < primaryPrice * 0.4;
+
+      if (!isFast && !isFree && !muchCheaper) continue;
+
+      var score = 0;
+      if (candidate.provider == primary.provider) score += 30;
+      if (isFast) score += 40;
+      if (candidate.supportsCoding) score += 20;
+      if (isFree) score += 25;
+      if (muchCheaper) score += 20;
+      if (candidate.contextWindowTokens >= 128000) score += 10;
+
+      if (score > bestScore) {
+        bestScore = score;
+        best = candidate;
+      }
+    }
+    return best ?? primary;
+  }
+}

@@ -1,0 +1,385 @@
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+
+/// A single code symbol definition discovered by [CodeSymbolIndex].
+class CodeSymbolEntry {
+  const CodeSymbolEntry({
+    required this.name,
+    required this.kind,
+    required this.relativePath,
+    required this.line,
+    required this.signature,
+  });
+
+  final String name;
+  final String kind;
+  final String relativePath;
+  final int line;
+  final String signature;
+}
+
+/// A single symbol reference / usage site discovered by [CodeSymbolIndex].
+class CodeReferenceEntry {
+  const CodeReferenceEntry({
+    required this.relativePath,
+    required this.line,
+    required this.code,
+    required this.isDefinition,
+  });
+
+  final String relativePath;
+  final int line;
+  final String code;
+  final bool isDefinition;
+}
+
+/// Fast, offline, mtime-cached symbol index & reference finder for polyglot
+/// workspaces (Dart/Flutter, TS/JS, Python, Kotlin, Java, Rust, Go, C/C++).
+///
+/// Gives the agent instant LSP-like `findSymbol` and `findReferences` without
+/// running expensive repeated `grepInFiles` scans or loading external binaries.
+class CodeSymbolIndex {
+  CodeSymbolIndex._();
+
+  static final CodeSymbolIndex instance = CodeSymbolIndex._();
+
+  static const Set<String> _ignoredDirs = {
+    '.git',
+    '.dart_tool',
+    '.idea',
+    '.vscode',
+    '.gradle',
+    '.quantum',
+    'build',
+    'node_modules',
+    'Pods',
+    'dist',
+    'target',
+    '__pycache__',
+    '.venv',
+    'venv',
+  };
+
+  static const Set<String> _sourceExts = {
+    '.dart',
+    '.ts',
+    '.tsx',
+    '.js',
+    '.jsx',
+    '.mjs',
+    '.py',
+    '.kt',
+    '.kts',
+    '.java',
+    '.rs',
+    '.go',
+    '.c',
+    '.cc',
+    '.cpp',
+    '.h',
+    '.hpp',
+    '.swift',
+  };
+
+  final Map<String, ({int stampMs, List<CodeSymbolEntry> symbols})> _cache = {};
+
+  static final List<({String kind, RegExp regex})> _patterns = [
+    (
+      kind: 'class',
+      regex: RegExp(
+        r'^\s*(?:abstract\s+|base\s+|final\s+|sealed\s+|interface\s+|export\s+|public\s+|private\s+|internal\s+|data\s+|open\s+|pub\s+)*'
+        r'(?:class|struct|interface|trait)\s+([A-Za-z_][A-Za-z0-9_]*)',
+      ),
+    ),
+    (
+      kind: 'enum',
+      regex: RegExp(
+        r'^\s*(?:export\s+|public\s+|pub\s+)?enum\s+(?:class\s+)?([A-Za-z_][A-Za-z0-9_]*)',
+      ),
+    ),
+    (
+      kind: 'mixin',
+      regex: RegExp(
+        r'^\s*(?:base\s+)?mixin\s+([A-Za-z_][A-Za-z0-9_]*)',
+      ),
+    ),
+    (
+      kind: 'extension',
+      regex: RegExp(
+        r'^\s*extension\s+(?:type\s+)?([A-Za-z_][A-Za-z0-9_]*)',
+      ),
+    ),
+    (
+      kind: 'typedef',
+      regex: RegExp(
+        r'^\s*(?:export\s+|pub\s+)?(?:typedef|type)\s+([A-Za-z_][A-Za-z0-9_]*)\s*[=<]',
+      ),
+    ),
+    (
+      kind: 'provider',
+      regex: RegExp(
+        r'^\s*(?:final|const)\s+([a-zA-Z_][A-Za-z0-9_]*Provider)\s*=',
+      ),
+    ),
+    (
+      kind: 'function',
+      regex: RegExp(
+        r'^\s*(?:export\s+)?(?:async\s+)?(?:def|fn|func|fun|function)\s+([A-Za-z_][A-Za-z0-9_]*)',
+      ),
+    ),
+    // Top-level / class methods in Dart/Java/Kotlin/C++: `ReturnType name(`
+    (
+      kind: 'method',
+      regex: RegExp(
+        r'^\s*(?:static\s+|external\s+|override\s+|Future<[^>]+>\s+|Stream<[^>]+>\s+|void\s+|bool\s+|int\s+|double\s+|String\s+|Widget\s+|[A-Z][A-Za-z0-9_<>, ?]*\s+)'
+        r'(?:get\s+|set\s+)?([a-zA-Z_][A-Za-z0-9_]*)\s*(?:<[^>]+>)?\s*\(',
+      ),
+    ),
+  ];
+
+  static const Set<String> _nonSymbolKeywords = {
+    'if',
+    'for',
+    'while',
+    'switch',
+    'catch',
+    'return',
+    'assert',
+    'super',
+    'this',
+    'new',
+    'const',
+    'final',
+    'var',
+    'else',
+    'case',
+    'throw',
+    'yield',
+    'await',
+  };
+
+  /// Indexes (incrementally) and searches symbols matching [query] inside [workspace].
+  Future<List<CodeSymbolEntry>> findSymbol(
+    String workspace,
+    String query, {
+    String? kindFilter,
+    int limit = 25,
+  }) async {
+    final q = query.trim().toLowerCase();
+    final files = await _listSourceFiles(workspace);
+    final all = <CodeSymbolEntry>[];
+    for (final file in files) {
+      all.addAll(await _symbolsForFile(workspace, file));
+    }
+
+    final kindNorm = kindFilter?.trim().toLowerCase();
+    final scored = <({int score, CodeSymbolEntry entry})>[];
+    for (final s in all) {
+      if (kindNorm != null &&
+          kindNorm.isNotEmpty &&
+          s.kind.toLowerCase() != kindNorm) {
+        continue;
+      }
+      if (q.isEmpty) {
+        scored.add((score: 10, entry: s));
+        continue;
+      }
+      final nameLower = s.name.toLowerCase();
+      final pathLower = s.relativePath.toLowerCase();
+      int score = 0;
+      if (nameLower == q) {
+        score = 100;
+      } else if (nameLower.startsWith(q)) {
+        score = 80;
+      } else if (nameLower.contains(q)) {
+        score = 60;
+      } else if (_subsequenceMatch(nameLower, q)) {
+        score = 40;
+      } else if (pathLower.contains(q)) {
+        score = 20;
+      }
+      if (score > 0) {
+        // Boost primary type declarations slightly over local methods.
+        if (s.kind == 'class' ||
+            s.kind == 'enum' ||
+            s.kind == 'provider' ||
+            s.kind == 'mixin') {
+          score += 5;
+        }
+        scored.add((score: score, entry: s));
+      }
+    }
+
+    scored.sort((a, b) {
+      final byScore = b.score.compareTo(a.score);
+      if (byScore != 0) return byScore;
+      final byLen = a.entry.name.length.compareTo(b.entry.name.length);
+      if (byLen != 0) return byLen;
+      return a.entry.relativePath.compareTo(b.entry.relativePath);
+    });
+    return [for (final s in scored.take(limit)) s.entry];
+  }
+
+  /// Finds every definition and word-boundary reference to [symbol] in [workspace].
+  Future<List<CodeReferenceEntry>> findReferences(
+    String workspace,
+    String symbol, {
+    int limit = 50,
+  }) async {
+    final target = symbol.trim();
+    if (target.isEmpty) return const [];
+    final wordRe = RegExp('\\b${RegExp.escape(target)}\\b');
+    final defRe = RegExp(
+      r'\b(?:class|struct|interface|trait|enum|mixin|extension|typedef|def|fn|func|fun|function)\s+'
+      '${RegExp.escape(target)}\\b|'
+      r'^\s*(?:final|const)\s+'
+      '${RegExp.escape(target)}\\s*=',
+    );
+
+    final files = await _listSourceFiles(workspace);
+    final defs = <CodeReferenceEntry>[];
+    final refs = <CodeReferenceEntry>[];
+    for (final file in files) {
+      String text;
+      try {
+        if (file.lengthSync() > 512 * 1024) continue;
+        text = await file.readAsString();
+      } catch (_) {
+        continue;
+      }
+      if (!text.contains(target)) continue;
+      final rel = p.relative(file.path, from: workspace).replaceAll('\\', '/');
+      final lines = text.split('\n');
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        if (!wordRe.hasMatch(line)) continue;
+        final trimmed = line.trim();
+        final isDef = defRe.hasMatch(line);
+        final entry = CodeReferenceEntry(
+          relativePath: rel,
+          line: i + 1,
+          code: trimmed.length > 140 ? '${trimmed.substring(0, 140)}…' : trimmed,
+          isDefinition: isDef,
+        );
+        if (isDef) {
+          defs.add(entry);
+        } else {
+          refs.add(entry);
+        }
+        if (defs.length + refs.length >= limit * 2) break;
+      }
+    }
+    return [...defs, ...refs].take(limit).toList();
+  }
+
+  /// Pure symbol extractor for a single file's contents (also used by unit tests).
+  static List<CodeSymbolEntry> extractSymbolsFromText(
+    String relativePath,
+    String content,
+  ) {
+    final out = <CodeSymbolEntry>[];
+    final lines = content.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      final trimmed = line.trim();
+      if (trimmed.isEmpty ||
+          trimmed.startsWith('//') ||
+          trimmed.startsWith('#') ||
+          trimmed.startsWith('/*') ||
+          trimmed.startsWith('*') ||
+          trimmed.startsWith('import ') ||
+          trimmed.startsWith('export ') && !trimmed.contains('class ') && !trimmed.contains('function ')) {
+        continue;
+      }
+      for (final pat in _patterns) {
+        final m = pat.regex.firstMatch(line);
+        if (m != null) {
+          final name = m.group(1) ?? '';
+          if (name.isEmpty || _nonSymbolKeywords.contains(name)) break;
+          // Skip obvious constructor calls / statements ending with `;` for method regex.
+          if (pat.kind == 'method' &&
+              trimmed.endsWith(';') &&
+              !trimmed.contains('=>') &&
+              !line.trimLeft().startsWith('abstract')) {
+            break;
+          }
+          out.add(
+            CodeSymbolEntry(
+              name: name,
+              kind: pat.kind,
+              relativePath: relativePath,
+              line: i + 1,
+              signature: trimmed.length > 110
+                  ? '${trimmed.substring(0, 110)}…'
+                  : trimmed,
+            ),
+          );
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
+  Future<List<CodeSymbolEntry>> _symbolsForFile(
+    String workspace,
+    File file,
+  ) async {
+    try {
+      final stat = await file.stat();
+      if (stat.size > 512 * 1024) return const [];
+      final stampMs = stat.modified.millisecondsSinceEpoch ^ stat.size;
+      final cached = _cache[file.path];
+      if (cached != null && cached.stampMs == stampMs) {
+        return cached.symbols;
+      }
+      final content = await file.readAsString();
+      final rel = p.relative(file.path, from: workspace).replaceAll('\\', '/');
+      final symbols = extractSymbolsFromText(rel, content);
+      _cache[file.path] = (stampMs: stampMs, symbols: symbols);
+      return symbols;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<List<File>> _listSourceFiles(String workspace) async {
+    final root = Directory(workspace);
+    if (!await root.exists()) return const [];
+    final out = <File>[];
+    Future<void> walk(Directory dir, int depth) async {
+      if (depth > 10 || out.length >= 1500) return;
+      List<FileSystemEntity> entries;
+      try {
+        entries = await dir.list(followLinks: false).toList();
+      } catch (_) {
+        return;
+      }
+      for (final e in entries) {
+        final base = p.basename(e.path);
+        if (e is Directory) {
+          if (_ignoredDirs.contains(base) || base.startsWith('.')) continue;
+          await walk(e, depth + 1);
+        } else if (e is File) {
+          final ext = p.extension(base).toLowerCase();
+          if (_sourceExts.contains(ext)) {
+            out.add(e);
+            if (out.length >= 1500) return;
+          }
+        }
+      }
+    }
+
+    await walk(root, 0);
+    return out;
+  }
+
+  static bool _subsequenceMatch(String haystack, String needle) {
+    var j = 0;
+    for (var i = 0; i < haystack.length && j < needle.length; i++) {
+      if (haystack.codeUnitAt(i) == needle.codeUnitAt(j)) j++;
+    }
+    return j == needle.length;
+  }
+}

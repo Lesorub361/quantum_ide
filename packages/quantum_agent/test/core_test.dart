@@ -351,6 +351,75 @@ void main() {
       }
       expect(outputs, ['ok:direct']);
     });
+
+    test('Budget(maxSteps: null) runs unlimited steps and returns full AgentFinished.messages', () async {
+      var step = 0;
+      final provider = _ScriptedUsageProvider((req) async* {
+        step++;
+        if (step <= 45) {
+          yield ToolCallsEvent([
+            ToolCall(id: 'c$step', name: 'echo', arguments: {'repo': 'r$step'}),
+          ]);
+          yield const StreamDone();
+        } else {
+          yield const TextDelta('All 45 steps completed!');
+          yield const StreamDone();
+        }
+      });
+
+      final loop = AgentLoop(
+        provider: provider,
+        model: 'test-model',
+        tools: [_EchoTool(name: 'echo', description: 'echo')],
+        budget: const Budget(maxSteps: null),
+        permissions: PermissionPolicy(mode: PermissionMode.autonomous),
+      );
+
+      AgentFinished? finished;
+      await for (final ev in loop.run(const [Message.user('run 45 tasks')])) {
+        if (ev is AgentFinished) finished = ev;
+      }
+
+      expect(finished, isNotNull);
+      expect(finished!.reason, FinishReason.completed);
+      expect(step, 46);
+      expect(finished.messages.last.content, 'All 45 steps completed!');
+      expect(finished.messages.length, greaterThan(45));
+    });
+
+    test('followUpMessages appends synthetic visual message right after tool results', () async {
+      var step = 0;
+      List<Message>? secondStepMessages;
+      final provider = _ScriptedUsageProvider((req) async* {
+        step++;
+        if (step == 1) {
+          yield const ToolCallsEvent([
+            ToolCall(id: 'p1', name: 'preview', arguments: {'repo': 'home'}),
+          ]);
+          yield const StreamDone();
+        } else {
+          secondStepMessages = req.messages;
+          yield const TextDelta('Looks clean!');
+          yield const StreamDone();
+        }
+      });
+
+      final loop = AgentLoop(
+        provider: provider,
+        model: 'test-model',
+        tools: [_EchoTool(name: 'preview', description: 'render preview')],
+        permissions: PermissionPolicy(mode: PermissionMode.autonomous),
+        followUpMessages: (call, outcome) => call.name == 'preview'
+            ? const [Message.user('[Visual preview attached]')]
+            : const [],
+      );
+
+      await for (final _ in loop.run(const [Message.user('check UI')])) {}
+      expect(secondStepMessages, isNotNull);
+      expect(secondStepMessages!.last.role, Role.user);
+      expect(secondStepMessages!.last.content, '[Visual preview attached]');
+      expect(secondStepMessages![secondStepMessages!.length - 2].role, Role.tool);
+    });
   });
 }
 

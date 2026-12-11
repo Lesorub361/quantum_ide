@@ -1380,9 +1380,12 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                     maxLines: 5,
                     textInputAction: TextInputAction.newline,
                     decoration: InputDecoration(
-                      hintText: chatState.chatMode == RoxumChatMode.agent
-                          ? l10n.describeTaskForAgentHint
-                          : l10n.askAboutCodeHint,
+                      hintText: switch (chatState.chatMode) {
+                        RoxumChatMode.agent => l10n.describeTaskForAgentHint,
+                        RoxumChatMode.plan =>
+                          'Опишите задачу — агент изучит проект и составит план…',
+                        RoxumChatMode.ask => l10n.askAboutCodeHint,
+                      },
                       hintStyle: TextStyle(
                         color: mutedColor.withValues(alpha: 0.7),
                         fontSize: 13.5,
@@ -1672,18 +1675,31 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     final cliId = ref.watch(roxumChatProvider.select((s) => s.cliAgentId));
     final kind = AgentKind.fromStored(cliId);
     final isAgent = mode == RoxumChatMode.agent;
-    final label = !isAgent
-        ? 'Ask'
-        : switch (kind) {
-            AgentKind.native => 'Agent',
-            AgentKind.claudeCode => 'Claude',
-            AgentKind.antigravity => 'agy',
-            AgentKind.deepseekHarness => 'dsh',
-          };
+    final isPlan = mode == RoxumChatMode.plan;
+    const planAmber = Color(0xFFF59E0B);
+    final pillColor = isAgent
+        ? accentColor
+        : (isPlan ? planAmber : textColor);
+    final hasAccent = isAgent || isPlan;
+    final label = switch (mode) {
+      RoxumChatMode.ask => 'Ask',
+      RoxumChatMode.plan => 'Plan',
+      RoxumChatMode.agent => switch (kind) {
+        AgentKind.native => 'Agent',
+        AgentKind.claudeCode => 'Claude',
+        AgentKind.antigravity => 'agy',
+        AgentKind.deepseekHarness => 'dsh',
+      },
+    };
+    final icon = switch (mode) {
+      RoxumChatMode.ask => LucideIcons.message_circle,
+      RoxumChatMode.plan => LucideIcons.compass,
+      RoxumChatMode.agent => kind.icon,
+    };
     return Builder(
       builder: (pillContext) {
         return Tooltip(
-          message: 'Режим чата и CLI-агент',
+          message: 'Режим чата: Ask · Plan (Архитектор) · Agent',
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
             onTap: () => _openAgentMenu(pillContext, accentColor),
@@ -1691,15 +1707,15 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               height: 26,
               padding: const EdgeInsets.symmetric(horizontal: 8),
               decoration: BoxDecoration(
-                color: isAgent
-                    ? accentColor.withValues(alpha: 0.16)
+                color: hasAccent
+                    ? pillColor.withValues(alpha: 0.16)
                     : (isDark
                           ? Colors.white.withValues(alpha: 0.06)
                           : Colors.black.withValues(alpha: 0.05)),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: isAgent
-                      ? accentColor.withValues(alpha: 0.4)
+                  color: hasAccent
+                      ? pillColor.withValues(alpha: 0.42)
                       : textColor.withValues(alpha: 0.12),
                 ),
               ),
@@ -1707,10 +1723,10 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    isAgent ? kind.icon : LucideIcons.message_circle,
+                    icon,
                     size: 12,
-                    color: isAgent
-                        ? accentColor
+                    color: hasAccent
+                        ? pillColor
                         : textColor.withValues(alpha: 0.75),
                   ),
                   const SizedBox(width: 4),
@@ -1719,8 +1735,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
-                      color: isAgent
-                          ? accentColor
+                      color: hasAccent
+                          ? pillColor
                           : textColor.withValues(alpha: 0.85),
                     ),
                   ),
@@ -1740,37 +1756,133 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
 
   Future<void> _openAgentMenu(BuildContext pillContext, Color accent) async {
     final scheme = Theme.of(pillContext).colorScheme;
+    final currentMode = ref.read(roxumChatProvider).chatMode;
+    const planAmber = Color(0xFFF59E0B);
     final choice = await showModalBottomSheet<String>(
       context: pillContext,
       backgroundColor: scheme.surfaceContainerHigh,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
-        Widget row(String value, String title) {
-          return ListTile(
-            title: Text(title),
-            onTap: () => Navigator.pop(ctx, value),
+        Widget modeCard({
+          required String value,
+          required IconData icon,
+          required Color color,
+          required String title,
+          required String subtitle,
+          required bool selected,
+        }) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.pop(ctx, value),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 11,
+                ),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? color.withValues(alpha: 0.14)
+                      : scheme.onSurface.withValues(alpha: 0.04),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: selected
+                        ? color.withValues(alpha: 0.45)
+                        : scheme.onSurface.withValues(alpha: 0.1),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(icon, size: 17, color: color),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: scheme.onSurface.withValues(alpha: 0.65),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (selected)
+                      Icon(LucideIcons.circle_check, size: 18, color: color),
+                  ],
+                ),
+              ),
+            ),
           );
         }
 
         return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 8),
-              Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: scheme.onSurface.withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(4),
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 10),
+                Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.onSurface.withValues(alpha: 0.25),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              row('ask', 'Ask'),
-              row('native', 'Agent'),
-            ],
+                const SizedBox(height: 14),
+                modeCard(
+                  value: 'native',
+                  icon: LucideIcons.bot,
+                  color: accent,
+                  title: 'Agent · Автономный режим',
+                  subtitle:
+                      'Правки кода, команды, установка пакетов, UI-превью и проверки',
+                  selected: currentMode == RoxumChatMode.agent,
+                ),
+                modeCard(
+                  value: 'plan',
+                  icon: LucideIcons.compass,
+                  color: planAmber,
+                  title: 'Plan · Архитектор (только чтение)',
+                  subtitle:
+                      'Изучает код и составляет пошаговый план с кнопкой «Утвердить»',
+                  selected: currentMode == RoxumChatMode.plan,
+                ),
+                modeCard(
+                  value: 'ask',
+                  icon: LucideIcons.message_circle,
+                  color: scheme.onSurface.withValues(alpha: 0.8),
+                  title: 'Ask · Быстрый вопрос',
+                  subtitle: 'Ответы и объяснения без запуска инструментов',
+                  selected: currentMode == RoxumChatMode.ask,
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -1779,6 +1891,11 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     final notifier = ref.read(roxumChatProvider.notifier);
     if (choice == 'ask') {
       notifier.setChatMode(RoxumChatMode.ask);
+      await notifier.setCliAgent(AgentKind.native.stableId);
+      return;
+    }
+    if (choice == 'plan') {
+      notifier.setChatMode(RoxumChatMode.plan);
       await notifier.setCliAgent(AgentKind.native.stableId);
       return;
     }
@@ -1913,18 +2030,26 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
       }
     }
     final session = chatState.sessionUsage;
-    final prompt = last?.usage.promptTokens ?? session.promptTokens;
-    final completion = last?.usage.completionTokens ?? session.completionTokens;
-    final cached = last?.usage.cachedTokens ?? session.cachedTokens;
-    // Actual context window occupancy = latest single LLM call (NOT the
-    // cumulative multi-step sum across all tool calls in a turn).
+    final completion = session.completionTokens > 0
+        ? session.completionTokens
+        : (last?.usage.completionTokens ?? 0);
+    final cached = session.cachedTokens > 0
+        ? session.cachedTokens
+        : (last?.usage.cachedTokens ?? 0);
+    final prompt = session.promptTokens > 0
+        ? session.promptTokens
+        : (last?.usage.promptTokens ?? 0);
+    // Actual context window occupancy = latest single LLM call (continuous
+    // across turns thanks to live session wire history).
     final currentContext =
         (last != null && last.usage.lastContextTokens > 0)
             ? last.usage.lastContextTokens
             : (session.lastContextTokens > 0
                   ? session.lastContextTokens
                   : prompt);
-    var reasoning = last?.usage.reasoningTokens ?? session.reasoningTokens;
+    var reasoning = session.reasoningTokens > 0
+        ? session.reasoningTokens
+        : (last?.usage.reasoningTokens ?? 0);
     var reasoningEstimated = false;
     if (reasoning == 0 && (last?.reasoningText.isNotEmpty ?? false)) {
       reasoning = last!.reasoningText.length ~/ 4;
@@ -1935,7 +2060,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     final cachePct = prompt > 0 && cached > 0
         ? ((cached / prompt) * 100).round().clamp(0, 100)
         : 0;
-    final showMultiStepSpend = prompt > currentContext && currentContext > 0;
+    final showSessionSpend =
+        session.totalTokens > currentContext && currentContext > 0;
     String fmt(int v) => RoxumModelOption.formatTokenCount(v);
 
     Widget seg(IconData icon, String label, Color color) => Row(
@@ -1960,7 +2086,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
 
     final subtitleParts = <String>[
       '${fmt(currentContext)} / ${fmt(window)} · ${(pct * 100).round()}% окна',
-      if (showMultiStepSpend) 'за ход: ${fmt(prompt)}',
+      if (showSessionSpend) 'сессия: ${fmt(session.totalTokens)}',
       if (cachePct > 0) 'кэш $cachePct%',
     ];
 
@@ -2569,12 +2695,39 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     }
 
     final isAgent = chatState.chatMode == RoxumChatMode.agent;
+    final isPlan = chatState.chatMode == RoxumChatMode.plan;
+    const planAmber = Color(0xFFF59E0B);
+    final heroColor = isPlan ? planAmber : accentColor;
     final activeFileName = activeFilePath != null
         ? p.basename(activeFilePath)
         : null;
 
     final List<({IconData icon, String title, String prompt})> quickCards;
-    if (isAgent) {
+    if (isPlan) {
+      quickCards = [
+        (
+          icon: LucideIcons.compass,
+          title: 'Спроектировать новую фичу с пошаговым планом',
+          prompt:
+              'Изучи архитектуру проекта и составь детальный пошаговый план улучшения ключевого экрана или функции.',
+        ),
+        (
+          icon: LucideIcons.folder_tree,
+          title: 'Аудит архитектуры и план рефакторинга',
+          prompt:
+              'Проанализируй структуру проекта, найди архитектурные узкие места и предложи пошаговый план рефакторинга.',
+        ),
+        (
+          icon: LucideIcons.shield_alert,
+          title: activeFileName != null
+              ? 'Составить план оптимизации $activeFileName'
+              : 'Составить план покрытия тестами и оптимизации',
+          prompt: activeFileName != null
+              ? 'Изучи $activeFileName и зависимости, составь пошаговый план оптимизации и тестов.'
+              : 'Изучи ключевые модули и составь план покрытия unit/widget тестами.',
+        ),
+      ];
+    } else if (isAgent) {
       quickCards = [
         if (activeFileName != null)
           (
@@ -2651,19 +2804,25 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.14),
+                    color: heroColor.withValues(alpha: 0.14),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
-                    isAgent ? LucideIcons.bot : LucideIcons.message_circle,
+                    isPlan
+                        ? LucideIcons.compass
+                        : (isAgent
+                              ? LucideIcons.bot
+                              : LucideIcons.message_circle),
                     size: 26,
-                    color: accentColor,
+                    color: heroColor,
                   ),
                 ),
               ),
               const SizedBox(height: 12),
               Text(
-                isAgent ? 'Roxum AI Agent' : 'Roxum AI Ask',
+                isPlan
+                    ? 'Roxum AI Plan · Архитектор'
+                    : (isAgent ? 'Roxum AI Agent' : 'Roxum AI Ask'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 16,
@@ -2673,7 +2832,11 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               ),
               const SizedBox(height: 4),
               Text(
-                isAgent ? l10n.roxumAgentEmptyDesc : l10n.roxumAskEmptyDesc,
+                isPlan
+                    ? 'Режим только для чтения: агент изучит проект, составит пошаговый план и предложит кнопку «Утвердить и выполнить».'
+                    : (isAgent
+                          ? l10n.roxumAgentEmptyDesc
+                          : l10n.roxumAskEmptyDesc),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, height: 1.4, color: mutedColor),
               ),
@@ -2920,17 +3083,6 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
           ),
           const SizedBox(height: 10),
 
-          if (turn.planItems.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _buildTurnPlanCard(
-                turn.planItems,
-                surfaceColor: surfaceColor,
-                textColor: textColor,
-                accentColor: accentColor,
-              ),
-            ),
-
           if (turn.timeline.isNotEmpty) ...[
             ..._buildChronologicalTimeline(
               turn: turn,
@@ -2939,6 +3091,25 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               textColor: textColor,
               accentColor: accentColor,
             ),
+            if (turn.planItems.isNotEmpty)
+              RoxumCollapsiblePlanCard(
+                items: turn.planItems,
+                isGenerating: isGeneratingThis,
+                showApproveButton:
+                    !isGeneratingThis &&
+                    !ref.read(roxumChatProvider).isGenerating &&
+                    index ==
+                        ref.read(roxumChatProvider).currentSession.turns.length -
+                            1 &&
+                    turn.fileEdits.isEmpty &&
+                    turn.planItems.any((e) => e.status != 'completed'),
+                onApprove: () => ref
+                    .read(roxumChatProvider.notifier)
+                    .approveAndExecutePlan(turn),
+                surfaceColor: surfaceColor,
+                textColor: textColor,
+                accentColor: accentColor,
+              ),
             if (isGeneratingThis)
               _buildGeneratingIndicator(
                 isToolRunning: turn.toolCalls.any((t) => t.isRunning),
@@ -2983,6 +3154,29 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 textColor: textColor,
                 accentColor: accentColor,
               ),
+              if (turn.planItems.isNotEmpty)
+                RoxumCollapsiblePlanCard(
+                  items: turn.planItems,
+                  isGenerating: isGeneratingThis,
+                  showApproveButton:
+                      !isGeneratingThis &&
+                      !ref.read(roxumChatProvider).isGenerating &&
+                      index ==
+                          ref
+                                  .read(roxumChatProvider)
+                                  .currentSession
+                                  .turns
+                                  .length -
+                              1 &&
+                      turn.fileEdits.isEmpty &&
+                      turn.planItems.any((e) => e.status != 'completed'),
+                  onApprove: () => ref
+                      .read(roxumChatProvider.notifier)
+                      .approveAndExecutePlan(turn),
+                  surfaceColor: surfaceColor,
+                  textColor: textColor,
+                  accentColor: accentColor,
+                ),
               _buildTurnFooter(index, turn, textColor),
             ],
           ],
@@ -3002,13 +3196,13 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     final items = turn.timeline;
 
     // Final-text item: the last non-empty text item with a visible body.
-    // Intermediate per-step narration is intentionally not rendered (it only
-    // flickered in and out as steps replaced each other); the MCP
-    // availability note is always kept.
+    // Intermediate per-step narration and legacy `mcp_availability` banners
+    // are intentionally omitted so the dialog stays clean and readable.
     var lastTextIndex = -1;
     for (var i = items.length - 1; i >= 0; i--) {
       final item = items[i];
       if (item.kind == RoxumTimelineKind.text &&
+          item.id != 'mcp_availability' &&
           InlineToolCalls.strip(item.text).trim().isNotEmpty) {
         lastTextIndex = i;
         break;
@@ -3097,6 +3291,15 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   textColor: textColor,
                 ),
               );
+            } else if (isUiPreviewToolName(call.name)) {
+              flushTools();
+              widgets.add(
+                RoxumUiPreviewCard(
+                  record: call,
+                  surfaceColor: surfaceColor,
+                  textColor: textColor,
+                ),
+              );
             } else {
               toolBuffer.add(call);
             }
@@ -3109,212 +3312,26 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
           }
         case RoxumTimelineKind.text:
           flushTools();
-          final isMcpNote = item.id == 'mcp_availability';
-          if (!isMcpNote && i != lastTextIndex) break;
+          if (item.id == 'mcp_availability' || i != lastTextIndex) break;
           final visible = InlineToolCalls.strip(item.text);
           if (visible.trim().isNotEmpty) {
             widgets.add(
-              isMcpNote
-                  ? _buildMcpAvailabilityCard(
-                      visible,
-                      turn.toolCalls,
-                      mcpServerNames,
-                      isGeneratingThis,
-                      surfaceColor,
-                      textColor,
-                      accentColor,
-                    )
-                  : Padding(
-                      padding: const EdgeInsets.only(top: 4, bottom: 8),
-                      child: _buildAssistantTextCard(
-                        text: visible,
-                        isError: turn.isError && i == items.length - 1,
-                        surfaceColor: surfaceColor,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                      ),
-                    ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 8),
+                child: _buildAssistantTextCard(
+                  text: visible,
+                  isError: turn.isError && i == items.length - 1,
+                  surfaceColor: surfaceColor,
+                  textColor: textColor,
+                  accentColor: accentColor,
+                ),
+              ),
             );
           }
       }
     }
     flushTools();
     return widgets;
-  }
-
-  /// Dedicated live MCP status card for the turn (`mcp_availability`):
-  /// honestly shows whether MCP tools were actually invoked in this turn,
-  /// which servers answered, or whether MCP stayed idle.
-  Widget _buildMcpAvailabilityCard(
-    String text,
-    List<RoxumToolCallRecord> allToolCalls,
-    Map<String, String> serverNamesById,
-    bool isGeneratingThis,
-    Color surfaceColor,
-    Color textColor,
-    Color accentColor,
-  ) {
-    final numbers = RegExp(
-      r'—\s*(\d+)',
-    ).allMatches(text).map((m) => m.group(1)).toList();
-    final servers = numbers.isNotEmpty ? numbers[0] : '?';
-    final tools = numbers.length > 1 ? numbers[1] : '?';
-
-    final mcpCalls = allToolCalls
-        .where((c) => isMcpServerCall(c.name))
-        .toList();
-    final runningMcp = mcpCalls.where((c) => c.isRunning).firstOrNull;
-    final usedServerNames = <String>[
-      for (final c in mcpCalls)
-        parseMcpToolCall(c.name, serverNamesById: serverNamesById).serverLabel,
-    ].toSet().toList();
-
-    const green = Color(0xFF22C55E);
-    const violet = Color(0xFF8B5CF6);
-
-    final bool wasUsed = mcpCalls.isNotEmpty;
-    final bool idleFinished = !wasUsed && !isGeneratingThis;
-
-    // Compact muted single-line pill when the turn finished without calling MCP
-    // so it never falsely promises "вызовы MCP появятся ниже".
-    if (idleFinished) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 5),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: () => _showMcpServersDialog(context, accentColor),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: textColor.withValues(alpha: 0.04),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: textColor.withValues(alpha: 0.1)),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  LucideIcons.blocks,
-                  size: 13,
-                  color: green.withValues(alpha: 0.8),
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    'MCP: $servers серв. ($tools инстр.) · в этом ходе не вызывались',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: textColor.withValues(alpha: 0.62),
-                    ),
-                  ),
-                ),
-                Icon(
-                  LucideIcons.chevron_right,
-                  size: 14,
-                  color: textColor.withValues(alpha: 0.4),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    final badgeColor = wasUsed ? violet : green;
-    final String title;
-    final String subtitle;
-    if (runningMcp != null) {
-      final p = parseMcpToolCall(
-        runningMcp.name,
-        serverNamesById: serverNamesById,
-      );
-      title = 'MCP активен · ${p.serverLabel} → ${p.toolName}';
-      subtitle = 'Подключено серверов: $servers · вызовов: ${mcpCalls.length}';
-    } else if (wasUsed) {
-      title = 'MCP использован · вызовов: ${mcpCalls.length}';
-      subtitle =
-          'Серверы: ${usedServerNames.join(', ')} (подключено $servers · $tools инстр.)';
-    } else {
-      title = 'MCP подключено: $servers серв.';
-      subtitle = '$tools инстр. готовы по запросу';
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => _showMcpServersDialog(context, accentColor),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          decoration: BoxDecoration(
-            color: badgeColor.withValues(alpha: 0.09),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: badgeColor.withValues(alpha: 0.35)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  color: badgeColor,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: runningMcp != null
-                    ? const SizedBox(
-                        width: 12,
-                        height: 12,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 1.8,
-                          color: Colors.white,
-                        ),
-                      )
-                    : Icon(
-                        wasUsed ? LucideIcons.plug : LucideIcons.blocks,
-                        size: 12.5,
-                        color: Colors.white,
-                      ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: textColor.withValues(alpha: 0.65),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(
-                LucideIcons.chevron_right,
-                size: 15,
-                color: textColor.withValues(alpha: 0.5),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _buildDiffCard(
@@ -3362,21 +3379,41 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         baseLabel.startsWith('Ищу в интернете') ||
         baseLabel.startsWith('Читаю страницу') ||
         baseLabel.startsWith('Загружаю веб-страницу');
-    final Color statusColor = isMcp
+    final isPreview = baseLabel.startsWith('Рендерю превью');
+    final isSymbol =
+        baseLabel.startsWith('Ищу символ') || baseLabel.startsWith('Ищу ссылки');
+    final isSubagent = baseLabel.startsWith('Подагент');
+    final isPlan = baseLabel.startsWith('План:');
+
+    final IconData? statusIcon = isMcp
+        ? LucideIcons.plug
+        : (isWeb
+              ? LucideIcons.globe
+              : (isPreview
+                    ? LucideIcons.eye
+                    : (isSymbol
+                          ? LucideIcons.compass
+                          : (isSubagent
+                                ? LucideIcons.bot
+                                : (isPlan ? LucideIcons.compass : null)))));
+
+    final Color statusColor = isMcp || isSubagent
         ? const Color(0xFF8B5CF6)
-        : (isWeb ? const Color(0xFF0EA5E9) : textColor.withValues(alpha: 0.72));
+        : (isWeb || isSymbol
+              ? const Color(0xFF0EA5E9)
+              : (isPreview
+                    ? const Color(0xFFEC4899)
+                    : (isPlan
+                          ? const Color(0xFFF59E0B)
+                          : textColor.withValues(alpha: 0.72))));
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (isMcp || isWeb) ...[
-            Icon(
-              isMcp ? LucideIcons.plug : LucideIcons.globe,
-              size: 13.5,
-              color: statusColor,
-            ),
+          if (statusIcon != null) ...[
+            Icon(statusIcon, size: 13.5, color: statusColor),
             const SizedBox(width: 6),
           ],
           Flexible(
@@ -3394,7 +3431,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                     .animate(onPlay: (c) => c.repeat())
                     .shimmer(
                       duration: 1300.ms,
-                      color: isMcp || isWeb ? statusColor : textColor,
+                      color: statusIcon != null ? statusColor : textColor,
                     ),
           ),
         ],
@@ -3607,138 +3644,6 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     );
   }
 
-  Widget _buildTurnPlanCard(
-    List<RoxumPlanItem> items, {
-    required Color surfaceColor,
-    required Color textColor,
-    required Color accentColor,
-  }) {
-    final completed = items.where((e) => e.status == 'completed').length;
-    final total = items.length;
-    final progress = total == 0 ? 0.0 : completed / total;
-    final muted = textColor.withValues(alpha: 0.55);
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
-      decoration: BoxDecoration(
-        color: surfaceColor,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: accentColor.withValues(alpha: 0.24)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.checklist_rounded, size: 15, color: accentColor),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'План выполнения',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: textColor,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  '$completed/$total',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: accentColor,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(2),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 3,
-              backgroundColor: textColor.withValues(alpha: 0.08),
-              valueColor: AlwaysStoppedAnimation<Color>(accentColor),
-            ),
-          ),
-          const SizedBox(height: 7),
-          for (final item in items)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 1),
-                    child: Icon(
-                      switch (item.status) {
-                        'completed' => Icons.check_circle_rounded,
-                        'in_progress' => Icons.radio_button_checked_rounded,
-                        'blocked' => Icons.error_outline_rounded,
-                        _ => Icons.radio_button_unchecked_rounded,
-                      },
-                      size: 14,
-                      color: switch (item.status) {
-                        'completed' => const Color(0xFF22C55E),
-                        'in_progress' => accentColor,
-                        'blocked' => const Color(0xFFEF4444),
-                        _ => muted,
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.step,
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1.3,
-                            fontWeight: item.status == 'in_progress'
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                            color: item.status == 'completed'
-                                ? muted
-                                : textColor,
-                            decoration: item.status == 'completed'
-                                ? TextDecoration.lineThrough
-                                : null,
-                          ),
-                        ),
-                        if (item.note != null && item.note!.trim().isNotEmpty)
-                          Text(
-                            item.note!.trim(),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: muted,
-                              height: 1.25,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildTurnFooter(
     int index,
     RoxumConversationTurn turn,
@@ -3748,10 +3653,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     final hitStepLimit =
         turn.aiResponse.contains('Достигнут лимит шагов') ||
         turn.aiResponse.contains('Step limit reached');
-    final pendingEdits = ref.read(roxumChatProvider).pendingEdits;
-    final canUndoTurn = turn.fileEdits.any(
-      (e) => !e.restored || pendingEdits.containsKey(e.filePath),
-    );
+    final canUndoTurn = ref.read(roxumChatProvider.notifier).canUndoTurn(turn);
     final muted = textColor.withValues(alpha: 0.55);
     return Padding(
       padding: const EdgeInsets.only(top: 4, left: 2, right: 2),

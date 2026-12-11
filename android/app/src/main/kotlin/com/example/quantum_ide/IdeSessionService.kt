@@ -17,6 +17,7 @@ class IdeSessionService : Service() {
     companion object {
         const val CHANNEL_ID = "quantum_ide_session_channel"
         const val NOTIFICATION_ID = 1001
+        const val COMPLETION_NOTIFICATION_ID = 1002
         const val ACTION_START = "ACTION_START_SESSION"
         const val ACTION_STOP = "ACTION_STOP_SESSION"
 
@@ -38,6 +39,43 @@ class IdeSessionService : Service() {
                 action = ACTION_STOP
             }
             context.startService(intent)
+        }
+
+        fun postCompletionNotification(
+            context: Context,
+            title: String,
+            content: String,
+        ) {
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(
+                    CHANNEL_ID,
+                    context.getString(R.string.session_channel_name),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ).apply {
+                    description = context.getString(R.string.session_channel_desc)
+                    setShowBadge(true)
+                }
+                manager.createNotificationChannel(channel)
+            }
+            val openAppIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val openAppPendingIntent = PendingIntent.getActivity(
+                context,
+                2,
+                openAppIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setContentTitle(title)
+                .setContentText(content)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(content))
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentIntent(openAppPendingIntent)
+                .setAutoCancel(true)
+                .build()
+            manager.notify(COMPLETION_NOTIFICATION_ID, notification)
         }
     }
 

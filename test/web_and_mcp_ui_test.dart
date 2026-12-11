@@ -81,6 +81,48 @@ void main() {
       expect(text, contains('- Second item'));
     });
 
+    test('htmlToReadableText extracts <main> and strips <nav> language sidebars', () {
+      final prose = List.filled(10, '2026 is a common year starting on Thursday.').join(' ');
+      final html = '''
+      <html><body>
+        <header><nav>Jump to content Main menu 175 languages Afrikaans</nav></header>
+        <main>
+          <nav>Table of contents</nav>
+          <h1>2026</h1>
+          <p>$prose</p>
+        </main>
+        <footer>Privacy policy</footer>
+      </body></html>
+      ''';
+      final text = WebAgentTools.htmlToReadableText(html);
+      expect(text, isNot(contains('Jump to content')));
+      expect(text, isNot(contains('175 languages')));
+      expect(text, isNot(contains('Table of contents')));
+      expect(text, isNot(contains('Privacy policy')));
+      expect(text, contains('## 2026'));
+      expect(text, contains('common year starting on Thursday'));
+    });
+
+    test('parseRssItems parses Bing and Google News RSS items cleanly', () {
+      const rss = '''
+      <?xml version="1.0" encoding="utf-8"?>
+      <rss version="2.0"><channel>
+        <item>
+          <title>Flutter 3.50 Release</title>
+          <link>https://docs.flutter.dev/release</link>
+          <description>Latest Flutter release notes &amp; updates.</description>
+          <pubDate>Fri, 11 Dec 2026 07:12:00 GMT</pubDate>
+        </item>
+      </channel></rss>
+      ''';
+      final hits = WebAgentTools.parseRssItems(rss, maxResults: 5);
+      expect(hits, hasLength(1));
+      expect(hits.first.title, 'Flutter 3.50 Release');
+      expect(hits.first.url, 'https://docs.flutter.dev/release');
+      expect(hits.first.host, 'docs.flutter.dev');
+      expect(hits.first.snippet, contains('Latest Flutter release notes & updates.'));
+    });
+
     test('extractSourceUrls deduplicates by host and trims trailing punctuation', () {
       const output = '''
       1. [Flutter](https://docs.flutter.dev/release).

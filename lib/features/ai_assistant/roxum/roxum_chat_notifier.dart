@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 import 'package:quantum_agent/quantum_agent.dart' as qa;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
@@ -30,6 +31,7 @@ import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_provider_factory.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_skill_loader.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_tool_catalog.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/smart_model_router.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/features/mcp/application/mcp_controller.dart';
 import 'package:quantum_ide/features/mcp/data/mcp_connection_manager.dart'
@@ -38,7 +40,7 @@ import 'package:quantum_ide/features/providers/domain/ai_provider.dart';
 import 'package:quantum_ide/shared/widgets/confirm_action_sheet.dart'
     show ConfirmResult;
 
-enum RoxumChatMode { ask, agent }
+enum RoxumChatMode { ask, plan, agent }
 
 enum RoxumTimelineKind { reasoning, text, toolCall, fileEdit }
 
@@ -82,12 +84,23 @@ class RoxumTimelineItem {
         output: j['output']?.toString() ?? '',
       );
 
-  static Map<String, dynamic> _pendingEditToJson(RoxumPendingEdit fe) => {
-    'filePath': fe.filePath,
-    'existedBefore': fe.existedBefore,
-    'addedLines': fe.addedLines,
-    'removedLines': fe.removedLines,
-  };
+  static Map<String, dynamic> _pendingEditToJson(RoxumPendingEdit fe) {
+    final diffLines = fe.savedDiffLines.isNotEmpty
+        ? fe.savedDiffLines
+        : (fe.originalContent.isNotEmpty || fe.updatedContent.isNotEmpty)
+        ? RoxumPendingEdit.computeCompactDiffLines(
+            fe.originalContent,
+            fe.updatedContent,
+          )
+        : const <String>[];
+    return {
+      'filePath': fe.filePath,
+      'existedBefore': fe.existedBefore,
+      'addedLines': fe.addedLines,
+      'removedLines': fe.removedLines,
+      if (diffLines.isNotEmpty) 'savedDiffLines': diffLines,
+    };
+  }
 
   static RoxumPendingEdit _pendingEditFromJson(Map<String, dynamic> j) =>
       RoxumPendingEdit(
@@ -98,6 +111,11 @@ class RoxumTimelineItem {
         addedLines: (j['addedLines'] as num?)?.toInt() ?? 0,
         removedLines: (j['removedLines'] as num?)?.toInt() ?? 0,
         restored: true,
+        savedDiffLines:
+            (j['savedDiffLines'] as List?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
       );
 
   Map<String, dynamic> toJson() => {
@@ -468,6 +486,26 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   bool _agentInForeground = false;
   String _activePrefsKey = 'roxum_chat_sessions_v2_global';
 
+  /// Live wire-level message transcript per session so Turn 2+ continues
+  /// seamlessly instead of resetting context to a short summary.
+  final Map<String, List<ChatMessage>> _sessionWireHistory = {};
+
+  /// Frozen static `messages[0]` system prompt per `(sessionId::mode::workspace)`
+  /// so prompt KV-cache remains warm across turns.
+  final Map<String, String> _sessionFrozenSystemPrompt = {};
+
+  /// Last dynamic `.quantum/agent_memory.md` content injected per session so
+  /// we only resend memory in `<turn_context>` when it actually changed.
+  final Map<String, String> _sessionLastMemoryBlock = {};
+
+  void _clearSessionWireCache(String sessionId) {
+    _sessionWireHistory.remove(sessionId);
+    _sessionLastMemoryBlock.remove(sessionId);
+    _sessionFrozenSystemPrompt.removeWhere(
+      (k, _) => k.startsWith('$sessionId::'),
+    );
+  }
+
   static String _prefsKeyForWorkspace(String? workspacePath) {
     final normalized = (workspacePath ?? '').trim();
     if (normalized.isEmpty) return 'roxum_chat_sessions_v2_global';
@@ -740,9 +778,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     var encoded = jsonEncode(
       slim(responseLimit: 12000, reasoningLimit: 6000, timelineLimit: 60),
     );
-    if (encoded.length > 350000) {
+    if (encoded.length > 700000) {
       encoded = jsonEncode(
-        slim(responseLimit: 4000, reasoningLimit: 1500, timelineLimit: 12),
+        slim(responseLimit: 4000, reasoningLimit: 1500, timelineLimit: 16),
       );
     }
     return encoded;
@@ -809,6 +847,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
 
   void deleteSession(String id) {
     if (state.isGenerating) return;
+    _clearSessionWireCache(id);
     final remaining = state.sessions.where((s) => s.id != id).toList();
     if (remaining.isEmpty) {
       createNewSession();
@@ -884,23 +923,148 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     }
   }
 
-  /// Reverts all revertible file edits made during a single [turn] and
-  /// returns the number of restored/deleted files.
+  String _checkpointDirForTurn(String workspace, String turnId) {
+    final safeId = turnId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    return p.join(workspace, '.quantum', 'checkpoints', safeId);
+  }
+
+  void _saveTurnFileCheckpoint(
+    String workspace,
+    String turnId,
+    RoxumPendingEdit edit,
+  ) {
+    if (workspace.isEmpty) return;
+    if (edit.originalContent.length > 2 * 1024 * 1024) return;
+    try {
+      final dir = Directory(_checkpointDirForTurn(workspace, turnId));
+      if (!dir.existsSync()) {
+        dir.createSync(recursive: true);
+      }
+      final manifestFile = File(p.join(dir.path, 'manifest.json'));
+      final manifest = <String, dynamic>{};
+      if (manifestFile.existsSync()) {
+        final decoded = jsonDecode(manifestFile.readAsStringSync());
+        if (decoded is Map) {
+          manifest.addAll(decoded.cast<String, dynamic>());
+        }
+      }
+      // Keep the earliest pre-turn baseline for each filePath.
+      if (manifest.containsKey(edit.filePath)) return;
+      String? backupName;
+      if (edit.existedBefore) {
+        backupName = 'file_${manifest.length}.bak';
+        File(p.join(dir.path, backupName)).writeAsStringSync(
+          edit.originalContent,
+        );
+      }
+      manifest[edit.filePath] = {
+        'existedBefore': edit.existedBefore,
+        if (backupName != null) 'backup': backupName,
+      };
+      manifestFile.writeAsStringSync(jsonEncode(manifest));
+      _pruneOldCheckpoints(workspace);
+    } catch (_) {}
+  }
+
+  void _pruneOldCheckpoints(String workspace) {
+    try {
+      final root = Directory(p.join(workspace, '.quantum', 'checkpoints'));
+      if (!root.existsSync()) return;
+      final dirs = root.listSync().whereType<Directory>().toList();
+      if (dirs.length <= 12) return;
+      dirs.sort(
+        (a, b) => b.statSync().modified.compareTo(a.statSync().modified),
+      );
+      for (final old in dirs.skip(12)) {
+        try {
+          old.deleteSync(recursive: true);
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
+  /// Returns true if [turn] has at least one file edit that can be rolled back
+  /// either from memory or from a persisted `.quantum/checkpoints/<turnId>` backup.
+  bool canUndoTurn(RoxumConversationTurn turn) {
+    if (turn.fileEdits.isEmpty) return false;
+    final hasInMemory = turn.fileEdits.any(
+      (e) =>
+          (!e.restored && (e.originalContent.isNotEmpty || !e.existedBefore)) ||
+          state.pendingEdits.containsKey(e.filePath),
+    );
+    if (hasInMemory) return true;
+    final workspace = ref.read(workspaceProvider).currentPath ?? '';
+    if (workspace.isEmpty) return false;
+    try {
+      final manifestFile = File(
+        p.join(_checkpointDirForTurn(workspace, turn.id), 'manifest.json'),
+      );
+      return manifestFile.existsSync();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Reverts all revertible file edits made during a single [turn] (using
+  /// in-memory originals or persisted `.quantum/checkpoints/<turnId>` backups)
+  /// and returns the number of restored/deleted files.
   Future<int> undoTurnEdits(RoxumConversationTurn turn) async {
     var reverted = 0;
     final nextPending = Map<String, RoxumPendingEdit>.from(state.pendingEdits);
     final seen = <String>{};
+    final workspace = ref.read(workspaceProvider).currentPath ?? '';
+    Map<String, dynamic>? diskManifest;
+    String? checkpointDir;
+    if (workspace.isNotEmpty) {
+      try {
+        checkpointDir = _checkpointDirForTurn(workspace, turn.id);
+        final mf = File(p.join(checkpointDir, 'manifest.json'));
+        if (mf.existsSync()) {
+          final decoded = jsonDecode(mf.readAsStringSync());
+          if (decoded is Map) {
+            diskManifest = decoded.cast<String, dynamic>();
+          }
+        }
+      } catch (_) {}
+    }
+
     for (final edit in turn.fileEdits) {
       if (!seen.add(edit.filePath)) continue;
       final source = nextPending[edit.filePath] ?? edit;
-      if (source.restored && source.originalContent.isEmpty) {
+      var canUseMemory = !source.restored || source.originalContent.isNotEmpty;
+      var existedBefore = source.existedBefore;
+      var restoreContent = source.originalContent;
+
+      if (!canUseMemory &&
+          diskManifest != null &&
+          checkpointDir != null &&
+          diskManifest[edit.filePath] is Map) {
+        final entry = Map<String, dynamic>.from(
+          diskManifest[edit.filePath] as Map,
+        );
+        existedBefore = entry['existedBefore'] == true;
+        if (!existedBefore) {
+          canUseMemory = true;
+        } else {
+          final backupName = entry['backup']?.toString();
+          if (backupName != null && backupName.isNotEmpty) {
+            final bf = File(p.join(checkpointDir, backupName));
+            if (bf.existsSync()) {
+              restoreContent = bf.readAsStringSync();
+              canUseMemory = true;
+            }
+          }
+        }
+      }
+
+      if (!canUseMemory) {
         nextPending.remove(edit.filePath);
         continue;
       }
       try {
         final file = File(source.filePath);
-        if (source.existedBefore) {
-          await file.writeAsString(source.originalContent);
+        if (existedBefore) {
+          await file.writeAsString(restoreContent);
         } else if (await file.exists()) {
           await file.delete();
         }
@@ -917,6 +1081,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     }
     state = state.copyWith(pendingEdits: nextPending);
     if (reverted > 0) {
+      if (checkpointDir != null) {
+        try {
+          final d = Directory(checkpointDir);
+          if (d.existsSync()) d.deleteSync(recursive: true);
+        } catch (_) {}
+      }
       _updateTurn(
         turn.id,
         (t) => t.copyWith(
@@ -930,6 +1100,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                 addedLines: fe.addedLines,
                 removedLines: fe.removedLines,
                 restored: true,
+                savedDiffLines: fe.savedDiffLines.isNotEmpty
+                    ? fe.savedDiffLines
+                    : RoxumPendingEdit.computeCompactDiffLines(
+                        fe.originalContent,
+                        fe.updatedContent,
+                      ),
               ),
           ],
         ),
@@ -938,11 +1114,27 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     return reverted;
   }
 
+  /// Switches from Architect/Plan mode to Agent mode and executes the approved
+  /// plan while keeping the live exploration context warm.
+  Future<void> approveAndExecutePlan(RoxumConversationTurn turn) async {
+    if (state.isGenerating) return;
+    setChatMode(RoxumChatMode.agent);
+    final steps = [
+      for (var i = 0; i < turn.planItems.length; i++)
+        '${i + 1}. ${turn.planItems[i].step}',
+    ].join('\n');
+    final prompt = steps.isEmpty
+        ? 'Утверждаю план. Выполни все шаги плана аккуратно и проверь результат (`verifyProject` / `getLspDiagnostics`).'
+        : 'Утверждаю план. Выполни все шаги плана по порядку, обновляя статусы через `updatePlan`, и проверь результат (`verifyProject` / `getLspDiagnostics`):\n$steps';
+    await sendPrompt(prompt);
+  }
+
   /// Compacts earlier turns in the active session into a single factual
   /// summary turn to reduce prompt token usage while keeping recent context.
   int compactSession() {
     final turns = state.currentSession.turns;
     if (turns.length <= 1) return 0;
+    _clearSessionWireCache(state.currentSessionId);
     final workspace = ref.read(workspaceProvider).currentPath ?? '';
     final toCompact = turns.sublist(0, turns.length - 1);
     final kept = turns.last;
@@ -1051,10 +1243,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         RoxumConversationTurn? lastEditable;
         for (var i = turns.length - 1; i >= 0; i--) {
           final t = turns[i];
-          final hasRevertible = t.fileEdits.any(
-            (e) => !e.restored || state.pendingEdits.containsKey(e.filePath),
-          );
-          if (hasRevertible) {
+          if (canUndoTurn(t)) {
             lastEditable = t;
             break;
           }
@@ -1106,22 +1295,16 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             }
             _appendInfoTurn(trimmed, b.toString().trimRight());
           } else {
+            setChatMode(RoxumChatMode.plan);
             _appendInfoTurn(
               trimmed,
-              'Использование: `/plan <описание задачи>` — агент сначала составит пошаговый план через `updatePlan`, а затем выполнит шаги.',
+              'Включён режим **План (Архитектор)** — агент изучит проект только для чтения, составит пошаговый план через `updatePlan` и предложит кнопку «Утвердить и выполнить план».',
             );
           }
           return true;
         }
-        if (state.chatMode != RoxumChatMode.agent) {
-          setChatMode(RoxumChatMode.agent);
-        }
-        unawaited(
-          sendPrompt(
-            'Сначала составь короткий пошаговый план через инструмент `updatePlan`, '
-            'затем выполни задачу шаг за шагом, обновляя статусы шагов.\n\nЗадача: $arg',
-          ),
-        );
+        setChatMode(RoxumChatMode.plan);
+        unawaited(sendPrompt(arg));
         return true;
 
       default:
@@ -1286,7 +1469,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     return '';
   }
 
-  String _loadProjectContextBlocks(String workspace) {
+  /// Static project rules (`.quantumrules`, `AGENTS.md`, global rules) that
+  /// belong in the frozen `messages[0]` system prompt so KV-cache stays warm.
+  String _loadStaticProjectRules(String workspace) {
     final buf = StringBuffer();
     final home = Platform.environment['HOME'] ?? '';
     final globalQuantumDir = home.trim().isEmpty
@@ -1299,7 +1484,15 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     for (final rule in rules) {
       buf.writeln('\n[PROJECT RULES (${rule.label})]:\n${rule.content}');
     }
-    if (workspace.isEmpty) return buf.toString();
+    return buf.toString();
+  }
+
+  /// Dynamic project memory (`.quantum_memory.json`, `.quantum/agent_memory.md`)
+  /// injected into per-turn `<turn_context>` when changed so editing memory at
+  /// the end of Turn 1 never busts `messages[0]` prompt cache on Turn 2.
+  String _loadDynamicProjectMemory(String workspace) {
+    if (workspace.isEmpty) return '';
+    final buf = StringBuffer();
     try {
       final memFile = File('$workspace/.quantum_memory.json');
       if (memFile.existsSync()) {
@@ -1309,7 +1502,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               ? '${memText.substring(0, 3000)}\n...'
               : memText;
           buf.writeln(
-            '\n[PERSISTENT PROJECT MEMORY (.quantum_memory.json)]:\n$clipped',
+            '[PERSISTENT PROJECT MEMORY (.quantum_memory.json)]:\n$clipped',
           );
         }
       }
@@ -1323,12 +1516,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               ? '${memText.substring(0, 4000)}\n...'
               : memText;
           buf.writeln(
-            '\n[PROJECT MEMORY (.quantum/agent_memory.md)]:\n$clipped',
+            '[PROJECT MEMORY (.quantum/agent_memory.md)]:\n$clipped',
           );
         }
       }
     } catch (_) {}
-    return buf.toString();
+    return buf.toString().trim();
   }
 
   Future<void> _runExternalCli({
@@ -1480,6 +1673,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       return;
     }
 
+    if (truncateFromIndex != null) {
+      _clearSessionWireCache(state.currentSessionId);
+    }
+
     final baseTurns = truncateFromIndex != null
         ? state.currentSession.turns.take(truncateFromIndex).toList()
         : List<RoxumConversationTurn>.from(state.currentSession.turns);
@@ -1548,7 +1745,6 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     var currentStep = 0;
     final stepReasonings = <int, String>{};
     final turnEditedPaths = <String>{};
-    final stepEditIds = <String, String>{};
     final pendingCopy = Map<String, RoxumPendingEdit>.from(state.pendingEdits);
     final lastSeenContent = <String, String>{
       for (final e in pendingCopy.entries) e.key: e.value.updatedContent,
@@ -1570,31 +1766,48 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
 
     void handlePendingEditsChanged(Map<String, RoxumPendingEdit> updated) {
       state = state.copyWith(pendingEdits: updated);
+      final changedKeys = <String>[];
       for (final k in updated.keys) {
-        final nextContent = updated[k]!.updatedContent;
-        if (lastSeenContent[k] != nextContent || !turnEditedPaths.contains(k)) {
+        final edit = updated[k]!;
+        final nextContent = edit.updatedContent;
+        final prevContent = lastSeenContent[k];
+        if (prevContent != nextContent || !turnEditedPaths.contains(k)) {
           lastSeenContent[k] = nextContent;
-          turnEditedPaths.add(k);
-          stepEditIds['$currentStep::$k'] ??= 'edit_${currentStep}_$k';
+          if (turnEditedPaths.add(k)) {
+            // Save pre-turn baseline to disk checkpoint so turn undo works
+            // even after app restart.
+            final baseline = prevContent != null
+                ? RoxumPendingEdit(
+                    filePath: edit.filePath,
+                    originalContent: prevContent,
+                    updatedContent: nextContent,
+                    existedBefore: true,
+                    addedLines: edit.addedLines,
+                    removedLines: edit.removedLines,
+                  )
+                : edit;
+            _saveTurnFileCheckpoint(workspace, turnId, baseline);
+          }
+          changedKeys.add(k);
         }
       }
       final editsForTurn = turnEditedPaths
-          .map((p) => updated[p])
+          .map((path) => updated[path])
           .whereType<RoxumPendingEdit>()
           .toList();
       _updateTurn(turnId, (t) {
         var tl = t.timeline;
-        for (final entry in stepEditIds.entries) {
-          final parts = entry.key.split('::');
-          if (parts.length == 2 &&
-              parts[0] == '$currentStep' &&
-              updated[parts[1]] != null) {
+        for (final k in changedKeys) {
+          final edit = updated[k];
+          if (edit != null) {
+            // One consolidated cumulative diff card per file per turn
+            // (eliminates noisy duplicate 1-line edit cards for the same file).
             tl = upsertTimeline(
               tl,
               RoxumTimelineItem(
-                id: entry.value,
+                id: 'edit_$k',
                 kind: RoxumTimelineKind.fileEdit,
-                fileEdit: updated[parts[1]],
+                fileEdit: edit,
               ),
             );
           }
@@ -1679,14 +1892,21 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     }
 
     try {
-      state = state.copyWith(statusLine: 'Подключаю MCP-серверы…');
+      final isPlanMode = state.chatMode == RoxumChatMode.plan;
+      final isAgentMode = state.chatMode == RoxumChatMode.agent;
+      final isToolMode = isAgentMode || isPlanMode;
+
+      if (isToolMode) {
+        state = state.copyWith(statusLine: 'Подготавливаю инструменты…');
+      }
       final String finalAnswer;
-      final agentTools = state.chatMode == RoxumChatMode.agent
+      final agentTools = isToolMode
           ? await _buildPocketStrikeTools(
               workspace: workspace,
               model: model,
               pendingCopy: pendingCopy,
               onPendingEditsChanged: handlePendingEditsChanged,
+              readOnlyOnly: isPlanMode,
               onCommandLine: (line) {
                 final trimmed = line.trim();
                 if (trimmed.isEmpty) return;
@@ -1706,15 +1926,11 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             )
           : const <ps.AgentTool>[];
 
-      // Visible proof that MCP is wired into this turn: without it the user
-      // cannot tell a connected-but-unused MCP from a broken one.
       final mcpToolsInTurn = agentTools
           .where((t) => t.mcpServerId != null)
           .toList();
-      // When more than 4 MCP tools are attached (e.g. 6 servers / 32 tools),
-      // defer their full JSON Schemas so we do not burn 10k-15k tokens per LLM
-      // step on unused MCP schemas. A compact ~150-token directory lets the
-      // model load schemas on demand via `searchTools` or call tools directly.
+      // When more than 4 MCP tools are attached, defer their full JSON Schemas
+      // so we do not burn 10k-15k tokens per LLM step on unused MCP schemas.
       final deferMcpTools = mcpToolsInTurn.length > 4;
       final activeAgentTools = deferMcpTools
           ? agentTools.where((t) => t.mcpServerId == null).toList()
@@ -1722,33 +1938,6 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final deferredMcpTools = deferMcpTools
           ? mcpToolsInTurn
           : const <ps.AgentTool>[];
-
-      if (mcpToolsInTurn.isNotEmpty) {
-        final mcpServerCount = mcpToolsInTurn
-            .map((t) => t.mcpServerId)
-            .toSet()
-            .length;
-        _updateTurn(
-          turnId,
-          (turn) => turn.copyWith(
-            timeline: upsertTimeline(
-              turn.timeline,
-              RoxumTimelineItem(
-                id: 'mcp_availability',
-                kind: RoxumTimelineKind.text,
-                text: deferMcpTools
-                    ? 'MCP: подключено серверов — $mcpServerCount, '
-                          'инструментов — ${mcpToolsInTurn.length} '
-                          '(подгружаются по требованию для экономии токенов).'
-                    : 'MCP: подключено серверов — $mcpServerCount, '
-                          'доступно инструментов — ${mcpToolsInTurn.length}. '
-                          'Вызовы MCP появятся ниже и будут подписаны '
-                          '«MCP · инструмент (сервер)».',
-              ),
-            ),
-          ),
-        );
-      }
 
       String deferredMcpCatalog = '';
       if (deferredMcpTools.isNotEmpty) {
@@ -1773,33 +1962,73 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         deferredMcpCatalog = buf.toString().trimRight();
       }
 
-      final projectBlocks = _loadProjectContextBlocks(workspace);
-      final skillsCatalogBlock = state.chatMode == RoxumChatMode.agent
-          ? RoxumSkillLoader.buildSkillsCatalogBlock(workspace)
+      // Keep messages[0] byte-identical across turns (including Plan -> Agent
+      // transitions) to maximize provider KV prompt caching (85-95% cache hit).
+      final sessionId = state.currentSessionId;
+      final promptKind = isToolMode ? 'tool' : 'ask';
+      final promptCacheKey =
+          '$sessionId::$promptKind::$workspace::${deferredMcpCatalog.hashCode}';
+      var systemPrompt = _sessionFrozenSystemPrompt[promptCacheKey];
+      if (systemPrompt == null) {
+        final staticRules = _loadStaticProjectRules(workspace);
+        final skillsCatalogBlock = isToolMode
+            ? RoxumSkillLoader.buildSkillsCatalogBlock(workspace)
+            : '';
+        final baseSystemPrompt = await _buildSystemPrompt(
+          isAgent: isToolMode,
+          workspace: workspace,
+          guestWorkspace: guestWorkspace,
+          projectBlocks: staticRules,
+          skillsBlock: skillsCatalogBlock,
+        );
+        systemPrompt = deferredMcpCatalog.isEmpty
+            ? baseSystemPrompt
+            : '$baseSystemPrompt\n\n$deferredMcpCatalog';
+        _sessionFrozenSystemPrompt[promptCacheKey] = systemPrompt;
+      }
+
+      // Dynamic per-turn context goes into `<turn_context>` inside the current
+      // user message rather than mutating `messages[0]`.
+      final turnContextParts = <String>[];
+      if (activeFilePath != null && activeFilePath.isNotEmpty) {
+        turnContextParts.add('Active editor file: $activeFilePath');
+      }
+      final matchedSkillsBlock = isToolMode
+          ? RoxumSkillLoader.buildMatchedSkillsBlock(
+              workspace: workspace,
+              userPrompt: trimmed,
+              activeFilePath: activeFilePath,
+            ).trim()
           : '';
-      final matchedSkillsBlock = RoxumSkillLoader.buildMatchedSkillsBlock(
-        workspace: workspace,
-        userPrompt: trimmed,
-        activeFilePath: activeFilePath,
-      );
-      final combinedSkillsBlock = [
-        if (skillsCatalogBlock.isNotEmpty) skillsCatalogBlock,
-        if (matchedSkillsBlock.isNotEmpty) matchedSkillsBlock,
-      ].join('\n');
+      if (matchedSkillsBlock.isNotEmpty) {
+        turnContextParts.add(matchedSkillsBlock);
+      }
+      final dynamicMemoryBlock = isToolMode
+          ? _loadDynamicProjectMemory(workspace)
+          : '';
+      if (dynamicMemoryBlock.isNotEmpty &&
+          _sessionLastMemoryBlock[sessionId] != dynamicMemoryBlock) {
+        _sessionLastMemoryBlock[sessionId] = dynamicMemoryBlock;
+        turnContextParts.add(dynamicMemoryBlock);
+      }
+      if (isPlanMode) {
+        turnContextParts.add(
+          '[ARCHITECT / PLAN MODE — READ-ONLY]\n'
+          'You are in Plan (Architect) mode. Write/edit tools and shell mutations are disabled.\n'
+          '1. Explore the codebase with read-only tools (`findSymbol`, `findReferences`, `readFile`, `grepInFiles`, `listFiles`).\n'
+          '2. Call `updatePlan` with a crisp, actionable step-by-step plan (steps set to `pending`).\n'
+          '3. Present the proposed architecture, files to modify, edge cases, and verification plan.\n'
+          '4. Do NOT claim files were edited — the user will click "Утвердить и выполнить план" to execute in Agent mode.',
+        );
+      }
 
-      final baseSystemPrompt = await _buildSystemPrompt(
-        isAgent: state.chatMode == RoxumChatMode.agent,
-        workspace: workspace,
-        guestWorkspace: guestWorkspace,
-        activeFilePath: activeFilePath,
-        projectBlocks: projectBlocks,
-        skillsBlock: combinedSkillsBlock,
-      );
-      final systemPrompt = deferredMcpCatalog.isEmpty
-          ? baseSystemPrompt
-          : '$baseSystemPrompt\n\n$deferredMcpCatalog';
-
-      final textBuffer = StringBuffer(trimmed);
+      final textBuffer = StringBuffer();
+      if (turnContextParts.isNotEmpty) {
+        textBuffer.writeln('<turn_context>');
+        textBuffer.writeln(turnContextParts.join('\n\n'));
+        textBuffer.writeln('</turn_context>\n');
+      }
+      textBuffer.write(trimmed);
       final imageDataUrls = <String>[];
       for (final att in attachments) {
         if (att.isImage) {
@@ -1815,35 +2044,58 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         }
       }
 
+      final newUserMessage = ChatMessage(
+        id: 'u_$turnId',
+        role: MessageRole.user,
+        content: textBuffer.toString(),
+        imageDataUrls: imageDataUrls,
+      );
+
       final callRecordIds = <String, String>{};
-      final turnMessages = <ChatMessage>[
-        ChatMessage(
-          id: 'system',
-          role: MessageRole.system,
-          content: systemPrompt,
-        ),
-        for (final t in baseTurns) ...[
-          ChatMessage(
-            id: 'u_${t.id}',
-            role: MessageRole.user,
-            content: t.userRequest,
-          ),
-          if (t.aiResponse.isNotEmpty || t.fileEdits.isNotEmpty)
+      final cachedWire = _sessionWireHistory[sessionId];
+      final List<ChatMessage> turnMessages;
+      if (cachedWire != null && cachedWire.isNotEmpty && baseTurns.isNotEmpty) {
+        // Reuse live wire history from previous turns (preserves full context
+        // AND keeps prompt prefix identical for high KV-cache hit rate!).
+        final hasSystem = cachedWire.first.role == MessageRole.system;
+        turnMessages = <ChatMessage>[
+          if (hasSystem && cachedWire.first.content == systemPrompt)
+            ...cachedWire
+          else ...[
             ChatMessage(
-              id: 'a_${t.id}',
-              role: MessageRole.assistant,
-              // No reasoningContent: past chain-of-thought only burns the
-              // context budget; facts belong in the history summary above.
-              content: _buildTurnHistorySummary(t, workspace),
+              id: 'system',
+              role: MessageRole.system,
+              content: systemPrompt,
             ),
-        ],
-        ChatMessage(
-          id: 'u_$turnId',
-          role: MessageRole.user,
-          content: textBuffer.toString(),
-          imageDataUrls: imageDataUrls,
-        ),
-      ];
+            ...(hasSystem ? cachedWire.sublist(1) : cachedWire),
+          ],
+          newUserMessage,
+        ];
+      } else {
+        turnMessages = <ChatMessage>[
+          ChatMessage(
+            id: 'system',
+            role: MessageRole.system,
+            content: systemPrompt,
+          ),
+          for (final t in baseTurns) ...[
+            ChatMessage(
+              id: 'u_${t.id}',
+              role: MessageRole.user,
+              content: t.userRequest,
+            ),
+            if (t.aiResponse.isNotEmpty || t.fileEdits.isNotEmpty)
+              ChatMessage(
+                id: 'a_${t.id}',
+                role: MessageRole.assistant,
+                // No reasoningContent: past chain-of-thought only burns the
+                // context budget; facts belong in the history summary above.
+                content: _buildTurnHistorySummary(t, workspace),
+              ),
+          ],
+          newUserMessage,
+        ];
+      }
 
       final provider = _buildPocketStrikeProvider(model);
       final cancelToken = CancelToken();
@@ -1895,10 +2147,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       // Text of the last step that produced any: that is the final answer;
       // earlier steps are narration shown on the timeline only.
       var lastNonEmptyStepText = '';
-      final isAgentMode = state.chatMode == RoxumChatMode.agent;
+      List<ChatMessage> finishedWireMessages = const [];
 
       final extraCoreTools = <qa.Tool>[];
-      if (isAgentMode) {
+      if (isToolMode) {
         final skillRegistry = qa.SkillRegistry(
           builtins: [
             for (final s in RoxumSkillLoader.loadAllSkills(workspace))
@@ -1942,11 +2194,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         ]);
       }
 
-      // Keep the agent bounded: weak/free models can otherwise spend a long
-      // time repeating reads instead of completing the requested edit.
+      // Unlimited steps (`maxSteps: null`): complex multi-file tasks run to
+      // completion without arbitrary cutoffs; stagnation guardrails and user
+      // stop remain active at all times.
       await for (final event
           in AgentEngine(
-            maxSteps: 40,
+            maxSteps: null,
             maxContextChars: _contextBudgetChars(model),
             preserveCacheUntilBudget: true,
           ).run(
@@ -1955,9 +2208,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             model: model.model,
             params: GenerationParams(
               systemPrompt: systemPrompt,
-              temperature: isAgentMode ? 0.2 : 0.5,
+              temperature: isToolMode ? 0.2 : 0.5,
               maxTokens: () {
-                final desired = isAgentMode ? 16384 : 8192;
+                final desired = isToolMode ? 16384 : 8192;
                 final cap = model.maxOutputTokens;
                 return (cap > 0 && cap < desired) ? cap : desired;
               }(),
@@ -1965,7 +2218,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             ),
             tools: activeAgentTools,
             deferredTools: deferredMcpTools,
-            enableToolSearch: isAgentMode,
+            enableToolSearch: isToolMode,
+            supportsVision: model.supportsVision,
             extraCoreTools: extraCoreTools,
             policy: ps.ConfirmationPolicy.autonomous,
             cancelToken: cancelToken,
@@ -2113,8 +2367,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               stepTextBuffer.write(message.content);
               handleAssistantText(message.content);
             }
-          case AgentRunFinishedEvent():
-            break;
+          case AgentRunFinishedEvent(:final finalMessages):
+            if (finalMessages.isNotEmpty) {
+              finishedWireMessages = finalMessages;
+            }
           case AgentBudgetExhaustedEvent(:final maxSteps):
             stepTextBuffer
               ..clear()
@@ -2137,6 +2393,26 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       }
 
       if (!_cancelled) {
+        // Persist live wire history for next turn so context never resets and
+        // prompt KV-cache remains warm. Strip heavy base64 visual-preview PNGs
+        // from synthetic follow-up messages so future turns stay compact.
+        if (finishedWireMessages.isNotEmpty) {
+          _sessionWireHistory[sessionId] = [
+            for (final m in finishedWireMessages)
+              if (m.role == MessageRole.user &&
+                  m.imageDataUrls.isNotEmpty &&
+                  m.content.startsWith('[Visual self-check'))
+                ChatMessage(
+                  id: m.id,
+                  role: MessageRole.user,
+                  content: '[Visual self-check UI preview inspected earlier.]',
+                  createdAt: m.createdAt,
+                )
+              else
+                m,
+          ];
+        }
+
         // Enforcement: if the model edited files but never ran diagnostics,
         // run them programmatically now instead of trusting its claim.
         if (editedPaths.isNotEmpty && lastDiagnostics == null) {
@@ -2204,6 +2480,28 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             budgetExhausted: _budgetWasExhausted,
           );
         });
+
+        // Notify user via Android status bar when a long/background run finishes.
+        if (DateTime.now().difference(startedAt).inSeconds >= 10) {
+          final notifTitle = isPlanMode
+              ? 'Quantum IDE · План готов'
+              : 'Quantum IDE · Задача выполнена';
+          final notifBody = editedPaths.isNotEmpty
+              ? 'Изменено файлов: ${editedPaths.length}. Откройте чат для просмотра.'
+              : (cleanedAnswer.length > 110
+                    ? '${cleanedAnswer.substring(0, 110)}…'
+                    : cleanedAnswer);
+          unawaited(
+            ref
+                .read(runtimeServiceProvider)
+                .showAgentNotification(
+                  title: notifTitle,
+                  content: notifBody.isEmpty
+                      ? 'Агент завершил работу'
+                      : notifBody,
+                ),
+          );
+        }
       }
     } catch (e) {
       if (!_cancelled) {
@@ -2253,7 +2551,6 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     required bool isAgent,
     required String workspace,
     required String guestWorkspace,
-    required String? activeFilePath,
     required String projectBlocks,
     required String skillsBlock,
   }) async {
@@ -2266,7 +2563,6 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     final env = qa.EnvironmentSnapshot.current(
       workspace: workspace,
       shellWorkspace: guestWorkspace,
-      activeFile: activeFilePath,
     );
     final envLines = <String>[
       '- Host runtime: ${env.os} (${env.arch}), date: ${env.date ?? ''}',
@@ -2285,7 +2581,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           workspace.isEmpty ? '(none open)' : workspace,
         )
         .replaceAll('{{shell_note}}', shellNote)
-        .replaceAll('{{active_file}}', activeFilePath ?? 'none')
+        .replaceAll(
+          '{{active_file}}',
+          '(provided per-turn in <turn_context>)',
+        )
         .replaceAll('{{env_info}}', envLines)
         .replaceAll('{{project_context}}', block(projectBlocks))
         .replaceAll('{{skills}}', block(skillsBlock))
@@ -2343,6 +2642,24 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           ? 'Загружаю веб-страницу…'
           : 'Читаю страницу: $host';
     }
+    if (name == 'findSymbol') {
+      final sym =
+          (args?['query'] ?? args?['symbol'])?.toString().trim() ?? '';
+      return sym.isEmpty ? 'Ищу символ…' : 'Ищу символ $sym';
+    }
+    if (name == 'findReferences') {
+      final sym =
+          (args?['symbol'] ?? args?['query'])?.toString().trim() ?? '';
+      return sym.isEmpty ? 'Ищу ссылки…' : 'Ищу ссылки на $sym';
+    }
+    if (name == 'captureUiPreview') {
+      final widget =
+          (args?['name'] ?? args?['widgetName'] ?? args?['widgetExpression'])
+              ?.toString()
+              .trim() ??
+          '';
+      return widget.isEmpty ? 'Рендерю превью UI…' : 'Рендерю превью $widget…';
+    }
     final path = (args?['filePath'] ?? args?['path'] ?? args?['pattern'])
         ?.toString();
     final target = path == null || path.isEmpty ? '' : ' $path';
@@ -2358,7 +2675,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       'useSkill' => 'Загружаю скилл',
       'updatePlan' => 'Обновляю план',
       'searchTools' => 'Ищу инструменты',
-      'delegateSubagent' => 'Запускаю подагента',
+      'delegateSubagent' =>
+        'Подагент (${args?['role']?.toString() ?? 'research'})',
       _ => 'Выполняю $name',
     };
   }
@@ -2490,6 +2808,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     required RoxumModelOption model,
     required Map<String, RoxumPendingEdit> pendingCopy,
     required void Function(Map<String, RoxumPendingEdit>) onPendingEditsChanged,
+    bool readOnlyOnly = false,
     void Function(String line)? onCommandLine,
     bool Function()? isCancelled,
   }) async {
@@ -2505,12 +2824,23 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     );
     final tools = <ps.AgentTool>[];
     final seenNames = <String>{};
+    const planBlockedTools = {
+      'runCommand',
+      'verifyProject',
+      'captureUiPreview',
+    };
 
     for (final spec in openAiSpecs) {
       final fn = spec['function'];
       if (fn is! Map) continue;
       final name = fn['name']?.toString() ?? '';
-      if (name.isEmpty || !seenNames.add(name)) continue;
+      if (name.isEmpty) continue;
+      final isDestructive = isAgenticWriteTool(name) || name == 'runCommand';
+      if (readOnlyOnly &&
+          (isDestructive || planBlockedTools.contains(name))) {
+        continue;
+      }
+      if (!seenNames.add(name)) continue;
       final description = fn['description']?.toString() ?? '';
       final rawParams = fn['parameters'];
       final schema = rawParams is Map
@@ -2519,7 +2849,6 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               'type': 'object',
               'properties': <String, dynamic>{},
             };
-      final isDestructive = isAgenticWriteTool(name) || name == 'runCommand';
       tools.add(
         ps.AgentTool(
           name: name,
@@ -2538,7 +2867,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     }
 
     // Isolated read-only subagent tool (research / reviewer) so large codebase
-    // exploration does not pollute the main agent's context window.
+    // exploration does not pollute the main agent's context window. Supports
+    // parallel invocations in one step (since risk is read-only) and routes
+    // lightweight research tasks to a fast/economical model via SmartModelRouter.
     if (seenNames.add('delegateSubagent')) {
       const readOnlyNames = {
         'readFile',
@@ -2547,9 +2878,13 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         'globSearchFiles',
         'grepInFiles',
         'codeOutline',
+        'findSymbol',
+        'findReferences',
         'getLspDiagnostics',
+        'checkEnvironment',
         'gitStatus',
         'gitDiff',
+        'gitLog',
       };
       final readOnlyTools = tools
           .where((t) => readOnlyNames.contains(t.name))
@@ -2559,8 +2894,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           name: 'delegateSubagent',
           description:
               'Runs an isolated read-only subagent ("research" or "reviewer") '
-              'in a separate context window to explore files, grep symbols, or '
-              'audit code/diffs and return a concise structured report.',
+              'in a separate context window to explore files, search symbols, or '
+              'audit code/diffs and return a concise structured report. '
+              'You may invoke multiple `delegateSubagent` calls in parallel in '
+              'one step to investigate independent modules simultaneously.',
           inputSchema: const {
             'type': 'object',
             'properties': {
@@ -2587,6 +2924,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             if (task.isEmpty) {
               return 'Error: delegateSubagent requires a non-empty `task`.';
             }
+            final allAvailable = availableModels(ref.read(settingsProvider));
+            final subModel = SmartModelRouter.pickForSubagent(
+              primary: model,
+              available: allAvailable,
+              role: role,
+            );
             final subPrompt = role == 'reviewer'
                 ? 'You are a focused read-only Code Reviewer subagent inside '
                       'QuantumIDE (workspace: $workspace). Inspect diffs, code, '
@@ -2594,9 +2937,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                       'bugs, edge cases, and exact file:line references concisely.'
                 : 'You are a focused read-only Codebase Research subagent '
                       'inside QuantumIDE (workspace: $workspace). Use parallel '
-                      'read-only tools to explore files and symbols, then return '
+                      'read-only tools (`findSymbol`, `findReferences`, `readFilesBatch`, '
+                      '`grepInFiles`) to explore files and symbols, then return '
                       'a concise structured report with exact file paths and line numbers.';
-            final subProvider = _buildPocketStrikeProvider(model);
+            final subProvider = _buildPocketStrikeProvider(subModel);
             final subBuffer = StringBuffer();
             String? subError;
             await for (final ev in AgentEngine(maxSteps: 30).run(
@@ -2613,10 +2957,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                   content: task,
                 ),
               ],
-              model: model.model,
+              model: subModel.model,
               params: GenerationParams(
                 systemPrompt: subPrompt,
-                reasoningEffort: effortForModel(model),
+                reasoningEffort: effortForModel(subModel),
               ),
               tools: readOnlyTools,
               policy: ps.ConfirmationPolicy.autonomous,
@@ -2633,7 +2977,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               }
             }
             if (subBuffer.isNotEmpty) {
-              return '[Subagent:$role report]\n$subBuffer';
+              final modelTag = subModel.id == model.id
+                  ? ''
+                  : ' · ${subModel.name}';
+              return '[Subagent:$role$modelTag report]\n$subBuffer';
             }
             if (subError != null) {
               return 'Error: subagent "$role" failed: $subError';

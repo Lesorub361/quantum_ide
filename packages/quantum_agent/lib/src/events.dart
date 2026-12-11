@@ -77,7 +77,11 @@ class GuardNotice extends AgentEvent {
 }
 
 class AgentFinished extends AgentEvent {
-  const AgentFinished(this.reason, {this.error});
+  const AgentFinished(this.reason, {this.error, this.messages = const []});
   final FinishReason reason;
   final String? error;
+
+  /// Full conversation messages at the end of the run so callers can preserve
+  /// exact prefix continuity and provider KV prompt cache across turns.
+  final List<Message> messages;
 }

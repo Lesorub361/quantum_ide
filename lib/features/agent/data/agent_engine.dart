@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:quantum_agent/quantum_agent.dart' as qa;
@@ -17,8 +18,8 @@ import 'inline_tool_calls.dart';
 ///
 /// Provides stagnation-aware loop guards, repeated-error detection,
 /// token/time/step budgets, large-output paging (`readOutput`), lifecycle
-/// hooks, and factual context compaction while streaming UI-friendly
-/// [AgentEvent]s.
+/// hooks, multimodal visual self-check injection, and factual context
+/// compaction while streaming UI-friendly [AgentEvent]s.
 class AgentEngine {
   AgentEngine({
     this.maxSteps = 30,
@@ -29,8 +30,9 @@ class AgentEngine {
     this.preserveCacheUntilBudget = false,
   });
 
-  /// Safety net on model round-trips. Tokens and time are the real limits.
-  final int maxSteps;
+  /// Optional safety net on model round-trips (`null` or `<= 0` = unlimited).
+  /// Stagnation guardrails and user cancellation always remain active.
+  final int? maxSteps;
   final int maxContextChars;
 
   /// Cumulative prompt+completion tokens allowed for one run (null = no cap).
@@ -45,6 +47,7 @@ class AgentEngine {
   final bool preserveCacheUntilBudget;
 
   static const _uuid = Uuid();
+  static final _uiPreviewRe = RegExp(r'\[UI_PREVIEW_FILE:([^\]]+)\]');
 
   Stream<AgentEvent> run({
     required AIProvider provider,
@@ -54,6 +57,7 @@ class AgentEngine {
     required List<AgentTool> tools,
     List<AgentTool> deferredTools = const [],
     bool enableToolSearch = false,
+    bool supportsVision = false,
     required ConfirmationPolicy policy,
     required Future<ConfirmResult> Function(AgentTool tool, ToolCallInfo call)
     requestConfirmation,
@@ -101,6 +105,9 @@ class AgentEngine {
       ),
       outputStore: qa.InMemoryOutputStore(),
       hooks: hooks,
+      followUpMessages: supportsVision
+          ? (call, outcome) => _buildVisualFollowUps(call, outcome)
+          : null,
       reasoningEffort: params.reasoningEffort,
       confirm: (tool, call) async {
         final app = tool is AppToolAdapter ? tool.tool : null;
@@ -122,13 +129,14 @@ class AgentEngine {
       );
     }
 
-    yield AgentRunStartedEvent(maxSteps);
+    yield AgentRunStartedEvent(maxSteps ?? 0);
 
     final infos = <String, ToolCallInfo>{};
     ToolCallInfo infoFor(qa.ToolCall c) =>
         infos.putIfAbsent(c.id, () => _toInfo(c));
     var lastStep = 0;
     var cancelled = false;
+    List<ChatMessage> finalMessages = const [];
 
     await for (final ev in loop.run([
       for (final m in history) _toCore(m),
@@ -141,7 +149,7 @@ class AgentEngine {
           yield AgentStatusEvent(text);
         case qa.SynthesisStarted(:final reason):
           if (reason == qa.FinishReason.budgetExhausted) {
-            yield AgentBudgetExhaustedEvent(maxSteps);
+            yield AgentBudgetExhaustedEvent(maxSteps ?? 0);
           } else {
             yield AgentStepStartedEvent(lastStep + 1);
             yield const AgentStatusEvent(
@@ -187,14 +195,60 @@ class AgentEngine {
             'block' => 'Повторный вызов заблокирован — меняю подход…',
             _ => 'Агент застрял — подвожу итог…',
           });
-        case qa.AgentFinished(:final reason, :final error):
+        case qa.AgentFinished(:final reason, :final error, :final messages):
           if (reason == qa.FinishReason.error) {
             yield AgentRunErrorEvent(error ?? 'Unknown agent error');
           }
           cancelled = reason == qa.FinishReason.cancelled;
+          if (messages.isNotEmpty) {
+            finalMessages = [for (final m in messages) _toApp(m)];
+          }
       }
     }
-    yield AgentRunFinishedEvent(cancelled);
+    yield AgentRunFinishedEvent(cancelled, finalMessages: finalMessages);
+  }
+
+  /// Injects a multimodal visual self-check user message when a tool (such as
+  /// `captureUiPreview`) rendered a UI screenshot to disk and the active model
+  /// supports vision.
+  static List<qa.Message> _buildVisualFollowUps(
+    qa.ToolCall call,
+    qa.ToolOutcome outcome,
+  ) {
+    if (outcome.isError) return const [];
+    final match = _uiPreviewRe.firstMatch(outcome.output);
+    if (match == null) return const [];
+    final path = match.group(1)?.trim();
+    if (path == null || path.isEmpty) return const [];
+    try {
+      final file = File(path);
+      if (!file.existsSync()) return const [];
+      final bytes = file.readAsBytesSync();
+      if (bytes.isEmpty || bytes.length > 4 * 1024 * 1024) return const [];
+      final ext = path.toLowerCase();
+      final mime = ext.endsWith('.jpg') || ext.endsWith('.jpeg')
+          ? 'image/jpeg'
+          : ext.endsWith('.webp')
+          ? 'image/webp'
+          : 'image/png';
+      final dataUrl = 'data:$mime;base64,${base64Encode(bytes)}';
+      const prompt =
+          '[Visual self-check — rendered UI preview]\n'
+          'Inspect this rendered screenshot carefully: check visual hierarchy, '
+          'contrast, spacing, alignment, text clipping/overflow, and polish. '
+          'If anything looks cramped, misaligned, broken, or plain, fix it '
+          'right now; otherwise proceed cleanly.';
+      final appMsg = ChatMessage(
+        id: _uuid.v4(),
+        role: MessageRole.user,
+        content: prompt,
+        imageDataUrls: [dataUrl],
+        createdAt: DateTime.now(),
+      );
+      return [qa.Message.user(prompt, meta: appMsg)];
+    } catch (_) {
+      return const [];
+    }
   }
 
   // ---- conversions ---------------------------------------------------

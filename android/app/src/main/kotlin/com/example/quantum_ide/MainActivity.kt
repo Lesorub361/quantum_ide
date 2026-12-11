@@ -217,6 +217,16 @@ class MainActivity : FlutterActivity() {
                         result.error("SERVICE_ERROR", e.message, null)
                     }
                 }
+                "showAgentNotification" -> {
+                    try {
+                        val title = call.argument<String>("title") ?: "Quantum IDE"
+                        val content = call.argument<String>("content") ?: "Задача агента завершена"
+                        IdeSessionService.postCompletionNotification(applicationContext, title, content)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("NOTIFICATION_ERROR", e.message, null)
+                    }
+                }
                 "installApk" -> {
                     val apkPath = call.argument<String>("apkPath")
                     val launchAfter = call.argument<Boolean>("launchAfterInstall") ?: true

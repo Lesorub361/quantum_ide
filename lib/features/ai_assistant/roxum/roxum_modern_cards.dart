@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:diff_match_patch/diff_match_patch.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +12,8 @@ import 'package:quantum_ide/core/utils/file_icon_helper.dart';
 import 'package:quantum_ide/features/agent/data/web_agent_tools.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart'
+    show RoxumPlanItem;
 import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class RoxumThinkingCard extends StatefulWidget {
@@ -763,6 +766,7 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
         );
       case 'writeFile':
       case 'editFile':
+      case 'multiEditFile':
       case 'insertAtLine':
       case 'replaceAllInFile':
         final lang = _fileBadgeFor(base);
@@ -773,6 +777,65 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
           iconColor: lang.color,
           badgeText: lang.badge,
           filePath: fp,
+        );
+      case 'readFilesBatch':
+        final rawPaths = tc.arguments['filePaths'];
+        final count = rawPaths is List ? rawPaths.length : 0;
+        return _StepDescriptor(
+          verb: 'Analyzed',
+          primaryTarget: count > 0 ? '$count files' : 'files',
+          icon: LucideIcons.layers,
+          iconColor: const Color(0xFF38BDF8),
+        );
+      case 'findSymbol':
+        final sym =
+            (tc.arguments['query'] ?? tc.arguments['symbol'])
+                ?.toString()
+                .trim() ??
+            '';
+        return _StepDescriptor(
+          verb: 'Символ',
+          primaryTarget: sym.isNotEmpty ? sym : 'index',
+          icon: LucideIcons.compass,
+          iconColor: const Color(0xFF38BDF8),
+          isMono: true,
+        );
+      case 'findReferences':
+        final sym =
+            (tc.arguments['symbol'] ?? tc.arguments['query'])
+                ?.toString()
+                .trim() ??
+            '';
+        return _StepDescriptor(
+          verb: 'Ссылки',
+          primaryTarget: sym.isNotEmpty ? sym : 'index',
+          icon: LucideIcons.git_branch,
+          iconColor: const Color(0xFFA78BFA),
+          isMono: true,
+        );
+      case 'captureUiPreview':
+        final widgetName =
+            (tc.arguments['name'] ??
+                    tc.arguments['widgetName'] ??
+                    tc.arguments['widgetExpression'])
+                ?.toString()
+                .trim() ??
+            '';
+        return _StepDescriptor(
+          verb: 'UI Превью',
+          primaryTarget: widgetName.isNotEmpty ? widgetName : 'screen',
+          icon: LucideIcons.eye,
+          iconColor: const Color(0xFFEC4899),
+        );
+      case 'delegateSubagent':
+        final role = tc.arguments['role']?.toString().trim() ?? 'research';
+        final task = tc.arguments['task']?.toString().trim() ?? '';
+        final shortTask = task.length > 48 ? '${task.substring(0, 48)}…' : task;
+        return _StepDescriptor(
+          verb: 'Подагент ($role)',
+          primaryTarget: shortTask.isNotEmpty ? shortTask : role,
+          icon: LucideIcons.bot,
+          iconColor: const Color(0xFF8B5CF6),
         );
       case 'grepInFiles':
       case 'searchInFiles':
@@ -798,9 +861,12 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
           iconColor: const Color(0xFF38BDF8),
         );
       case 'getLspDiagnostics':
+      case 'verifyProject':
         return _StepDescriptor(
           verb: 'Checked diagnostics',
-          primaryTarget: base.isNotEmpty ? base : 'workspace',
+          primaryTarget: tc.name == 'verifyProject'
+              ? 'analyze + tests'
+              : (base.isNotEmpty ? base : 'workspace'),
           icon: LucideIcons.activity,
           iconColor: const Color(0xFF22C55E),
         );
@@ -955,29 +1021,43 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
   @override
   void initState() {
     super.initState();
-    _diffLines = _computeDiffLines(
-      widget.edit.originalContent,
-      widget.edit.updatedContent,
-    );
+    _diffLines = _resolveDiffLines(widget.edit);
   }
 
   @override
   void didUpdateWidget(covariant RoxumFileDiffCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.edit.originalContent != widget.edit.originalContent ||
-        oldWidget.edit.updatedContent != widget.edit.updatedContent) {
-      _diffLines = _computeDiffLines(
-        widget.edit.originalContent,
-        widget.edit.updatedContent,
-      );
+        oldWidget.edit.updatedContent != widget.edit.updatedContent ||
+        oldWidget.edit.savedDiffLines.length !=
+            widget.edit.savedDiffLines.length) {
+      _diffLines = _resolveDiffLines(widget.edit);
     }
+  }
+
+  List<({int op, String text})> _resolveDiffLines(RoxumPendingEdit edit) {
+    if (edit.originalContent.isNotEmpty || edit.updatedContent.isNotEmpty) {
+      return _computeDiffLines(edit.originalContent, edit.updatedContent);
+    }
+    if (edit.savedDiffLines.isNotEmpty) {
+      return [
+        for (final raw in edit.savedDiffLines)
+          if (raw.startsWith('+'))
+            (op: DIFF_INSERT, text: raw.substring(1))
+          else if (raw.startsWith('-'))
+            (op: DIFF_DELETE, text: raw.substring(1))
+          else
+            (op: DIFF_EQUAL, text: raw.startsWith(' ') ? raw.substring(1) : raw),
+      ];
+    }
+    return const [];
   }
 
   @override
   Widget build(BuildContext context) {
     final visibleLines = _showAllLines
         ? _diffLines
-        : _diffLines.take(16).toList();
+        : _diffLines.take(18).toList();
     final hiddenCount = _diffLines.length - visibleLines.length;
 
     final isDark =
@@ -985,80 +1065,169 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
         Brightness.dark;
     final insertFg = isDark ? const Color(0xFF86EFAC) : const Color(0xFF15803D);
     final deleteFg = isDark ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C);
+    const insertAccent = Color(0xFF22C55E);
+    const deleteAccent = Color(0xFFEF4444);
+
+    final fileName = p.basename(widget.edit.filePath);
+    final fileIconInfo = FileIconHelper.getIconInfo(fileName, false);
+    final rawDir = p.dirname(widget.edit.filePath).replaceAll('\\', '/');
+    final dirParts = rawDir.split('/').where((s) => s.isNotEmpty).toList();
+    final shortDir = dirParts.length > 2
+        ? dirParts.sublist(dirParts.length - 2).join('/')
+        : (rawDir == '.' ? '' : rawDir);
+
+    final borderColor = widget.isPending
+        ? const Color(0xFF38BDF8).withValues(alpha: 0.48)
+        : widget.textColor.withValues(alpha: 0.13);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(top: 3, bottom: 9),
       decoration: BoxDecoration(
         color: widget.surfaceColor,
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(
-          color: widget.isPending
-              ? const Color(0xFF38BDF8).withValues(alpha: 0.45)
-              : widget.textColor.withValues(alpha: 0.14),
-        ),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: borderColor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header
+          // Sleek Header
           InkWell(
             borderRadius: BorderRadius.vertical(
-              top: const Radius.circular(11),
-              bottom: _collapsed ? const Radius.circular(11) : Radius.zero,
+              top: const Radius.circular(12),
+              bottom: _collapsed ? const Radius.circular(12) : Radius.zero,
             ),
             onTap: () => setState(() => _collapsed = !_collapsed),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.fromLTRB(9, 8, 9, 8),
               decoration: BoxDecoration(
-                color: widget.surfaceColor,
-                borderRadius: BorderRadius.vertical(
-                  top: const Radius.circular(10),
-                  bottom: _collapsed ? const Radius.circular(10) : Radius.zero,
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [
+                    fileIconInfo.color.withValues(alpha: isDark ? 0.10 : 0.07),
+                    widget.surfaceColor,
+                  ],
                 ),
+                borderRadius: BorderRadius.vertical(
+                  top: const Radius.circular(12),
+                  bottom: _collapsed ? const Radius.circular(12) : Radius.zero,
+                ),
+                border: _collapsed
+                    ? null
+                    : Border(
+                        bottom: BorderSide(
+                          color: widget.textColor.withValues(alpha: 0.08),
+                        ),
+                      ),
               ),
               child: Row(
                 children: [
-                  Icon(
-                    _collapsed
-                        ? Icons.chevron_right
-                        : Icons.keyboard_arrow_down,
-                    size: 16,
-                    color: widget.textColor.withValues(alpha: 0.55),
-                  ),
-                  const SizedBox(width: 4),
-                  const Icon(
-                    LucideIcons.file_diff,
-                    size: 14,
-                    color: Color(0xFF38BDF8),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: InkWell(
-                      onTap: widget.onOpenFile,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
-                        child: Text(
-                          p.basename(widget.edit.filePath),
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.jetBrainsMono(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF38BDF8),
-                            decoration: widget.onOpenFile != null
-                                ? TextDecoration.underline
-                                : null,
-                          ),
-                        ),
-                      ),
+                  AnimatedRotation(
+                    turns: _collapsed ? 0 : 0.25,
+                    duration: const Duration(milliseconds: 160),
+                    child: Icon(
+                      Icons.chevron_right,
+                      size: 16,
+                      color: widget.textColor.withValues(alpha: 0.55),
                     ),
                   ),
                   const SizedBox(width: 4),
-                  _statPill(
-                    '+${widget.edit.addedLines}',
-                    const Color(0xFF22C55E),
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: fileIconInfo.color.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(
+                        color: fileIconInfo.color.withValues(alpha: 0.32),
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      fileIconInfo.icon,
+                      size: 13,
+                      color: fileIconInfo.color,
+                    ),
                   ),
-                  const SizedBox(width: 4),
-                  _statPill('-${widget.edit.removedLines}', Colors.redAccent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: InkWell(
+                      onTap: widget.onOpenFile,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  fileName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.jetBrainsMono(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: widget.textColor.withValues(
+                                      alpha: 0.94,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              if (!widget.edit.existedBefore) ...[
+                                const SizedBox(width: 5),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4.5,
+                                    vertical: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: insertAccent.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: const Text(
+                                    'NEW',
+                                    style: TextStyle(
+                                      fontSize: 8.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: insertAccent,
+                                      letterSpacing: 0.4,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          if (shortDir.isNotEmpty)
+                            Text(
+                              shortDir,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.jetBrainsMono(
+                                fontSize: 9.5,
+                                color: widget.textColor.withValues(alpha: 0.48),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  if (widget.edit.addedLines > 0) ...[
+                    _statPill('+${widget.edit.addedLines}', insertAccent),
+                    const SizedBox(width: 4),
+                  ],
+                  if (widget.edit.removedLines > 0)
+                    _statPill('-${widget.edit.removedLines}', deleteAccent),
+                  if (widget.edit.addedLines == 0 &&
+                      widget.edit.removedLines == 0)
+                    _statPill('+0', insertAccent),
                   if (widget.isPending) ...[
                     const SizedBox(width: 8),
                     Tooltip(
@@ -1066,52 +1235,44 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
                       child: InkWell(
                         onTap: widget.onUndo,
                         borderRadius: BorderRadius.circular(8),
-                        child: SizedBox(
-                          width: 32,
-                          height: 32,
-                          child: Center(
-                            child: Container(
-                              width: 28,
-                              height: 28,
-                              decoration: BoxDecoration(
-                                color: Colors.redAccent.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(7),
-                              ),
-                              child: const Icon(
-                                Icons.undo,
-                                size: 16,
-                                color: Colors.redAccent,
-                              ),
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: deleteAccent.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(7),
+                            border: Border.all(
+                              color: deleteAccent.withValues(alpha: 0.28),
                             ),
+                          ),
+                          child: const Icon(
+                            Icons.undo_rounded,
+                            size: 15,
+                            color: deleteAccent,
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     Tooltip(
                       message: AppLocalizations.of(context)!.acceptFile,
                       child: InkWell(
                         onTap: widget.onKeep,
                         borderRadius: BorderRadius.circular(8),
-                        child: SizedBox(
-                          width: 32,
-                          height: 32,
-                          child: Center(
-                            child: Container(
-                              width: 28,
-                              height: 28,
-                              decoration: BoxDecoration(
-                                color: const Color(
-                                  0xFF22C55E,
-                                ).withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(7),
-                              ),
-                              child: const Icon(
-                                Icons.check,
-                                size: 16,
-                                color: Color(0xFF22C55E),
-                              ),
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: insertAccent.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(7),
+                            border: Border.all(
+                              color: insertAccent.withValues(alpha: 0.32),
                             ),
+                          ),
+                          child: const Icon(
+                            Icons.check_rounded,
+                            size: 15,
+                            color: insertAccent,
                           ),
                         ),
                       ),
@@ -1124,13 +1285,13 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
           if (!_collapsed) ...[
             if (visibleLines.isEmpty)
               Padding(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.all(11),
                 child: Text(
                   widget.edit.existedBefore
                       ? AppLocalizations.of(context)!.roxumFileUpdatedNoDiff
                       : AppLocalizations.of(context)!.roxumNewFileCreated,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 11.5,
                     color: widget.textColor.withValues(alpha: 0.6),
                   ),
                 ),
@@ -1151,12 +1312,17 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: visibleLines.map((dl) {
                               final bg = switch (dl.op) {
-                                DIFF_INSERT => const Color(
-                                  0xFF22C55E,
-                                ).withValues(alpha: 0.14),
-                                DIFF_DELETE => Colors.redAccent.withValues(
-                                  alpha: 0.14,
+                                DIFF_INSERT => insertAccent.withValues(
+                                  alpha: isDark ? 0.16 : 0.12,
                                 ),
+                                DIFF_DELETE => deleteAccent.withValues(
+                                  alpha: isDark ? 0.16 : 0.12,
+                                ),
+                                _ => Colors.transparent,
+                              };
+                              final gutterColor = switch (dl.op) {
+                                DIFF_INSERT => insertAccent,
+                                DIFF_DELETE => deleteAccent,
                                 _ => Colors.transparent,
                               };
                               final prefix = switch (dl.op) {
@@ -1167,20 +1333,28 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
                               final fg = switch (dl.op) {
                                 DIFF_INSERT => insertFg,
                                 DIFF_DELETE => deleteFg,
-                                _ => widget.textColor.withValues(alpha: 0.72),
+                                _ => widget.textColor.withValues(alpha: 0.68),
                               };
                               return Container(
-                                color: bg,
+                                decoration: BoxDecoration(
+                                  color: bg,
+                                  border: Border(
+                                    left: BorderSide(
+                                      color: gutterColor,
+                                      width: 2.5,
+                                    ),
+                                  ),
+                                ),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 8,
-                                  vertical: 1.5,
+                                  vertical: 1.8,
                                 ),
                                 child: Text(
                                   '$prefix ${dl.text}',
                                   softWrap: false,
                                   style: GoogleFonts.jetBrainsMono(
                                     fontSize: 10.5,
-                                    height: 1.35,
+                                    height: 1.38,
                                     color: fg,
                                   ),
                                 ),
@@ -1193,20 +1367,24 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
                   },
                 ),
               ),
-            if (hiddenCount > 0 || (_showAllLines && _diffLines.length > 16))
+            if (hiddenCount > 0 || (_showAllLines && _diffLines.length > 18))
               InkWell(
                 borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(11),
+                  bottom: Radius.circular(12),
                 ),
                 onTap: () => setState(() => _showAllLines = !_showAllLines),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  padding: const EdgeInsets.symmetric(vertical: 8),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
+                    color: widget.textColor.withValues(alpha: 0.03),
                     border: Border(
                       top: BorderSide(
                         color: widget.textColor.withValues(alpha: 0.08),
                       ),
+                    ),
+                    borderRadius: const BorderRadius.vertical(
+                      bottom: Radius.circular(12),
                     ),
                   ),
                   child: Text(
@@ -1218,7 +1396,7 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
                     style: const TextStyle(
                       fontSize: 11.5,
                       color: Color(0xFF38BDF8),
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -1231,10 +1409,11 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
 
   Widget _statPill(String text, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withValues(alpha: 0.28)),
       ),
       child: Text(
         text,
@@ -2159,5 +2338,699 @@ class _RoxumWebCallCardState extends State<RoxumWebCallCard> {
       duration: 200.ms,
       curve: Curves.easeOutCubic,
     );
+  }
+}
+
+/// True when [toolName] renders a Flutter UI screenshot preview.
+bool isUiPreviewToolName(String toolName) => toolName == 'captureUiPreview';
+
+/// Extracts the rendered PNG path from `[UI_PREVIEW_FILE:<path>]`.
+String? extractUiPreviewPath(String output) {
+  final match = RegExp(r'\[UI_PREVIEW_FILE:([^\]]+)\]').firstMatch(output);
+  final path = match?.group(1)?.trim();
+  return (path != null && path.isNotEmpty) ? path : null;
+}
+
+/// Rich inline UI Preview card showing the screenshot rendered by
+/// `captureUiPreview` inside a sleek device frame with tap-to-zoom modal.
+class RoxumUiPreviewCard extends StatefulWidget {
+  final RoxumToolCallRecord record;
+  final Color surfaceColor;
+  final Color textColor;
+
+  const RoxumUiPreviewCard({
+    super.key,
+    required this.record,
+    required this.surfaceColor,
+    required this.textColor,
+  });
+
+  @override
+  State<RoxumUiPreviewCard> createState() => _RoxumUiPreviewCardState();
+}
+
+class _RoxumUiPreviewCardState extends State<RoxumUiPreviewCard> {
+  bool _showLog = false;
+
+  void _openFullScreen(BuildContext context, File file, String title) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.88),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  LucideIcons.eye,
+                  size: 16,
+                  color: Color(0xFFEC4899),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  icon: const Icon(
+                    Icons.close_rounded,
+                    color: Colors.white70,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Flexible(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: InteractiveViewer(
+                  minScale: 0.6,
+                  maxScale: 4.0,
+                  child: Image.file(file, fit: BoxFit.contain),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tc = widget.record;
+    final failed = !tc.isRunning && !tc.success;
+    const pink = Color(0xFFEC4899);
+    const okColor = Color(0xFF22C55E);
+    final accent = failed ? Colors.redAccent : pink;
+    final text = widget.textColor;
+    final muted = text.withValues(alpha: 0.62);
+
+    final widgetName =
+        (tc.arguments['name'] ??
+                tc.arguments['widgetName'] ??
+                tc.arguments['widgetExpression'])
+            ?.toString()
+            .trim() ??
+        '';
+    final title = widgetName.isNotEmpty ? widgetName : 'UI Превью';
+    final imagePath = extractUiPreviewPath(tc.output);
+    File? imageFile;
+    if (imagePath != null) {
+      try {
+        final f = File(imagePath);
+        if (f.existsSync()) imageFile = f;
+      } catch (_) {}
+    }
+
+    final statusColor = tc.isRunning
+        ? accent
+        : (failed ? Colors.redAccent : okColor);
+    final statusLabel = tc.isRunning
+        ? 'Рендерю…'
+        : (failed ? 'Ошибка' : 'Готово');
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 8),
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              accent.withValues(alpha: 0.12),
+              widget.surfaceColor.withValues(alpha: 0.92),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: accent.withValues(alpha: 0.36)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: tc.output.trim().isNotEmpty
+                  ? () => setState(() => _showLog = !_showLog)
+                  : null,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      alignment: Alignment.center,
+                      child: tc.isRunning
+                          ? SizedBox(
+                              width: 13,
+                              height: 13,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 1.8,
+                                color: accent,
+                              ),
+                            )
+                          : Icon(
+                              failed
+                                  ? LucideIcons.circle_alert
+                                  : LucideIcons.eye,
+                              size: 14,
+                              color: accent,
+                            ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        'UI ПРЕВЬЮ',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.4,
+                          color: accent,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: text.withValues(alpha: 0.92),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        statusLabel,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: statusColor,
+                        ),
+                      ),
+                    ),
+                    if (tc.output.trim().isNotEmpty) ...[
+                      const SizedBox(width: 3),
+                      AnimatedRotation(
+                        turns: _showLog ? 0.25 : 0,
+                        duration: const Duration(milliseconds: 160),
+                        child: Icon(
+                          Icons.chevron_right,
+                          size: 16,
+                          color: muted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            if (imageFile != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
+                child: Center(
+                  child: GestureDetector(
+                    onTap: () => _openFullScreen(context, imageFile!, title),
+                    child: Stack(
+                      children: [
+                        Container(
+                          constraints: const BoxConstraints(
+                            maxHeight: 340,
+                            maxWidth: 220,
+                          ),
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.65),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              width: 1.2,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.35),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(13),
+                            child: Image.file(
+                              imageFile,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Text(
+                                  'Не удалось загрузить превью',
+                                  style: TextStyle(fontSize: 11, color: muted),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          right: 10,
+                          bottom: 10,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.68),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.22),
+                              ),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.zoom_in_rounded,
+                                  size: 12,
+                                  color: Colors.white,
+                                ),
+                                SizedBox(width: 3),
+                                Text(
+                                  'Открыть',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: (_showLog && tc.output.trim().isNotEmpty)
+                  ? Container(
+                      margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(
+                        color: widget.surfaceColor.withValues(alpha: 0.92),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: accent.withValues(alpha: 0.22),
+                        ),
+                      ),
+                      child: SelectableText(
+                        tc.output.length > 2000
+                            ? '${tc.output.substring(0, 2000)}\n…'
+                            : tc.output,
+                        style: GoogleFonts.jetBrainsMono(
+                          fontSize: 10.5,
+                          height: 1.38,
+                          color: failed
+                              ? Colors.redAccent
+                              : text.withValues(alpha: 0.82),
+                        ),
+                      ),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
+          ],
+        ),
+      ),
+    ).animate().fadeIn(duration: 220.ms).slideY(
+      begin: 0.06,
+      end: 0,
+      duration: 220.ms,
+      curve: Curves.easeOutCubic,
+    );
+  }
+}
+
+/// Sleek collapsible execution/architect plan card placed cleanly at the bottom
+/// of an assistant turn. Automatically collapses to a compact bar once all steps
+/// finish (tap anytime to expand/inspect) and renders an interactive
+/// "Утвердить и выполнить план" CTA button when awaiting approval in Plan mode.
+class RoxumCollapsiblePlanCard extends StatefulWidget {
+  final List<RoxumPlanItem> items;
+  final bool isGenerating;
+  final bool showApproveButton;
+  final VoidCallback? onApprove;
+  final Color surfaceColor;
+  final Color textColor;
+  final Color accentColor;
+
+  const RoxumCollapsiblePlanCard({
+    super.key,
+    required this.items,
+    required this.isGenerating,
+    this.showApproveButton = false,
+    this.onApprove,
+    required this.surfaceColor,
+    required this.textColor,
+    required this.accentColor,
+  });
+
+  @override
+  State<RoxumCollapsiblePlanCard> createState() =>
+      _RoxumCollapsiblePlanCardState();
+}
+
+class _RoxumCollapsiblePlanCardState extends State<RoxumCollapsiblePlanCard> {
+  /// Null = automatic (expanded while running or awaiting approval, collapsed
+  /// once completed); non-null = explicit user toggle.
+  bool? _userExpanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.items;
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    final completed = items.where((e) => e.status == 'completed').length;
+    final blocked = items.where((e) => e.status == 'blocked').length;
+    final total = items.length;
+    final allDone = completed == total && total > 0;
+    final progress = total == 0 ? 0.0 : completed / total;
+    final activeStep = items
+        .where((e) => e.status == 'in_progress')
+        .firstOrNull;
+
+    final autoExpanded =
+        widget.isGenerating || widget.showApproveButton || !allDone;
+    final expanded = _userExpanded ?? autoExpanded;
+
+    const okGreen = Color(0xFF22C55E);
+    const planAmber = Color(0xFFF59E0B);
+    final isDark =
+        ThemeData.estimateBrightnessForColor(widget.surfaceColor) ==
+        Brightness.dark;
+    final muted = widget.textColor.withValues(alpha: 0.58);
+    final headerAccent = blocked > 0
+        ? Colors.redAccent
+        : (allDone
+              ? okGreen
+              : (widget.showApproveButton ? planAmber : widget.accentColor));
+
+    final String headerTitle;
+    if (widget.isGenerating && activeStep != null) {
+      headerTitle = activeStep.step;
+    } else if (allDone) {
+      headerTitle = 'План выполнен · $completed из $total';
+    } else if (widget.showApproveButton) {
+      headerTitle = 'План архитектуры · $total шагов';
+    } else {
+      headerTitle = 'План выполнения · $completed/$total';
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(top: 6, bottom: 6),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            headerAccent.withValues(alpha: isDark ? 0.11 : 0.07),
+            widget.surfaceColor,
+          ],
+        ),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(
+          color: headerAccent.withValues(alpha: expanded ? 0.38 : 0.24),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => setState(() => _userExpanded = !expanded),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(11, 9, 10, 9),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 24,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          color: headerAccent.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        alignment: Alignment.center,
+                        child: widget.isGenerating && !allDone
+                            ? SizedBox(
+                                width: 12,
+                                height: 12,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 1.8,
+                                  color: headerAccent,
+                                ),
+                              )
+                            : Icon(
+                                allDone
+                                    ? LucideIcons.circle_check
+                                    : (widget.showApproveButton
+                                          ? LucideIcons.compass
+                                          : Icons.checklist_rounded),
+                                size: 13.5,
+                                color: headerAccent,
+                              ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          headerTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: widget.textColor.withValues(alpha: 0.92),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: headerAccent.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '$completed/$total',
+                          style: GoogleFonts.jetBrainsMono(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: headerAccent,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      AnimatedRotation(
+                        turns: expanded ? 0.25 : 0,
+                        duration: const Duration(milliseconds: 180),
+                        child: Icon(
+                          Icons.chevron_right,
+                          size: 16,
+                          color: muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 7),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      value: widget.showApproveButton && completed == 0
+                          ? 0.08
+                          : progress,
+                      minHeight: 3,
+                      backgroundColor: widget.textColor.withValues(alpha: 0.08),
+                      valueColor: AlwaysStoppedAnimation<Color>(headerAccent),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: expanded
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 2, 12, 11),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Divider(
+                          height: 12,
+                          color: widget.textColor.withValues(alpha: 0.08),
+                        ),
+                        for (var i = 0; i < items.length; i++)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 1.5),
+                                  child: Icon(
+                                    switch (items[i].status) {
+                                      'completed' => Icons.check_circle_rounded,
+                                      'in_progress' =>
+                                        Icons.radio_button_checked_rounded,
+                                      'blocked' => Icons.error_outline_rounded,
+                                      _ => Icons.radio_button_unchecked_rounded,
+                                    },
+                                    size: 14.5,
+                                    color: switch (items[i].status) {
+                                      'completed' => okGreen,
+                                      'in_progress' => widget.accentColor,
+                                      'blocked' => Colors.redAccent,
+                                      _ => muted,
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${i + 1}. ${items[i].step}',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          height: 1.35,
+                                          fontWeight:
+                                              items[i].status == 'in_progress'
+                                              ? FontWeight.w600
+                                              : FontWeight.w400,
+                                          color: items[i].status == 'completed'
+                                              ? muted
+                                              : widget.textColor.withValues(
+                                                  alpha: 0.92,
+                                                ),
+                                          decoration:
+                                              items[i].status == 'completed'
+                                              ? TextDecoration.lineThrough
+                                              : null,
+                                        ),
+                                      ),
+                                      if (items[i].note != null &&
+                                          items[i].note!.trim().isNotEmpty)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: 2,
+                                          ),
+                                          child: Text(
+                                            items[i].note!.trim(),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: muted,
+                                              height: 1.28,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        if (widget.showApproveButton &&
+                            widget.onApprove != null) ...[
+                          const SizedBox(height: 6),
+                          FilledButton.icon(
+                            onPressed: widget.onApprove,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: okGreen,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            icon: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 18,
+                            ),
+                            label: const Text(
+                              'Утвердить и выполнить план',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    ).animate().fadeIn(duration: 200.ms);
   }
 }

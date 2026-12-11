@@ -2,6 +2,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'package:diff_match_patch/diff_match_patch.dart';
 import 'package:quantum_ide/features/editor/utils/forge_controller_ext.dart';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,7 @@ import 'package:quantum_ide/core/services/live_telemetry_service.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/core/services/workspace_path_resolver.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/code_symbol_index.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_tool_catalog.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/features/file_explorer/presentation/notifiers/file_explorer_notifier.dart';
@@ -28,6 +30,10 @@ class RoxumPendingEdit {
   /// original file content was not saved. Undo must not write empty content.
   final bool restored;
 
+  /// Compact unified diff lines (`+added`, `-removed`, ` context`) persisted
+  /// with chat history so old/reopened chats still render full red/green diffs.
+  final List<String> savedDiffLines;
+
   const RoxumPendingEdit({
     required this.filePath,
     required this.originalContent,
@@ -36,7 +42,48 @@ class RoxumPendingEdit {
     required this.addedLines,
     required this.removedLines,
     this.restored = false,
+    this.savedDiffLines = const [],
   });
+
+  /// Computes a compact list of unified diff lines (`+`, `-`, ` `) capped at
+  /// [maxLines] so persisted chat history retains red/green diff previews
+  /// without storing entire source files in SharedPreferences.
+  static List<String> computeCompactDiffLines(
+    String before,
+    String after, {
+    int maxLines = 120,
+  }) {
+    if (before.isEmpty && after.isEmpty) return const [];
+    final dmp = DiffMatchPatch();
+    final diffs = dmp.diff(before, after);
+    dmp.diffCleanupSemantic(diffs);
+
+    final out = <String>[];
+    for (final d in diffs) {
+      final lines = d.text.split('\n');
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        if (i == lines.length - 1 && line.isEmpty) continue;
+        if (d.operation == DIFF_EQUAL && lines.length > 4) {
+          if (i == 0 || i == lines.length - 2) {
+            out.add(' $line');
+          } else if (i == 1) {
+            out.add(' ...');
+          }
+        } else {
+          final prefix = switch (d.operation) {
+            DIFF_INSERT => '+',
+            DIFF_DELETE => '-',
+            _ => ' ',
+          };
+          final clipped = line.length > 220 ? '${line.substring(0, 220)}…' : line;
+          out.add('$prefix$clipped');
+        }
+        if (out.length >= maxLines) return out;
+      }
+    }
+    return out;
+  }
 }
 
 class RoxumToolExecutionResult {
@@ -373,6 +420,62 @@ class RoxumAgenticTools {
           'path': {
             'type': 'string',
             'description': 'File or directory path (default ".").',
+          },
+        },
+      ),
+      _toolDef(
+        'findSymbol',
+        'Instantly finds class, widget, provider, enum, function, or method definitions across the entire codebase with exact file:line locations (much faster and cheaper than repeated greps).',
+        {
+          'query': {
+            'type': 'string',
+            'description': 'Symbol name or substring (e.g. "HomePage", "roxumChatProvider").',
+          },
+          'kind': {
+            'type': 'string',
+            'description': 'Optional filter: class, enum, mixin, extension, provider, function, method.',
+          },
+        },
+        required: ['query'],
+      ),
+      _toolDef(
+        'findReferences',
+        'Finds every definition and usage site of a symbol across the workspace (word-boundary accurate, grouped by definition vs references). Always call before renaming or deleting a symbol.',
+        {
+          'symbol': {
+            'type': 'string',
+            'description': 'Exact symbol identifier to find usages for.',
+          },
+        },
+        required: ['symbol'],
+      ),
+      _toolDef(
+        'captureUiPreview',
+        'Renders a Flutter widget/screen to a real PNG screenshot (via golden test) or loads an existing screenshot so you can visually inspect layout, contrast, spacing, and overflow issues and show the rendered UI to the user.',
+        {
+          'widgetImport': {
+            'type': 'string',
+            'description': 'File or package import containing the widget (e.g. "lib/pages/home_page.dart" or "package:app/main.dart").',
+          },
+          'widgetExpression': {
+            'type': 'string',
+            'description': 'Dart expression constructing the widget (e.g. "const MyApp()" or "const MaterialApp(home: HomePage())").',
+          },
+          'name': {
+            'type': 'string',
+            'description': 'Optional short filename slug (default "preview").',
+          },
+          'width': {
+            'type': 'integer',
+            'description': 'Logical viewport width in dp (default 412).',
+          },
+          'height': {
+            'type': 'integer',
+            'description': 'Logical viewport height in dp (default 915).',
+          },
+          'imagePath': {
+            'type': 'string',
+            'description': 'Optional path to an already-rendered PNG/JPG screenshot inside the workspace to inspect directly.',
           },
         },
       ),
@@ -834,6 +937,15 @@ class RoxumAgenticTools {
           return await _createCheckpoint();
         case 'codeOutline':
           return await _codeOutline(args['path']?.toString() ?? '');
+        case 'findSymbol':
+          return await _findSymbol(
+            args['query']?.toString() ?? '',
+            kind: args['kind']?.toString(),
+          );
+        case 'findReferences':
+          return await _findReferences(args['symbol']?.toString() ?? '');
+        case 'captureUiPreview':
+          return await _captureUiPreview(args);
         case 'checkEnvironment':
           return await _checkEnvironment();
         case 'installPackages':
@@ -938,9 +1050,9 @@ class RoxumAgenticTools {
     if (await pubspec.exists()) {
       final res = await runtime.runCommandDetailed(
         'if command -v dart >/dev/null 2>&1; then '
-        '  dart analyze --no-fatal-infos --no-fatal-warnings$safeTarget 2>&1; '
+        '  dart analyze --no-fatal-warnings$safeTarget 2>&1; '
         'elif [ -x "\$HOME/flutter/bin/dart" ]; then '
-        '  "\$HOME/flutter/bin/dart" analyze --no-fatal-infos --no-fatal-warnings$safeTarget 2>&1; '
+        '  "\$HOME/flutter/bin/dart" analyze --no-fatal-warnings$safeTarget 2>&1; '
         'else '
         '  flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings$safeTarget 2>&1; '
         'fi',
@@ -1133,6 +1245,10 @@ class RoxumAgenticTools {
       existedBefore: prevExisted,
       addedLines: counts.added,
       removedLines: counts.removed,
+      savedDiffLines: RoxumPendingEdit.computeCompactDiffLines(
+        prevOriginal,
+        newContent,
+      ),
     );
     onPendingEditsChanged?.call(
       Map<String, RoxumPendingEdit>.from(pendingEdits),
@@ -2467,5 +2583,211 @@ fi
                 ? '$header[FAILURE]\n$combined'
                 : '$header$combined'),
     );
+  }
+
+  Future<RoxumToolExecutionResult> _findSymbol(
+    String query, {
+    String? kind,
+  }) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'findSymbol requires a non-empty `query`.',
+      );
+    }
+    final matches = await CodeSymbolIndex.instance.findSymbol(
+      workspacePath,
+      trimmed,
+      kindFilter: kind,
+      limit: 25,
+    );
+    if (matches.isEmpty) {
+      return RoxumToolExecutionResult(
+        success: true,
+        output: 'No symbols found matching "$trimmed".',
+      );
+    }
+    final buf = StringBuffer(
+      'Found ${matches.length} symbol(s) matching "$trimmed":\n',
+    );
+    for (final m in matches) {
+      buf.writeln(
+        '- [${m.kind}] ${m.name} — ${m.relativePath}:${m.line}\n  ${m.signature}',
+      );
+    }
+    return RoxumToolExecutionResult(
+      success: true,
+      output: buf.toString().trimRight(),
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _findReferences(String symbol) async {
+    final trimmed = symbol.trim();
+    if (trimmed.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'findReferences requires a non-empty `symbol`.',
+      );
+    }
+    final refs = await CodeSymbolIndex.instance.findReferences(
+      workspacePath,
+      trimmed,
+      limit: 50,
+    );
+    if (refs.isEmpty) {
+      return RoxumToolExecutionResult(
+        success: true,
+        output: 'No references found for "$trimmed".',
+      );
+    }
+    final buf = StringBuffer(
+      'References for "$trimmed" (${refs.length} hit(s)):\n',
+    );
+    for (final r in refs) {
+      final tag = r.isDefinition ? '[def]' : '[ref]';
+      buf.writeln('- $tag ${r.relativePath}:${r.line}: ${r.code}');
+    }
+    return RoxumToolExecutionResult(
+      success: true,
+      output: buf.toString().trimRight(),
+    );
+  }
+
+  /// Renders a Flutter widget/screen to a PNG via a temporary golden test (or
+  /// inspects an existing screenshot file) and emits a `[UI_PREVIEW_FILE:...]`
+  /// marker so both vision-capable models and the chat UI display the image.
+  Future<RoxumToolExecutionResult> _captureUiPreview(
+    Map<String, dynamic> args,
+  ) async {
+    final existingPath = args['imagePath']?.toString().trim() ?? '';
+    if (existingPath.isNotEmpty) {
+      final resolved = _resolvePath(existingPath);
+      final f = File(resolved);
+      if (!await f.exists()) {
+        return RoxumToolExecutionResult(
+          success: false,
+          output: 'Screenshot file not found: $existingPath',
+        );
+      }
+      final bytes = await f.length();
+      return RoxumToolExecutionResult(
+        success: true,
+        output:
+            '[UI_PREVIEW_FILE:$resolved]\n'
+            'Loaded screenshot ${_relativePath(resolved)} ($bytes bytes) for visual inspection.',
+      );
+    }
+
+    final rawImport = args['widgetImport']?.toString().trim() ?? '';
+    final widgetExpr = args['widgetExpression']?.toString().trim() ?? '';
+    if (rawImport.isEmpty || widgetExpr.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output:
+            'captureUiPreview requires either `imagePath` OR both `widgetImport` and `widgetExpression`.',
+      );
+    }
+    final pubspecFile = File(p.join(workspacePath, 'pubspec.yaml'));
+    if (!await pubspecFile.exists()) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output:
+            'captureUiPreview widget rendering requires a Flutter project with pubspec.yaml.',
+      );
+    }
+    final pubspecText = await pubspecFile.readAsString();
+    final pkgMatch = RegExp(
+      r'^\s*name\s*:\s*([a-zA-Z0-9_]+)',
+      multiLine: true,
+    ).firstMatch(pubspecText);
+    final pkgName = pkgMatch?.group(1) ?? 'app';
+
+    String resolvedImport = rawImport;
+    if (!resolvedImport.startsWith('package:')) {
+      var rel = resolvedImport.replaceAll('\\', '/');
+      if (rel.startsWith('./')) rel = rel.substring(2);
+      if (rel.startsWith('lib/')) rel = rel.substring(4);
+      resolvedImport = 'package:$pkgName/$rel';
+    }
+
+    final rawName = (args['name']?.toString().trim().isNotEmpty == true)
+        ? args['name'].toString().trim()
+        : 'preview';
+    final safeSlug = rawName
+        .replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')
+        .replaceAll(RegExp(r'_+'), '_');
+    final width = ((args['width'] as num?)?.toInt() ?? 412).clamp(240, 1440);
+    final height = ((args['height'] as num?)?.toInt() ?? 915).clamp(320, 2400);
+
+    final previewsDir = Directory(p.join(workspacePath, '.quantum', 'previews'));
+    await previewsDir.create(recursive: true);
+    final testFile = File(
+      p.join(workspacePath, '.quantum', '_preview_render_test.dart'),
+    );
+    final goldenRel = 'previews/$safeSlug.png';
+    final outPngPath = p.join(workspacePath, '.quantum', 'previews', '$safeSlug.png');
+    final needsMaterialWrap = !widgetExpr.contains('MaterialApp') &&
+        !widgetExpr.contains('MyApp');
+    final materialPkg = pubspecText.contains('material_ui:')
+        ? "import 'package:material_ui/material_ui.dart';"
+        : "import 'package:flutter/material.dart';";
+    final pumpedExpr = needsMaterialWrap
+        ? 'MaterialApp(debugShowCheckedModeBanner: false, home: $widgetExpr)'
+        : widgetExpr;
+
+    final harness = '''
+import 'dart:ui';
+$materialPkg
+import 'package:flutter_test/flutter_test.dart';
+import '$resolvedImport';
+
+void main() {
+  testWidgets('capture preview', (tester) async {
+    tester.view.physicalSize = const Size(${width * 2}.0, ${height * 2}.0);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget($pumpedExpr);
+    await tester.pump(const Duration(milliseconds: 650));
+
+    await expectLater(
+      find.byType(RepaintBoundary).first,
+      matchesGoldenFile('$goldenRel'),
+    );
+  });
+}
+''';
+
+    await testFile.writeAsString(harness);
+    try {
+      final runtime = _ref.read(runtimeServiceProvider);
+      final res = await runtime.runCommandDetailed(
+        'flutter test --update-goldens .quantum/_preview_render_test.dart 2>&1',
+        workingDirectory: workspacePath,
+        timeout: const Duration(seconds: 120),
+      );
+      final pngFile = File(outPngPath);
+      if (res.exitCode == 0 && await pngFile.exists()) {
+        final sizeKb = ((await pngFile.length()) / 1024).toStringAsFixed(1);
+        return RoxumToolExecutionResult(
+          success: true,
+          output:
+              '[UI_PREVIEW_FILE:$outPngPath]\n'
+              'Rendered $widgetExpr (${width}x$height dp, $sizeKb KB) to .quantum/previews/$safeSlug.png.',
+        );
+      }
+      final tail = res.combined.length > 1500
+          ? res.combined.substring(res.combined.length - 1500)
+          : res.combined;
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'Failed to render UI preview (exit ${res.exitCode}):\n$tail',
+      );
+    } finally {
+      try {
+        if (await testFile.exists()) await testFile.delete();
+      } catch (_) {}
+    }
   }
 }
