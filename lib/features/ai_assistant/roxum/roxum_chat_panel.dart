@@ -249,7 +249,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         buf.writeln(
           '_Tokens: ${ctx}prompt=${t.usage.promptTokens}$cache, '
           'completion=${t.usage.completionTokens}$reas, '
-          'total=${t.usage.totalTokens}$cost_',
+          'total=${t.usage.totalTokens}${cost}_',
         );
       }
       buf.writeln();
