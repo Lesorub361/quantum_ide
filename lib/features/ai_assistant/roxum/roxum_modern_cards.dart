@@ -2718,6 +2718,7 @@ class RoxumCollapsiblePlanCard extends StatefulWidget {
   final bool isGenerating;
   final bool showApproveButton;
   final VoidCallback? onApprove;
+  final VoidCallback? onAdjust;
   final Color surfaceColor;
   final Color textColor;
   final Color accentColor;
@@ -2728,6 +2729,7 @@ class RoxumCollapsiblePlanCard extends StatefulWidget {
     required this.isGenerating,
     this.showApproveButton = false,
     this.onApprove,
+    this.onAdjust,
     required this.surfaceColor,
     required this.textColor,
     required this.accentColor,
@@ -2997,31 +2999,68 @@ class _RoxumCollapsiblePlanCardState extends State<RoxumCollapsiblePlanCard> {
                           ),
                         if (widget.showApproveButton &&
                             widget.onApprove != null) ...[
-                          const SizedBox(height: 6),
-                          FilledButton.icon(
-                            onPressed: widget.onApprove,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: okGreen,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 10,
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              FilledButton.icon(
+                                onPressed: widget.onApprove,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: okGreen,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 10,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                icon: const Icon(
+                                  Icons.play_arrow_rounded,
+                                  size: 18,
+                                ),
+                                label: const Text(
+                                  'Утвердить и выполнить',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            icon: const Icon(
-                              Icons.play_arrow_rounded,
-                              size: 18,
-                            ),
-                            label: const Text(
-                              'Утвердить и выполнить план',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                              if (widget.onAdjust != null)
+                                OutlinedButton.icon(
+                                  onPressed: widget.onAdjust,
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: widget.textColor
+                                        .withValues(alpha: 0.9),
+                                    side: BorderSide(
+                                      color: widget.textColor.withValues(
+                                        alpha: 0.24,
+                                      ),
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 10,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    size: 15,
+                                  ),
+                                  label: const Text(
+                                    'Скорректировать',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                         ],
                       ],

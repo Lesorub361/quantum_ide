@@ -37,7 +37,9 @@ class MainActivity : FlutterActivity() {
 
     private val CHANNEL = "com.example.quantum_ide/native"
     private val DOWNLOAD_CHANNEL = "com.example.quantum_ide/download"
+    private val AGENT_EVENTS_CHANNEL = "com.example.quantum_ide/agent_events"
     private var nativeChannel: MethodChannel? = null
+    private var agentEventsChannel: MethodChannel? = null
     private lateinit var bootstrapManager: BootstrapManager
     private lateinit var processManager: ProcessManager
     private var usbAdbBridge: UsbAdbBridge? = null
@@ -120,6 +122,10 @@ class MainActivity : FlutterActivity() {
         }
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         nativeChannel = channel
+        agentEventsChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            AGENT_EVENTS_CHANNEL,
+        )
         loadPersistedDownloadIds()
         if (!shizukuListenersRegistered) {
             try {
@@ -221,7 +227,13 @@ class MainActivity : FlutterActivity() {
                     try {
                         val title = call.argument<String>("title") ?: "Quantum IDE"
                         val content = call.argument<String>("content") ?: "Задача агента завершена"
-                        IdeSessionService.postCompletionNotification(applicationContext, title, content)
+                        val hasDiff = call.argument<Boolean>("hasDiff") ?: false
+                        IdeSessionService.postCompletionNotification(
+                            applicationContext,
+                            title,
+                            content,
+                            hasDiff,
+                        )
                         result.success(true)
                     } catch (e: Exception) {
                         result.error("NOTIFICATION_ERROR", e.message, null)
@@ -652,6 +664,11 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleInstallIntent(intent)
+        if (intent.getBooleanExtra(IdeSessionService.EXTRA_OPEN_DIFF, false)) {
+            mainHandler.post {
+                agentEventsChannel?.invokeMethod("onOpenAgentDiff", null)
+            }
+        }
     }
 
     private fun handleInstallIntent(intent: Intent?) {

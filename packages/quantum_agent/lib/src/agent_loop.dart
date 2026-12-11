@@ -45,6 +45,8 @@ class AgentLoop {
     this.confirm,
     this.hooks,
     this.followUpMessages,
+    this.beforeFinish,
+    this.maxZeroErrorRetries = 2,
     this.reasoningEffort = 'medium',
     this.maxToolOutputChars = 8000,
     this.inactivityTimeout = const Duration(minutes: 5),
@@ -69,6 +71,12 @@ class AgentLoop {
   /// UI preview screenshot for visual self-inspection).
   final List<Message> Function(ToolCall call, ToolOutcome outcome)?
   followUpMessages;
+
+  /// Optional programmatic Zero-Error Loop gate invoked right before the agent
+  /// completes. Returning a non-empty issue report feeds those errors back into
+  /// the loop so the agent fixes them automatically (up to [maxZeroErrorRetries]).
+  final Future<String?> Function()? beforeFinish;
+  final int maxZeroErrorRetries;
   final String reasoningEffort;
   final int maxToolOutputChars;
   final Duration inactivityTimeout;
@@ -184,6 +192,7 @@ class AgentLoop {
     var lengthRetries = 0;
     var emptyRetries = 0;
     var proseNudges = 0;
+    var zeroErrorAttempts = 0;
     var executedTools = false;
 
     while (true) {
@@ -298,6 +307,29 @@ class AgentLoop {
           messages.add(nudge);
           yield const StatusEvent('Жду реальный вызов инструмента…');
           continue;
+        }
+        if (beforeFinish != null &&
+            zeroErrorAttempts < maxZeroErrorRetries &&
+            !(cancel?.isCancelled ?? false)) {
+          String? issueReport;
+          try {
+            issueReport = await beforeFinish!();
+          } catch (_) {}
+          if (issueReport != null && issueReport.trim().isNotEmpty) {
+            zeroErrorAttempts++;
+            if (text.trim().isNotEmpty) {
+              messages.add(
+                Message.assistant(text, reasoning: out.reasoning.toString()),
+              );
+            }
+            final feedback = Message.user(issueReport.trim());
+            messages.add(feedback);
+            yield MessageAdded(feedback);
+            yield const StatusEvent(
+              'Zero-Error Loop: исправляю найденные ошибки…',
+            );
+            continue;
+          }
         }
         if (text.trim().isNotEmpty) {
           final m = Message.assistant(text, reasoning: out.reasoning.toString());

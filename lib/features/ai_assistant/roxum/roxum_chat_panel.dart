@@ -1,5 +1,6 @@
 // Ported & adapted from roxum-ide (MIT License) - https://github.com/heckmon/roxum-ide
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:quantum_ide/features/editor/utils/forge_controller_ext.dart';
@@ -12,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/services/cli_installer_service.dart';
+import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/core/theme/conduit_palette.dart';
@@ -52,6 +54,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
   final TextEditingController _promptController = TextEditingController();
   final FocusNode _promptFocusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
+  StreamSubscription<void>? _openDiffSub;
   bool _pendingExpanded = false;
   int? _editingTurnIndex;
   final List<RoxumAttachment> _attachments = [];
@@ -78,10 +81,16 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     _promptFocusNode.onKeyEvent = _handlePromptKeyEvent;
     _promptController.addListener(_handlePromptTextChange);
     _scrollController.addListener(_handleScrollChange);
+    _openDiffSub = ref.read(runtimeServiceProvider).onOpenAgentDiff.listen((_) {
+      if (!mounted) return;
+      setState(() => _pendingExpanded = true);
+      _scrollToBottom();
+    });
   }
 
   @override
   void dispose() {
+    _openDiffSub?.cancel();
     _promptFocusNode.removeListener(_handleFocusChange);
     _promptFocusNode.dispose();
     _promptController.removeListener(_handlePromptTextChange);
@@ -1881,6 +1890,104 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   subtitle: 'Ответы и объяснения без запуска инструментов',
                   selected: currentMode == RoxumChatMode.ask,
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Divider(
+                    height: 1,
+                    color: scheme.onSurface.withValues(alpha: 0.1),
+                  ),
+                ),
+                Builder(
+                  builder: (_) {
+                    final chatState = ref.read(roxumChatProvider);
+                    final allModels = ref
+                        .read(roxumChatProvider.notifier)
+                        .availableModels(ref.read(settingsProvider));
+                    final subId = chatState.subagentModelId;
+                    String subLabel;
+                    if (subId == 'primary') {
+                      subLabel = 'Как основная модель';
+                    } else if (subId == 'auto' || subId.isEmpty) {
+                      subLabel = 'Авто (быстрая модель)';
+                    } else {
+                      final match = allModels
+                          .where((m) => m.id == subId)
+                          .firstOrNull;
+                      subLabel = match?.name ?? 'Авто (быстрая модель)';
+                    }
+                    const routerColor = Color(0xFF8B5CF6);
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => Navigator.pop(ctx, '__subagent_router__'),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: routerColor.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: routerColor.withValues(alpha: 0.34),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: routerColor.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                alignment: Alignment.center,
+                                child: const Icon(
+                                  LucideIcons.zap,
+                                  size: 17,
+                                  color: routerColor,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Модель подагентов (Router)',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: scheme.onSurface,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      subLabel,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: routerColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                size: 18,
+                                color: scheme.onSurface.withValues(alpha: 0.5),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ],
             ),
           ),
@@ -1888,6 +1995,10 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
       },
     );
     if (choice == null) return;
+    if (choice == '__subagent_router__') {
+      if (context.mounted) await _openSubagentModelPicker(context, accent);
+      return;
+    }
     final notifier = ref.read(roxumChatProvider.notifier);
     if (choice == 'ask') {
       notifier.setChatMode(RoxumChatMode.ask);
@@ -1901,6 +2012,187 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     }
     notifier.setChatMode(RoxumChatMode.agent);
     await notifier.setCliAgent(choice);
+  }
+
+  Future<void> _openSubagentModelPicker(
+    BuildContext context,
+    Color accent,
+  ) async {
+    final scheme = Theme.of(context).colorScheme;
+    final notifier = ref.read(roxumChatProvider.notifier);
+    final current = ref.read(roxumChatProvider).subagentModelId;
+    final models = notifier.availableModels(ref.read(settingsProvider));
+    const routerColor = Color(0xFF8B5CF6);
+
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: scheme.surfaceContainerHigh,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        Widget optionTile({
+          required String id,
+          required String title,
+          required String subtitle,
+          required IconData icon,
+          required Color color,
+        }) {
+          final selected = current == id;
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 7),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => Navigator.pop(ctx, id),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? color.withValues(alpha: 0.14)
+                      : scheme.onSurface.withValues(alpha: 0.04),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: selected
+                        ? color.withValues(alpha: 0.45)
+                        : scheme.onSurface.withValues(alpha: 0.09),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(icon, size: 17, color: color),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: scheme.onSurface.withValues(alpha: 0.6),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (selected)
+                      Icon(LucideIcons.circle_check, size: 17, color: color),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.7,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 10),
+                Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.onSurface.withValues(alpha: 0.25),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                  child: Row(
+                    children: [
+                      const Icon(LucideIcons.zap, size: 17, color: routerColor),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Smart Model Router · Подагенты',
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.only(bottom: 12),
+                    children: [
+                      optionTile(
+                        id: 'auto',
+                        title: 'Авто (быстрая модель)',
+                        subtitle:
+                            'research/tester → быстрая/бесплатная модель, reviewer → основная',
+                        icon: LucideIcons.sparkles,
+                        color: routerColor,
+                      ),
+                      optionTile(
+                        id: 'primary',
+                        title: 'Всегда основная модель',
+                        subtitle: 'Отключить маршрутизацию подагентов',
+                        icon: LucideIcons.bot,
+                        color: accent,
+                      ),
+                      if (models.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                          child: Text(
+                            'Выбрать модель вручную (${models.length})',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onSurface.withValues(alpha: 0.55),
+                            ),
+                          ),
+                        ),
+                        for (final m in models.take(60))
+                          optionTile(
+                            id: m.id,
+                            title: m.name,
+                            subtitle:
+                                '${m.provider} · ${RoxumModelOption.formatTokenCount(m.contextWindowTokens)} окна'
+                                '${m.effectiveIsFree ? ' · FREE' : ''}',
+                            icon: LucideIcons.zap,
+                            color: m.effectiveIsFree
+                                ? const Color(0xFF22C55E)
+                                : accent,
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (picked != null) {
+      await notifier.setSubagentModelId(picked);
+    }
   }
 
   Widget _buildCompactModelPill({
@@ -3106,6 +3398,14 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 onApprove: () => ref
                     .read(roxumChatProvider.notifier)
                     .approveAndExecutePlan(turn),
+                onAdjust: () {
+                  const prefix = 'Скорректируй план: ';
+                  _promptController.value = const TextEditingValue(
+                    text: prefix,
+                    selection: TextSelection.collapsed(offset: prefix.length),
+                  );
+                  _promptFocusNode.requestFocus();
+                },
                 surfaceColor: surfaceColor,
                 textColor: textColor,
                 accentColor: accentColor,
@@ -3173,6 +3473,14 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   onApprove: () => ref
                       .read(roxumChatProvider.notifier)
                       .approveAndExecutePlan(turn),
+                  onAdjust: () {
+                    const prefix = 'Скорректируй план: ';
+                    _promptController.value = const TextEditingValue(
+                      text: prefix,
+                      selection: TextSelection.collapsed(offset: prefix.length),
+                    );
+                    _promptFocusNode.requestFocus();
+                  },
                   surfaceColor: surfaceColor,
                   textColor: textColor,
                   accentColor: accentColor,

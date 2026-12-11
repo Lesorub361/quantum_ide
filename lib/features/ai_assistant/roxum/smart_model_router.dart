@@ -21,19 +21,34 @@ class SmartModelRouter {
   );
 
   /// Picks a fast, tool-capable model from [available] for a subagent [role],
-  /// or returns [primary] if routing is disabled or no faster/cheaper valid
-  /// alternative is configured.
+  /// honoring an explicit user [preferredModelId] (`null`/`'auto'` = automatic
+  /// fast model routing, `'primary'` = always use [primary], or an explicit
+  /// `RoxumModelOption.id`), or returns [primary] if routing is disabled or no
+  /// faster/cheaper valid alternative is configured.
   static RoxumModelOption pickForSubagent({
     required RoxumModelOption primary,
     required List<RoxumModelOption> available,
     required String role,
     bool enabled = true,
+    String? preferredModelId,
   }) {
-    if (!enabled || available.length <= 1) return primary;
-    // Code review benefits from strong reasoning — keep primary unless it's
-    // very expensive and a strong non-tiny fast model exists.
-    final preferPrimary = role == 'reviewer';
-    if (preferPrimary) return primary;
+    if (!enabled) return primary;
+    final pref = preferredModelId?.trim();
+    if (pref == 'primary') return primary;
+
+    // Code review benefits from strong reasoning — keep primary unless user
+    // explicitly pinned a custom model.
+    if (role == 'reviewer' && (pref == null || pref.isEmpty || pref == 'auto')) {
+      return primary;
+    }
+
+    if (pref != null && pref.isNotEmpty && pref != 'auto') {
+      for (final candidate in available) {
+        if (candidate.id == pref) return candidate;
+      }
+    }
+
+    if (available.length <= 1) return primary;
 
     // If primary is already free/fast/local, keep it to maximize cache reuse.
     if (primary.effectiveIsFree ||

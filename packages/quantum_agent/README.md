@@ -6,7 +6,7 @@ Pure-Dart agent core for QuantumIDE: provider-agnostic and UI-agnostic. It has n
 
 | File | Purpose |
 |---|---|
-| `src/agent_loop.dart` | `AgentLoop`: think → act → observe, budgets (optional unlimited `maxSteps: null`, tokens/time), retries, parallel read-only tools, `deferredTools` on-demand schema activation, `followUpMessages` multimodal injection, hooks, forced summary on budget exhaustion or stall |
+| `src/agent_loop.dart` | `AgentLoop`: think → act → observe, budgets (optional unlimited `maxSteps: null`, tokens/time), retries, parallel read-only tools, `deferredTools` on-demand schema activation, `followUpMessages` multimodal injection, `beforeFinish` Zero-Error Loop gate, hooks, forced summary on budget exhaustion or stall |
 | `src/guardrails.dart` | `Guardrails`: exact-repeat, **stagnation** (varied empty searches including shell `grep`/`find`), and no-progress detectors; nudge → block → escalate |
 | `src/context_manager.dart` | `ContextManager`: cache-preserving prefix stability (`preserveCacheUntilBudget`), shrinking old tool results, dropping middle turns without orphaning tool results, emergency compaction levels |
 | `src/permissions.dart` | `PermissionPolicy`: `ask` / `autoEdit` / `autonomous`, `alwaysConfirm`, and `tool(glob)` allow/deny patterns |

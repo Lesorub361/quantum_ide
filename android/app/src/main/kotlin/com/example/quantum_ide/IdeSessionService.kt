@@ -20,6 +20,7 @@ class IdeSessionService : Service() {
         const val COMPLETION_NOTIFICATION_ID = 1002
         const val ACTION_START = "ACTION_START_SESSION"
         const val ACTION_STOP = "ACTION_STOP_SESSION"
+        const val EXTRA_OPEN_DIFF = "com.example.quantum_ide.OPEN_AGENT_DIFF"
 
         fun start(context: Context, title: String, content: String) {
             val intent = Intent(context, IdeSessionService::class.java).apply {
@@ -45,6 +46,7 @@ class IdeSessionService : Service() {
             context: Context,
             title: String,
             content: String,
+            hasDiff: Boolean = false,
         ) {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -60,6 +62,7 @@ class IdeSessionService : Service() {
             }
             val openAppIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                if (hasDiff) putExtra(EXTRA_OPEN_DIFF, true)
             }
             val openAppPendingIntent = PendingIntent.getActivity(
                 context,
@@ -67,15 +70,31 @@ class IdeSessionService : Service() {
                 openAppIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            val builder = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setContentTitle(title)
                 .setContentText(content)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(content))
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentIntent(openAppPendingIntent)
                 .setAutoCancel(true)
-                .build()
-            manager.notify(COMPLETION_NOTIFICATION_ID, notification)
+            if (hasDiff) {
+                val openDiffIntent = Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    putExtra(EXTRA_OPEN_DIFF, true)
+                }
+                val openDiffPendingIntent = PendingIntent.getActivity(
+                    context,
+                    3,
+                    openDiffIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                builder.addAction(
+                    android.R.drawable.ic_menu_view,
+                    "Открыть diff",
+                    openDiffPendingIntent,
+                )
+            }
+            manager.notify(COMPLETION_NOTIFICATION_ID, builder.build())
         }
     }
 

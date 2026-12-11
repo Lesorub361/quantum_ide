@@ -58,6 +58,7 @@ class AgentEngine {
     List<AgentTool> deferredTools = const [],
     bool enableToolSearch = false,
     bool supportsVision = false,
+    Future<String?> Function()? beforeFinish,
     required ConfirmationPolicy policy,
     required Future<ConfirmResult> Function(AgentTool tool, ToolCallInfo call)
     requestConfirmation,
@@ -108,6 +109,7 @@ class AgentEngine {
       followUpMessages: supportsVision
           ? (call, outcome) => _buildVisualFollowUps(call, outcome)
           : null,
+      beforeFinish: beforeFinish,
       reasoningEffort: params.reasoningEffort,
       confirm: (tool, call) async {
         final app = tool is AppToolAdapter ? tool.tool : null;

@@ -397,6 +397,11 @@ class RoxumChatState {
   final String cliAgentId;
   final List<RoxumQueuedPrompt> queue;
 
+  /// Smart Model Router setting for read-only subagents:
+  /// `'auto'` (automatic fast model), `'primary'` (same as main model),
+  /// or an explicit [RoxumModelOption.id].
+  final String subagentModelId;
+
   /// Incremented whenever [ModelMetadataCatalog] updates so widgets rebuild
   /// with freshly fetched context windows and capabilities.
   final int metadataRevision;
@@ -419,6 +424,7 @@ class RoxumChatState {
     this.thinkingEffort = 'auto',
     this.cliAgentId = 'native',
     this.queue = const [],
+    this.subagentModelId = 'auto',
     this.metadataRevision = 0,
     this.statusLine,
   });
@@ -445,6 +451,7 @@ class RoxumChatState {
     String? thinkingEffort,
     String? cliAgentId,
     List<RoxumQueuedPrompt>? queue,
+    String? subagentModelId,
     int? metadataRevision,
     Object? statusLine = _keep,
   }) {
@@ -464,6 +471,7 @@ class RoxumChatState {
       thinkingEffort: thinkingEffort ?? this.thinkingEffort,
       cliAgentId: cliAgentId ?? this.cliAgentId,
       queue: queue ?? this.queue,
+      subagentModelId: subagentModelId ?? this.subagentModelId,
       metadataRevision: metadataRevision ?? this.metadataRevision,
       statusLine: identical(statusLine, _keep)
           ? this.statusLine
@@ -546,6 +554,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     Future.microtask(_restoreToolSelections);
     Future.microtask(_restoreThinkingEffort);
     Future.microtask(_restoreCliAgent);
+    Future.microtask(_restoreSubagentModel);
     Future.microtask(() => ModelMetadataCatalog.instance.ensureLoaded());
     Future.microtask(refreshAllModels);
     return RoxumChatState(
@@ -558,6 +567,25 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   static const String _toolSelectionsPrefsKey = 'roxum_tool_selections_v2';
   static const String _thinkingPrefsKey = 'roxum_thinking_effort';
   static const String _cliAgentPrefsKey = 'roxum_cli_agent';
+  static const String _subagentModelPrefsKey = 'roxum_subagent_model_id';
+
+  Future<void> _restoreSubagentModel() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_subagentModelPrefsKey)?.trim();
+      if (saved == null || saved.isEmpty) return;
+      state = state.copyWith(subagentModelId: saved);
+    } catch (_) {}
+  }
+
+  Future<void> setSubagentModelId(String id) async {
+    final normalized = id.trim().isEmpty ? 'auto' : id.trim();
+    state = state.copyWith(subagentModelId: normalized);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_subagentModelPrefsKey, normalized);
+    } catch (_) {}
+  }
 
   Future<void> _restoreCliAgent() async {
     state = state.copyWith(cliAgentId: AgentKind.native.stableId);
@@ -983,10 +1011,64 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     } catch (_) {}
   }
 
-  /// Returns true if [turn] has at least one file edit that can be rolled back
-  /// either from memory or from a persisted `.quantum/checkpoints/<turnId>` backup.
+  /// Captures a lightweight non-invasive Git tree snapshot (tracked + unstaged
+  /// modifications via a temporary index file, plus pre-turn untracked list)
+  /// without modifying `.git/index` or `git stash`. Allows full rollback even
+  /// after arbitrary `runCommand` shell mutations.
+  Future<void> _captureTurnGitSnapshot(
+    String workspace,
+    String guestWorkspace,
+    String turnId,
+  ) async {
+    if (workspace.isEmpty || guestWorkspace.isEmpty) return;
+    try {
+      if (!Directory(p.join(workspace, '.git')).existsSync()) return;
+      final runtime = ref.read(runtimeServiceProvider);
+      final cwd = shellQuote(guestWorkspace);
+      final out = await runtime
+          .runCommand(
+            'cd $cwd && tmpidx=\$(mktemp) && '
+            '(cp .git/index "\$tmpidx" 2>/dev/null || true) && '
+            'GIT_INDEX_FILE="\$tmpidx" git add -u 2>/dev/null || true; '
+            'tree=\$(GIT_INDEX_FILE="\$tmpidx" git write-tree 2>/dev/null); '
+            'rm -f "\$tmpidx"; '
+            'echo "__QIDE_TREE__:\$tree"; '
+            'git ls-files --others --exclude-standard 2>/dev/null | head -n 500',
+          )
+          .timeout(const Duration(seconds: 6));
+      final match = RegExp(
+        r'__QIDE_TREE__:([0-9a-fA-F]{40})',
+      ).firstMatch(out);
+      final treeSha = match?.group(1);
+      if (treeSha == null || treeSha.isEmpty) return;
+
+      final afterMarker = out.substring(match!.end).split('\n');
+      final untracked = <String>[
+        for (final line in afterMarker)
+          if (line.trim().isNotEmpty && !line.trim().startsWith('.quantum/'))
+            line.trim(),
+      ];
+
+      final dir = Directory(_checkpointDirForTurn(workspace, turnId));
+      if (!dir.existsSync()) dir.createSync(recursive: true);
+      final manifestFile = File(p.join(dir.path, 'manifest.json'));
+      final manifest = <String, dynamic>{};
+      if (manifestFile.existsSync()) {
+        final decoded = jsonDecode(manifestFile.readAsStringSync());
+        if (decoded is Map) manifest.addAll(decoded.cast<String, dynamic>());
+      }
+      manifest['__gitTreeSha__'] = treeSha;
+      manifest['__gitUntrackedBefore__'] = untracked;
+      manifestFile.writeAsStringSync(jsonEncode(manifest));
+      _pruneOldCheckpoints(workspace);
+    } catch (_) {}
+  }
+
+  /// Returns true if [turn] has file edits or shell-command mutations that can
+  /// be rolled back from memory or from `.quantum/checkpoints/<turnId>`.
   bool canUndoTurn(RoxumConversationTurn turn) {
-    if (turn.fileEdits.isEmpty) return false;
+    final ranShell = turn.toolCalls.any((c) => c.name == 'runCommand');
+    if (turn.fileEdits.isEmpty && !ranShell) return false;
     final hasInMemory = turn.fileEdits.any(
       (e) =>
           (!e.restored && (e.originalContent.isNotEmpty || !e.existedBefore)) ||
@@ -999,15 +1081,17 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final manifestFile = File(
         p.join(_checkpointDirForTurn(workspace, turn.id), 'manifest.json'),
       );
-      return manifestFile.existsSync();
+      if (!manifestFile.existsSync()) return false;
+      if (turn.fileEdits.isNotEmpty) return true;
+      final decoded = jsonDecode(manifestFile.readAsStringSync());
+      return decoded is Map && decoded['__gitTreeSha__'] is String;
     } catch (_) {
       return false;
     }
   }
 
-  /// Reverts all revertible file edits made during a single [turn] (using
-  /// in-memory originals or persisted `.quantum/checkpoints/<turnId>` backups)
-  /// and returns the number of restored/deleted files.
+  /// Reverts all revertible file edits and (when available) Git tree snapshot
+  /// mutations made during [turn], returning the number of restored items.
   Future<int> undoTurnEdits(RoxumConversationTurn turn) async {
     var reverted = 0;
     final nextPending = Map<String, RoxumPendingEdit>.from(state.pendingEdits);
@@ -1079,6 +1163,58 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       }
       nextPending.remove(edit.filePath);
     }
+
+    // If a Git snapshot exists and the turn ran shell commands (or had no
+    // direct file backups), restore the pre-turn Git tree and remove only
+    // newly created untracked files (never touching `.quantum/` or gitignored).
+    final gitTreeSha = diskManifest?['__gitTreeSha__']?.toString();
+    final ranShell = turn.toolCalls.any((c) => c.name == 'runCommand');
+    if (gitTreeSha != null &&
+        RegExp(r'^[0-9a-fA-F]{40}$').hasMatch(gitTreeSha) &&
+        workspace.isNotEmpty &&
+        (ranShell || reverted == 0)) {
+      try {
+        final runtime = ref.read(runtimeServiceProvider);
+        final guestWorkspace = runtime.toProotPath(workspace);
+        if (guestWorkspace.isNotEmpty) {
+          final cwd = shellQuote(guestWorkspace);
+          await runtime
+              .runCommand('cd $cwd && git checkout $gitTreeSha -- .')
+              .timeout(const Duration(seconds: 10));
+          final beforeUntracked =
+              (diskManifest?['__gitUntrackedBefore__'] as List?)
+                  ?.map((e) => e.toString())
+                  .toSet() ??
+              <String>{};
+          final currentUntrackedOut = await runtime
+              .runCommand(
+                'cd $cwd && git ls-files --others --exclude-standard 2>/dev/null | head -n 500',
+              )
+              .timeout(const Duration(seconds: 6));
+          for (final rel in currentUntrackedOut.split('\n')) {
+            final trimmed = rel.trim();
+            if (trimmed.isEmpty ||
+                trimmed.startsWith('.quantum/') ||
+                beforeUntracked.contains(trimmed)) {
+              continue;
+            }
+            final f = File(p.join(workspace, trimmed));
+            if (await f.exists()) {
+              await f.delete();
+            }
+          }
+          for (final open in ref.read(editorProvider).openFiles) {
+            await ref
+                .read(editorProvider.notifier)
+                .reloadFileFromDisk(open.path);
+          }
+          if (reverted == 0) reverted = 1;
+        }
+      } catch (e) {
+        TalkerService.warning('[RoxumChat] Git snapshot restore failed: $e');
+      }
+    }
+
     state = state.copyWith(pendingEdits: nextPending);
     if (reverted > 0) {
       if (checkpointDir != null) {
@@ -2105,6 +2241,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final editedPaths = <String>{};
       final callArgs = <String, Map<String, dynamic>>{};
       String? lastDiagnostics;
+      var dirtySinceLastDiag = false;
       const editToolNames = {
         'writeFile',
         'createFile',
@@ -2119,6 +2256,19 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         'insertAtLine',
         'replaceAllInFile',
       };
+
+      int countDiagErrors(String diagText) {
+        final m = RegExp(r'(\d+)\s+error\(s\)').firstMatch(diagText);
+        if (m != null) return int.tryParse(m.group(1) ?? '') ?? 0;
+        return RegExp(
+          r'^\s*error\b',
+          multiLine: true,
+        ).allMatches(diagText).length;
+      }
+
+      if (isAgentMode && workspace.isNotEmpty) {
+        await _captureTurnGitSnapshot(workspace, guestWorkspace, turnId);
+      }
 
       final stepTextBuffer = StringBuffer();
       final reasoningBuffer = StringBuffer();
@@ -2194,6 +2344,38 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         ]);
       }
 
+      // Programmatic Zero-Error Loop: before accepting a final answer after
+      // code edits, verify analyzer diagnostics and feed any errors back into
+      // the loop so the agent fixes them automatically.
+      Future<String?> runZeroErrorGate() async {
+        if (!isAgentMode || editedPaths.isEmpty) return null;
+        if (dirtySinceLastDiag || lastDiagnostics == null) {
+          final diagTool = agentTools
+              .where(
+                (t) => t.name == 'getLspDiagnostics' || t.name == 'diagnostics',
+              )
+              .firstOrNull;
+          if (diagTool == null) return null;
+          setStatus('Zero-Error Loop: проверяю диагностику…');
+          try {
+            lastDiagnostics = await diagTool.run(const {});
+            dirtySinceLastDiag = false;
+          } catch (_) {
+            return null;
+          }
+        }
+        final diag = lastDiagnostics ?? '';
+        final errCount = countDiagErrors(diag);
+        if (errCount <= 0) return null;
+        final excerpt = diag.length > 2200
+            ? '${diag.substring(0, 2200)}\n…'
+            : diag;
+        return '[Zero-Error Loop — automatic IDE diagnostics]\n'
+            'Static analysis found $errCount error(s) after your edits:\n'
+            '$excerpt\n\n'
+            'Fix every error now and re-verify before giving your final answer.';
+      }
+
       // Unlimited steps (`maxSteps: null`): complex multi-file tasks run to
       // completion without arbitrary cutoffs; stagnation guardrails and user
       // stop remain active at all times.
@@ -2220,6 +2402,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             deferredTools: deferredMcpTools,
             enableToolSearch: isToolMode,
             supportsVision: model.supportsVision,
+            beforeFinish: isAgentMode ? runZeroErrorGate : null,
             extraCoreTools: extraCoreTools,
             policy: ps.ConfirmationPolicy.autonomous,
             cancelToken: cancelToken,
@@ -2284,11 +2467,13 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               final a = callArgs[call.id];
               final p = (a?['filePath'] ?? a?['path'])?.toString();
               if (p != null && p.isNotEmpty) editedPaths.add(p);
+              dirtySinceLastDiag = true;
             }
             if (call.name == 'getLspDiagnostics' ||
                 call.name == 'diagnostics' ||
                 call.name == 'verifyProject') {
               lastDiagnostics = result;
+              dirtySinceLastDiag = false;
             }
             final recordId = callRecordIds.putIfAbsent(
               call.id,
@@ -2487,7 +2672,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               ? 'Quantum IDE · План готов'
               : 'Quantum IDE · Задача выполнена';
           final notifBody = editedPaths.isNotEmpty
-              ? 'Изменено файлов: ${editedPaths.length}. Откройте чат для просмотра.'
+              ? 'Изменено файлов: ${editedPaths.length}. Нажмите «Открыть diff» для просмотра.'
               : (cleanedAnswer.length > 110
                     ? '${cleanedAnswer.substring(0, 110)}…'
                     : cleanedAnswer);
@@ -2499,6 +2684,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                   content: notifBody.isEmpty
                       ? 'Агент завершил работу'
                       : notifBody,
+                  hasDiff: editedPaths.isNotEmpty,
                 ),
           );
         }
@@ -2866,10 +3052,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       );
     }
 
-    // Isolated read-only subagent tool (research / reviewer) so large codebase
-    // exploration does not pollute the main agent's context window. Supports
-    // parallel invocations in one step (since risk is read-only) and routes
-    // lightweight research tasks to a fast/economical model via SmartModelRouter.
+    // Isolated subagent tool (research / reviewer / tester) so large codebase
+    // exploration or test audits do not pollute the main agent's context.
+    // Supports parallel invocations in one step (since risk is safe) and
+    // routes helper tasks via SmartModelRouter (auto or user-chosen model).
     if (seenNames.add('delegateSubagent')) {
       const readOnlyNames = {
         'readFile',
@@ -2889,23 +3075,29 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final readOnlyTools = tools
           .where((t) => readOnlyNames.contains(t.name))
           .toList(growable: false);
+      final testerTools = tools
+          .where(
+            (t) => readOnlyNames.contains(t.name) || t.name == 'verifyProject',
+          )
+          .toList(growable: false);
       tools.add(
         ps.AgentTool(
           name: 'delegateSubagent',
           description:
-              'Runs an isolated read-only subagent ("research" or "reviewer") '
-              'in a separate context window to explore files, search symbols, or '
-              'audit code/diffs and return a concise structured report. '
-              'You may invoke multiple `delegateSubagent` calls in parallel in '
-              'one step to investigate independent modules simultaneously.',
+              'Runs an isolated subagent ("research", "reviewer", or "tester") '
+              'in a separate context window to explore files, search symbols, '
+              'audit code/diffs, or run verification/test audits and return a '
+              'concise structured report. You may invoke multiple '
+              '`delegateSubagent` calls in parallel in one step to investigate '
+              'independent modules simultaneously.',
           inputSchema: const {
             'type': 'object',
             'properties': {
               'role': {
                 'type': 'string',
-                'enum': ['research', 'reviewer'],
+                'enum': ['research', 'reviewer', 'tester'],
                 'description':
-                    'Subagent role: "research" for codebase exploration or "reviewer" for code/diff review.',
+                    'Subagent role: "research" for codebase exploration, "reviewer" for code/diff review, or "tester" for running analyze/tests and auditing coverage.',
               },
               'task': {
                 'type': 'string',
@@ -2929,17 +3121,27 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               primary: model,
               available: allAvailable,
               role: role,
+              preferredModelId: state.subagentModelId,
             );
-            final subPrompt = role == 'reviewer'
-                ? 'You are a focused read-only Code Reviewer subagent inside '
-                      'QuantumIDE (workspace: $workspace). Inspect diffs, code, '
-                      'and diagnostics using read-only tools. Report concrete '
-                      'bugs, edge cases, and exact file:line references concisely.'
-                : 'You are a focused read-only Codebase Research subagent '
-                      'inside QuantumIDE (workspace: $workspace). Use parallel '
-                      'read-only tools (`findSymbol`, `findReferences`, `readFilesBatch`, '
-                      '`grepInFiles`) to explore files and symbols, then return '
-                      'a concise structured report with exact file paths and line numbers.';
+            final subPrompt = switch (role) {
+              'reviewer' =>
+                'You are a focused read-only Code Reviewer subagent inside '
+                    'QuantumIDE (workspace: $workspace). Inspect diffs, code, '
+                    'and diagnostics using read-only tools. Report concrete '
+                    'bugs, edge cases, and exact file:line references concisely.',
+              'tester' =>
+                'You are a focused QA & Testing subagent inside QuantumIDE '
+                    '(workspace: $workspace). Run `verifyProject` / `getLspDiagnostics`, '
+                    'inspect existing tests and target code, and return exact '
+                    'failure traces, missing edge cases, and ready-to-add test specs.',
+              _ =>
+                'You are a focused read-only Codebase Research subagent '
+                    'inside QuantumIDE (workspace: $workspace). Use parallel '
+                    'read-only tools (`findSymbol`, `findReferences`, `readFilesBatch`, '
+                    '`grepInFiles`) to explore files and symbols, then return '
+                    'a concise structured report with exact file paths and line numbers.',
+            };
+            final subTools = role == 'tester' ? testerTools : readOnlyTools;
             final subProvider = _buildPocketStrikeProvider(subModel);
             final subBuffer = StringBuffer();
             String? subError;
@@ -2962,7 +3164,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                 systemPrompt: subPrompt,
                 reasoningEffort: effortForModel(subModel),
               ),
-              tools: readOnlyTools,
+              tools: subTools,
               policy: ps.ConfirmationPolicy.autonomous,
               cancelToken: _activeCancelToken,
               requestConfirmation: (tool, call) async => ConfirmResult.allow,

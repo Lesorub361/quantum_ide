@@ -153,6 +153,44 @@ void bootstrapApp() {}
       );
       expect(picked.id, freeModel.id);
     });
+
+    test('honors manual preferredModelId override ("primary" and explicit model)', () {
+      final flagship = makeModel(
+        id: 'or:claude-opus-4',
+        model: 'anthropic/claude-opus-4',
+        promptPrice: 15.0,
+      );
+      final fast = makeModel(
+        id: 'or:gemini-2.5-flash',
+        model: 'google/gemini-2.5-flash',
+        promptPrice: 0.15,
+      );
+      final custom = makeModel(
+        id: 'or:deepseek-v3',
+        model: 'deepseek/deepseek-chat',
+        promptPrice: 0.25,
+      );
+
+      expect(
+        SmartModelRouter.pickForSubagent(
+          primary: flagship,
+          available: [flagship, fast, custom],
+          role: 'tester',
+          preferredModelId: 'primary',
+        ).id,
+        flagship.id,
+      );
+
+      expect(
+        SmartModelRouter.pickForSubagent(
+          primary: flagship,
+          available: [flagship, fast, custom],
+          role: 'tester',
+          preferredModelId: custom.id,
+        ).id,
+        custom.id,
+      );
+    });
   });
 
   group('Persistent Red/Green Diffs & UI Preview helpers', () {

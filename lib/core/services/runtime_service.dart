@@ -5099,17 +5099,46 @@ echo "=== QuantumIDE ARM64 Environment Configuration Finished ==="
     }
   }
 
+  static const _agentEventsChannel = MethodChannel(
+    'com.example.quantum_ide/agent_events',
+  );
+  final StreamController<void> _openAgentDiffController =
+      StreamController<void>.broadcast();
+  bool _agentEventsWired = false;
+
+  /// Fires whenever the user taps "Открыть diff" on a completion notification.
+  Stream<void> get onOpenAgentDiff {
+    _ensureAgentEventsListening();
+    return _openAgentDiffController.stream;
+  }
+
+  void _ensureAgentEventsListening() {
+    if (_agentEventsWired) return;
+    _agentEventsWired = true;
+    try {
+      _agentEventsChannel.setMethodCallHandler((call) async {
+        if (call.method == 'onOpenAgentDiff' &&
+            !_openAgentDiffController.isClosed) {
+          _openAgentDiffController.add(null);
+        }
+      });
+    } catch (_) {}
+  }
+
   /// Posts a completion notification on Android so long autonomous agent runs
   /// (builds, refactors, tests) alert the user even when the screen is off.
   Future<void> showAgentNotification({
     required String title,
     required String content,
+    bool hasDiff = false,
   }) async {
+    _ensureAgentEventsListening();
     try {
       if (!Platform.isAndroid) return;
       await _channel.invokeMethod('showAgentNotification', {
         'title': title,
         'content': content,
+        'hasDiff': hasDiff,
       });
     } catch (e) {
       debugPrint('showAgentNotification error: $e');

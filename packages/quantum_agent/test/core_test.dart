@@ -420,6 +420,45 @@ void main() {
       expect(secondStepMessages!.last.content, '[Visual preview attached]');
       expect(secondStepMessages![secondStepMessages!.length - 2].role, Role.tool);
     });
+
+    test('beforeFinish Zero-Error Loop bounces agent back until diagnostics pass', () async {
+      var step = 0;
+      var gateChecks = 0;
+      final provider = _ScriptedUsageProvider((req) async* {
+        step++;
+        if (step == 1) {
+          yield const TextDelta('Done with broken syntax.');
+          yield const StreamDone();
+        } else {
+          yield const TextDelta('Fixed all analyzer errors!');
+          yield const StreamDone();
+        }
+      });
+
+      final loop = AgentLoop(
+        provider: provider,
+        model: 'test-model',
+        tools: const [],
+        permissions: PermissionPolicy(mode: PermissionMode.autonomous),
+        beforeFinish: () async {
+          gateChecks++;
+          if (gateChecks == 1) {
+            return 'Analyzer found 1 error in main.dart: missing semicolon.';
+          }
+          return null;
+        },
+      );
+
+      AgentFinished? finished;
+      await for (final ev in loop.run(const [Message.user('fix app')])) {
+        if (ev is AgentFinished) finished = ev;
+      }
+      expect(finished, isNotNull);
+      expect(finished!.reason, FinishReason.completed);
+      expect(step, 2);
+      expect(gateChecks, 2);
+      expect(finished.messages.last.content, 'Fixed all analyzer errors!');
+    });
   });
 }
 
