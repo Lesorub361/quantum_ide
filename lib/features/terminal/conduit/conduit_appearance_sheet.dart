@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
+import 'package:quantum_ide/core/theme/bundled_fonts.dart';
 import 'package:quantum_ide/core/theme/conduit_palette.dart';
-import 'package:quantum_ide/core/theme/conduit_terminal_appearance.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 
 /// Resolves an [AppPalette] from QuantumIDE's `terminalTheme` setting name.
@@ -19,24 +19,10 @@ AppPalette resolveConduitPalette(String themeName) {
   };
 }
 
-/// Resolves a font family string for `conduit_vt` `TerminalStyle`.
-String resolveConduitFontFamily(String fontName) {
-  return switch (fontName) {
-    'Nerd Font' || 'AtkynsonMonoNerdFontMono' => 'AtkynsonMonoNerdFontMono',
-    'JetBrains Mono' || 'jetBrainsMono' => 'jetBrainsMono',
-    'Fira Code' || 'firaCode' => 'firaCode',
-    'Cascadia Code' || 'cascadia' => 'cascadia',
-    'Hack' || 'hack' => 'hack',
-    'Source Code Pro' ||
-    'IBM Plex Mono' ||
-    'Space Mono' ||
-    'Roboto Mono' ||
-    'Ubuntu Mono' ||
-    'Inconsolata' => fontName,
-    'System mono' || 'monospace' => 'monospace',
-    _ => 'AtkynsonMonoNerdFontMono',
-  };
-}
+/// Resolves a font family string for `conduit_vt` `TerminalStyle` using exact
+/// bundled `pubspec.yaml` families so offline builds never break.
+String resolveConduitFontFamily(String fontName) =>
+    resolveBundledMonoFont(fontName);
 
 /// Live interactive 3-mode demonstration preview for Terminal, Code Editor & App UI.
 class ConduitThemeLivePreview extends StatefulWidget {
@@ -313,12 +299,13 @@ class _ConduitThemeLivePreviewState extends State<ConduitThemeLivePreview> {
 
 /// Shows Conduit's terminal appearance & palette switcher bottom sheet.
 Future<void> showConduitAppearanceSheet(BuildContext context, WidgetRef ref) {
+  final scheme = Theme.of(context).colorScheme;
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: const Color(0xFF14161F),
+    backgroundColor: scheme.surfaceContainerHigh,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
     ),
     builder: (_) => const _ConduitAppearanceSheet(),
   );
@@ -330,46 +317,44 @@ class _ConduitAppearanceSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final scheme = Theme.of(context).colorScheme;
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
     final currentPalette = resolveConduitPalette(settings.terminalTheme);
-    final fontSize = clampTerminalFontSize(settings.terminalFontSize);
-    final sectionStyle = GoogleFonts.inter(
+    final fontSize = settings.terminalFontSize.clamp(
+      kTerminalFontSizeMin,
+      kTerminalFontSizeMax,
+    );
+    final bgOpacity = settings.terminalBackgroundOpacity.clamp(0.65, 1.0);
+    final sectionStyle = TextStyle(
       fontSize: 13,
-      fontWeight: FontWeight.w600,
-      color: Colors.white,
+      fontWeight: FontWeight.w700,
+      color: scheme.onSurface,
     );
-    final subtitleStyle = GoogleFonts.inter(
+    final subtitleStyle = TextStyle(
       fontSize: 11.5,
-      color: Colors.white60,
+      color: scheme.onSurfaceVariant,
     );
-
-    const fonts = [
-      (label: 'Nerd Font (Conduit)', value: 'AtkynsonMonoNerdFontMono'),
-      (label: 'JetBrains Mono', value: 'JetBrains Mono'),
-      (label: 'Fira Code', value: 'Fira Code'),
-      (label: 'Source Code Pro', value: 'Source Code Pro'),
-      (label: 'IBM Plex Mono', value: 'IBM Plex Mono'),
-      (label: 'Space Mono', value: 'Space Mono'),
-      (label: 'Roboto Mono', value: 'Roboto Mono'),
-      (label: 'Ubuntu Mono', value: 'Ubuntu Mono'),
-      (label: 'Inconsolata', value: 'Inconsolata'),
-      (label: 'System Mono', value: 'monospace'),
-    ];
 
     const presets = [
       (name: 'Cyber Tokyo', term: 'tokyoNight', ed: 'tokyo-night', font: 'JetBrains Mono'),
-      (name: 'Catppuccin Mocha', term: 'catppuccin', ed: 'catppuccin-mocha', font: 'Fira Code'),
-      (name: 'Nordic Frost', term: 'nord', ed: 'nord', font: 'IBM Plex Mono'),
+      (name: 'Catppuccin Mocha', term: 'catppuccin', ed: 'catppuccin', font: 'Fira Code'),
+      (name: 'Nordic Frost', term: 'nord', ed: 'nord', font: 'JetBrains Mono'),
       (name: 'Dracula Pro', term: 'dracula', ed: 'dracula', font: 'JetBrains Mono'),
-      (name: 'Matrix Forest', term: 'everforest', ed: 'monokai-sublime', font: 'Source Code Pro'),
+      (name: 'Matrix Forest', term: 'everforest', ed: 'monokai', font: 'Source Code Pro'),
+    ];
+
+    const cursorStyles = [
+      (id: 'block', label: 'Блок ▊'),
+      (id: 'bar', label: 'Линия │'),
+      (id: 'underline', label: 'Линия _'),
     ];
 
     return DraggableScrollableSheet(
       expand: false,
-      initialChildSize: 0.72,
+      initialChildSize: 0.76,
       minChildSize: 0.45,
-      maxChildSize: 0.92,
+      maxChildSize: 0.94,
       builder: (context, scrollController) {
         return SafeArea(
           child: ListView(
@@ -381,7 +366,7 @@ class _ConduitAppearanceSheet extends ConsumerWidget {
                   width: 38,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.white24,
+                    color: scheme.outlineVariant,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -389,16 +374,16 @@ class _ConduitAppearanceSheet extends ConsumerWidget {
               const SizedBox(height: 14),
               Text(
                 l10n.conduitAppearanceTitle,
-                style: GoogleFonts.outfit(
+                style: TextStyle(
                   fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  color: scheme.onSurface,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 l10n.conduitAppearanceSubtitle,
-                style: GoogleFonts.inter(fontSize: 12, color: Colors.white60),
+                style: subtitleStyle,
               ),
               const SizedBox(height: 14),
               ConduitThemeLivePreview(
@@ -416,8 +401,8 @@ class _ConduitAppearanceSheet extends ConsumerWidget {
                   for (final preset in presets)
                     ActionChip(
                       label: Text(preset.name),
-                      backgroundColor: currentPalette.panel,
-                      side: BorderSide(color: currentPalette.border),
+                      backgroundColor: scheme.surfaceContainerLowest,
+                      side: BorderSide(color: scheme.outlineVariant),
                       onPressed: () => notifier.applyWorkspacePreset(
                         terminalTheme: preset.term,
                         editorTheme: preset.ed,
@@ -435,38 +420,67 @@ class _ConduitAppearanceSheet extends ConsumerWidget {
                 activeThumbColor: currentPalette.accent,
                 onChanged: (v) => notifier.setSyncAppWithTerminalPalette(v),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Text(
                 l10n.conduitFontSizeLabel(fontSize.toStringAsFixed(1)),
                 style: sectionStyle,
               ),
               Slider(
                 value: fontSize,
-                min: 8.0,
-                max: 24.0,
-                divisions: 32,
+                min: kTerminalFontSizeMin,
+                max: kTerminalFontSizeMax,
+                divisions: 40,
                 activeColor: currentPalette.accent,
                 onChanged: (v) => notifier.setTerminalFontSize(v),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Text(l10n.conduitFontLabel, style: sectionStyle),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final f in fonts)
+                  for (final f in kBundledMonoFonts)
                     ChoiceChip(
                       label: Text(f.label),
                       selected:
-                          resolveConduitFontFamily(settings.terminalFontFamily) ==
-                              resolveConduitFontFamily(f.value),
-                      selectedColor: currentPalette.accent.withValues(alpha: 0.25),
-                      onSelected: (_) => notifier.setTerminalFontFamily(f.value),
+                          resolveBundledMonoFont(settings.terminalFontFamily) ==
+                              f.assetFamily,
+                      selectedColor: currentPalette.accent.withValues(alpha: 0.22),
+                      onSelected: (_) => notifier.setTerminalFontFamily(f.id),
                     ),
                 ],
               ),
               const SizedBox(height: 14),
+              Text('Стиль курсора терминала', style: sectionStyle),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final c in cursorStyles)
+                    ChoiceChip(
+                      label: Text(c.label),
+                      selected: settings.terminalCursorStyle == c.id,
+                      selectedColor: currentPalette.accent.withValues(alpha: 0.22),
+                      onSelected: (_) => notifier.setTerminalCursorStyle(c.id),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Непрозрачность фона терминала (${(bgOpacity * 100).round()}%)',
+                style: sectionStyle,
+              ),
+              Slider(
+                value: bgOpacity,
+                min: 0.65,
+                max: 1.0,
+                divisions: 7,
+                activeColor: currentPalette.accent,
+                onChanged: (v) => notifier.setTerminalBackgroundOpacity(v),
+              ),
+              const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(

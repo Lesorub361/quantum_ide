@@ -1,10 +1,22 @@
 import 'package:conduit_vt/conduit_vt.dart';
 import 'package:flutter/material.dart';
+import 'package:quantum_ide/core/services/settings_service.dart';
+import 'package:quantum_ide/core/theme/bundled_fonts.dart';
 import 'package:quantum_ide/core/theme/conduit_palette.dart';
 
+/// Maps a persisted cursor-style preference (`'block' | 'bar' | 'underline'`)
+/// to `conduit_vt`'s [TerminalCursorType].
+TerminalCursorType resolveTerminalCursorType(String style) {
+  return switch (style) {
+    'bar' => TerminalCursorType.verticalBar,
+    'underline' => TerminalCursorType.underline,
+    _ => TerminalCursorType.block,
+  };
+}
+
 /// Terminal rendering surface powered by `conduit_vt` (`TerminalView`)
-/// with built-in selection loupe (magnifying glass), pinch-to-zoom, and
-/// Conduit color palettes.
+/// with built-in selection loupe, pinch-to-zoom, cursor style, opacity,
+/// offline bundled fonts, and Conduit color palettes.
 class ConduitTerminalSurface extends StatefulWidget {
   const ConduitTerminalSurface({
     required this.terminal,
@@ -20,6 +32,8 @@ class ConduitTerminalSurface extends StatefulWidget {
     this.onTapUp,
     this.onSecondaryTapDown,
     this.customTheme,
+    this.cursorType = TerminalCursorType.block,
+    this.backgroundOpacity = 1.0,
     this.hardwareKeyboardOnly = false,
     this.autoResize = true,
     super.key,
@@ -38,6 +52,8 @@ class ConduitTerminalSurface extends StatefulWidget {
   final void Function(TapUpDetails, CellOffset)? onTapUp;
   final void Function(TapDownDetails, CellOffset)? onSecondaryTapDown;
   final TerminalTheme? customTheme;
+  final TerminalCursorType cursorType;
+  final double backgroundOpacity;
   final bool hardwareKeyboardOnly;
   final bool autoResize;
 
@@ -94,8 +110,10 @@ class _ConduitTerminalSurfaceState extends State<ConduitTerminalSurface> {
         startFontSize == null) {
       return;
     }
-    final rawSize =
-        (startFontSize * (_pinchDistance / startDistance)).clamp(8.0, 26.0);
+    final rawSize = (startFontSize * (_pinchDistance / startDistance)).clamp(
+      kTerminalFontSizeMin,
+      kTerminalFontSizeMax,
+    );
     final quantized = (rawSize * 2.0).round() / 2.0;
     if ((quantized - widget.fontSize).abs() >= 0.45) {
       widget.onFontSizeChanged(quantized);
@@ -120,49 +138,50 @@ class _ConduitTerminalSurfaceState extends State<ConduitTerminalSurface> {
   Widget build(BuildContext context) {
     final effectiveTheme =
         widget.customTheme ?? widget.palette.terminalThemeFor(widget.brightness);
+    final resolvedFamily = resolveBundledMonoFont(widget.fontFamily);
+    final opacity = widget.backgroundOpacity.clamp(0.65, 1.0);
+    final safeSize = widget.fontSize.clamp(
+      kTerminalFontSizeMin,
+      kTerminalFontSizeMax,
+    );
 
     return RepaintBoundary(
       child: ClipRect(
         child: ColoredBox(
-          color: effectiveTheme.background,
+          color: effectiveTheme.background.withValues(alpha: opacity),
           child: Listener(
-          behavior: HitTestBehavior.translucent,
-          onPointerDown: _handlePointerDown,
-          onPointerMove: _handlePointerMove,
-          onPointerUp: _handlePointerEnd,
-          onPointerCancel: _handlePointerEnd,
-          child: TerminalView(
-            widget.terminal,
-            controller: widget.controller,
-            focusNode: widget.focusNode,
-            autofocus: widget.autofocus,
-            autoResize: widget.autoResize,
-            deleteDetection: true,
-            hardwareKeyboardOnly: widget.hardwareKeyboardOnly,
-            keyboardType: widget.hardwareKeyboardOnly
-                ? TextInputType.none
-                : TextInputType.visiblePassword,
-            theme: effectiveTheme,
-            textStyle: TerminalStyle(
-              fontFamily: widget.fontFamily,
-              fontSize: widget.fontSize,
-              fontFamilyFallback: const [
-                'AtkynsonMonoNerdFontMono',
-                'SymbolsNerdFont',
-                'jetBrainsMono',
-                'firaCode',
-                'monospace',
-              ],
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: _handlePointerDown,
+            onPointerMove: _handlePointerMove,
+            onPointerUp: _handlePointerEnd,
+            onPointerCancel: _handlePointerEnd,
+            child: TerminalView(
+              widget.terminal,
+              controller: widget.controller,
+              focusNode: widget.focusNode,
+              autofocus: widget.autofocus,
+              autoResize: widget.autoResize,
+              deleteDetection: true,
+              hardwareKeyboardOnly: widget.hardwareKeyboardOnly,
+              keyboardType: widget.hardwareKeyboardOnly
+                  ? TextInputType.none
+                  : TextInputType.visiblePassword,
+              theme: effectiveTheme,
+              backgroundOpacity: opacity,
+              textStyle: TerminalStyle(
+                fontFamily: resolvedFamily,
+                fontSize: safeSize,
+                fontFamilyFallback: kBundledMonoFallbacks,
+              ),
+              padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
+              cursorType: widget.cursorType,
+              alwaysShowCursor: true,
+              simulateScroll: true,
+              onTapUp: widget.onTapUp,
+              onSecondaryTapDown: widget.onSecondaryTapDown,
             ),
-            padding: const EdgeInsets.fromLTRB(6, 4, 6, 4),
-            cursorType: TerminalCursorType.block,
-            alwaysShowCursor: true,
-            simulateScroll: true,
-            onTapUp: widget.onTapUp,
-            onSecondaryTapDown: widget.onSecondaryTapDown,
           ),
         ),
-      ),
       ),
     );
   }

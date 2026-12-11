@@ -233,6 +233,44 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     requiresWriteAccess: false,
     defaultEnabled: true,
   ),
+  AgenticToolSpec(
+    name: 'listPlugins',
+    label: 'Список плагинов IDE',
+    description:
+        'Показывает установленные плагины QuantumIDE, их статус, состав и ошибки JSON.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+  ),
+  AgenticToolSpec(
+    name: 'getPluginSchema',
+    label: 'Схема плагинов IDE',
+    description:
+        'Возвращает актуальную JSON-схему плагинов, доступные иконки, действия кнопок и секции интерфейса.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+  ),
+  AgenticToolSpec(
+    name: 'upsertPlugin',
+    label: 'Создать / обновить плагин IDE',
+    description:
+        'Валидирует JSON-плагин, сохраняет его в .quantum/plugins/<id>.json и мгновенно применяет в IDE.',
+    requiresWriteAccess: true,
+    defaultEnabled: true,
+  ),
+  AgenticToolSpec(
+    name: 'togglePlugin',
+    label: 'Вкл / выкл плагин IDE',
+    description: 'Включает или отключает установленный плагин QuantumIDE.',
+    requiresWriteAccess: true,
+    defaultEnabled: true,
+  ),
+  AgenticToolSpec(
+    name: 'deletePlugin',
+    label: 'Удалить плагин IDE',
+    description: 'Удаляет JSON-плагин QuantumIDE с диска и обновляет интерфейс.',
+    requiresWriteAccess: true,
+    defaultEnabled: true,
+  ),
 ];
 
 Map<String, bool> normalizeAgenticToolSelections(

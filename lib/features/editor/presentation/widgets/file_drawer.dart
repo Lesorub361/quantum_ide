@@ -181,11 +181,14 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
         icon: Icon(LucideIcons.ellipsis, size: iconSize, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
         padding: EdgeInsets.zero,
         tooltip: l10n.actionsTooltip,
-        color: const Color(0xFF1E2230),
-        elevation: 8,
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        elevation: 10,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-          side: BorderSide(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1), width: 0.5),
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant,
+            width: 0.8,
+          ),
         ),
         onSelected: (value) {
           switch (value) {
@@ -268,7 +271,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
             height: 36,
             child: Row(
               children: [
-                const Icon(LucideIcons.cloud_download, size: 15, color: Color(0xFF10B981)),
+                Icon(LucideIcons.cloud_download, size: 15, color: Theme.of(context).colorScheme.tertiary),
                 const SizedBox(width: 10),
                 Text(l10n.downloadFromGitMenu, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface)),
               ],
@@ -290,7 +293,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
             height: 36,
             child: Row(
               children: [
-                const Icon(LucideIcons.sparkles, size: 15, color: Colors.amberAccent),
+                Icon(LucideIcons.sparkles, size: 15, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 10),
                 Text(l10n.cleanBuildCache, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface)),
               ],
@@ -354,29 +357,30 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
     }
 
     final l10n = AppLocalizations.of(context)!;
+    final scheme = Theme.of(context).colorScheme;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: const Color(0xFF151922),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        backgroundColor: scheme.surfaceContainerHigh,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           l10n.cleanBuildCacheTitle,
-          style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 15, fontWeight: FontWeight.bold),
+          style: TextStyle(color: scheme.onSurface, fontSize: 15, fontWeight: FontWeight.bold),
         ),
         content: Text(
           l10n.cleanBuildCacheConfirm(_formatBytes(totalBytes)),
-          style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), fontSize: 12.5),
+          style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12.5),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx, false),
-            child: Text(l10n.cancel, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54))),
+            child: Text(l10n.cancel, style: TextStyle(color: scheme.onSurfaceVariant)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx, true),
             child: Text(
               l10n.cleanBuildCache,
-              style: const TextStyle(color: Colors.amberAccent, fontWeight: FontWeight.bold),
+              style: TextStyle(color: scheme.primary, fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -390,18 +394,18 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
       } catch (_) {}
     }
     if (!context.mounted) return;
+    setState(() => _treeRefreshSeed++);
+    ref.read(fileTreeRefreshProvider.notifier).state++;
     ref.read(fileExplorerProvider.notifier).scanDirectory(workspacePath);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(l10n.cleanBuildCacheDone(_formatBytes(totalBytes)))),
     );
   }
 
-  static const _primaryActivitySections = {
-    'explorer',
-    'search',
-    'git',
-    'problems',
-  };
+  static const int _maxPrimaryActivityIcons = 5;
+
+  static String _normalizeSectionId(String raw) =>
+      raw == 'live_share' ? 'liveShare' : raw;
 
   void _activateSection(WidgetRef ref, int index) {
     if (index == 6) {
@@ -430,8 +434,12 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
   }) {
     if (sections.isEmpty) return const SizedBox.shrink();
     const indexOf = <String, int>{
+      'explorer': 0,
+      'search': 1,
       'structure': 2,
       'disk': 3,
+      'problems': 4,
+      'git': 5,
       'preview': 6,
       'packages': 7,
       'liveShare': 10,
@@ -465,7 +473,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                     Icon(
                       _sectionIcon(sec),
                       size: 16,
-                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: 10),
                     Text(
@@ -659,34 +667,42 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
       (s.status?.conflictedFiles.length ?? 0)
     ));
 
+    final scheme = Theme.of(context).colorScheme;
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isTouchLayout = screenWidth < 768;
     final pluginState = ref.watch(quantumPluginServiceProvider);
-    final disabledTabs = pluginState.disabledTabIds;
-    final sidebarOrder = pluginState.sidebarLayout != null && pluginState.sidebarLayout!.sectionOrder.isNotEmpty
+    final disabledTabs = pluginState.disabledTabIds.map(_normalizeSectionId).toSet();
+    final rawOrder = pluginState.sidebarLayout != null &&
+            pluginState.sidebarLayout!.sectionOrder.isNotEmpty
         ? pluginState.sidebarLayout!.sectionOrder
         : const [
-            'explorer', 'search', 'structure', 'disk', 'problems', 'git',
-            'preview', 'packages', 'liveShare', 'plugins', 'appLogs'
+            'explorer', 'search', 'git', 'problems', 'plugins',
+            'structure', 'disk', 'preview', 'packages', 'liveShare', 'appLogs',
           ];
+    final sidebarOrder = rawOrder
+        .map(_normalizeSectionId)
+        .where((s) => s != 'run' && s != 'build')
+        .toList();
+    final enabledSections = sidebarOrder
+        .where((sec) => !disabledTabs.contains(sec))
+        .toList();
+    final primarySections = enabledSections.take(_maxPrimaryActivityIcons).toList();
+    final overflowSections = enabledSections.skip(_maxPrimaryActivityIcons).toList();
 
     final settings = ref.watch(settingsProvider);
-    final drawerPalette = settings.syncAppWithTerminalPalette
-        ? resolveConduitPalette(settings.terminalTheme)
-        : null;
-    final accentColor = drawerPalette?.accent ?? Theme.of(context).colorScheme.primary;
-    final dividerColor = drawerPalette?.border ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06);
+    final accentColor = scheme.primary;
+    final dividerColor = scheme.outlineVariant;
 
     // Activity bar on the left
-    final activityBarWidth = isTouchLayout ? 44.0 : 42.0;
+    final activityBarWidth = isTouchLayout ? 46.0 : 44.0;
     final activityBar = Container(
       width: activityBarWidth,
       decoration: BoxDecoration(
-        color: drawerPalette?.canvas ?? const Color(0xFF090B0F),
+        color: scheme.surfaceContainerLowest,
         border: Border(
           right: BorderSide(
             color: dividerColor,
-            width: 0.5,
+            width: 0.8,
           ),
         ),
       ),
@@ -697,131 +713,124 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
               child: Column(
                 children: [
                   const SizedBox(height: 6),
-                  for (final sec in sidebarOrder) ...[
-                    if (!disabledTabs.contains(sec) &&
-                        _primaryActivitySections.contains(sec)) ...[
-                      if (sec == 'explorer')
-                        _buildActivityIcon(
-                          ref,
-                          0,
-                          LucideIcons.files,
-                          l10n.explorer,
-                          selectedTab == 0,
-                          accentColor: accentColor,
-                          isTouchLayout: isTouchLayout,
-                        ),
-                      if (sec == 'search')
-                        _buildActivityIcon(
-                          ref,
-                          1,
-                          LucideIcons.search,
-                          l10n.search,
-                          selectedTab == 1,
-                          accentColor: accentColor,
-                          isTouchLayout: isTouchLayout,
-                        ),
-                      if (sec == 'structure')
-                        _buildActivityIcon(
-                          ref,
-                          2,
-                          LucideIcons.list,
-                          l10n.structure,
-                          selectedTab == 2,
-                          accentColor: accentColor,
-                          isTouchLayout: isTouchLayout,
-                        ),
-                      if (sec == 'disk')
-                        _buildActivityIcon(
-                          ref,
-                          3,
-                          LucideIcons.chart_pie,
-                          l10n.disk,
-                          selectedTab == 3,
-                          accentColor: accentColor,
-                          isTouchLayout: isTouchLayout,
-                        ),
-                      if (sec == 'problems')
-                        _buildActivityIcon(
-                          ref,
-                          4,
-                          LucideIcons.circle_alert,
-                          l10n.problems,
-                          selectedTab == 4,
-                          accentColor: accentColor,
-                          badgeCount: totalProblems,
-                          badgeColor: problemsBadgeColor,
-                          isTouchLayout: isTouchLayout,
-                        ),
-                      if (sec == 'git')
-                        _buildActivityIcon(
-                          ref,
-                          5,
-                          LucideIcons.git_branch,
-                          'Git',
-                          selectedTab == 5,
-                          accentColor: accentColor,
-                          badgeCount: gitChangesCount,
-                          isTouchLayout: isTouchLayout,
-                        ),
-                      if (sec == 'preview')
-                        _buildActivityIcon(
-                          ref,
-                          6,
-                          LucideIcons.server,
-                          l10n.preview,
-                          ref.watch(floatingPreviewVisibleProvider),
-                          accentColor: accentColor,
-                          isTouchLayout: isTouchLayout,
-                        ),
-                      if (sec == 'packages')
-                        _buildActivityIcon(
-                          ref,
-                          7,
-                          LucideIcons.toy_brick,
-                          l10n.packages,
-                          selectedTab == 7,
-                          accentColor: accentColor,
-                          isTouchLayout: isTouchLayout,
-                        ),
-                      if (sec == 'liveShare')
-                        _buildActivityIcon(
-                          ref,
-                          10,
-                          LucideIcons.users,
-                          l10n.liveShare,
-                          selectedTab == 10,
-                          accentColor: accentColor,
-                          isTouchLayout: isTouchLayout,
-                        ),
-                      if (sec == 'plugins')
-                        _buildActivityIcon(
-                          ref,
-                          11,
-                          LucideIcons.puzzle,
-                          l10n.plugins,
-                          selectedTab == 11,
-                          accentColor: accentColor,
-                          isTouchLayout: isTouchLayout,
-                        ),
-                      if (sec == 'appLogs')
-                        _buildActivityIcon(
-                          ref,
-                          13,
-                          LucideIcons.terminal,
-                          l10n.appLogs,
-                          selectedTab == 13,
-                          accentColor: accentColor,
-                          isTouchLayout: isTouchLayout,
-                        ),
-                    ],
+                  for (final sec in primarySections) ...[
+                    if (sec == 'explorer')
+                      _buildActivityIcon(
+                        ref,
+                        0,
+                        LucideIcons.files,
+                        l10n.explorer,
+                        selectedTab == 0,
+                        accentColor: accentColor,
+                        isTouchLayout: isTouchLayout,
+                      ),
+                    if (sec == 'search')
+                      _buildActivityIcon(
+                        ref,
+                        1,
+                        LucideIcons.search,
+                        l10n.search,
+                        selectedTab == 1,
+                        accentColor: accentColor,
+                        isTouchLayout: isTouchLayout,
+                      ),
+                    if (sec == 'structure')
+                      _buildActivityIcon(
+                        ref,
+                        2,
+                        LucideIcons.list,
+                        l10n.structure,
+                        selectedTab == 2,
+                        accentColor: accentColor,
+                        isTouchLayout: isTouchLayout,
+                      ),
+                    if (sec == 'disk')
+                      _buildActivityIcon(
+                        ref,
+                        3,
+                        LucideIcons.chart_pie,
+                        l10n.disk,
+                        selectedTab == 3,
+                        accentColor: accentColor,
+                        isTouchLayout: isTouchLayout,
+                      ),
+                    if (sec == 'problems')
+                      _buildActivityIcon(
+                        ref,
+                        4,
+                        LucideIcons.circle_alert,
+                        l10n.problems,
+                        selectedTab == 4,
+                        accentColor: accentColor,
+                        badgeCount: totalProblems,
+                        badgeColor: problemsBadgeColor,
+                        isTouchLayout: isTouchLayout,
+                      ),
+                    if (sec == 'git')
+                      _buildActivityIcon(
+                        ref,
+                        5,
+                        LucideIcons.git_branch,
+                        'Git',
+                        selectedTab == 5,
+                        accentColor: accentColor,
+                        badgeCount: gitChangesCount,
+                        isTouchLayout: isTouchLayout,
+                      ),
+                    if (sec == 'preview')
+                      _buildActivityIcon(
+                        ref,
+                        6,
+                        LucideIcons.server,
+                        l10n.preview,
+                        ref.watch(floatingPreviewVisibleProvider),
+                        accentColor: accentColor,
+                        isTouchLayout: isTouchLayout,
+                      ),
+                    if (sec == 'packages')
+                      _buildActivityIcon(
+                        ref,
+                        7,
+                        LucideIcons.toy_brick,
+                        l10n.packages,
+                        selectedTab == 7,
+                        accentColor: accentColor,
+                        isTouchLayout: isTouchLayout,
+                      ),
+                    if (sec == 'liveShare')
+                      _buildActivityIcon(
+                        ref,
+                        10,
+                        LucideIcons.users,
+                        l10n.liveShare,
+                        selectedTab == 10,
+                        accentColor: accentColor,
+                        isTouchLayout: isTouchLayout,
+                      ),
+                    if (sec == 'plugins')
+                      _buildActivityIcon(
+                        ref,
+                        11,
+                        LucideIcons.puzzle,
+                        l10n.plugins,
+                        selectedTab == 11,
+                        accentColor: accentColor,
+                        isTouchLayout: isTouchLayout,
+                      ),
+                    if (sec == 'appLogs')
+                      _buildActivityIcon(
+                        ref,
+                        13,
+                        LucideIcons.terminal,
+                        l10n.appLogs,
+                        selectedTab == 13,
+                        accentColor: accentColor,
+                        isTouchLayout: isTouchLayout,
+                      ),
                   ],
                   _buildMoreActivitiesButton(
                     ref,
-                    sidebarOrder
-                        .where((sec) =>
-                            !disabledTabs.contains(sec) &&
-                            !_primaryActivitySections.contains(sec))
-                        .toList(),
+                    overflowSections,
                     selectedTab: selectedTab,
                     accentColor: accentColor,
                     isTouchLayout: isTouchLayout,
@@ -831,7 +840,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
               ),
             ),
           ),
-          Divider(height: 1, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)),
+          Divider(height: 1, color: dividerColor),
           const SizedBox(height: 4),
           Tooltip(
             message: l10n.settings,
@@ -844,8 +853,8 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                 height: activityBarWidth,
                 child: Icon(
                   LucideIcons.settings,
-                  size: isTouchLayout ? 17.5 : 16.0,
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
+                  size: isTouchLayout ? 19 : 17,
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
             ),
@@ -860,7 +869,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
       height: isTouchLayout ? 44.0 : 38.0,
       padding: EdgeInsets.only(left: isTouchLayout ? 12.0 : 10.0, right: 6.0),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: dividerColor, width: 0.5)),
+        border: Border(bottom: BorderSide(color: dividerColor, width: 0.8)),
       ),
       child: Row(
         children: [
@@ -868,15 +877,31 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
             child: Text(
               _resolveTabTitle(context, selectedTab).toUpperCase(),
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                fontSize: 11,
+              style: TextStyle(
+                fontSize: 10.5,
                 fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                letterSpacing: 0.85,
+                color: scheme.onSurfaceVariant,
               ),
             ),
           ),
           if (selectedTab == 0 && workspacePath.isNotEmpty) ...[
+            _buildHeaderAction(
+              icon: settings.showHiddenFiles
+                  ? LucideIcons.eye
+                  : LucideIcons.eye_off,
+              tooltip: settings.showHiddenFiles
+                  ? 'Скрыть build и служебные файлы'
+                  : 'Показать build и скрытые файлы',
+              accentColor: accentColor,
+              isTouchLayout: isTouchLayout,
+              isActive: settings.showHiddenFiles,
+              onPressed: () {
+                ref
+                    .read(settingsProvider.notifier)
+                    .setShowHiddenFiles(!settings.showHiddenFiles);
+              },
+            ),
             _buildHeaderAction(
               icon: LucideIcons.file_plus,
               tooltip: l10n.newFile,
@@ -913,7 +938,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
               tooltip: l10n.close,
               accentColor: accentColor,
               isTouchLayout: isTouchLayout,
-              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+              color: scheme.onSurfaceVariant,
               onPressed: () {
                 final scaffold = Scaffold.maybeOf(context);
                 if (scaffold != null && scaffold.isDrawerOpen) {
@@ -1189,12 +1214,11 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
     if (widget.isInline) {
       return Container(
         decoration: BoxDecoration(
-          color: (drawerPalette?.panel ?? Theme.of(context).colorScheme.surfaceContainerLow)
-              .withValues(alpha: drawerPalette != null ? 0.92 : 0.5),
+          color: scheme.surface,
           border: Border(
             right: BorderSide(
-              color: drawerPalette?.border ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1),
-              width: 0.5,
+              color: dividerColor,
+              width: 0.8,
             ),
           ),
         ),
@@ -1208,7 +1232,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
 
     return Drawer(
       width: drawerWidth,
-      backgroundColor: drawerPalette?.panel ?? const Color(0xFF10131C),
+      backgroundColor: scheme.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 16,
       child: SafeArea(
@@ -1216,9 +1240,8 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
           decoration: BoxDecoration(
             border: Border(
               right: BorderSide(
-                color: drawerPalette?.border ??
-                    Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1),
-                width: 0.5,
+                color: dividerColor,
+                width: 0.8,
               ),
             ),
           ),
@@ -1239,6 +1262,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
     if (bookmarks.isEmpty) {
       return const SizedBox.shrink();
     }
+    final scheme = Theme.of(context).colorScheme;
     final title = AppLocalizations.of(context)!.bookmarks;
     final activeFilePath = ref.watch(editorProvider.select((s) => s.activeFilePath));
 
@@ -1247,20 +1271,20 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
       child: ExpansionTile(
         key: const PageStorageKey<String>('bookmarks_expansion_tile'),
         tilePadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-        leading: const Icon(LucideIcons.star, size: 13.5, color: Colors.amberAccent),
+        leading: Icon(LucideIcons.star, size: 13.5, color: scheme.primary),
         minTileHeight: isTouchLayout ? 36 : 30,
         title: Text(
           title.toUpperCase(),
-          style: GoogleFonts.inter(
-            fontSize: 11,
+          style: TextStyle(
+            fontSize: 10.5,
             fontWeight: FontWeight.w700,
-            letterSpacing: 0.7,
-            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+            letterSpacing: 0.75,
+            color: scheme.onSurfaceVariant,
           ),
         ),
         dense: true,
-        iconColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-        collapsedIconColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
+        iconColor: scheme.onSurfaceVariant,
+        collapsedIconColor: scheme.onSurfaceVariant.withValues(alpha: 0.5),
         childrenPadding: const EdgeInsets.only(bottom: 6),
         initiallyExpanded: true,
         children: bookmarks.map((filePath) {
@@ -1298,16 +1322,16 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                 }
               },
               child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                 padding: EdgeInsets.only(
                   left: 8,
                   right: 4,
-                  top: isTouchLayout ? 5 : 3,
-                  bottom: isTouchLayout ? 5 : 3,
+                  top: isTouchLayout ? 5 : 3.5,
+                  bottom: isTouchLayout ? 5 : 3.5,
                 ),
                 decoration: BoxDecoration(
-                  color: isActive ? accentColor.withValues(alpha: 0.12) : Colors.transparent,
-                  borderRadius: BorderRadius.circular(5),
+                  color: isActive ? accentColor.withValues(alpha: 0.14) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
                   children: [
@@ -1327,7 +1351,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                             style: TextStyle(
                               fontSize: isTouchLayout ? 13.0 : 12.0,
                               fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-                              color: isActive ? Colors.white : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.9),
+                              color: isActive ? scheme.onSurface : scheme.onSurface.withValues(alpha: 0.88),
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1335,7 +1359,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                             relativePath,
                             style: TextStyle(
                               fontSize: 10,
-                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.35),
+                              color: scheme.onSurfaceVariant.withValues(alpha: 0.65),
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1349,7 +1373,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                         icon: Icon(
                           LucideIcons.star_off,
                           size: 13.5,
-                          color: Colors.redAccent.withValues(alpha: 0.8),
+                          color: scheme.error.withValues(alpha: 0.8),
                         ),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints.tightFor(width: 32, height: 32),
@@ -1385,6 +1409,7 @@ class FileDrawerTreeState extends State<FileDrawerTree> {
       path: widget.workspacePath,
       name: p.basename(widget.workspacePath),
       isDirectory: true,
+      isLast: true,
       onRefreshParent: () => setState(() {}),
     );
   }

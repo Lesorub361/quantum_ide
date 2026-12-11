@@ -6,6 +6,10 @@ import 'package:quantum_ide/core/storage/prefs_provider.dart';
 import 'package:quantum_ide/core/storage/secure_keys.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Shared bounds for terminal font size across pinch-zoom and sliders.
+const double kTerminalFontSizeMin = 8.0;
+const double kTerminalFontSizeMax = 28.0;
+
 class SettingsState {
   final ThemeMode themeMode;
   final double fontSize;
@@ -17,6 +21,8 @@ class SettingsState {
   final bool autoSave;
   final double terminalFontSize;
   final String terminalTheme;
+  final String terminalCursorStyle; // 'block' | 'bar' | 'underline'
+  final double terminalBackgroundOpacity; // 0.65 .. 1.0
   final bool hapticFeedback;
   final bool showHiddenFiles;
   final String geminiModel;
@@ -27,8 +33,6 @@ class SettingsState {
   final String terminalFontFamily;
   final bool editorFontLigatures;
   final double glassmorphismOpacity;
-  final double glassmorphismBlur;
-  final String hotkeysJson;
   final bool formatOnSave;
   final bool hardwareKeyboardMode;
   final bool syncAppWithTerminalPalette;
@@ -44,7 +48,6 @@ class SettingsState {
   final String customApiModel;
   final String customApiKey;
   final String aiConnectionsJson;
-  final int dshPort;
   final bool isInitialized;
 
   SettingsState({
@@ -57,19 +60,19 @@ class SettingsState {
     this.minimap = true,
     this.autoSave = true,
     this.terminalFontSize = 13.0,
-    this.terminalTheme = 'ubuntu',
+    this.terminalTheme = 'catppuccin',
+    this.terminalCursorStyle = 'block',
+    this.terminalBackgroundOpacity = 1.0,
     this.hapticFeedback = true,
     this.showHiddenFiles = false,
     this.geminiModel = 'gemini-2.5-flash',
-    this.flexScheme = 'mandyRed',
+    this.flexScheme = 'deepBlue',
     this.customPrimaryColor,
-    this.editorTheme = 'vs-dark',
-    this.editorFontFamily = 'Fira Code',
+    this.editorTheme = 'catppuccin',
+    this.editorFontFamily = 'JetBrains Mono',
     this.terminalFontFamily = 'JetBrains Mono',
     this.editorFontLigatures = true,
     this.glassmorphismOpacity = 0.15,
-    this.glassmorphismBlur = 0.0,
-    this.hotkeysJson = '{}',
     this.formatOnSave = false,
     this.hardwareKeyboardMode = false,
     this.syncAppWithTerminalPalette = true,
@@ -85,7 +88,6 @@ class SettingsState {
     this.customApiModel = 'qwen2.5-coder:7b',
     this.customApiKey = '',
     this.aiConnectionsJson = '',
-    this.dshPort = 3080,
     this.isInitialized = false,
   });
 
@@ -100,6 +102,8 @@ class SettingsState {
     bool? autoSave,
     double? terminalFontSize,
     String? terminalTheme,
+    String? terminalCursorStyle,
+    double? terminalBackgroundOpacity,
     bool? hapticFeedback,
     bool? showHiddenFiles,
     String? geminiModel,
@@ -111,8 +115,6 @@ class SettingsState {
     String? terminalFontFamily,
     bool? editorFontLigatures,
     double? glassmorphismOpacity,
-    double? glassmorphismBlur,
-    String? hotkeysJson,
     bool? formatOnSave,
     bool? hardwareKeyboardMode,
     bool? syncAppWithTerminalPalette,
@@ -128,7 +130,6 @@ class SettingsState {
     String? customApiModel,
     String? customApiKey,
     String? aiConnectionsJson,
-    int? dshPort,
     bool? isInitialized,
   }) {
     return SettingsState(
@@ -142,6 +143,9 @@ class SettingsState {
       autoSave: autoSave ?? this.autoSave,
       terminalFontSize: terminalFontSize ?? this.terminalFontSize,
       terminalTheme: terminalTheme ?? this.terminalTheme,
+      terminalCursorStyle: terminalCursorStyle ?? this.terminalCursorStyle,
+      terminalBackgroundOpacity:
+          terminalBackgroundOpacity ?? this.terminalBackgroundOpacity,
       hapticFeedback: hapticFeedback ?? this.hapticFeedback,
       showHiddenFiles: showHiddenFiles ?? this.showHiddenFiles,
       geminiModel: geminiModel ?? this.geminiModel,
@@ -154,8 +158,6 @@ class SettingsState {
       terminalFontFamily: terminalFontFamily ?? this.terminalFontFamily,
       editorFontLigatures: editorFontLigatures ?? this.editorFontLigatures,
       glassmorphismOpacity: glassmorphismOpacity ?? this.glassmorphismOpacity,
-      glassmorphismBlur: glassmorphismBlur ?? this.glassmorphismBlur,
-      hotkeysJson: hotkeysJson ?? this.hotkeysJson,
       formatOnSave: formatOnSave ?? this.formatOnSave,
       hardwareKeyboardMode: hardwareKeyboardMode ?? this.hardwareKeyboardMode,
       syncAppWithTerminalPalette:
@@ -172,7 +174,6 @@ class SettingsState {
       customApiModel: customApiModel ?? this.customApiModel,
       customApiKey: customApiKey ?? this.customApiKey,
       aiConnectionsJson: aiConnectionsJson ?? this.aiConnectionsJson,
-      dshPort: dshPort ?? this.dshPort,
       isInitialized: isInitialized ?? this.isInitialized,
     );
   }
@@ -199,6 +200,8 @@ class SettingsService extends StateNotifier<SettingsState> {
   static const _keyAutoSave = 'settings_auto_save';
   static const _keyTerminalFontSize = 'settings_terminal_font_size';
   static const _keyTerminalTheme = 'settings_terminal_theme';
+  static const _keyTerminalCursorStyle = 'settings_terminal_cursor_style';
+  static const _keyTerminalBgOpacity = 'settings_terminal_bg_opacity';
   static const _keyHapticFeedback = 'settings_haptic_feedback';
   static const _keyShowHiddenFiles = 'settings_show_hidden_files';
   static const _keyGeminiModel = 'settings_gemini_model';
@@ -209,8 +212,6 @@ class SettingsService extends StateNotifier<SettingsState> {
   static const _keyTerminalFontFamily = 'settings_terminal_font_family';
   static const _keyEditorFontLigatures = 'settings_editor_font_ligatures';
   static const _keyGlassmorphismOpacity = 'settings_glassmorphism_opacity';
-  static const _keyGlassmorphismBlur = 'settings_glassmorphism_blur';
-  static const _keyHotkeys = 'settings_hotkeys';
   static const _keyFormatOnSave = 'settings_format_on_save_v2';
   static const _keyHardwareKeyboard = 'settings_hardware_keyboard_mode';
   static const _keySyncPalette = 'settings_sync_app_with_terminal_palette';
@@ -226,12 +227,8 @@ class SettingsService extends StateNotifier<SettingsState> {
   static const _keyCustomApiModel = 'settings_custom_api_model';
   static const _keyCustomApiKey = 'settings_custom_api_key';
   static const _keyAiConnections = 'settings_ai_connections';
-  static const _keyDshPort = 'settings_dsh_port';
 
   /// Legacy SharedPreferences key -> `SecureKeyStore` provider-config id.
-  ///
-  /// The plaintext entries are migrated into the keystore on first load and
-  /// then deleted, so nothing sensitive is left in SharedPreferences.
   static const Map<String, String> _apiKeySecureIds = <String, String>{
     _keyDeepseekApiKey: 'settings-deepseek',
     _keyOpenrouterApiKey: 'settings-openrouter',
@@ -246,50 +243,57 @@ class SettingsService extends StateNotifier<SettingsState> {
 
   static SettingsState _loadFromPrefs(SharedPreferences prefs) {
     final savedGemini = prefs.getString(_keyGeminiModel);
+    final rawTermFont = prefs.getDouble(_keyTerminalFontSize) ?? 13.0;
+    final rawCursor = prefs.getString(_keyTerminalCursorStyle) ?? 'block';
+    final rawOpacity = prefs.getDouble(_keyTerminalBgOpacity) ?? 1.0;
     return SettingsState(
       themeMode:
-          ThemeMode.values[prefs.getInt(_keyTheme) ?? ThemeMode.dark.index],
-      fontSize: prefs.getDouble(_keyFontSize) ?? 14.0,
+          ThemeMode.values[
+              (prefs.getInt(_keyTheme) ?? ThemeMode.dark.index)
+                  .clamp(0, ThemeMode.values.length - 1)],
+      fontSize: (prefs.getDouble(_keyFontSize) ?? 14.0).clamp(8.0, 32.0),
       autoCompletion: prefs.getBool(_keyAutoCompletion) ?? true,
       aiAutoCompletion: prefs.getBool(_keyAiAutoCompletion) ?? true,
       wordWrap: prefs.getBool(_keyWordWrap) ?? false,
       lineNumbers: prefs.getBool(_keyLineNumbers) ?? true,
       minimap: prefs.getBool(_keyMinimap) ?? true,
       autoSave: prefs.getBool(_keyAutoSave) ?? true,
-      terminalFontSize: prefs.getDouble(_keyTerminalFontSize) ?? 13.0,
-      terminalTheme: prefs.getString(_keyTerminalTheme) ?? 'ubuntu',
+      terminalFontSize: rawTermFont.clamp(
+        kTerminalFontSizeMin,
+        kTerminalFontSizeMax,
+      ),
+      terminalTheme: prefs.getString(_keyTerminalTheme) ?? 'catppuccin',
+      terminalCursorStyle:
+          (rawCursor == 'bar' || rawCursor == 'underline') ? rawCursor : 'block',
+      terminalBackgroundOpacity: rawOpacity.clamp(0.65, 1.0),
       hapticFeedback: prefs.getBool(_keyHapticFeedback) ?? true,
       showHiddenFiles: prefs.getBool(_keyShowHiddenFiles) ?? false,
       geminiModel: savedGemini == 'gemini-2.0-flash'
           ? 'gemini-2.5-flash'
           : (savedGemini ?? 'gemini-2.5-flash'),
-      flexScheme: prefs.getString(_keyFlexScheme) ?? 'mandyRed',
+      flexScheme: prefs.getString(_keyFlexScheme) ?? 'deepBlue',
       customPrimaryColor: prefs.getInt(_keyCustomColor),
-      editorTheme: prefs.getString(_keyEditorTheme) ?? 'vs-dark',
-      editorFontFamily: prefs.getString(_keyEditorFontFamily) ?? 'Fira Code',
+      editorTheme: prefs.getString(_keyEditorTheme) ?? 'catppuccin',
+      editorFontFamily:
+          prefs.getString(_keyEditorFontFamily) ?? 'JetBrains Mono',
       terminalFontFamily:
           prefs.getString(_keyTerminalFontFamily) ?? 'JetBrains Mono',
       editorFontLigatures: prefs.getBool(_keyEditorFontLigatures) ?? true,
-      glassmorphismOpacity: prefs.getDouble(_keyGlassmorphismOpacity) ?? 0.15,
-      glassmorphismBlur: prefs.getDouble(_keyGlassmorphismBlur) ?? 0.0,
-      hotkeysJson: prefs.getString(_keyHotkeys) ?? '{}',
+      glassmorphismOpacity:
+          (prefs.getDouble(_keyGlassmorphismOpacity) ?? 0.15).clamp(0.0, 1.0),
       formatOnSave: prefs.getBool(_keyFormatOnSave) ?? false,
       hardwareKeyboardMode: prefs.getBool(_keyHardwareKeyboard) ?? false,
       syncAppWithTerminalPalette: prefs.getBool(_keySyncPalette) ?? true,
-      // API keys are hydrated asynchronously from the keystore.
       customApiBaseUrl:
           prefs.getString(_keyCustomApiBaseUrl) ?? 'http://127.0.0.1:11434/v1',
       customApiModel: prefs.getString(_keyCustomApiModel) ?? 'qwen2.5-coder:7b',
       aiConnectionsJson: prefs.getString(_keyAiConnections) ?? '',
-      dshPort: prefs.getInt(_keyDshPort) ?? 3080,
       isInitialized: true,
     );
   }
 
   /// Reads every provider key from the keystore, migrating any legacy
   /// plaintext copy out of SharedPreferences exactly once.
-  ///
-  /// Keystore failures are swallowed so settings loading never breaks.
   Future<void> _hydrateApiKeys() async {
     final values = <String, String>{};
     for (final entry in _apiKeySecureIds.entries) {
@@ -311,12 +315,10 @@ class SettingsService extends StateNotifier<SettingsState> {
             await _secureKeys.writeProviderKey(secureId, legacy);
             await _prefs.remove(prefsKey);
           } catch (e) {
-            // Keep the plaintext entry so the next launch can retry.
             debugPrint('SettingsService: key migration failed ($prefsKey): $e');
           }
         }
       } else if (_prefs.containsKey(prefsKey)) {
-        // Leftover plaintext from an interrupted migration.
         try {
           await _prefs.remove(prefsKey);
         } catch (e) {
@@ -341,7 +343,6 @@ class SettingsService extends StateNotifier<SettingsState> {
     );
   }
 
-  /// Persists a provider key in the keystore and removes any plaintext copy.
   Future<bool> _writeApiKey(String prefsKey, String key) async {
     final secureId = _apiKeySecureIds[prefsKey]!;
     try {
@@ -392,8 +393,13 @@ class SettingsService extends StateNotifier<SettingsState> {
     await _prefs.setBool(_keySyncPalette, true);
   }
 
-  Future<void> setFontSize(double size) =>
-      _update(state.copyWith(fontSize: size), () => _prefs.setDouble(_keyFontSize, size));
+  Future<void> setFontSize(double size) {
+    final clamped = size.clamp(8.0, 32.0);
+    return _update(
+      state.copyWith(fontSize: clamped),
+      () => _prefs.setDouble(_keyFontSize, clamped),
+    );
+  }
 
   Future<void> setAutoCompletion(bool v) =>
       _update(state.copyWith(autoCompletion: v), () => _prefs.setBool(_keyAutoCompletion, v));
@@ -416,13 +422,33 @@ class SettingsService extends StateNotifier<SettingsState> {
   Future<void> setAutoSave(bool v) =>
       _update(state.copyWith(autoSave: v), () => _prefs.setBool(_keyAutoSave, v));
 
-  Future<void> setTerminalFontSize(double size) => _update(
-    state.copyWith(terminalFontSize: size),
-    () => _prefs.setDouble(_keyTerminalFontSize, size),
-  );
+  Future<void> setTerminalFontSize(double size) {
+    final clamped = size.clamp(kTerminalFontSizeMin, kTerminalFontSizeMax);
+    return _update(
+      state.copyWith(terminalFontSize: clamped),
+      () => _prefs.setDouble(_keyTerminalFontSize, clamped),
+    );
+  }
 
   Future<void> setTerminalTheme(String theme) =>
       _update(state.copyWith(terminalTheme: theme), () => _prefs.setString(_keyTerminalTheme, theme));
+
+  Future<void> setTerminalCursorStyle(String style) {
+    final normalized =
+        (style == 'bar' || style == 'underline') ? style : 'block';
+    return _update(
+      state.copyWith(terminalCursorStyle: normalized),
+      () => _prefs.setString(_keyTerminalCursorStyle, normalized),
+    );
+  }
+
+  Future<void> setTerminalBackgroundOpacity(double opacity) {
+    final clamped = opacity.clamp(0.65, 1.0);
+    return _update(
+      state.copyWith(terminalBackgroundOpacity: clamped),
+      () => _prefs.setDouble(_keyTerminalBgOpacity, clamped),
+    );
+  }
 
   Future<void> setTerminalFontFamily(String family) => _update(
     state.copyWith(terminalFontFamily: family),
@@ -438,20 +464,35 @@ class SettingsService extends StateNotifier<SettingsState> {
   Future<void> setGeminiModel(String model) =>
       _update(state.copyWith(geminiModel: model), () => _prefs.setString(_keyGeminiModel, model));
 
+  /// Picking a Flex color scheme disables terminal-palette lock automatically
+  /// so the chosen scheme takes effect immediately.
   Future<void> setFlexScheme(String scheme) async {
-    state = state.copyWith(flexScheme: scheme, clearCustomColor: true);
+    state = state.copyWith(
+      flexScheme: scheme,
+      clearCustomColor: true,
+      syncAppWithTerminalPalette: false,
+    );
     await _prefs.setString(_keyFlexScheme, scheme);
     await _prefs.remove(_keyCustomColor);
+    await _prefs.setBool(_keySyncPalette, false);
   }
 
-  Future<void> setCustomPrimaryColor(Color? color) => _update(
-    color == null
+  /// Picking a custom primary color disables terminal-palette lock automatically
+  /// so the chosen color takes effect immediately.
+  Future<void> setCustomPrimaryColor(Color? color) async {
+    state = color == null
         ? state.copyWith(clearCustomColor: true)
-        : state.copyWith(customPrimaryColor: color.toARGB32()),
-    () => color != null
-        ? _prefs.setInt(_keyCustomColor, color.toARGB32())
-        : _prefs.remove(_keyCustomColor),
-  );
+        : state.copyWith(
+            customPrimaryColor: color.toARGB32(),
+            syncAppWithTerminalPalette: false,
+          );
+    if (color != null) {
+      await _prefs.setInt(_keyCustomColor, color.toARGB32());
+      await _prefs.setBool(_keySyncPalette, false);
+    } else {
+      await _prefs.remove(_keyCustomColor);
+    }
+  }
 
   Future<void> setEditorTheme(String theme) =>
       _update(state.copyWith(editorTheme: theme), () => _prefs.setString(_keyEditorTheme, theme));
@@ -467,17 +508,9 @@ class SettingsService extends StateNotifier<SettingsState> {
   );
 
   Future<void> setGlassmorphismOpacity(double v) => _update(
-    state.copyWith(glassmorphismOpacity: v),
-    () => _prefs.setDouble(_keyGlassmorphismOpacity, v),
+    state.copyWith(glassmorphismOpacity: v.clamp(0.0, 1.0)),
+    () => _prefs.setDouble(_keyGlassmorphismOpacity, v.clamp(0.0, 1.0)),
   );
-
-  Future<void> setGlassmorphismBlur(double v) => _update(
-    state.copyWith(glassmorphismBlur: v),
-    () => _prefs.setDouble(_keyGlassmorphismBlur, v),
-  );
-
-  Future<void> setHotkeysJson(String json) =>
-      _update(state.copyWith(hotkeysJson: json), () => _prefs.setString(_keyHotkeys, json));
 
   Future<void> setFormatOnSave(bool v) =>
       _update(state.copyWith(formatOnSave: v), () => _prefs.setBool(_keyFormatOnSave, v));
@@ -541,9 +574,6 @@ class SettingsService extends StateNotifier<SettingsState> {
     state.copyWith(aiConnectionsJson: json),
     () => _prefs.setString(_keyAiConnections, json),
   );
-
-  Future<void> setDshPort(int port) =>
-      _update(state.copyWith(dshPort: port), () => _prefs.setInt(_keyDshPort, port));
 }
 
 final settingsProvider = StateNotifierProvider<SettingsService, SettingsState>((

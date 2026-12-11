@@ -1,11 +1,15 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
+import 'package:quantum_ide/core/theme/bundled_fonts.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/code_symbol_index.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_modern_cards.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_skill_loader.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_tool_catalog.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/smart_model_router.dart';
 
 void main() {
@@ -233,6 +237,83 @@ void bootstrapApp() {}
         '/proj/.quantum/previews/home.png',
       );
       expect(extractUiPreviewPath('No marker here'), isNull);
+    });
+  });
+
+  group('v1.6.0 Bundled Fonts, Plugins & Roxum Plugin Authoring', () {
+    test('resolveBundledMonoFont maps display names and legacy camelCase to real pubspec families', () {
+      expect(resolveBundledMonoFont('JetBrains Mono'), 'JetBrainsMono');
+      expect(resolveBundledMonoFont('jetBrainsMono'), 'JetBrainsMono');
+      expect(resolveBundledMonoFont('Fira Code'), 'FiraCode');
+      expect(resolveBundledMonoFont('firaCode'), 'FiraCode');
+      expect(resolveBundledMonoFont('AtkynsonMonoNerdFontMono'), 'AtkynsonMonoNerdFontMono');
+      expect(resolveBundledMonoFont('Cascadia Code'), 'cascadia');
+      expect(resolveBundledMonoFont('Monospace'), 'monospace');
+      expect(resolveBundledMonoFont('Unknown Font'), 'JetBrainsMono');
+    });
+
+    test('QuantumPluginState merges terminalLayout deterministically with ui_layout_custom precedence', () {
+      final other = QuantumPlugin(
+        id: 'zzz_other',
+        name: 'Other',
+        terminalLayout: const TerminalUiLayoutConfig(
+          showVirtualKeys: true,
+          keyHeight: 34,
+          disabledPanelTabs: ['debug'],
+        ),
+      );
+      final custom = QuantumPlugin(
+        id: 'ui_layout_custom',
+        name: 'Custom',
+        terminalLayout: const TerminalUiLayoutConfig(
+          showVirtualKeys: false,
+          keyHeight: 28,
+          disabledPanelTabs: ['deviceMirror'],
+        ),
+      );
+      final state = QuantumPluginState(plugins: [custom, other]);
+      final merged = state.terminalLayout!;
+      expect(merged.showVirtualKeys, isFalse);
+      expect(merged.keyHeight, 28);
+      expect(merged.disabledPanelTabs, containsAll(['debug', 'deviceMirror']));
+    });
+
+    test('CustomPluginSnippet matches file extensions and round-trips through QuantumPlugin JSON', () {
+      const plugin = QuantumPlugin(
+        id: 'snip_test',
+        name: 'Snippet Test',
+        snippets: [
+          CustomPluginSnippet(
+            prefix: 'qcard',
+            label: 'Card',
+            body: 'Container()',
+            languages: ['dart'],
+          ),
+        ],
+      );
+      final restored = QuantumPlugin.fromJson(plugin.toJson());
+      expect(restored.snippets, hasLength(1));
+      expect(restored.snippets.first.matchesFile('lib/main.dart'), isTrue);
+      expect(restored.snippets.first.matchesFile('src/app.ts'), isFalse);
+    });
+
+    test('Roxum registers 5 plugin tools and quantum-plugin-author built-in skill', () {
+      final names = agenticToolSpecs.map((s) => s.name).toSet();
+      expect(
+        names,
+        containsAll([
+          'listPlugins',
+          'getPluginSchema',
+          'upsertPlugin',
+          'togglePlugin',
+          'deletePlugin',
+        ]),
+      );
+      expect(
+        RoxumSkillLoader.builtinSkills.any((s) => s.id == 'quantum-plugin-author'),
+        isTrue,
+      );
+      expect(QuantumPluginService.schemaDoc['validIcons'], isNotEmpty);
     });
   });
 }

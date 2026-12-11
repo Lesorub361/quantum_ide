@@ -244,36 +244,44 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
             String sha256 = '';
             int manifestCode = 0;
 
-            // Raw manifest: notes, real versionCode and its own checksum.
+            // Raw manifest: only trust notes/checksum/versionCode if the
+            // manifest version matches the resolved latest tag.
             try {
               final manifestRes = await _dio.get(defaultManifestUrl);
               if (manifestRes.statusCode == 200 && manifestRes.data != null) {
                 final mData = manifestRes.data is Map<String, dynamic>
                     ? manifestRes.data as Map<String, dynamic>
                     : jsonDecode(manifestRes.data.toString()) as Map<String, dynamic>;
-                final mNotes = mData['notes']?.toString();
-                if (mNotes != null && mNotes.isNotEmpty) {
-                  detailedNotes = mNotes;
+                final mVer = (mData['versionName'] ?? mData['version'] ?? '')
+                    .toString()
+                    .replaceFirst(_vPrefixRe, '')
+                    .trim();
+                if (mVer == cleanVersion) {
+                  final mNotes = mData['notes']?.toString();
+                  if (mNotes != null && mNotes.isNotEmpty) {
+                    detailedNotes = mNotes;
+                  }
+                  final mSize = mData['artifacts']?['online']?['sizeBytes'];
+                  if (mSize is int && mSize > 0) {
+                    sizeBytes = mSize;
+                  }
+                  final mSha =
+                      mData['artifacts']?['online']?['sha256']?.toString() ?? '';
+                  if (mSha.length == 64) sha256 = mSha.toLowerCase();
+                  final mCode = mData['versionCode'];
+                  if (mCode is int) manifestCode = mCode;
                 }
-                final mSize = mData['artifacts']?['online']?['sizeBytes'];
-                if (mSize is int && mSize > 0) {
-                  sizeBytes = mSize;
-                }
-                final mSha = mData['artifacts']?['online']?['sha256']?.toString() ?? '';
-                if (mSha.length == 64) sha256 = mSha.toLowerCase();
-                final mCode = mData['versionCode'];
-                if (mCode is int) manifestCode = mCode;
               }
             } catch (_) {}
 
-            // GitHub API carries the authoritative per-asset digest (sha256:...)
-            // and exact sizes. Use it for both integrity and ABI selection.
+            // GitHub API carries the authoritative release body, per-asset
+            // digest (sha256:...) and exact sizes.
             try {
               final ghRes = await _dio.get(githubApiLatestRelease);
               if (ghRes.statusCode == 200 && ghRes.data is Map<String, dynamic>) {
                 final data = ghRes.data as Map<String, dynamic>;
-                final body = data['body']?.toString() ?? '';
-                if (body.isNotEmpty && detailedNotes.isEmpty) detailedNotes = body;
+                final body = data['body']?.toString().trim() ?? '';
+                if (body.isNotEmpty) detailedNotes = body;
                 final assets = (data['assets'] as List<dynamic>?) ?? <dynamic>[];
                 Map<String, dynamic>? matched;
                 for (final a in assets) {

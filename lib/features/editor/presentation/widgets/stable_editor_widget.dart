@@ -12,7 +12,9 @@ import 'package:quantum_ide/core/services/diff_service.dart';
 import 'package:quantum_ide/core/services/inline_completion_service.dart';
 import 'package:quantum_ide/core/services/language_service.dart';
 import 'package:quantum_ide/core/services/lsp_service.dart';
+import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
+import 'package:quantum_ide/core/theme/bundled_fonts.dart';
 import 'package:quantum_ide/core/theme/conduit_palette.dart';
 import 'package:quantum_ide/features/terminal/conduit/conduit_appearance_sheet.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
@@ -77,19 +79,6 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
   int _seenVersion = 0;
   int _aiVersion = -1;
 
-  /// Шрифты, вшитые в приложение (pubspec.yaml). Работают без сети.
-  static const Map<String, String> _bundledFonts = {
-    'Fira Code': 'firaCode',
-    'JetBrains Mono': 'jetBrainsMono',
-    'Cascadia Code': 'cascadia',
-    'Source Code Pro': 'sourceCodePro',
-    'Inconsolata': 'inconsolata',
-    'AtkynsonMonoNerdFontMono': 'AtkynsonMonoNerdFontMono',
-    'Symbols Nerd Font': 'SymbolsNerdFont',
-    'DejaVu Sans Mono': 'dejaVuSansMono',
-    'Hack': 'hack',
-  };
-
   static final Map<String, Map<String, TextStyle>> _themeStyles = {
     'atom-one-dark': atomOneDarkTheme,
     'tokyo-night': tokyoNightDarkTheme,
@@ -106,10 +95,7 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
 
   CodeForgeController get _controller => widget.file.controller;
 
-  String _fontFamily(String name) {
-    if (name == 'Monospace') return 'monospace';
-    return _bundledFonts[name] ?? 'firaCode';
-  }
+  String _fontFamily(String name) => resolveBundledMonoFont(name);
 
   @override
   void initState() {
@@ -368,6 +354,7 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
       codeForgeStyling: CodeForgeStyling(
         textStyle: TextStyle(
           fontFamily: fontFamily,
+          fontFamilyFallback: kBundledMonoFallbacks,
           fontSize: settings.fontSize,
           height: 1.4,
           fontFeatures: settings.editorFontLigatures
@@ -466,17 +453,30 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
 
   List<CustomCodeSnippet>? _snippetsFor(String path) {
     final config = LanguageService.getConfigForFile(path);
-    if (config == null || config.snippets.isEmpty) return null;
-    return [
-      for (final s in config.snippets)
+    final pluginSnippets = ref
+        .watch(quantumPluginServiceProvider)
+        .activeSnippets
+        .where((s) => s.matchesFile(path))
+        .toList();
+
+    final list = <CustomCodeSnippet>[
+      if (config != null)
+        for (final s in config.snippets)
+          CustomCodeSnippet(
+            label: s.label,
+            value: s.snippet,
+            cursorLocations: {
+              s.selection.baseOffset.clamp(0, s.snippet.length),
+            },
+          ),
+      for (final ps in pluginSnippets)
         CustomCodeSnippet(
-          label: s.label,
-          value: s.snippet,
-          cursorLocations: {
-            s.selection.baseOffset.clamp(0, s.snippet.length),
-          },
+          label: ps.prefix,
+          value: ps.body,
+          cursorLocations: {ps.body.length},
         ),
     ];
+    return list.isEmpty ? null : list;
   }
 
   List<CustomContextMenu> _contextMenuItems(BuildContext context) {
@@ -500,9 +500,10 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
   void _findUsages(BuildContext context) async {
     final locations = await ref.read(editorProvider.notifier).getReferences();
     if (locations.isEmpty || !context.mounted) return;
+    final cs = Theme.of(context).colorScheme;
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1E2230),
+      backgroundColor: cs.surfaceContainerHigh,
       builder: (context) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -510,8 +511,8 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
             padding: const EdgeInsets.all(16.0),
             child: Text(
               AppLocalizations.of(context)!.usages,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: cs.onSurface,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -526,11 +527,11 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
                 return ListTile(
                   title: Text(
                     p.basename(path),
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                    style: TextStyle(color: cs.onSurface, fontSize: 14),
                   ),
                   subtitle: Text(
                     'Line ${loc.range.start.line + 1}, Column ${loc.range.start.character + 1}',
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
+                    style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
                   ),
                   onTap: () {
                     Navigator.pop(context);
@@ -551,21 +552,22 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
 
   void _renameSymbol(BuildContext context) async {
     final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
     final input = TextEditingController();
     final String? newName;
     try {
       newName = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-          backgroundColor: const Color(0xFF1E2230),
-          title: Text(l10n.rename, style: const TextStyle(color: Colors.white)),
+          backgroundColor: cs.surfaceContainerHigh,
+          title: Text(l10n.rename, style: TextStyle(color: cs.onSurface)),
           content: TextField(
             controller: input,
             autofocus: true,
-            style: const TextStyle(color: Colors.white),
+            style: TextStyle(color: cs.onSurface),
             decoration: InputDecoration(
               hintText: l10n.rename,
-              hintStyle: const TextStyle(color: Colors.white38),
+              hintStyle: TextStyle(color: cs.onSurfaceVariant),
             ),
           ),
           actions: [

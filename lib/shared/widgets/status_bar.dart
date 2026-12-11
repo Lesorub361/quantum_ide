@@ -2,7 +2,6 @@ import 'dart:io';
 import 'package:code_forge/code_forge.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/cursor_position_builder.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -16,9 +15,6 @@ import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:quantum_ide/core/models/code_diagnostic.dart';
 import 'package:quantum_ide/core/utils/file_icon_helper.dart';
 import 'package:quantum_ide/core/services/build_progress_tracker.dart';
-import 'package:quantum_ide/core/services/settings_service.dart';
-import 'package:quantum_ide/core/theme/conduit_palette.dart';
-import 'package:quantum_ide/features/terminal/conduit/conduit_appearance_sheet.dart';
 import 'package:quantum_ide/features/terminal/presentation/widgets/build_completion_dialog.dart';
 import 'package:quantum_ide/features/terminal/presentation/notifiers/dedicated_terminal_notifier.dart';
 import 'package:quantum_ide/core/services/shizuku_bridge.dart';
@@ -30,6 +26,7 @@ class StatusBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final editorState = ref.watch(editorProvider);
     final gitState = ref.watch(gitProvider);
+    final scheme = Theme.of(context).colorScheme;
 
     final activeFile =
         editorState.openFiles.isNotEmpty &&
@@ -44,24 +41,19 @@ class StatusBar extends ConsumerWidget {
       workspacePath,
     );
 
-    final settings = ref.watch(settingsProvider);
-    final palette = settings.syncAppWithTerminalPalette
-        ? resolveConduitPalette(settings.terminalTheme)
-        : null;
-
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
       child: RepaintBoundary(
       child: Container(
-        height: 22,
+        height: 26,
         padding: const EdgeInsets.symmetric(horizontal: 6),
         decoration: BoxDecoration(
-          color: palette?.panel ?? const Color(0xFF090B10),
+          color: scheme.surface,
           border: Border(
             top: BorderSide(
-              color: palette?.border ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06),
-              width: 0.5,
+              color: scheme.outlineVariant,
+              width: 0.8,
             ),
           ),
         ),
@@ -83,7 +75,7 @@ class StatusBar extends ConsumerWidget {
                           _StatusBarPill(
                             icon: LucideIcons.git_branch,
                             label: gitState.status!.currentBranch,
-                            color: Colors.cyanAccent,
+                            color: scheme.primary,
                             maxWidth: isNarrow ? 72 : 140,
                             onTap: () {
                               ref
@@ -1437,23 +1429,24 @@ class _ShizukuStatusChip extends StatelessWidget {
 
         final Color color;
         final String label;
+        final scheme = Theme.of(context).colorScheme;
         if (isRoot) {
-          color = Colors.greenAccent;
+          color = scheme.tertiary;
           label = compact ? 'Root' : 'Shizuku: Root';
         } else if (isReady) {
-          color = Colors.cyanAccent;
+          color = scheme.primary;
           label = compact ? 'ADB' : 'Shizuku: ADB';
         } else if (needsPerm) {
           color = Colors.amberAccent;
           label = compact ? 'Shizuku?' : 'Shizuku: Права';
         } else {
-          color = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54);
+          color = scheme.onSurfaceVariant;
           label = 'Shizuku';
         }
 
         return Tooltip(
           message: isReady
-              ? 'Shizuku подключён (uid=${bridge.uid}). Нажмите для очистки фоновой RAM.'
+              ? 'Shizuku активен (uid=${bridge.uid})'
               : (needsPerm
                   ? 'Нажмите, чтобы выдать права Shizuku для QuantumIDE'
                   : 'Нажмите, чтобы проверить подключение Shizuku'),

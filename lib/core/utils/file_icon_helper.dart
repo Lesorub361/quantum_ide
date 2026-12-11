@@ -69,7 +69,7 @@ class FileIconHelper {
       if (segment == 'build' || segment == 'dist' || segment == 'out' || segment == 'bin') {
         return FileIconInfo(
           isExpanded ? LucideIcons.folder_open : LucideIcons.folder_archive,
-          const Color(0xFFEF5350), // Build red
+          const Color(0xFF8E9AAF), // Build output: muted, not alarming red
         );
       }
       if (segment == 'gradle') {
@@ -277,7 +277,7 @@ class FileIconHelper {
     if (lowerName.endsWith('.gradle') || lowerName.endsWith('.gradle.kts')) {
       return const FileIconInfo(
         LucideIcons.settings_2,
-        Color(0xFF02303A), // Gradle Dark Slate
+        Color(0xFF5BB8A4), // Gradle teal (readable on dark and light)
       );
     }
     if (lowerName.endsWith('.toml')) {

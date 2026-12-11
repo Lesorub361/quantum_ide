@@ -598,17 +598,23 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
                         controller: session.xtermViewController,
                         autofocus: !(Platform.isAndroid || Platform.isIOS),
                         autoResize: widget.isActive,
+                        hardwareKeyboardOnly:
+                            ref.watch(settingsProvider).hardwareKeyboardMode,
                         palette: resolveConduitPalette(
                           ref.watch(settingsProvider).terminalTheme,
                         ),
-                        brightness: Brightness.dark,
-                        customTheme: theme,
-                        fontFamily: 'jetBrainsMono',
+                        brightness: Theme.of(context).brightness,
+                        cursorType: resolveTerminalCursorType(
+                          ref.watch(settingsProvider).terminalCursorStyle,
+                        ),
+                        backgroundOpacity:
+                            ref.watch(settingsProvider).terminalBackgroundOpacity,
+                        fontFamily: ref.watch(settingsProvider).terminalFontFamily,
                         fontSize: terminalFontSize,
                         onFontSizeChanged: (newSize) {
                           ref
                               .read(settingsProvider.notifier)
-                              .setTerminalFontSize(newSize.clamp(8.0, 26.0));
+                              .setTerminalFontSize(newSize);
                         },
                         onTapUp: (details, offset) {
                           final link = QuantumLinkDetector.findLinkInBuffer(
@@ -1331,19 +1337,29 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
                                 controller: session.xtermViewController,
                                 autofocus: !(Platform.isAndroid || Platform.isIOS),
                                 autoResize: widget.isActive,
+                                hardwareKeyboardOnly: ref
+                                    .watch(settingsProvider)
+                                    .hardwareKeyboardMode,
                                 palette: resolveConduitPalette(
                                   ref.watch(settingsProvider).terminalTheme,
                                 ),
-                                brightness: Brightness.dark,
-                                customTheme: theme,
-                                fontFamily: 'jetBrainsMono',
+                                brightness: Theme.of(context).brightness,
+                                cursorType: resolveTerminalCursorType(
+                                  ref
+                                      .watch(settingsProvider)
+                                      .terminalCursorStyle,
+                                ),
+                                backgroundOpacity: ref
+                                    .watch(settingsProvider)
+                                    .terminalBackgroundOpacity,
+                                fontFamily: ref
+                                    .watch(settingsProvider)
+                                    .terminalFontFamily,
                                 fontSize: terminalFontSize,
                                 onFontSizeChanged: (newSize) {
                                   ref
                                       .read(settingsProvider.notifier)
-                                      .setTerminalFontSize(
-                                        newSize.clamp(8.0, 26.0),
-                                      );
+                                      .setTerminalFontSize(newSize);
                                 },
                                 onTapUp: (details, offset) {
                                   final link =

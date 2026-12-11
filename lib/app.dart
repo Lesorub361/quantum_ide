@@ -7,7 +7,6 @@ import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'core/providers/locale_provider.dart';
 import 'core/services/settings_service.dart';
 
-import 'core/theme/conduit_palette.dart';
 import 'features/terminal/conduit/conduit_appearance_sheet.dart';
 
 class QuantumApp extends ConsumerWidget {
@@ -22,26 +21,15 @@ class QuantumApp extends ConsumerWidget {
     final customColor = settings.customPrimaryColor != null
         ? Color(settings.customPrimaryColor!)
         : null;
-    var effectiveDark = AppTheme.dark(scheme, customColor: customColor);
-    var effectiveLight = AppTheme.light(scheme, customColor: customColor);
+    final ThemeData effectiveDark;
+    final ThemeData effectiveLight;
     if (settings.syncAppWithTerminalPalette) {
       final palette = resolveConduitPalette(settings.terminalTheme);
-      effectiveDark = effectiveDark.copyWith(
-        scaffoldBackgroundColor: palette.canvas,
-        canvasColor: palette.canvas,
-        cardColor: palette.panel,
-        colorScheme: effectiveDark.colorScheme.copyWith(
-          primary: palette.accent,
-          secondary: palette.accent,
-          surface: palette.panel,
-        ),
-      );
-      effectiveLight = effectiveLight.copyWith(
-        colorScheme: effectiveLight.colorScheme.copyWith(
-          primary: palette.accent,
-          secondary: palette.accent,
-        ),
-      );
+      effectiveDark = AppTheme.fromConduitPalette(palette, Brightness.dark);
+      effectiveLight = AppTheme.fromConduitPalette(palette, Brightness.light);
+    } else {
+      effectiveDark = AppTheme.dark(scheme, customColor: customColor);
+      effectiveLight = AppTheme.light(scheme, customColor: customColor);
     }
 
     return MaterialApp.router(

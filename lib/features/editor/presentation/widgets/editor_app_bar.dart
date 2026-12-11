@@ -1,22 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
-import 'package:quantum_ide/core/services/settings_service.dart';
-import 'package:quantum_ide/core/theme/conduit_palette.dart';
-import 'package:quantum_ide/core/utils/file_icon_helper.dart';
-import 'package:quantum_ide/features/editor/presentation/widgets/quick_switcher_dialog.dart';
-import 'package:quantum_ide/features/terminal/conduit/conduit_appearance_sheet.dart';
-import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:path/path.dart' as p;
+import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
+import 'package:quantum_ide/core/utils/file_icon_helper.dart';
+import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
+import 'package:quantum_ide/features/editor/presentation/widgets/quick_switcher_dialog.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class EditorAppBarTitle extends ConsumerWidget {
   const EditorAppBarTitle({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    ref.watch(quantumPluginServiceProvider.select((s) => s.plugins.length));
     final activeFile = ref.watch(editorProvider.select((s) {
       if (s.openFiles.isEmpty) return null;
       int idx = s.activeTabIndex;
@@ -31,22 +30,24 @@ class EditorAppBarTitle extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
             decoration: BoxDecoration(
-              color: Colors.cyanAccent.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.2)),
+              color: scheme.primary.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: scheme.primary.withValues(alpha: 0.25)),
             ),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(LucideIcons.sparkles, size: 12, color: Colors.cyanAccent),
+                Icon(LucideIcons.sparkles, size: 12, color: scheme.primary),
                 const SizedBox(width: 6),
                 Text(
                   'QuantumIDE',
-                  style: GoogleFonts.inter(
+                  style: TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.cyanAccent,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.primary,
+                    letterSpacing: -0.2,
                   ),
                 ),
               ],
@@ -68,10 +69,11 @@ class EditorAppBarTitle extends ConsumerWidget {
             activeFile.name,
             overflow: TextOverflow.ellipsis,
             maxLines: 1,
-            style: GoogleFonts.inter(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: Colors.white,
+              color: scheme.onSurface,
+              letterSpacing: -0.15,
             ),
           ),
         ),
@@ -80,8 +82,8 @@ class EditorAppBarTitle extends ConsumerWidget {
           Container(
             width: 6,
             height: 6,
-            decoration: const BoxDecoration(
-              color: Colors.amberAccent,
+            decoration: BoxDecoration(
+              color: scheme.primary,
               shape: BoxShape.circle,
             ),
           ),
@@ -91,25 +93,36 @@ class EditorAppBarTitle extends ConsumerWidget {
   }
 }
 
-// ─── Строка Вкладок Редактора (Redesigned) ──────────────────────────────────
+// ─── Modern Editor Tab Bar ──────────────────────────────────────────────────
 
 class EditorTabBar extends ConsumerWidget {
   const EditorTabBar({super.key});
 
-  void _showTabContextMenu(BuildContext context, WidgetRef ref, int index, Offset globalPosition) async {
+  void _showTabContextMenu(
+    BuildContext context,
+    WidgetRef ref,
+    int index,
+    Offset globalPosition,
+  ) async {
     final notifier = ref.read(editorProvider.notifier);
     final openFiles = ref.read(editorProvider).openFiles;
+    if (index < 0 || index >= openFiles.length) return;
     final file = openFiles[index];
-
+    final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
+
     PopupMenuItem<String> menuItem(String value, IconData icon, String label) =>
         PopupMenuItem<String>(
           value: value,
+          height: 36,
           child: Row(
             children: [
-              Icon(icon, size: 14, color: Colors.white70),
-              const SizedBox(width: 8),
-              Text(label, style: const TextStyle(fontSize: 12, color: Colors.white)),
+              Icon(icon, size: 14, color: scheme.onSurfaceVariant),
+              const SizedBox(width: 9),
+              Text(
+                label,
+                style: TextStyle(fontSize: 12.5, color: scheme.onSurface),
+              ),
             ],
           ),
         );
@@ -122,17 +135,17 @@ class EditorTabBar extends ConsumerWidget {
         globalPosition.dx + 1,
         globalPosition.dy + 1,
       ),
-      color: const Color(0xFF131722),
-      elevation: 8,
+      color: scheme.surfaceContainerHigh,
+      elevation: 10,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.1), width: 0.5),
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: scheme.outlineVariant, width: 0.8),
       ),
       items: [
         menuItem('close', LucideIcons.x, l10n.close),
         menuItem('close_others', LucideIcons.circle_minus, l10n.closeOthers),
         menuItem('close_right', LucideIcons.arrow_right, l10n.closeToRight),
-        const PopupMenuDivider(height: 1),
+        const PopupMenuDivider(height: 6),
         menuItem('copy_path', LucideIcons.copy, l10n.copyPath),
       ],
     );
@@ -159,7 +172,6 @@ class EditorTabBar extends ConsumerWidget {
             ),
             duration: const Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
-            backgroundColor: const Color(0xFF1E2230),
           ),
         );
       }
@@ -169,26 +181,24 @@ class EditorTabBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final openFiles = ref.watch(editorProvider.select((s) => s.openFiles));
-    final activeTabIndex = ref.watch(editorProvider.select((s) => s.activeTabIndex));
+    final activeTabIndex = ref.watch(
+      editorProvider.select((s) => s.activeTabIndex),
+    );
+    ref.watch(quantumPluginServiceProvider.select((s) => s.plugins.length));
     final notifier = ref.read(editorProvider.notifier);
-    final settings = ref.watch(settingsProvider);
-    final palette = settings.syncAppWithTerminalPalette
-        ? resolveConduitPalette(settings.terminalTheme)
-        : null;
+    final scheme = Theme.of(context).colorScheme;
 
     if (openFiles.isEmpty) {
       return const SizedBox.shrink();
     }
 
     return Container(
-      height: 42,
+      height: 36,
       decoration: BoxDecoration(
-        color: palette?.panel ?? const Color(0xFF0E121D),
+        color: scheme.surfaceContainerLowest,
         border: Border(
-          bottom: BorderSide(
-            color: palette?.border ?? Colors.white.withValues(alpha: 0.07),
-            width: 0.8,
-          ),
+          top: BorderSide(color: scheme.outlineVariant, width: 0.7),
+          bottom: BorderSide(color: scheme.outlineVariant, width: 0.8),
         ),
       ),
       child: Row(
@@ -197,7 +207,7 @@ class EditorTabBar extends ConsumerWidget {
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
               itemCount: openFiles.length,
               itemBuilder: (context, index) {
                 final file = openFiles[index];
@@ -206,111 +216,93 @@ class EditorTabBar extends ConsumerWidget {
 
                 return Listener(
                   onPointerDown: (event) {
-                    if (event.buttons == 4) { // Middle click
+                    if (event.buttons == 4) {
                       notifier.closeTab(index);
                     }
                   },
                   child: GestureDetector(
                     onTap: () => notifier.setActiveTab(index),
-                    onSecondaryTapDown: (details) => _showTabContextMenu(context, ref, index, details.globalPosition),
+                    onSecondaryTapDown: (details) => _showTabContextMenu(
+                      context,
+                      ref,
+                      index,
+                      details.globalPosition,
+                    ),
+                    onLongPressStart: (details) => _showTabContextMenu(
+                      context,
+                      ref,
+                      index,
+                      details.globalPosition,
+                    ),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 120),
                       curve: Curves.easeOutCubic,
                       margin: const EdgeInsets.only(right: 4),
-                      padding: const EdgeInsets.fromLTRB(10, 2, 8, 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                       decoration: BoxDecoration(
                         color: isActive
-                            ? (palette?.panelElevated ?? const Color(0xFF1A2234))
+                            ? scheme.surfaceContainerHigh
                             : Colors.transparent,
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border(
-                          top: BorderSide(
-                            color: isActive
-                                ? (palette?.accent ?? Colors.cyanAccent)
-                                : Colors.transparent,
-                            width: 2,
-                          ),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isActive
+                              ? scheme.primary.withValues(alpha: 0.42)
+                              : Colors.transparent,
+                          width: 0.9,
                         ),
                       ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                iconInfo.icon,
-                                size: 13.5,
-                                color: isActive ? iconInfo.color : iconInfo.color.withValues(alpha: 0.55),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                file.name,
-                                style: GoogleFonts.jetBrainsMono(
-                                  fontSize: 11.5,
-                                  fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
-                                  color: isActive ? Colors.white : Colors.white60,
-                                  letterSpacing: -0.2,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              if (file.isModified)
-                                Container(
-                                  width: 6,
-                                  height: 6,
-                                  margin: const EdgeInsets.only(right: 4),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFFFB800),
-                                    shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: const Color(0xFFFFB800).withValues(alpha: 0.6),
-                                        blurRadius: 4,
-                                        spreadRadius: 1,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              InkWell(
-                                borderRadius: BorderRadius.circular(12),
-                                onTap: () => notifier.closeTab(index),
-                                child: Container(
-                                  padding: const EdgeInsets.all(3.5),
-                                  decoration: BoxDecoration(
-                                    color: Colors.transparent,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Icon(
-                                    LucideIcons.x,
-                                    size: 11.5,
-                                    color: isActive ? Colors.white70 : Colors.white24,
-                                  ),
-                                ),
-                              ),
-                            ],
+                          Icon(
+                            iconInfo.icon,
+                            size: 13.5,
+                            color: isActive
+                                ? iconInfo.color
+                                : iconInfo.color.withValues(alpha: 0.6),
                           ),
-                          if (isActive) ...[
-                            const SizedBox(height: 3),
+                          const SizedBox(width: 7),
+                          Text(
+                            file.name,
+                            style: TextStyle(
+                              fontFamily: 'JetBrainsMono',
+                              fontSize: 11.5,
+                              fontWeight: isActive
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                              color: isActive
+                                  ? scheme.onSurface
+                                  : scheme.onSurfaceVariant,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          if (file.isModified)
                             Container(
-                              height: 1.8,
-                              width: 32,
+                              width: 6,
+                              height: 6,
+                              margin: const EdgeInsets.only(right: 4),
                               decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [
-                                    Color(0xFF00E5FF),
-                                    Color(0xFF7C4DFF),
-                                  ],
-                                ),
-                                borderRadius: BorderRadius.circular(1),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFF00E5FF).withValues(alpha: 0.5),
-                                    blurRadius: 4,
-                                  ),
-                                ],
+                                color: scheme.primary,
+                                shape: BoxShape.circle,
                               ),
                             ),
-                          ],
+                          InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () => notifier.closeTab(index),
+                            child: Padding(
+                              padding: const EdgeInsets.all(3),
+                              child: Icon(
+                                LucideIcons.x,
+                                size: 11.5,
+                                color: isActive
+                                    ? scheme.onSurfaceVariant
+                                    : scheme.onSurfaceVariant.withValues(
+                                        alpha: 0.45,
+                                      ),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -323,15 +315,18 @@ class EditorTabBar extends ConsumerWidget {
             padding: const EdgeInsets.only(right: 6),
             child: InkWell(
               borderRadius: BorderRadius.circular(8),
-              onTap: () => QuickSwitcherDialog.show(context, initialMode: SwitcherMode.files),
+              onTap: () => QuickSwitcherDialog.show(
+                context,
+                initialMode: SwitcherMode.files,
+              ),
               child: Container(
-                padding: const EdgeInsets.all(6),
+                padding: const EdgeInsets.all(5.5),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.04),
+                  color: scheme.surfaceContainerHigh.withValues(alpha: 0.7),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.06), width: 0.6),
+                  border: Border.all(color: scheme.outlineVariant, width: 0.7),
                 ),
-                child: const Icon(LucideIcons.plus, size: 13, color: Colors.cyanAccent),
+                child: Icon(LucideIcons.plus, size: 13, color: scheme.primary),
               ),
             ),
           ),

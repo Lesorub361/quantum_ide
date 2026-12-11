@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:quantum_ide/core/theme/bundled_fonts.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 
 void _copyWithFeedback(BuildContext context, String text) {
@@ -24,7 +25,8 @@ class DevToolsPage extends StatefulWidget {
   State<DevToolsPage> createState() => _DevToolsPageState();
 }
 
-class _DevToolsPageState extends State<DevToolsPage> with SingleTickerProviderStateMixin {
+class _DevToolsPageState extends State<DevToolsPage>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
   @override
@@ -41,21 +43,26 @@ class _DevToolsPageState extends State<DevToolsPage> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      backgroundColor: const Color(0xFF0F1017),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF141724),
+        backgroundColor: cs.surface,
         elevation: 0,
         title: Row(
           children: [
-            const Icon(LucideIcons.wrench, color: Color(0xFF00E5FF), size: 16),
+            Icon(LucideIcons.wrench, color: cs.primary, size: 16),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 'DevTools',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+                style: GoogleFonts.inter(
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: cs.onSurface,
+                ),
               ),
             ),
           ],
@@ -64,11 +71,14 @@ class _DevToolsPageState extends State<DevToolsPage> with SingleTickerProviderSt
           controller: _tabController,
           isScrollable: true,
           tabAlignment: TabAlignment.start,
-          indicatorColor: const Color(0xFF00E5FF),
+          indicatorColor: cs.primary,
           indicatorWeight: 2,
-          labelColor: const Color(0xFF00E5FF),
-          unselectedLabelColor: Colors.white60,
-          labelStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+          labelColor: cs.primary,
+          unselectedLabelColor: cs.onSurfaceVariant,
+          labelStyle: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
           labelPadding: const EdgeInsets.symmetric(horizontal: 10),
           tabs: const [
             Tab(height: 36, text: 'Regex'),
@@ -102,8 +112,13 @@ class _RegexTesterView extends StatefulWidget {
 }
 
 class _RegexTesterViewState extends State<_RegexTesterView> {
-  final _patternController = TextEditingController(text: r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}');
-  final _testController = TextEditingController(text: 'Hello admin@quantum.ide, contact dev@google.com or support@company.org');
+  final _patternController = TextEditingController(
+    text: r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}',
+  );
+  final _testController = TextEditingController(
+    text:
+        'Hello admin@quantum.ide, contact dev@google.com or support@company.org',
+  );
   bool _caseInsensitive = true;
   bool _multiLine = false;
   bool _dotAll = false;
@@ -158,37 +173,58 @@ class _RegexTesterViewState extends State<_RegexTesterView> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final mono = resolveBundledMonoFont('Fira Code');
+    final l10n = AppLocalizations.of(context)!;
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: const Color(0xFF161927),
+            color: cs.surfaceContainerLow,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: _error != null ? Colors.redAccent : Colors.white12),
+            border: Border.all(
+              color: _error != null ? cs.error : cs.outlineVariant,
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(AppLocalizations.of(context)!.scrRegularExpression469415, style: GoogleFonts.inter(fontSize: 12, color: Colors.white54)),
+              Text(
+                l10n.scrRegularExpression469415,
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
               const SizedBox(height: 6),
               TextField(
                 controller: _patternController,
-                style: GoogleFonts.firaCode(color: const Color(0xFF00E5FF), fontSize: 13),
+                style: TextStyle(
+                  fontFamily: mono,
+                  color: cs.primary,
+                  fontSize: 13,
+                ),
                 decoration: InputDecoration(
                   prefixText: '/',
                   suffixText: '/g',
-                  prefixStyle: TextStyle(color: Colors.white38),
-                  suffixStyle: TextStyle(color: Colors.white38),
+                  prefixStyle: TextStyle(color: cs.onSurfaceVariant),
+                  suffixStyle: TextStyle(color: cs.onSurfaceVariant),
                   border: InputBorder.none,
-                  hintText: AppLocalizations.of(context)!.scrEnterRegexPattern4f16a7,
-                  hintStyle: TextStyle(color: Colors.white24),
+                  hintText: l10n.scrEnterRegexPattern4f16a7,
+                  hintStyle: TextStyle(
+                    color: cs.onSurfaceVariant.withValues(alpha: 0.6),
+                  ),
                 ),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 6),
-                Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 11)),
+                Text(
+                  _error!,
+                  style: TextStyle(color: cs.error, fontSize: 11),
+                ),
               ],
             ],
           ),
@@ -198,37 +234,46 @@ class _RegexTesterViewState extends State<_RegexTesterView> {
           spacing: 8,
           children: [
             FilterChip(
-              label: Text(AppLocalizations.of(context)!.scrICaseInsensitive618b07),
+              label: Text(l10n.scrICaseInsensitive618b07),
               selected: _caseInsensitive,
               onSelected: (v) {
                 setState(() => _caseInsensitive = v);
                 _evaluate();
               },
-              backgroundColor: const Color(0xFF161927),
-              selectedColor: const Color(0xFF00E5FF).withValues(alpha: 0.2),
-              labelStyle: TextStyle(color: _caseInsensitive ? const Color(0xFF00E5FF) : Colors.white60, fontSize: 11),
+              backgroundColor: cs.surfaceContainerLow,
+              selectedColor: cs.primary.withValues(alpha: 0.18),
+              labelStyle: TextStyle(
+                color: _caseInsensitive ? cs.primary : cs.onSurfaceVariant,
+                fontSize: 11,
+              ),
             ),
             FilterChip(
-              label: Text(AppLocalizations.of(context)!.scrMMultiLine4c31cd),
+              label: Text(l10n.scrMMultiLine4c31cd),
               selected: _multiLine,
               onSelected: (v) {
                 setState(() => _multiLine = v);
                 _evaluate();
               },
-              backgroundColor: const Color(0xFF161927),
-              selectedColor: const Color(0xFF00E5FF).withValues(alpha: 0.2),
-              labelStyle: TextStyle(color: _multiLine ? const Color(0xFF00E5FF) : Colors.white60, fontSize: 11),
+              backgroundColor: cs.surfaceContainerLow,
+              selectedColor: cs.primary.withValues(alpha: 0.18),
+              labelStyle: TextStyle(
+                color: _multiLine ? cs.primary : cs.onSurfaceVariant,
+                fontSize: 11,
+              ),
             ),
             FilterChip(
-              label: Text(AppLocalizations.of(context)!.scrSDotAll6c8dc6),
+              label: Text(l10n.scrSDotAll6c8dc6),
               selected: _dotAll,
               onSelected: (v) {
                 setState(() => _dotAll = v);
                 _evaluate();
               },
-              backgroundColor: const Color(0xFF161927),
-              selectedColor: const Color(0xFF00E5FF).withValues(alpha: 0.2),
-              labelStyle: TextStyle(color: _dotAll ? const Color(0xFF00E5FF) : Colors.white60, fontSize: 11),
+              backgroundColor: cs.surfaceContainerLow,
+              selectedColor: cs.primary.withValues(alpha: 0.18),
+              labelStyle: TextStyle(
+                color: _dotAll ? cs.primary : cs.onSurfaceVariant,
+                fontSize: 11,
+              ),
             ),
           ],
         ),
@@ -236,9 +281,9 @@ class _RegexTesterViewState extends State<_RegexTesterView> {
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: const Color(0xFF161927),
+            color: cs.surfaceContainerLow,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white12),
+            border: Border.all(color: cs.outlineVariant),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -246,18 +291,31 @@ class _RegexTesterViewState extends State<_RegexTesterView> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(AppLocalizations.of(context)!.scrTestStringa5103f, style: GoogleFonts.inter(fontSize: 12, color: Colors.white54)),
+                  Text(
+                    l10n.scrTestStringa5103f,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
-                      color: _matches.isNotEmpty ? const Color(0xFF10B981).withValues(alpha: 0.2) : Colors.white10,
+                      color: _matches.isNotEmpty
+                          ? const Color(0xFF10B981).withValues(alpha: 0.2)
+                          : cs.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      AppLocalizations.of(context)!.devtoolsMatchesCount(_matches.length),
+                      l10n.devtoolsMatchesCount(_matches.length),
                       style: GoogleFonts.inter(
                         fontSize: 11,
-                        color: _matches.isNotEmpty ? const Color(0xFF10B981) : Colors.white38,
+                        color: _matches.isNotEmpty
+                            ? const Color(0xFF10B981)
+                            : cs.onSurfaceVariant,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -268,15 +326,29 @@ class _RegexTesterViewState extends State<_RegexTesterView> {
               TextField(
                 controller: _testController,
                 maxLines: 4,
-                style: GoogleFonts.firaCode(color: Colors.white, fontSize: 12),
-                decoration: InputDecoration(border: InputBorder.none, hintText: AppLocalizations.of(context)!.scrEnterTestStringcc7e1a),
+                style: TextStyle(
+                  fontFamily: mono,
+                  color: cs.onSurface,
+                  fontSize: 12,
+                ),
+                decoration: InputDecoration(
+                  border: InputBorder.none,
+                  hintText: l10n.scrEnterTestStringcc7e1a,
+                ),
               ),
             ],
           ),
         ),
         const SizedBox(height: 16),
         if (_matches.isNotEmpty) ...[
-          Text(AppLocalizations.of(context)!.devtoolsMatchesFound, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white70)),
+          Text(
+            l10n.devtoolsMatchesFound,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: cs.onSurface,
+            ),
+          ),
           const SizedBox(height: 8),
           ..._matches.asMap().entries.map((entry) {
             final idx = entry.key;
@@ -286,21 +358,49 @@ class _RegexTesterViewState extends State<_RegexTesterView> {
               margin: const EdgeInsets.only(bottom: 6),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFF1E2235),
+                color: cs.surfaceContainerHigh,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.3)),
+                border: Border.all(
+                  color: cs.primary.withValues(alpha: 0.35),
+                ),
               ),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: const Color(0xFF00E5FF).withValues(alpha: 0.15), borderRadius: BorderRadius.circular(4)),
-                    child: Text('#${idx + 1}', style: const TextStyle(color: Color(0xFF00E5FF), fontSize: 11, fontWeight: FontWeight.bold)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cs.primary.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      '#${idx + 1}',
+                      style: TextStyle(
+                        color: cs.primary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 8),
-                  Expanded(child: Text(matchStr, style: GoogleFonts.firaCode(color: Colors.white, fontSize: 12))),
+                  Expanded(
+                    child: Text(
+                      matchStr,
+                      style: TextStyle(
+                        fontFamily: mono,
+                        color: cs.onSurface,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
                   IconButton(
-                    icon: const Icon(LucideIcons.copy, size: 14, color: Colors.white54),
+                    icon: Icon(
+                      LucideIcons.copy,
+                      size: 14,
+                      color: cs.onSurfaceVariant,
+                    ),
                     onPressed: () => _copyWithFeedback(context, matchStr),
                   ),
                 ],
@@ -324,7 +424,10 @@ class _JsonFormatterView extends StatefulWidget {
 }
 
 class _JsonFormatterViewState extends State<_JsonFormatterView> {
-  final _controller = TextEditingController(text: '{"name":"QuantumIDE","version":"1.2.42","features":["terminal","editor","local_ai"],"config":{"theme":"dark","port":8080}}');
+  final _controller = TextEditingController(
+    text:
+        '{"name":"QuantumIDE","version":"1.6.0","features":["conduit_terminal","code_forge","roxum_ai"],"config":{"theme":"catppuccin","port":8080}}',
+  );
   String? _status;
   bool _isSuccess = true;
 
@@ -352,31 +455,37 @@ class _JsonFormatterViewState extends State<_JsonFormatterView> {
   }
 
   void _formatJson() => _transformJson(
-        const JsonEncoder.withIndent('  ').convert,
-        AppLocalizations.of(context)!.devtoolsJsonFormatted,
-      );
+    const JsonEncoder.withIndent('  ').convert,
+    AppLocalizations.of(context)!.devtoolsJsonFormatted,
+  );
 
   void _minifyJson() => _transformJson(
-        json.encode,
-        AppLocalizations.of(context)!.devtoolsJsonMinified,
-      );
+    json.encode,
+    AppLocalizations.of(context)!.devtoolsJsonMinified,
+  );
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final mono = resolveBundledMonoFont('Fira Code');
+
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
           Row(
             children: [
-              ElevatedButton.icon(
+              FilledButton.icon(
                 onPressed: _formatJson,
                 icon: const Icon(LucideIcons.code, size: 14),
                 label: const Text('Prettify'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF00E5FF),
-                  foregroundColor: Colors.black,
-                  textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
+                style: FilledButton.styleFrom(
+                  backgroundColor: cs.primary,
+                  foregroundColor: cs.onPrimary,
+                  textStyle: GoogleFonts.inter(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
@@ -385,18 +494,26 @@ class _JsonFormatterViewState extends State<_JsonFormatterView> {
                 icon: const Icon(LucideIcons.minimize_2, size: 14),
                 label: const Text('Minify'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  side: const BorderSide(color: Colors.white24),
+                  foregroundColor: cs.onSurface,
+                  side: BorderSide(color: cs.outlineVariant),
                   textStyle: GoogleFonts.inter(fontSize: 12),
                 ),
               ),
               const Spacer(),
               IconButton(
-                icon: const Icon(LucideIcons.copy, size: 18, color: Colors.white70),
+                icon: Icon(
+                  LucideIcons.copy,
+                  size: 18,
+                  color: cs.onSurfaceVariant,
+                ),
                 onPressed: () => _copyWithFeedback(context, _controller.text),
               ),
               IconButton(
-                icon: const Icon(LucideIcons.trash_2, size: 18, color: Colors.white70),
+                icon: Icon(
+                  LucideIcons.trash_2,
+                  size: 18,
+                  color: cs.onSurfaceVariant,
+                ),
                 onPressed: () => setState(() => _controller.clear()),
               ),
             ],
@@ -407,12 +524,17 @@ class _JsonFormatterViewState extends State<_JsonFormatterView> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: _isSuccess ? const Color(0xFF10B981).withValues(alpha: 0.15) : Colors.redAccent.withValues(alpha: 0.15),
+                color: _isSuccess
+                    ? const Color(0xFF10B981).withValues(alpha: 0.15)
+                    : cs.error.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
                 _status!,
-                style: TextStyle(color: _isSuccess ? const Color(0xFF10B981) : Colors.redAccent, fontSize: 12),
+                style: TextStyle(
+                  color: _isSuccess ? const Color(0xFF10B981) : cs.error,
+                  fontSize: 12,
+                ),
               ),
             ),
           ],
@@ -421,15 +543,19 @@ class _JsonFormatterViewState extends State<_JsonFormatterView> {
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFF141724),
+                color: cs.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white12),
+                border: Border.all(color: cs.outlineVariant),
               ),
               child: TextField(
                 controller: _controller,
                 maxLines: null,
                 expands: true,
-                style: GoogleFonts.firaCode(color: const Color(0xFF00E5FF), fontSize: 12),
+                style: TextStyle(
+                  fontFamily: mono,
+                  color: cs.primary,
+                  fontSize: 12,
+                ),
                 decoration: const InputDecoration(border: InputBorder.none),
               ),
             ),
@@ -480,10 +606,16 @@ class _JwtDecoderViewState extends State<_JwtDecoderView> {
       String normalizeBase64(String str) {
         var output = str.replaceAll('-', '+').replaceAll('_', '/');
         switch (output.length % 4) {
-          case 0: break;
-          case 2: output += '=='; break;
-          case 3: output += '='; break;
-          default: throw Exception('Illegal base64url string');
+          case 0:
+            break;
+          case 2:
+            output += '==';
+            break;
+          case 3:
+            output += '=';
+            break;
+          default:
+            throw Exception('Illegal base64url string');
         }
         return output;
       }
@@ -520,22 +652,42 @@ class _JwtDecoderViewState extends State<_JwtDecoderView> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    final mono = resolveBundledMonoFont('Fira Code');
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: const Color(0xFF161927), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white12)),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: cs.outlineVariant),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l10n.devtoolsJwtPasteHint, style: GoogleFonts.inter(fontSize: 12, color: Colors.white54)),
+              Text(
+                l10n.devtoolsJwtPasteHint,
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
               const SizedBox(height: 6),
               TextField(
                 controller: _jwtController,
                 maxLines: 3,
-                style: GoogleFonts.firaCode(color: Colors.white, fontSize: 11),
-                decoration: const InputDecoration(border: InputBorder.none, hintText: 'eyJh...'),
+                style: TextStyle(
+                  fontFamily: mono,
+                  color: cs.onSurface,
+                  fontSize: 11,
+                ),
+                decoration: const InputDecoration(
+                  border: InputBorder.none,
+                  hintText: 'eyJh...',
+                ),
                 onChanged: _decodeJwt,
               ),
             ],
@@ -543,25 +695,39 @@ class _JwtDecoderViewState extends State<_JwtDecoderView> {
         ),
         if (_error != null) ...[
           const SizedBox(height: 10),
-          Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
+          Text(_error!, style: TextStyle(color: cs.error, fontSize: 12)),
         ],
         if (_expiresAt != null) ...[
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: _isExpired ? Colors.redAccent.withValues(alpha: 0.15) : const Color(0xFF10B981).withValues(alpha: 0.15),
+              color: _isExpired
+                  ? cs.error.withValues(alpha: 0.15)
+                  : const Color(0xFF10B981).withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Row(
               children: [
-                Icon(_isExpired ? LucideIcons.circle_alert : LucideIcons.circle_check, size: 16, color: _isExpired ? Colors.redAccent : const Color(0xFF10B981)),
-                const SizedBox(width: 8),
-                Text(
+                Icon(
                   _isExpired
-                      ? l10n.devtoolsJwtExpired('$_expiresAt')
-                      : l10n.devtoolsJwtActiveUntil('$_expiresAt'),
-                  style: TextStyle(color: _isExpired ? Colors.redAccent : const Color(0xFF10B981), fontSize: 12, fontWeight: FontWeight.bold),
+                      ? LucideIcons.circle_alert
+                      : LucideIcons.circle_check,
+                  size: 16,
+                  color: _isExpired ? cs.error : const Color(0xFF10B981),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _isExpired
+                        ? l10n.devtoolsJwtExpired('$_expiresAt')
+                        : l10n.devtoolsJwtActiveUntil('$_expiresAt'),
+                    style: TextStyle(
+                      color: _isExpired ? cs.error : const Color(0xFF10B981),
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -569,22 +735,58 @@ class _JwtDecoderViewState extends State<_JwtDecoderView> {
         ],
         if (_header != null) ...[
           const SizedBox(height: 16),
-          Text('Header', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFFFF4081))),
+          Text(
+            'Header',
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: cs.secondary,
+            ),
+          ),
           const SizedBox(height: 6),
           Container(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: const Color(0xFF141724), borderRadius: BorderRadius.circular(8)),
-            child: Text(const JsonEncoder.withIndent('  ').convert(_header), style: GoogleFonts.firaCode(color: const Color(0xFFFF80AB), fontSize: 12)),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: cs.outlineVariant),
+            ),
+            child: Text(
+              const JsonEncoder.withIndent('  ').convert(_header),
+              style: TextStyle(
+                fontFamily: mono,
+                color: cs.secondary,
+                fontSize: 12,
+              ),
+            ),
           ),
         ],
         if (_payload != null) ...[
           const SizedBox(height: 16),
-          Text('Payload', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF00E5FF))),
+          Text(
+            'Payload',
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: cs.primary,
+            ),
+          ),
           const SizedBox(height: 6),
           Container(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: const Color(0xFF141724), borderRadius: BorderRadius.circular(8)),
-            child: Text(const JsonEncoder.withIndent('  ').convert(_payload), style: GoogleFonts.firaCode(color: const Color(0xFF80D8FF), fontSize: 12)),
+            decoration: BoxDecoration(
+              color: cs.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: cs.outlineVariant),
+            ),
+            child: Text(
+              const JsonEncoder.withIndent('  ').convert(_payload),
+              style: TextStyle(
+                fontFamily: mono,
+                color: cs.primary,
+                fontSize: 12,
+              ),
+            ),
           ),
         ],
       ],
@@ -603,7 +805,9 @@ class _Base64HashView extends StatefulWidget {
 }
 
 class _Base64HashViewState extends State<_Base64HashView> {
-  final _inputController = TextEditingController(text: 'QuantumIDE Next-Gen Mobile IDE');
+  final _inputController = TextEditingController(
+    text: 'QuantumIDE Next-Gen Mobile IDE',
+  );
   String _base64Encoded = '';
   String _md5Hash = '';
   String _sha1Hash = '';
@@ -634,19 +838,37 @@ class _Base64HashViewState extends State<_Base64HashView> {
   }
 
   Widget _hashCard(String title, String value, Color color) {
+    final cs = Theme.of(context).colorScheme;
+    final mono = resolveBundledMonoFont('Fira Code');
+
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: const Color(0xFF161927), borderRadius: BorderRadius.circular(10), border: Border.all(color: Colors.white12)),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: cs.outlineVariant),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: color)),
+              Text(
+                title,
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
+              ),
               IconButton(
-                icon: const Icon(LucideIcons.copy, size: 14, color: Colors.white54),
+                icon: Icon(
+                  LucideIcons.copy,
+                  size: 14,
+                  color: cs.onSurfaceVariant,
+                ),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
                 onPressed: () => _copyWithFeedback(context, value),
@@ -654,7 +876,14 @@ class _Base64HashViewState extends State<_Base64HashView> {
             ],
           ),
           const SizedBox(height: 6),
-          SelectableText(value, style: GoogleFonts.firaCode(fontSize: 11, color: Colors.white70)),
+          SelectableText(
+            value,
+            style: TextStyle(
+              fontFamily: mono,
+              fontSize: 11,
+              color: cs.onSurface,
+            ),
+          ),
         ],
       ),
     );
@@ -663,30 +892,50 @@ class _Base64HashViewState extends State<_Base64HashView> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    final mono = resolveBundledMonoFont('Fira Code');
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: const Color(0xFF161927), borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white12)),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: cs.outlineVariant),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l10n.devtoolsSourceText, style: GoogleFonts.inter(fontSize: 12, color: Colors.white54)),
+              Text(
+                l10n.devtoolsSourceText,
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
               const SizedBox(height: 6),
               TextField(
                 controller: _inputController,
                 maxLines: 3,
-                style: GoogleFonts.firaCode(color: Colors.white, fontSize: 12),
-                decoration: InputDecoration(border: InputBorder.none, hintText: AppLocalizations.of(context)!.scrEnterTextf211cc),
+                style: TextStyle(
+                  fontFamily: mono,
+                  color: cs.onSurface,
+                  fontSize: 12,
+                ),
+                decoration: InputDecoration(
+                  border: InputBorder.none,
+                  hintText: l10n.scrEnterTextf211cc,
+                ),
               ),
             ],
           ),
         ),
         const SizedBox(height: 16),
-        _hashCard('Base64 Encoded', _base64Encoded, const Color(0xFF00E5FF)),
-        _hashCard('MD5 Hash', _md5Hash, Colors.orangeAccent),
-        _hashCard('SHA-1 Hash', _sha1Hash, Colors.amberAccent),
+        _hashCard('Base64 Encoded', _base64Encoded, cs.primary),
+        _hashCard('MD5 Hash', _md5Hash, const Color(0xFFF59E0B)),
+        _hashCard('SHA-1 Hash', _sha1Hash, cs.secondary),
         _hashCard('SHA-256 Hash', _sha256Hash, const Color(0xFF10B981)),
       ],
     );

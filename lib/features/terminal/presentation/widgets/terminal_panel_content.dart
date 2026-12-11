@@ -19,7 +19,8 @@ import 'package:quantum_ide/core/theme/conduit_palette.dart';
 import 'package:quantum_ide/features/terminal/conduit/conduit_appearance_sheet.dart';
 import 'package:quantum_ide/features/terminal/conduit/conduit_keyboard_bar.dart';
 import 'package:quantum_ide/features/terminal/conduit/conduit_terminal_surface.dart';
-import 'package:quantum_ide/features/terminal/engine/quantum_terminal_action_bar.dart';
+import 'package:quantum_ide/core/theme/bundled_fonts.dart';
+import 'package:quantum_ide/core/theme/conduit_terminal_appearance.dart';
 import 'package:quantum_ide/features/terminal/presentation/notifiers/terminal_tabs_notifier.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/shared/providers/panel_provider.dart';
@@ -193,17 +194,6 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
           if (mounted) setState(() => _isWakelockEnabled = val);
         })
         .catchError((_) {});
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        final pluginState = ref.read(quantumPluginServiceProvider);
-        ref
-            .read(quantumTerminalBarProvider.notifier)
-            .syncPluginButtons(
-              pluginState.activeTerminalCommands,
-              pluginState.activeCustomButtons,
-            );
-      }
-    });
   }
 
   @override
@@ -683,9 +673,13 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
     final notifier = ref.read(terminalTabsProvider.notifier);
 
     final termSettings = ref.watch(settingsProvider);
-    final termPalette = termSettings.syncAppWithTerminalPalette
-        ? resolveConduitPalette(termSettings.terminalTheme)
-        : null;
+    final pluginState = ref.watch(quantumPluginServiceProvider);
+    final brightness = Theme.of(context).brightness;
+    final termPalette = resolveConduitPalette(termSettings.terminalTheme);
+    final showVirtualKeys =
+        !termSettings.hardwareKeyboardMode &&
+        (pluginState.terminalLayout?.showVirtualKeys ?? true);
+    final showActionBar = pluginState.terminalLayout?.showActionBar ?? true;
 
     final contentColumn = Column(
       children: [
@@ -699,13 +693,15 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                 )
               : _buildBody(panelState, sessions, notifier),
         ),
-        if ((widget.onlyTerminal ||
+        if (showActionBar &&
+            (widget.onlyTerminal ||
                 panelState.selectedTab == PanelTab.terminal) &&
             sessions.isNotEmpty &&
             notifier.currentIndex < sessions.length &&
             (!_isKeyboardVisible && !_isMobileKeyboardActive))
           _buildPluginCommandsBar(sessions[notifier.currentIndex]),
-        if ((widget.onlyTerminal ||
+        if (showVirtualKeys &&
+            (widget.onlyTerminal ||
                 panelState.selectedTab == PanelTab.terminal) &&
             (Platform.isAndroid ||
                 Platform.isIOS ||
@@ -716,7 +712,9 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
 
     return Container(
       decoration: BoxDecoration(
-        color: termPalette?.panel ?? const Color(0xFF0D0F14),
+        color: termSettings.syncAppWithTerminalPalette
+            ? termPalette.panelFor(brightness)
+            : Theme.of(context).colorScheme.surfaceContainerLowest,
       ),
       child: SafeArea(
         bottom: true,
@@ -1878,7 +1876,11 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                   width: double.infinity,
                   child: SelectableText(
                     fullText.isEmpty ? l10n.emptyTerminalOutput : fullText,
-                    style: GoogleFonts.jetBrainsMono(
+                    style: TextStyle(
+                      fontFamily: resolveBundledMonoFont(
+                        ref.watch(settingsProvider).terminalFontFamily,
+                      ),
+                      fontFamilyFallback: kBundledMonoFallbacks,
                       fontSize: terminalFontSize,
                       color: theme.foreground,
                       height: 1.35,
@@ -2015,8 +2017,12 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                       palette: resolveConduitPalette(
                         ref.watch(settingsProvider).terminalTheme,
                       ),
-                      brightness: Brightness.dark,
-                      customTheme: theme,
+                      brightness: Theme.of(context).brightness,
+                      cursorType: resolveTerminalCursorType(
+                        ref.watch(settingsProvider).terminalCursorStyle,
+                      ),
+                      backgroundOpacity:
+                          ref.watch(settingsProvider).terminalBackgroundOpacity,
                       fontFamily: _getFontFamily(
                         ref.watch(settingsProvider).terminalFontFamily,
                       ),
@@ -2024,7 +2030,7 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                       onFontSizeChanged: (newSize) {
                         ref
                             .read(settingsProvider.notifier)
-                            .setTerminalFontSize(newSize.clamp(8.0, 26.0));
+                            .setTerminalFontSize(newSize);
                       },
                       onSecondaryTapDown: (details, offset) {
                         if (session.xtermViewController.selection != null) {
@@ -2987,58 +2993,69 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
     final cmds = pluginService.activeTerminalCommands;
     if (cmds.isEmpty) return const SizedBox.shrink();
 
+    final settings = ref.watch(settingsProvider);
+    final brightness = Theme.of(context).brightness;
+    final palette = resolveConduitPalette(settings.terminalTheme);
+    final bg = palette.panelFor(brightness);
+    final chipBg = palette.panelElevatedFor(brightness);
+    final border = palette.borderFor(brightness);
+    final fg = palette.foregroundFor(brightness);
+
     return Container(
-      height: 26,
-      decoration: const BoxDecoration(
-        color: Color(0xFF11141C),
+      height: 30,
+      decoration: BoxDecoration(
+        color: bg,
         border: Border(
-          top: BorderSide(color: Color(0xFF202636), width: 0.6),
-          bottom: BorderSide(color: Color(0xFF161A26), width: 0.6),
+          top: BorderSide(color: border, width: 0.7),
+          bottom: BorderSide(color: border.withValues(alpha: 0.6), width: 0.6),
         ),
       ),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         itemCount: cmds.length,
-        separatorBuilder: (context, index) => const SizedBox(width: 5),
+        separatorBuilder: (context, index) => const SizedBox(width: 6),
         itemBuilder: (context, index) {
           final item = cmds[index];
-          return InkWell(
-            onTap: () {
-              session.pty.write(
-                Uint8List.fromList(utf8.encode('${item.command}\n')),
-              );
-            },
-            borderRadius: BorderRadius.circular(4),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1A1F2C),
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.08),
-                  width: 0.5,
+          return Tooltip(
+            message: item.description.isNotEmpty
+                ? '${item.description}\n${item.command}'
+                : item.command,
+            child: InkWell(
+              onTap: () {
+                if (settings.hapticFeedback) {
+                  HapticFeedback.selectionClick();
+                }
+                session.pty.write(
+                  Uint8List.fromList(utf8.encode('${item.command}\n')),
+                );
+              },
+              borderRadius: BorderRadius.circular(6),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: chipBg,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: border, width: 0.7),
                 ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    LucideIcons.terminal,
-                    size: 10,
-                    color: Color(0xFF4FC3F7),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    item.name,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w500,
-                      fontFamily: 'jetBrainsMono',
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(item.icon, size: 11, color: palette.accent),
+                    const SizedBox(width: 5),
+                    Text(
+                      item.name,
+                      style: TextStyle(
+                        color: fg,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        fontFamily: resolveBundledMonoFont(
+                          settings.terminalFontFamily,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           );
@@ -3047,83 +3064,187 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
     );
   }
 
+  TerminalKeyboardItem? _mapCustomKeyToKeyboardItem(CustomVirtualKey key) {
+    final id = key.id.trim().toLowerCase();
+    final val = key.value.trim();
+    final valLower = val.toLowerCase();
+
+    // Legacy SHIFT toggle has no modifier slot in ConduitKeyboardController.
+    if (id == 'shift' && valLower == 'shift') return null;
+
+    if (id == 'esc' || val == '\x1b') {
+      return const TerminalKeyboardItem.builtIn(TerminalKeyboardAction.escape);
+    }
+    if (id == 'tab' || val == '\t') {
+      return const TerminalKeyboardItem.builtIn(TerminalKeyboardAction.tab);
+    }
+    if (id == 'ctrl' || valLower == 'ctrl') {
+      return const TerminalKeyboardItem.builtIn(TerminalKeyboardAction.control);
+    }
+    if (id == 'alt' || valLower == 'alt') {
+      return const TerminalKeyboardItem.builtIn(TerminalKeyboardAction.alt);
+    }
+    if (id == 'paste' || valLower == 'paste') {
+      return const TerminalKeyboardItem.builtIn(TerminalKeyboardAction.paste);
+    }
+    if (id == 'cc' || valLower == 'ctrl+c' || val == '\x03') {
+      return const TerminalKeyboardItem.builtIn(
+        TerminalKeyboardAction.controlC,
+      );
+    }
+    if (id == 'cd' || valLower == 'ctrl+d' || val == '\x04') {
+      return const TerminalKeyboardItem.builtIn(
+        TerminalKeyboardAction.controlD,
+      );
+    }
+    if (id == 'cz' || valLower == 'ctrl+z' || val == '\x1a') {
+      return const TerminalKeyboardItem.builtIn(
+        TerminalKeyboardAction.controlZ,
+      );
+    }
+    if (id == 'cl' || valLower == 'ctrl+l' || val == '\x0c') {
+      return const TerminalKeyboardItem.builtIn(
+        TerminalKeyboardAction.controlL,
+      );
+    }
+    if (id == 'arr_u' || id == 'up' || val == '\x1b[A') {
+      return const TerminalKeyboardItem.builtIn(TerminalKeyboardAction.arrowUp);
+    }
+    if (id == 'arr_d' || id == 'down' || val == '\x1b[B') {
+      return const TerminalKeyboardItem.builtIn(
+        TerminalKeyboardAction.arrowDown,
+      );
+    }
+    if (id == 'arr_l' || id == 'left' || val == '\x1b[D') {
+      return const TerminalKeyboardItem.builtIn(
+        TerminalKeyboardAction.arrowLeft,
+      );
+    }
+    if (id == 'arr_r' || id == 'right' || val == '\x1b[C') {
+      return const TerminalKeyboardItem.builtIn(
+        TerminalKeyboardAction.arrowRight,
+      );
+    }
+    if (id == 'home' || val == '\x1b[H') {
+      return const TerminalKeyboardItem.builtIn(TerminalKeyboardAction.home);
+    }
+    if (id == 'end' || val == '\x1b[F') {
+      return const TerminalKeyboardItem.builtIn(TerminalKeyboardAction.end);
+    }
+    if (id == 'pgup' || val == '\x1b[5~') {
+      return const TerminalKeyboardItem.builtIn(TerminalKeyboardAction.pageUp);
+    }
+    if (id == 'pgdn' || val == '\x1b[6~') {
+      return const TerminalKeyboardItem.builtIn(
+        TerminalKeyboardAction.pageDown,
+      );
+    }
+    if (id == 'fn' || valLower == 'fn') {
+      return const TerminalKeyboardItem.builtIn(
+        TerminalKeyboardAction.functionKeys,
+      );
+    }
+    if (val == ':') {
+      return const TerminalKeyboardItem.builtIn(TerminalKeyboardAction.colon);
+    }
+    if (val == '/') {
+      return const TerminalKeyboardItem.builtIn(TerminalKeyboardAction.slash);
+    }
+    if (val == '|') {
+      return const TerminalKeyboardItem.builtIn(TerminalKeyboardAction.pipe);
+    }
+    if (val == '-') {
+      return const TerminalKeyboardItem.builtIn(TerminalKeyboardAction.dash);
+    }
+    if (key.value.isEmpty) return null;
+
+    return TerminalKeyboardItem(
+      id: key.id.isNotEmpty ? key.id : key.label,
+      kind: TerminalKeyboardItemKind.customText,
+      label: key.label.isNotEmpty ? key.label : key.value,
+      text: key.value,
+    );
+  }
+
+  List<TerminalKeyboardRow>? _buildCustomKeyboardRows(
+    TerminalUiLayoutConfig? layout,
+  ) {
+    if (layout == null || layout.keys.isEmpty) return null;
+    final enabledKeys = layout.keys.where((k) => k.isEnabled).toList();
+    if (enabledKeys.isEmpty) return null;
+
+    final rowHeight = clampTerminalKeyboardRowHeight(
+      layout.isCompact ? (layout.keyHeight + 6.0) : (layout.keyHeight + 11.0),
+    );
+    final row1 = <TerminalKeyboardItem>[];
+    final row2 = <TerminalKeyboardItem>[];
+    for (final key in enabledKeys) {
+      final mapped = _mapCustomKeyToKeyboardItem(key);
+      if (mapped == null) continue;
+      if (key.row == 2) {
+        row2.add(mapped);
+      } else {
+        row1.add(mapped);
+      }
+    }
+
+    final rows = <TerminalKeyboardRow>[];
+    if (row1.isNotEmpty) {
+      rows.add(TerminalKeyboardRow(items: row1, height: rowHeight));
+    }
+    if (row2.isNotEmpty) {
+      rows.add(TerminalKeyboardRow(items: row2, height: rowHeight));
+    }
+    return rows.isEmpty ? null : rows;
+  }
+
   Widget _buildVirtualKeys(
     List<TerminalSession> sessions,
     TerminalTabsNotifier notifier,
   ) {
     if (sessions.isEmpty || notifier.currentIndex >= sessions.length) {
-      return const SizedBox();
+      return const SizedBox.shrink();
     }
     final currentSession = sessions[notifier.currentIndex];
-    final themeName = ref.watch(settingsProvider).terminalTheme;
-    final palette = resolveConduitPalette(themeName);
+    final settings = ref.watch(settingsProvider);
+    final layout = ref.watch(quantumPluginServiceProvider).terminalLayout;
+    final palette = resolveConduitPalette(settings.terminalTheme);
+    final brightness = Theme.of(context).brightness;
     final keyId = currentSession.id;
+    final customRows = _buildCustomKeyboardRows(layout);
+    final keyFontSize = (layout?.keyFontSize ?? 12.0).clamp(9.0, 18.0);
 
     return ConduitKeyboardBar(
       terminal: currentSession.xtermTerminal,
       keyboardController: currentSession.keyboardController,
       focusNode: _getFocusNode(keyId),
       palette: palette,
-      brightness: Brightness.dark,
+      brightness: brightness,
       fullscreen: ref.watch(panelProvider).isMaximized,
+      hapticFeedback: settings.hapticFeedback,
+      keyFontSize: keyFontSize,
+      rows: customRows,
       onToggleFullscreen: widget.onlyTerminal
           ? null
           : () {
               ref.read(panelProvider.notifier).toggleMaximized();
             },
       onToggleKeyboard: () {
-        final node = _getFocusNode(keyId);
-        if (node.hasFocus) {
-          node.unfocus();
+        final isOpen =
+            _isKeyboardVisible ||
+            _isMobileKeyboardActive ||
+            _readKeyboardOpenFromView();
+        if (isOpen) {
+          _closeTerminalKeyboard(currentSession);
         } else {
-          node.requestFocus();
+          _openTerminalKeyboard(currentSession);
         }
       },
       onPaste: () => _pasteToTerminal(currentSession),
     );
   }
 
-  static final Map<String, String> _fontCache = {};
-
-  String _getFontFamily(String fontName) {
-    if (_fontCache.containsKey(fontName)) return _fontCache[fontName]!;
-    final normalized = fontName.toLowerCase().replaceAll(' ', '');
-    String result;
-    switch (normalized) {
-      case 'jetbrainsmono':
-        result = 'jetBrainsMono';
-        break;
-      case 'firacode':
-        result = 'firaCode';
-        break;
-      case 'sourcecodepro':
-        result = 'sourceCodePro';
-        break;
-      case 'inconsolata':
-        result = 'inconsolata';
-        break;
-      case 'cascadiacode':
-      case 'cascadia':
-        result = 'cascadia';
-        break;
-      case 'symbolsnerdfont':
-      case 'nerdfont':
-      case 'symbolsnerd':
-        result = 'SymbolsNerdFont';
-        break;
-      case 'monospace':
-        result = 'monospace';
-        break;
-      default:
-        try {
-          result = GoogleFonts.getFont(fontName).fontFamily ?? 'monospace';
-        } catch (_) {
-          result = 'monospace';
-        }
-    }
-    _fontCache[fontName] = result;
-    return result;
-  }
+  String _getFontFamily(String fontName) => resolveBundledMonoFont(fontName);
 
   Future<void> _copySelection(TerminalSession session) async {
     final selection = session.xtermViewController.selection;

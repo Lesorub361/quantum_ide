@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/services/fast_syntax_engine.dart';
 import 'package:quantum_ide/core/services/live_telemetry_service.dart';
+import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/core/services/workspace_path_resolver.dart';
@@ -480,6 +481,48 @@ class RoxumAgenticTools {
         },
       ),
       _toolDef(
+        'listPlugins',
+        'Lists all installed QuantumIDE plugins (.quantum/plugins/*.json and global), their enabled state, capabilities (icons, terminal commands, toolbar buttons, AI personas, snippets, UI layouts), file paths, and any JSON parse errors.',
+        {},
+      ),
+      _toolDef(
+        'getPluginSchema',
+        'Returns the authoritative QuantumIDE plugin JSON schema, valid Lucide icon names, button actions ("command", "ai_prompt", "open_tab", "snippet"), valid sidebar section IDs, and valid bottom panel tab IDs.',
+        {},
+      ),
+      _toolDef(
+        'upsertPlugin',
+        'Validates and creates or updates a QuantumIDE JSON plugin in .quantum/plugins/<id>.json (or global ~/.quantum/plugins) and hot-reloads QuantumIDE immediately.',
+        {
+          'plugin': {
+            'type': 'object',
+            'description': 'Complete plugin JSON object containing at least "id" and "name", plus any sections (folderIcons, fileIcons, terminalCommands, customButtons, customBots, snippets, disabledTabs, terminalLayout, sidebarLayout).',
+          },
+          'global': {
+            'type': 'boolean',
+            'description': 'If true, saves into ~/.quantum/plugins so the plugin applies across all workspaces (default false = current workspace).',
+          },
+        },
+        required: ['plugin'],
+      ),
+      _toolDef(
+        'togglePlugin',
+        'Enables or disables an installed QuantumIDE plugin by id and hot-reloads the IDE.',
+        {
+          'id': {'type': 'string', 'description': 'Plugin id to toggle.'},
+          'enabled': {'type': 'boolean', 'description': 'True to enable, false to disable.'},
+        },
+        required: ['id', 'enabled'],
+      ),
+      _toolDef(
+        'deletePlugin',
+        'Deletes an installed QuantumIDE plugin file by id and refreshes the IDE.',
+        {
+          'id': {'type': 'string', 'description': 'Plugin id to delete.'},
+        },
+        required: ['id'],
+      ),
+      _toolDef(
         'checkEnvironment',
         'Discovers all installed compilers, SDKs, and tools across the system (flutter, dart, java, gradle, aapt2, node, npm, python3, pip, git, cargo, gcc, go) with their exact executable paths and versions. ALWAYS call this before claiming a tool is missing or before installing SDKs.',
         {},
@@ -946,6 +989,16 @@ class RoxumAgenticTools {
           return await _findReferences(args['symbol']?.toString() ?? '');
         case 'captureUiPreview':
           return await _captureUiPreview(args);
+        case 'listPlugins':
+          return await _listPlugins();
+        case 'getPluginSchema':
+          return _getPluginSchema();
+        case 'upsertPlugin':
+          return await _upsertPlugin(args);
+        case 'togglePlugin':
+          return await _togglePlugin(args);
+        case 'deletePlugin':
+          return await _deletePlugin(args);
         case 'checkEnvironment':
           return await _checkEnvironment();
         case 'installPackages':
@@ -1871,6 +1924,7 @@ class RoxumAgenticTools {
 
   bool _isIgnored(String filePath) {
     final rel = _relativePath(filePath).replaceAll('\\', '/');
+    final segments = rel.split('/');
     const ignored = {
       '.git',
       'build',
@@ -1884,9 +1938,28 @@ class RoxumAgenticTools {
       'dist',
       'ephemeral',
       '.idea',
-      '.quantum',
     };
-    return rel.split('/').any(ignored.contains);
+    if (segments.any(ignored.contains)) return true;
+
+    // Allow `.quantum/plugins` and `.quantum/skills` (plus agent_memory.md) to be
+    // visible to Roxum so it can inspect and upgrade QuantumIDE plugins & skills,
+    // while keeping heavy/transient `.quantum` internals ignored.
+    final qIdx = segments.indexOf('.quantum');
+    if (qIdx != -1) {
+      const ignoredQuantumSubdirs = {
+        'checkpoints',
+        'previews',
+        'cache',
+        'index',
+        'tmp',
+        'logs',
+      };
+      if (qIdx + 1 < segments.length &&
+          ignoredQuantumSubdirs.contains(segments[qIdx + 1])) {
+        return true;
+      }
+    }
+    return false;
   }
 
   Future<RoxumToolExecutionResult> _deleteFile(String rawPath) async {
@@ -2737,19 +2810,139 @@ fi
         : widgetExpr;
 
     final harness = '''
+import 'dart:io';
 import 'dart:ui';
 $materialPkg
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '$resolvedImport';
 
+Future<void> _loadPreviewFonts() async {
+  final candidates = <String>[
+    if (Platform.environment['FLUTTER_ROOT'] != null)
+      '\${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts',
+    '/root/flutter/bin/cache/artifacts/material_fonts',
+    '/opt/flutter/bin/cache/artifacts/material_fonts',
+  ];
+  // Also resolve relative to dart/flutter executable path.
+  try {
+    var dir = File(Platform.resolvedExecutable).parent;
+    for (var i = 0; i < 6; i++) {
+      final probe = Directory('\${dir.path}/bin/cache/artifacts/material_fonts');
+      if (probe.existsSync()) {
+        candidates.insert(0, probe.path);
+        break;
+      }
+      final probe2 = Directory('\${dir.path}/artifacts/material_fonts');
+      if (probe2.existsSync()) {
+        candidates.insert(0, probe2.path);
+        break;
+      }
+      dir = dir.parent;
+    }
+  } catch (_) {}
+
+  Directory? materialFontsDir;
+  for (final path in candidates) {
+    final d = Directory(path);
+    if (d.existsSync()) {
+      materialFontsDir = d;
+      break;
+    }
+  }
+
+  Future<void> registerFontFiles(String family, List<File> files) async {
+    final existing = files.where((f) => f.existsSync()).toList();
+    if (existing.isEmpty) return;
+    final loader = FontLoader(family);
+    for (final file in existing) {
+      final bytes = await file.readAsBytes();
+      loader.addFont(Future.value(ByteData.sublistView(bytes)));
+    }
+    await loader.load();
+  }
+
+  if (materialFontsDir != null) {
+    final base = materialFontsDir.path;
+    final robotoFiles = [
+      File('\$base/Roboto-Regular.ttf'),
+      File('\$base/Roboto-Medium.ttf'),
+      File('\$base/Roboto-Bold.ttf'),
+      File('\$base/Roboto-Black.ttf'),
+      File('\$base/Roboto-Italic.ttf'),
+      File('\$base/Roboto-Light.ttf'),
+    ];
+    // Register Roboto under every default/test family so both themed Text and
+    // raw RichText without explicit fontFamily render Cyrillic/Latin cleanly
+    // instead of Flutter's square Ahem test font.
+    for (final family in const [
+      'Roboto',
+      'FlutterTest',
+      'Ahem',
+      'sans-serif',
+      'SF Pro Text',
+      '.SF UI Text',
+    ]) {
+      await registerFontFiles(family, robotoFiles);
+    }
+    await registerFontFiles('MaterialIcons', [
+      File('\$base/MaterialIcons-Regular.otf'),
+    ]);
+  }
+
+  // Load any custom font families declared in the project's pubspec.yaml.
+  try {
+    final pubspec = File('pubspec.yaml');
+    if (pubspec.existsSync()) {
+      final lines = await pubspec.readAsLines();
+      String? currentFamily;
+      final familyAssets = <String, List<File>>{};
+      for (final raw in lines) {
+        final fam = RegExp(r'^\\s*-\\s*family\\s*:\\s*([^#]+)').firstMatch(raw);
+        if (fam != null) {
+          currentFamily = fam.group(1)!.trim().replaceAll('"', '').replaceAll("\\'", '');
+          continue;
+        }
+        final asset = RegExp(r'^\\s*-\\s*asset\\s*:\\s*([^#]+)').firstMatch(raw);
+        if (asset != null && currentFamily != null) {
+          final rel = asset.group(1)!.trim().replaceAll('"', '').replaceAll("\\'", '');
+          if (rel.endsWith('.ttf') || rel.endsWith('.otf')) {
+            familyAssets.putIfAbsent(currentFamily, () => []).add(File(rel));
+          }
+        }
+      }
+      for (final entry in familyAssets.entries) {
+        await registerFontFiles(entry.key, entry.value);
+      }
+    }
+  } catch (_) {}
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    await _loadPreviewFonts();
+  });
+
   testWidgets('capture preview', (tester) async {
     tester.view.physicalSize = const Size(${width * 2}.0, ${height * 2}.0);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget($pumpedExpr);
-    await tester.pump(const Duration(milliseconds: 650));
+    await tester.pumpWidget(
+      RepaintBoundary(
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(
+            fontFamily: 'Roboto',
+            fontFamilyFallback: ['Roboto', 'sans-serif'],
+          ),
+          child: $pumpedExpr,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(milliseconds: 300));
 
     await expectLater(
       find.byType(RepaintBoundary).first,
@@ -2789,5 +2982,138 @@ void main() {
         if (await testFile.exists()) await testFile.delete();
       } catch (_) {}
     }
+  }
+
+  Future<RoxumToolExecutionResult> _listPlugins() async {
+    final notifier = _ref.read(quantumPluginServiceProvider.notifier);
+    await notifier.loadPlugins();
+    final st = _ref.read(quantumPluginServiceProvider);
+    final payload = {
+      'workspacePluginsDir': '.quantum/plugins',
+      'count': st.plugins.length,
+      'plugins': [
+        for (final pl in st.plugins)
+          {
+            'id': pl.id,
+            'name': pl.name,
+            'version': pl.version,
+            'isEnabled': pl.isEnabled,
+            'description': pl.description,
+            'filePath': pl.filePath,
+            'counts': {
+              'folderIcons': pl.folderIcons.length,
+              'fileIcons': pl.fileIcons.length,
+              'terminalCommands': pl.terminalCommands.length,
+              'customButtons': pl.customButtons.length,
+              'customBots': pl.customBots.length,
+              'snippets': pl.snippets.length,
+              'disabledTabs': pl.disabledTabs.length,
+              'hasTerminalLayout': pl.terminalLayout != null,
+              'hasSidebarLayout': pl.sidebarLayout != null,
+            },
+          },
+      ],
+      if (st.pluginErrors.isNotEmpty) 'parseErrors': st.pluginErrors,
+    };
+    return RoxumToolExecutionResult(
+      success: true,
+      output: const JsonEncoder.withIndent('  ').convert(payload),
+    );
+  }
+
+  RoxumToolExecutionResult _getPluginSchema() {
+    return RoxumToolExecutionResult(
+      success: true,
+      output: const JsonEncoder.withIndent('  ')
+          .convert(QuantumPluginService.schemaDoc),
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _upsertPlugin(
+    Map<String, dynamic> args,
+  ) async {
+    final raw = args['plugin'];
+    Map<String, dynamic>? pluginMap;
+    if (raw is Map) {
+      pluginMap = Map<String, dynamic>.from(raw);
+    } else if (raw is String && raw.trim().startsWith('{')) {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        pluginMap = Map<String, dynamic>.from(decoded);
+      }
+    }
+    if (pluginMap == null) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output:
+            'upsertPlugin requires a "plugin" JSON object with at least "id" and "name".',
+      );
+    }
+
+    final isGlobal = args['global'] == true;
+    final notifier = _ref.read(quantumPluginServiceProvider.notifier);
+    final saved = await notifier.upsertPluginFromJson(
+      pluginMap,
+      global: isGlobal,
+    );
+    _refreshWorkspaceExplorer();
+    return RoxumToolExecutionResult(
+      success: true,
+      output:
+          'Saved & hot-reloaded plugin "${saved.name}" (id: ${saved.id}, enabled: ${saved.isEnabled}) at ${saved.filePath}.',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _togglePlugin(
+    Map<String, dynamic> args,
+  ) async {
+    final id = args['id']?.toString().trim() ?? '';
+    if (id.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'togglePlugin requires a non-empty "id".',
+      );
+    }
+    final enabled = args['enabled'] == true;
+    final st = _ref.read(quantumPluginServiceProvider);
+    if (!st.plugins.any((p) => p.id == id)) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'Plugin not found: "$id". Call listPlugins to see valid IDs.',
+      );
+    }
+    await _ref
+        .read(quantumPluginServiceProvider.notifier)
+        .togglePlugin(id, enabled);
+    return RoxumToolExecutionResult(
+      success: true,
+      output:
+          'Plugin "$id" is now ${enabled ? 'enabled' : 'disabled'} and applied live.',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _deletePlugin(
+    Map<String, dynamic> args,
+  ) async {
+    final id = args['id']?.toString().trim() ?? '';
+    if (id.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'deletePlugin requires a non-empty "id".',
+      );
+    }
+    final st = _ref.read(quantumPluginServiceProvider);
+    if (!st.plugins.any((p) => p.id == id)) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'Plugin not found: "$id". Call listPlugins to see valid IDs.',
+      );
+    }
+    await _ref.read(quantumPluginServiceProvider.notifier).deletePlugin(id);
+    _refreshWorkspaceExplorer();
+    return RoxumToolExecutionResult(
+      success: true,
+      output: 'Deleted plugin "$id" and refreshed QuantumIDE.',
+    );
   }
 }

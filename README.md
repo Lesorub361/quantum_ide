@@ -11,7 +11,7 @@
 [![Build iOS](https://github.com/Lesorub361/quantum_ide/actions/workflows/build-ios.yml/badge.svg)](https://github.com/Lesorub361/quantum_ide/actions/workflows/build-ios.yml)
 [![Build Web](https://github.com/Lesorub361/quantum_ide/actions/workflows/build-web.yml/badge.svg)](https://github.com/Lesorub361/quantum_ide/actions/workflows/build-web.yml)
 
-**Основная ветка разработки:** `main` · **Актуальный релиз:** [`v1.2.308`](https://github.com/Lesorub361/quantum_ide/releases/latest)
+**Основная ветка разработки:** `main` · **Актуальный релиз:** [`v1.6.0`](https://github.com/Lesorub361/quantum_ide/releases/latest)
 
 </div>
 
@@ -105,16 +105,17 @@ quantum_ide/
 │   │   ├── editor/                   # Редактор кода, вкладки, ProblemsPanel, диффы
 │   │   ├── file_explorer/            # Дерево проекта, поиск, закладки
 │   │   ├── git/ & github/            # Git-клиент, граф коммитов, интеграция с GitHub
-│   │   ├── home/                     # Дашборд, шаблоны, менеджер пакетов, System Cleaner
-│   │   ├── plugins/                  # Система расширений
+│   │   ├── home/                     # Дашборд 2026 Studio, шаблоны, менеджер пакетов, System Cleaner
+│   │   ├── mcp/                      # Центр MCP-серверов (Dart/Flutter MCP, Context7, GitMCP)
 │   │   ├── preview/                  # Встроенный WebView-просмотр и консоль
 │   │   ├── rest_client/              # Встроенный HTTP/REST-клиент
-│   │   └── terminal/                 # Conduit-терминал, палитры, виртуальная клавиатура
+│   │   └── terminal/                 # Conduit-терминал, палитры, кастомная клавиатура
 │   ├── l10n/                         # Файлы локализации (RU/EN/ES/FR/ZH)
 │   └── shared/                       # Общие виджеты и адаптивный split-screen
 └── packages/
+    ├── code_forge/                   # Rope-редактор кода (LSP, сниппеты, фолдинг, миникарта)
     ├── conduit_vt/                   # Vendored терминальный VT-движок + лупа выделения
-    └── flutter_code_crafter/         # Vendored пакет AI-автодополнения и LSP-утилит
+    └── quantum_agent/                # Автономное ядро ИИ-агента (цикл, контекст, хуки, тесты)
 ```
 
 ---

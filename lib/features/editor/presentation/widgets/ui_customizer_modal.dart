@@ -1,18 +1,20 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
+import 'package:quantum_ide/core/theme/bundled_fonts.dart';
 import 'package:quantum_ide/core/theme/conduit_palette.dart';
-import 'package:quantum_ide/features/terminal/conduit/conduit_appearance_sheet.dart';
-import 'package:quantum_ide/features/terminal/engine/quantum_terminal_action_bar.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
+import 'package:quantum_ide/l10n/app_localizations.dart';
+import 'package:quantum_ide/shared/providers/panel_provider.dart';
 
-/// Modal dialog / bottom sheet for comprehensive, live visual customization
-/// of QuantumIDE UI, Virtual Keys, Terminal Tabs, Sidebar, and Mobile Navigation.
+/// Modal bottom sheet for live visual customization of QuantumIDE:
+/// Conduit terminal virtual keys, bottom panel tabs, Activity Bar sidebar,
+/// and direct Roxum AI layout editing.
 class UiCustomizerModal extends ConsumerStatefulWidget {
   final bool isRu;
   const UiCustomizerModal({super.key, required this.isRu});
@@ -24,7 +26,7 @@ class UiCustomizerModal extends ConsumerStatefulWidget {
       backgroundColor: Theme.of(context).colorScheme.surface,
       isScrollControlled: true,
       useSafeArea: true,
-      shape: RoundedRectangleBorder(
+      shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (ctx) => UiCustomizerModal(isRu: isRu),
@@ -39,6 +41,8 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
+  Brightness get _brightness => Theme.of(context).brightness;
+
   AppPalette? get _activePalette {
     final s = ref.read(settingsProvider);
     return s.syncAppWithTerminalPalette
@@ -48,39 +52,43 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
 
   Color get _accent =>
       _activePalette?.accent ?? Theme.of(context).colorScheme.primary;
+  Color get _onAccent =>
+      _accent.computeLuminance() > 0.5 ? Colors.black : Colors.white;
   Color get _secondaryAccent => Theme.of(context).colorScheme.secondary;
   Color get _panelBg =>
-      _activePalette?.panel ?? Theme.of(context).colorScheme.surface;
+      _activePalette?.panelFor(_brightness) ??
+      Theme.of(context).colorScheme.surface;
   Color get _canvasBg =>
-      _activePalette?.canvas ?? Theme.of(context).scaffoldBackgroundColor;
+      _activePalette?.canvasFor(_brightness) ??
+      Theme.of(context).colorScheme.surfaceContainerLowest;
   Color get _cardBg =>
-      _activePalette?.panelElevated ??
+      _activePalette?.panelElevatedFor(_brightness) ??
       Theme.of(context).colorScheme.surfaceContainerHigh;
   Color get _border =>
-      _activePalette?.border ?? Theme.of(context).colorScheme.outlineVariant;
+      _activePalette?.borderFor(_brightness) ??
+      Theme.of(context).colorScheme.outlineVariant;
+  Color get _fg =>
+      _activePalette?.foregroundFor(_brightness) ??
+      Theme.of(context).colorScheme.onSurface;
   Color get _muted =>
-      _activePalette?.mutedForeground ??
+      _activePalette?.mutedForegroundFor(_brightness) ??
       Theme.of(context).colorScheme.onSurfaceVariant;
 
-  // Local editable state for real-time live preview
+  // Editable terminal virtual keyboard state
   late double _keyHeight;
   late double _keyFontSize;
   late bool _isCompact;
   late bool _showVirtualKeys;
-  late bool _showMoreButton;
+  late bool _showActionBar;
   late List<CustomVirtualKey> _keys;
 
-  // Terminal tabs order & disabled
+  // Bottom panel tabs order & disabled
   late List<String> _panelTabsOrder;
   late Set<String> _disabledPanelTabs;
 
   // Sidebar order & disabled
   late List<String> _sidebarOrder;
   late Set<String> _disabledSidebarSections;
-
-  // Bottom nav
-  late bool _showBottomNav;
-  late Set<String> _disabledBottomNavButtons;
 
   bool _isDirty = false;
 
@@ -93,7 +101,6 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
     'git',
     'debug',
     'deviceMirror',
-    'aiAgent',
   ];
 
   static const List<String> _defaultSidebarSections = [
@@ -105,17 +112,129 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
     'git',
     'preview',
     'packages',
-    'run',
-    'build',
     'liveShare',
     'plugins',
     'appLogs',
   ];
 
+  static const List<CustomVirtualKey> _defaultVirtualKeys = [
+    // Row 1: Control keys & navigation
+    CustomVirtualKey(
+      id: 'esc',
+      label: 'ESC',
+      value: '\x1b',
+      row: 1,
+      tooltip: 'Escape',
+    ),
+    CustomVirtualKey(
+      id: 'tab',
+      label: 'TAB',
+      value: '\t',
+      row: 1,
+      tooltip: 'Tab / Autocomplete',
+    ),
+    CustomVirtualKey(
+      id: 'ctrl',
+      label: 'CTRL',
+      value: 'ctrl',
+      isToggle: true,
+      row: 1,
+      tooltip: 'Ctrl modifier',
+    ),
+    CustomVirtualKey(
+      id: 'alt',
+      label: 'ALT',
+      value: 'alt',
+      isToggle: true,
+      row: 1,
+      tooltip: 'Alt modifier',
+    ),
+    CustomVirtualKey(
+      id: 'cc',
+      label: '^C',
+      value: 'ctrl+c',
+      row: 1,
+      tooltip: 'Interrupt process (Ctrl+C)',
+    ),
+    CustomVirtualKey(
+      id: 'paste',
+      label: 'PASTE',
+      value: 'paste',
+      iconName: 'clipboard_paste',
+      row: 1,
+      tooltip: 'Paste from clipboard',
+    ),
+    CustomVirtualKey(
+      id: 'enter',
+      label: 'ENTER',
+      value: '\r',
+      iconName: 'corner_down_left',
+      row: 1,
+      tooltip: 'Enter',
+    ),
+    CustomVirtualKey(
+      id: 'arr_u',
+      label: '↑',
+      value: '\x1b[A',
+      iconName: 'arrow_up',
+      row: 1,
+      tooltip: 'Up (History)',
+    ),
+    CustomVirtualKey(
+      id: 'home',
+      label: 'HOME',
+      value: '\x1b[H',
+      row: 1,
+      tooltip: 'Home',
+    ),
+    CustomVirtualKey(
+      id: 'end',
+      label: 'END',
+      value: '\x1b[F',
+      row: 1,
+      tooltip: 'End',
+    ),
+    // Row 2: Symbols & horizontal/down arrows
+    CustomVirtualKey(id: 'sym_tilde', label: '~', value: '~', row: 2),
+    CustomVirtualKey(id: 'sym_slash', label: '/', value: '/', row: 2),
+    CustomVirtualKey(id: 'sym_dash', label: '-', value: '-', row: 2),
+    CustomVirtualKey(id: 'sym_underscore', label: '_', value: '_', row: 2),
+    CustomVirtualKey(id: 'sym_pipe', label: '|', value: '|', row: 2),
+    CustomVirtualKey(id: 'sym_backslash', label: '\\', value: '\\', row: 2),
+    CustomVirtualKey(id: 'sym_quote', label: '"', value: '"', row: 2),
+    CustomVirtualKey(id: 'sym_singlequote', label: '\'', value: '\'', row: 2),
+    CustomVirtualKey(id: 'sym_colon', label: ':', value: ':', row: 2),
+    CustomVirtualKey(id: 'sym_equal', label: '=', value: '=', row: 2),
+    CustomVirtualKey(
+      id: 'arr_l',
+      label: '←',
+      value: '\x1b[D',
+      iconName: 'arrow_left',
+      row: 2,
+      tooltip: 'Left',
+    ),
+    CustomVirtualKey(
+      id: 'arr_d',
+      label: '↓',
+      value: '\x1b[B',
+      iconName: 'arrow_down',
+      row: 2,
+      tooltip: 'Down',
+    ),
+    CustomVirtualKey(
+      id: 'arr_r',
+      label: '→',
+      value: '\x1b[C',
+      iconName: 'arrow_right',
+      row: 2,
+      tooltip: 'Right',
+    ),
+  ];
+
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 5, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
     _initValues();
   }
 
@@ -123,64 +242,63 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
     final pluginState = ref.read(quantumPluginServiceProvider);
     final termLayout = pluginState.terminalLayout;
     final sideLayout = pluginState.sidebarLayout;
-    final navLayout = pluginState.bottomNavLayout;
 
-    _keyHeight = termLayout?.keyHeight ?? 29.0;
-    _keyFontSize = termLayout?.keyFontSize ?? 11.0;
+    _keyHeight = (termLayout?.keyHeight ?? 29.0).clamp(22.0, 46.0);
+    _keyFontSize = (termLayout?.keyFontSize ?? 12.0).clamp(9.0, 16.0);
     _isCompact = termLayout?.isCompact ?? false;
     _showVirtualKeys = termLayout?.showVirtualKeys ?? true;
-    _showMoreButton = termLayout?.showActionBar ?? true;
+    _showActionBar = termLayout?.showActionBar ?? true;
 
     if (termLayout != null && termLayout.keys.isNotEmpty) {
-      _keys = List.from(termLayout.keys);
+      // Drop legacy SHIFT toggle that is unsupported by ConduitKeyboardController.
+      _keys = termLayout.keys
+          .where(
+            (k) =>
+                !(k.id.toLowerCase() == 'shift' &&
+                    k.value.toLowerCase() == 'shift'),
+          )
+          .toList();
     } else {
-      // Default keys baseline
-      _keys = _getDefaultCustomVirtualKeys();
+      _keys = List<CustomVirtualKey>.from(_defaultVirtualKeys);
     }
 
-    _panelTabsOrder = termLayout != null && termLayout.panelTabsOrder.isNotEmpty
-        ? List.from(termLayout.panelTabsOrder)
-        : List.from(_defaultPanelTabs);
-    // Ensure all default tabs are present
+    // Filter out removed legacy 'aiAgent' bottom tab.
+    _panelTabsOrder =
+        termLayout != null && termLayout.panelTabsOrder.isNotEmpty
+        ? termLayout.panelTabsOrder
+              .where((t) => _defaultPanelTabs.contains(t))
+              .toList()
+        : List<String>.from(_defaultPanelTabs);
     for (final t in _defaultPanelTabs) {
       if (!_panelTabsOrder.contains(t)) _panelTabsOrder.add(t);
     }
 
     _disabledPanelTabs = termLayout != null
-        ? Set.from(termLayout.disabledPanelTabs)
+        ? termLayout.disabledPanelTabs
+              .where((t) => _defaultPanelTabs.contains(t))
+              .toSet()
         : <String>{};
 
+    // Normalize legacy 'live_share' -> 'liveShare' and strip removed 'run'/'build'.
+    String normalizeSection(String s) => s == 'live_share' ? 'liveShare' : s;
     _sidebarOrder = sideLayout != null && sideLayout.sectionOrder.isNotEmpty
-        ? List.from(sideLayout.sectionOrder)
-        : List.from(_defaultSidebarSections);
+        ? sideLayout.sectionOrder
+              .map(normalizeSection)
+              .where((s) => _defaultSidebarSections.contains(s))
+              .toSet()
+              .toList()
+        : List<String>.from(_defaultSidebarSections);
     for (final s in _defaultSidebarSections) {
       if (!_sidebarOrder.contains(s)) _sidebarOrder.add(s);
     }
 
-    _disabledSidebarSections = sideLayout != null
-        ? Set.from(sideLayout.disabledSections)
-        : Set.from(pluginState.disabledTabIds);
-
-    _showBottomNav = navLayout?.showBottomNav ?? true;
-    _disabledBottomNavButtons = navLayout != null
-        ? Set.from(navLayout.disabledButtons)
-        : <String>{};
-  }
-
-  List<CustomVirtualKey> _getDefaultCustomVirtualKeys() {
-    final barKeys = QuantumTerminalBarNotifier.getDefaultKeys();
-    return barKeys.map((k) {
-      return CustomVirtualKey(
-        id: k.id,
-        label: k.label,
-        value: k.value,
-        iconName: k.iconName,
-        isToggle: k.isToggle,
-        isEnabled: k.isEnabled,
-        row: k.id.startsWith('sym_') || k.id == 'arr_l' || k.id == 'arr_d' || k.id == 'arr_r' ? 2 : 1,
-        tooltip: k.tooltip,
-      );
-    }).toList();
+    final rawDisabled = sideLayout != null
+        ? sideLayout.disabledSections
+        : pluginState.disabledTabIds;
+    _disabledSidebarSections = rawDisabled
+        .map(normalizeSection)
+        .where((s) => _defaultSidebarSections.contains(s))
+        .toSet();
   }
 
   @override
@@ -193,7 +311,7 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
     HapticFeedback.mediumImpact();
     final terminalLayout = TerminalUiLayoutConfig(
       showVirtualKeys: _showVirtualKeys,
-      showActionBar: _showMoreButton,
+      showActionBar: _showActionBar,
       isCompact: _isCompact,
       keyHeight: _keyHeight,
       keyFontSize: _keyFontSize,
@@ -207,88 +325,34 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
       disabledSections: _disabledSidebarSections.toList(),
     );
 
-    final bottomNavLayout = BottomNavUiLayoutConfig(
-      showBottomNav: _showBottomNav,
-      disabledButtons: _disabledBottomNavButtons.toList(),
-    );
-
-    await ref.read(quantumPluginServiceProvider.notifier).saveUiLayoutPlugin(
+    await ref
+        .read(quantumPluginServiceProvider.notifier)
+        .saveUiLayoutPlugin(
           terminalLayout: terminalLayout,
           sidebarLayout: sidebarLayout,
-          bottomNavLayout: bottomNavLayout,
         );
 
+    if (!mounted) return;
     setState(() => _isDirty = false);
 
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: const Color(0xFF10B981),
-          behavior: SnackBarBehavior.floating,
-          content: Row(
-            children: [
-              Icon(LucideIcons.circle_check, color: Colors.white, size: 18),
-              const SizedBox(width: 8),
-              Text(
-                AppLocalizations.of(context)!.uiUiLayoutSavedToQuantumPluginsUic1bc3,
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-  }
-
-  String _buildAiPromptJson() {
-    final payload = {
-      "id": "ui_layout_custom",
-      "name": "Пользовательская раскладка QuantumIDE",
-      "version": "1.0.0",
-      "description": "Конфигурация UI кнопок и панелей",
-      "author": "User & AI Agent",
-      "isEnabled": true,
-      "terminalLayout": {
-        "showVirtualKeys": _showVirtualKeys,
-        "showActionBar": _showMoreButton,
-        "isCompact": _isCompact,
-        "keyHeight": _keyHeight,
-        "keyFontSize": _keyFontSize,
-        "panelTabsOrder": _panelTabsOrder,
-        "disabledPanelTabs": _disabledPanelTabs.toList(),
-        "keys": _keys.map((k) => k.toJson()).toList(),
-      },
-      "sidebarLayout": {
-        "sectionOrder": _sidebarOrder,
-        "disabledSections": _disabledSidebarSections.toList(),
-      },
-      "bottomNavLayout": {
-        "showBottomNav": _showBottomNav,
-        "disabledButtons": _disabledBottomNavButtons.toList(),
-      }
-    };
-
-    const encoder = JsonEncoder.withIndent('  ');
-    final jsonStr = encoder.convert(payload);
-
-    return AppLocalizations.of(context)!.uiAgentLayoutPrompt(jsonStr);
-  }
-
-  void _copyPromptForAgent() {
-    HapticFeedback.lightImpact();
-    final text = _buildAiPromptJson();
-    Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: _accent,
+        backgroundColor: const Color(0xFF10B981),
         behavior: SnackBarBehavior.floating,
         content: Row(
           children: [
-            Icon(LucideIcons.clipboard_check, color: Colors.white, size: 18),
+            const Icon(LucideIcons.circle_check, color: Colors.white, size: 18),
             const SizedBox(width: 8),
-            Text(
-              AppLocalizations.of(context)!.uiPromptAndJsonCopiedPasteIntoInf87e6,
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            Expanded(
+              child: Text(
+                widget.isRu
+                    ? 'Раскладка сохранена в .quantum/plugins/ui_layout_custom.json'
+                    : 'UI layout saved to .quantum/plugins/ui_layout_custom.json',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ],
         ),
@@ -296,20 +360,97 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
     );
   }
 
+  String _buildLayoutJson() {
+    final payload = {
+      'id': 'ui_layout_custom',
+      'name': widget.isRu
+          ? 'Пользовательская раскладка QuantumIDE'
+          : 'Custom QuantumIDE UI Layout',
+      'version': '1.0.0',
+      'description': widget.isRu
+          ? 'Конфигурация клавиш Conduit-терминала, нижней панели и бокового меню'
+          : 'Conduit terminal keypad, bottom panel, and Activity Bar configuration',
+      'author': 'User & Roxum AI',
+      'isEnabled': true,
+      'terminalLayout': {
+        'showVirtualKeys': _showVirtualKeys,
+        'showActionBar': _showActionBar,
+        'isCompact': _isCompact,
+        'keyHeight': _keyHeight,
+        'keyFontSize': _keyFontSize,
+        'panelTabsOrder': _panelTabsOrder,
+        'disabledPanelTabs': _disabledPanelTabs.toList(),
+        'keys': _keys.map((k) => k.toJson()).toList(),
+      },
+      'sidebarLayout': {
+        'sectionOrder': _sidebarOrder,
+        'disabledSections': _disabledSidebarSections.toList(),
+      },
+    };
+
+    const encoder = JsonEncoder.withIndent('  ');
+    return encoder.convert(payload);
+  }
+
+  String _buildAiPromptJson() {
+    final jsonStr = _buildLayoutJson();
+    return AppLocalizations.of(context)!.uiAgentLayoutPrompt(jsonStr);
+  }
+
+  void _copyPromptForAgent() {
+    HapticFeedback.lightImpact();
+    Clipboard.setData(ClipboardData(text: _buildAiPromptJson()));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: _accent,
+        behavior: SnackBarBehavior.floating,
+        content: Row(
+          children: [
+            Icon(LucideIcons.clipboard_check, color: _onAccent, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                AppLocalizations.of(
+                  context,
+                )!.uiPromptAndJsonCopiedPasteIntoInf87e6,
+                style: TextStyle(color: _onAccent, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openInRoxumAi() {
+    HapticFeedback.mediumImpact();
+    final jsonStr = _buildLayoutJson();
+    final prompt = widget.isRu
+        ? 'Помоги настроить интерфейс QuantumIDE (плагин `ui_layout_custom`). '
+              'Вот текущая конфигурация раскладки:\n\n```json\n$jsonStr\n```\n\n'
+              'Спроси меня, что именно улучшить (клавиши Conduit-терминала, быстрые кнопки, '
+              'вкладки панели или боковую панель), а затем обнови плагин через `upsertPlugin`.'
+        : 'Help me customize the QuantumIDE interface (`ui_layout_custom` plugin). '
+              'Here is my current layout config:\n\n```json\n$jsonStr\n```\n\n'
+              'Ask me what I want to adjust (Conduit terminal keys, toolbar buttons, '
+              'panel tabs, or Activity Bar), then apply it with `upsertPlugin`.';
+    Navigator.of(context).pop();
+    ref.read(rightAiPanelOpenProvider.notifier).state = true;
+    ref.read(roxumChatProvider.notifier).sendPrompt(prompt);
+  }
+
   void _resetToDefaults() {
     setState(() {
       _keyHeight = 29.0;
-      _keyFontSize = 11.0;
+      _keyFontSize = 12.0;
       _isCompact = false;
       _showVirtualKeys = true;
-      _showMoreButton = true;
-      _keys = _getDefaultCustomVirtualKeys();
-      _panelTabsOrder = List.from(_defaultPanelTabs);
+      _showActionBar = true;
+      _keys = List<CustomVirtualKey>.from(_defaultVirtualKeys);
+      _panelTabsOrder = List<String>.from(_defaultPanelTabs);
       _disabledPanelTabs = <String>{};
-      _sidebarOrder = List.from(_defaultSidebarSections);
+      _sidebarOrder = List<String>.from(_defaultSidebarSections);
       _disabledSidebarSections = <String>{};
-      _showBottomNav = true;
-      _disabledBottomNavButtons = <String>{};
       _isDirty = true;
     });
   }
@@ -324,31 +465,42 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDlgState) => AlertDialog(
           backgroundColor: _cardBg,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           title: Text(
             AppLocalizations.of(context)!.uiAddTerminalKey0d160,
-            style: GoogleFonts.inter(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+            style: GoogleFonts.inter(
+              color: _fg,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: labelCtrl,
-                style: TextStyle(color: Colors.white),
+                style: TextStyle(color: _fg),
                 decoration: InputDecoration(
-                  labelText: AppLocalizations.of(context)!.uiKeyLabelEGGitRun9cda2,
-                  labelStyle: TextStyle(color: Colors.white60),
-                  enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+                  labelText: AppLocalizations.of(
+                    context,
+                  )!.uiKeyLabelEGGitRun9cda2,
+                  labelStyle: TextStyle(color: _muted),
                 ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: cmdCtrl,
-                style: GoogleFonts.jetBrainsMono(color: _accent),
+                style: TextStyle(
+                  fontFamily: resolveBundledMonoFont('JetBrains Mono'),
+                  color: _accent,
+                ),
                 decoration: InputDecoration(
-                  labelText: AppLocalizations.of(context)!.uiCommandOrSymbolc316d,
-                  labelStyle: TextStyle(color: Colors.white60),
-                  enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Colors.white24)),
+                  labelText: AppLocalizations.of(
+                    context,
+                  )!.uiCommandOrSymbolc316d,
+                  labelStyle: TextStyle(color: _muted),
                 ),
               ),
               const SizedBox(height: 14),
@@ -356,19 +508,19 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                 children: [
                   Text(
                     AppLocalizations.of(context)!.uiRow9f8a4,
-                    style: TextStyle(color: Colors.white70, fontSize: 13),
+                    style: TextStyle(color: _muted, fontSize: 13),
                   ),
                   const SizedBox(width: 12),
                   ChoiceChip(
                     label: Text(AppLocalizations.of(context)!.uiRow105c7e),
                     selected: targetRow == 1,
-                    onSelected: (val) => setDlgState(() => targetRow = 1),
+                    onSelected: (_) => setDlgState(() => targetRow = 1),
                   ),
                   const SizedBox(width: 8),
                   ChoiceChip(
                     label: Text(AppLocalizations.of(context)!.uiRow27982b),
                     selected: targetRow == 2,
-                    onSelected: (val) => setDlgState(() => targetRow = 2),
+                    onSelected: (_) => setDlgState(() => targetRow = 2),
                   ),
                 ],
               ),
@@ -379,22 +531,31 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
               onPressed: () => Navigator.pop(ctx),
               child: Text(AppLocalizations.of(context)!.uiCanceldc4f0),
             ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: _accent),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: _accent,
+                foregroundColor: _onAccent,
+              ),
               onPressed: () {
                 final label = labelCtrl.text.trim();
                 final cmd = cmdCtrl.text.trim();
                 if (label.isNotEmpty && cmd.isNotEmpty) {
                   setState(() {
-                    _keys.add(CustomVirtualKey(
-                      id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
-                      label: label,
-                      value: cmd.endsWith('\n') ? cmd : '$cmd\n',
-                      row: targetRow,
-                      iconName: 'terminal',
-                      isEnabled: true,
-                      tooltip: cmd,
-                    ));
+                    _keys.add(
+                      CustomVirtualKey(
+                        id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
+                        label: label,
+                        value: cmd.length == 1
+                            ? cmd
+                            : (cmd.endsWith('\r') || cmd.endsWith('\n')
+                                  ? cmd
+                                  : '$cmd\r'),
+                        row: targetRow,
+                        iconName: 'terminal',
+                        isEnabled: true,
+                        tooltip: cmd,
+                      ),
+                    );
                     _isDirty = true;
                   });
                   Navigator.pop(ctx);
@@ -402,7 +563,7 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
               },
               child: Text(
                 AppLocalizations.of(context)!.uiAdd9f176,
-                style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
           ],
@@ -414,6 +575,8 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
   @override
   Widget build(BuildContext context) {
     ref.watch(settingsProvider);
+    final l10n = AppLocalizations.of(context)!;
+
     return Container(
       height: MediaQuery.sizeOf(context).height * 0.92,
       padding: const EdgeInsets.only(top: 8),
@@ -424,20 +587,17 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Drag handle
           Center(
             child: Container(
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.white24,
+                color: _border,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
           ),
           const SizedBox(height: 10),
-
-          // Header Bar
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
@@ -445,7 +605,7 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                 Container(
                   padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(
-                    color: _accent.withValues(alpha: 0.15),
+                    color: _accent.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Icon(LucideIcons.palette, size: 18, color: _accent),
@@ -456,36 +616,52 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        AppLocalizations.of(context)!.uiUiKeypadCustomizer6655b,
+                        l10n.uiUiKeypadCustomizer6655b,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                          color: _fg,
                         ),
                       ),
                       Text(
-                        AppLocalizations.of(context)!.uiLiveTweakUiExportLayoutForAi9b7b3,
-                        style: GoogleFonts.inter(fontSize: 11, color: Colors.white54),
+                        widget.isRu
+                            ? 'Живая настройка Conduit-терминала, панелей и ИИ'
+                            : 'Live customization for Conduit terminal, panels & AI',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(fontSize: 11, color: _muted),
                       ),
                     ],
                   ),
                 ),
                 IconButton(
                   icon: Icon(LucideIcons.rotate_ccw, size: 18, color: _muted),
-                  tooltip: AppLocalizations.of(context)!.uiResetDefaults384cd,
+                  tooltip: l10n.uiResetDefaults384cd,
                   onPressed: _resetToDefaults,
                 ),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _isDirty ? _accent : _accent.withValues(alpha: 0.8),
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _isDirty
+                        ? _accent
+                        : _accent.withValues(alpha: 0.85),
+                    foregroundColor: _onAccent,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
-                  icon: Icon(LucideIcons.save, size: 15),
+                  icon: const Icon(LucideIcons.save, size: 15),
                   label: Text(
-                    AppLocalizations.of(context)!.uiSave0d1a0,
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                    l10n.uiSave0d1a0,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
                   ),
                   onPressed: _saveChanges,
                 ),
@@ -493,13 +669,12 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
             ),
           ),
           const SizedBox(height: 12),
-
-          // Tabs
           Container(
             margin: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.04),
+              color: _cardBg,
               borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: _border.withValues(alpha: 0.6)),
             ),
             child: TabBar(
               controller: _tabController,
@@ -507,36 +682,34 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
               tabAlignment: TabAlignment.start,
               indicatorColor: _accent,
               indicatorSize: TabBarIndicatorSize.tab,
+              dividerColor: Colors.transparent,
               labelColor: _accent,
-              unselectedLabelColor: Colors.white60,
-              labelStyle: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.bold),
+              unselectedLabelColor: _muted,
+              labelStyle: GoogleFonts.inter(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
               tabs: [
                 Tab(
-                  icon: Icon(LucideIcons.keyboard, size: 14),
-                  text: AppLocalizations.of(context)!.uiVirtualKeysc3b8c,
+                  icon: const Icon(LucideIcons.keyboard, size: 14),
+                  text: l10n.uiVirtualKeysc3b8c,
                 ),
                 Tab(
-                  icon: Icon(LucideIcons.layout_grid, size: 14),
-                  text: AppLocalizations.of(context)!.uiTerminalTabsef0e0,
+                  icon: const Icon(LucideIcons.layout_grid, size: 14),
+                  text: l10n.uiTerminalTabsef0e0,
                 ),
                 Tab(
-                  icon: Icon(LucideIcons.panel_left, size: 14),
-                  text: AppLocalizations.of(context)!.uiSidebar055e3,
+                  icon: const Icon(LucideIcons.panel_left, size: 14),
+                  text: l10n.uiSidebar055e3,
                 ),
                 Tab(
-                  icon: Icon(LucideIcons.navigation, size: 14),
-                  text: AppLocalizations.of(context)!.uiBottomNav94f09,
-                ),
-                Tab(
-                  icon: Icon(LucideIcons.bot, size: 14),
-                  text: AppLocalizations.of(context)!.uiAiPromptJson4f27f,
+                  icon: const Icon(LucideIcons.sparkles, size: 14),
+                  text: widget.isRu ? 'Roxum ИИ / JSON' : 'Roxum AI / JSON',
                 ),
               ],
             ),
           ),
           const SizedBox(height: 8),
-
-          // Tab content
           Expanded(
             child: TabBarView(
               controller: _tabController,
@@ -544,7 +717,6 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                 _buildVirtualKeysTab(),
                 _buildTerminalTabsTab(),
                 _buildSidebarTab(),
-                _buildBottomNavTab(),
                 _buildAiJsonTab(),
               ],
             ),
@@ -554,17 +726,67 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
     );
   }
 
-  // ================= TAB 1: VIRTUAL KEYS =================
+  // ================= TAB 1: CONDUIT VIRTUAL KEYS =================
   Widget _buildVirtualKeysTab() {
+    final l10n = AppLocalizations.of(context)!;
     final enabledKeys = _keys.where((k) => k.isEnabled).toList();
+    final row1 = enabledKeys.where((k) => k.row != 2).toList();
+    final row2 = enabledKeys.where((k) => k.row == 2).toList();
+
+    Widget buildPreviewRow(List<CustomVirtualKey> keys) {
+      if (keys.isEmpty) return const SizedBox.shrink();
+      return SizedBox(
+        height: _keyHeight,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: keys.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 4),
+          itemBuilder: (context, idx) {
+            final k = keys[idx];
+            return Container(
+              height: (_keyHeight - 4).clamp(18.0, 44.0),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: _cardBg,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: _border),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (k.icon != null) ...[
+                    Icon(k.icon, size: _keyFontSize + 1, color: _accent),
+                    const SizedBox(width: 4),
+                  ],
+                  Text(
+                    k.label,
+                    style: TextStyle(
+                      fontFamily: resolveBundledMonoFont('JetBrains Mono'),
+                      fontSize: _keyFontSize,
+                      fontWeight: FontWeight.w600,
+                      color: _fg,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+    }
 
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       children: [
-        // Live Preview Box
         Text(
-          AppLocalizations.of(context)!.uiLiveKeypadPreviewf1975,
-          style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: _accent, letterSpacing: 1),
+          l10n.uiLiveKeypadPreviewf1975,
+          style: GoogleFonts.inter(
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+            color: _accent,
+            letterSpacing: 1,
+          ),
         ),
         const SizedBox(height: 6),
         Container(
@@ -572,96 +794,107 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
           decoration: BoxDecoration(
             color: _canvasBg,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: _accent.withValues(alpha: 0.3), width: 1),
+            border: Border.all(color: _accent.withValues(alpha: 0.35)),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                height: _keyHeight,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: enabledKeys.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 4),
-                  itemBuilder: (context, idx) {
-                    final k = enabledKeys[idx];
-                    return Container(
-                      height: _keyHeight - 5,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(5),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (k.icon != null) ...[
-                            Icon(k.icon, size: _keyFontSize + 1, color: _accent),
-                            const SizedBox(width: 4),
-                          ],
-                          Text(
-                            k.label,
-                            style: GoogleFonts.jetBrainsMono(
-                              fontSize: _keyFontSize,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
+          child: _showVirtualKeys
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    buildPreviewRow(row1),
+                    if (row1.isNotEmpty && row2.isNotEmpty)
+                      const SizedBox(height: 4),
+                    buildPreviewRow(row2),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          l10n.uiLayoutKeyHeightFont(
+                            '${_keyHeight.round()}',
+                            _keyFontSize.toStringAsFixed(1),
                           ),
-                        ],
-                      ),
-                    );
-                  },
+                          style: GoogleFonts.inter(fontSize: 10, color: _muted),
+                        ),
+                        Text(
+                          l10n.uiActiveKeysCount(enabledKeys.length),
+                          style: GoogleFonts.inter(
+                            fontSize: 10,
+                            color: _accent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                )
+              : Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Center(
+                    child: Text(
+                      widget.isRu
+                          ? 'Панель виртуальных клавиш скрыта'
+                          : 'Virtual keyboard bar is hidden',
+                      style: GoogleFonts.inter(fontSize: 11, color: _muted),
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    AppLocalizations.of(context)!.uiLayoutKeyHeightFont(
-                      '${_keyHeight.round()}',
-                      _keyFontSize.toStringAsFixed(1),
-                    ),
-                    style: GoogleFonts.inter(fontSize: 10, color: Colors.white38),
-                  ),
-                  Text(
-                    AppLocalizations.of(context)!.uiActiveKeysCount(
-                      enabledKeys.length,
-                    ),
-                    style: GoogleFonts.inter(fontSize: 10, color: _accent),
-                  ),
-                ],
-              ),
-            ],
-          ),
         ),
         const SizedBox(height: 14),
-
-        // Sliders & Toggles Card
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.03),
+            color: _cardBg,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+            border: Border.all(color: _border.withValues(alpha: 0.6)),
           ),
           child: Column(
             children: [
-              // Height Slider
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  widget.isRu
+                      ? 'Показывать виртуальные клавиши'
+                      : 'Show virtual keypad bar',
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    color: _fg,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  widget.isRu
+                      ? 'Влияет на панель клавиш в Conduit-терминале'
+                      : 'Applies directly to the Conduit terminal bar',
+                  style: GoogleFonts.inter(fontSize: 11, color: _muted),
+                ),
+                value: _showVirtualKeys,
+                activeThumbColor: _accent,
+                onChanged: (val) => setState(() {
+                  _showVirtualKeys = val;
+                  _isDirty = true;
+                }),
+              ),
+              Divider(color: _border.withValues(alpha: 0.5), height: 14),
               Row(
                 children: [
                   Icon(LucideIcons.move_vertical, size: 16, color: _accent),
                   const SizedBox(width: 8),
                   Text(
-                    AppLocalizations.of(context)!.uiButtonHeight2342f,
-                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                    l10n.uiButtonHeight2342f,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: _fg,
+                    ),
                   ),
                   const Spacer(),
                   Text(
                     '${_keyHeight.round()} px',
-                    style: GoogleFonts.jetBrainsMono(fontSize: 12, color: _accent, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontFamily: resolveBundledMonoFont('JetBrains Mono'),
+                      fontSize: 12,
+                      color: _accent,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ],
               ),
@@ -676,20 +909,27 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                   _isDirty = true;
                 }),
               ),
-
-              // Font Size Slider
               Row(
                 children: [
                   Icon(LucideIcons.type, size: 16, color: _secondaryAccent),
                   const SizedBox(width: 8),
                   Text(
-                    AppLocalizations.of(context)!.uiFontSize8ed0a,
-                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                    l10n.uiFontSize8ed0a,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: _fg,
+                    ),
                   ),
                   const Spacer(),
                   Text(
                     '${_keyFontSize.toStringAsFixed(1)} pt',
-                    style: GoogleFonts.jetBrainsMono(fontSize: 12, color: _secondaryAccent, fontWeight: FontWeight.bold),
+                    style: TextStyle(
+                      fontFamily: resolveBundledMonoFont('JetBrains Mono'),
+                      fontSize: 12,
+                      color: _secondaryAccent,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ],
               ),
@@ -704,35 +944,42 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                   _isDirty = true;
                 }),
               ),
-
-              const Divider(color: Colors.white12, height: 16),
-
-              // Compact switch
+              Divider(color: _border.withValues(alpha: 0.5), height: 14),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  AppLocalizations.of(context)!.uiCompact1RowModebef73,
-                  style: GoogleFonts.inter(fontSize: 13, color: Colors.white, fontWeight: FontWeight.w500),
+                  widget.isRu
+                      ? 'Компактная высота рядов'
+                      : 'Compact row density',
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    color: _fg,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
                 value: _isCompact,
-                activeColor: _accent,
+                activeThumbColor: _accent,
                 onChanged: (val) => setState(() {
                   _isCompact = val;
                   _isDirty = true;
                 }),
               ),
-
-              // Show more button switch
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  AppLocalizations.of(context)!.uiShowMoreGridButton281ad,
-                  style: GoogleFonts.inter(fontSize: 13, color: Colors.white, fontWeight: FontWeight.w500),
+                  widget.isRu
+                      ? 'Панель быстрых команд плагинов'
+                      : 'Show plugin quick-commands strip',
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    color: _fg,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-                value: _showMoreButton,
-                activeColor: _accent,
+                value: _showActionBar,
+                activeThumbColor: _accent,
                 onChanged: (val) => setState(() {
-                  _showMoreButton = val;
+                  _showActionBar = val;
                   _isDirty = true;
                 }),
               ),
@@ -740,31 +987,32 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
           ),
         ),
         const SizedBox(height: 14),
-
-        // Action Buttons: Add Custom Key
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
             foregroundColor: _accent,
-            side: BorderSide(color: _accent, width: 0.8),
+            side: BorderSide(color: _accent, width: 0.9),
             padding: const EdgeInsets.symmetric(vertical: 10),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
           ),
-          icon: Icon(LucideIcons.plus, size: 16),
+          icon: const Icon(LucideIcons.plus, size: 16),
           label: Text(
-            AppLocalizations.of(context)!.uiAddCustomKeyCommandb7ac6,
+            l10n.uiAddCustomKeyCommandb7ac6,
             style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
           ),
           onPressed: _showAddCustomKeyDialog,
         ),
         const SizedBox(height: 12),
-
         Text(
-          AppLocalizations.of(context)!.uiReorderToggleKeysDragHandleToReorderc1c30,
-          style: GoogleFonts.inter(fontSize: 10.5, fontWeight: FontWeight.bold, color: Colors.white60),
+          l10n.uiReorderToggleKeysDragHandleToReorderc1c30,
+          style: GoogleFonts.inter(
+            fontSize: 10.5,
+            fontWeight: FontWeight.bold,
+            color: _muted,
+          ),
         ),
         const SizedBox(height: 6),
-
-        // Reorderable list of keys
         ReorderableListView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -784,20 +1032,27 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
             return Container(
               key: ValueKey(key.id),
               margin: const EdgeInsets.only(bottom: 5),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: key.isEnabled ? _cardBg : Colors.white.withValues(alpha: 0.02),
+                color: key.isEnabled ? _cardBg : _panelBg,
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: key.isEnabled ? _border : Colors.white.withValues(alpha: 0.05),
+                  color: key.isEnabled
+                      ? _border
+                      : _border.withValues(alpha: 0.35),
                 ),
               ),
               child: Row(
                 children: [
                   Icon(
-                    key.icon ?? (key.isToggle ? LucideIcons.toggle_left : LucideIcons.command),
+                    key.icon ??
+                        (key.isToggle
+                            ? LucideIcons.toggle_left
+                            : LucideIcons.command),
                     size: 15,
-                    color: key.isEnabled ? _accent : Colors.white24,
+                    color: key.isEnabled
+                        ? _accent
+                        : _muted.withValues(alpha: 0.5),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -808,22 +1063,43 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                           children: [
                             Text(
                               key.label,
-                              style: GoogleFonts.jetBrainsMono(
+                              style: TextStyle(
+                                fontFamily: resolveBundledMonoFont(
+                                  'JetBrains Mono',
+                                ),
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
-                                color: key.isEnabled ? Colors.white : Colors.white38,
+                                color: key.isEnabled ? _fg : _muted,
                               ),
                             ),
                             const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.06),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: Text(
-                                'Ряд ${key.row}',
-                                style: TextStyle(fontSize: 9, color: Colors.white54),
+                            InkWell(
+                              onTap: () => setState(() {
+                                _keys[index] = key.copyWith(
+                                  row: key.row == 1 ? 2 : 1,
+                                );
+                                _isDirty = true;
+                              }),
+                              borderRadius: BorderRadius.circular(4),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 1.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _accent.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(
+                                  widget.isRu
+                                      ? 'Ряд ${key.row}'
+                                      : 'Row ${key.row}',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    color: _accent,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
                             ),
                           ],
@@ -831,7 +1107,10 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                         if (key.tooltip != null)
                           Text(
                             key.tooltip!,
-                            style: GoogleFonts.inter(fontSize: 10, color: Colors.white38),
+                            style: GoogleFonts.inter(
+                              fontSize: 10,
+                              color: _muted,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -840,7 +1119,7 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                   ),
                   Switch.adaptive(
                     value: key.isEnabled,
-                    activeColor: _accent,
+                    activeThumbColor: _accent,
                     onChanged: (val) => setState(() {
                       _keys[index] = key.copyWith(isEnabled: val);
                       _isDirty = true;
@@ -848,7 +1127,11 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                   ),
                   if (isCustom)
                     IconButton(
-                      icon: Icon(LucideIcons.trash_2, size: 15, color: Colors.redAccent),
+                      icon: Icon(
+                        LucideIcons.trash_2,
+                        size: 15,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                       onPressed: () => setState(() {
                         _keys.removeAt(index);
                         _isDirty = true;
@@ -856,9 +1139,13 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                     ),
                   ReorderableDragStartListener(
                     index: index,
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 4),
-                      child: Icon(LucideIcons.grip_vertical, size: 16, color: Colors.white38),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Icon(
+                        LucideIcons.grip_vertical,
+                        size: 16,
+                        color: _muted,
+                      ),
                     ),
                   ),
                 ],
@@ -870,47 +1157,50 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
     );
   }
 
-  // ================= TAB 2: TERMINAL TABS =================
+  // ================= TAB 2: BOTTOM PANEL TABS =================
   Widget _buildTerminalTabsTab() {
+    final l10n = AppLocalizations.of(context)!;
+
     String getTabName(String id) {
-      switch (id) {
-        case 'terminal': return AppLocalizations.of(context)!.uiTerminal04873;
-        case 'run': return AppLocalizations.of(context)!.uiRun495ff;
-        case 'buildLogs': return AppLocalizations.of(context)!.uiBuildLogs62f5a;
-        case 'appLogs': return AppLocalizations.of(context)!.uiAppLogsAdb6bf9c;
-        case 'problems': return AppLocalizations.of(context)!.uiProblemsa6e96;
-        case 'git': return 'Git';
-        case 'debug': return AppLocalizations.of(context)!.uiDebugger320c7;
-        case 'deviceMirror': return AppLocalizations.of(context)!.uiScreenUsbeb3a8;
-        case 'aiAgent': return 'Quantum AI Агент';
-        default: return id;
-      }
+      return switch (id) {
+        'terminal' => l10n.uiTerminal04873,
+        'run' => l10n.uiRun495ff,
+        'buildLogs' => l10n.uiBuildLogs62f5a,
+        'appLogs' => l10n.uiAppLogsAdb6bf9c,
+        'problems' => l10n.uiProblemsa6e96,
+        'git' => 'Git',
+        'debug' => l10n.uiDebugger320c7,
+        'deviceMirror' => l10n.uiScreenUsbeb3a8,
+        _ => id,
+      };
     }
 
     IconData getTabIcon(String id) {
-      switch (id) {
-        case 'terminal': return LucideIcons.terminal;
-        case 'run': return LucideIcons.play;
-        case 'buildLogs': return LucideIcons.hammer;
-        case 'appLogs': return LucideIcons.list;
-        case 'problems': return LucideIcons.circle_alert;
-        case 'git': return LucideIcons.git_branch;
-        case 'debug': return LucideIcons.bug;
-        case 'deviceMirror': return LucideIcons.smartphone;
-        case 'aiAgent': return LucideIcons.bot;
-        default: return LucideIcons.folder;
-      }
+      return switch (id) {
+        'terminal' => LucideIcons.terminal,
+        'run' => LucideIcons.play,
+        'buildLogs' => LucideIcons.hammer,
+        'appLogs' => LucideIcons.list,
+        'problems' => LucideIcons.circle_alert,
+        'git' => LucideIcons.git_branch,
+        'debug' => LucideIcons.bug,
+        'deviceMirror' => LucideIcons.smartphone,
+        _ => LucideIcons.folder,
+      };
     }
 
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       children: [
         Text(
-          AppLocalizations.of(context)!.uiTerminalPanelTabsToggleVisibilityDragTo20305,
-          style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _accent),
+          l10n.uiTerminalPanelTabsToggleVisibilityDragTo20305,
+          style: GoogleFonts.inter(
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+            color: _accent,
+          ),
         ),
         const SizedBox(height: 8),
-
         ReorderableListView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -932,15 +1222,19 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
               margin: const EdgeInsets.only(bottom: 6),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: isEnabled ? _cardBg : Colors.white.withValues(alpha: 0.02),
+                color: isEnabled ? _cardBg : _panelBg,
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: isEnabled ? _border : Colors.white.withValues(alpha: 0.05),
+                  color: isEnabled ? _border : _border.withValues(alpha: 0.35),
                 ),
               ),
               child: Row(
                 children: [
-                  Icon(getTabIcon(tabId), size: 16, color: isEnabled ? _accent : Colors.white24),
+                  Icon(
+                    getTabIcon(tabId),
+                    size: 16,
+                    color: isEnabled ? _accent : _muted.withValues(alpha: 0.5),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -948,13 +1242,13 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                       style: GoogleFonts.inter(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: isEnabled ? Colors.white : Colors.white38,
+                        color: isEnabled ? _fg : _muted,
                       ),
                     ),
                   ),
                   Switch.adaptive(
                     value: isEnabled,
-                    activeColor: _accent,
+                    activeThumbColor: _accent,
                     onChanged: (val) => setState(() {
                       if (val) {
                         _disabledPanelTabs.remove(tabId);
@@ -966,9 +1260,13 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                   ),
                   ReorderableDragStartListener(
                     index: index,
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 6),
-                      child: Icon(LucideIcons.grip_vertical, size: 16, color: Colors.white38),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Icon(
+                        LucideIcons.grip_vertical,
+                        size: 16,
+                        color: _muted,
+                      ),
                     ),
                   ),
                 ],
@@ -982,53 +1280,54 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
 
   // ================= TAB 3: SIDEBAR =================
   Widget _buildSidebarTab() {
+    final l10n = AppLocalizations.of(context)!;
+
     String getSectionName(String id) {
-      switch (id) {
-        case 'explorer': return AppLocalizations.of(context)!.uiExplorer13140;
-        case 'search': return AppLocalizations.of(context)!.uiSearchc3592;
-        case 'structure': return AppLocalizations.of(context)!.uiStructure3acc1;
-        case 'disk': return AppLocalizations.of(context)!.uiDiskAnalyzere7b49;
-        case 'problems': return AppLocalizations.of(context)!.uiProblems475df;
-        case 'git': return 'Git';
-        case 'preview': return AppLocalizations.of(context)!.uiPreview2379f;
-        case 'packages': return AppLocalizations.of(context)!.uiPackages44da3;
-        case 'run': return AppLocalizations.of(context)!.uiRun77b4f;
-        case 'build': return AppLocalizations.of(context)!.uiBuildApk81122;
-        case 'liveShare': return AppLocalizations.of(context)!.uiLiveShare69662;
-        case 'plugins': return AppLocalizations.of(context)!.uiPlugins14dda;
-        case 'appLogs': return AppLocalizations.of(context)!.uiIdeLogsa8477;
-        default: return id;
-      }
+      return switch (id) {
+        'explorer' => l10n.uiExplorer13140,
+        'search' => l10n.uiSearchc3592,
+        'structure' => l10n.uiStructure3acc1,
+        'disk' => l10n.uiDiskAnalyzere7b49,
+        'problems' => l10n.uiProblems475df,
+        'git' => 'Git',
+        'preview' => l10n.uiPreview2379f,
+        'packages' => l10n.uiPackages44da3,
+        'liveShare' => l10n.uiLiveShare69662,
+        'plugins' => l10n.uiPlugins14dda,
+        'appLogs' => l10n.uiIdeLogsa8477,
+        _ => id,
+      };
     }
 
     IconData getSectionIcon(String id) {
-      switch (id) {
-        case 'explorer': return LucideIcons.files;
-        case 'search': return LucideIcons.search;
-        case 'structure': return LucideIcons.list;
-        case 'disk': return LucideIcons.chart_pie;
-        case 'problems': return LucideIcons.circle_alert;
-        case 'git': return LucideIcons.git_branch;
-        case 'preview': return LucideIcons.server;
-        case 'packages': return LucideIcons.toy_brick;
-        case 'run': return LucideIcons.play;
-        case 'build': return LucideIcons.hammer;
-        case 'liveShare': return LucideIcons.users;
-        case 'plugins': return LucideIcons.puzzle;
-        case 'appLogs': return LucideIcons.terminal;
-        default: return LucideIcons.box;
-      }
+      return switch (id) {
+        'explorer' => LucideIcons.files,
+        'search' => LucideIcons.search,
+        'structure' => LucideIcons.list,
+        'disk' => LucideIcons.chart_pie,
+        'problems' => LucideIcons.circle_alert,
+        'git' => LucideIcons.git_branch,
+        'preview' => LucideIcons.server,
+        'packages' => LucideIcons.toy_brick,
+        'liveShare' => LucideIcons.users,
+        'plugins' => LucideIcons.puzzle,
+        'appLogs' => LucideIcons.terminal,
+        _ => LucideIcons.box,
+      };
     }
 
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       children: [
         Text(
-          AppLocalizations.of(context)!.uiSidebarActivityBarToggleVisibilityDragToa0a51,
-          style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _secondaryAccent),
+          l10n.uiSidebarActivityBarToggleVisibilityDragToa0a51,
+          style: GoogleFonts.inter(
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+            color: _secondaryAccent,
+          ),
         ),
         const SizedBox(height: 8),
-
         ReorderableListView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -1050,15 +1349,21 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
               margin: const EdgeInsets.only(bottom: 6),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: isEnabled ? _cardBg : Colors.white.withValues(alpha: 0.02),
+                color: isEnabled ? _cardBg : _panelBg,
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: isEnabled ? _border : Colors.white.withValues(alpha: 0.05),
+                  color: isEnabled ? _border : _border.withValues(alpha: 0.35),
                 ),
               ),
               child: Row(
                 children: [
-                  Icon(getSectionIcon(secId), size: 16, color: isEnabled ? const Color(0xFFC084FC) : Colors.white24),
+                  Icon(
+                    getSectionIcon(secId),
+                    size: 16,
+                    color: isEnabled
+                        ? _secondaryAccent
+                        : _muted.withValues(alpha: 0.5),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -1066,13 +1371,13 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                       style: GoogleFonts.inter(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: isEnabled ? Colors.white : Colors.white38,
+                        color: isEnabled ? _fg : _muted,
                       ),
                     ),
                   ),
                   Switch.adaptive(
                     value: isEnabled,
-                    activeColor: _secondaryAccent,
+                    activeThumbColor: _secondaryAccent,
                     onChanged: (val) => setState(() {
                       if (val) {
                         _disabledSidebarSections.remove(secId);
@@ -1084,9 +1389,13 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                   ),
                   ReorderableDragStartListener(
                     index: index,
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 6),
-                      child: Icon(LucideIcons.grip_vertical, size: 16, color: Colors.white38),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Icon(
+                        LucideIcons.grip_vertical,
+                        size: 16,
+                        color: _muted,
+                      ),
                     ),
                   ),
                 ],
@@ -1098,100 +1407,9 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
     );
   }
 
-  // ================= TAB 4: BOTTOM NAV =================
-  Widget _buildBottomNavTab() {
-    return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.03),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  AppLocalizations.of(context)!.uiShowMobileBottomNavigationd7bd8,
-                  style: GoogleFonts.inter(fontSize: 13, color: Colors.white, fontWeight: FontWeight.bold),
-                ),
-                subtitle: Text(
-                  AppLocalizations.of(context)!.uiQuickSwitcherBarAtTheBottomOf700dd,
-                  style: GoogleFonts.inter(fontSize: 11, color: Colors.white54),
-                ),
-                value: _showBottomNav,
-                activeColor: _accent,
-                onChanged: (val) => setState(() {
-                  _showBottomNav = val;
-                  _isDirty = true;
-                }),
-              ),
-              const Divider(color: Colors.white12),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  AppLocalizations.of(context)!.uiButtonFilesdabbe,
-                  style: TextStyle(color: Colors.white, fontSize: 12),
-                ),
-                value: !_disabledBottomNavButtons.contains('files'),
-                activeColor: _accent,
-                onChanged: (val) => setState(() {
-                  if (val) {
-                    _disabledBottomNavButtons.remove('files');
-                  } else {
-                    _disabledBottomNavButtons.add('files');
-                  }
-                  _isDirty = true;
-                }),
-              ),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  AppLocalizations.of(context)!.uiButtonEditora3327,
-                  style: TextStyle(color: Colors.white, fontSize: 12),
-                ),
-                value: !_disabledBottomNavButtons.contains('editor'),
-                activeColor: _accent,
-                onChanged: (val) => setState(() {
-                  if (val) {
-                    _disabledBottomNavButtons.remove('editor');
-                  } else {
-                    _disabledBottomNavButtons.add('editor');
-                  }
-                  _isDirty = true;
-                }),
-              ),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  AppLocalizations.of(context)!.uiButtonTerminale0a43,
-                  style: TextStyle(color: Colors.white, fontSize: 12),
-                ),
-                value: !_disabledBottomNavButtons.contains('terminal'),
-                activeColor: _accent,
-                onChanged: (val) => setState(() {
-                  if (val) {
-                    _disabledBottomNavButtons.remove('terminal');
-                  } else {
-                    _disabledBottomNavButtons.add('terminal');
-                  }
-                  _isDirty = true;
-                }),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ================= TAB 5: AI PROMPT & JSON =================
+  // ================= TAB 4: ROXUM AI & JSON =================
   Widget _buildAiJsonTab() {
-    final promptText = _buildAiPromptJson();
+    final jsonPreview = _buildLayoutJson();
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -1204,41 +1422,75 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
                     backgroundColor: _accent,
-                    foregroundColor: Colors.white,
+                    foregroundColor: _onAccent,
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
-                  icon: Icon(LucideIcons.clipboard_copy, size: 16),
+                  icon: const Icon(LucideIcons.sparkles, size: 16),
                   label: Text(
-                    AppLocalizations.of(context)!.uiCopyPromptForAiAgentdc01b,
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                    widget.isRu
+                        ? 'Настроить через Roxum ИИ'
+                        : 'Customize with Roxum AI',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12.5,
+                    ),
                   ),
-                  onPressed: _copyPromptForAgent,
+                  onPressed: _openInRoxumAi,
                 ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _fg,
+                  side: BorderSide(color: _border),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                icon: const Icon(LucideIcons.copy, size: 15),
+                label: Text(
+                  widget.isRu ? 'JSON' : 'Copy',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12,
+                  ),
+                ),
+                onPressed: _copyPromptForAgent,
               ),
             ],
           ),
           const SizedBox(height: 8),
           Text(
-            AppLocalizations.of(context)!.uiRunAnAgentAgyClaudeInThe65167,
-            style: GoogleFonts.inter(fontSize: 11, color: Colors.white60),
+            widget.isRu
+                ? 'Roxum ИИ может сам пересобрать клавиши Conduit-терминала, добавить кнопки и обновить плагин напрямую.'
+                : 'Roxum AI can directly reorganize Conduit terminal keys, add toolbar buttons, and update this plugin live.',
+            style: GoogleFonts.inter(fontSize: 11, color: _muted),
           ),
           const SizedBox(height: 10),
           Expanded(
             child: Container(
+              width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFF07090D),
+                color: _canvasBg,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                border: Border.all(color: _border),
               ),
               child: SingleChildScrollView(
                 child: SelectableText(
-                  promptText,
-                  style: GoogleFonts.jetBrainsMono(
+                  jsonPreview,
+                  style: TextStyle(
+                    fontFamily: resolveBundledMonoFont('JetBrains Mono'),
                     fontSize: 11,
-                    color: const Color(0xFF80CBC4),
-                    height: 1.4,
+                    color: _accent,
+                    height: 1.45,
                   ),
                 ),
               ),

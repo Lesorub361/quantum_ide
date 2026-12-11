@@ -14,6 +14,8 @@ import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/shared/providers/panel_provider.dart';
 import 'package:quantum_ide/core/services/project_service.dart';
 import 'package:go_router/go_router.dart';
+import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
 import 'package:quantum_ide/features/terminal/presentation/notifiers/terminal_tabs_notifier.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/code_find_panel.dart';
 
@@ -409,6 +411,40 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
           panelNotifier.selectTab(PanelTab.problems);
         },
       ),
+      for (final btn in ref.read(quantumPluginServiceProvider).activeCustomButtons)
+        IDECommand(
+          title: 'Plugin: ${btn.label}',
+          description: btn.tooltip.isNotEmpty ? btn.tooltip : btn.payload,
+          icon: btn.icon,
+          iconColor: Theme.of(context).colorScheme.primary,
+          action: () {
+            if (btn.action == 'ai_prompt' && btn.payload.isNotEmpty) {
+              ref.read(rightAiPanelOpenProvider.notifier).state = true;
+              ref.read(roxumChatProvider.notifier).sendPrompt(btn.payload);
+            } else if (btn.action == 'command' && btn.payload.isNotEmpty) {
+              ref.read(terminalTabsProvider.notifier).sendCommand(btn.payload);
+              panelNotifier.selectTab(PanelTab.terminal);
+              panelNotifier.openPanel();
+            } else if (btn.action == 'snippet' && btn.payload.isNotEmpty && hasActiveFile) {
+              editorState.openFiles[editorState.activeTabIndex].controller
+                  .replaceSelection(btn.payload);
+            }
+          },
+        ),
+      for (final cmd in ref.read(quantumPluginServiceProvider).activeTerminalCommands)
+        IDECommand(
+          title: 'Terminal: ${cmd.name}',
+          description: cmd.description.isNotEmpty ? cmd.description : cmd.command,
+          icon: cmd.icon,
+          iconColor: const Color(0xFF10B981),
+          action: () {
+            if (cmd.command.isNotEmpty) {
+              ref.read(terminalTabsProvider.notifier).sendCommand(cmd.command);
+              panelNotifier.selectTab(PanelTab.terminal);
+              panelNotifier.openPanel();
+            }
+          },
+        ),
     ];
   }
 

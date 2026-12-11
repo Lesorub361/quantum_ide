@@ -19,6 +19,8 @@ class ConduitKeyboardBar extends StatelessWidget {
     required this.palette,
     required this.brightness,
     this.fullscreen = false,
+    this.hapticFeedback = true,
+    this.keyFontSize = 12.0,
     this.onToggleFullscreen,
     this.onToggleKeyboard,
     this.onPaste,
@@ -32,6 +34,8 @@ class ConduitKeyboardBar extends StatelessWidget {
   final AppPalette palette;
   final Brightness brightness;
   final bool fullscreen;
+  final bool hapticFeedback;
+  final double keyFontSize;
   final VoidCallback? onToggleFullscreen;
   final VoidCallback? onToggleKeyboard;
   final VoidCallback? onPaste;
@@ -87,25 +91,53 @@ class ConduitKeyboardBar extends StatelessWidget {
                 bottom: !isKeyboardOpen && shouldApplyBottomSafeArea(context),
                 left: false,
                 right: false,
-                child: customRows != null
+                child: customRows != null && customRows.isNotEmpty
                     ? Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           for (final (index, row) in customRows.indexed)
                             SizedBox(
-                              height: row.height.clamp(34.0, 44.0),
-                              child: ListView(
-                                scrollDirection: Axis.horizontal,
+                              height: row.height.clamp(30.0, 50.0),
+                              child: Padding(
                                 padding: EdgeInsets.fromLTRB(
-                                  safePadding.left + 6,
+                                  safePadding.left + 4,
                                   index == 0 ? 4 : 2,
-                                  safePadding.right + 6,
+                                  safePadding.right + 4,
                                   index == customRows.length - 1 ? 4 : 2,
                                 ),
-                                children: [
-                                  for (final item in row.items)
-                                    _buildItem(context, item),
-                                ],
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: ListView(
+                                        scrollDirection: Axis.horizontal,
+                                        children: [
+                                          for (final item in row.items)
+                                            _buildItem(context, item),
+                                        ],
+                                      ),
+                                    ),
+                                    if (index == 0 && onToggleKeyboard != null) ...[
+                                      Container(
+                                        width: 1,
+                                        height: 20,
+                                        margin: const EdgeInsets.symmetric(
+                                          horizontal: 4,
+                                        ),
+                                        color: dividerColor,
+                                      ),
+                                      _Key(
+                                        icon: isKeyboardOpen
+                                            ? LucideIcons.keyboard_off
+                                            : LucideIcons.keyboard,
+                                        palette: palette,
+                                        brightness: brightness,
+                                        hapticFeedback: hapticFeedback,
+                                        fontSize: keyFontSize,
+                                        onPressed: onToggleKeyboard!,
+                                      ),
+                                    ],
+                                  ],
+                                ),
                               ),
                             ),
                         ],
@@ -160,6 +192,8 @@ class ConduitKeyboardBar extends StatelessWidget {
                                       : LucideIcons.keyboard,
                                   palette: palette,
                                   brightness: brightness,
+                                  hapticFeedback: hapticFeedback,
+                                  fontSize: keyFontSize,
                                   onPressed: onToggleKeyboard!,
                                 ),
                               ],
@@ -184,6 +218,8 @@ class ConduitKeyboardBar extends StatelessWidget {
       label: item.displayLabel,
       palette: palette,
       brightness: brightness,
+      hapticFeedback: hapticFeedback,
+      fontSize: keyFontSize,
       onPressed: () {
         final text = item.text;
         if (text != null && text.isNotEmpty) {
@@ -200,6 +236,8 @@ class ConduitKeyboardBar extends StatelessWidget {
         label: action.label,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         selected: keyboardController.ctrl,
         onPressed: () {
           keyboardController.ctrl = !keyboardController.ctrl;
@@ -210,6 +248,8 @@ class ConduitKeyboardBar extends StatelessWidget {
         label: action.label,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         selected: keyboardController.alt,
         onPressed: () {
           keyboardController.alt = !keyboardController.alt;
@@ -225,6 +265,8 @@ class ConduitKeyboardBar extends StatelessWidget {
                     : LucideIcons.maximize_2,
                 palette: palette,
                 brightness: brightness,
+                hapticFeedback: hapticFeedback,
+                fontSize: keyFontSize,
                 onPressed: () {
                   onToggleFullscreen?.call();
                   _focusTerminal();
@@ -234,6 +276,8 @@ class ConduitKeyboardBar extends StatelessWidget {
         icon: LucideIcons.chevron_up,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         repeat: true,
         onPressed: () => _sendKey(TerminalKey.arrowUp),
       ),
@@ -241,6 +285,8 @@ class ConduitKeyboardBar extends StatelessWidget {
         icon: LucideIcons.chevron_down,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         repeat: true,
         onPressed: () => _sendKey(TerminalKey.arrowDown),
       ),
@@ -248,6 +294,8 @@ class ConduitKeyboardBar extends StatelessWidget {
         icon: LucideIcons.chevron_left,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         repeat: true,
         onPressed: () => _sendKey(TerminalKey.arrowLeft),
       ),
@@ -255,6 +303,8 @@ class ConduitKeyboardBar extends StatelessWidget {
         icon: LucideIcons.chevron_right,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         repeat: true,
         onPressed: () => _sendKey(TerminalKey.arrowRight),
       ),
@@ -262,90 +312,120 @@ class ConduitKeyboardBar extends StatelessWidget {
         label: action.label,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         onPressed: () => _sendKey(TerminalKey.escape),
       ),
       TerminalKeyboardAction.tab => _Key(
         label: action.label,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         onPressed: () => _sendKey(TerminalKey.tab),
       ),
       TerminalKeyboardAction.home => _Key(
         label: action.label,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         onPressed: () => _sendKey(TerminalKey.home),
       ),
       TerminalKeyboardAction.end => _Key(
         label: action.label,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         onPressed: () => _sendKey(TerminalKey.end),
       ),
       TerminalKeyboardAction.pageUp => _Key(
         label: action.label,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         onPressed: () => _sendKey(TerminalKey.pageUp),
       ),
       TerminalKeyboardAction.pageDown => _Key(
         label: action.label,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         onPressed: () => _sendKey(TerminalKey.pageDown),
       ),
       TerminalKeyboardAction.controlC => _Key(
         label: action.label,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         onPressed: () => _sendCtrlChar(TerminalKey.keyC, '\x03'),
       ),
       TerminalKeyboardAction.controlD => _Key(
         label: action.label,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         onPressed: () => _sendCtrlChar(TerminalKey.keyD, '\x04'),
       ),
       TerminalKeyboardAction.controlZ => _Key(
         label: action.label,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         onPressed: () => _sendCtrlChar(TerminalKey.keyZ, '\x1a'),
       ),
       TerminalKeyboardAction.controlL => _Key(
         label: action.label,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         onPressed: () => _sendCtrlChar(TerminalKey.keyL, '\x0c'),
       ),
       TerminalKeyboardAction.colon => _Key(
         label: action.label,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         onPressed: () => _sendText(':'),
       ),
       TerminalKeyboardAction.slash => _Key(
         label: action.label,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         onPressed: () => _sendText('/'),
       ),
       TerminalKeyboardAction.pipe => _Key(
         label: action.label,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         onPressed: () => _sendText('|'),
       ),
       TerminalKeyboardAction.dash => _Key(
         label: action.label,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         onPressed: () => _sendText('-'),
       ),
       TerminalKeyboardAction.paste => _Key(
         label: action.label,
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         onPressed: () async {
           if (onPaste != null) {
             onPaste!();
@@ -363,6 +443,8 @@ class ConduitKeyboardBar extends StatelessWidget {
         label: 'Fn',
         palette: palette,
         brightness: brightness,
+        hapticFeedback: hapticFeedback,
+        fontSize: keyFontSize,
         onPressed: () => _showFunctionKeysSheet(context),
       ),
       _ => const SizedBox.shrink(),
@@ -455,6 +537,8 @@ class _Key extends StatefulWidget {
     required this.brightness,
     required this.onPressed,
     this.repeat = false,
+    this.hapticFeedback = true,
+    this.fontSize = 12.0,
   });
 
   final String? label;
@@ -463,6 +547,8 @@ class _Key extends StatefulWidget {
   final Brightness brightness;
   final VoidCallback onPressed;
   final bool repeat;
+  final bool hapticFeedback;
+  final double fontSize;
 
   @override
   State<_Key> createState() => _KeyState();
@@ -516,7 +602,9 @@ class _KeyState extends State<_Key> {
           child: InkWell(
             borderRadius: BorderRadius.circular(8),
             onTap: () {
-              HapticFeedback.selectionClick();
+              if (widget.hapticFeedback) {
+                HapticFeedback.selectionClick();
+              }
               widget.onPressed();
             },
             child: ConstrainedBox(
@@ -530,7 +618,7 @@ class _KeyState extends State<_Key> {
                           widget.label ?? '',
                           style: TextStyle(
                             color: fg,
-                            fontSize: 12,
+                            fontSize: widget.fontSize,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -551,6 +639,8 @@ class _ToggleKey extends StatelessWidget {
     required this.brightness,
     required this.selected,
     required this.onPressed,
+    this.hapticFeedback = true,
+    this.fontSize = 12.0,
   });
 
   final String label;
@@ -558,6 +648,8 @@ class _ToggleKey extends StatelessWidget {
   final Brightness brightness;
   final bool selected;
   final VoidCallback onPressed;
+  final bool hapticFeedback;
+  final double fontSize;
 
   @override
   Widget build(BuildContext context) {
@@ -582,7 +674,9 @@ class _ToggleKey extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
           onTap: () {
-            HapticFeedback.selectionClick();
+            if (hapticFeedback) {
+              HapticFeedback.selectionClick();
+            }
             onPressed();
           },
           child: ConstrainedBox(
@@ -594,7 +688,7 @@ class _ToggleKey extends StatelessWidget {
                   label,
                   style: TextStyle(
                     color: fg,
-                    fontSize: 12,
+                    fontSize: fontSize,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

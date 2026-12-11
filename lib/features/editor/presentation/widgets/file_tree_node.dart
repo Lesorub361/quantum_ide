@@ -21,7 +21,14 @@ import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/core/theme/conduit_palette.dart';
 import 'package:quantum_ide/features/terminal/conduit/conduit_appearance_sheet.dart';
 
+import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
+
+/// Sentinel meaning "no git status colour": the row uses the theme text colour.
+const Color _kNoGitColor = Color(0x00000001);
+
 class FileTreeFilter {
+  /// Heavy generated/build/cache directories hidden by default so projects stay
+  /// clean and scannable (users can reveal them via the "Show hidden/build" toggle).
   static const Set<String> ignoredDirNames = {
     '.git',
     '.gradle',
@@ -33,11 +40,54 @@ class FileTreeFilter {
     'node_modules',
     '.pub-cache',
     'Pods',
+    'build',
+    'dist',
+    'out',
+    'target',
+    '__pycache__',
+    '.venv',
+    'venv',
+    '.next',
+    '.nuxt',
+    '.svelte-kit',
   };
 
-  static bool isIgnoredPath(String path) {
-    final parts = p.split(path);
-    for (final part in parts) {
+  /// Directories never auto-crawled during recursive search even when hidden
+  /// files are visible.
+  static const Set<String> alwaysSkipSearchDirs = {
+    '.git',
+    '.gradle',
+    '.dart_tool',
+    'node_modules',
+    'build',
+    '.cxx',
+    '.pub-cache',
+    'Pods',
+    '__pycache__',
+    '.venv',
+  };
+
+  static bool isIgnoredPath(
+    String path, {
+    String? workspaceRoot,
+    bool showHidden = false,
+  }) {
+    if (showHidden) {
+      // Even with hidden files enabled, never explode `.git` internals in the tree.
+      final target = (workspaceRoot != null &&
+              workspaceRoot.isNotEmpty &&
+              path.startsWith(workspaceRoot))
+          ? p.relative(path, from: workspaceRoot)
+          : p.basename(path);
+      return p.split(target).contains('.git');
+    }
+    final target = (workspaceRoot != null &&
+            workspaceRoot.isNotEmpty &&
+            path.startsWith(workspaceRoot))
+        ? p.relative(path, from: workspaceRoot)
+        : p.basename(path);
+    if (target == '.' || target.isEmpty) return false;
+    for (final part in p.split(target)) {
       if (ignoredDirNames.contains(part)) return true;
     }
     return false;
@@ -81,7 +131,14 @@ class ExpandedFoldersNotifier extends StateNotifier<Set<String>> {
   }
 
   Future<void> toggleExpanded(String folderPath) async {
-    if (FileTreeFilter.isIgnoredPath(folderPath)) return;
+    final showHidden = _ref.read(settingsProvider).showHiddenFiles;
+    if (FileTreeFilter.isIgnoredPath(
+      folderPath,
+      workspaceRoot: _currentWorkspacePath,
+      showHidden: showHidden,
+    )) {
+      return;
+    }
     final newSet = {...state};
     if (newSet.contains(folderPath)) {
       newSet.remove(folderPath);
@@ -100,9 +157,18 @@ class ExpandedFoldersNotifier extends StateNotifier<Set<String>> {
       }
     }
   }
-  
+
   Future<void> setExpanded(Set<String> newSet) async {
-    final cleaned = newSet.where((folder) => !FileTreeFilter.isIgnoredPath(folder)).toSet();
+    final showHidden = _ref.read(settingsProvider).showHiddenFiles;
+    final cleaned = newSet
+        .where(
+          (folder) => !FileTreeFilter.isIgnoredPath(
+            folder,
+            workspaceRoot: _currentWorkspacePath,
+            showHidden: showHidden,
+          ),
+        )
+        .toSet();
     state = cleaned;
     final path = _currentWorkspacePath;
     if (path != null) {
@@ -121,6 +187,9 @@ final expandedFoldersProvider = StateNotifierProvider<ExpandedFoldersNotifier, S
 });
 
 final fileSearchQueryProvider = StateProvider<String>((ref) => '');
+/// Transient directories containing matches for the active inline Explorer filter.
+/// Cleared automatically when the filter is emptied so persisted expanded state stays intact.
+final fileSearchMatchDirsProvider = StateProvider<Set<String>>((ref) => {});
 final fileSortModeProvider = StateProvider<FileSortMode>((ref) => FileSortMode.name);
 final selectedPathsProvider = StateProvider<Set<String>>((ref) => {});
 final fileClipboardProvider = StateProvider<ClipboardData?>((ref) => null);
@@ -129,51 +198,59 @@ final fileSearchWatcher = Provider<void>((ref) {
   final query = ref.watch(fileSearchQueryProvider);
   final workspace = ref.watch(workspaceProvider).currentPath;
 
-  if (query.isEmpty || workspace == null || workspace.isEmpty) return;
+  if (query.isEmpty || workspace == null || workspace.isEmpty) {
+    Future.microtask(() {
+      if (ref.read(fileSearchMatchDirsProvider).isNotEmpty) {
+        ref.read(fileSearchMatchDirsProvider.notifier).state = {};
+      }
+    });
+    return;
+  }
 
-  // Debounce: wait 300ms after the user stops typing before scanning the FS.
-  // Each rebuild of this provider cancels the previous timer via ref.onDispose.
-  final debounce = Timer(const Duration(milliseconds: 300), () async {
+  final debounce = Timer(const Duration(milliseconds: 220), () async {
     final dir = Directory(workspace);
     if (!await dir.exists()) return;
 
+    final lowerQuery = query.toLowerCase();
     final matchingParents = <String>{};
     int matchedCount = 0;
-    try {
-      await for (final entity in dir.list(recursive: true, followLinks: false)) {
-        if (FileTreeFilter.isIgnoredPath(entity.path)) continue;
 
-        final name = p.basename(entity.path);
-        if (name.toLowerCase().contains(query.toLowerCase())) {
-          final parent = entity.parent.path;
-          var current = parent;
-          while (current.startsWith(workspace) && current.length >= workspace.length) {
-            if (!FileTreeFilter.isIgnoredPath(current)) {
-              matchingParents.add(current);
+    Future<void> scan(Directory currentDir) async {
+      if (matchedCount >= 80) return;
+      try {
+        await for (final entity in currentDir.list(followLinks: false)) {
+          if (matchedCount >= 80) break;
+          final name = p.basename(entity.path);
+          if (entity is Directory) {
+            if (FileTreeFilter.alwaysSkipSearchDirs.contains(name)) continue;
+            if (name.toLowerCase().contains(lowerQuery)) {
+              _collectAncestors(entity.path, workspace, matchingParents);
+              matchedCount++;
             }
-            if (current == workspace) break;
-            current = p.dirname(current);
+            await scan(entity);
+          } else if (name.toLowerCase().contains(lowerQuery)) {
+            _collectAncestors(entity.parent.path, workspace, matchingParents);
+            matchedCount++;
           }
-          matchedCount++;
-          if (matchedCount >= 50) break; // Strict safety threshold to prevent OOM
         }
-      }
-    } catch (_) {
-      // Ignore permission / filesystem errors
+      } catch (_) {}
     }
 
-    if (matchingParents.isNotEmpty) {
-      final currentExpanded = ref.read(expandedFoldersProvider);
-      ref.read(expandedFoldersProvider.notifier).setExpanded({
-        ...currentExpanded,
-        ...matchingParents,
-      });
-    }
+    await scan(dir);
+    ref.read(fileSearchMatchDirsProvider.notifier).state = matchingParents;
   });
 
-  // Cancel the timer if the query changes before it fires
   ref.onDispose(debounce.cancel);
 });
+
+void _collectAncestors(String startDir, String workspace, Set<String> out) {
+  var current = startDir;
+  while (current.startsWith(workspace) && current.length >= workspace.length) {
+    out.add(current);
+    if (current == workspace) break;
+    current = p.dirname(current);
+  }
+}
 
 class ClipboardData {
   final List<String> paths;
@@ -240,7 +317,15 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
 
   void _startWatching() {
     if (_watcherSubscription != null || !widget.isDirectory) return;
-    if (FileTreeFilter.isIgnoredPath(widget.path)) return;
+    final ws = ref.read(workspaceProvider).currentPath;
+    final showHidden = ref.read(settingsProvider).showHiddenFiles;
+    if (FileTreeFilter.isIgnoredPath(
+      widget.path,
+      workspaceRoot: ws,
+      showHidden: showHidden,
+    )) {
+      return;
+    }
     try {
       // Use lightweight non-recursive watcher for this single directory,
       // avoiding package:watcher's recursive tree crawling and infinite scan cascades
@@ -267,23 +352,39 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
   }
 
   Future<void> _loadChildren() async {
-    if (!widget.isDirectory || FileTreeFilter.isIgnoredPath(widget.path)) return;
+    final ws = ref.read(workspaceProvider).currentPath;
+    final showHidden = ref.read(settingsProvider).showHiddenFiles;
+    if (!widget.isDirectory ||
+        FileTreeFilter.isIgnoredPath(
+          widget.path,
+          workspaceRoot: ws,
+          showHidden: showHidden,
+        )) {
+      return;
+    }
     try {
       final dir = Directory(widget.path);
       if (!await dir.exists()) return;
-      
+
       final entities = <FileSystemEntity>[];
       final sortMode = ref.read(fileSortModeProvider);
-      final showHidden = ref.read(settingsProvider).showHiddenFiles;
 
       await for (final entity in dir.list()) {
         final name = p.basename(entity.path);
-        if (FileTreeFilter.ignoredDirNames.contains(name)) continue;
-        if (FileTreeFilter.isIgnoredPath(entity.path)) continue;
-        if (name.startsWith('.') && name != '.gitignore' && name != '.env' && name != '.editorconfig') {
+        if (FileTreeFilter.isIgnoredPath(
+          entity.path,
+          workspaceRoot: ws,
+          showHidden: showHidden,
+        )) {
+          continue;
+        }
+        if (name.startsWith('.') &&
+            name != '.gitignore' &&
+            name != '.env' &&
+            name != '.editorconfig') {
           if (!showHidden) continue;
         }
-        
+
         entities.add(entity);
       }
 
@@ -294,22 +395,28 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
           var currentDir = entity;
           var visualName = p.basename(entity.path);
           int compactDepth = 0;
-          // Cap compaction probing: each level costs a directory listing, so
-          // deep chains previously multiplied I/O per child on every reload.
           while (compactDepth < 4) {
             compactDepth++;
             try {
               final list = await currentDir.list().toList();
               final filteredList = list.where((e) {
                 final name = p.basename(e.path);
-                if (FileTreeFilter.ignoredDirNames.contains(name)) return false;
-                if (FileTreeFilter.isIgnoredPath(e.path)) return false;
-                if (name.startsWith('.') && name != '.gitignore' && name != '.env' && name != '.editorconfig') {
+                if (FileTreeFilter.isIgnoredPath(
+                  e.path,
+                  workspaceRoot: ws,
+                  showHidden: showHidden,
+                )) {
+                  return false;
+                }
+                if (name.startsWith('.') &&
+                    name != '.gitignore' &&
+                    name != '.env' &&
+                    name != '.editorconfig') {
                   if (!showHidden) return false;
                 }
                 return true;
               }).toList();
-              
+
               final subdirs = filteredList.whereType<Directory>().toList();
               final files = filteredList.whereType<File>().toList();
               if (subdirs.length == 1 && files.isEmpty) {
@@ -337,8 +444,6 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
           return p.basename(a.entity.path).toLowerCase().compareTo(p.basename(b.entity.path).toLowerCase());
         });
       } else {
-        // For size and date, fetch stats concurrently (sequential awaits here
-        // serialised disk I/O and stalled large directories).
         final List<MapEntry<CompactedEntity, FileStat>> stats =
             await Future.wait(resolvedEntities.map((e) async {
           return MapEntry(e, await e.entity.stat());
@@ -358,11 +463,11 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
               return p.basename(a.key.entity.path).toLowerCase().compareTo(p.basename(b.key.entity.path).toLowerCase());
           }
         });
-        
+
         resolvedEntities.clear();
         resolvedEntities.addAll(stats.map((e) => e.key));
       }
-      
+
       if (mounted) {
         setState(() {
           _children = resolvedEntities;
@@ -392,23 +497,28 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
 
   Color _getGitStatusColor(WidgetRef ref) {
     final status = ref.watch(gitProvider.select((s) => s.status));
-    if (status == null) return Colors.white;
+    if (status == null) return _kNoGitColor;
 
     final currentWorkspace = ref.read(workspaceProvider).currentPath;
-    if (currentWorkspace == null) return Colors.white;
+    if (currentWorkspace == null) return _kNoGitColor;
     final relativePath = p.relative(widget.path, from: currentWorkspace);
 
     final settings = ref.read(settingsProvider);
     final palette = settings.syncAppWithTerminalPalette
         ? resolveConduitPalette(settings.terminalTheme)
         : null;
-    final modified = palette?.accent ?? Colors.blueAccent;
-    final staged = palette?.success ?? Colors.greenAccent;
-    final untracked = palette?.mutedForeground ?? Colors.orangeAccent;
-    final conflicted = palette?.danger ?? Colors.redAccent;
+    final scheme = Theme.of(context).colorScheme;
+    final modified = palette?.accent ?? scheme.primary;
+    final staged = palette?.success ?? scheme.tertiary;
+    final untracked = palette?.warning ?? const Color(0xFFE5A93C);
+    final conflicted = palette?.danger ?? scheme.error;
 
     if (widget.isDirectory) {
-      if (status.conflictedSet.any((f) => f.startsWith(relativePath))) return conflicted;
+      if (status.conflictedSet.any(
+        (f) => f == relativePath || f.startsWith('$relativePath/'),
+      )) {
+        return conflicted;
+      }
       if (status.modifiedDirPrefixes.contains(relativePath)) return modified;
       if (status.stagedDirPrefixes.contains(relativePath)) return staged;
       if (status.untrackedDirPrefixes.contains(relativePath)) return untracked;
@@ -419,7 +529,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
       if (status.untrackedSet.contains(relativePath)) return untracked;
     }
 
-    return Colors.white70;
+    return _kNoGitColor;
   }
 
   Widget _buildGitBadge(Color color, WidgetRef ref) {
@@ -429,12 +539,17 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
     final currentWorkspace = ref.read(workspaceProvider).currentPath;
     if (currentWorkspace == null) return const SizedBox.shrink();
     final relativePath = p.relative(widget.path, from: currentWorkspace);
+    final scheme = Theme.of(context).colorScheme;
     String letter = '';
     int additions = 0;
     int deletions = 0;
-    
+
     if (widget.isDirectory) {
-      if (status.modifiedDirPrefixes.contains(relativePath)) {
+      if (status.conflictedSet.any(
+        (f) => f == relativePath || f.startsWith('$relativePath/'),
+      )) {
+        letter = 'C';
+      } else if (status.modifiedDirPrefixes.contains(relativePath)) {
         letter = 'M';
       } else if (status.stagedDirPrefixes.contains(relativePath)) {
         letter = 'A';
@@ -442,7 +557,9 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
         letter = 'U';
       }
     } else {
-      if (status.modifiedSet.contains(relativePath)) {
+      if (status.conflictedSet.contains(relativePath)) {
+        letter = 'C';
+      } else if (status.modifiedSet.contains(relativePath)) {
         letter = 'M';
       } else if (status.stagedSet.contains(relativePath)) {
         letter = 'A';
@@ -461,7 +578,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
     if (letter.isEmpty && !showDiffStats) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.only(right: 8.0),
+      padding: const EdgeInsets.only(right: 6.0),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -470,10 +587,10 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
               padding: const EdgeInsets.only(right: 3.0),
               child: Text(
                 '+$additions',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 9.5,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF4EC994),
+                  fontWeight: FontWeight.w700,
+                  color: scheme.tertiary,
                 ),
               ),
             ),
@@ -482,26 +599,26 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
               padding: const EdgeInsets.only(right: 3.0),
               child: Text(
                 '-$deletions',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 9.5,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFFFF6B6B),
+                  fontWeight: FontWeight.w700,
+                  color: scheme.error,
                 ),
               ),
             ),
           if (letter.isNotEmpty)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4.0, vertical: 1.0),
+              padding: const EdgeInsets.symmetric(horizontal: 4.5, vertical: 1.0),
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.15),
+                color: color.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: color.withValues(alpha: 0.3), width: 0.5),
+                border: Border.all(color: color.withValues(alpha: 0.32), width: 0.6),
               ),
               child: Text(
                 letter,
                 style: TextStyle(
                   fontSize: 9,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                   color: color,
                 ),
               ),
@@ -518,12 +635,17 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
     bool isTouchLayout = false,
     bool isActiveFile = false,
   }) {
-    final fontSize = isTouchLayout ? 13.5 : 12.5;
+    final scheme = Theme.of(context).colorScheme;
+    final fontSize = isTouchLayout ? 13.0 : 12.5;
     final fontWeight = isActiveFile
         ? FontWeight.w600
-        : (widget.isDirectory ? FontWeight.w500 : FontWeight.normal);
-    final textColor = isActiveFile && (gitColor == Colors.white70 || gitColor == Colors.white)
-        ? Colors.white
+        : (widget.isDirectory ? FontWeight.w500 : FontWeight.w400);
+    final textColor = gitColor == _kNoGitColor
+        ? (isActiveFile
+              ? scheme.onSurface
+              : scheme.onSurface.withValues(
+                  alpha: widget.isDirectory ? 0.92 : 0.84,
+                ))
         : gitColor;
 
     if (searchQuery.isEmpty) {
@@ -569,7 +691,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
           TextSpan(text: before),
           TextSpan(
             text: match,
-            style: const TextStyle(
+            style: TextStyle(
               color: Colors.yellowAccent,
               backgroundColor: Colors.black45,
               fontWeight: FontWeight.bold,
@@ -656,23 +778,23 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
-            const Icon(LucideIcons.trash_2, color: Colors.redAccent),
+            Icon(LucideIcons.trash_2, color: Colors.redAccent),
             const SizedBox(width: 10),
-            Text(l10n.confirmDelete, style: const TextStyle(color: Colors.white)),
+            Text(l10n.confirmDelete, style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
           ],
         ),
         content: Text(
           l10n.confirmDeleteMultiple(pathsToProcess.length),
-          style: const TextStyle(color: Colors.white70),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(l10n.cancel, style: const TextStyle(color: Colors.grey)),
+            child: Text(l10n.cancel, style: TextStyle(color: Colors.grey)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(l10n.delete, style: const TextStyle(color: Colors.redAccent)),
+            child: Text(l10n.delete, style: TextStyle(color: Colors.redAccent)),
           ),
         ],
       ),
@@ -789,28 +911,28 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF1A1D27),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(l10n.compressToZip, style: const TextStyle(color: Colors.white)),
+        title: Text(l10n.compressToZip, style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
         content: TextField(
           controller: controller,
           autofocus: true,
-          style: const TextStyle(color: Colors.white),
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
           decoration: InputDecoration(
             hintText: l10n.nameFileHint,
-            hintStyle: const TextStyle(color: Colors.white24),
+            hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24)),
             suffixText: '.zip',
-            suffixStyle: const TextStyle(color: Colors.white54),
-            enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Colors.white10)),
-            focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFF6C63FF))),
+            suffixStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54)),
+            enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1))),
+            focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFF6C63FF))),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(l10n.cancel, style: const TextStyle(color: Colors.white38)),
+            child: Text(l10n.cancel, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38))),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, controller.text),
-            child: Text(l10n.compressToZip.split(' ').first, style: const TextStyle(color: Color(0xFF6C63FF), fontWeight: FontWeight.bold)),
+            child: Text(l10n.compressToZip.split(' ').first, style: TextStyle(color: Color(0xFF6C63FF), fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -865,9 +987,9 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
           height: 34,
           child: Row(
             children: [
-              const Icon(LucideIcons.file_plus, size: 15, color: Colors.white70),
+              Icon(LucideIcons.file_plus, size: 15, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
               const SizedBox(width: 8),
-              Text(l10n.newFile, style: const TextStyle(fontSize: 12.5, color: Colors.white)),
+              Text(l10n.newFile, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface)),
             ],
           ),
         ),
@@ -876,9 +998,9 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
           height: 34,
           child: Row(
             children: [
-              const Icon(LucideIcons.folder_plus, size: 15, color: Colors.white70),
+              Icon(LucideIcons.folder_plus, size: 15, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
               const SizedBox(width: 8),
-              Text(l10n.newFolder, style: const TextStyle(fontSize: 12.5, color: Colors.white)),
+              Text(l10n.newFolder, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface)),
             ],
           ),
         ),
@@ -889,9 +1011,9 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
         height: 34,
         child: Row(
           children: [
-            const Icon(LucideIcons.copy, size: 15, color: Colors.white70),
+            Icon(LucideIcons.copy, size: 15, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
             const SizedBox(width: 8),
-            Text(l10n.copy, style: const TextStyle(fontSize: 12.5, color: Colors.white)),
+            Text(l10n.copy, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface)),
           ],
         ),
       ),
@@ -900,9 +1022,9 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
         height: 34,
         child: Row(
           children: [
-            const Icon(LucideIcons.scissors, size: 15, color: Colors.white70),
+            Icon(LucideIcons.scissors, size: 15, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
             const SizedBox(width: 8),
-            Text(l10n.cut, style: const TextStyle(fontSize: 12.5, color: Colors.white)),
+            Text(l10n.cut, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface)),
           ],
         ),
       ),
@@ -912,9 +1034,9 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
           height: 34,
           child: Row(
             children: [
-              const Icon(LucideIcons.clipboard_paste, size: 15, color: Colors.greenAccent),
+              Icon(LucideIcons.clipboard_paste, size: 15, color: Colors.greenAccent),
               const SizedBox(width: 8),
-              Text(l10n.paste, style: const TextStyle(fontSize: 12.5, color: Colors.greenAccent)),
+              Text(l10n.paste, style: TextStyle(fontSize: 12.5, color: Colors.greenAccent)),
             ],
           ),
         ),
@@ -923,9 +1045,9 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
         height: 34,
         child: Row(
           children: [
-            const Icon(LucideIcons.link, size: 15, color: Colors.white70),
+            Icon(LucideIcons.link, size: 15, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
             const SizedBox(width: 8),
-            Text(copyPathLabel, style: const TextStyle(fontSize: 12.5, color: Colors.white)),
+            Text(copyPathLabel, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface)),
           ],
         ),
       ),
@@ -943,7 +1065,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
               const SizedBox(width: 8),
               Text(
                 isBookmarked ? l10n.removeFromBookmarks : l10n.addToBookmarks,
-                style: const TextStyle(fontSize: 12.5, color: Colors.white),
+                style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface),
               ),
             ],
           ),
@@ -954,9 +1076,9 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
         height: 34,
         child: Row(
           children: [
-            const Icon(LucideIcons.pencil, size: 15, color: Colors.white70),
+            Icon(LucideIcons.pencil, size: 15, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
             const SizedBox(width: 8),
-            Text(l10n.rename, style: const TextStyle(fontSize: 12.5, color: Colors.white)),
+            Text(l10n.rename, style: TextStyle(fontSize: 12.5, color: Theme.of(context).colorScheme.onSurface)),
           ],
         ),
       ),
@@ -965,9 +1087,9 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
         height: 34,
         child: Row(
           children: [
-            const Icon(LucideIcons.trash_2, size: 15, color: Colors.redAccent),
+            Icon(LucideIcons.trash_2, size: 15, color: Colors.redAccent),
             const SizedBox(width: 8),
-            Text(l10n.delete, style: const TextStyle(fontSize: 12.5, color: Colors.redAccent)),
+            Text(l10n.delete, style: TextStyle(fontSize: 12.5, color: Colors.redAccent)),
           ],
         ),
       ),
@@ -979,7 +1101,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
       color: const Color(0xFF18181B),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+        side: BorderSide(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)),
       ),
       items: items,
     );
@@ -1059,7 +1181,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                       height: 4,
                       margin: const EdgeInsets.only(bottom: 10),
                       decoration: BoxDecoration(
-                        color: Colors.white24,
+                        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -1073,10 +1195,10 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                         Expanded(
                           child: Text(
                             hasSelection ? l10n.selectedObjectsCount(selectedPaths.length) : widget.name,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              color: Colors.white,
+                              color: Theme.of(context).colorScheme.onSurface,
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1084,7 +1206,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                       ],
                     ),
                   ),
-                  const Divider(color: Colors.white10, height: 14),
+                  Divider(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1), height: 14),
                   if (widget.isDirectory && !hasSelection) ...[
                     _buildBottomSheetItem(
                       icon: LucideIcons.file_plus,
@@ -1104,7 +1226,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                         _startInlineCreation(isDir: true);
                       },
                     ),
-                    const Divider(color: Colors.white10, height: 10),
+                    Divider(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1), height: 10),
                   ],
                   if (!widget.isDirectory && !hasSelection) ...[
                     (() {
@@ -1123,7 +1245,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                   _buildBottomSheetItem(
                     icon: LucideIcons.copy,
                     title: l10n.copy,
-                    color: Colors.white70,
+                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                     onTap: () {
                       Navigator.pop(sheetContext);
                       final pathsToProcess = hasSelection ? selectedPaths.toList() : [widget.path];
@@ -1133,7 +1255,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                   _buildBottomSheetItem(
                     icon: LucideIcons.scissors,
                     title: l10n.cut,
-                    color: Colors.white70,
+                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                     onTap: () {
                       Navigator.pop(sheetContext);
                       final pathsToProcess = hasSelection ? selectedPaths.toList() : [widget.path];
@@ -1154,7 +1276,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                     _buildBottomSheetItem(
                       icon: LucideIcons.link,
                       title: copyPathLabel,
-                      color: Colors.white70,
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                       onTap: () async {
                         Navigator.pop(sheetContext);
                         await services.Clipboard.setData(services.ClipboardData(text: widget.path));
@@ -1169,7 +1291,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                     _buildBottomSheetItem(
                       icon: LucideIcons.pencil,
                       title: l10n.rename,
-                      color: Colors.white70,
+                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                       onTap: () {
                         Navigator.pop(sheetContext);
                         setState(() {
@@ -1183,7 +1305,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                       },
                     ),
                   if (!hasSelection && widget.name.toLowerCase().endsWith('.apk')) ...[
-                    const Divider(color: Colors.white10, height: 10),
+                    Divider(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1), height: 10),
                     _buildBottomSheetItem(
                       icon: LucideIcons.smartphone,
                       title: 'Установить APK',
@@ -1253,7 +1375,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                         _showCompressDialog(context, ref, selectedPaths.toList());
                       },
                     ),
-                  const Divider(color: Colors.white10, height: 10),
+                  Divider(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1), height: 10),
                   _buildBottomSheetItem(
                     icon: LucideIcons.trash_2,
                     title: hasSelection ? l10n.deleteSelected : l10n.delete,
@@ -1297,13 +1419,13 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
       title: Text(
         title,
         style: TextStyle(
-          color: color == Colors.redAccent ? Colors.redAccent : Colors.white,
+          color: color == Colors.redAccent ? Colors.redAccent : Theme.of(context).colorScheme.onSurface,
           fontSize: 13.5,
           fontWeight: FontWeight.w500,
         ),
       ),
       subtitle: subtitle != null
-          ? Text(subtitle, style: const TextStyle(color: Colors.grey, fontSize: 11.5))
+          ? Text(subtitle, style: TextStyle(color: Colors.grey, fontSize: 11.5))
           : null,
       onTap: onTap,
     );
@@ -1326,7 +1448,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
               controller: _inlineController,
               focusNode: _inlineFocusNode,
               autofocus: true,
-              style: TextStyle(fontSize: isTouchLayout ? 13.5 : 12.5, color: Colors.white),
+              style: TextStyle(fontSize: isTouchLayout ? 13.5 : 12.5, color: Theme.of(context).colorScheme.onSurface),
               decoration: InputDecoration(
                 contentPadding: EdgeInsets.symmetric(
                   horizontal: 8,
@@ -1391,7 +1513,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
         indentGuides.add(
           _GuideSegment(
             width: 12,
-            lineColor: Colors.white.withValues(alpha: 0.16),
+            lineColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.16),
             showVertical: showLine,
             isNodeConnector: isNodeConnector,
             isLast: false,
@@ -1433,14 +1555,14 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                           controller: _inlineController,
                           focusNode: _inlineFocusNode,
                           autofocus: true,
-                          style: TextStyle(fontSize: isTouchLayout ? 13.5 : 12.5, color: Colors.white),
+                          style: TextStyle(fontSize: isTouchLayout ? 13.5 : 12.5, color: Theme.of(context).colorScheme.onSurface),
                           decoration: InputDecoration(
                             hintText: isDir
                                 ? AppLocalizations.of(context)!.nameFolderHint
                                 : AppLocalizations.of(context)!.nameFileHint,
                             hintStyle: TextStyle(
                               fontSize: isTouchLayout ? 12 : 11,
-                              color: Colors.white.withValues(alpha: 0.3),
+                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
                             ),
                             contentPadding: EdgeInsets.symmetric(
                               horizontal: 8,
@@ -1524,10 +1646,10 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(3),
-        hoverColor: Colors.white.withValues(alpha: 0.12),
+        hoverColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.12),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2.5, vertical: 2),
-          child: Icon(icon, size: 12.5, color: Colors.white60),
+          child: Icon(icon, size: 12.5, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6)),
         ),
       ),
     );
@@ -1535,13 +1657,58 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
 
   @override
   Widget build(BuildContext context) {
-    if (FileTreeFilter.isIgnoredPath(widget.path)) {
+    final workspacePath = ref.watch(
+      workspaceProvider.select((w) => w.currentPath),
+    );
+    final showHidden = ref.watch(
+      settingsProvider.select((s) => s.showHiddenFiles),
+    );
+    if (FileTreeFilter.isIgnoredPath(
+      widget.path,
+      workspaceRoot: workspacePath,
+      showHidden: showHidden,
+    )) {
       return const SizedBox.shrink();
+    }
+
+    // Reactive reload when sort mode or showHiddenFiles changes while expanded.
+    if (widget.isDirectory) {
+      ref.listen<FileSortMode>(fileSortModeProvider, (_, _) {
+        if (_children != null && mounted) _loadChildren();
+      });
+      ref.listen<bool>(settingsProvider.select((s) => s.showHiddenFiles), (
+        _,
+        _,
+      ) {
+        if (_children != null && mounted) _loadChildren();
+      });
+    }
+
+    // Trigger repaint when custom icon plugins change.
+    ref.watch(quantumPluginServiceProvider.select((s) => s.plugins.length));
+
+    final searchQuery = ref.watch(fileSearchQueryProvider);
+    final matchDirs = searchQuery.isEmpty
+        ? const <String>{}
+        : ref.watch(fileSearchMatchDirsProvider);
+
+    if (searchQuery.isNotEmpty) {
+      final lowerName = (widget.visualName ?? widget.name).toLowerCase();
+      final lowerQuery = searchQuery.toLowerCase();
+      if (!widget.isDirectory && !lowerName.contains(lowerQuery)) {
+        return const SizedBox.shrink();
+      }
+      if (widget.isDirectory &&
+          widget.depth > 0 &&
+          !matchDirs.contains(widget.path) &&
+          !lowerName.contains(lowerQuery)) {
+        return const SizedBox.shrink();
+      }
     }
 
     final isExpanded = ref.watch(
       expandedFoldersProvider.select((s) => s.contains(widget.path)),
-    );
+    ) || (searchQuery.isNotEmpty && matchDirs.contains(widget.path));
 
     if (widget.isDirectory) {
       if (isExpanded) {
@@ -1551,11 +1718,6 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
       } else {
         _stopWatching();
       }
-    }
-
-    final searchQuery = ref.watch(fileSearchQueryProvider);
-    if (searchQuery.isNotEmpty && !widget.isDirectory && !widget.name.toLowerCase().contains(searchQuery.toLowerCase())) {
-      return const SizedBox.shrink();
     }
 
     final isSelected = ref.watch(
@@ -1571,20 +1733,13 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
   Widget _buildNode(Color gitColor, bool isSelected, bool isExpanded, bool isActiveFile) {
     final searchQuery = ref.watch(fileSearchQueryProvider);
     final isTouchLayout = MediaQuery.sizeOf(context).width < 768;
-    final (syncPalette, terminalTheme) = ref.watch(
-      settingsProvider.select(
-        (s) => (s.syncAppWithTerminalPalette, s.terminalTheme),
-      ),
-    );
-    final palette = syncPalette
-        ? resolveConduitPalette(terminalTheme)
-        : null;
-    final accentColor = palette?.accent ?? Theme.of(context).colorScheme.primary;
+    final scheme = Theme.of(context).colorScheme;
+    final accentColor = scheme.primary;
 
-    final verticalPad = isTouchLayout ? 7.5 : 4.0;
-    final iconSize = isTouchLayout ? 16.5 : 15.0;
-    final chevronSize = isTouchLayout ? 14.0 : 13.0;
-    final indentWidth = isTouchLayout ? 11.0 : 12.0;
+    final verticalPad = isTouchLayout ? 6.5 : 4.5;
+    final iconSize = isTouchLayout ? 16.0 : 15.0;
+    final chevronSize = isTouchLayout ? 13.5 : 12.5;
+    final indentWidth = isTouchLayout ? 12.0 : 13.0;
 
     final indentGuides = <Widget>[];
     if (widget.depth > 0) {
@@ -1594,7 +1749,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
         indentGuides.add(
           _GuideSegment(
             width: indentWidth,
-            lineColor: Colors.white.withValues(alpha: 0.16),
+            lineColor: scheme.onSurface.withValues(alpha: 0.11),
             showVertical: showLine,
             isNodeConnector: isNodeConnector,
             isLast: widget.isLast,
@@ -1604,18 +1759,21 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
     }
 
     final rowBgColor = isSelected
-        ? accentColor.withValues(alpha: 0.2)
+        ? accentColor.withValues(alpha: 0.18)
         : isActiveFile
             ? accentColor.withValues(alpha: 0.12)
             : _isHovered
-                ? Colors.white.withValues(alpha: 0.04)
+                ? scheme.onSurface.withValues(alpha: 0.045)
                 : Colors.transparent;
 
     final nodeContent = MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
-      child: InkWell(
-        onTap: () async {
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 0.5),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () async {
           if (HardwareKeyboard.instance.isControlPressed || HardwareKeyboard.instance.isMetaPressed) {
             final selected = {...ref.read(selectedPathsProvider)};
             if (selected.contains(widget.path)) {
@@ -1652,7 +1810,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
         onLongPress: () => _showBottomSheetMenu(context, ref),
         onSecondaryTapUp: (details) => _showDesktopContextMenu(context, ref, details.globalPosition),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(8),
           child: Container(
             color: rowBgColor,
             padding: EdgeInsets.only(right: isTouchLayout ? 2.0 : 4.0),
@@ -1662,12 +1820,16 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                 children: [
                   if (isActiveFile)
                     Container(
-                      width: 2.0,
-                      color: accentColor,
+                      width: 2.5,
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      decoration: BoxDecoration(
+                        color: accentColor,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
                     )
                   else
-                    const SizedBox(width: 2.0),
-                  SizedBox(width: isTouchLayout ? 3.0 : 2.0),
+                    const SizedBox(width: 2.5),
+                  SizedBox(width: isTouchLayout ? 3.5 : 2.5),
                   if (widget.depth > 0)
                     Row(
                       mainAxisSize: MainAxisSize.min,
@@ -1683,7 +1845,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                             Icon(
                               isExpanded ? LucideIcons.chevron_down : LucideIcons.chevron_right,
                               size: chevronSize,
-                              color: isExpanded ? Colors.white70 : Colors.white38,
+                              color: isExpanded ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7) : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
                             )
                           else
                             SizedBox(width: chevronSize),
@@ -1721,7 +1883,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                                       ),
                                       if (!widget.isDirectory && ref.watch(bookmarksProvider).contains(widget.path)) ...[
                                         const SizedBox(width: 4),
-                                        const Icon(
+                                        Icon(
                                           LucideIcons.star,
                                           size: 10.5,
                                           color: Colors.amberAccent,
@@ -1731,7 +1893,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                                   ),
                           ),
                           if (!_isRenaming) ...[
-                            if (gitColor != Colors.white70 && gitColor != Colors.white)
+                            if (gitColor != _kNoGitColor)
                               _buildGitBadge(gitColor, ref),
                             if (!isTouchLayout && (_isHovered || isSelected) && widget.isDirectory) ...[
                               _buildFolderQuickActionButton(
@@ -1764,7 +1926,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                               child: Icon(
                                 LucideIcons.ellipsis_vertical,
                                 size: isTouchLayout ? 15.5 : 13.5,
-                                color: Colors.white.withValues(alpha: isTouchLayout ? 0.45 : 0.55),
+                                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: isTouchLayout ? 0.45 : 0.55),
                               ),
                             ),
                           ),
@@ -1776,6 +1938,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
             ),
           ),
         ),
+      ),
       ),
     );
 
@@ -1850,7 +2013,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                       const SizedBox(width: 6),
                       Text(
                         widget.name,
-                        style: const TextStyle(color: Colors.white, fontSize: 11),
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 11),
                       ),
                     ],
                   ),
@@ -1882,7 +2045,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                 AppLocalizations.of(context)!.empty,
                 style: TextStyle(
                   fontSize: 10.5,
-                  color: Colors.white.withValues(alpha: 0.2),
+                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.2),
                 ),
               ),
             )

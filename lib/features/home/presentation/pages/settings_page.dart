@@ -18,6 +18,7 @@ import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connections_sheet.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/ui_customizer_modal.dart';
+import 'package:quantum_ide/core/theme/bundled_fonts.dart';
 import 'package:quantum_ide/core/theme/conduit_palette.dart';
 import 'package:quantum_ide/features/terminal/conduit/conduit_appearance_sheet.dart';
 
@@ -349,7 +350,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             context,
             icon: LucideIcons.code,
             title: l10n.editorFontFamily,
-            subtitle: s.editorFontFamily,
+            subtitle: bundledMonoFontLabel(s.editorFontFamily),
             onTap: () => _showFontFamilyDialog(
               context,
               s.editorFontFamily,
@@ -380,6 +381,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             subtitle: l10n.showCodeHints,
             value: s.autoCompletion,
             onChanged: sn.setAutoCompletion,
+          ),
+          _switchTile(
+            context,
+            title: isRu ? 'AI-дополнение кода (Ghost Text)' : 'AI inline completions (Ghost Text)',
+            subtitle: isRu
+                ? 'Подсказки следующей строки кода от выбранной AI-модели'
+                : 'Inline next-line suggestions powered by your active AI model',
+            value: s.aiAutoCompletion,
+            onChanged: sn.setAiAutoCompletion,
           ),
           _switchTile(
             context,
@@ -444,21 +454,22 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             context,
             icon: LucideIcons.terminal,
             title: l10n.terminalFontSize,
-            subtitle: '${s.terminalFontSize.toInt()} px',
+            subtitle: '${s.terminalFontSize.toStringAsFixed(1)} px',
             onTap: () => _showSliderDialog(
               context,
               l10n.terminalFontSize,
               s.terminalFontSize,
-              8,
-              24,
+              kTerminalFontSizeMin,
+              kTerminalFontSizeMax,
               sn.setTerminalFontSize,
+              divisions: ((kTerminalFontSizeMax - kTerminalFontSizeMin) * 2).round(),
             ),
           ),
           _tile(
             context,
             icon: LucideIcons.type,
             title: l10n.terminalFontFamilyTitle,
-            subtitle: s.terminalFontFamily,
+            subtitle: bundledMonoFontLabel(s.terminalFontFamily),
             onTap: () => _showFontFamilyDialog(
               context,
               s.terminalFontFamily,
@@ -471,6 +482,43 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             title: l10n.terminalTheme,
             subtitle: resolveConduitPalette(s.terminalTheme).label,
             onTap: () => showConduitAppearanceSheet(context, ref),
+          ),
+          _tile(
+            context,
+            icon: LucideIcons.text_cursor_input,
+            title: isRu ? 'Стиль курсора терминала' : 'Terminal cursor style',
+            subtitle: _cursorStyleLabel(s.terminalCursorStyle, isRu),
+            onTap: () => _showCursorStyleDialog(
+              context,
+              s.terminalCursorStyle,
+              sn.setTerminalCursorStyle,
+              isRu,
+            ),
+          ),
+          _tile(
+            context,
+            icon: LucideIcons.contrast,
+            title: isRu ? 'Плотность фона терминала' : 'Terminal background opacity',
+            subtitle: '${(s.terminalBackgroundOpacity * 100).round()}%',
+            onTap: () => _showSliderDialog(
+              context,
+              isRu ? 'Плотность фона терминала' : 'Terminal background opacity',
+              s.terminalBackgroundOpacity,
+              0.65,
+              1.0,
+              sn.setTerminalBackgroundOpacity,
+              isPercentage: true,
+              divisions: 35,
+            ),
+          ),
+          _switchTile(
+            context,
+            title: isRu ? 'Режим аппаратной клавиатуры' : 'Hardware keyboard mode',
+            subtitle: isRu
+                ? 'Скрывать экранную клавиатуру и виртуальный ряд клавиш в терминале'
+                : 'Hide on-screen IME and virtual key bar when using Bluetooth/USB keyboard',
+            value: s.hardwareKeyboardMode,
+            onChanged: sn.setHardwareKeyboardMode,
           ),
           _tile(
             context,
@@ -590,9 +638,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             context,
             icon: LucideIcons.sparkles,
             title: AppLocalizations.of(context)!.colorPalette,
-            subtitle: s.customPrimaryColor != null
-                ? AppLocalizations.of(context)!.customColor
-                : s.flexScheme,
+            subtitle: s.syncAppWithTerminalPalette
+                ? (isRu
+                      ? 'Управляется палитрой терминала · нажмите, чтобы выбрать схему'
+                      : 'Synced with terminal palette · tap to pick custom scheme')
+                : (s.customPrimaryColor != null
+                      ? AppLocalizations.of(context)!.customColor
+                      : s.flexScheme),
             onTap: () =>
                 _showSchemeDialog(context, s.flexScheme, sn.setFlexScheme),
           ),
@@ -600,16 +652,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             context,
             icon: LucideIcons.pipette,
             title: AppLocalizations.of(context)!.accentColor,
-            subtitle: s.customPrimaryColor != null
-                ? '#${s.customPrimaryColor!.toRadixString(16).toUpperCase().substring(2)}'
-                : AppLocalizations.of(context)!.defaultAccent,
+            subtitle: s.syncAppWithTerminalPalette
+                ? (isRu
+                      ? 'Управляется палитрой терминала · нажмите, чтобы задать цвет'
+                      : 'Synced with terminal palette · tap to pick custom color')
+                : (s.customPrimaryColor != null
+                      ? '#${s.customPrimaryColor!.toRadixString(16).toUpperCase().substring(2)}'
+                      : AppLocalizations.of(context)!.defaultAccent),
             trailing: Container(
               width: 16,
               height: 16,
               decoration: BoxDecoration(
-                color: s.customPrimaryColor != null
+                color: s.customPrimaryColor != null && !s.syncAppWithTerminalPalette
                     ? Color(s.customPrimaryColor!)
-                    : theme.primaryColor,
+                    : theme.colorScheme.primary,
                 shape: BoxShape.circle,
               ),
             ),
@@ -639,7 +695,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         const SizedBox(height: 12),
         ConduitThemeLivePreview(
           palette: resolveConduitPalette(s.terminalTheme),
-          fontFamily: s.terminalFontFamily,
+          fontFamily: resolveBundledMonoFont(s.terminalFontFamily),
           fontSize: s.terminalFontSize,
         ),
         const SizedBox(height: 24),
@@ -925,7 +981,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     int? divisions,
   }) {
     final theme = Theme.of(context);
-    var v = current;
+    var v = current.clamp(min, max).toDouble();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -951,7 +1007,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     ],
                   ).createShader(b),
                   child: Text(
-                    isPercentage ? '${(v * 100).toInt()}%' : '${v.toInt()} px',
+                    isPercentage
+                        ? '${(v * 100).round()}%'
+                        : '${v.toStringAsFixed(v == v.roundToDouble() ? 0 : 1)} px',
                     style: GoogleFonts.inter(
                       fontSize: 32,
                       fontWeight: FontWeight.w900,
@@ -972,7 +1030,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     ),
                   ),
                   child: Slider(
-                    value: v,
+                    value: v.clamp(min, max),
                     min: min,
                     max: max,
                     divisions: divisions ?? (max - min).toInt(),
@@ -1033,27 +1091,67 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
+  String _cursorStyleLabel(String style, bool isRu) {
+    return switch (style.toLowerCase()) {
+      'bar' => isRu ? 'Вертикальная черта (|)' : 'Vertical bar (|)',
+      'underline' => isRu ? 'Подчёркивание (_)' : 'Underline (_)',
+      _ => isRu ? 'Блок (█)' : 'Block (█)',
+    };
+  }
+
+  void _showCursorStyleDialog(
+    BuildContext context,
+    String current,
+    ValueChanged<String> onChanged,
+    bool isRu,
+  ) {
+    final theme = Theme.of(context);
+    const styles = ['block', 'bar', 'underline'];
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: theme.colorScheme.surfaceContainerHigh,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          isRu ? 'Стиль курсора терминала' : 'Terminal cursor style',
+          style: GoogleFonts.inter(
+            color: theme.colorScheme.onSurface,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final style in styles)
+              _dialogOptionTile(
+                theme,
+                isSelected: current.toLowerCase() == style,
+                title: Text(
+                  _cursorStyleLabel(style, isRu),
+                  style: GoogleFonts.inter(
+                    color: theme.colorScheme.onSurface,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onTap: () {
+                  onChanged(style);
+                  Navigator.pop(ctx);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showFontFamilyDialog(
     BuildContext context,
     String current,
     ValueChanged<String> onChanged,
   ) {
     final theme = Theme.of(context);
-    const fonts = [
-      'JetBrains Mono',
-      'Fira Code',
-      'Cascadia Code',
-      'Source Code Pro',
-      'IBM Plex Mono',
-      'Space Mono',
-      'Roboto Mono',
-      'Ubuntu Mono',
-      'Inconsolata',
-      'Anonymous Pro',
-      'AtkynsonMonoNerdFontMono',
-      'Symbols Nerd Font',
-      'Monospace',
-    ];
+    final currentResolved = resolveBundledMonoFont(current);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1070,32 +1168,40 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           width: double.maxFinite,
           child: ListView.builder(
             shrinkWrap: true,
-            itemCount: fonts.length,
+            itemCount: kBundledMonoFonts.length,
             itemBuilder: (ctx, i) {
-              final font = fonts[i];
-              final isSel =
-                  current.toLowerCase().replaceAll(' ', '') ==
-                  font.toLowerCase().replaceAll(' ', '');
-              TextStyle textStyle;
-              try {
-                textStyle = font == 'Monospace'
-                    ? const TextStyle(fontFamily: 'monospace')
-                    : GoogleFonts.getFont(font);
-              } catch (_) {
-                textStyle = const TextStyle(fontFamily: 'monospace');
-              }
+              final font = kBundledMonoFonts[i];
+              final isSel = currentResolved == font.family;
               return _dialogOptionTile(
                 theme,
                 isSelected: isSel,
-                title: Text(
-                  font,
-                  style: textStyle.copyWith(
-                    color: theme.colorScheme.onSurface,
-                    fontSize: 14,
-                  ),
+                title: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      font.label,
+                      style: TextStyle(
+                        fontFamily: font.family,
+                        fontFamilyFallback: kBundledMonoFallbacks,
+                        color: theme.colorScheme.onSurface,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'fn main() => 0 != 1;',
+                      style: TextStyle(
+                        fontFamily: font.family,
+                        fontFamilyFallback: kBundledMonoFallbacks,
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
                 ),
                 onTap: () {
-                  onChanged(font);
+                  onChanged(font.label);
                   Navigator.pop(ctx);
                 },
               );

@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/services/cli_installer_service.dart';
+import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
@@ -548,6 +549,155 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                     color: textColor.withValues(alpha: 0.08),
                   ),
 
+                  // ── Plugin AI Personas Switcher (when customBots exist) ──
+                  Builder(
+                    builder: (context) {
+                      final bots = ref.watch(
+                        quantumPluginServiceProvider.select(
+                          (s) => s.activeCustomBots,
+                        ),
+                      );
+                      if (bots.isEmpty) return const SizedBox.shrink();
+                      final activeId = chatState.activePersonaId;
+                      return Container(
+                        height: 34,
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        decoration: BoxDecoration(
+                          color: surfaceColor.withValues(alpha: 0.6),
+                          border: Border(
+                            bottom: BorderSide(
+                              color: textColor.withValues(alpha: 0.07),
+                            ),
+                          ),
+                        ),
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(999),
+                                onTap: () => ref
+                                    .read(roxumChatProvider.notifier)
+                                    .setActivePersona(null),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                  ),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: activeId == null
+                                        ? accentColor.withValues(alpha: 0.16)
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: activeId == null
+                                          ? accentColor.withValues(alpha: 0.55)
+                                          : textColor.withValues(alpha: 0.12),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        LucideIcons.sparkles,
+                                        size: 11,
+                                        color: activeId == null
+                                            ? accentColor
+                                            : mutedColor,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'Roxum',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: activeId == null
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                          color: activeId == null
+                                              ? textColor
+                                              : mutedColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            for (final bot in bots)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(6, 4, 0, 4),
+                                child: Tooltip(
+                                  message: bot.description.isNotEmpty
+                                      ? '${bot.role}: ${bot.description}'
+                                      : bot.role,
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(999),
+                                    onTap: () => ref
+                                        .read(roxumChatProvider.notifier)
+                                        .setActivePersona(
+                                          activeId == bot.id ? null : bot.id,
+                                        ),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 9,
+                                      ),
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: activeId == bot.id
+                                            ? accentColor.withValues(
+                                                alpha: 0.16,
+                                              )
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                        border: Border.all(
+                                          color: activeId == bot.id
+                                              ? accentColor.withValues(
+                                                  alpha: 0.55,
+                                                )
+                                              : textColor.withValues(
+                                                  alpha: 0.12,
+                                                ),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            bot.icon,
+                                            size: 11,
+                                            color: activeId == bot.id
+                                                ? accentColor
+                                                : mutedColor,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            bot.name,
+                                            style: TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: activeId == bot.id
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                              color: activeId == bot.id
+                                                  ? textColor
+                                                  : mutedColor,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+
                   // ── Pending Edits Banner (Keep All / Undo All) ──
                   if (chatState.pendingEdits.isNotEmpty)
                     Padding(
@@ -615,10 +765,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         if (_showScrollToBottom && session.turns.isNotEmpty)
                           Positioned(
                             bottom: 10,
-                            left: 0,
-                            right: 0,
-                            child: Center(
-                              child: Material(
+                            right: 12,
+                            child: Material(
                                 color: surfaceColor,
                                 elevation: 3,
                                 shadowColor: Colors.black.withValues(
@@ -666,7 +814,6 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                                 ),
                               ),
                             ),
-                          ),
                       ],
                     ),
                   ),

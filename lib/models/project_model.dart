@@ -117,7 +117,41 @@ class Project {
     }
   }
 
+  static final Map<String, String?> _iconPathCache = <String, String?>{};
+
+  /// Clears the cached icon path for [projectPath] (or all projects if omitted).
+  static void invalidateIconCache([String? projectPath]) {
+    if (projectPath == null) {
+      _iconPathCache.clear();
+    } else {
+      _iconPathCache.remove(projectPath);
+    }
+  }
+
+  /// Human-friendly compact path (e.g. `~/projects/cot` instead of long Android data prefix).
+  String get displayPath {
+    if (path.isEmpty) return '';
+    final normalized = path.replaceAll('\\', '/');
+    final projectsIdx = normalized.indexOf('/files/projects/');
+    if (projectsIdx >= 0) {
+      return '~/projects/${normalized.substring(projectsIdx + '/files/projects/'.length)}';
+    }
+    final storageIdx = normalized.indexOf('/storage/emulated/0/');
+    if (storageIdx >= 0) {
+      return 'SD/${normalized.substring(storageIdx + '/storage/emulated/0/'.length)}';
+    }
+    return normalized;
+  }
+
   String? get appIconPath {
+    if (path.isEmpty) return null;
+    if (_iconPathCache.containsKey(path)) return _iconPathCache[path];
+    final resolved = _resolveAppIconPath();
+    _iconPathCache[path] = resolved;
+    return resolved;
+  }
+
+  String? _resolveAppIconPath() {
     if (path.isEmpty) return null;
 
     // 1. Check pubspec.yaml for flutter_launcher_icons / flutter_icons image_path

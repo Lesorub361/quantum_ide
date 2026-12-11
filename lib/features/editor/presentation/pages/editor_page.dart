@@ -44,6 +44,7 @@ import 'package:quantum_ide/core/services/app_update_service.dart';
 import 'package:quantum_ide/features/preview/presentation/widgets/floating_web_preview_overlay.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/project_sync_panel.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/quantum_ai_agent_panel.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
 import 'package:quantum_ide/core/models/code_diagnostic.dart';
 import 'package:quantum_ide/features/terminal/presentation/notifiers/dedicated_terminal_notifier.dart';
 import 'package:quantum_ide/core/theme/conduit_palette.dart';
@@ -621,6 +622,19 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     // once, so the AI panel becomes an overlay drawer instead of a third column.
     final canDockSide = screenWidth >= 1100;
     final isRightAiOpen = ref.watch(rightAiPanelOpenProvider);
+    final pluginButtons = ref.watch(
+      quantumPluginServiceProvider.select((s) => s.activeCustomButtons),
+    );
+
+    // Ensure setting rightAiPanelOpenProvider = true from anywhere in the IDE
+    // (Terminal Hub, UI Customizer, Extensions, Plugin buttons) opens Roxum on mobile too.
+    ref.listen<bool>(rightAiPanelOpenProvider, (prev, next) {
+      if (!canDockSide && next && !(_scaffoldKey.currentState?.isEndDrawerOpen ?? false)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _scaffoldKey.currentState?.openEndDrawer();
+        });
+      }
+    });
 
     return PopScope(
       canPop: false,
@@ -659,22 +673,36 @@ class _EditorPageState extends ConsumerState<EditorPage> {
         endDrawer: canDockSide
             ? null
             : _buildMobileAiDrawer(context, screenWidth),
+        onEndDrawerChanged: (isOpened) {
+          if (!canDockSide && !isOpened && ref.read(rightAiPanelOpenProvider)) {
+            ref.read(rightAiPanelOpenProvider.notifier).state = false;
+          }
+        },
         appBar: _isZenMode
             ? null
             : PreferredSize(
-                preferredSize: const Size.fromHeight(72),
-                child: GlassContainer(
-                  opacity: 0.1,
-                  border: Border(
-                    bottom: BorderSide(
-                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06),
-                      width: 0.5,
+                preferredSize: Size.fromHeight(
+                  ref.watch(
+                        editorProvider.select((s) => s.openFiles.isNotEmpty),
+                      )
+                      ? 78
+                      : 42,
+                ),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    border: Border(
+                      bottom: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                        width: 0.8,
+                      ),
                     ),
                   ),
                   child: SafeArea(
+                    bottom: false,
                     child: Column(
                       children: [
-                        // Top Row: Leading, File Name, Clean Monochrome Actions
+                        // Top Row: Leading, File Name, Clean Actions
                         Expanded(
                           child: Row(
                             children: [
@@ -684,8 +712,10 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                                 color:
                                     (isDesktop &&
                                         ref.watch(leftPanelOpenProvider))
-                                    ? const Color(0xFFE2E8F0)
-                                    : const Color(0xFF94A3B8),
+                                    ? Theme.of(context).colorScheme.onSurface
+                                    : Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
                                 tooltip: AppLocalizations.of(context)!
                                     .openExplorer,
                                 onTap: () {
@@ -739,9 +769,40 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   _buildQuickUpdatePill(ref),
+                                  for (final btn in pluginButtons.take(
+                                    screenWidth < 420 ? 1 : 3,
+                                  )) ...[
+                                    ActionIconButton(
+                                      icon: btn.icon,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary,
+                                      backgroundColor: Theme.of(context)
+                                          .colorScheme
+                                          .primary
+                                          .withValues(alpha: 0.1),
+                                      borderColor: Theme.of(context)
+                                          .colorScheme
+                                          .primary
+                                          .withValues(alpha: 0.28),
+                                      tooltip: btn.tooltip.isNotEmpty
+                                          ? '${btn.label}: ${btn.tooltip}'
+                                          : btn.label,
+                                      onTap: () => _executePluginButton(
+                                        context,
+                                        ref,
+                                        btn,
+                                        canDockSide: canDockSide,
+                                        isDesktop: isDesktop,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 5),
+                                  ],
                                   ActionIconButton(
                                     icon: LucideIcons.save,
-                                    color: const Color(0xFF94A3B8),
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
                                     tooltip: l10n.saveTooltip,
                                     onTap: () => ref
                                         .read(editorProvider.notifier)
@@ -755,7 +816,9 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                                           : LucideIcons.eye,
                                       color: activeFile.isMarkdownPreview
                                           ? const Color(0xFFA78BFA)
-                                          : const Color(0xFF94A3B8),
+                                          : Theme.of(context)
+                                              .colorScheme
+                                              .onSurfaceVariant,
                                       backgroundColor:
                                           activeFile.isMarkdownPreview
                                           ? const Color(0xFF8B5CF6)
@@ -866,6 +929,68 @@ class _EditorPageState extends ConsumerState<EditorPage> {
         bottomNavigationBar: _isZenMode ? null : const StatusBar(),
       ),
     );
+  }
+
+  void _executePluginButton(
+    BuildContext context,
+    WidgetRef ref,
+    CustomUiButton btn, {
+    required bool canDockSide,
+    required bool isDesktop,
+  }) {
+    final action = btn.action.toLowerCase().trim();
+    final payload = btn.payload;
+    if (action == 'ai_prompt' && payload.isNotEmpty) {
+      ref.read(rightAiPanelOpenProvider.notifier).state = true;
+      if (!canDockSide) {
+        _scaffoldKey.currentState?.openEndDrawer();
+      }
+      ref.read(roxumChatProvider.notifier).sendPrompt(payload);
+    } else if (action == 'command' && payload.isNotEmpty) {
+      ref.read(terminalTabsProvider.notifier).sendCommand(payload);
+      final panel = ref.read(panelProvider.notifier);
+      panel.selectTab(PanelTab.terminal);
+      panel.openPanel();
+    } else if (action == 'open_tab' && payload.isNotEmpty) {
+      const sidebarMap = <String, int>{
+        'explorer': 0,
+        'search': 1,
+        'structure': 2,
+        'disk': 3,
+        'problems': 4,
+        'git': 5,
+        'preview': 6,
+        'packages': 7,
+        'liveShare': 8,
+        'plugins': 11,
+        'appLogs': 12,
+      };
+      final tabIdx = sidebarMap[payload];
+      if (tabIdx != null) {
+        ref.read(drawerTabProvider.notifier).state = tabIdx;
+        if (isDesktop) {
+          ref.read(leftPanelOpenProvider.notifier).state = true;
+        } else {
+          _scaffoldKey.currentState?.openDrawer();
+        }
+      }
+    } else if (action == 'snippet' && payload.isNotEmpty) {
+      final ed = ref.read(editorProvider);
+      if (ed.openFiles.isNotEmpty &&
+          ed.activeTabIndex >= 0 &&
+          ed.activeTabIndex < ed.openFiles.length) {
+        final ctrl = ed.openFiles[ed.activeTabIndex].controller;
+        final sel = ctrl.selection;
+        final start = sel.start.clamp(0, ctrl.length);
+        final end = sel.end.clamp(start, ctrl.length);
+        ctrl.replaceRange(start, end, payload);
+      } else {
+        Clipboard.setData(ClipboardData(text: payload));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${btn.label} скопирован в буфер обмена')),
+        );
+      }
+    }
   }
 
   Future<void> _saveAllAndGoHome(WidgetRef ref) async {
@@ -1075,7 +1200,8 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     final double targetHeight =
         (panelState.isMaximized || isMobileTerminalWithKeyboard)
         ? maxAllowedPanelHeight
-        : panelState.panelHeight.safeClamp(80.0, maxAllowedPanelHeight);
+        : panelState.panelHeight.safeClamp(48.0, maxAllowedPanelHeight);
+    final scheme = Theme.of(context).colorScheme;
 
     return OverflowBox(
       minHeight: targetHeight,
@@ -1085,13 +1211,20 @@ class _EditorPageState extends ConsumerState<EditorPage> {
         height: targetHeight,
         clipBehavior: Clip.hardEdge,
         decoration: BoxDecoration(
-          color: _palette?.panel ?? Theme.of(context).colorScheme.surfaceContainerLow,
+          color: scheme.surface,
           borderRadius: const BorderRadius.only(
             topLeft: Radius.circular(14),
             topRight: Radius.circular(14),
           ),
+          border: Border(
+            top: BorderSide(color: scheme.outlineVariant, width: 0.9),
+          ),
           boxShadow: [
-            BoxShadow(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54), blurRadius: 10, spreadRadius: 2),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.34),
+              blurRadius: 16,
+              offset: const Offset(0, -4),
+            ),
           ],
         ),
         child: Column(
@@ -1276,7 +1409,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
         });
       },
       onVerticalDragUpdate: (details) {
-        const double minPanelHeight = 80.0;
+        const double minPanelHeight = 48.0;
         final newHeight = (panelState.panelHeight - details.primaryDelta!)
             .safeClamp(minPanelHeight, maxAllowedPanelHeight);
         panelNotifier.updateHeight(newHeight);
@@ -1285,21 +1418,22 @@ class _EditorPageState extends ConsumerState<EditorPage> {
         setState(() {
           _isDragging = false;
         });
-        if (panelState.panelHeight < 75) {
+        final velocity = details.primaryVelocity ?? 0.0;
+        if (panelState.panelHeight < 85 || velocity > 420) {
           panelNotifier.closePanel();
         }
       },
       child: Container(
         decoration: BoxDecoration(
-          color: _palette?.panelElevated ?? Theme.of(context).colorScheme.surfaceContainerHigh,
+          color: Theme.of(context).colorScheme.surfaceContainerHigh,
           borderRadius: const BorderRadius.only(
             topLeft: Radius.circular(14),
             topRight: Radius.circular(14),
           ),
           border: Border(
             bottom: BorderSide(
-              color: _palette?.border ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1),
-              width: 0.5,
+              color: Theme.of(context).colorScheme.outlineVariant,
+              width: 0.7,
             ),
           ),
         ),

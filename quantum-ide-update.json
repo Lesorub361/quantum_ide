@@ -1,16 +1,16 @@
 {
-  "versionCode": 8433,
-  "versionName": "1.5.26",
-  "notes": "## 1.5.26\n- Новое ядро ИИ-агента (`quantum_agent`): защита от зацикливания пустых поисков и повторяющихся ошибок, бюджеты шагов/токенов/времени, умное сжатие контекста с фактами\n- Сохранение полных логов сборок (`readOutput`) и расширенная диагностика ARM64/`gen_snapshot` в `checkEnvironment`\n- Progressive disclosure скиллов (`useSkill`), поиск MCP/инструментов (`searchTools`), жизненные хуки (`AgentHooks`)\n- UI чата: живая карточка плана (`updatePlan`), слэш-команды (`/plan`, `/compact`, `/skills`, `/mcp`, `/undo`), кнопка отката хода и улучшенный экспорт логов",
+  "versionCode": 8440,
+  "versionName": "1.6.0",
+  "notes": "## 1.6.0\n- Полностью переработанный дизайн 2026/2027: единая Material 3 палитра без утечек чужих цветов, обновлённая главная страница (Hero Bento + быстрый запуск + карточки проектов), аккуратный Проводник (скрытие `build/`, чистые направляющие, живой поиск) и полировка шапки/вкладок/статус-бара редактора\n- Исправлены квадраты («тофу») на AI-скриншотах `captureUiPreview`: рендерер загружает настоящие шрифты Roboto, MaterialIcons и шрифты проекта\n- Полная привязка настроек и кастомизации UI к Conduit-терминалу: виртуальные клавиши, высота, шрифты из встроенного офлайн-набора, стиль курсора, прозрачность фона, аппаратная клавиатура и автосохранение\n- Реальные плагины, расширения и AI-нативность Roxum: кнопки плагинов в шапке редактора и Command Palette, AI-персоны в чате Roxum, сниппеты в редакторе, рабочие Todo Tree / Test Runner / Dependency Checker / Snippets и 5 инструментов Roxum (`listPlugins`, `getPluginSchema`, `upsertPlugin`, `togglePlugin`, `deletePlugin`)",
   "artifacts": {
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.5.26/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.6.0/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "1.5.26",
-  "buildNumber": 8433,
-  "tag_name": "v1.5.26",
-  "releaseNotes": "Новое ядро ИИ-агента (quantum_agent): защита от зацикливания, readOutput для полных логов сборок, useSkill, searchTools, живой план (updatePlan), слэш-команды (/plan, /compact, /skills, /mcp, /undo), кнопка отката хода и диагностика ARM64/gen_snapshot."
+  "version": "1.6.0",
+  "buildNumber": 8440,
+  "tag_name": "v1.6.0",
+  "releaseNotes": "Большой релиз v1.6.0: современный дизайн главной и Проводника, единая M3-палитра, нормальные шрифты и иконки на AI-скриншотах, полная связка настроек и UI-кастомайзера с Conduit-терминалом, рабочие плагины/инструменты IDE и управление плагинами прямо через Roxum ИИ."
 }

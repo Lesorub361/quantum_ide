@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,7 +6,6 @@ import 'package:code_forge/code_forge.dart';
 import 'package:quantum_ide/features/editor/utils/forge_controller_ext.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:conduit_vt/conduit_vt.dart' as xt;
 import 'package:open_filex/open_filex.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:diff_match_patch/diff_match_patch.dart';
@@ -21,9 +19,6 @@ import '../../../../core/services/analysis_service.dart';
 import '../../../../core/services/workspace_service.dart';
 import '../../../git/presentation/notifiers/git_notifier.dart';
 import 'package:quantum_ide/core/services/symbol_indexer_service.dart';
-import 'package:quantum_ide/core/services/pty/pty_facade.dart';
-import 'package:quantum_ide/core/utils/path_mapper.dart';
-import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/services/collaboration_service.dart';
 import 'package:quantum_ide/core/services/fast_syntax_engine.dart';
 import 'package:quantum_ide/core/services/live_telemetry_service.dart';
@@ -86,19 +81,11 @@ class EditorFile {
 class EditorState {
   final List<EditorFile> openFiles;
   final int activeTabIndex;
-  final bool isAIPanelOpen;
-  final xt.Terminal? aiXtermTerminal;
-  final xt.TerminalController? aiXtermViewController;
-  final bool isAgentRunning;
   final Map<String, List<CodeDiagnostic>> allDiagnostics;
 
   EditorState({
     this.openFiles = const [],
     this.activeTabIndex = 0,
-    this.isAIPanelOpen = false,
-    this.aiXtermTerminal,
-    this.aiXtermViewController,
-    this.isAgentRunning = false,
     this.allDiagnostics = const {},
   });
 
@@ -108,19 +95,11 @@ class EditorState {
   EditorState copyWith({
     List<EditorFile>? openFiles,
     int? activeTabIndex,
-    bool? isAIPanelOpen,
-    xt.Terminal? aiXtermTerminal,
-    xt.TerminalController? aiXtermViewController,
-    bool? isAgentRunning,
     Map<String, List<CodeDiagnostic>>? allDiagnostics,
   }) {
     return EditorState(
       openFiles: openFiles ?? this.openFiles,
       activeTabIndex: activeTabIndex ?? this.activeTabIndex,
-      isAIPanelOpen: isAIPanelOpen ?? this.isAIPanelOpen,
-      aiXtermTerminal: aiXtermTerminal ?? this.aiXtermTerminal,
-      aiXtermViewController: aiXtermViewController ?? this.aiXtermViewController,
-      isAgentRunning: isAgentRunning ?? this.isAgentRunning,
       allDiagnostics: allDiagnostics ?? this.allDiagnostics,
     );
   }
@@ -141,8 +120,6 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
   final DiffService _diffService = DiffService();
   static const int _maxOpenFiles = 10;
 
-  Pty? _agentPty;
-  StreamSubscription<Uint8List>? _agentPtySubscription;
   StreamSubscription<FileSystemEvent>? _workspaceWatcherSubscription;
   Timer? _autoHotReloadTimer;
   bool _isReloadingFromDisk = false;
@@ -163,17 +140,6 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
   }
 
   void _init() {
-    try {
-      final terminal = xt.Terminal(maxLines: 5000);
-      final controller = xt.TerminalController();
-      state = state.copyWith(
-        aiXtermTerminal: terminal,
-        aiXtermViewController: controller,
-      );
-    } catch (e) {
-      debugPrint('Failed to initialize AI Terminal Controller: $e');
-    }
-    
     // Initialize LSP
     _lspService = ref.read(lspServiceProvider);
     
@@ -455,10 +421,12 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
       ref.read(analysisServiceProvider).triggerAnalysis();
     });
 
-    if (triggerAutoSave) {
+    if (triggerAutoSave && ref.read(settingsProvider).autoSave) {
       _autoSaveTimers[path]?.cancel();
       _autoSaveTimers[path] = Timer(const Duration(seconds: 5), () {
-        saveFileByPath(path, isAutoSave: true);
+        if (ref.read(settingsProvider).autoSave) {
+          saveFileByPath(path, isAutoSave: true);
+        }
         _autoSaveTimers.remove(path);
       });
     }
@@ -915,7 +883,6 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
   void clearWorkspace() {
     _workspaceWatcherSubscription?.cancel();
     _workspaceWatcherSubscription = null;
-    stopAgent();
     for (final timer in _autoSaveTimers.values) {
       timer.cancel();
     }
@@ -1018,99 +985,6 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
     }
   }
 
-  void runAgentCommand(String command) async {
-    debugPrint('Running agent command: $command');
-    
-    // Stop any existing agent session
-    stopAgent();
-    
-    final runtime = ref.read(runtimeServiceProvider);
-    final workspace = ref.read(workspaceProvider);
-    
-    String dir = workspace.currentPath ?? runtime.workingDirectory;
-    dir = PathMapper.mapToGuest(dir, runtime.appDirectory);
-    
-    final env = Map<String, String>.from(runtime.env);
-    
-    final shell = Platform.isAndroid
-        ? '/system/bin/sh'
-        : (Platform.isWindows ? 'cmd.exe' : 'bash');
-        
-    final List<String> args = Platform.isAndroid
-        ? [
-            runtime.prootCommand,
-            runtime.appDirectory,
-            dir,
-          ]
-        : Platform.isWindows
-        ? []
-        : ['-i'];
-
-    if (!Platform.isAndroid && !Platform.isWindows) {
-      env['TERM'] = 'xterm-256color';
-      env['COLORTERM'] = 'truecolor';
-      env['LANG'] = env['LANG'] ?? 'C.UTF-8';
-      env['HOME'] = env['HOME'] ?? Platform.environment['HOME'] ?? '/root';
-      env['PWD'] = dir;
-    }
-
-    try {
-      _agentPty = Pty.start(
-        shell,
-        arguments: args,
-        environment: env,
-        workingDirectory: Platform.isAndroid ? runtime.appDirectory : dir,
-      );
-
-      final terminal = state.aiXtermTerminal;
-      if (terminal != null) {
-        terminal.eraseScrollbackOnly();
-        terminal.eraseDisplay();
-        
-        terminal.onOutput = (data) {
-          _agentPty?.write(Uint8List.fromList(utf8.encode(data)));
-        };
-        terminal.onResize = (cols, rows, int pixelWidth, int pixelHeight) {
-          _agentPty?.resize(rows, cols);
-        };
-        
-        const decoder = Utf8Decoder(allowMalformed: true);
-        _agentPtySubscription = _agentPty!.output.listen(
-          (data) {
-            terminal.write(decoder.convert(data));
-          },
-          onDone: () {
-            stopAgent();
-            terminal.write('\r\n\x1b[1;31m[Agent process exited]\x1b[0m\r\n');
-          },
-          onError: (e) {
-            terminal.write('\r\n\x1b[1;31m[Error: $e]\r\n');
-          },
-        );
-        
-        state = state.copyWith(isAgentRunning: true);
-        
-        // Give it a brief moment to warm up, then execute command
-        await Future.delayed(const Duration(milliseconds: 200));
-        _agentPty?.write(Uint8List.fromList(utf8.encode('$command\n')));
-      }
-    } catch (e) {
-      debugPrint('Failed to start agent command process: $e');
-    }
-  }
-
-  void stopAgent() {
-    if (_agentPty == null && _agentPtySubscription == null) return;
-    debugPrint('Stopping agent');
-    _agentPtySubscription?.cancel();
-    _agentPtySubscription = null;
-    try {
-      _agentPty?.kill();
-    } catch (_) {}
-    _agentPty = null;
-    state = state.copyWith(isAgentRunning: false);
-  }
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -1119,15 +993,12 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
     for (final timer in _autoSaveTimers.values) {
       timer.cancel();
     }
-    _agentPtySubscription?.cancel();
-    try {
-      _agentPty?.kill();
-    } catch (_) {}
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!ref.read(settingsProvider).autoSave) return;
     if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
       for (int i = 0; i < this.state.openFiles.length; i++) {
         if (this.state.openFiles[i].isModified) {

@@ -135,6 +135,34 @@ class RoxumSkillLoader {
           '- Call `checkEnvironment` to verify `uname -m`, `qemu-x86_64`, and `gen_snapshot` artifacts under `bin/cache/artifacts/engine/android-*-release/`.\n'
           '- If 32-bit `android-arm` (`armeabi-v7a`) fails on ARM64 due to a mismatched `gen_snapshot` (e.g. `use_integer_division` unknown flag), either fix the `android-arm-release/linux-arm64/gen_snapshot` artifact/wrapper or build 64-bit only: `flutter build apk --release --target-platform android-arm64`.',
     ),
+    RoxumSkill(
+      id: 'quantum-plugin-author',
+      name: 'QuantumIDE Plugins, Extensions & UI Customization',
+      description:
+          'Creates, upgrades, and debugs QuantumIDE JSON plugins (.quantum/plugins/*.json) and live UI/Conduit layouts.',
+      keywords: [
+        'plugin',
+        'plugins',
+        'extension',
+        'плагин',
+        'расширен',
+        'кнопк',
+        'иконк',
+        'сниппет',
+        'snippet',
+        'персон',
+        'persona',
+        'чат-бот',
+        'ui_layout',
+        'клавиш',
+      ],
+      instructions:
+          '- Always call `listPlugins` first to see installed plugins and parse errors, and call `getPluginSchema` if you need valid icon names, button actions, or sidebar/panel IDs.\n'
+          '- Use `upsertPlugin` to create or update plugins cleanly — it validates the JSON, saves to `.quantum/plugins/<id>.json`, and hot-reloads the IDE immediately (Explorer icons, Editor top bar buttons, Command Palette, Conduit terminal commands & virtual keys, Roxum AI personas, and CodeForge snippets).\n'
+          '- Use `id: "ui_layout_custom"` when editing the user\'s Conduit terminal keypad, panel tabs, or Activity Bar layout so it takes precedence.\n'
+          '- Supported `customButtons` actions: `"command"` (runs in terminal), `"ai_prompt"` (opens Roxum & runs prompt), `"open_tab"` (`explorer`, `search`, `structure`, `disk`, `problems`, `git`, `preview`, `packages`, `liveShare`, `plugins`, `appLogs`), and `"snippet"` (inserts into active editor).\n'
+          '- Use `togglePlugin` or `deletePlugin` when asked to disable or remove plugins.',
+    ),
   ];
 
   /// Loads global (`~/.quantum/skills`) and project-local

@@ -25,7 +25,8 @@ class TerminalPage extends ConsumerWidget {
     final workspacePath = ref.watch(workspaceProvider).currentPath;
 
     final terminalThemeName = ref.watch(settingsProvider).terminalTheme;
-    final bg = resolveConduitPalette(terminalThemeName).canvas;
+    final brightness = Theme.of(context).brightness;
+    final bg = resolveConduitPalette(terminalThemeName).canvasFor(brightness);
 
     return PopScope(
       canPop: false,

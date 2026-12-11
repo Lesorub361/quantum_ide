@@ -14,6 +14,7 @@ import 'package:uuid/uuid.dart';
 import 'package:quantum_ide/core/db/app_database.dart';
 import 'package:quantum_ide/core/models/chat_models.dart';
 import 'package:quantum_ide/core/services/cli_installer_service.dart';
+import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/utils/shell_utils.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
@@ -409,6 +410,9 @@ class RoxumChatState {
   /// Short transient label of what the agent is doing right now.
   final String? statusLine;
 
+  /// Active plugin AI persona id (`CustomAiBotPersona.id`) or null for default Roxum.
+  final String? activePersonaId;
+
   const RoxumChatState({
     required this.sessions,
     required this.currentSessionId,
@@ -427,6 +431,7 @@ class RoxumChatState {
     this.subagentModelId = 'auto',
     this.metadataRevision = 0,
     this.statusLine,
+    this.activePersonaId,
   });
 
   RoxumChatSession get currentSession {
@@ -454,6 +459,7 @@ class RoxumChatState {
     String? subagentModelId,
     int? metadataRevision,
     Object? statusLine = _keep,
+    Object? activePersonaId = _keep,
   }) {
     return RoxumChatState(
       sessions: sessions ?? this.sessions,
@@ -476,6 +482,9 @@ class RoxumChatState {
       statusLine: identical(statusLine, _keep)
           ? this.statusLine
           : statusLine as String?,
+      activePersonaId: identical(activePersonaId, _keep)
+          ? this.activePersonaId
+          : activePersonaId as String?,
     );
   }
 }
@@ -588,7 +597,18 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   }
 
   Future<void> _restoreCliAgent() async {
-    state = state.copyWith(cliAgentId: AgentKind.native.stableId);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_cliAgentPrefsKey);
+      if (saved == null || saved.isEmpty) return;
+      final kind = AgentKind.fromStored(saved);
+      state = state.copyWith(
+        cliAgentId: kind.stableId,
+        chatMode: kind == AgentKind.native
+            ? state.chatMode
+            : RoxumChatMode.agent,
+      );
+    } catch (_) {}
   }
 
   Future<void> setCliAgent(String id) async {
@@ -601,6 +621,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_cliAgentPrefsKey, kind.stableId);
     } catch (_) {}
+  }
+
+  void setActivePersona(String? personaId) {
+    final normalized =
+        (personaId == null || personaId.trim().isEmpty) ? null : personaId.trim();
+    state = state.copyWith(activePersonaId: normalized);
   }
 
   Future<void> _restoreThinkingEffort() async {
@@ -2102,8 +2128,21 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       // transitions) to maximize provider KV prompt caching (85-95% cache hit).
       final sessionId = state.currentSessionId;
       final promptKind = isToolMode ? 'tool' : 'ask';
+      final activePersonaId = state.activePersonaId;
+      CustomAiBotPersona? activePersona;
+      if (activePersonaId != null && activePersonaId.isNotEmpty) {
+        for (final bot in ref.read(quantumPluginServiceProvider).activeCustomBots) {
+          if (bot.id == activePersonaId) {
+            activePersona = bot;
+            break;
+          }
+        }
+      }
+      final personaKey = activePersona == null
+          ? ''
+          : '${activePersona.id}:${activePersona.systemPrompt.hashCode}';
       final promptCacheKey =
-          '$sessionId::$promptKind::$workspace::${deferredMcpCatalog.hashCode}';
+          '$sessionId::$promptKind::$workspace::$personaKey::${deferredMcpCatalog.hashCode}';
       var systemPrompt = _sessionFrozenSystemPrompt[promptCacheKey];
       if (systemPrompt == null) {
         final staticRules = _loadStaticProjectRules(workspace);
@@ -2117,9 +2156,19 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           projectBlocks: staticRules,
           skillsBlock: skillsCatalogBlock,
         );
-        systemPrompt = deferredMcpCatalog.isEmpty
-            ? baseSystemPrompt
-            : '$baseSystemPrompt\n\n$deferredMcpCatalog';
+        final buf = StringBuffer(baseSystemPrompt);
+        if (activePersona != null && activePersona.systemPrompt.trim().isNotEmpty) {
+          buf.writeln();
+          buf.writeln();
+          buf.writeln('# Active Custom Persona: ${activePersona.name} (${activePersona.role})');
+          buf.writeln(activePersona.systemPrompt.trim());
+        }
+        if (deferredMcpCatalog.isNotEmpty) {
+          buf.writeln();
+          buf.writeln();
+          buf.write(deferredMcpCatalog);
+        }
+        systemPrompt = buf.toString();
         _sessionFrozenSystemPrompt[promptCacheKey] = systemPrompt;
       }
 
