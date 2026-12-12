@@ -408,7 +408,7 @@ class _SystemStatsChip extends ConsumerWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF12141B),
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
       constraints: BoxConstraints(
         maxWidth: 680,
         maxHeight: MediaQuery.sizeOf(context).height * 0.85,

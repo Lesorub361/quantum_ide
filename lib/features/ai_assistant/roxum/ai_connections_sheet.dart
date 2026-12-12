@@ -43,6 +43,16 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
   String _effort = 'auto';
 
   static const _presets = <({String kind, String label, String url})>[
+    (
+      kind: 'openai',
+      label: 'OpenAI Compatible',
+      url: 'https://api.openai.com/v1',
+    ),
+    (
+      kind: 'anthropic',
+      label: 'Claude Compatible',
+      url: 'https://api.anthropic.com',
+    ),
     (kind: 'openai', label: 'OpenRouter', url: 'https://openrouter.ai/api/v1'),
     (kind: 'openai', label: 'OpenAI', url: 'https://api.openai.com/v1'),
     (kind: 'responses', label: 'Responses', url: 'https://api.openai.com/v1'),
@@ -57,6 +67,13 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
     (kind: 'openai', label: 'xAI', url: 'https://api.x.ai/v1'),
     (kind: 'openai', label: 'Mistral', url: 'https://api.mistral.ai/v1'),
     (kind: 'openai', label: 'Ollama', url: 'http://127.0.0.1:11434/v1'),
+  ];
+
+  static const _protocolOptions = <({String kind, String label})>[
+    (kind: 'openai', label: 'OpenAI Compatible'),
+    (kind: 'anthropic', label: 'Claude Compatible'),
+    (kind: 'responses', label: 'OpenAI Responses'),
+    (kind: 'gemini', label: 'Gemini'),
   ];
 
   @override
@@ -255,6 +272,15 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
                       label: const Text('Добавить'),
                     )
                   else ...[
+                    Text(
+                      'Быстрый шаблон',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
@@ -293,35 +319,101 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
                           ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Формат API (протокол)',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final opt in _protocolOptions)
+                          ChoiceChip(
+                            label: Text(
+                              opt.label,
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
+                            selected: _kind == opt.kind,
+                            visualDensity: VisualDensity.compact,
+                            onSelected: (_) => setState(() {
+                              _kind = opt.kind;
+                              _found = const [];
+                              _picked.clear();
+                            }),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Название подключения',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
                     TextField(
                       controller: _name,
                       decoration: const InputDecoration(
-                        isDense: true,
-                        labelText: 'Имя',
-                        border: OutlineInputBorder(),
+                        hintText: 'Например: OpenAI Compatible / Claude Proxy',
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Базовый URL (Endpoint)',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
                     TextField(
                       controller: _base,
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        labelText: 'Базовый URL',
-                        border: OutlineInputBorder(),
+                      keyboardType: TextInputType.url,
+                      decoration: InputDecoration(
+                        hintText: _kind == 'anthropic'
+                            ? 'https://api.anthropic.com'
+                            : 'https://api.openai.com/v1',
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
+                    Text(
+                      'API-ключ',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
                     TextField(
                       controller: _key,
                       obscureText: true,
                       decoration: const InputDecoration(
-                        isDense: true,
-                        labelText: 'API-ключ',
-                        border: OutlineInputBorder(),
+                        hintText: 'sk-...',
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 12),
                     Row(
                       children: [
                         OutlinedButton.icon(
@@ -477,12 +569,14 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
   }
 
   Widget _connectionCard(AiConnection item) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Theme.of(context).dividerColor),
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -497,11 +591,57 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  item.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            item.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.primary.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: scheme.primary.withValues(alpha: 0.32),
+                            ),
+                          ),
+                          child: Text(
+                            item.kindLabel,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      item.baseUrl,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               IconButton(
@@ -512,11 +652,15 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
               ),
             ],
           ),
+          const SizedBox(height: 4),
           Text(
-            '${item.kindLabel} · ${item.models.join(', ')}',
+            item.models.join(', '),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12),
+            style: TextStyle(
+              fontSize: 11.5,
+              color: scheme.onSurface.withValues(alpha: 0.85),
+            ),
           ),
           const SizedBox(height: 6),
           _capabilityEditor(

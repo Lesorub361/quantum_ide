@@ -430,8 +430,14 @@ class SettingsService extends StateNotifier<SettingsState> {
     );
   }
 
-  Future<void> setTerminalTheme(String theme) =>
-      _update(state.copyWith(terminalTheme: theme), () => _prefs.setString(_keyTerminalTheme, theme));
+  Future<void> setTerminalTheme(String theme) async {
+    state = state.copyWith(
+      terminalTheme: theme,
+      syncAppWithTerminalPalette: true,
+    );
+    await _prefs.setString(_keyTerminalTheme, theme);
+    await _prefs.setBool(_keySyncPalette, true);
+  }
 
   Future<void> setTerminalCursorStyle(String style) {
     final normalized =

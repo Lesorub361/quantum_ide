@@ -489,10 +489,16 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF141824).withValues(alpha: 0.92),
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHigh
+                        .withValues(alpha: 0.94),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: Colors.cyanAccent.withValues(alpha: 0.45),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.45),
                       width: 0.8,
                     ),
                     boxShadow: [
@@ -1157,7 +1163,8 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                 },
                 child: Container(
                   width: 8,
-                  color: _palette?.panelElevated ?? const Color(0xFF141720),
+                  color: _palette?.panelElevated ??
+                      Theme.of(context).colorScheme.surfaceContainerHigh,
                   child: Center(
                     child: Container(
                       width: 2,
@@ -2412,7 +2419,6 @@ class _EditorPageState extends ConsumerState<EditorPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(AppLocalizations.of(context)!.scrOpenAtLeast2FilesTo71f9ee),
-          backgroundColor: Color(0xFF1E2230),
         ),
       );
       return;

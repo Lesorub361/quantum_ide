@@ -86,9 +86,12 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
   }
 
   Future<void> _initDevice() async {
+    if (!mounted) return;
     final adbService = ref.read(adbDeviceServiceProvider.notifier);
     await adbService.checkUsbHostSupport();
+    if (!mounted) return;
     await adbService.refreshDevices();
+    if (!mounted) return;
 
     final selected = ref.read(adbDeviceServiceProvider).selectedDevice;
     if (selected != null && selected.isOnline) {
@@ -98,6 +101,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
   }
 
   Future<void> _updateDisplaySize(String deviceId) async {
+    if (!mounted) return;
     final size = await ref.read(adbDeviceServiceProvider.notifier).getDeviceDisplaySize(deviceId: deviceId);
     if (mounted) {
       setState(() {
@@ -107,7 +111,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
   }
 
   void _startStream() {
-    if (_isStreaming) return;
+    if (_isStreaming || !mounted) return;
     setState(() {
       _isStreaming = true;
     });
@@ -131,13 +135,14 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
   }
 
   Future<void> _fetchNextFrame() async {
-    if (_isLoadingFrame) return;
+    if (_isLoadingFrame || !mounted) return;
     final selected = ref.read(adbDeviceServiceProvider).selectedDevice;
     if (selected == null || !selected.isOnline) return;
 
     _isLoadingFrame = true;
     try {
       final frame = await ref.read(adbDeviceServiceProvider.notifier).captureScreenFrame(deviceId: selected.id);
+      if (!mounted) return;
       final currentSelected = ref.read(adbDeviceServiceProvider).selectedDevice;
       if (mounted &&
           frame != null &&
@@ -458,6 +463,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
   }
 
   Future<void> _fetchLogcat() async {
+    if (!mounted) return;
     final selected = ref.read(adbDeviceServiceProvider).selectedDevice;
     if (selected == null || !selected.isOnline) return;
 
@@ -489,7 +495,8 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
     }
   }
 
-  void _clearLogcat() async {
+  Future<void> _clearLogcat() async {
+    if (!mounted) return;
     final selected = ref.read(adbDeviceServiceProvider).selectedDevice;
     if (selected != null) {
       await ref.read(runtimeServiceProvider).runCommand('adb -s ${selected.id} logcat -c 2>/dev/null || true');
@@ -734,7 +741,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
     final selectedDevice = adbState.selectedDevice;
 
     return Container(
-      color: const Color(0xFF090B12),
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: Column(
         children: [
           // Subtabs and quick actions bar
@@ -758,8 +765,12 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F121C),
-        border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        border: Border(
+          bottom: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+        ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1299,8 +1310,12 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
         Container(
           height: 44,
           decoration: BoxDecoration(
-            color: const Color(0xFF0C0E16),
-            border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            border: Border(
+              top: BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+            ),
           ),
           child: ListView(
             scrollDirection: Axis.horizontal,
@@ -1386,8 +1401,12 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: const Color(0xFF0F121C),
-            border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.05))),
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            border: Border(
+              bottom: BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+            ),
           ),
           child: Row(
             children: [

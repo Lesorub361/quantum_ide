@@ -311,24 +311,32 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
 
     if (file.isImage) return ImageViewerPanel(file: file);
 
+    final brightness = Theme.of(context).brightness;
     final palette = settings.syncAppWithTerminalPalette
         ? resolveConduitPalette(settings.terminalTheme)
         : null;
-    final accent = palette?.accent ?? Colors.cyanAccent;
-    final muted = palette?.mutedForeground ?? const Color(0xFF64748B);
+    final editorCanvas =
+        palette?.canvasFor(brightness) ?? Theme.of(context).scaffoldBackgroundColor;
+    final accent = palette?.accent ?? Theme.of(context).colorScheme.primary;
+    final muted =
+        palette?.mutedForegroundFor(brightness) ??
+        Theme.of(context).colorScheme.onSurfaceVariant;
     final fontFamily = _fontFamily(settings.editorFontFamily);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = palette?.foreground ??
-        (isDark ? Colors.white : const Color(0xFF1E293B));
+    final isDark = brightness == Brightness.dark;
+    final textColor =
+        palette?.foregroundFor(brightness) ??
+        Theme.of(context).colorScheme.onSurface;
 
-    final editor = CodeForge(
+    final editor = ColoredBox(
+      color: editorCanvas,
+      child: CodeForge(
       key: ValueKey('forge:${file.path}'),
       controller: _controller,
       undoController: file.undoController,
       findController: _findController,
       filePath: file.path,
       language: _languageFor(file.path),
-      editorTheme: _buildTheme(settings, palette?.canvas),
+      editorTheme: _buildTheme(settings, editorCanvas),
       tabSize: 2,
       innerPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       backgroundOpacity: 0,
@@ -362,11 +370,13 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
               : const [FontFeature.disable('liga'), FontFeature.disable('calt')],
         ),
         selectionStyle: CodeSelectionStyle(
-          cursorColor: palette?.foreground ?? accent,
+          cursorColor: palette?.foregroundFor(brightness) ?? accent,
           selectionColor: accent.withValues(alpha: 0.28),
           cursorBubbleColor: accent,
-          currentLineColor: (palette?.panelElevated ?? Colors.white)
-              .withValues(alpha: isDark ? 0.55 : 0.35),
+          currentLineColor:
+              (palette?.panelElevatedFor(brightness) ??
+                      Theme.of(context).colorScheme.surfaceContainerHigh)
+                  .withValues(alpha: isDark ? 0.55 : 0.45),
         ),
         bracketPairStyle: BracketPairStyle(
           color: accent.withValues(alpha: 0.30),
@@ -374,7 +384,7 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
         ),
         minimapStyle: MinimapStyle(
           width: 76,
-          backgroundColor: palette?.canvas ?? Colors.transparent,
+          backgroundColor: editorCanvas,
           overlayColor: accent.withValues(alpha: 0.10),
           overlayHoverColor: accent.withValues(alpha: 0.20),
           overlayBorderRadius: 4,
@@ -390,13 +400,13 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
           fontSize: settings.fontSize,
         ),
         gutterStyle: GutterStyle(
-          backgroundColor: palette?.canvas,
+          backgroundColor: editorCanvas,
           lineNumberStyle: TextStyle(
             color: muted,
             fontFamily: fontFamily,
             fontSize: (settings.fontSize * 0.88).clamp(11.0, 20.0),
           ),
-          activeLineNumberColor: palette?.foreground ?? textColor,
+          activeLineNumberColor: palette?.foregroundFor(brightness) ?? textColor,
           inactiveLineNumberColor: palette?.subtleForeground ?? muted,
           errorLineNumberColor: palette?.danger ?? Colors.redAccent,
           warningLineNumberColor: palette?.warning ?? Colors.orangeAccent,
@@ -408,6 +418,7 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
       customCodeSnippets: _snippetsFor(file.path),
       customContextMenuItems: _contextMenuItems(context),
       finderBuilder: (context, finder) => CodeFindPanelView(controller: finder),
+      ),
     );
 
     return Listener(

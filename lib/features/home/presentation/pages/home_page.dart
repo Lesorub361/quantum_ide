@@ -2120,7 +2120,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         <({IconData icon, String label, bool primary, VoidCallback onTap})>[
           (
             icon: LucideIcons.plus,
-            label: l10n.createProject,
+            label: l10n.createProject.split(' ').first,
             primary: true,
             onTap: () => _showProjectDialog(context, ref),
           ),

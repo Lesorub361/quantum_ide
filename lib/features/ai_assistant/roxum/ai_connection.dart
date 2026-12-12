@@ -41,10 +41,10 @@ class AiConnection {
   static const efforts = ['off', 'auto', 'low', 'medium', 'high'];
 
   String get kindLabel => switch (kind) {
-        'responses' => 'Responses API',
-        'anthropic' => 'Claude',
+        'responses' => 'OpenAI Responses',
+        'anthropic' => 'Claude Compatible',
         'gemini' => 'Gemini',
-        _ => 'OpenAI',
+        _ => 'OpenAI Compatible',
       };
 
   static String effortLabel(String value) => switch (value) {

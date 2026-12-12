@@ -1128,9 +1128,14 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF131722).withValues(alpha: 0.95),
+        color: Theme.of(context)
+            .colorScheme
+            .surfaceContainerHigh
+            .withValues(alpha: 0.96),
         border: Border(
-          right: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
+          right: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
         ),
       ),
       child: Column(
@@ -1398,10 +1403,10 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                color: const Color(0xFF0F1219),
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
                 border: Border(
                   bottom: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.05),
+                    color: Theme.of(context).colorScheme.outlineVariant,
                   ),
                 ),
               ),
@@ -1738,10 +1743,10 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
-              color: const Color(0xFF151924),
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
               border: Border(
                 bottom: BorderSide(
-                  color: Colors.cyanAccent.withValues(alpha: 0.25),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
                 ),
               ),
             ),
@@ -2017,6 +2022,7 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                       palette: resolveConduitPalette(
                         ref.watch(settingsProvider).terminalTheme,
                       ),
+                      customTheme: theme,
                       brightness: Theme.of(context).brightness,
                       cursorType: resolveTerminalCursorType(
                         ref.watch(settingsProvider).terminalCursorStyle,
@@ -2097,12 +2103,37 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
   }
 
   xt.TerminalTheme _getTerminalTheme(String themeName) {
-    for (final p in AppPalette.values) {
-      if (p.name == themeName) {
-        return p.terminalTheme;
-      }
-    }
-    return resolveConduitPalette(themeName).terminalTheme;
+    final brightness = Theme.of(context).brightness;
+    final palette = resolveConduitPalette(themeName);
+    final base = palette.terminalThemeFor(brightness);
+    final sync = ref.read(settingsProvider).syncAppWithTerminalPalette;
+    if (sync) return base;
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    return xt.TerminalTheme(
+      cursor: Theme.of(context).colorScheme.primary,
+      selection: base.selection,
+      foreground: Theme.of(context).colorScheme.onSurface,
+      background: bg,
+      black: base.black,
+      red: base.red,
+      green: base.green,
+      yellow: base.yellow,
+      blue: base.blue,
+      magenta: base.magenta,
+      cyan: base.cyan,
+      white: base.white,
+      brightBlack: base.brightBlack,
+      brightRed: base.brightRed,
+      brightGreen: base.brightGreen,
+      brightYellow: base.brightYellow,
+      brightBlue: base.brightBlue,
+      brightMagenta: base.brightMagenta,
+      brightCyan: base.brightCyan,
+      brightWhite: base.brightWhite,
+      searchHitBackground: base.searchHitBackground,
+      searchHitBackgroundCurrent: base.searchHitBackgroundCurrent,
+      searchHitForeground: base.searchHitForeground,
+    );
   }
 
   Widget _buildProblemsView(EditorState state) {
@@ -2210,9 +2241,11 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
     final headerWidget = Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: const Color(0xFF12151E),
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         border: Border(
-          bottom: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
+          bottom: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
         ),
       ),
       child: Row(
@@ -2535,12 +2568,12 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
         overlay.size.width - position.dx,
         overlay.size.height - position.dy,
       ),
-      color: const Color(0xFF1E2230),
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
       elevation: 12,
       useRootNavigator: true,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       items: [
         PopupMenuItem(
@@ -2754,9 +2787,11 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
         return Container(
           padding: const EdgeInsets.only(top: 8, bottom: 20),
           decoration: BoxDecoration(
-            color: const Color(0xFF131722),
+            color: Theme.of(ctx).colorScheme.surfaceContainerHigh,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+            border: Border.all(
+              color: Theme.of(ctx).colorScheme.outlineVariant,
+            ),
           ),
           child: SafeArea(
             top: false,
@@ -3353,9 +3388,14 @@ class _SuggestionBoxState extends State<_SuggestionBox> {
         child: Container(
           height: maxHeight,
           decoration: BoxDecoration(
-            color: const Color(0xFF1E1E24).withValues(alpha: 0.95),
+            color: Theme.of(context)
+                .colorScheme
+                .surfaceContainerHigh
+                .withValues(alpha: 0.96),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.3),

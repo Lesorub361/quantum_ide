@@ -180,7 +180,7 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
       final proceed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          backgroundColor: const Color(0xFF1E222D),
+          backgroundColor: Theme.of(ctx).colorScheme.surfaceContainerHigh,
           title: Row(
             children: [
               const Icon(LucideIcons.triangle_alert, color: Colors.amberAccent, size: 20),

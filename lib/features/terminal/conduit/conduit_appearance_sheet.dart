@@ -299,14 +299,10 @@ class _ConduitThemeLivePreviewState extends State<ConduitThemeLivePreview> {
 
 /// Shows Conduit's terminal appearance & palette switcher bottom sheet.
 Future<void> showConduitAppearanceSheet(BuildContext context, WidgetRef ref) {
-  final scheme = Theme.of(context).colorScheme;
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: scheme.surfaceContainerHigh,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-    ),
+    backgroundColor: Colors.transparent,
     builder: (_) => const _ConduitAppearanceSheet(),
   );
 }
@@ -356,11 +352,16 @@ class _ConduitAppearanceSheet extends ConsumerWidget {
       minChildSize: 0.45,
       maxChildSize: 0.94,
       builder: (context, scrollController) {
-        return SafeArea(
-          child: ListView(
-            controller: scrollController,
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
-            children: [
+        return Container(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+          ),
+          child: SafeArea(
+            child: ListView(
+              controller: scrollController,
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+              children: [
               Center(
                 child: Container(
                   width: 38,
@@ -591,6 +592,7 @@ class _ConduitAppearanceSheet extends ConsumerWidget {
               ),
             ],
           ),
+        ),
         );
       },
     );
