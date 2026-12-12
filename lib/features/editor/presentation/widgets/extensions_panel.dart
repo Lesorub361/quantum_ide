@@ -20,6 +20,7 @@ import 'package:quantum_ide/features/editor/utils/forge_controller_ext.dart';
 import 'package:quantum_ide/features/mcp/application/mcp_controller.dart';
 import 'package:quantum_ide/features/mcp/data/mcp_connection_manager.dart';
 import 'package:quantum_ide/features/mcp/presentation/mcp_center_screen.dart';
+import 'package:quantum_ide/features/terminal/conduit/conduit_appearance_sheet.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:quantum_ide/shared/providers/panel_provider.dart';
 
