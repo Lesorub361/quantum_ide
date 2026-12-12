@@ -1,4 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:quantum_ide/core/utils/platform_utils.dart';
 
 /// Represents a modular Agent Skill (`SKILL.md` or built-in best-practice recipe)
 /// loaded dynamically into Roxum's system prompt only when relevant to the turn.
@@ -10,6 +14,19 @@ class RoxumSkill {
   final String instructions;
   final String? sourcePath;
 
+  /// Optional semantic version parsed from `SKILL.md` frontmatter or `.skill_meta.json`.
+  final String? version;
+
+  /// Optional GitHub `owner/repo` slug if installed/managed by `RemoteSkillRegistryService`.
+  final String? repo;
+
+  /// Origin scope: `'builtin'`, `'global'`, or `'project'`.
+  final String scope;
+
+  /// Relative paths of bundled helper files (`references/...`, `scripts/...`,
+  /// `templates/...`, `examples/...`).
+  final List<String> resources;
+
   const RoxumSkill({
     required this.id,
     required this.name,
@@ -17,14 +34,28 @@ class RoxumSkill {
     required this.keywords,
     required this.instructions,
     this.sourcePath,
+    this.version,
+    this.repo,
+    this.scope = 'builtin',
+    this.resources = const [],
   });
+
+  String? get baseDir =>
+      sourcePath == null ? null : File(sourcePath!).parent.path;
+
+  bool get isRemoteManaged => repo != null && repo!.trim().isNotEmpty;
 }
 
-/// Discovers project-level `SKILL.md` files (`.agents/skills/*/SKILL.md` and
-/// `.quantum/skills/*/SKILL.md`) and combines them with compact built-in
-/// Flutter/Dart 2026 & Genkit Dart recipes. Only matching skills (max 2) are
-/// injected per turn to avoid bloating the base system prompt.
+/// Discovers global (`managedSkillsDir`, `~/.quantum/skills/*/SKILL.md`) and
+/// project-level (`.agents/skills/*/SKILL.md`, `.quantum/skills/*/SKILL.md`)
+/// Agent Skills and combines them with compact built-in Flutter/Dart recipes.
+/// Only matching skills (max 2) are injected per turn to keep context compact.
 class RoxumSkillLoader {
+  /// Managed global skills root directory set by `RemoteSkillRegistryService`
+  /// at startup (on Android: `<filesDir>/projects/.quantum/skills`, visible in
+  /// PRoot as `/root/projects/.quantum/skills`; on Desktop: `~/.quantum/skills`).
+  static String? managedSkillsDir;
+
   static const List<RoxumSkill> builtinSkills = [
     RoxumSkill(
       id: 'flutter-widget-previews',
@@ -165,43 +196,53 @@ class RoxumSkillLoader {
     ),
   ];
 
-  /// Loads global (`~/.quantum/skills`) and project-local
+  /// Loads global (`managedSkillsDir`, `~/.quantum/skills`) and project-local
   /// (`.agents/skills/*/SKILL.md`, `.quantum/skills/*/SKILL.md`) skills.
   /// Project skills override global skills with the same id.
-  static List<RoxumSkill> loadWorkspaceSkills(String workspace) {
+  static List<RoxumSkill> loadWorkspaceSkills(
+    String workspace, {
+    String? overrideManagedDir,
+  }) {
     final byId = <String, RoxumSkill>{};
-    final roots = <Directory>[];
-    final home = Platform.environment['HOME'] ?? '';
-    if (home.trim().isNotEmpty) {
-      roots.add(
-        Directory(
-          '$home${Platform.pathSeparator}.quantum${Platform.pathSeparator}skills',
-        ),
-      );
+    final roots = <({Directory dir, String scope})>[];
+    final seenPaths = <String>{};
+
+    void addRoot(String? dirPath, String scope) {
+      if (dirPath == null || dirPath.trim().isEmpty) return;
+      final normalized = p.normalize(dirPath);
+      if (seenPaths.add(normalized)) {
+        roots.add((dir: Directory(normalized), scope: scope));
+      }
     }
+
+    addRoot(overrideManagedDir ?? managedSkillsDir, 'global');
+
+    final home = PlatformUtils.userHomeDir;
+    if (home.trim().isNotEmpty && home != '/') {
+      addRoot(p.join(home, '.quantum', 'skills'), 'global');
+    }
+
     if (workspace.trim().isNotEmpty) {
-      roots.add(
-        Directory(
-          '$workspace${Platform.pathSeparator}.agents${Platform.pathSeparator}skills',
-        ),
-      );
-      roots.add(
-        Directory(
-          '$workspace${Platform.pathSeparator}.quantum${Platform.pathSeparator}skills',
-        ),
-      );
+      addRoot(p.join(workspace, '.agents', 'skills'), 'project');
+      addRoot(p.join(workspace, '.quantum', 'skills'), 'project');
     }
+
     for (final root in roots) {
-      if (!root.existsSync()) continue;
+      if (!root.dir.existsSync()) continue;
       try {
-        final entries = root.listSync()..sort((a, b) => a.path.compareTo(b.path));
+        final entries = root.dir.listSync()
+          ..sort((a, b) => a.path.compareTo(b.path));
         for (final entity in entries) {
           if (entity is! Directory) continue;
-          final skillFile = File(
-            '${entity.path}${Platform.pathSeparator}SKILL.md',
-          );
+          final base = p.basename(entity.path);
+          if (base.startsWith('.')) continue;
+          final skillFile = File(p.join(entity.path, 'SKILL.md'));
           if (!skillFile.existsSync()) continue;
-          final parsed = _parseSkillMarkdown(skillFile, maxBodyChars: 12000);
+          final parsed = _parseSkillMarkdown(
+            skillFile,
+            scope: root.scope,
+            maxBodyChars: 16000,
+          );
           if (parsed != null) {
             byId[parsed.id.toLowerCase()] = parsed;
           }
@@ -212,21 +253,34 @@ class RoxumSkillLoader {
   }
 
   /// Returns all available skills (workspace > global > built-in).
-  static List<RoxumSkill> loadAllSkills(String workspace) {
+  static List<RoxumSkill> loadAllSkills(
+    String workspace, {
+    String? overrideManagedDir,
+  }) {
     final byId = <String, RoxumSkill>{
       for (final s in builtinSkills) s.id.toLowerCase(): s,
     };
-    for (final s in loadWorkspaceSkills(workspace)) {
+    for (final s in loadWorkspaceSkills(
+      workspace,
+      overrideManagedDir: overrideManagedDir,
+    )) {
       byId[s.id.toLowerCase()] = s;
     }
     return byId.values.toList(growable: false);
   }
 
   /// Finds a skill by id or name for on-demand loading via `useSkill`.
-  static RoxumSkill? findSkill(String workspace, String query) {
+  static RoxumSkill? findSkill(
+    String workspace,
+    String query, {
+    String? overrideManagedDir,
+  }) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return null;
-    final all = loadAllSkills(workspace);
+    final all = loadAllSkills(
+      workspace,
+      overrideManagedDir: overrideManagedDir,
+    );
     for (final s in all) {
       if (s.id.toLowerCase() == q || s.name.toLowerCase() == q) return s;
     }
@@ -239,56 +293,131 @@ class RoxumSkillLoader {
   }
 
   /// Compact progressive-disclosure catalog listing every available skill's
-  /// id and short description so the agent can load any skill via `useSkill`.
-  static String buildSkillsCatalogBlock(String workspace) {
-    final all = loadAllSkills(workspace);
+  /// id, version, resource count, and short description so the agent can load
+  /// any skill or bundled reference via `useSkill`.
+  static String buildSkillsCatalogBlock(
+    String workspace, {
+    String? overrideManagedDir,
+  }) {
+    final all = loadAllSkills(
+      workspace,
+      overrideManagedDir: overrideManagedDir,
+    );
     if (all.isEmpty) return '';
     final buf = StringBuffer(
-      '\n[AVAILABLE SKILLS — call `useSkill` with `name` to load full instructions]:\n',
+      '\n[AVAILABLE SKILLS — call `useSkill(name: "<id>")` for full instructions, or `useSkill(name: "<id>", file: "<path>")` to read bundled references/templates]:\n',
     );
     for (final s in all) {
-      final tag = s.sourcePath != null ? ' (SKILL.md)' : '';
-      buf.writeln('- `${s.id}`$tag: ${s.description.isEmpty ? s.name : s.description}');
+      final tags = <String>[
+        if (s.version != null && s.version!.isNotEmpty) 'v${s.version}',
+        if (s.resources.isNotEmpty) '${s.resources.length} files',
+        if (s.sourcePath != null) 'SKILL.md',
+      ];
+      final tagStr = tags.isEmpty ? '' : ' (${tags.join(', ')})';
+      buf.writeln(
+        '- `${s.id}`$tagStr: ${s.description.isEmpty ? s.name : s.description}',
+      );
     }
     return buf.toString().trimRight();
   }
 
   static RoxumSkill? _parseSkillMarkdown(
     File file, {
-    int maxBodyChars = 1100,
+    required String scope,
+    int maxBodyChars = 16000,
   }) {
     try {
       final raw = file.readAsStringSync().trim();
       if (raw.isEmpty) return null;
-      final folderName = file.parent.path.split(RegExp(r'[/\\]')).last;
+      final folderName = p.basename(file.parent.path);
       var name = folderName;
       var description = '';
+      String? version;
       var body = raw;
+      final explicitKeywords = <String>[];
 
       if (raw.startsWith('---')) {
         final endIdx = raw.indexOf('\n---', 3);
         if (endIdx != -1) {
           final fm = raw.substring(3, endIdx);
           body = raw.substring(endIdx + 4).trim();
-          final nameMatch = RegExp(r'^name:\s*(.+)$', multiLine: true).firstMatch(fm);
-          final descMatch = RegExp(r'^description:\s*(.+)$', multiLine: true).firstMatch(fm);
+          final nameMatch =
+              RegExp(r'^name:\s*(.+)$', multiLine: true).firstMatch(fm);
+          final descMatch =
+              RegExp(r'^description:\s*(.+)$', multiLine: true).firstMatch(fm);
+          final verMatch =
+              RegExp(r'^\s*version:\s*(.+)$', multiLine: true).firstMatch(fm);
+          final kwMatch = RegExp(
+            r'^keywords:\s*\[([^\]]*)\]',
+            multiLine: true,
+          ).firstMatch(fm);
           if (nameMatch != null) {
-            name = nameMatch.group(1)!.trim().replaceAll(RegExp(r'^["\x27]|["\x27]$'), '');
+            name = _unquote(nameMatch.group(1)!);
           }
           if (descMatch != null) {
-            description = descMatch.group(1)!.trim().replaceAll(RegExp(r'^["\x27]|["\x27]$'), '');
+            description = _unquote(descMatch.group(1)!);
+          }
+          if (verMatch != null) {
+            final parsedVer = _unquote(verMatch.group(1)!);
+            if (parsedVer.isNotEmpty) version = parsedVer;
+          }
+          if (kwMatch != null) {
+            explicitKeywords.addAll(
+              kwMatch
+                  .group(1)!
+                  .split(',')
+                  .map(_unquote)
+                  .where((w) => w.isNotEmpty),
+            );
           }
         }
       }
 
-      final keywords = <String>{
-        ...name.toLowerCase().split(RegExp(r'[^a-zа-яё0-9]+')).where((w) => w.length >= 3),
-        ...description.toLowerCase().split(RegExp(r'[^a-zа-яё0-9]+')).where((w) => w.length >= 4),
-      }.take(12).toList();
+      // Read optional `.skill_meta.json` sidecar written by RemoteSkillRegistryService.
+      String? repo;
+      final metaKeywords = <String>[];
+      try {
+        final metaFile = File(p.join(file.parent.path, '.skill_meta.json'));
+        if (metaFile.existsSync()) {
+          final decoded = jsonDecode(metaFile.readAsStringSync());
+          if (decoded is Map) {
+            final rawRepo = decoded['repo']?.toString().trim();
+            if (rawRepo != null && rawRepo.isNotEmpty) repo = rawRepo;
+            final rawTag = decoded['installedTag']?.toString().trim();
+            if ((version == null || version.isEmpty) &&
+                rawTag != null &&
+                rawTag.isNotEmpty) {
+              version = rawTag.replaceFirst(RegExp(r'^[vV]'), '');
+            }
+            final extra = decoded['extraKeywords'];
+            if (extra is List) {
+              for (final item in extra) {
+                final kw = item.toString().trim().toLowerCase();
+                if (kw.isNotEmpty) metaKeywords.add(kw);
+              }
+            }
+          }
+        }
+      } catch (_) {}
 
+      final keywords = <String>{
+        ...explicitKeywords.map((e) => e.toLowerCase()),
+        ...metaKeywords,
+        ...name
+            .toLowerCase()
+            .split(RegExp(r'[^a-zа-яё0-9]+'))
+            .where((w) => w.length >= 3),
+        ...description
+            .toLowerCase()
+            .split(RegExp(r'[^a-zа-яё0-9]+'))
+            .where((w) => w.length >= 4),
+      }.take(36).toList(growable: false);
+
+      final resources = _listSkillResources(file.parent);
       final clippedBody = body.length > maxBodyChars
           ? '${body.substring(0, maxBodyChars)}\n...'
           : body;
+
       return RoxumSkill(
         id: folderName,
         name: name,
@@ -296,10 +425,43 @@ class RoxumSkillLoader {
         keywords: keywords,
         instructions: clippedBody,
         sourcePath: file.path,
+        version: version,
+        repo: repo,
+        scope: scope,
+        resources: resources,
       );
     } catch (_) {
       return null;
     }
+  }
+
+  static String _unquote(String s) =>
+      s.trim().replaceAll(RegExp('^["\']|["\']\$'), '').trim();
+
+  static List<String> _listSkillResources(Directory dir, {int maxCount = 80}) {
+    final found = <String>[];
+    for (final sub in const [
+      'scripts',
+      'references',
+      'templates',
+      'examples',
+      'resources',
+    ]) {
+      final d = Directory(p.join(dir.path, sub));
+      if (!d.existsSync()) continue;
+      try {
+        for (final e in d.listSync(recursive: true, followLinks: false)) {
+          if (e is File) {
+            final rel = p.relative(e.path, from: dir.path).replaceAll('\\', '/');
+            found.add(rel);
+            if (found.length >= maxCount) break;
+          }
+        }
+      } catch (_) {}
+      if (found.length >= maxCount) break;
+    }
+    found.sort();
+    return found;
   }
 
   /// Selects up to [maxSkills] most relevant skills for the current user prompt
@@ -309,11 +471,16 @@ class RoxumSkillLoader {
     required String userPrompt,
     String? activeFilePath,
     int maxSkills = 2,
+    String? overrideManagedDir,
   }) {
-    final query = '${userPrompt.toLowerCase()} ${(activeFilePath ?? '').toLowerCase()}';
+    final query =
+        '${userPrompt.toLowerCase()} ${(activeFilePath ?? '').toLowerCase()}';
     if (query.trim().isEmpty) return '';
 
-    final allSkills = loadAllSkills(workspace);
+    final allSkills = loadAllSkills(
+      workspace,
+      overrideManagedDir: overrideManagedDir,
+    );
 
     final scored = <({RoxumSkill skill, int score})>[];
     for (final skill in allSkills) {
@@ -338,11 +505,22 @@ class RoxumSkillLoader {
     final selected = scored.take(maxSkills).map((e) => e.skill).toList();
     final buf = StringBuffer('\n[ACTIVE AGENT SKILLS (loaded on demand)]:\n');
     for (final s in selected) {
-      buf.writeln('### ${s.name}${s.sourcePath != null ? ' (workspace SKILL.md)' : ''}');
-      final body = s.instructions.length > 1400
-          ? '${s.instructions.substring(0, 1400)}\n... [call useSkill("${s.id}") for full instructions]'
+      final badge = s.version != null && s.version!.isNotEmpty
+          ? ' v${s.version}'
+          : '';
+      final origin = s.scope == 'project'
+          ? ' (project SKILL.md)'
+          : (s.sourcePath != null ? ' (installed SKILL.md)' : '');
+      buf.writeln('### ${s.name}$badge$origin');
+      final body = s.instructions.length > 1500
+          ? '${s.instructions.substring(0, 1500)}\n... [call useSkill(name: "${s.id}") for full instructions]'
           : s.instructions;
       buf.writeln(body);
+      if (s.resources.isNotEmpty) {
+        buf.writeln(
+          '[Bundled resources (${s.resources.length}): call `useSkill(name: "${s.id}")` for full routing table or `useSkill(name: "${s.id}", file: "<relative-path>")` to read references/templates]',
+        );
+      }
     }
     return buf.toString();
   }

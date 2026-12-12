@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:quantum_ide/core/services/dependency_checker_service.dart';
 import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
+import 'package:quantum_ide/core/services/remote_skill_registry_service.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/core/services/test_runner_service.dart';
 import 'package:quantum_ide/core/services/todo_tree_service.dart';
@@ -2210,7 +2211,20 @@ class _ExtensionsPanelState extends ConsumerState<ExtensionsPanel> {
     c,
   ) {
     final workspace = ref.watch(workspaceProvider).currentPath ?? '';
-    final customSkills = RoxumSkillLoader.loadWorkspaceSkills(workspace);
+    final remoteState = ref.watch(remoteSkillRegistryProvider);
+    final allSkills = RoxumSkillLoader.loadAllSkills(
+      workspace,
+      overrideManagedDir:
+          remoteState.skillsDir.isNotEmpty ? remoteState.skillsDir : null,
+    );
+    final remoteSkills = allSkills.where((s) => s.scope == 'global').toList();
+    final projectSkills = allSkills.where((s) => s.scope == 'project').toList();
+    final builtinSkills = allSkills.where((s) => s.scope == 'builtin').toList();
+    final installedIds = allSkills.map((s) => s.id.toLowerCase()).toSet();
+    final missingFeatured = RemoteSkillRegistryService.featuredSkills
+        .where((f) => !installedIds.contains(f.id.toLowerCase()))
+        .toList();
+
     final mcpServersAsync = ref.watch(mcpServersProvider);
     final mcpConns = ref.watch(mcpConnectionsProvider);
     final mono = resolveBundledMonoFont('JetBrains Mono');
@@ -2352,22 +2366,75 @@ class _ExtensionsPanelState extends ConsumerState<ExtensionsPanel> {
         ),
         const SizedBox(height: 14),
 
-        // Roxum Skills
+        // Roxum Skills header + GitHub updater toolbar
         Row(
           children: [
-            Text(
-              'СКИЛЛЫ ROXUM (${customSkills.length + RoxumSkillLoader.builtinSkills.length})',
-              style: GoogleFonts.inter(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: c.muted,
-                letterSpacing: 0.7,
+            Expanded(
+              child: Text(
+                'СКИЛЛЫ ROXUM (${allSkills.length})',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: c.muted,
+                  letterSpacing: 0.7,
+                ),
               ),
             ),
-            const Spacer(),
+            IconButton(
+              tooltip: 'Проверить обновления скиллов с GitHub',
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              padding: const EdgeInsets.all(4),
+              onPressed: remoteState.isChecking
+                  ? null
+                  : () async {
+                      final summary = await ref
+                          .read(remoteSkillRegistryProvider.notifier)
+                          .checkAndUpdateAll(silent: false);
+                      if (!mounted) return;
+                      final msg = summary.checked == 0
+                          ? 'Нет GitHub-скиллов для проверки'
+                          : (summary.updated > 0
+                                ? 'Обновлено скиллов: ${summary.updated} (${summary.updatedLabels.join(', ')})'
+                                : (summary.failed > 0 && summary.upToDate == 0
+                                      ? 'Не удалось проверить обновления'
+                                      : 'Все GitHub-скиллы актуальны'));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(msg),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                    },
+              icon: remoteState.isChecking
+                  ? SizedBox(
+                      width: 12,
+                      height: 12,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 1.8,
+                        color: c.accent,
+                      ),
+                    )
+                  : Icon(LucideIcons.refresh_cw, size: 13, color: c.accent),
+            ),
             TextButton.icon(
               style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 6),
+                minimumSize: const Size(0, 28),
+                visualDensity: VisualDensity.compact,
+              ),
+              onPressed: () => _showInstallGitHubSkillDialog(c),
+              icon: Icon(LucideIcons.cloud_download, size: 12, color: c.accent),
+              label: Text(
+                'GitHub',
+                style: TextStyle(fontSize: 10.5, color: c.accent),
+              ),
+            ),
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                minimumSize: const Size(0, 28),
                 visualDensity: VisualDensity.compact,
               ),
               onPressed: () => _askRoxum(
@@ -2376,89 +2443,712 @@ class _ExtensionsPanelState extends ConsumerState<ExtensionsPanel> {
               ),
               icon: Icon(LucideIcons.plus, size: 12, color: c.accent),
               label: Text(
-                'Новый скилл',
+                'Новый',
                 style: TextStyle(fontSize: 10.5, color: c.accent),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 4),
-        for (final skill in [
-          ...customSkills,
-          ...RoxumSkillLoader.builtinSkills,
-        ])
-          InkWell(
-            onTap: skill.sourcePath != null
-                ? () {
-                    ref
-                        .read(editorProvider.notifier)
-                        .openFile(skill.sourcePath!);
-                    _closeMobileDrawerIfNeeded();
-                  }
-                : null,
-            borderRadius: BorderRadius.circular(9),
-            child: Container(
-              margin: const EdgeInsets.only(bottom: 6),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: c.card,
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(
-                  color: skill.sourcePath != null
-                      ? c.accent.withValues(alpha: 0.38)
-                      : c.border.withValues(alpha: 0.55),
+        if (remoteState.statusMessage != null ||
+            remoteState.lastError != null) ...[
+          const SizedBox(height: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+            decoration: BoxDecoration(
+              color: (remoteState.lastError != null ? c.error : c.accent)
+                  .withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: (remoteState.lastError != null ? c.error : c.accent)
+                    .withValues(alpha: 0.35),
+              ),
+            ),
+            child: Text(
+              remoteState.lastError ?? remoteState.statusMessage!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                fontSize: 10,
+                color: remoteState.lastError != null ? c.error : c.fg,
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 6),
+
+        // Curated missing featured skills (1-tap restore/install)
+        for (final featured in missingFeatured)
+          _buildFeaturedSkillPromoCard(
+            featured: featured,
+            busy: remoteState.busySkillIds.contains(featured.id) ||
+                remoteState.busySkillIds.contains(featured.repo),
+            c: c,
+            mono: mono,
+          ),
+
+        // Installed GitHub / global skills
+        for (final skill in remoteSkills)
+          _buildSkillCard(
+            skill: skill,
+            meta: remoteState.metaById(skill.id),
+            isBusy: remoteState.busySkillIds.contains(skill.id) ||
+                (skill.repo != null &&
+                    remoteState.busySkillIds.contains(skill.repo)),
+            c: c,
+            mono: mono,
+          ),
+
+        // Project-local skills & built-in recipes
+        for (final skill in [...projectSkills, ...builtinSkills])
+          _buildSkillCard(
+            skill: skill,
+            meta: null,
+            isBusy: false,
+            c: c,
+            mono: mono,
+          ),
+      ],
+    );
+  }
+
+  Widget _buildFeaturedSkillPromoCard({
+    required FeaturedRemoteSkill featured,
+    required bool busy,
+    required ({
+      Color bg,
+      Color card,
+      Color fg,
+      Color muted,
+      Color accent,
+      Color onAccent,
+      Color border,
+      Color error,
+    })
+    c,
+    required String mono,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: c.accent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: c.accent.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(LucideIcons.sparkles, size: 13, color: c.accent),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  featured.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: c.fg,
+                  ),
                 ),
               ),
+              if (featured.bundledVersion != null)
+                Text(
+                  'v${featured.bundledVersion}',
+                  style: TextStyle(
+                    fontFamily: mono,
+                    fontSize: 9.5,
+                    color: c.accent,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Text(
+            featured.summary,
+            style: GoogleFonts.inter(
+              fontSize: 10.5,
+              color: c.muted,
+              height: 1.32,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 28,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: c.accent,
+                foregroundColor: c.onAccent,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                textStyle: GoogleFonts.inter(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              onPressed: busy
+                  ? null
+                  : () async {
+                      try {
+                        final meta = await ref
+                            .read(remoteSkillRegistryProvider.notifier)
+                            .installFeaturedSkill(featured);
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Установлен ${featured.title} (${meta.displayVersion})',
+                            ),
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
+                      } catch (e) {
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Ошибка установки: $e')),
+                        );
+                      }
+                    },
+              icon: busy
+                  ? SizedBox(
+                      width: 11,
+                      height: 11,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 1.8,
+                        color: c.onAccent,
+                      ),
+                    )
+                  : const Icon(LucideIcons.download, size: 12),
+              label: Text(busy ? 'Установка…' : 'Установить скилл'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSkillCard({
+    required RoxumSkill skill,
+    required InstalledRemoteSkillMeta? meta,
+    required bool isBusy,
+    required ({
+      Color bg,
+      Color card,
+      Color fg,
+      Color muted,
+      Color accent,
+      Color onAccent,
+      Color border,
+      Color error,
+    })
+    c,
+    required String mono,
+  }) {
+    final isRemote = meta != null && meta.repo.isNotEmpty;
+    final hasUpdate = meta?.hasUpdateAvailable == true;
+    final versionLabel = meta != null
+        ? meta.displayVersion
+        : (skill.version != null && skill.version!.isNotEmpty
+              ? 'v${skill.version}'
+              : null);
+    final scopeBadge = isRemote
+        ? (versionLabel ?? 'GitHub')
+        : (skill.scope == 'project'
+              ? (versionLabel != null ? 'проект · $versionLabel' : 'проект')
+              : (skill.scope == 'global'
+                    ? (versionLabel ?? 'глобальный')
+                    : 'встроен'));
+
+    return InkWell(
+      onTap: skill.sourcePath != null
+          ? () {
+              ref.read(editorProvider.notifier).openFile(skill.sourcePath!);
+              _closeMobileDrawerIfNeeded();
+            }
+          : null,
+      borderRadius: BorderRadius.circular(9),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 7),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(
+            color: hasUpdate
+                ? const Color(0xFF10B981).withValues(alpha: 0.6)
+                : (isRemote || skill.sourcePath != null
+                      ? c.accent.withValues(alpha: 0.38)
+                      : c.border.withValues(alpha: 0.55)),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  isRemote
+                      ? LucideIcons.globe
+                      : (skill.sourcePath != null
+                            ? LucideIcons.file_text
+                            : LucideIcons.sparkles),
+                  size: 13,
+                  color: isRemote ? const Color(0xFF10B981) : c.accent,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    skill.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: c.fg,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5.5,
+                    vertical: 1.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: (isRemote ? c.accent : c.muted).withValues(
+                      alpha: 0.14,
+                    ),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Text(
+                    scopeBadge,
+                    style: TextStyle(
+                      fontFamily: mono,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w600,
+                      color: isRemote ? c.accent : c.muted,
+                    ),
+                  ),
+                ),
+                if (meta != null &&
+                    hasUpdate &&
+                    meta.latestKnownTag != null) ...[
+                  const SizedBox(width: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981).withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Text(
+                      '→ ${meta.latestKnownTag}',
+                      style: TextStyle(
+                        fontFamily: mono,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF10B981),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            if (isRemote || skill.resources.isNotEmpty) ...[
+              const SizedBox(height: 2.5),
+              Text(
+                [
+                  if (meta != null && meta.repo.isNotEmpty) meta.repo,
+                  if (skill.resources.isNotEmpty)
+                    '${skill.resources.length} файлов (references/scripts)',
+                ].join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: mono,
+                  fontSize: 9.2,
+                  color: c.muted,
+                ),
+              ),
+            ],
+            if (skill.description.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                skill.description,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(
+                  fontSize: 10.5,
+                  color: c.muted,
+                  height: 1.32,
+                ),
+              ),
+            ],
+            if (meta != null && meta.repo.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 5,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  _skillActionPill(
+                    icon: meta.autoUpdate
+                        ? LucideIcons.check
+                        : LucideIcons.refresh_cw,
+                    label: meta.autoUpdate ? 'Автообновление' : 'Авто: выкл',
+                    color: meta.autoUpdate
+                        ? const Color(0xFF10B981)
+                        : c.muted,
+                    onTap: isBusy
+                        ? null
+                        : () => ref
+                              .read(remoteSkillRegistryProvider.notifier)
+                              .toggleAutoUpdate(meta.id, !meta.autoUpdate),
+                  ),
+                  _skillActionPill(
+                    icon: LucideIcons.refresh_cw,
+                    label: isBusy
+                        ? 'Обновление…'
+                        : (hasUpdate ? 'Обновить сейчас' : 'Проверить'),
+                    color: hasUpdate ? const Color(0xFF10B981) : c.accent,
+                    loading: isBusy,
+                    onTap: isBusy
+                        ? null
+                        : () async {
+                            final res = await ref
+                                .read(remoteSkillRegistryProvider.notifier)
+                                .updateSingleSkill(meta.id);
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(res.message),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                          },
+                  ),
+                  if (skill.sourcePath != null)
+                    _skillActionPill(
+                      icon: LucideIcons.file_text,
+                      label: 'SKILL.md',
+                      color: c.muted,
+                      onTap: () {
+                        ref
+                            .read(editorProvider.notifier)
+                            .openFile(skill.sourcePath!);
+                        _closeMobileDrawerIfNeeded();
+                      },
+                    ),
+                  _skillActionPill(
+                    icon: LucideIcons.trash_2,
+                    label: 'Удалить',
+                    color: c.error,
+                    onTap: isBusy
+                        ? null
+                        : () => _confirmDeleteRemoteSkill(meta, c),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _skillActionPill({
+    required IconData icon,
+    required String label,
+    required Color color,
+    bool loading = false,
+    VoidCallback? onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: color.withValues(alpha: 0.3)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (loading)
+              SizedBox(
+                width: 10,
+                height: 10,
+                child: CircularProgressIndicator(
+                  strokeWidth: 1.6,
+                  color: color,
+                ),
+              )
+            else
+              Icon(icon, size: 10.5, color: color),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteRemoteSkill(
+    InstalledRemoteSkillMeta meta,
+    ({
+      Color bg,
+      Color card,
+      Color fg,
+      Color muted,
+      Color accent,
+      Color onAccent,
+      Color border,
+      Color error,
+    })
+    c,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: c.card,
+        title: Text(
+          'Удалить скилл?',
+          style: GoogleFonts.inter(
+            color: c.fg,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        content: Text(
+          'Скилл «${meta.id}» (${meta.repo}) будет удалён из глобальной папки скиллов. Его можно будет установить снова в любой момент.',
+          style: GoogleFonts.inter(color: c.muted, fontSize: 12.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('Отмена', style: TextStyle(color: c.muted)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('Удалить', style: TextStyle(color: c.error)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(remoteSkillRegistryProvider.notifier).removeSkill(meta.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Скилл «${meta.id}» удалён'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  Future<void> _showInstallGitHubSkillDialog(
+    ({
+      Color bg,
+      Color card,
+      Color fg,
+      Color muted,
+      Color accent,
+      Color onAccent,
+      Color border,
+      Color error,
+    })
+    c,
+  ) async {
+    final ctrl = TextEditingController();
+    var autoUpdate = true;
+    String? errorText;
+    var installing = false;
+
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            backgroundColor: c.card,
+            title: Row(
+              children: [
+                Icon(LucideIcons.cloud_download, size: 17, color: c.accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Установить скилл с GitHub',
+                    style: GoogleFonts.inter(
+                      color: c.fg,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            content: SingleChildScrollView(
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Text(
+                    'Вставьте ссылку или owner/repo репозитория с SKILL.md. QuantumIDE скачает последний релиз и будет автоматически обновлять скилл.',
+                    style: GoogleFonts.inter(
+                      color: c.muted,
+                      fontSize: 11.5,
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: ctrl,
+                    autofocus: true,
+                    style: GoogleFonts.inter(color: c.fg, fontSize: 12.5),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: 'asimawdah/material-expressive-skill',
+                      hintStyle: TextStyle(
+                        color: c.muted.withValues(alpha: 0.65),
+                        fontSize: 12,
+                      ),
+                      errorText: errorText,
+                      filled: true,
+                      fillColor: c.bg,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: c.border),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
                     children: [
-                      Icon(
-                        skill.sourcePath != null
-                            ? LucideIcons.file_text
-                            : LucideIcons.sparkles,
-                        size: 13,
-                        color: c.accent,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          skill.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: c.fg,
+                      for (final f in RemoteSkillRegistryService.featuredSkills)
+                        ActionChip(
+                          visualDensity: VisualDensity.compact,
+                          backgroundColor: c.accent.withValues(alpha: 0.12),
+                          side: BorderSide(
+                            color: c.accent.withValues(alpha: 0.35),
                           ),
+                          label: Text(
+                            f.repo,
+                            style: TextStyle(fontSize: 10, color: c.accent),
+                          ),
+                          onPressed: installing
+                              ? null
+                              : () {
+                                  ctrl.text = f.repo;
+                                  setDialogState(() => errorText = null);
+                                },
                         ),
-                      ),
-                      Text(
-                        skill.sourcePath != null ? 'проект' : 'встроен',
-                        style: TextStyle(
-                          fontFamily: mono,
-                          fontSize: 9,
-                          color: c.muted,
-                        ),
-                      ),
                     ],
                   ),
-                  const SizedBox(height: 3),
-                  Text(
-                    skill.description,
-                    style: GoogleFonts.inter(
-                      fontSize: 10.5,
-                      color: c.muted,
-                      height: 1.32,
+                  const SizedBox(height: 6),
+                  CheckboxListTile(
+                    value: autoUpdate,
+                    onChanged: installing
+                        ? null
+                        : (v) => setDialogState(() => autoUpdate = v ?? true),
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    activeColor: c.accent,
+                    title: Text(
+                      'Автообновление при выходе новых релизов',
+                      style: GoogleFonts.inter(color: c.fg, fontSize: 11.5),
                     ),
                   ),
                 ],
               ),
             ),
+            actions: [
+              TextButton(
+                onPressed: installing ? null : () => Navigator.of(ctx).pop(),
+                child: Text('Отмена', style: TextStyle(color: c.muted)),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: c.accent,
+                  foregroundColor: c.onAccent,
+                ),
+                onPressed: installing
+                    ? null
+                    : () async {
+                        final input = ctrl.text.trim();
+                        if (RemoteSkillRegistryService.normalizeGitHubRepo(
+                              input,
+                            ) ==
+                            null) {
+                          setDialogState(
+                            () => errorText =
+                                'Введите owner/repo или URL github.com',
+                          );
+                          return;
+                        }
+                        setDialogState(() {
+                          installing = true;
+                          errorText = null;
+                        });
+                        try {
+                          final meta = await ref
+                              .read(remoteSkillRegistryProvider.notifier)
+                              .installFromGitHub(
+                                input,
+                                autoUpdate: autoUpdate,
+                              );
+                          if (!ctx.mounted) return;
+                          Navigator.of(ctx).pop();
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Установлен скилл «${meta.id}» (${meta.displayVersion})',
+                              ),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        } catch (e) {
+                          if (!ctx.mounted) return;
+                          setDialogState(() {
+                            installing = false;
+                            errorText = '$e';
+                          });
+                        }
+                      },
+                icon: installing
+                    ? SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: c.onAccent,
+                        ),
+                      )
+                    : const Icon(LucideIcons.download, size: 13),
+                label: Text(installing ? 'Загрузка…' : 'Установить'),
+              ),
+            ],
           ),
-      ],
-    );
+        ),
+      );
+    } finally {
+      ctrl.dispose();
+    }
   }
 }
 

@@ -16,6 +16,8 @@ class Skill {
     required this.description,
     required this.instructions,
     this.sourcePath,
+    this.baseDir,
+    this.version,
     this.keywords = const [],
     this.resources = const [],
   });
@@ -25,11 +27,22 @@ class Skill {
   final String description;
   final String instructions;
   final String? sourcePath;
+  final String? baseDir;
+  final String? version;
   final List<String> keywords;
 
   /// Relative paths of helper files inside the skill folder (`scripts/...`,
-  /// `references/...`).
+  /// `references/...`, `templates/...`, `examples/...`).
   final List<String> resources;
+
+  /// Effective root directory on disk containing `SKILL.md` and bundled files.
+  String? get effectiveBaseDir {
+    if (baseDir != null && baseDir!.trim().isNotEmpty) return baseDir;
+    if (sourcePath != null && sourcePath!.trim().isNotEmpty) {
+      return File(sourcePath!).parent.path;
+    }
+    return null;
+  }
 }
 
 class SkillRegistry {
@@ -93,17 +106,22 @@ class SkillRegistry {
   String formatCatalog() {
     if (_skills.isEmpty) return '';
     final b = StringBuffer(
-      'Available skills (call `useSkill` with the skill id to load full instructions):\n',
+      'Available skills (call `useSkill` with the skill id to load full instructions, or pass `file` to read a bundled reference/template):\n',
     );
     for (final s in _skills.values) {
       final desc = s.description.isEmpty ? s.name : s.description;
-      b.writeln('- `${s.id}`: $desc');
+      final metaParts = <String>[
+        if (s.version != null && s.version!.isNotEmpty) 'v${s.version}',
+        if (s.resources.isNotEmpty) '${s.resources.length} files',
+      ];
+      final meta = metaParts.isEmpty ? '' : ' (${metaParts.join(', ')})';
+      b.writeln('- `${s.id}`$meta: $desc');
     }
     return b.toString().trimRight();
   }
 
   /// Parses a `SKILL.md` file with optional YAML frontmatter (`name`,
-  /// `description`, `keywords`).
+  /// `description`, `keywords`, `version` / `metadata.version`).
   static Skill? parseSkillFile(File file) {
     final String raw;
     try {
@@ -116,6 +134,7 @@ class SkillRegistry {
     final folder = file.parent.path.split(RegExp(r'[/\\]')).last;
     var name = folder;
     var description = '';
+    String? version;
     var body = raw;
     final explicitKeywords = <String>[];
 
@@ -133,8 +152,16 @@ class SkillRegistry {
           r'^keywords:\s*\[([^\]]*)\]',
           multiLine: true,
         ).firstMatch(fm);
+        final verM = RegExp(
+          r'^\s*version:\s*(.+)$',
+          multiLine: true,
+        ).firstMatch(fm);
         if (nameM != null) name = _unquote(nameM.group(1)!);
         if (descM != null) description = _unquote(descM.group(1)!);
+        if (verM != null) {
+          final parsedVer = _unquote(verM.group(1)!);
+          if (parsedVer.isNotEmpty) version = parsedVer;
+        }
         if (kwM != null) {
           explicitKeywords.addAll(
             kwM
@@ -147,13 +174,15 @@ class SkillRegistry {
       }
     }
 
-    final resources = _listResources(file.parent);
+    final resources = listResources(file.parent);
     return Skill(
       id: folder,
       name: name,
       description: description,
       instructions: body,
       sourcePath: file.path,
+      baseDir: file.parent.path,
+      version: version,
       keywords: explicitKeywords,
       resources: resources,
     );
@@ -162,9 +191,15 @@ class SkillRegistry {
   static String _unquote(String s) =>
       s.trim().replaceAll(RegExp('^["\']|["\']\$'), '').trim();
 
-  static List<String> _listResources(Directory dir) {
+  static List<String> listResources(Directory dir, {int maxCount = 80}) {
     final found = <String>[];
-    for (final sub in const ['scripts', 'references', 'examples', 'resources']) {
+    for (final sub in const [
+      'scripts',
+      'references',
+      'templates',
+      'examples',
+      'resources',
+    ]) {
       final d = Directory('${dir.path}${Platform.pathSeparator}$sub');
       if (!d.existsSync()) continue;
       try {
@@ -172,10 +207,11 @@ class SkillRegistry {
           if (e is File) {
             final rel = e.path.substring(dir.path.length + 1);
             found.add(rel.replaceAll('\\', '/'));
-            if (found.length >= 25) return found;
+            if (found.length >= maxCount) break;
           }
         }
       } catch (_) {}
+      if (found.length >= maxCount) break;
     }
     found.sort();
     return found;
@@ -184,22 +220,37 @@ class SkillRegistry {
 
 /// On-demand skill loader tool (`useSkill`).
 class UseSkillTool extends Tool {
-  const UseSkillTool(this.registry);
+  const UseSkillTool(this.registry, {this.resolveShellPath});
 
   final SkillRegistry registry;
+
+  /// Optional mapper converting host skill directory paths to the shell/PRoot
+  /// path visible to `runCommand` (e.g. `/root/projects/.quantum/skills/...`).
+  final String Function(String hostPath)? resolveShellPath;
+
+  static const int _maxResourceChars = 24000;
 
   @override
   ToolSpec get spec => const ToolSpec(
     name: 'useSkill',
     description:
         'Load the full instructions (SKILL.md) of an available skill by id or '
-        'name. Omit `name` to list all available skills.',
+        'name, or read a specific bundled reference/template/script inside '
+        'that skill by passing `file` (e.g. "references/flutter-recipes.md"). '
+        'Omit `name` to list all available skills.',
     parameters: {
       'type': 'object',
       'properties': {
         'name': {
           'type': 'string',
           'description': 'Skill id or name from the Available skills catalog.',
+        },
+        'file': {
+          'type': 'string',
+          'description':
+              'Optional relative path inside the skill folder (e.g. '
+              '"references/flutter-recipes.md", "templates/design-brief.md") '
+              'to read on demand.',
         },
       },
     },
@@ -214,6 +265,7 @@ class UseSkillTool extends Tool {
   @override
   Future<ToolOutcome> run(Map<String, Object?> args, ToolContext context) async {
     final query = args['name']?.toString().trim() ?? '';
+    final requestedFile = args['file']?.toString().trim() ?? '';
     if (query.isEmpty) {
       final catalog = registry.formatCatalog();
       return ToolOutcome.ok(
@@ -230,15 +282,110 @@ class UseSkillTool extends Tool {
             : 'Available skill ids: $ids.',
       );
     }
+
+    if (requestedFile.isNotEmpty) {
+      return _readSkillResource(skill, requestedFile);
+    }
+
+    final verLabel =
+        (skill.version != null && skill.version!.isNotEmpty)
+            ? ' v${skill.version}'
+            : '';
     final b = StringBuffer()
-      ..writeln('# Skill: ${skill.name} (`${skill.id}`)')
-      ..writeln(skill.instructions);
+      ..writeln('# Skill: ${skill.name} (`${skill.id}`$verLabel)');
+    final hostDir = skill.effectiveBaseDir;
+    if (hostDir != null && hostDir.isNotEmpty) {
+      final shellDir = resolveShellPath != null
+          ? resolveShellPath!(hostDir)
+          : hostDir;
+      b.writeln('Skill directory (for scripts): `$shellDir`');
+      b.writeln();
+    }
+    b.writeln(skill.instructions);
     if (skill.resources.isNotEmpty) {
-      b.writeln('\nBundled resources:');
+      b.writeln('\nBundled resources (${skill.resources.length} files):');
       for (final r in skill.resources) {
-        b.writeln('- $r');
+        b.writeln('- `$r`');
       }
+      b.writeln(
+        '\nTo read any resource above on demand, call '
+        '`useSkill(name: "${skill.id}", file: "<relative-path>")`.',
+      );
     }
     return ToolOutcome.ok(b.toString().trimRight());
+  }
+
+  ToolOutcome _readSkillResource(Skill skill, String rawRelPath) {
+    final baseDirPath = skill.effectiveBaseDir;
+    if (baseDirPath == null || baseDirPath.isEmpty) {
+      return ToolOutcome.error(
+        'Skill "${skill.id}" is built-in and has no bundled files on disk.',
+      );
+    }
+
+    var rel = rawRelPath.replaceAll('\\', '/').trim();
+    while (rel.startsWith('./')) {
+      rel = rel.substring(2);
+    }
+    if (rel.isEmpty ||
+        rel.startsWith('/') ||
+        RegExp(r'^[a-zA-Z]:').hasMatch(rel)) {
+      return ToolOutcome.error(
+        'Invalid relative skill file path: "$rawRelPath".',
+        hint: 'Pass a relative path such as "references/flutter-recipes.md".',
+      );
+    }
+    final segments = rel.split('/');
+    if (segments.any((s) => s == '..' || s.isEmpty)) {
+      return ToolOutcome.error(
+        'Path traversal is not allowed in skill resource path: "$rawRelPath".',
+      );
+    }
+
+    final baseDir = Directory(baseDirPath);
+    if (!baseDir.existsSync()) {
+      return ToolOutcome.error(
+        'Skill directory does not exist on disk: "$baseDirPath".',
+      );
+    }
+
+    final target = File(
+      '$baseDirPath${Platform.pathSeparator}${segments.join(Platform.pathSeparator)}',
+    );
+    if (!target.existsSync()) {
+      final sample = skill.resources.take(12).join(', ');
+      return ToolOutcome.error(
+        'Resource "$rel" not found in skill "${skill.id}".',
+        hint: sample.isEmpty
+            ? 'This skill has no bundled resource files.'
+            : 'Available resources: $sample${skill.resources.length > 12 ? ', ...' : ''}',
+      );
+    }
+
+    try {
+      final canonicalBase = baseDir.resolveSymbolicLinksSync();
+      final canonicalTarget = target.resolveSymbolicLinksSync();
+      final prefix = canonicalBase.endsWith(Platform.pathSeparator)
+          ? canonicalBase
+          : '$canonicalBase${Platform.pathSeparator}';
+      if (!canonicalTarget.startsWith(prefix)) {
+        return ToolOutcome.error(
+          'Resolved resource path escapes skill directory: "$rawRelPath".',
+        );
+      }
+
+      var text = target.readAsStringSync();
+      if (text.length > _maxResourceChars) {
+        text =
+            '${text.substring(0, _maxResourceChars)}\n\n... [truncated after $_maxResourceChars chars]';
+      }
+      return ToolOutcome.ok(
+        '# Skill resource: `${skill.id}/$rel`\n\n$text',
+      );
+    } catch (e) {
+      return ToolOutcome.error(
+        'Failed to read skill resource "$rel": $e',
+      );
+    }
   }
 }

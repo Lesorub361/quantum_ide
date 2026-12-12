@@ -15,6 +15,7 @@ import 'package:quantum_ide/core/db/app_database.dart';
 import 'package:quantum_ide/core/models/chat_models.dart';
 import 'package:quantum_ide/core/services/cli_installer_service.dart';
 import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
+import 'package:quantum_ide/core/services/remote_skill_registry_service.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/utils/shell_utils.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
@@ -1346,6 +1347,48 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
 
     switch (cmd) {
       case '/skills':
+        final trimmedArg = arg.trim();
+        if (trimmedArg.toLowerCase() == 'update' ||
+            trimmedArg.toLowerCase() == 'check') {
+          final summary = await ref
+              .read(remoteSkillRegistryProvider.notifier)
+              .checkAndUpdateAll(silent: false, forceDownload: true);
+          final b = StringBuffer('**Проверка обновлений скиллов**:\n');
+          if (summary.checked == 0) {
+            b.writeln('Нет установленных GitHub-скиллов для обновления.');
+          } else {
+            b.writeln(
+              'Проверено: ${summary.checked} · обновлено: ${summary.updated} · актуально: ${summary.upToDate}'
+              '${summary.failed > 0 ? ' · ошибок: ${summary.failed}' : ''}',
+            );
+            for (final label in summary.updatedLabels) {
+              b.writeln('- Обновлён: `$label`');
+            }
+            for (final err in summary.errors) {
+              b.writeln('- Ошибка: $err');
+            }
+          }
+          _appendInfoTurn(trimmed, b.toString().trimRight());
+          return true;
+        }
+        if (trimmedArg.toLowerCase().startsWith('install ')) {
+          final repoArg = trimmedArg.substring('install '.length).trim();
+          try {
+            final installed = await ref
+                .read(remoteSkillRegistryProvider.notifier)
+                .installFromGitHub(repoArg);
+            _appendInfoTurn(
+              trimmed,
+              'Установлен скилл `${installed.id}` (${installed.displayVersion}) из `${installed.repo}`. Автообновление включено.',
+            );
+          } catch (e) {
+            _appendInfoTurn(
+              trimmed,
+              'Не удалось установить скилл из `$repoArg`: $e',
+            );
+          }
+          return true;
+        }
         final workspace = ref.read(workspaceProvider).currentPath ?? '';
         final skills = RoxumSkillLoader.loadAllSkills(workspace);
         if (skills.isEmpty) {
@@ -1354,12 +1397,22 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         }
         final b = StringBuffer('**Доступные скиллы (${skills.length})**:\n');
         for (final s in skills) {
-          final src = s.sourcePath != null ? 'SKILL.md' : 'встроенный';
+          final ver = s.version != null && s.version!.isNotEmpty
+              ? ' v${s.version}'
+              : '';
+          final src = s.repo != null && s.repo!.isNotEmpty
+              ? 'GitHub: ${s.repo}$ver'
+              : (s.sourcePath != null
+                  ? '${s.scope == 'project' ? 'проект' : 'глобальный'} SKILL.md$ver'
+                  : 'встроенный');
+          final files =
+              s.resources.isNotEmpty ? ', ${s.resources.length} файлов' : '';
           final desc = s.description.isEmpty ? s.name : s.description;
-          b.writeln('- `${s.id}` ($src) — $desc');
+          b.writeln('- `${s.id}` ($src$files) — $desc');
         }
         b.writeln(
-          '\nАгент подгружает полные инструкции по мере необходимости через `useSkill`.',
+          '\nАгент подгружает полные инструкции и `references/` по мере необходимости через `useSkill`.\n'
+          'Команды: `/skills update` · `/skills install owner/repo`',
         );
         _appendInfoTurn(trimmed, b.toString().trimRight());
         return true;
@@ -2141,8 +2194,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final personaKey = activePersona == null
           ? ''
           : '${activePersona.id}:${activePersona.systemPrompt.hashCode}';
+      final skillsRev = ref.read(remoteSkillRegistryProvider).revision;
       final promptCacheKey =
-          '$sessionId::$promptKind::$workspace::$personaKey::${deferredMcpCatalog.hashCode}';
+          '$sessionId::$promptKind::$workspace::$personaKey::$skillsRev::${deferredMcpCatalog.hashCode}';
       var systemPrompt = _sessionFrozenSystemPrompt[promptCacheKey];
       if (systemPrompt == null) {
         final staticRules = _loadStaticProjectRules(workspace);
@@ -2359,7 +2413,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                 description: s.description,
                 instructions: s.instructions,
                 sourcePath: s.sourcePath,
+                baseDir: s.baseDir,
+                version: s.version,
                 keywords: s.keywords,
+                resources: s.resources,
               ),
           ],
         );
@@ -2388,7 +2445,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           },
         );
         extraCoreTools.addAll([
-          qa.UseSkillTool(skillRegistry),
+          qa.UseSkillTool(
+            skillRegistry,
+            resolveShellPath: (hostPath) => runtime.toProotPath(hostPath),
+          ),
           qa.UpdatePlanTool(planStore),
         ]);
       }

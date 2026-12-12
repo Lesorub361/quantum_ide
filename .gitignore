@@ -45,6 +45,7 @@ app.*.map.json
 /android/app/release
 .quantum/
 *.zip
+!/assets/skills/*.zip
 *.apk
 *.aab
 android/gradle-8.0-bin.zip

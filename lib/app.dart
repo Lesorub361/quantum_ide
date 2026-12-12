@@ -5,6 +5,7 @@ import 'core/theme/app_theme.dart';
 
 import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'core/providers/locale_provider.dart';
+import 'core/services/remote_skill_registry_service.dart';
 import 'core/services/settings_service.dart';
 
 import 'features/terminal/conduit/conduit_appearance_sheet.dart';
@@ -14,6 +15,9 @@ class QuantumApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Seed bundled offline skills and schedule background GitHub release checks.
+    ref.read(remoteSkillRegistryProvider);
+
     final locale = ref.watch(localeProvider);
     final settings = ref.watch(settingsProvider);
 
