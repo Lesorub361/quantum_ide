@@ -1912,7 +1912,6 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
               _controller.currentlySelectedSuggestion = null;
               return SizedBox.shrink();
             }
-            final completionScrlCtrl = ScrollController();
             final viewportRender = _editorViewportKey.currentContext
                 ?.findRenderObject();
             if (viewportRender is! RenderBox || !viewportRender.hasSize) {
@@ -1923,37 +1922,59 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
             final mediaQuery = MediaQuery.of(context);
             final screenWidth = mediaQuery.size.width;
             final screenHeight = mediaQuery.size.height;
+            final keyboardTop = screenHeight - mediaQuery.viewInsets.bottom;
+            final safeTop = viewportRect.top + 4.0;
+            final safeBottom = min(viewportRect.bottom, keyboardTop) - 6.0;
             final caret = viewportOrigin + offset;
             final desiredWidth = screenWidth < 700
-                ? screenWidth * 0.63
-                : screenWidth * 0.3;
-            final suggestionWidth = min(
-              min(desiredWidth, 400.0),
-              viewportRect.width,
+                ? min(screenWidth * 0.72, 320.0)
+                : min(screenWidth * 0.34, 380.0);
+            final maxAvailWidth = max(120.0, viewportRect.width - 12.0);
+            final suggestionWidth = min(desiredWidth, maxAvailWidth);
+            final itemExtent = _suggestionStyle.itemHeight ?? 28.0;
+            final maxAllowedHeight = screenWidth < 700 ? 220.0 : 280.0;
+            final rawDesiredHeight = min(
+              sugg.length * itemExtent + 6.0,
+              maxAllowedHeight,
             );
-            final itemExtent = _suggestionStyle.itemHeight ?? 24.0;
-            final estimatedHeight = min(sugg.length * itemExtent, 400.0);
 
             double adjustedLeft = caret.dx;
-            if (adjustedLeft + suggestionWidth > viewportRect.right) {
-              adjustedLeft = viewportRect.right - suggestionWidth;
+            if (adjustedLeft + suggestionWidth > viewportRect.right - 6.0) {
+              adjustedLeft = viewportRect.right - suggestionWidth - 6.0;
             }
-            if (adjustedLeft < viewportRect.left) {
-              adjustedLeft = viewportRect.left;
+            if (adjustedLeft < viewportRect.left + 6.0) {
+              adjustedLeft = viewportRect.left + 6.0;
             }
 
             final fontSize = widget.codeForgeStyling.textStyle?.fontSize ?? 14;
-            final spaceBelow = screenHeight - caret.dy - fontSize - 10;
-            final spaceAbove = caret.dy - 10;
+            final lineHeight = fontSize *
+                (widget.codeForgeStyling.textStyle?.height ?? 1.4);
+            final spaceBelow = max(0.0, safeBottom - (caret.dy + lineHeight + 4.0));
+            final spaceAbove = max(0.0, (caret.dy - 4.0) - safeTop);
             final shouldPositionAbove =
-                estimatedHeight > spaceBelow && spaceAbove > estimatedHeight;
+                spaceBelow < rawDesiredHeight && spaceAbove > spaceBelow;
+            final availableVertical = shouldPositionAbove
+                ? spaceAbove
+                : spaceBelow;
+            final popupHeight = min(
+              rawDesiredHeight,
+              max(itemExtent + 6.0, availableVertical),
+            );
+            final estimatedHeight = popupHeight;
 
             double top;
             if (shouldPositionAbove) {
-              top = caret.dy - estimatedHeight - 10;
+              top = (caret.dy - popupHeight - 4.0).clamp(
+                safeTop,
+                max(safeTop, safeBottom - popupHeight),
+              );
             } else {
-              top = caret.dy + fontSize + 10;
+              top = (caret.dy + lineHeight + 4.0).clamp(
+                safeTop,
+                max(safeTop, safeBottom - popupHeight),
+              );
             }
+            final completionScrlCtrl = ScrollController();
 
             return ValueListenableBuilder(
               valueListenable: _controller.selectedSuggestionNotifier,
@@ -1967,20 +1988,20 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                       left: adjustedLeft,
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
-                          maxHeight: 400,
-                          maxWidth: 400,
-                          minWidth: 70,
+                          maxHeight: popupHeight,
+                          maxWidth: suggestionWidth,
+                          minWidth: 120,
                         ),
                         child: Card(
                           shape: _suggestionStyle.shape,
                           elevation: _suggestionStyle.elevation,
                           color: _suggestionStyle.backgroundColor,
+                          clipBehavior: Clip.antiAlias,
                           margin: EdgeInsets.zero,
                           child: RawScrollbar(
                             thumbVisibility: true,
-                            thumbColor: _editorTheme['root']!.color!.withAlpha(
-                              80,
-                            ),
+                            thumbColor: (_editorTheme['root']?.color ?? Colors.white)
+                                .withAlpha(80),
                             interactive: true,
                             controller: _suggScrollController,
                             child: ListView.builder(

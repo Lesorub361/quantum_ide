@@ -385,11 +385,19 @@ class ReadOutputTool extends Tool {
   ToolSpec get spec => ToolSpec(
     name: 'readOutput',
     description:
-        'Read a slice of a previously saved large tool output by its id.',
+        'Read a slice of a previously saved large tool output by its id. '
+        'offset and limit are CHARACTER counts (NOT line numbers); omit limit '
+        'to read 6000 characters per call.',
     parameters: _schema({
-      'id': {'type': 'string'},
-      'offset': {'type': 'integer'},
-      'limit': {'type': 'integer'},
+      'id': {'type': 'string', 'description': 'Saved output id (e.g. out1).'},
+      'offset': {
+        'type': 'integer',
+        'description': '0-based character offset (default 0).',
+      },
+      'limit': {
+        'type': 'integer',
+        'description': 'Max characters to return (default 6000, max 20000).',
+      },
     }, required: ['id']),
   );
 

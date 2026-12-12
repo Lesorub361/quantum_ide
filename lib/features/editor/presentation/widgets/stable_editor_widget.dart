@@ -5,6 +5,7 @@ import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/models/code_diagnostic.dart';
@@ -77,6 +78,9 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
   Timer? _aiTimer;
   CancelToken? _aiCancel;
   int _seenVersion = 0;
+  int _seenLength = 0;
+  int _seenLine = -1;
+  String _seenComposing = '';
   int _aiVersion = -1;
 
   static final Map<String, Map<String, TextStyle>> _themeStyles = {
@@ -112,6 +116,8 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
       lsp: ref.read(lspServiceProvider),
     );
     _seenVersion = c.contentVersion;
+    _seenLength = c.length;
+    _seenLine = c.cursorLine;
     c.addListener(_onControllerChanged);
 
     _pushDiagnostics(widget.file.diagnostics);
@@ -153,18 +159,53 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
   void _onControllerChanged() {
     final c = _controller;
     final version = c.contentVersion;
-    if (version == _seenVersion) return;
-    _seenVersion = version;
+    final composingText = c.imeComposition?.displayText ?? '';
+    final curLine = c.cursorLine;
 
-    // Подсказки и AI запускаем только на «человеческий» ввод. Программные
-    // замены (агент, перезагрузка с диска) меняют весь документ сразу.
+    if (version == _seenVersion && composingText == _seenComposing) {
+      // Cursor moved without editing text: dismiss stale suggestions if user
+      // jumped to another line or created a selection.
+      if ((!c.selection.isCollapsed || curLine != _seenLine) &&
+          c.suggestionsNotifier.value != null) {
+        _suggestions.dismiss();
+      }
+      _seenLine = curLine;
+      return;
+    }
+
+    final prevLength = _seenLength;
+    _seenVersion = version;
+    _seenLength = c.length;
+    _seenComposing = composingText;
+    _seenLine = curLine;
+
+    // CodeForge buffers normal single-line keystrokes in `_bufferLineText`
+    // (`isBufferActive == true`) WITHOUT setting `dirtyRegion`, whereas full
+    // document reloads set `dirtyRegion = 0..length` with `isBufferActive == false`.
     final region = c.dirtyRegion;
-    final isTyping = region != null && (region.end - region.start) <= 200;
-    if (!isTyping) {
+    final lengthDelta = (c.length - prevLength).abs();
+    final isFullReload = !c.isBufferActive &&
+        composingText.isEmpty &&
+        region != null &&
+        region.start == 0 &&
+        region.end == c.length &&
+        lengthDelta > 64;
+    if (isFullReload) {
       _suggestions.dismiss();
       return;
     }
-    if (widget.settings.autoCompletion) _suggestions.onTextChanged();
+
+    final isSingleLineEdit = c.isBufferActive ||
+        composingText.isNotEmpty ||
+        (region != null && (region.end - region.start) <= 2) ||
+        lengthDelta <= 2;
+
+    if (widget.settings.autoCompletion && isSingleLineEdit) {
+      _suggestions.onTextChanged();
+    } else if (!isSingleLineEdit) {
+      // Multi-char replacement (e.g. accepting a completion or pasting a block).
+      _suggestions.dismiss();
+    }
     _scheduleAiCompletion();
   }
 
@@ -414,7 +455,54 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
           unfoldedIconColor: palette?.subtleForeground ?? muted,
           foldedLineHighlightColor: accent.withValues(alpha: 0.10),
         ),
+        suggestionStyle: SuggestionStyle(
+          elevation: 8,
+          backgroundColor: palette?.panelElevatedFor(brightness) ??
+              Theme.of(context).colorScheme.surfaceContainerHigh,
+          focusColor: accent.withValues(alpha: isDark ? 0.24 : 0.18),
+          selectedBackgroundColor: accent.withValues(alpha: isDark ? 0.24 : 0.18),
+          hoverColor: accent.withValues(alpha: 0.12),
+          splashColor: accent.withValues(alpha: 0.22),
+          borderColor: palette?.hairlineFor(brightness) ??
+              Theme.of(context).colorScheme.outlineVariant,
+          borderWidth: 1.0,
+          itemHeight: 30.0,
+          iconSize: 15.0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: BorderSide(
+              color: palette?.hairlineFor(brightness) ??
+                  Theme.of(context).colorScheme.outlineVariant,
+              width: 1.0,
+            ),
+          ),
+          textStyle: TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 12.5,
+            color: textColor,
+          ),
+          labelTextStyle: TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w500,
+            color: textColor,
+          ),
+          detailTextStyle: TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 10.5,
+            color: muted,
+          ),
+        ),
       ),
+      lspSuggestionBuilder: (context, suggestion, isSelected) =>
+          _buildSuggestionRow(
+            suggestion: suggestion,
+            isSelected: isSelected,
+            fontFamily: fontFamily,
+            textColor: textColor,
+            mutedColor: muted,
+            accentColor: accent,
+          ),
       customCodeSnippets: _snippetsFor(file.path),
       customContextMenuItems: _contextMenuItems(context),
       finderBuilder: (context, finder) => CodeFindPanelView(controller: finder),
@@ -599,5 +687,123 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
     if (newName != null && newName.isNotEmpty) {
       ref.read(editorProvider.notifier).rename(newName);
     }
+  }
+
+  Widget _buildSuggestionRow({
+    required LspCompletion suggestion,
+    required bool isSelected,
+    required String fontFamily,
+    required Color textColor,
+    required Color mutedColor,
+    required Color accentColor,
+  }) {
+    final (IconData icon, Color color, String kindTag) = switch (suggestion.itemType) {
+      CompletionItemType.keyword => (
+          LucideIcons.key_round,
+          const Color(0xFFC084FC),
+          'kw',
+        ),
+      CompletionItemType.class_ ||
+      CompletionItemType.struct ||
+      CompletionItemType.interface => (
+          LucideIcons.box,
+          const Color(0xFFFBBF24),
+          'class',
+        ),
+      CompletionItemType.method ||
+      CompletionItemType.function ||
+      CompletionItemType.constructor => (
+          LucideIcons.braces,
+          const Color(0xFF38BDF8),
+          'fn',
+        ),
+      CompletionItemType.property ||
+      CompletionItemType.field ||
+      CompletionItemType.enumMember => (
+          LucideIcons.wrench,
+          const Color(0xFF34D399),
+          'prop',
+        ),
+      CompletionItemType.variable ||
+      CompletionItemType.constant => (
+          LucideIcons.code,
+          const Color(0xFF60A5FA),
+          'var',
+        ),
+      CompletionItemType.snippet => (
+          LucideIcons.sparkles,
+          const Color(0xFFF472B6),
+          'snip',
+        ),
+      CompletionItemType.typeParameter ||
+      CompletionItemType.enum_ => (
+          LucideIcons.tag,
+          const Color(0xFFFB923C),
+          'type',
+        ),
+      CompletionItemType.module ||
+      CompletionItemType.file ||
+      CompletionItemType.folder => (
+          LucideIcons.file_code,
+          const Color(0xFF94A3B8),
+          'mod',
+        ),
+      _ => (
+          LucideIcons.hash,
+          mutedColor,
+          'text',
+        ),
+    };
+
+    final rawDetail = suggestion.completionItem['detail']?.toString().trim();
+    final importHint = suggestion.importUri?.isNotEmpty == true
+        ? suggestion.importUri!.first
+        : null;
+    final trailingText = (rawDetail != null && rawDetail.isNotEmpty)
+        ? rawDetail
+        : (importHint ?? kindTag);
+
+    return Row(
+      children: [
+        Container(
+          width: 20,
+          height: 20,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: isSelected ? 0.25 : 0.14),
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: Icon(icon, size: 12.5, color: color),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            suggestion.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: fontFamily,
+              fontSize: 12.5,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+              color: isSelected ? accentColor : textColor,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 96),
+          child: Text(
+            trailingText,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontFamily: fontFamily,
+              fontSize: 10.5,
+              color: mutedColor.withValues(alpha: 0.85),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }

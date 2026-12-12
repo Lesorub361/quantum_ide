@@ -545,7 +545,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         _sectionHeader(context, l10n.aiAgentApiKeysHeader),
         _settingsGroup(context, [
           ...() {
-            final connections = AiConnection.decode(s.aiConnectionsJson);
+            final connections = AiConnection.allFromSettings(s);
             if (connections.isEmpty) {
               return [
                 _tile(

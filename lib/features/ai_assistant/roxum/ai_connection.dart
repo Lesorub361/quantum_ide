@@ -18,6 +18,7 @@ class AiConnection {
     this.reasoning = false,
     this.effort = 'auto',
     this.modelMetadata = const {},
+    this.discoverAllModels = false,
   });
 
   final String id;
@@ -37,8 +38,59 @@ class AiConnection {
   /// (context window, max output, modalities, reasoning, tools, pricing).
   final Map<String, RoxumModelMetadata> modelMetadata;
 
+  /// When true, `RoxumAiClient.fetchAllProviderModels` exposes the entire
+  /// remote `/models` catalog for this connection instead of only [models].
+  /// Enabled by default for legacy per-vendor keys (e.g. OpenRouter's 400+
+  /// models) and optionally for any user-added connection.
+  final bool discoverAllModels;
+
   static const kinds = ['openai', 'responses', 'anthropic', 'gemini'];
   static const efforts = ['off', 'auto', 'low', 'medium', 'high'];
+
+  static const defaultLocalBaseUrl = 'http://127.0.0.1:11434/v1';
+  static const defaultLocalModel = 'qwen2.5-coder:7b';
+
+  bool get isLegacy => id.startsWith('legacy-');
+
+  /// Stable model-option prefix for legacy keys so existing saved model IDs
+  /// (e.g. `openrouter:qwen/...`) stay valid without creating duplicates.
+  String? get legacyModelIdPrefix => switch (id) {
+        'legacy-openai' => 'openai',
+        'legacy-anthropic' => 'anthropic',
+        'legacy-gemini' => 'gemini',
+        'legacy-deepseek' => 'deepseek',
+        'legacy-openrouter' => 'openrouter',
+        'legacy-groq' => 'groq',
+        'legacy-xai' => 'xai',
+        'legacy-mistral' => 'mistral',
+        'legacy-custom' => 'custom',
+        _ => null,
+      };
+
+  /// Canonical `RoxumModelOption.id` for [modelId] on this connection.
+  String modelOptionId(String modelId) {
+    final legacyPrefix = legacyModelIdPrefix;
+    if (legacyPrefix != null) return '$legacyPrefix:$modelId';
+    return '$kind:$id:$modelId';
+  }
+
+  /// Returns true if [modelOptionId] belongs to this connection.
+  bool matchesModelId(String modelOptionId) {
+    if (modelOptionId.startsWith('$kind:$id:')) return true;
+    final legacyPrefix = legacyModelIdPrefix;
+    if (legacyPrefix != null && modelOptionId.startsWith('$legacyPrefix:')) {
+      return true;
+    }
+    return false;
+  }
+
+  /// Masked API key preview suitable for UI cards (never reveals the full key).
+  String get maskedApiKey {
+    final trimmed = apiKey.trim();
+    if (trimmed.isEmpty) return 'Без ключа';
+    if (trimmed.length <= 8) return '••••${trimmed.substring(trimmed.length > 3 ? trimmed.length - 3 : 0)}';
+    return '${trimmed.substring(0, 4)}•••${trimmed.substring(trimmed.length - 4)}';
+  }
 
   String get kindLabel => switch (kind) {
         'responses' => 'OpenAI Responses',
@@ -66,25 +118,30 @@ class AiConnection {
 
   AiConnection copyWith({
     String? name,
+    String? kind,
+    String? baseUrl,
+    String? apiKey,
     bool? images,
     bool? tools,
     bool? reasoning,
     String? effort,
     List<String>? models,
     Map<String, RoxumModelMetadata>? modelMetadata,
+    bool? discoverAllModels,
   }) {
     return AiConnection(
       id: id,
       name: name ?? this.name,
-      kind: kind,
-      baseUrl: baseUrl,
-      apiKey: apiKey,
+      kind: kind ?? this.kind,
+      baseUrl: baseUrl ?? this.baseUrl,
+      apiKey: apiKey ?? this.apiKey,
       models: models ?? this.models,
       images: images ?? this.images,
       tools: tools ?? this.tools,
       reasoning: reasoning ?? this.reasoning,
       effort: effort ?? this.effort,
       modelMetadata: modelMetadata ?? this.modelMetadata,
+      discoverAllModels: discoverAllModels ?? this.discoverAllModels,
     );
   }
 
@@ -99,6 +156,7 @@ class AiConnection {
         'tools': tools,
         'reasoning': reasoning,
         'effort': effort,
+        if (discoverAllModels) 'discoverAllModels': true,
         if (modelMetadata.isNotEmpty)
           'modelMetadata': {
             for (final e in modelMetadata.entries) e.key: e.value.toJson(),
@@ -139,6 +197,7 @@ class AiConnection {
           : inferred.reasoning,
       effort: efforts.contains(rawEffort) ? rawEffort : 'auto',
       modelMetadata: parsedMeta,
+      discoverAllModels: json['discoverAllModels'] == true,
     );
   }
 
@@ -163,11 +222,80 @@ class AiConnection {
   static AiConnection? findForModel(String? modelId, String json) {
     if (modelId == null || modelId.isEmpty) return null;
     for (final connection in decode(json)) {
-      if (modelId.startsWith('${connection.kind}:${connection.id}:')) {
+      if (connection.matchesModelId(modelId)) {
         return connection;
       }
     }
     return null;
+  }
+
+  /// Resolves the connection for [modelId] across both explicit saved
+  /// connections and legacy per-vendor API keys.
+  static AiConnection? findForModelInSettings(
+    String? modelId,
+    SettingsState settings,
+  ) {
+    if (modelId == null || modelId.isEmpty) return null;
+    for (final connection in allFromSettings(settings)) {
+      if (connection.matchesModelId(modelId)) {
+        return connection;
+      }
+    }
+    return null;
+  }
+
+  /// Finds an active OpenRouter API key from either explicit connections or
+  /// the legacy `openrouterApiKey` field.
+  static String findOpenRouterApiKey(SettingsState settings) {
+    for (final connection in allFromSettings(settings)) {
+      if (connection.baseUrl.toLowerCase().contains('openrouter.ai') &&
+          connection.apiKey.trim().isNotEmpty) {
+        return connection.apiKey.trim();
+      }
+    }
+    return settings.openrouterApiKey.trim();
+  }
+
+  /// Lightweight fingerprint of configured provider endpoints & keys to detect
+  /// when live model catalogs need refreshing (e.g. after async keystore load).
+  static String credentialsFingerprint(SettingsState settings) {
+    final all = allFromSettings(settings);
+    return all
+        .map(
+          (c) =>
+              '${c.id}|${c.kind}|${c.baseUrl.trim()}|${c.apiKey.trim().hashCode}|${c.discoverAllModels}|${c.models.length}',
+        )
+        .join(';');
+  }
+
+  static String _normalizeUrl(String url) =>
+      url.trim().toLowerCase().replaceAll(RegExp(r'/+$'), '');
+
+  /// Unified list of ALL active connections: explicit saved entries from
+  /// `settings.aiConnectionsJson` PLUS any non-duplicated legacy keys entered
+  /// in earlier versions of QuantumIDE.
+  static List<AiConnection> allFromSettings(SettingsState settings) {
+    final explicit = decode(settings.aiConnectionsJson);
+    final legacy = fromLegacySettings(settings);
+    if (legacy.isEmpty) return explicit;
+    if (explicit.isEmpty) return legacy;
+
+    final out = <AiConnection>[...explicit];
+    for (final item in legacy) {
+      final itemUrl = _normalizeUrl(item.baseUrl);
+      final itemKey = item.apiKey.trim();
+      final alreadyPresent = explicit.any(
+        (e) =>
+            e.id == item.id ||
+            (_normalizeUrl(e.baseUrl) == itemUrl &&
+                e.kind == item.kind &&
+                e.apiKey.trim() == itemKey),
+      );
+      if (!alreadyPresent) {
+        out.add(item);
+      }
+    }
+    return out;
   }
 
   /// Resolve capabilities from live API metadata -> public catalog -> fallback heuristics.
@@ -186,40 +314,128 @@ class AiConnection {
     return (images: images, tools: tools, reasoning: reasoning);
   }
 
-  /// Turns the old per-vendor keys into connections the first time the new
-  /// screen is opened.
+  /// Turns the old per-vendor keys into connections so users who entered keys
+  /// in older versions always see, edit, and manage them in the Providers UI.
   static List<AiConnection> fromLegacySettings(SettingsState s) {
     final out = <AiConnection>[];
-    void add(String id, String name, String kind, String base, String key, List<String> models) {
-      if (key.trim().isEmpty && kind != 'openai') return;
-      if (key.trim().isEmpty && !base.contains('127.0.0.1') && !base.contains('localhost')) {
-        return;
-      }
-      if (base.trim().isEmpty) return;
+    void add(
+      String id,
+      String name,
+      String kind,
+      String base,
+      String key,
+      List<String> models, {
+      bool allowEmptyKey = false,
+    }) {
+      final trimmedKey = key.trim();
+      final trimmedBase = base.trim();
+      if (trimmedBase.isEmpty) return;
+      if (trimmedKey.isEmpty && !allowEmptyKey) return;
       final facts = infer(kind, models.isEmpty ? '' : models.first);
       out.add(AiConnection(
         id: id,
         name: name,
         kind: kind,
-        baseUrl: base,
-        apiKey: key.trim(),
+        baseUrl: trimmedBase,
+        apiKey: trimmedKey,
         models: models,
         images: facts.images,
         tools: facts.tools,
         reasoning: facts.reasoning,
+        discoverAllModels: true,
       ));
     }
 
-    add('legacy-openai', 'OpenAI', 'openai', 'https://api.openai.com/v1', s.openaiApiKey, const ['gpt-4o', 'gpt-4o-mini']);
-    add('legacy-anthropic', 'Claude', 'anthropic', 'https://api.anthropic.com', s.anthropicApiKey, const ['claude-sonnet-4-20250514']);
-    add('legacy-gemini', 'Gemini', 'gemini', 'https://generativelanguage.googleapis.com', s.geminiApiKey, [s.geminiModel.isEmpty ? 'gemini-2.5-flash' : s.geminiModel]);
-    add('legacy-deepseek', 'DeepSeek', 'openai', 'https://api.deepseek.com', s.deepseekApiKey, const ['deepseek-chat', 'deepseek-reasoner']);
-    add('legacy-openrouter', 'OpenRouter', 'openai', 'https://openrouter.ai/api/v1', s.openrouterApiKey, const ['openrouter/free']);
-    add('legacy-groq', 'Groq', 'openai', 'https://api.groq.com/openai/v1', s.groqApiKey, const ['llama-3.3-70b-versatile']);
-    add('legacy-xai', 'xAI', 'openai', 'https://api.x.ai/v1', s.xaiApiKey, const ['grok-2-latest']);
-    add('legacy-mistral', 'Mistral', 'openai', 'https://api.mistral.ai/v1', s.mistralApiKey, const ['codestral-latest']);
-    if (s.customApiModel.trim().isNotEmpty && s.customApiBaseUrl.trim().isNotEmpty) {
-      add('legacy-custom', 'Локальный', 'openai', s.customApiBaseUrl.trim(), s.customApiKey, [s.customApiModel.trim()]);
+    add(
+      'legacy-openrouter',
+      'OpenRouter',
+      'openai',
+      'https://openrouter.ai/api/v1',
+      s.openrouterApiKey,
+      const [
+        'qwen/qwen-2.5-coder-32b-instruct',
+        'anthropic/claude-3.5-sonnet',
+        'google/gemini-2.5-flash',
+        'nvidia/nemotron-3.5-lightning:free',
+        'google/gemma-4-31b-it:free',
+        'nvidia/nemotron-3.5-super-vl:free',
+        'openrouter/free',
+      ],
+    );
+    add(
+      'legacy-openai',
+      'OpenAI',
+      'openai',
+      'https://api.openai.com/v1',
+      s.openaiApiKey,
+      const ['gpt-4o', 'gpt-4o-mini', 'o3-mini'],
+    );
+    add(
+      'legacy-anthropic',
+      'Anthropic',
+      'anthropic',
+      'https://api.anthropic.com',
+      s.anthropicApiKey,
+      const ['claude-sonnet-4-20250514', 'claude-3-5-haiku-latest'],
+    );
+    add(
+      'legacy-gemini',
+      'Gemini',
+      'gemini',
+      'https://generativelanguage.googleapis.com',
+      s.geminiApiKey,
+      [s.geminiModel.isEmpty ? 'gemini-2.5-flash' : s.geminiModel],
+    );
+    add(
+      'legacy-deepseek',
+      'DeepSeek',
+      'openai',
+      'https://api.deepseek.com',
+      s.deepseekApiKey,
+      const ['deepseek-chat', 'deepseek-reasoner'],
+    );
+    add(
+      'legacy-groq',
+      'Groq',
+      'openai',
+      'https://api.groq.com/openai/v1',
+      s.groqApiKey,
+      const ['llama-3.3-70b-versatile'],
+    );
+    add(
+      'legacy-xai',
+      'xAI',
+      'openai',
+      'https://api.x.ai/v1',
+      s.xaiApiKey,
+      const ['grok-2-latest'],
+    );
+    add(
+      'legacy-mistral',
+      'Mistral',
+      'openai',
+      'https://api.mistral.ai/v1',
+      s.mistralApiKey,
+      const ['codestral-latest'],
+    );
+
+    final customUrl = s.customApiBaseUrl.trim();
+    final customModel = s.customApiModel.trim();
+    final customKey = s.customApiKey.trim();
+    final hasExplicitCustom = customUrl.isNotEmpty &&
+        (customKey.isNotEmpty ||
+            customUrl != defaultLocalBaseUrl ||
+            (customModel.isNotEmpty && customModel != defaultLocalModel));
+    if (hasExplicitCustom) {
+      add(
+        'legacy-custom',
+        'Local / Custom',
+        'openai',
+        customUrl,
+        customKey,
+        [if (customModel.isNotEmpty) customModel],
+        allowEmptyKey: true,
+      );
     }
     return out;
   }

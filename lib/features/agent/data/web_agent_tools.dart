@@ -321,15 +321,23 @@ class WebAgentTools {
       );
 
       final dio = _createDio();
+      final isGitHubApi = uri.host.toLowerCase() == 'api.github.com';
       try {
         final resp = await dio.get<String>(
           rawUrl,
           options: Options(
             responseType: ResponseType.plain,
-            headers: const {
-              'Accept':
-                  'text/html,application/xhtml+xml,application/json,text/plain;q=0.9,*/*;q=0.8',
-            },
+            headers: isGitHubApi
+                ? const {
+                    'Accept': 'application/vnd.github+json',
+                    'X-GitHub-Api-Version': '2022-11-28',
+                    'User-Agent':
+                        'QuantumIDE/1.7 (https://github.com/Lesorub361/quantum_ide)',
+                  }
+                : const {
+                    'Accept':
+                        'text/html,application/xhtml+xml,application/json,text/plain;q=0.9,*/*;q=0.8',
+                  },
           ),
         );
         final status = resp.statusCode ?? 0;

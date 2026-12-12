@@ -37,6 +37,9 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
   bool _loading = false;
   String? _error;
   bool _adding = false;
+  String? _editingId;
+  bool _discoverAll = false;
+  bool _obscureKey = true;
   bool _images = true;
   bool _tools = true;
   bool _reasoning = false;
@@ -85,14 +88,85 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
     super.dispose();
   }
 
-  List<AiConnection> get _saved =>
-      AiConnection.decode(ref.watch(settingsProvider).aiConnectionsJson);
+  List<AiConnection> get _allConnections =>
+      AiConnection.allFromSettings(ref.watch(settingsProvider));
 
-  Future<void> _persist(List<AiConnection> next) async {
-    await ref
-        .read(settingsProvider.notifier)
-        .setAiConnectionsJson(AiConnection.encode(next));
+  List<AiConnection> get _explicitConnections =>
+      AiConnection.decode(ref.read(settingsProvider).aiConnectionsJson);
+
+  Future<void> _persistExplicit(
+    List<AiConnection> next, {
+    String? clearLegacyId,
+  }) async {
+    final notifier = ref.read(settingsProvider.notifier);
+    await notifier.setAiConnectionsJson(AiConnection.encode(next));
+    if (clearLegacyId != null && clearLegacyId.startsWith('legacy-')) {
+      await notifier.clearLegacyConnection(clearLegacyId);
+    }
     unawaited(ref.read(roxumChatProvider.notifier).refreshAllModels());
+  }
+
+  void _resetForm() {
+    _adding = false;
+    _editingId = null;
+    _discoverAll = false;
+    _obscureKey = true;
+    _found = const [];
+    _picked.clear();
+    _modelSearch.clear();
+    _error = null;
+    _name.clear();
+    _base.text = 'https://openrouter.ai/api/v1';
+    _key.clear();
+    _kind = 'openai';
+    _selectedPresetLabel = 'OpenRouter';
+    _images = true;
+    _tools = true;
+    _reasoning = false;
+    _effort = 'auto';
+  }
+
+  void _startAdd() {
+    setState(() {
+      _resetForm();
+      _adding = true;
+    });
+  }
+
+  void _startEdit(AiConnection item) {
+    setState(() {
+      _adding = true;
+      _editingId = item.id;
+      _name.text = item.name;
+      _base.text = item.baseUrl;
+      _key.text = item.apiKey;
+      _kind = item.kind;
+      _selectedPresetLabel = item.name;
+      _discoverAll = item.discoverAllModels;
+      _obscureKey = true;
+      _images = item.images;
+      _tools = item.tools;
+      _reasoning = item.reasoning;
+      _effort = item.effort;
+      _found = const [];
+      _picked
+        ..clear()
+        ..addAll(item.models);
+      _modelSearch.clear();
+      _error = null;
+    });
+  }
+
+  Future<void> _deleteConnection(AiConnection item) async {
+    final explicit = _explicitConnections;
+    final next = explicit.where((c) => c.id != item.id).toList();
+    if (_editingId == item.id && mounted) {
+      setState(_resetForm);
+    }
+    await _persistExplicit(
+      next,
+      clearLegacyId: item.isLegacy ? item.id : null,
+    );
   }
 
   Future<void> _loadModels() async {
@@ -116,9 +190,9 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
       if (!mounted) return;
       setState(() {
         _found = catalog;
-        _picked
-          ..clear()
-          ..addAll(catalog.take(1).map((e) => e.id));
+        if (_picked.isEmpty) {
+          _picked.addAll(catalog.take(1).map((e) => e.id));
+        }
         _loading = false;
         if (catalog.isEmpty) {
           _error = 'Сервер не вернул список моделей';
@@ -145,64 +219,105 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
   }
 
   Future<void> _patch(AiConnection item, AiConnection next) {
-    final saved = _saved;
-    return _persist([
-      for (final current in saved)
-        if (current.id == item.id) next else current,
-    ]);
+    final explicit = _explicitConnections;
+    final existsInExplicit = explicit.any((c) => c.id == item.id);
+    final updated = existsInExplicit
+        ? [
+            for (final current in explicit)
+              if (current.id == item.id) next else current,
+          ]
+        : [...explicit, next];
+    return _persistExplicit(
+      updated,
+      clearLegacyId: item.isLegacy ? item.id : null,
+    );
   }
 
-  Future<void> _saveNew() async {
+  Future<void> _saveConnection() async {
+    final trimmedBase = _base.text.trim();
     final models = _picked.where((m) => m.trim().isNotEmpty).toList();
-    if (_base.text.trim().isEmpty || models.isEmpty) {
-      setState(() => _error = 'Нужны адрес и хотя бы одна модель');
+    if (trimmedBase.isEmpty) {
+      setState(() => _error = 'Укажите базовый URL сервера');
       return;
     }
+    if (!_discoverAll && models.isEmpty) {
+      setState(
+        () => _error =
+            'Нажмите «Загрузить модели» и выберите хотя бы одну модель или включите «Все модели сервера»',
+      );
+      return;
+    }
+
+    final existing = _editingId == null
+        ? null
+        : _allConnections.cast<AiConnection?>().firstWhere(
+            (c) => c?.id == _editingId,
+            orElse: () => null,
+          );
     final metaById = <String, RoxumModelMetadata>{
+      if (existing != null) ...existing.modelMetadata,
       for (final item in _found)
         if (_picked.contains(item.id) && item.metadata.hasAnyData)
           item.id: item.metadata,
     };
-    final firstId = models.first;
+    final effectiveModels = models.isNotEmpty
+        ? models
+        : (existing != null && existing.models.isNotEmpty
+              ? existing.models
+              : const <String>[]);
+    final firstId = effectiveModels.isEmpty ? '' : effectiveModels.first;
     final facts = AiConnection.infer(
       _kind,
       firstId,
       metadata: metaById[firstId],
     );
-    final next = [
-      ..._saved,
-      AiConnection(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
-        name: _name.text.trim().isEmpty
-            ? _selectedPresetLabel
-            : _name.text.trim(),
-        kind: _kind,
-        baseUrl: _base.text.trim(),
-        apiKey: _key.text.trim(),
-        models: models,
-        images: _picked.isEmpty ? facts.images : _images,
-        tools: _picked.isEmpty ? facts.tools : _tools,
-        reasoning: _picked.isEmpty ? facts.reasoning : _reasoning,
-        effort: _effort,
-        modelMetadata: metaById,
-      ),
-    ];
-    await _persist(next);
+    final savedConnection = AiConnection(
+      id: _editingId ?? DateTime.now().microsecondsSinceEpoch.toString(),
+      name: _name.text.trim().isEmpty
+          ? _selectedPresetLabel
+          : _name.text.trim(),
+      kind: _kind,
+      baseUrl: trimmedBase,
+      apiKey: _key.text.trim(),
+      models: effectiveModels,
+      images: effectiveModels.isEmpty && !_discoverAll ? facts.images : _images,
+      tools: effectiveModels.isEmpty && !_discoverAll ? facts.tools : _tools,
+      reasoning: effectiveModels.isEmpty && !_discoverAll
+          ? facts.reasoning
+          : _reasoning,
+      effort: _effort,
+      modelMetadata: metaById,
+      discoverAllModels: _discoverAll,
+    );
+
+    final explicit = _explicitConnections;
+    final existsInExplicit = explicit.any((c) => c.id == savedConnection.id);
+    final next = existsInExplicit
+        ? [
+            for (final c in explicit)
+              if (c.id == savedConnection.id) savedConnection else c,
+          ]
+        : [...explicit, savedConnection];
+
+    await _persistExplicit(
+      next,
+      clearLegacyId: savedConnection.isLegacy ? savedConnection.id : null,
+    );
     if (!mounted) return;
-    setState(() {
-      _adding = false;
-      _found = const [];
-      _picked.clear();
-      _modelSearch.clear();
-      _error = null;
-      _key.clear();
-    });
+    setState(_resetForm);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final saved = _saved;
+    final settings = ref.watch(settingsProvider);
+    final saved = AiConnection.allFromSettings(settings);
+    final explicitIds = AiConnection.decode(
+      settings.aiConnectionsJson,
+    ).map((c) => c.id).toSet();
+    final discoveredModels = ref.watch(
+      roxumChatProvider.select((s) => s.discoveredCustomModels),
+    );
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     final query = _modelSearch.text.trim().toLowerCase();
     final filteredFound = query.isEmpty
@@ -219,7 +334,7 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: bottom),
       child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.82,
+        height: MediaQuery.sizeOf(context).height * 0.84,
         child: Column(
           children: [
             Padding(
@@ -228,10 +343,12 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
                 children: [
                   const Icon(LucideIcons.plug, size: 16),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Провайдеры',
-                      style: TextStyle(
+                      saved.isEmpty
+                          ? 'Провайдеры'
+                          : 'Провайдеры (${saved.length})',
+                      style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                       ),
@@ -263,15 +380,43 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
                         style: TextStyle(fontSize: 13),
                       ),
                     ),
-                  for (final item in saved) _connectionCard(item),
+                  for (final item in saved)
+                    _connectionCard(
+                      item,
+                      discoveredModels
+                          .where((m) => item.matchesModelId(m.id))
+                          .length,
+                      isFromLegacySlot: !explicitIds.contains(item.id),
+                    ),
                   const SizedBox(height: 8),
                   if (!_adding)
                     FilledButton.icon(
-                      onPressed: () => setState(() => _adding = true),
+                      onPressed: _startAdd,
                       icon: const Icon(LucideIcons.plus, size: 16),
                       label: const Text('Добавить'),
                     )
                   else ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _editingId == null
+                                ? 'Новое подключение'
+                                : 'Редактирование: ${_name.text.trim().isEmpty ? _selectedPresetLabel : _name.text.trim()}',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => setState(_resetForm),
+                          child: const Text('Отмена'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
                     Text(
                       'Быстрый шаблон',
                       style: TextStyle(
@@ -306,6 +451,10 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
                               _selectedPresetLabel = preset.label;
                               _kind = preset.kind;
                               _base.text = preset.url;
+                              if (_editingId == null &&
+                                  preset.label == 'OpenRouter') {
+                                _discoverAll = true;
+                              }
                               if (_name.text.trim().isEmpty ||
                                   _presets.any(
                                     (p) => p.label == _name.text.trim(),
@@ -404,16 +553,45 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
                     const SizedBox(height: 5),
                     TextField(
                       controller: _key,
-                      obscureText: true,
-                      decoration: const InputDecoration(
+                      obscureText: _obscureKey,
+                      decoration: InputDecoration(
                         hintText: 'sk-...',
-                        contentPadding: EdgeInsets.symmetric(
+                        contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 12,
                         ),
+                        suffixIcon: IconButton(
+                          onPressed: () =>
+                              setState(() => _obscureKey = !_obscureKey),
+                          icon: Icon(
+                            _obscureKey ? LucideIcons.eye : LucideIcons.eye_off,
+                            size: 16,
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
+                    SwitchListTile.adaptive(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: _discoverAll,
+                      onChanged: (v) => setState(() => _discoverAll = v),
+                      title: const Text(
+                        'Все модели сервера (авто-каталог)',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Удобно для OpenRouter и прокси: подгружает весь каталог моделей автоматически',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     Row(
                       children: [
                         OutlinedButton.icon(
@@ -433,8 +611,10 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
                         ),
                         const SizedBox(width: 8),
                         FilledButton(
-                          onPressed: _saveNew,
-                          child: const Text('Сохранить'),
+                          onPressed: _saveConnection,
+                          child: Text(
+                            _editingId == null ? 'Сохранить' : 'Обновить',
+                          ),
                         ),
                       ],
                     ),
@@ -568,15 +748,31 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
     );
   }
 
-  Widget _connectionCard(AiConnection item) {
+  Widget _connectionCard(
+    AiConnection item,
+    int liveModelCount, {
+    required bool isFromLegacySlot,
+  }) {
     final scheme = Theme.of(context).colorScheme;
+    final isEditing = _editingId == item.id;
+    final modelsSummary = item.discoverAllModels
+        ? (liveModelCount > 0
+              ? 'Все модели сервера · $liveModelCount активно'
+              : 'Все модели сервера (авто-каталог)')
+        : (item.models.isNotEmpty
+              ? item.models.join(', ')
+              : 'Модели не выбраны');
+
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.outlineVariant),
+        border: Border.all(
+          color: isEditing ? scheme.primary : scheme.outlineVariant,
+          width: isEditing ? 1.5 : 1,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -594,20 +790,20 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Flexible(
-                          child: Text(
-                            item.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13.5,
-                            ),
+                        Text(
+                          item.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
                           ),
                         ),
-                        const SizedBox(width: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 6,
@@ -629,11 +825,32 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
                             ),
                           ),
                         ),
+                        if (isFromLegacySlot)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: scheme.secondaryContainer.withValues(
+                                alpha: 0.55,
+                              ),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'Из настроек',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: scheme.onSecondaryContainer,
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      item.baseUrl,
+                      '${item.baseUrl} · ${item.maskedApiKey}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -645,16 +862,22 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
                 ),
               ),
               IconButton(
+                tooltip: 'Редактировать',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(LucideIcons.pencil, size: 15),
+                onPressed: () => _startEdit(item),
+              ),
+              IconButton(
+                tooltip: 'Удалить',
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(LucideIcons.trash_2, size: 16),
-                onPressed: () =>
-                    _persist(_saved.where((c) => c.id != item.id).toList()),
+                onPressed: () => _deleteConnection(item),
               ),
             ],
           ),
           const SizedBox(height: 4),
           Text(
-            item.models.join(', '),
+            modelsSummary,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(

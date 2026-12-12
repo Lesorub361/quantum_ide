@@ -63,8 +63,18 @@ class EditorAppBarTitle extends ConsumerWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(iconInfo.icon, size: 14, color: iconInfo.color),
-        const SizedBox(width: 8),
+        SizedBox(
+          width: 20,
+          height: 20,
+          child: Center(
+            child: Icon(
+              iconInfo.icon,
+              size: iconInfo.displaySize(14),
+              color: iconInfo.color,
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
         Flexible(
           child: Text(
             activeFile.name,
@@ -96,8 +106,44 @@ class EditorAppBarTitle extends ConsumerWidget {
 
 // ─── Modern Editor Tab Bar ──────────────────────────────────────────────────
 
-class EditorTabBar extends ConsumerWidget {
+class EditorTabBar extends ConsumerStatefulWidget {
   const EditorTabBar({super.key});
+
+  @override
+  ConsumerState<EditorTabBar> createState() => _EditorTabBarState();
+}
+
+class _EditorTabBarState extends ConsumerState<EditorTabBar> {
+  final ScrollController _scrollController = ScrollController();
+  final Map<String, GlobalKey> _tabKeys = {};
+  String? _lastScrolledPath;
+  int _lastTabCount = 0;
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _ensureActiveTabVisible(String? activePath, int count) {
+    if (activePath == null) return;
+    if (activePath == _lastScrolledPath && count == _lastTabCount) return;
+    _lastScrolledPath = activePath;
+    _lastTabCount = count;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final key = _tabKeys[activePath];
+      final ctx = key?.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          alignment: 0.5,
+        );
+      }
+    });
+  }
 
   void _showTabContextMenu(
     BuildContext context,
@@ -180,7 +226,7 @@ class EditorTabBar extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final openFiles = ref.watch(editorProvider.select((s) => s.openFiles));
     final activeTabIndex = ref.watch(
       editorProvider.select((s) => s.activeTabIndex),
@@ -190,11 +236,22 @@ class EditorTabBar extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
 
     if (openFiles.isEmpty) {
+      _tabKeys.clear();
+      _lastScrolledPath = null;
+      _lastTabCount = 0;
       return const SizedBox.shrink();
     }
 
+    final safeActiveIdx = activeTabIndex.clamp(0, openFiles.length - 1);
+    final openPaths = openFiles.map((f) => f.path).toSet();
+    _tabKeys.removeWhere((path, _) => !openPaths.contains(path));
+    for (final f in openFiles) {
+      _tabKeys.putIfAbsent(f.path, GlobalKey.new);
+    }
+    _ensureActiveTabVisible(openFiles[safeActiveIdx].path, openFiles.length);
+
     return Container(
-      height: 36,
+      height: 38,
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
         border: Border(
@@ -205,112 +262,31 @@ class EditorTabBar extends ConsumerWidget {
       child: Row(
         children: [
           Expanded(
-            child: ListView.builder(
+            child: SingleChildScrollView(
+              controller: _scrollController,
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-              itemCount: openFiles.length,
-              itemBuilder: (context, index) {
-                final file = openFiles[index];
-                final isActive = index == activeTabIndex;
-                final iconInfo = FileIconHelper.getIconInfo(file.name, false);
-
-                return Listener(
-                  onPointerDown: (event) {
-                    if (event.buttons == 4) {
-                      notifier.closeTab(index);
-                    }
-                  },
-                  child: GestureDetector(
-                    onTap: () => notifier.setActiveTab(index),
-                    onSecondaryTapDown: (details) => _showTabContextMenu(
-                      context,
-                      ref,
-                      index,
-                      details.globalPosition,
+              child: Row(
+                children: [
+                  for (int index = 0; index < openFiles.length; index++)
+                    _buildTabItem(
+                      context: context,
+                      index: index,
+                      file: openFiles[index],
+                      isActive: index == safeActiveIdx,
+                      scheme: scheme,
+                      notifier: notifier,
                     ),
-                    onLongPressStart: (details) => _showTabContextMenu(
-                      context,
-                      ref,
-                      index,
-                      details.globalPosition,
-                    ),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 120),
-                      curve: Curves.easeOutCubic,
-                      margin: const EdgeInsets.only(right: 4),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      decoration: BoxDecoration(
-                        color: isActive
-                            ? scheme.surfaceContainerHigh
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: isActive
-                              ? scheme.primary.withValues(alpha: 0.42)
-                              : Colors.transparent,
-                          width: 0.9,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            iconInfo.icon,
-                            size: 13.5,
-                            color: isActive
-                                ? iconInfo.color
-                                : iconInfo.color.withValues(alpha: 0.6),
-                          ),
-                          const SizedBox(width: 7),
-                          Text(
-                            file.name,
-                            style: TextStyle(
-                              fontFamily: 'JetBrainsMono',
-                              fontSize: 11.5,
-                              fontWeight: isActive
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
-                              color: isActive
-                                  ? scheme.onSurface
-                                  : scheme.onSurfaceVariant,
-                              letterSpacing: -0.2,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          if (file.isModified)
-                            Container(
-                              width: 6,
-                              height: 6,
-                              margin: const EdgeInsets.only(right: 4),
-                              decoration: BoxDecoration(
-                                color: scheme.primary,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          InkWell(
-                            borderRadius: BorderRadius.circular(10),
-                            onTap: () => notifier.closeTab(index),
-                            child: Padding(
-                              padding: const EdgeInsets.all(3),
-                              child: Icon(
-                                LucideIcons.x,
-                                size: 11.5,
-                                color: isActive
-                                    ? scheme.onSurfaceVariant
-                                    : scheme.onSurfaceVariant.withValues(
-                                        alpha: 0.45,
-                                      ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
+                ],
+              ),
             ),
+          ),
+          Container(
+            width: 1,
+            height: 20,
+            margin: const EdgeInsets.only(right: 6),
+            color: scheme.outlineVariant.withValues(alpha: 0.65),
           ),
           Padding(
             padding: const EdgeInsets.only(right: 4),
@@ -318,13 +294,11 @@ class EditorTabBar extends ConsumerWidget {
               message: 'Inline AI Edit (Ctrl+K)',
               child: InkWell(
                 borderRadius: BorderRadius.circular(8),
-                onTap: () {
-                  final safeIdx = activeTabIndex.clamp(0, openFiles.length - 1);
-                  InlineAiEditSheet.show(context, openFiles[safeIdx]);
-                },
+                onTap: () =>
+                    InlineAiEditSheet.show(context, openFiles[safeActiveIdx]),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
+                    horizontal: 8,
                     vertical: 4.5,
                   ),
                   decoration: BoxDecoration(
@@ -378,6 +352,110 @@ class EditorTabBar extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildTabItem({
+    required BuildContext context,
+    required int index,
+    required EditorFile file,
+    required bool isActive,
+    required ColorScheme scheme,
+    required EditorNotifier notifier,
+  }) {
+    final iconInfo = FileIconHelper.getIconInfo(file.name, false);
+
+    return Listener(
+      key: _tabKeys[file.path],
+      onPointerDown: (event) {
+        if (event.buttons == 4) {
+          notifier.closeTab(index);
+        }
+      },
+      child: GestureDetector(
+        onTap: () => notifier.setActiveTab(index),
+        onSecondaryTapDown: (details) =>
+            _showTabContextMenu(context, ref, index, details.globalPosition),
+        onLongPressStart: (details) =>
+            _showTabContextMenu(context, ref, index, details.globalPosition),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOutCubic,
+          margin: const EdgeInsets.only(right: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 9),
+          decoration: BoxDecoration(
+            color: isActive ? scheme.surfaceContainerHigh : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: isActive
+                  ? scheme.primary.withValues(alpha: 0.5)
+                  : Colors.transparent,
+              width: isActive ? 1.0 : 0.8,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 19,
+                height: 19,
+                child: Center(
+                  child: Icon(
+                    iconInfo.icon,
+                    size: iconInfo.displaySize(13.5),
+                    color: isActive
+                        ? iconInfo.color
+                        : iconInfo.color.withValues(alpha: 0.85),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 5),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 185),
+                child: Text(
+                  file.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'JetBrainsMono',
+                    fontSize: 11.5,
+                    fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
+                    color: isActive
+                        ? scheme.onSurface
+                        : scheme.onSurfaceVariant,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 5),
+              if (file.isModified)
+                Container(
+                  width: 6,
+                  height: 6,
+                  margin: const EdgeInsets.only(right: 3),
+                  decoration: BoxDecoration(
+                    color: scheme.primary,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => notifier.closeTab(index),
+                child: Padding(
+                  padding: const EdgeInsets.all(3),
+                  child: Icon(
+                    LucideIcons.x,
+                    size: 12,
+                    color: isActive
+                        ? scheme.onSurfaceVariant
+                        : scheme.onSurfaceVariant.withValues(alpha: 0.55),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

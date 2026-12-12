@@ -44,17 +44,65 @@ class EditorSuggestionEngine {
   /// Вызывается после каждой правки текста.
   void onTextChanged() {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 90), _refresh);
+    _debounce = Timer(const Duration(milliseconds: 65), _refresh);
+  }
+
+  static const _dartTrueKeywords = {
+    'abstract', 'as', 'assert', 'async', 'await', 'base', 'break', 'case',
+    'catch', 'class', 'const', 'continue', 'covariant', 'default', 'deferred',
+    'do', 'dynamic', 'else', 'enum', 'export', 'extends', 'extension',
+    'external', 'factory', 'false', 'final', 'finally', 'for', 'Function',
+    'get', 'hide', 'if', 'implements', 'import', 'in', 'interface', 'is',
+    'late', 'library', 'mixin', 'new', 'null', 'of', 'on', 'operator', 'part',
+    'required', 'rethrow', 'return', 'sealed', 'set', 'show', 'static', 'super',
+    'switch', 'sync', 'this', 'throw', 'true', 'try', 'typedef', 'var', 'void',
+    'when', 'while', 'with', 'yield',
+  };
+
+  static const _commonMethods = {
+    'build', 'initState', 'dispose', 'didUpdateWidget', 'didChangeDependencies',
+    'setState', 'createState', 'main', 'toString', 'copyWith', 'toJson',
+    'fromJson', 'listen', 'read', 'watch', 'select', 'print', 'debugPrint',
+  };
+
+  CompletionItemType _classifyIdentifier(String name, {required bool fromConfig}) {
+    if (name.isEmpty) return CompletionItemType.text;
+    if (_dartTrueKeywords.contains(name)) return CompletionItemType.keyword;
+    if (_commonMethods.contains(name)) return CompletionItemType.method;
+    final first = name.codeUnitAt(0);
+    if (first >= 65 && first <= 90) {
+      return CompletionItemType.class_;
+    }
+    if (fromConfig) {
+      if (name == 'int' ||
+          name == 'double' ||
+          name == 'num' ||
+          name == 'bool' ||
+          name == 'string' ||
+          name == 'number' ||
+          name == 'boolean') {
+        return CompletionItemType.typeParameter;
+      }
+      return CompletionItemType.keyword;
+    }
+    return CompletionItemType.variable;
   }
 
   Future<void> _refresh() async {
-    if (controller.length == 0 || !controller.selection.isCollapsed) {
+    if (controller.length == 0 && !controller.isComposingActive) {
+      return dismiss();
+    }
+    if (!controller.selection.isCollapsed) {
       return dismiss();
     }
     final pos = controller.cursorPosition;
     final lineText = controller.getLineText(pos.line);
     final column = pos.column.clamp(0, lineText.length);
-    final word = _wordBefore(lineText, column);
+    final composingText = controller.imeComposition?.displayText ?? '';
+    final rawWord = _wordBefore(lineText, column);
+    final word = composingText.isNotEmpty && _wordChar.hasMatch(composingText)
+        ? '$rawWord$composingText'
+        : rawWord;
     final charBefore = column > 0 ? lineText[column - 1] : '';
     final isTrigger = _triggerChars.contains(charBefore);
 
@@ -63,33 +111,47 @@ class EditorSuggestionEngine {
     final id = ++_requestId;
     final config = LanguageService.getConfigForFile(filePath);
     final local = <_Item>[];
+    final lowerWord = word.toLowerCase();
 
     if (word.isNotEmpty && config != null) {
       for (final k in config.keywords) {
-        if (k != word && k.toLowerCase().startsWith(word.toLowerCase())) {
-          local.add(_Item(k, CompletionItemType.keyword));
+        if (k != word && k.toLowerCase().startsWith(lowerWord)) {
+          local.add(_Item(k, _classifyIdentifier(k, fromConfig: true)));
         }
       }
       if (_isMarkup(config.name)) {
         final emmet = EmmetService();
         if (emmet.isEmmetAbbreviation(word)) {
           final expanded = emmet.expandAbbreviation(word, config.name.toLowerCase());
-          if (expanded != word) local.add(_Item(expanded, CompletionItemType.snippet));
+          if (expanded != word) {
+            local.add(_Item(expanded, CompletionItemType.snippet, detail: 'Emmet'));
+          }
         }
       }
     }
     if (charBefore == '.') {
       final expr = _expressionBefore(lineText, column - 1);
       for (final m in _dotMembers(expr)) {
-        local.add(_Item(m, CompletionItemType.property));
+        local.add(_Item(m, CompletionItemType.property, detail: expr));
       }
     }
     if (word.isNotEmpty) {
       for (final w in _fileWords()) {
-        if (w != word && w.toLowerCase().startsWith(word.toLowerCase())) {
-          local.add(_Item(w, CompletionItemType.text));
+        if (w != word && w.toLowerCase().startsWith(lowerWord)) {
+          local.add(_Item(w, _classifyIdentifier(w, fromConfig: false)));
         }
       }
+    }
+
+    if (word.isNotEmpty) {
+      local.sort((a, b) {
+        final aExactCase = a.text.startsWith(word) ? 0 : 1;
+        final bExactCase = b.text.startsWith(word) ? 0 : 1;
+        if (aExactCase != bExactCase) return aExactCase.compareTo(bExactCase);
+        final aLen = a.text.length.compareTo(b.text.length);
+        if (aLen != 0) return aLen;
+        return a.text.compareTo(b.text);
+      });
     }
 
     _publish(local, word);
@@ -99,7 +161,7 @@ class EditorSuggestionEngine {
       if (id != _requestId) return;
       final merged = <_Item>[
         for (final it in items)
-          if (word.isEmpty || it.label.toLowerCase().contains(word.toLowerCase()))
+          if (word.isEmpty || it.label.toLowerCase().contains(lowerWord))
             _Item(
               _plain(it.insertText ?? it.label),
               _typeFromKind(it.kind),

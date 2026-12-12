@@ -580,6 +580,33 @@ class SettingsService extends StateNotifier<SettingsState> {
     state.copyWith(aiConnectionsJson: json),
     () => _prefs.setString(_keyAiConnections, json),
   );
+
+  /// Clears the legacy per-vendor key slot corresponding to a `legacy-*`
+  /// [AiConnection.id] when the user deletes or migrates that connection.
+  Future<void> clearLegacyConnection(String connectionId) async {
+    switch (connectionId) {
+      case 'legacy-openai':
+        await setOpenaiApiKey('');
+      case 'legacy-anthropic':
+        await setAnthropicApiKey('');
+      case 'legacy-gemini':
+        await setGeminiApiKey('');
+      case 'legacy-deepseek':
+        await setDeepseekApiKey('');
+      case 'legacy-openrouter':
+        await setOpenrouterApiKey('');
+      case 'legacy-groq':
+        await setGroqApiKey('');
+      case 'legacy-xai':
+        await setXaiApiKey('');
+      case 'legacy-mistral':
+        await setMistralApiKey('');
+      case 'legacy-custom':
+        await setCustomApiKey('');
+        await setCustomApiBaseUrl('http://127.0.0.1:11434/v1');
+        await setCustomApiModel('qwen2.5-coder:7b');
+    }
+  }
 }
 
 final settingsProvider = StateNotifierProvider<SettingsService, SettingsState>((

@@ -684,6 +684,19 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     });
   }
 
+  static String _redactExportSecrets(String text) {
+    if (text.isEmpty) return text;
+    return text
+        .replaceAll(RegExp(r'gh[pousr]_[A-Za-z0-9_]{16,}'), '[REDACTED_GITHUB_TOKEN]')
+        .replaceAll(RegExp(r'github_pat_[A-Za-z0-9_]{20,}'), '[REDACTED_GITHUB_TOKEN]')
+        .replaceAll(RegExp(r'sk-[A-Za-z0-9_-]{16,}'), '[REDACTED_API_KEY]')
+        .replaceAll(RegExp(r'AIza[0-9A-Za-z_-]{20,}'), '[REDACTED_API_KEY]')
+        .replaceAllMapped(
+          RegExp(r'(https?://[^/\s:@]+:)([^/\s@]+)(@)'),
+          (m) => '${m[1]}[REDACTED]${m[3]}',
+        );
+  }
+
   Future<void> _copyFullChatToClipboard(
     RoxumChatSession session, {
     String? modelId,
@@ -702,7 +715,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
       buf.writeln('---');
       buf.writeln('## Turn ${i + 1} (${t.timestamp.toIso8601String()})');
       buf.writeln('### User');
-      buf.writeln(t.userRequest);
+      buf.writeln(_redactExportSecrets(t.userRequest));
       if (t.attachmentNames.isNotEmpty) {
         buf.writeln('\nAttachments: ${t.attachmentNames.join(', ')}');
       }
@@ -718,7 +731,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
             .join('\n')
             .replaceAll(RegExp(r'\n{3,}'), '\n\n')
             .trim();
-        if (reasoning.isNotEmpty) buf.writeln(reasoning);
+        if (reasoning.isNotEmpty) buf.writeln(_redactExportSecrets(reasoning));
       }
       if (t.toolCalls.isNotEmpty) {
         buf.writeln();
@@ -731,12 +744,14 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               : (tc.success ? 'OK' : 'ERROR');
           buf.writeln('$stepNo. `${tc.name}` [$status]');
           if (tc.arguments.isNotEmpty) {
-            buf.writeln('  Args: `${jsonEncode(tc.arguments)}`');
+            buf.writeln(
+              '  Args: `${_redactExportSecrets(jsonEncode(tc.arguments))}`',
+            );
           }
           if (tc.output.trim().isNotEmpty) {
             buf.writeln('  Output:');
             buf.writeln('  ```');
-            final out = tc.output.trim();
+            final out = _redactExportSecrets(tc.output.trim());
             const maxOut = 3000;
             buf.writeln(
               out.length > maxOut
@@ -914,9 +929,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     if (!attached.any((a) => a.isImage)) return false;
     final settings = ref.read(settingsProvider);
     final chat = ref.read(roxumChatProvider);
-    final connection = AiConnection.findForModel(
+    final connection = AiConnection.findForModelInSettings(
       chat.selectedModelId,
-      settings.aiConnectionsJson,
+      settings,
     );
     if (connection == null || connection.images) return false;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -1016,7 +1031,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     final enabledMcpCount = mcpConnections.values
         .where((c) => c.status.name == 'connected')
         .length;
-    final hasOpenRouterKey = settings.openrouterApiKey.trim().isNotEmpty;
+    final hasOpenRouterKey =
+        AiConnection.findOpenRouterApiKey(settings).isNotEmpty;
 
     final panelTheme = Theme.of(context).copyWith(
       brightness: isDark ? Brightness.dark : Brightness.light,
@@ -5357,9 +5373,9 @@ class _ComposerMenuCardState extends ConsumerState<_ComposerMenuCard> {
       (m) => m!.id == (chat.selectedModelId ?? widget.selectedId),
       orElse: () => shown.isEmpty ? null : shown.first,
     );
-    final connection = AiConnection.findForModel(
+    final connection = AiConnection.findForModelInSettings(
       selected?.id,
-      settings.aiConnectionsJson,
+      settings,
     );
     final effort = connection?.effort ?? chat.thinkingEffort;
     final line = widget.textColor.withValues(alpha: 0.1);

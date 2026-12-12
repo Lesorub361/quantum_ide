@@ -553,6 +553,13 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         unawaited(_persistSessions());
       }
     });
+    ref.listen<SettingsState>(settingsProvider, (prev, next) {
+      if (prev == null) return;
+      if (AiConnection.credentialsFingerprint(prev) !=
+          AiConnection.credentialsFingerprint(next)) {
+        unawaited(refreshAllModels());
+      }
+    });
     final workspacePath = ref.watch(
       workspaceProvider.select((w) => w.currentPath),
     );
@@ -645,9 +652,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   }
 
   String effortForModel(RoxumModelOption model) {
-    final connection = AiConnection.findForModel(
+    final connection = AiConnection.findForModelInSettings(
       model.id,
-      ref.read(settingsProvider).aiConnectionsJson,
+      ref.read(settingsProvider),
     );
     if (connection != null) return connection.effort;
     return state.thinkingEffort;
@@ -662,25 +669,24 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     } catch (_) {}
     if (modelId == null || modelId.isEmpty) return;
     final settings = ref.read(settingsProvider);
-    final connections = AiConnection.decode(settings.aiConnectionsJson);
-    var changed = false;
-    final updated = [
-      for (final connection in connections)
-        if (modelId.startsWith('${connection.kind}:${connection.id}:'))
-          () {
-            changed = true;
-            return connection.copyWith(
-              effort: nextEffort,
-              reasoning: nextEffort == 'off' ? false : true,
-            );
-          }()
-        else
-          connection,
-    ];
-    if (changed) {
-      await ref
-          .read(settingsProvider.notifier)
-          .setAiConnectionsJson(AiConnection.encode(updated));
+    final matched = AiConnection.findForModelInSettings(modelId, settings);
+    if (matched == null) return;
+    final explicit = AiConnection.decode(settings.aiConnectionsJson);
+    final updatedConn = matched.copyWith(
+      effort: nextEffort,
+      reasoning: nextEffort != 'off',
+    );
+    final existsInExplicit = explicit.any((c) => c.id == matched.id);
+    final next = existsInExplicit
+        ? [
+            for (final c in explicit)
+              if (c.id == matched.id) updatedConn else c,
+          ]
+        : [...explicit, updatedConn];
+    final notifier = ref.read(settingsProvider.notifier);
+    await notifier.setAiConnectionsJson(AiConnection.encode(next));
+    if (matched.isLegacy) {
+      await notifier.clearLegacyConnection(matched.id);
     }
   }
 
@@ -1698,11 +1704,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     state = state.copyWith(isRefreshingModels: true);
     try {
       final discovered = await RoxumAiClient.fetchAllProviderModels(settings);
-      final merged = availableModels(settings);
+      final latestSettings = ref.read(settingsProvider);
+      final base = RoxumModelOption.fromSettings(latestSettings);
       final currentValid =
           state.selectedModelId != null &&
           (discovered.any((m) => m.id == state.selectedModelId) ||
-              merged.any((m) => m.id == state.selectedModelId));
+              base.any((m) => m.id == state.selectedModelId));
       state = state.copyWith(
         discoveredCustomModels: discovered,
         isRefreshingModels: false,
@@ -1710,7 +1717,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             ? state.selectedModelId
             : (discovered.isNotEmpty
                   ? discovered.first.id
-                  : (merged.isNotEmpty ? merged.first.id : null)),
+                  : (base.isNotEmpty ? base.first.id : null)),
       );
     } catch (e) {
       TalkerService.warning('[RoxumChat] Failed to fetch provider models: $e');
@@ -1721,7 +1728,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   Future<void> refreshCustomModels() => refreshAllModels();
 
   Future<void> refreshOpenRouterLimits() async {
-    final key = ref.read(settingsProvider).openrouterApiKey.trim();
+    final key = AiConnection.findOpenRouterApiKey(ref.read(settingsProvider));
     if (key.isEmpty) return;
     try {
       final limits = await RoxumAiClient.fetchOpenRouterKeyLimits(key);
@@ -3197,6 +3204,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           int.tryParse(re.firstMatch(diagnostics)?.group(1) ?? '') ?? -1;
       var errors = count(RegExp(r'(\d+)\s+error\(s\)'));
       var warnings = count(RegExp(r'(\d+)\s+warning\(s\)'));
+      final totalIssues = count(RegExp(r'(\d+)\s+issues?\s+found'));
       if (errors < 0) {
         errors = RegExp(
           r'^\s*error\b',
@@ -3209,9 +3217,17 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           multiLine: true,
         ).allMatches(diagnostics).length;
       }
-      b.write(
-        '\n- Последняя диагностика: $errors ошибок, $warnings предупреждений',
-      );
+      final infoIssues =
+          totalIssues > (errors + warnings) ? totalIssues - errors - warnings : 0;
+      if (infoIssues > 0) {
+        b.write(
+          '\n- Последняя диагностика: $errors ошибок, $warnings предупреждений, $infoIssues info/замечаний',
+        );
+      } else {
+        b.write(
+          '\n- Последняя диагностика: $errors ошибок, $warnings предупреждений',
+        );
+      }
     } else if (edited.isNotEmpty) {
       b.write('\n- Диагностика после правок не запускалась');
     }

@@ -53,6 +53,13 @@ class KeyboardAccessoryBar extends ConsumerWidget {
 
   void _insertText(String text, WidgetRef ref) {
     if (text == 'TAB') {
+      final suggestions = controller.suggestionsNotifier.value;
+      if (suggestions != null && suggestions.isNotEmpty) {
+        controller.acceptSuggestion(
+          selectedIndex: controller.currentlySelectedSuggestion ?? 0,
+        );
+        return;
+      }
       final ghost = controller.ghostText;
       if (ghost != null) {
         controller.insertText(ghost.text, ghost.line, ghost.column);
@@ -629,41 +636,57 @@ class KeyboardAccessoryBar extends ConsumerWidget {
                     final symbol = symbols[index];
                     final isTab = symbol == 'TAB';
                     final symColor = getSymbolColor(symbol);
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 1.5,
-                        vertical: 2,
-                      ),
-                      child: TextButton(
-                        onPressed: () {
-                          _triggerHaptic(ref);
-                          _insertText(symbol, ref);
-                        },
-                        style: TextButton.styleFrom(
-                          minimumSize: Size(isTab ? 38 : 26, 26),
-                          padding: EdgeInsets.zero,
-                          backgroundColor: elevatedBg,
-                          foregroundColor: symColor,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(5),
-                            side: BorderSide(
-                              color: isTab
-                                  ? tabColor.withValues(alpha: 0.4)
-                                  : hairlineColor,
-                              width: 0.6,
+                    Widget buildKeyButton({required bool highlightTab}) {
+                      final activeTabBg = accentColor.withValues(alpha: 0.22);
+                      final activeTabFg = accentColor;
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 1.5,
+                          vertical: 2,
+                        ),
+                        child: TextButton(
+                          onPressed: () {
+                            _triggerHaptic(ref);
+                            _insertText(symbol, ref);
+                          },
+                          style: TextButton.styleFrom(
+                            minimumSize: Size(isTab ? 40 : 26, 26),
+                            padding: EdgeInsets.zero,
+                            backgroundColor: highlightTab ? activeTabBg : elevatedBg,
+                            foregroundColor: highlightTab ? activeTabFg : symColor,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(5),
+                              side: BorderSide(
+                                color: highlightTab
+                                    ? accentColor.withValues(alpha: 0.75)
+                                    : (isTab
+                                          ? tabColor.withValues(alpha: 0.4)
+                                          : hairlineColor),
+                                width: highlightTab ? 1.0 : 0.6,
+                              ),
+                            ),
+                          ),
+                          child: Text(
+                            symbol,
+                            style: GoogleFonts.jetBrainsMono(
+                              fontSize: isTab ? 9.5 : 12.0,
+                              fontWeight: FontWeight.w600,
+                              color: highlightTab ? activeTabFg : symColor,
                             ),
                           ),
                         ),
-                        child: Text(
-                          symbol,
-                          style: GoogleFonts.jetBrainsMono(
-                            fontSize: isTab ? 9.5 : 12.0,
-                            fontWeight: FontWeight.w600,
-                            color: symColor,
-                          ),
+                      );
+                    }
+
+                    if (isTab) {
+                      return ValueListenableBuilder<List<dynamic>?>(
+                        valueListenable: controller.suggestionsNotifier,
+                        builder: (context, sugg, _) => buildKeyButton(
+                          highlightTab: sugg != null && sugg.isNotEmpty,
                         ),
-                      ),
-                    );
+                      );
+                    }
+                    return buildKeyButton(highlightTab: false);
                   },
                 ),
               ),

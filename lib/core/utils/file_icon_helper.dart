@@ -7,6 +7,11 @@ class FileIconInfo {
   final IconData icon;
   final Color color;
   const FileIconInfo(this.icon, this.color);
+
+  /// Seti icon glyphs have generous internal em padding compared to Lucide
+  /// icons, so scale them up slightly to match visual weight in tabs/headers.
+  double displaySize(double baseSize) =>
+      icon.fontFamily == 'Seti' ? (baseSize * 1.48).roundToDouble() : baseSize;
 }
 
 class FileIconHelper {

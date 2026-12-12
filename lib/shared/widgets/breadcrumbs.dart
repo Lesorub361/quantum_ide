@@ -91,12 +91,20 @@ class Breadcrumbs extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    iconInfo.icon,
-                    size: 12,
-                    color: isLast ? iconInfo.color : const Color(0xFFFFB800).withValues(alpha: 0.7),
+                  SizedBox(
+                    width: 17,
+                    height: 17,
+                    child: Center(
+                      child: Icon(
+                        iconInfo.icon,
+                        size: iconInfo.displaySize(12.5),
+                        color: isLast
+                            ? iconInfo.color
+                            : const Color(0xFFFFB800).withValues(alpha: 0.75),
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: 4),
                   Text(
                     name,
                     style: GoogleFonts.jetBrainsMono(

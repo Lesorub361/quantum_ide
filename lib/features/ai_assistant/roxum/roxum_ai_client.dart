@@ -235,143 +235,13 @@ class RoxumModelOption {
   }
 
   static List<RoxumModelOption> fromSettings(SettingsState settings) {
-    final connections = AiConnection.decode(settings.aiConnectionsJson);
-    if (connections.isNotEmpty) {
-      return [
-        for (final connection in connections)
-          ...optionsForConnection(connection),
-      ];
-    }
-    final list = <RoxumModelOption>[];
-    if (settings.geminiApiKey.trim().isNotEmpty) {
-      final m = settings.geminiModel.isNotEmpty
-          ? settings.geminiModel
-          : 'gemini-2.5-flash';
-      list.add(
-        RoxumModelOption(
-          id: 'gemini:$m',
-          name: m,
-          provider: 'Gemini',
-          url:
-              'https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent?key=${settings.geminiApiKey.trim()}',
-          apiKey: settings.geminiApiKey.trim(),
-          model: m,
-          method: RoxumToolCallingMethod.geminiFunctionCalling,
-        ),
-      );
-    }
-    if (settings.deepseekApiKey.trim().isNotEmpty) {
-      for (final m in ['deepseek-chat', 'deepseek-reasoner']) {
-        list.add(
-          RoxumModelOption(
-            id: 'deepseek:$m',
-            name: m,
-            provider: 'DeepSeek',
-            url: 'https://api.deepseek.com/chat/completions',
-            apiKey: settings.deepseekApiKey.trim(),
-            model: m,
-            method: RoxumToolCallingMethod.openAiCompatible,
-          ),
-        );
-      }
-    }
-    if (settings.openaiApiKey.trim().isNotEmpty) {
-      for (final m in ['gpt-4o', 'gpt-4o-mini', 'o3-mini']) {
-        list.add(
-          RoxumModelOption(
-            id: 'openai:$m',
-            name: m,
-            provider: 'OpenAI',
-            url: 'https://api.openai.com/v1/chat/completions',
-            apiKey: settings.openaiApiKey.trim(),
-            model: m,
-            method: RoxumToolCallingMethod.openAiCompatible,
-          ),
-        );
-      }
-    }
-    if (settings.anthropicApiKey.trim().isNotEmpty) {
-      for (final m in ['claude-sonnet-4-20250514', 'claude-3-5-haiku-latest']) {
-        list.add(
-          RoxumModelOption(
-            id: 'anthropic:$m',
-            name: m,
-            provider: 'Anthropic',
-            url: 'https://api.anthropic.com/v1/messages',
-            apiKey: settings.anthropicApiKey.trim(),
-            model: m,
-            method: RoxumToolCallingMethod.anthropicMessages,
-          ),
-        );
-      }
-    }
-    if (settings.openrouterApiKey.trim().isNotEmpty) {
-      for (final m in [
-        // Сначала модели, которые умеют писать код. VL/универсальные модели
-        // дешевле, но для агента с инструментами они уходят в бесконечное
-        // «рассуждение» и перечитывают файлы.
-        ('qwen/qwen-2.5-coder-32b-instruct', false),
-        ('anthropic/claude-3.5-sonnet', false),
-        ('google/gemini-2.5-flash', false),
-        ('nvidia/nemotron-3.5-lightning:free', true),
-        ('google/gemma-4-31b-it:free', true),
-        ('nvidia/nemotron-3.5-super-vl:free', true),
-        ('openrouter/free', true),
-      ]) {
-        list.add(
-          RoxumModelOption(
-            id: 'openrouter:${m.$1}',
-            name: m.$1,
-            provider: 'OpenRouter',
-            url: 'https://openrouter.ai/api/v1/chat/completions',
-            apiKey: settings.openrouterApiKey.trim(),
-            model: m.$1,
-            method: RoxumToolCallingMethod.openAiCompatible,
-            isFree: m.$2,
-          ),
-        );
-      }
-    }
-    if (settings.groqApiKey.trim().isNotEmpty) {
-      list.add(
-        RoxumModelOption(
-          id: 'groq:llama-3.3-70b-versatile',
-          name: 'llama-3.3-70b-versatile',
-          provider: 'Groq',
-          url: 'https://api.groq.com/openai/v1/chat/completions',
-          apiKey: settings.groqApiKey.trim(),
-          model: 'llama-3.3-70b-versatile',
-          method: RoxumToolCallingMethod.openAiCompatible,
-        ),
-      );
-    }
-    if (settings.xaiApiKey.trim().isNotEmpty) {
-      list.add(
-        RoxumModelOption(
-          id: 'xai:grok-2-latest',
-          name: 'grok-2-latest',
-          provider: 'xAI',
-          url: 'https://api.x.ai/v1/chat/completions',
-          apiKey: settings.xaiApiKey.trim(),
-          model: 'grok-2-latest',
-          method: RoxumToolCallingMethod.openAiCompatible,
-        ),
-      );
-    }
-    if (settings.mistralApiKey.trim().isNotEmpty) {
-      list.add(
-        RoxumModelOption(
-          id: 'mistral:codestral-latest',
-          name: 'codestral-latest',
-          provider: 'Mistral',
-          url: 'https://api.mistral.ai/v1/chat/completions',
-          apiKey: settings.mistralApiKey.trim(),
-          model: 'codestral-latest',
-          method: RoxumToolCallingMethod.openAiCompatible,
-        ),
-      );
-    }
-    if (settings.customApiBaseUrl.trim().isNotEmpty &&
+    final allConnections = AiConnection.allFromSettings(settings);
+    final list = <RoxumModelOption>[
+      for (final connection in allConnections)
+        ...optionsForConnection(connection),
+    ];
+    if (list.isEmpty &&
+        settings.customApiBaseUrl.trim().isNotEmpty &&
         settings.customApiModel.trim().isNotEmpty) {
       final base = normalizeOpenAiBaseUrl(settings.customApiBaseUrl);
       list.add(
@@ -390,9 +260,12 @@ class RoxumModelOption {
     return list;
   }
 
-  static List<RoxumModelOption> optionsForConnection(AiConnection connection) {
-    final models = connection.models.where((m) => m.trim().isNotEmpty).toList();
-    if (models.isEmpty) return const [];
+  static RoxumModelOption optionForConnectionModel(
+    AiConnection connection,
+    String model, {
+    RoxumModelMetadata? liveMetadata,
+    bool defaultFree = false,
+  }) {
     final method = switch (connection.kind) {
       'responses' => RoxumToolCallingMethod.openAiResponses,
       'anthropic' => RoxumToolCallingMethod.anthropicMessages,
@@ -403,41 +276,57 @@ class RoxumModelOption {
     final providerName = connection.name.trim().isEmpty
         ? connection.kindLabel
         : connection.name.trim();
+    final storedMeta = connection.modelMetadata[model];
+    final catalogMeta = ModelMetadataCatalog.instance.lookup(
+      model,
+      provider: providerName,
+    );
+    RoxumModelMetadata? meta = liveMetadata;
+    if (storedMeta != null) {
+      meta = meta != null ? meta.mergeWith(storedMeta) : storedMeta;
+    }
+    if (catalogMeta != null) {
+      meta = meta != null ? meta.mergeWith(catalogMeta) : catalogMeta;
+    }
+    final displayName = (meta?.displayName != null &&
+            meta!.displayName!.trim().isNotEmpty)
+        ? meta.displayName!.trim()
+        : model;
+    final lowerModel = model.toLowerCase();
+    return RoxumModelOption(
+      id: connection.modelOptionId(model),
+      name: displayName,
+      provider: providerName,
+      url: switch (connection.kind) {
+        'responses' =>
+          base.endsWith('/responses') ? base : '$base/responses',
+        'anthropic' =>
+          base.endsWith('/v1/messages') ? base : '$base/v1/messages',
+        'gemini' => base,
+        _ => '${normalizeOpenAiBaseUrl(base)}/chat/completions',
+      },
+      apiKey: connection.apiKey.trim(),
+      model: model,
+      method: method,
+      isFree: defaultFree ||
+          lowerModel.contains(':free') ||
+          (connection.kind == 'gemini' && lowerModel.contains('flash')) ||
+          (meta?.isFree ?? false),
+      metadata: meta,
+    );
+  }
+
+  static List<RoxumModelOption> optionsForConnection(AiConnection connection) {
+    final models = connection.models.where((m) => m.trim().isNotEmpty).toList();
+    if (models.isEmpty) return const [];
+    final isGroq = connection.baseUrl.toLowerCase().contains('api.groq.com');
     return [
       for (final model in models)
-        () {
-          final storedMeta = connection.modelMetadata[model];
-          final catalogMeta = ModelMetadataCatalog.instance.lookup(
-            model,
-            provider: providerName,
-          );
-          final meta = storedMeta != null
-              ? storedMeta.mergeWith(catalogMeta)
-              : catalogMeta;
-          final displayName = (meta?.displayName != null &&
-                  meta!.displayName!.trim().isNotEmpty)
-              ? meta.displayName!.trim()
-              : model;
-          return RoxumModelOption(
-            id: '${connection.kind}:${connection.id}:$model',
-            name: displayName,
-            provider: providerName,
-            url: switch (connection.kind) {
-              'responses' =>
-                base.endsWith('/responses') ? base : '$base/responses',
-              'anthropic' =>
-                base.endsWith('/v1/messages') ? base : '$base/v1/messages',
-              'gemini' => base,
-              _ => '${normalizeOpenAiBaseUrl(base)}/chat/completions',
-            },
-            apiKey: connection.apiKey.trim(),
-            model: model,
-            method: method,
-            isFree: model.toLowerCase().contains(':free') ||
-                (meta?.isFree ?? false),
-            metadata: meta,
-          );
-        }(),
+        optionForConnectionModel(
+          connection,
+          model,
+          defaultFree: isGroq,
+        ),
     ];
   }
 }
@@ -773,6 +662,38 @@ class RoxumAiClient {
     return const [];
   }
 
+  static int _openRouterCodingRank(String modelId) {
+    final m = modelId.toLowerCase();
+    if (m.contains('qwen3-coder') || m.contains('qwen-2.5-coder')) return 0;
+    if (m.contains('claude-sonnet') ||
+        m.contains('claude-3.7') ||
+        m.contains('claude-3.5')) {
+      return 1;
+    }
+    if (m.contains('deepseek-chat') || m.contains('deepseek-v3')) return 2;
+    if (m.contains('gemini-2.5') || m.contains('gemini-2.0')) return 3;
+    if (m.contains('codestral') ||
+        m.contains('devstral') ||
+        m.contains('gpt-4o') ||
+        m.contains('gpt-4.1') ||
+        m.contains('muse-spark') ||
+        m.contains('muse-ember')) {
+      return 4;
+    }
+    if (m.contains('llama-3.3-70b') ||
+        m.contains('qwen3') ||
+        m.contains('deepseek-r1')) {
+      return 5;
+    }
+    if (m.contains('preview') ||
+        m.contains('ernie') ||
+        m.contains('nemotron') ||
+        m.contains('vl')) {
+      return 9;
+    }
+    return 7;
+  }
+
   static Future<List<RoxumModelOption>> fetchAllProviderModels(
     SettingsState settings,
   ) async {
@@ -784,84 +705,13 @@ class RoxumAiClient {
       onTimeout: () => false,
     );
 
+    final allConnections = AiConnection.allFromSettings(settings);
     final futures = <Future<List<RoxumModelOption>>>[];
 
-    Future<List<RoxumModelOption>> fetchOpenAiStyle({
-      required String provider,
-      required String modelsUrl,
-      required String chatUrl,
-      required String apiKey,
-      bool Function(String id)? filter,
-      bool defaultFree = false,
-    }) async {
-      try {
-        final isOpenRouter = modelsUrl.contains('openrouter.ai');
-        final res = await _retryDio.get<dynamic>(
-          modelsUrl,
-          options: Options(
-            headers: {
-              'Content-Type': 'application/json',
-              if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
-              if (isOpenRouter)
-                'HTTP-Referer': 'https://github.com/Lesorub361/quantum_ide',
-              if (isOpenRouter) 'X-Title': 'Quantum IDE',
-            },
-          ),
-        );
-        final status = res.statusCode ?? 0;
-        if (status < 200 || status >= 300) return const [];
-        final decoded = res.data is String
-            ? jsonDecode(res.data as String)
-            : res.data;
-        if (decoded is! Map || decoded['data'] is! List) return const [];
-        final rawList = decoded['data'] as List;
-        if (isOpenRouter) {
-          ModelMetadataCatalog.instance.ingestOpenRouterList(
-            rawList,
-            persist: true,
-          );
-        }
-        final out = <RoxumModelOption>[];
-        for (final item in rawList) {
-          if (item is! Map || item['id'] == null) continue;
-          final id = item['id'].toString();
-          if (filter != null && !filter(id)) continue;
-          final parsed = RoxumModelMetadata.parseProviderModelJson(
-            item,
-            providerHint: provider,
-          );
-          if (parsed.hasAnyData) {
-            ModelMetadataCatalog.instance.put(id, parsed);
-          }
-          final merged = parsed.mergeWith(
-            ModelMetadataCatalog.instance.lookup(id, provider: provider),
-          );
-          final isFree =
-              defaultFree || id.contains(':free') || (merged.isFree ?? false);
-          out.add(
-            RoxumModelOption(
-              id: '${provider.toLowerCase()}:$id',
-              name: item['name']?.toString() ?? merged.displayName ?? id,
-              provider: provider,
-              url: chatUrl,
-              apiKey: apiKey,
-              model: id,
-              method: RoxumToolCallingMethod.openAiCompatible,
-              isFree: isFree,
-              metadata: merged,
-            ),
-          );
-        }
-        return out;
-      } catch (_) {
-        return const [];
-      }
-    }
+    for (final conn in allConnections) {
+      if (conn.baseUrl.trim().isEmpty) continue;
+      if (!conn.discoverAllModels && conn.models.isEmpty) continue;
 
-    // 0. Enrich all user-configured AiConnections with live provider metadata.
-    final connections = AiConnection.decode(settings.aiConnectionsJson);
-    for (final conn in connections) {
-      if (conn.baseUrl.trim().isEmpty || conn.models.isEmpty) continue;
       futures.add(() async {
         try {
           final remote = await fetchEndpointCatalog(
@@ -870,6 +720,44 @@ class RoxumAiClient {
             apiKey: conn.apiKey,
             providerHint: conn.name,
           );
+          if (conn.discoverAllModels && remote.isNotEmpty) {
+            final lowerUrl = conn.baseUrl.toLowerCase();
+            final isOpenRouter = lowerUrl.contains('openrouter.ai');
+            final isLegacyOpenAi =
+                conn.id == 'legacy-openai' && lowerUrl.contains('api.openai.com');
+            final isGroq = lowerUrl.contains('api.groq.com');
+            final list = <RoxumModelOption>[];
+            for (final entry in remote) {
+              if (isLegacyOpenAi) {
+                final id = entry.id;
+                final isChat = id.startsWith('gpt-') ||
+                    id.startsWith('o1') ||
+                    id.startsWith('o3') ||
+                    id.startsWith('o4') ||
+                    id.startsWith('chatgpt');
+                if (!isChat) continue;
+              }
+              list.add(
+                RoxumModelOption.optionForConnectionModel(
+                  conn,
+                  entry.id,
+                  liveMetadata: entry.metadata,
+                  defaultFree: isGroq,
+                ),
+              );
+            }
+            if (isOpenRouter) {
+              list.sort((a, b) {
+                if (a.isFree != b.isFree) return a.isFree ? -1 : 1;
+                final ra = _openRouterCodingRank(a.model);
+                final rb = _openRouterCodingRank(b.model);
+                if (ra != rb) return ra.compareTo(rb);
+                return a.model.compareTo(b.model);
+              });
+            }
+            if (list.isNotEmpty) return list;
+          }
+
           final byId = <String, RoxumModelMetadata>{
             for (final r in remote) r.id: r.metadata,
           };
@@ -881,266 +769,6 @@ class RoxumAiClient {
           return RoxumModelOption.optionsForConnection(conn);
         }
       }());
-    }
-
-    if (settings.openrouterApiKey.trim().isNotEmpty) {
-      int codingRank(String modelId) {
-        final m = modelId.toLowerCase();
-        if (m.contains('qwen3-coder') || m.contains('qwen-2.5-coder')) return 0;
-        if (m.contains('claude-sonnet') ||
-            m.contains('claude-3.7') ||
-            m.contains('claude-3.5'))
-          return 1;
-        if (m.contains('deepseek-chat') || m.contains('deepseek-v3')) return 2;
-        if (m.contains('gemini-2.5') || m.contains('gemini-2.0')) return 3;
-        if (m.contains('codestral') ||
-            m.contains('devstral') ||
-            m.contains('gpt-4o') ||
-            m.contains('gpt-4.1') ||
-            m.contains('muse-spark') ||
-            m.contains('muse-ember'))
-          return 4;
-        if (m.contains('llama-3.3-70b') ||
-            m.contains('qwen3') ||
-            m.contains('deepseek-r1'))
-          return 5;
-        if (m.contains('preview') ||
-            m.contains('ernie') ||
-            m.contains('nemotron') ||
-            m.contains('vl'))
-          return 9;
-        return 7;
-      }
-
-      futures.add(
-        fetchOpenAiStyle(
-          provider: 'OpenRouter',
-          modelsUrl: 'https://openrouter.ai/api/v1/models',
-          chatUrl: 'https://openrouter.ai/api/v1/chat/completions',
-          apiKey: settings.openrouterApiKey.trim(),
-        ).then((list) {
-          list.sort((a, b) {
-            if (a.isFree != b.isFree) return a.isFree ? -1 : 1;
-            final ra = codingRank(a.model);
-            final rb = codingRank(b.model);
-            if (ra != rb) return ra.compareTo(rb);
-            return a.model.compareTo(b.model);
-          });
-          return list;
-        }),
-      );
-    }
-
-    if (settings.customApiBaseUrl.trim().isNotEmpty) {
-      futures.add(() async {
-        try {
-          final base = RoxumModelOption.normalizeOpenAiBaseUrl(
-            settings.customApiBaseUrl,
-          );
-          final catalog = await fetchEndpointCatalog(
-            kind: 'openai',
-            baseUrl: settings.customApiBaseUrl,
-            apiKey: settings.customApiKey.trim(),
-            providerHint: 'Local / Custom',
-          );
-          return catalog
-              .map(
-                (entry) => RoxumModelOption(
-                  id: 'custom:${entry.id}',
-                  name: entry.metadata.displayName ?? entry.id,
-                  provider: 'Local / Custom',
-                  url: '$base/chat/completions',
-                  apiKey: settings.customApiKey.trim(),
-                  model: entry.id,
-                  method: RoxumToolCallingMethod.openAiCompatible,
-                  isFree: entry.metadata.isFree ?? true,
-                  metadata: entry.metadata,
-                ),
-              )
-              .toList();
-        } catch (_) {
-          return const <RoxumModelOption>[];
-        }
-      }());
-    }
-
-    if (settings.geminiApiKey.trim().isNotEmpty) {
-      futures.add(() async {
-        final key = settings.geminiApiKey.trim();
-        try {
-          final res = await http
-              .get(
-                Uri.parse(
-                  'https://generativelanguage.googleapis.com/v1beta/models?key=$key',
-                ),
-              )
-              .timeout(const Duration(seconds: 8));
-          if (res.statusCode < 200 || res.statusCode >= 300) {
-            return const <RoxumModelOption>[];
-          }
-          final decoded = jsonDecode(res.body);
-          if (decoded is! Map || decoded['models'] is! List) {
-            return const <RoxumModelOption>[];
-          }
-          final out = <RoxumModelOption>[];
-          for (final m in decoded['models'] as List) {
-            if (m is! Map) continue;
-            final methods =
-                (m['supportedGenerationMethods'] as List?) ?? const [];
-            if (!methods.contains('generateContent')) continue;
-            var id = m['name']?.toString() ?? '';
-            if (id.startsWith('models/')) id = id.substring(7);
-            if (id.isEmpty) continue;
-            final parsed = RoxumModelMetadata.parseProviderModelJson(
-              m,
-              providerHint: 'Gemini',
-            );
-            ModelMetadataCatalog.instance.put(id, parsed);
-            final merged = parsed.mergeWith(
-              ModelMetadataCatalog.instance.lookup(id, provider: 'Gemini'),
-            );
-            out.add(
-              RoxumModelOption(
-                id: 'gemini:$id',
-                name: m['displayName']?.toString() ?? id,
-                provider: 'Gemini',
-                url:
-                    'https://generativelanguage.googleapis.com/v1beta/models/$id:generateContent?key=$key',
-                apiKey: key,
-                model: id,
-                method: RoxumToolCallingMethod.geminiFunctionCalling,
-                isFree: id.contains('flash'),
-                metadata: merged,
-              ),
-            );
-          }
-          return out;
-        } catch (_) {
-          return const <RoxumModelOption>[];
-        }
-      }());
-    }
-
-    if (settings.deepseekApiKey.trim().isNotEmpty) {
-      futures.add(
-        fetchOpenAiStyle(
-          provider: 'DeepSeek',
-          modelsUrl: 'https://api.deepseek.com/models',
-          chatUrl: 'https://api.deepseek.com/chat/completions',
-          apiKey: settings.deepseekApiKey.trim(),
-        ),
-      );
-    }
-
-    if (settings.openaiApiKey.trim().isNotEmpty) {
-      futures.add(
-        fetchOpenAiStyle(
-          provider: 'OpenAI',
-          modelsUrl: 'https://api.openai.com/v1/models',
-          chatUrl: 'https://api.openai.com/v1/chat/completions',
-          apiKey: settings.openaiApiKey.trim(),
-          filter: (id) =>
-              id.startsWith('gpt-') ||
-              id.startsWith('o1') ||
-              id.startsWith('o3') ||
-              id.startsWith('o4') ||
-              id.startsWith('chatgpt'),
-        ),
-      );
-    }
-
-    if (settings.anthropicApiKey.trim().isNotEmpty) {
-      futures.add(() async {
-        final key = settings.anthropicApiKey.trim();
-        try {
-          final res = await http
-              .get(
-                Uri.parse('https://api.anthropic.com/v1/models'),
-                headers: {'x-api-key': key, 'anthropic-version': '2023-06-01'},
-              )
-              .timeout(const Duration(seconds: 8));
-          if (res.statusCode < 200 || res.statusCode >= 300) {
-            return const <RoxumModelOption>[];
-          }
-          final decoded = jsonDecode(res.body);
-          if (decoded is! Map || decoded['data'] is! List) {
-            return const <RoxumModelOption>[];
-          }
-          return (decoded['data'] as List)
-              .whereType<Map>()
-              .where((m) => m['id'] != null)
-              .map((m) {
-                final id = m['id'].toString();
-                final parsed = RoxumModelMetadata.parseProviderModelJson(
-                  m,
-                  providerHint: 'Anthropic',
-                );
-                if (parsed.hasAnyData) {
-                  ModelMetadataCatalog.instance.put(id, parsed);
-                }
-                final merged = parsed.mergeWith(
-                  ModelMetadataCatalog.instance.lookup(
-                    id,
-                    provider: 'Anthropic',
-                  ),
-                );
-                return RoxumModelOption(
-                  id: 'anthropic:$id',
-                  name: m['display_name']?.toString() ?? id,
-                  provider: 'Anthropic',
-                  url: 'https://api.anthropic.com/v1/messages',
-                  apiKey: key,
-                  model: id,
-                  method: RoxumToolCallingMethod.anthropicMessages,
-                  metadata: merged,
-                );
-              })
-              .toList();
-        } catch (_) {
-          return const <RoxumModelOption>[];
-        }
-      }());
-    }
-
-    if (settings.groqApiKey.trim().isNotEmpty) {
-      futures.add(
-        fetchOpenAiStyle(
-          provider: 'Groq',
-          modelsUrl: 'https://api.groq.com/openai/v1/models',
-          chatUrl: 'https://api.groq.com/openai/v1/chat/completions',
-          apiKey: settings.groqApiKey.trim(),
-          defaultFree: true,
-        ),
-      );
-    }
-
-    if (settings.xaiApiKey.trim().isNotEmpty) {
-      futures.add(() async {
-        final rich = await fetchOpenAiStyle(
-          provider: 'xAI',
-          modelsUrl: 'https://api.x.ai/v1/language-models',
-          chatUrl: 'https://api.x.ai/v1/chat/completions',
-          apiKey: settings.xaiApiKey.trim(),
-        );
-        if (rich.isNotEmpty) return rich;
-        return fetchOpenAiStyle(
-          provider: 'xAI',
-          modelsUrl: 'https://api.x.ai/v1/models',
-          chatUrl: 'https://api.x.ai/v1/chat/completions',
-          apiKey: settings.xaiApiKey.trim(),
-        );
-      }());
-    }
-
-    if (settings.mistralApiKey.trim().isNotEmpty) {
-      futures.add(
-        fetchOpenAiStyle(
-          provider: 'Mistral',
-          modelsUrl: 'https://api.mistral.ai/v1/models',
-          chatUrl: 'https://api.mistral.ai/v1/chat/completions',
-          apiKey: settings.mistralApiKey.trim(),
-        ),
-      );
     }
 
     if (futures.isEmpty) return const [];
