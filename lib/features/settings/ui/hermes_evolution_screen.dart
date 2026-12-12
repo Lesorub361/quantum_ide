@@ -159,7 +159,8 @@ class _HermesEvolutionScreenState
                 ),
                 Switch(
                   value: state.autoEvolveEnabled,
-                  activeThumbColor: tokens.accent,
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: tokens.accent,
                   onChanged: (val) => notifier.setAutoEvolve(val),
                 ),
               ],

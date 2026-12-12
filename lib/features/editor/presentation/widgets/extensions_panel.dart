@@ -13,6 +13,7 @@ import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/core/theme/bundled_fonts.dart';
 import 'package:quantum_ide/core/theme/conduit_palette.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_project_hooks.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_skill_loader.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/ui_customizer_modal.dart';
@@ -556,7 +557,8 @@ class _ExtensionsPanelState extends ConsumerState<ExtensionsPanel> {
               ),
               Switch.adaptive(
                 value: plugin.isEnabled,
-                activeThumbColor: c.accent,
+                activeThumbColor: Colors.white,
+                activeTrackColor: c.accent,
                 onChanged: (val) => pluginService.togglePlugin(plugin.id, val),
               ),
             ],
@@ -2233,6 +2235,10 @@ class _ExtensionsPanelState extends ConsumerState<ExtensionsPanel> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
+        if (workspace.isNotEmpty) ...[
+          _buildHooksGuardrailsCard(workspace, c),
+          const SizedBox(height: 14),
+        ],
         // MCP Servers card
         Row(
           children: [
@@ -3150,6 +3156,149 @@ class _ExtensionsPanelState extends ConsumerState<ExtensionsPanel> {
     } finally {
       ctrl.dispose();
     }
+  }
+
+  Widget _buildHooksGuardrailsCard(
+    String workspace,
+    ({
+      Color bg,
+      Color card,
+      Color fg,
+      Color muted,
+      Color accent,
+      Color onAccent,
+      Color border,
+      Color error,
+    })
+    c,
+  ) {
+    final cfg = RoxumHooksConfig.loadForWorkspace(workspace);
+    final activePostCount =
+        cfg.postEditHooks.where((h) => h.enabled).length +
+        (cfg.autoFormatDart ? 1 : 0);
+
+    Future<void> updateCfg(RoxumHooksConfig next) async {
+      await RoxumHooksConfig.saveForWorkspace(workspace, next);
+      if (mounted) setState(() {});
+    }
+
+    Widget toggleRow({
+      required String title,
+      required String subtitle,
+      required bool value,
+      required ValueChanged<bool> onChanged,
+    }) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: GoogleFonts.inter(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: c.fg,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: GoogleFonts.inter(fontSize: 10, color: c.muted),
+                  ),
+                ],
+              ),
+            ),
+            Transform.scale(
+              scale: 0.78,
+              child: Switch.adaptive(
+                value: value,
+                activeThumbColor: Colors.white,
+                activeTrackColor: c.accent,
+                onChanged: onChanged,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              'ХУКИ И ЗАЩИТА (GUARDRAILS)',
+              style: GoogleFonts.inter(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: c.muted,
+                letterSpacing: 0.7,
+              ),
+            ),
+            const Spacer(),
+            TextButton.icon(
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                visualDensity: VisualDensity.compact,
+              ),
+              onPressed: () async {
+                final file = await RoxumHooksConfig.saveForWorkspace(
+                  workspace,
+                  cfg,
+                );
+                ref.read(editorProvider.notifier).openFile(file.path);
+              },
+              icon: Icon(LucideIcons.file_cog, size: 12, color: c.accent),
+              label: Text(
+                'hooks.json',
+                style: TextStyle(fontSize: 10.5, color: c.accent),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Container(
+          padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+          decoration: BoxDecoration(
+            color: c.card,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: c.border.withValues(alpha: 0.65)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              toggleRow(
+                title: 'Защита от опасных команд',
+                subtitle: 'Блокирует rm -rf /, git push --force, reset --hard',
+                value: cfg.enableSafetyGuardrails,
+                onChanged: (v) =>
+                    updateCfg(cfg.copyWith(enableSafetyGuardrails: v)),
+              ),
+              Divider(height: 8, color: c.border.withValues(alpha: 0.35)),
+              toggleRow(
+                title: 'Защита секретных файлов',
+                subtitle: 'Блокирует правку .env, *.jks, *.keystore, SSH-ключей',
+                value: cfg.protectSecretFiles,
+                onChanged: (v) => updateCfg(cfg.copyWith(protectSecretFiles: v)),
+              ),
+              Divider(height: 8, color: c.border.withValues(alpha: 0.35)),
+              toggleRow(
+                title: 'Автоформат dart format',
+                subtitle: activePostCount > 0
+                    ? 'Активно пост-хуков: $activePostCount (.quantum/hooks.json)'
+                    : 'Запускает dart format после правки .dart файлов',
+                value: cfg.autoFormatDart,
+                onChanged: (v) => updateCfg(cfg.copyWith(autoFormatDart: v)),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 

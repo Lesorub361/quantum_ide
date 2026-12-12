@@ -1306,7 +1306,57 @@ class RemoteSkillRegistryNotifier extends Notifier<RemoteSkillRegistryState> {
     } catch (_) {}
   }
 
+  Future<_ResolvedGitHubRelease?> _resolveLatestReleaseViaWebRedirect(
+    String repo,
+  ) async {
+    try {
+      final res = await _http.get<dynamic>(
+        'https://github.com/$repo/releases/latest',
+        options: Options(
+          followRedirects: false,
+          validateStatus: (code) =>
+              code != null && (code >= 200 && code < 400),
+          headers: const {'Accept': 'text/html'},
+        ),
+      );
+      String? targetUrl;
+      final loc = res.headers.value('location');
+      if (loc != null && loc.isNotEmpty) {
+        targetUrl = loc;
+      } else {
+        targetUrl = res.realUri.toString();
+      }
+      final match = RegExp(
+        r'/releases/tag/([^/?#]+)',
+      ).firstMatch(targetUrl);
+      if (match != null) {
+        final tag = Uri.decodeComponent(match.group(1)!).trim();
+        if (tag.isNotEmpty) {
+          final directTagZip =
+              'https://github.com/$repo/archive/refs/tags/$tag.zip';
+          return _ResolvedGitHubRelease(
+            tag: tag,
+            archiveUrls: [
+              for (final prefix in RemoteSkillRegistryService._mirrorPrefixes)
+                prefix.isEmpty ? directTagZip : '$prefix$directTagZip',
+            ],
+            releaseUrl: 'https://github.com/$repo/releases/tag/$tag',
+          );
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
   Future<_ResolvedGitHubRelease> _resolveLatestRelease(String repo) async {
+    // 1. Try zero-rate-limit GitHub web redirect first (immune to shared mobile
+    //    IP HTTP 403 rate limits on api.github.com).
+    final webRelease = await _resolveLatestReleaseViaWebRedirect(repo);
+    if (webRelease != null) {
+      return webRelease;
+    }
+
+    // 2. Fallback to GitHub REST API `/releases/latest`.
     try {
       final res = await _http.get<dynamic>(
         'https://api.github.com/repos/$repo/releases/latest',
@@ -1340,13 +1390,14 @@ class RemoteSkillRegistryNotifier extends Notifier<RemoteSkillRegistryState> {
           );
         }
       }
-      if (res.statusCode != 404) {
+      if (res.statusCode != 404 && res.statusCode != 403 && res.statusCode != 429) {
         throw HttpException(
           'GitHub API HTTP ${res.statusCode} для $repo',
         );
       }
     } on DioException catch (e) {
-      if (e.response?.statusCode != 404) {
+      final code = e.response?.statusCode;
+      if (code != 404 && code != 403 && code != 429) {
         rethrow;
       }
     }

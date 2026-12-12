@@ -10,6 +10,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/utils/file_icon_helper.dart';
 import 'package:quantum_ide/features/agent/data/web_agent_tools.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/diff_hunk_service.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart'
@@ -997,6 +998,8 @@ class RoxumFileDiffCard extends StatefulWidget {
   final VoidCallback? onOpenFile;
   final VoidCallback? onKeep;
   final VoidCallback? onUndo;
+  final void Function(DiffHunk hunk)? onRevertHunk;
+  final void Function(DiffHunk hunk)? onDiscussHunk;
 
   const RoxumFileDiffCard({
     super.key,
@@ -1007,6 +1010,8 @@ class RoxumFileDiffCard extends StatefulWidget {
     this.onOpenFile,
     this.onKeep,
     this.onUndo,
+    this.onRevertHunk,
+    this.onDiscussHunk,
   });
 
   @override
@@ -1017,11 +1022,13 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
   bool _showAllLines = false;
   bool _collapsed = false;
   late List<({int op, String text})> _diffLines;
+  late List<DiffHunk> _hunks;
 
   @override
   void initState() {
     super.initState();
     _diffLines = _resolveDiffLines(widget.edit);
+    _hunks = _resolveHunks(widget.edit);
   }
 
   @override
@@ -1032,7 +1039,19 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
         oldWidget.edit.savedDiffLines.length !=
             widget.edit.savedDiffLines.length) {
       _diffLines = _resolveDiffLines(widget.edit);
+      _hunks = _resolveHunks(widget.edit);
     }
+  }
+
+  List<DiffHunk> _resolveHunks(RoxumPendingEdit edit) {
+    if (edit.restored) return const [];
+    if (edit.originalContent.isEmpty && edit.updatedContent.isEmpty) {
+      return const [];
+    }
+    return DiffHunkService.computeHunks(
+      edit.originalContent,
+      edit.updatedContent,
+    );
   }
 
   List<({int op, String text})> _resolveDiffLines(RoxumPendingEdit edit) {
@@ -1283,7 +1302,18 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
             ),
           ),
           if (!_collapsed) ...[
-            if (visibleLines.isEmpty)
+            if (_hunks.isNotEmpty &&
+                widget.isPending &&
+                (widget.onRevertHunk != null || widget.onDiscussHunk != null))
+              _buildHunkBody(
+                context: context,
+                isDark: isDark,
+                insertFg: insertFg,
+                deleteFg: deleteFg,
+                insertAccent: insertAccent,
+                deleteAccent: deleteAccent,
+              )
+            else if (visibleLines.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(11),
                 child: Text(
@@ -1296,7 +1326,7 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
                   ),
                 ),
               )
-            else
+            else ...[
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: LayoutBuilder(
@@ -1367,44 +1397,310 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
                   },
                 ),
               ),
-            if (hiddenCount > 0 || (_showAllLines && _diffLines.length > 18))
-              InkWell(
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(12),
-                ),
-                onTap: () => setState(() => _showAllLines = !_showAllLines),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: widget.textColor.withValues(alpha: 0.03),
-                    border: Border(
-                      top: BorderSide(
-                        color: widget.textColor.withValues(alpha: 0.08),
+              if (hiddenCount > 0 || (_showAllLines && _diffLines.length > 18))
+                InkWell(
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(12),
+                  ),
+                  onTap: () => setState(() => _showAllLines = !_showAllLines),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: widget.textColor.withValues(alpha: 0.03),
+                      border: Border(
+                        top: BorderSide(
+                          color: widget.textColor.withValues(alpha: 0.08),
+                        ),
+                      ),
+                      borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(12),
                       ),
                     ),
-                    borderRadius: const BorderRadius.vertical(
-                      bottom: Radius.circular(12),
-                    ),
-                  ),
-                  child: Text(
-                    hiddenCount > 0
-                        ? AppLocalizations.of(
-                            context,
-                          )!.roxumShowMoreLines(hiddenCount)
-                        : AppLocalizations.of(context)!.roxumCollapse,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: Color(0xFF38BDF8),
-                      fontWeight: FontWeight.w600,
+                    child: Text(
+                      hiddenCount > 0
+                          ? AppLocalizations.of(
+                              context,
+                            )!.roxumShowMoreLines(hiddenCount)
+                          : AppLocalizations.of(context)!.roxumCollapse,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: Color(0xFF38BDF8),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),
-              ),
+            ],
           ],
         ],
       ),
     ).animate().fadeIn(duration: 200.ms);
+  }
+
+  Widget _buildHunkBody({
+    required BuildContext context,
+    required bool isDark,
+    required Color insertFg,
+    required Color deleteFg,
+    required Color insertAccent,
+    required Color deleteAccent,
+  }) {
+    final visibleHunks = _showAllLines ? _hunks : _hunks.take(3).toList();
+    final hiddenHunks = _hunks.length - visibleHunks.length;
+    final canRevertHunk = widget.onRevertHunk != null && widget.edit.existedBefore;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var idx = 0; idx < visibleHunks.length; idx++) ...[
+          () {
+            final hunk = visibleHunks[idx];
+            final shownLines = _showAllLines
+                ? hunk.lines
+                : hunk.lines.take(16).toList();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: widget.textColor.withValues(
+                      alpha: isDark ? 0.05 : 0.035,
+                    ),
+                    border: Border(
+                      top: idx == 0
+                          ? BorderSide.none
+                          : BorderSide(
+                              color: widget.textColor.withValues(alpha: 0.08),
+                            ),
+                      bottom: BorderSide(
+                        color: widget.textColor.withValues(alpha: 0.06),
+                      ),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Text(
+                        '@@ ${hunk.rangeLabel} @@',
+                        style: GoogleFonts.jetBrainsMono(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF38BDF8),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      if (hunk.addedCount > 0)
+                        Text(
+                          '+${hunk.addedCount}',
+                          style: GoogleFonts.jetBrainsMono(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            color: insertAccent,
+                          ),
+                        ),
+                      if (hunk.removedCount > 0) ...[
+                        const SizedBox(width: 4),
+                        Text(
+                          '-${hunk.removedCount}',
+                          style: GoogleFonts.jetBrainsMono(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            color: deleteAccent,
+                          ),
+                        ),
+                      ],
+                      const Spacer(),
+                      if (widget.onDiscussHunk != null)
+                        Tooltip(
+                          message: 'Прокомментировать блок ${hunk.rangeLabel}',
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(6),
+                            onTap: () => widget.onDiscussHunk!(hunk),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 2,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    LucideIcons.message_square,
+                                    size: 11.5,
+                                    color: widget.textColor.withValues(
+                                      alpha: 0.65,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    'Обсудить',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w500,
+                                      color: widget.textColor.withValues(
+                                        alpha: 0.72,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (canRevertHunk) ...[
+                        const SizedBox(width: 4),
+                        Tooltip(
+                          message: 'Откатить только блок ${hunk.rangeLabel}',
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(6),
+                            onTap: () => widget.onRevertHunk!(hunk),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: deleteAccent.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: deleteAccent.withValues(alpha: 0.25),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.undo_rounded,
+                                    size: 11.5,
+                                    color: deleteAccent,
+                                  ),
+                                  const SizedBox(width: 2.5),
+                                  Text(
+                                    'Блок',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: deleteAccent,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    return SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minWidth: constraints.maxWidth,
+                        ),
+                        child: IntrinsicWidth(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (final dl in shownLines)
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: switch (dl.op) {
+                                      1 => insertAccent.withValues(
+                                        alpha: isDark ? 0.16 : 0.12,
+                                      ),
+                                      -1 => deleteAccent.withValues(
+                                        alpha: isDark ? 0.16 : 0.12,
+                                      ),
+                                      _ => Colors.transparent,
+                                    },
+                                    border: Border(
+                                      left: BorderSide(
+                                        color: switch (dl.op) {
+                                          1 => insertAccent,
+                                          -1 => deleteAccent,
+                                          _ => Colors.transparent,
+                                        },
+                                        width: 2.5,
+                                      ),
+                                    ),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 1.7,
+                                  ),
+                                  child: Text(
+                                    '${(dl.newLine ?? dl.oldLine ?? 0).toString().padLeft(3)} '
+                                    '${dl.op == 1 ? '+' : (dl.op == -1 ? '-' : ' ')} ${dl.text}',
+                                    softWrap: false,
+                                    style: GoogleFonts.jetBrainsMono(
+                                      fontSize: 10.5,
+                                      height: 1.38,
+                                      color: switch (dl.op) {
+                                        1 => insertFg,
+                                        -1 => deleteFg,
+                                        _ => widget.textColor.withValues(
+                                          alpha: 0.68,
+                                        ),
+                                      },
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            );
+          }(),
+        ],
+        if (hiddenHunks > 0 ||
+            (_showAllLines && _hunks.length > 3) ||
+            (!_showAllLines && _hunks.any((h) => h.lines.length > 16)))
+          InkWell(
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(12),
+            ),
+            onTap: () => setState(() => _showAllLines = !_showAllLines),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: widget.textColor.withValues(alpha: 0.03),
+                border: Border(
+                  top: BorderSide(
+                    color: widget.textColor.withValues(alpha: 0.08),
+                  ),
+                ),
+                borderRadius: const BorderRadius.vertical(
+                  bottom: Radius.circular(12),
+                ),
+              ),
+              child: Text(
+                _showAllLines
+                    ? AppLocalizations.of(context)!.roxumCollapse
+                    : (hiddenHunks > 0
+                          ? 'Показать ещё блоков: $hiddenHunks'
+                          : 'Показать все строки'),
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: Color(0xFF38BDF8),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   Widget _statPill(String text, Color color) {

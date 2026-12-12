@@ -16,13 +16,16 @@ import 'package:quantum_ide/core/services/cli_installer_service.dart';
 import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
+import 'package:quantum_ide/core/services/voice_input_service.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/core/theme/conduit_palette.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_brand_icon.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connections_sheet.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/diff_hunk_service.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_skill_loader.dart';
 import 'package:quantum_ide/features/mcp/application/mcp_controller.dart';
 import 'package:quantum_ide/features/mcp/presentation/mcp_center_screen.dart';
 import 'package:quantum_ide/features/agent/data/inline_tool_calls.dart';
@@ -30,6 +33,7 @@ import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_modern_cards.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/features/terminal/conduit/conduit_appearance_sheet.dart';
+import 'package:quantum_ide/features/terminal/presentation/notifiers/dedicated_terminal_notifier.dart';
 import 'package:quantum_ide/features/terminal/presentation/notifiers/terminal_tabs_notifier.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:quantum_ide/shared/providers/panel_provider.dart';
@@ -62,6 +66,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
   bool _isInputFocused = false;
   bool _hasPromptText = false;
   String _slashQuery = '';
+  String _mentionQuery = '';
+  int _mentionStartIndex = -1;
+  bool _isListeningVoice = false;
   bool _showScrollToBottom = false;
   String? _dismissedActiveFilePath;
   final GlobalKey _composerKey = GlobalKey();
@@ -69,11 +76,51 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
   static const List<({String cmd, String desc, bool needsArg})> _slashCommands =
       [
         (cmd: '/plan', desc: 'Составить и выполнить план задачи', needsArg: true),
+        (
+          cmd: '/learn',
+          desc: 'Запомнить правило навсегда или создать SKILL.md',
+          needsArg: true,
+        ),
         (cmd: '/compact', desc: 'Сжать историю диалога', needsArg: false),
         (cmd: '/skills', desc: 'Показать доступные скиллы', needsArg: false),
         (cmd: '/mcp', desc: 'Статус MCP-серверов и инструментов', needsArg: false),
         (cmd: '/undo', desc: 'Откатить правки последнего хода', needsArg: false),
       ];
+
+  static const List<
+    ({String tag, String label, String desc, IconData icon})
+  > _mentionItems = [
+    (
+      tag: '@terminal',
+      label: '@terminal',
+      desc: 'Последние 60 строк активного терминала / Run',
+      icon: LucideIcons.terminal,
+    ),
+    (
+      tag: '@errors',
+      label: '@errors',
+      desc: 'Все текущие ошибки анализатора / LSP',
+      icon: LucideIcons.circle_alert,
+    ),
+    (
+      tag: '@diff',
+      label: '@diff',
+      desc: 'Незакоммиченные правки git diff',
+      icon: LucideIcons.git_branch,
+    ),
+    (
+      tag: '@file',
+      label: '@file',
+      desc: 'Прикрепить файл из проекта / вкладок',
+      icon: LucideIcons.file_code,
+    ),
+    (
+      tag: '@skill',
+      label: '@skill',
+      desc: 'Подключить установленный скилл (SKILL.md)',
+      icon: LucideIcons.sparkles,
+    ),
+  ];
 
   @override
   void initState() {
@@ -117,11 +164,483 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
             !trimmedLeft.contains(' ')
         ? trimmedLeft.toLowerCase()
         : '';
-    if (_hasPromptText != hasText || _slashQuery != nextSlash) {
+
+    String nextMention = '';
+    int nextMentionStart = -1;
+    if (nextSlash.isEmpty) {
+      final sel = _promptController.selection;
+      final cursor =
+          (sel.isValid && sel.baseOffset >= 0 && sel.baseOffset <= raw.length)
+          ? sel.baseOffset
+          : raw.length;
+      final beforeCursor = raw.substring(0, cursor);
+      final match = RegExp(r'(?:^|\s)(@[^\s@]*)$').firstMatch(beforeCursor);
+      if (match != null) {
+        final token = match.group(1) ?? '';
+        nextMention = token.toLowerCase();
+        nextMentionStart = cursor - token.length;
+      }
+    }
+
+    if (_hasPromptText != hasText ||
+        _slashQuery != nextSlash ||
+        _mentionQuery != nextMention ||
+        _mentionStartIndex != nextMentionStart) {
       setState(() {
         _hasPromptText = hasText;
         _slashQuery = nextSlash;
+        _mentionQuery = nextMention;
+        _mentionStartIndex = nextMentionStart;
       });
+    }
+  }
+
+  void _stripActiveMentionToken({String replaceWith = ''}) {
+    final raw = _promptController.text;
+    if (_mentionStartIndex < 0 || _mentionStartIndex > raw.length) {
+      if (replaceWith.isNotEmpty) {
+        final prefix = raw.isEmpty || raw.endsWith(' ') ? raw : '$raw ';
+        final next = '$prefix$replaceWith';
+        _promptController.value = TextEditingValue(
+          text: next,
+          selection: TextSelection.collapsed(offset: next.length),
+        );
+      }
+      return;
+    }
+    final sel = _promptController.selection;
+    final cursor =
+        (sel.isValid && sel.baseOffset >= _mentionStartIndex && sel.baseOffset <= raw.length)
+        ? sel.baseOffset
+        : raw.length;
+    final before = raw.substring(0, _mentionStartIndex);
+    final after = raw.substring(cursor);
+    final next = '$before$replaceWith$after';
+    final nextOffset = before.length + replaceWith.length;
+    _promptController.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: nextOffset),
+    );
+    setState(() {
+      _mentionQuery = '';
+      _mentionStartIndex = -1;
+    });
+  }
+
+  void _showCompactToast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _upsertMentionAttachment(RoxumAttachment att) {
+    setState(() {
+      _attachments.removeWhere((a) => a.name == att.name);
+      _attachments.add(att);
+    });
+  }
+
+  Future<void> _handleMentionSelected(String tag) async {
+    _stripActiveMentionToken();
+    switch (tag) {
+      case '@terminal':
+        _attachTerminalMention();
+      case '@errors':
+        _attachErrorsMention();
+      case '@diff':
+        await _attachDiffMention();
+      case '@file':
+        await _pickFileMention();
+      case '@skill':
+        await _pickSkillMention();
+    }
+    _promptFocusNode.requestFocus();
+  }
+
+  void _attachTerminalMention() {
+    String readTail(TerminalSession? session, {int maxLines = 60}) {
+      if (session == null) return '';
+      try {
+        final buf = session.xtermTerminal.buffer;
+        final lines = <String>[];
+        for (var i = buf.lines.length - 1; i >= 0 && lines.length < maxLines; i--) {
+          final l = buf.lines[i].toString().trimRight();
+          if (l.isEmpty && lines.isEmpty) continue;
+          lines.add(l);
+        }
+        return lines.reversed.join('\n').trim();
+      } catch (_) {
+        return '';
+      }
+    }
+
+    final tabs = ref.read(terminalTabsProvider);
+    final activeIdx = ref.read(terminalTabsProvider.notifier).currentIndex;
+    TerminalSession? activeTab;
+    if (tabs.isNotEmpty) {
+      activeTab = tabs[activeIdx.clamp(0, tabs.length - 1)];
+    }
+    var output = readTail(activeTab);
+    var sourceLabel = activeTab?.title ?? 'Terminal';
+    if (output.isEmpty) {
+      final dedicated = ref.read(dedicatedTerminalProvider).sessions;
+      for (final kind in const [
+        DedicatedTerminalType.build,
+        DedicatedTerminalType.run,
+        DedicatedTerminalType.appLogs,
+      ]) {
+        final tail = readTail(dedicated[kind]);
+        if (tail.isNotEmpty) {
+          output = tail;
+          sourceLabel = kind.name;
+          break;
+        }
+      }
+    }
+    if (output.isEmpty) {
+      _showCompactToast('Терминал пока пуст — нечего прикреплять.');
+      return;
+    }
+    final lineCount = output.split('\n').length;
+    final bytes = utf8.encode(output).length;
+    _upsertMentionAttachment(
+      RoxumAttachment(
+        name: '@terminal ($sourceLabel · $lineCount стр.)',
+        mimeType: 'text/plain',
+        textContent: '=== Terminal Output ($sourceLabel, last $lineCount lines) ===\n$output',
+        sizeBytes: bytes,
+      ),
+    );
+    _showCompactToast('Прикреплён вывод терминала ($lineCount строк)');
+  }
+
+  void _attachErrorsMention() {
+    final editorState = ref.read(editorProvider);
+    final ws = ref.read(workspaceProvider).currentPath ?? '';
+    final lines = <String>[];
+    var count = 0;
+    editorState.allDiagnostics.forEach((filePath, diags) {
+      if (diags.isEmpty) return;
+      final rel = ws.isNotEmpty && filePath.startsWith(ws)
+          ? p.relative(filePath, from: ws)
+          : filePath;
+      for (final d in diags) {
+        count++;
+        lines.add(
+          '[${d.severity.name.toUpperCase()}] $rel:${d.range.index + 1} — ${d.message}',
+        );
+      }
+    });
+    if (lines.isEmpty) {
+      _showCompactToast('Ошибок и предупреждений анализатора не найдено.');
+      return;
+    }
+    final text = '=== Current IDE/LSP Diagnostics ($count) ===\n${lines.take(80).join('\n')}';
+    _upsertMentionAttachment(
+      RoxumAttachment(
+        name: '@errors ($count)',
+        mimeType: 'text/plain',
+        textContent: text,
+        sizeBytes: utf8.encode(text).length,
+      ),
+    );
+    _showCompactToast('Прикреплено диагностик: $count');
+  }
+
+  Future<void> _attachDiffMention() async {
+    final ws = ref.read(workspaceProvider).currentPath ?? '';
+    if (ws.isEmpty) {
+      _showCompactToast('Откройте проект, чтобы прикрепить git diff.');
+      return;
+    }
+    try {
+      final runtime = ref.read(runtimeServiceProvider);
+      final res = await runtime.runCommandDetailed(
+        'git diff --stat && echo "---" && git diff',
+        workingDirectory: ws,
+        timeout: const Duration(seconds: 10),
+      );
+      var diff = res.combined.trim();
+      if (diff.isEmpty || diff == '---') {
+        _showCompactToast('Нет незакоммиченных изменений в git diff.');
+        return;
+      }
+      if (diff.length > 14000) {
+        diff = '${diff.substring(0, 14000)}\n... [truncated]';
+      }
+      _upsertMentionAttachment(
+        RoxumAttachment(
+          name: '@diff (git)',
+          mimeType: 'text/plain',
+          textContent: '=== Uncommitted git diff ===\n$diff',
+          sizeBytes: utf8.encode(diff).length,
+        ),
+      );
+      _showCompactToast('Прикреплён текущий git diff');
+    } catch (e) {
+      _showCompactToast('Не удалось получить git diff: $e');
+    }
+  }
+
+  Future<void> _pickFileMention() async {
+    final ws = ref.read(workspaceProvider).currentPath ?? '';
+    final openFiles = ref.read(editorProvider).openFiles;
+    final candidates = <String>[
+      for (final f in openFiles) f.path,
+    ];
+    if (ws.isNotEmpty) {
+      try {
+        final dir = Directory(ws);
+        if (dir.existsSync()) {
+          final seen = candidates.toSet();
+          for (final ent in dir.listSync(recursive: true, followLinks: false)) {
+            if (candidates.length >= 60) break;
+            if (ent is! File) continue;
+            final rel = p.relative(ent.path, from: ws).replaceAll('\\', '/');
+            if (rel.startsWith('.') ||
+                rel.contains('/.') ||
+                rel.startsWith('build/') ||
+                rel.contains('/build/') ||
+                rel.contains('node_modules/')) {
+              continue;
+            }
+            if (seen.add(ent.path)) candidates.add(ent.path);
+          }
+        }
+      } catch (_) {}
+    }
+    if (!mounted || candidates.isEmpty) {
+      _showCompactToast('Нет доступных файлов для прикрепления.');
+      return;
+    }
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: SizedBox(
+          height: 360,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(
+                  'Прикрепить файл (@file)',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                ),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: candidates.length,
+                  itemBuilder: (_, idx) {
+                    final fp = candidates[idx];
+                    final rel = ws.isNotEmpty && fp.startsWith(ws)
+                        ? p.relative(fp, from: ws)
+                        : fp;
+                    return ListTile(
+                      dense: true,
+                      leading: const Icon(LucideIcons.file_code, size: 16),
+                      title: Text(p.basename(fp)),
+                      subtitle: Text(
+                        rel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () => Navigator.pop(ctx, fp),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null) return;
+    try {
+      var text = await File(picked).readAsString();
+      if (text.length > 16000) {
+        text = '${text.substring(0, 16000)}\n... [truncated]';
+      }
+      final rel = ws.isNotEmpty && picked.startsWith(ws)
+          ? p.relative(picked, from: ws)
+          : picked;
+      _upsertMentionAttachment(
+        RoxumAttachment(
+          name: '@file:${p.basename(picked)}',
+          mimeType: 'text/plain',
+          textContent: '=== File: $rel ===\n$text',
+          sizeBytes: utf8.encode(text).length,
+        ),
+      );
+    } catch (e) {
+      _showCompactToast('Не удалось прочитать файл: $e');
+    }
+  }
+
+  Future<void> _pickSkillMention() async {
+    final ws = ref.read(workspaceProvider).currentPath ?? '';
+    final skills = RoxumSkillLoader.loadAllSkills(ws);
+    if (!mounted || skills.isEmpty) {
+      _showCompactToast('Нет установленных скиллов.');
+      return;
+    }
+    final picked = await showModalBottomSheet<RoxumSkill>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: SizedBox(
+          height: 360,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(
+                  'Подключить скилл (@skill)',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                ),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: skills.length,
+                  itemBuilder: (_, idx) {
+                    final s = skills[idx];
+                    return ListTile(
+                      dense: true,
+                      leading: const Icon(LucideIcons.sparkles, size: 16),
+                      title: Text(s.id),
+                      subtitle: Text(
+                        s.description.isNotEmpty ? s.description : s.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () => Navigator.pop(ctx, s),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null) return;
+    final body = picked.instructions.trim();
+    final clipped = body.length > 10000 ? '${body.substring(0, 10000)}\n...' : body;
+    _upsertMentionAttachment(
+      RoxumAttachment(
+        name: '@skill:${picked.id}',
+        mimeType: 'text/markdown',
+        textContent:
+            '=== Active Requested Skill: ${picked.id} (${picked.name}) ===\n'
+            'Follow these skill guidelines strictly (and call useSkill(name: "${picked.id}", file: ...) for bundled references if needed):\n\n$clipped',
+        sizeBytes: utf8.encode(clipped).length,
+      ),
+    );
+    _showCompactToast('Скилл @${picked.id} подключён к запросу');
+  }
+
+  Future<void> _startVoiceDictation() async {
+    if (_isListeningVoice || !VoiceInputService.isSupported) return;
+    setState(() => _isListeningVoice = true);
+    try {
+      final spoken = await VoiceInputService.listenOnce();
+      if (!mounted) return;
+      if (spoken != null && spoken.isNotEmpty) {
+        final cur = _promptController.text;
+        final next = cur.trim().isEmpty
+            ? spoken
+            : (cur.endsWith(' ') ? '$cur$spoken' : '$cur $spoken');
+        _promptController.value = TextEditingValue(
+          text: next,
+          selection: TextSelection.collapsed(offset: next.length),
+        );
+        _promptFocusNode.requestFocus();
+      }
+    } catch (e) {
+      _showCompactToast('Голосовой ввод недоступен: $e');
+    } finally {
+      if (mounted) setState(() => _isListeningVoice = false);
+    }
+  }
+
+  Future<void> _showLearnRuleDialog({String? prefill}) async {
+    final ctrl = TextEditingController(text: prefill ?? '');
+    var isGlobal = true;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(LucideIcons.brain, size: 18),
+              SizedBox(width: 8),
+              Text('Запомнить правило (/learn)', style: TextStyle(fontSize: 16)),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: ctrl,
+                maxLines: 3,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  hintText:
+                      'Например: Всегда собирай APK под arm64 и используй Riverpod Notifier',
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  ChoiceChip(
+                    label: const Text('Глобально'),
+                    selected: isGlobal,
+                    onSelected: (_) => setDlgState(() => isGlobal = true),
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: const Text('Только проект'),
+                    selected: !isGlobal,
+                    onSelected: (_) => setDlgState(() => isGlobal = false),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final rule = ctrl.text.trim();
+                if (rule.isEmpty) return;
+                await ref
+                    .read(roxumChatProvider.notifier)
+                    .teachRule(rule, global: isGlobal);
+                if (ctx.mounted) Navigator.pop(ctx, true);
+              },
+              child: const Text('Запомнить'),
+            ),
+          ],
+        ),
+      ),
+    );
+    ctrl.dispose();
+    if (saved == true) {
+      _showCompactToast(
+        isGlobal
+            ? 'Правило сохранено глобально для всех проектов'
+            : 'Правило сохранено в .quantum/agent_memory.md',
+      );
     }
   }
 
@@ -1243,13 +1762,22 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
             duration: const Duration(milliseconds: 160),
             decoration: BoxDecoration(
               color: surfaceColor,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color: _isInputFocused
-                    ? accentColor
-                    : textColor.withValues(alpha: 0.13),
-                width: _isInputFocused ? 1.4 : 1,
+                    ? accentColor.withValues(alpha: 0.65)
+                    : textColor.withValues(alpha: 0.14),
+                width: _isInputFocused ? 1.25 : 1,
               ),
+              boxShadow: _isInputFocused
+                  ? [
+                      BoxShadow(
+                        color: accentColor.withValues(alpha: 0.10),
+                        blurRadius: 10,
+                        spreadRadius: 0.5,
+                      ),
+                    ]
+                  : null,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1520,9 +2048,79 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   ),
                 ],
 
-                // Center: Clean full-width TextField
+                if (_mentionQuery.isNotEmpty) ...[
+                  Builder(
+                    builder: (context) {
+                      final matches = _mentionItems
+                          .where((m) => m.tag.startsWith(_mentionQuery))
+                          .toList();
+                      if (matches.isEmpty) return const SizedBox.shrink();
+                      return Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(
+                              color: textColor.withValues(alpha: 0.08),
+                            ),
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final item in matches)
+                              InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () => _handleMentionSelected(item.tag),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 5.5,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        item.icon,
+                                        size: 13.5,
+                                        color: accentColor,
+                                      ),
+                                      const SizedBox(width: 7),
+                                      Text(
+                                        item.label,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: accentColor,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          item.desc,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color: mutedColor,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ],
+
+                // Center: Clean full-width TextField (explicitly overrides global
+                // InputDecorationTheme filled/OutlineInputBorder to avoid double-box borders).
                 Padding(
-                  padding: EdgeInsets.fromLTRB(12, hasTopChips ? 4 : 10, 12, 4),
+                  padding: EdgeInsets.fromLTRB(12, hasTopChips ? 4 : 8, 12, 4),
                   child: TextField(
                     controller: _promptController,
                     focusNode: _promptFocusNode,
@@ -1537,23 +2135,32 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                     textInputAction: TextInputAction.newline,
                     decoration: InputDecoration(
                       hintText: switch (chatState.chatMode) {
-                        RoxumChatMode.agent => l10n.describeTaskForAgentHint,
+                        RoxumChatMode.agent =>
+                          '${l10n.describeTaskForAgentHint} (@ контекст, / команды)',
                         RoxumChatMode.plan =>
                           'Опишите задачу — агент изучит проект и составит план…',
                         RoxumChatMode.ask => l10n.askAboutCodeHint,
                       },
                       hintStyle: TextStyle(
-                        color: mutedColor.withValues(alpha: 0.7),
-                        fontSize: 13.5,
+                        color: mutedColor.withValues(alpha: 0.65),
+                        fontSize: 13,
                       ),
+                      filled: false,
+                      fillColor: Colors.transparent,
+                      hoverColor: Colors.transparent,
                       border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      errorBorder: InputBorder.none,
+                      focusedErrorBorder: InputBorder.none,
                       isDense: true,
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 3),
                     ),
                   ),
                 ),
 
-                // Bottom action bar inside card (height 36px)
+                // Bottom action bar inside card (height 40px)
                 Container(
                   height: 40,
                   padding: const EdgeInsets.fromLTRB(8, 0, 6, 0),
@@ -1564,6 +2171,30 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           _composerIconBtn(
+                            icon: LucideIcons.at_sign,
+                            tooltip: 'Контекст: @terminal, @errors, @diff, @file, @skill',
+                            color: _mentionQuery.isNotEmpty
+                                ? accentColor
+                                : mutedColor,
+                            onTap: chatState.isGenerating
+                                ? null
+                                : () {
+                                    final raw = _promptController.text;
+                                    final prefix = raw.isEmpty || raw.endsWith(' ')
+                                        ? raw
+                                        : '$raw ';
+                                    final next = '$prefix@';
+                                    _promptController.value = TextEditingValue(
+                                      text: next,
+                                      selection: TextSelection.collapsed(
+                                        offset: next.length,
+                                      ),
+                                    );
+                                    _promptFocusNode.requestFocus();
+                                  },
+                          ),
+                          const SizedBox(width: 2),
+                          _composerIconBtn(
                             icon: LucideIcons.paperclip,
                             tooltip: l10n.attachFileTooltip,
                             color: mutedColor,
@@ -1571,7 +2202,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                                 ? null
                                 : () => _pickAttachment(imagesOnly: false),
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: 2),
                           _composerIconBtn(
                             icon: LucideIcons.image,
                             tooltip: l10n.attachPhotoTooltip,
@@ -1580,7 +2211,22 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                                 ? null
                                 : () => _pickAttachment(imagesOnly: true),
                           ),
-                          const SizedBox(width: 4),
+                          if (VoiceInputService.isSupported) ...[
+                            const SizedBox(width: 2),
+                            _composerIconBtn(
+                              icon: LucideIcons.mic,
+                              tooltip: _isListeningVoice
+                                  ? 'Слушаю речь…'
+                                  : 'Голосовой ввод (Android)',
+                              color: _isListeningVoice
+                                  ? Colors.redAccent
+                                  : mutedColor,
+                              onTap: chatState.isGenerating
+                                  ? null
+                                  : _startVoiceDictation,
+                            ),
+                          ],
+                          const SizedBox(width: 2),
                           Builder(
                             builder: (_) {
                               final internetOn =
@@ -2529,8 +3175,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
       if (cachePct > 0) 'кэш $cachePct%',
     ];
 
+    final canCompact = turns.length >= 2 && !chatState.isGenerating;
     return InkWell(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
       onTap: () => _showUsageTelemetrySheet(
         context: context,
         hasOpenRouterKey: hasOpenRouterKey,
@@ -2538,8 +3185,15 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         selectedModel: selectedModel,
         currentContextTokens: currentContext,
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 7, 12, 6),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 7, 12, 7),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: textColor.withValues(alpha: 0.07),
+            ),
+          ),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -2594,11 +3248,68 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               ),
             ),
             const SizedBox(height: 4),
-            Text(
-              subtitleParts.join(' · '),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 10.5, color: mutedColor),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    subtitleParts.join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10.5, color: mutedColor),
+                  ),
+                ),
+                if (canCompact) ...[
+                  const SizedBox(width: 8),
+                  Tooltip(
+                    message: 'Сжать тяжёлые выводы и историю (/compact)',
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: () {
+                        final n = ref
+                            .read(roxumChatProvider.notifier)
+                            .compactSession();
+                        _showCompactToast(
+                          n > 0
+                              ? 'Сжато старых шагов: $n'
+                              : 'Контекст уже компактный',
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: accentColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: accentColor.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              LucideIcons.minimize_2,
+                              size: 10.5,
+                              color: accentColor,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              'Сжать',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: accentColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ],
         ),
@@ -3796,8 +4507,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
   ) {
     final pendingMap = ref.read(roxumChatProvider).pendingEdits;
     final isPending = pendingMap.containsKey(edit.filePath);
+    final liveEdit = pendingMap[edit.filePath] ?? edit;
     return RoxumFileDiffCard(
-      edit: edit,
+      edit: liveEdit,
       isPending: isPending,
       surfaceColor: surfaceColor,
       textColor: textColor,
@@ -3807,6 +4519,25 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
           ref.read(roxumChatProvider.notifier).keepEdit(edit.filePath),
       onUndo: () =>
           ref.read(roxumChatProvider.notifier).undoEdit(edit.filePath),
+      onRevertHunk: isPending
+          ? (hunk) async {
+              final ok = await ref
+                  .read(roxumChatProvider.notifier)
+                  .revertFileHunk(edit.filePath, hunk);
+              if (ok) {
+                _showCompactToast('Блок ${hunk.rangeLabel} откачен');
+              }
+            }
+          : null,
+      onDiscussHunk: (hunk) {
+        final name = p.basename(edit.filePath);
+        final prefix = 'По файлу `$name` (${hunk.rangeLabel}): ';
+        _promptController.value = TextEditingValue(
+          text: prefix,
+          selection: TextSelection.collapsed(offset: prefix.length),
+        );
+        _promptFocusNode.requestFocus();
+      },
     );
   }
 
@@ -4202,6 +4933,22 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 ),
                 const SizedBox(width: 2),
               ],
+              Tooltip(
+                message: 'Запомнить правило (/learn)',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _showLearnRuleDialog(
+                    prefill: turn.userRequest.length <= 160
+                        ? turn.userRequest
+                        : null,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(7),
+                    child: Icon(LucideIcons.brain, size: 14, color: muted),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 2),
               Tooltip(
                 message: l10n.retryResponseTooltip,
                 child: InkWell(

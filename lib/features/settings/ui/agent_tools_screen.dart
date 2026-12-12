@@ -122,7 +122,8 @@ class _ToolSwitchTile extends StatelessWidget {
         title: Text(title, style: Theme.of(context).textTheme.titleMedium),
         subtitle: Text(subtitle, style: TextStyle(color: tokens.textSecondary)),
         value: value,
-        activeThumbColor: tokens.accent,
+        activeThumbColor: Colors.white,
+        activeTrackColor: tokens.accent,
         onChanged: onChanged,
       ),
     );

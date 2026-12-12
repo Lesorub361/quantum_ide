@@ -198,7 +198,8 @@ class _TelegramSettingsScreenState
                 const SizedBox(width: 8),
                 Switch(
                   value: state.alwaysOn,
-                  activeThumbColor: tokens.accent,
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: tokens.accent,
                   onChanged: (val) {
                     ref.read(telegramServiceProvider.notifier).setAlwaysOn(val);
                   },

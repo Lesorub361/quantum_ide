@@ -32,6 +32,7 @@ import 'package:quantum_ide/features/terminal/presentation/widgets/terminal_pane
 import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/file_drawer.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/editor_app_bar.dart';
+import 'package:quantum_ide/features/editor/presentation/widgets/inline_ai_edit_sheet.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/code_find_panel.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/stable_editor_widget.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/action_icon_button.dart';
@@ -421,11 +422,18 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                           control: !isMeta,
                           meta: isMeta,
                         ): () => _duplicateLine(ref),
-                        // Zen mode (Ctrl+K / Cmd+K)
+                        // Inline AI Edit (Ctrl+K / Cmd+K)
                         SingleActivator(
                           LogicalKeyboardKey.keyK,
                           control: !isMeta,
                           meta: isMeta,
+                        ): () => InlineAiEditSheet.show(context, activeFile),
+                        // Zen mode (Ctrl+Shift+K / Cmd+Shift+K)
+                        SingleActivator(
+                          LogicalKeyboardKey.keyK,
+                          control: !isMeta,
+                          meta: isMeta,
+                          shift: true,
                         ): () => _toggleZenMode(ref),
                         // Split editor (Ctrl+\ / Cmd+\)
                         SingleActivator(

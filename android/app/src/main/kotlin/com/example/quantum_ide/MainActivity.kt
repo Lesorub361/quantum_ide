@@ -1,5 +1,6 @@
 package com.example.quantum_ide
 
+import android.app.Activity
 import android.app.DownloadManager
 import android.app.PendingIntent
 import android.content.ClipData
@@ -20,6 +21,7 @@ import android.os.Looper
 import android.os.Process
 import android.os.StatFs
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import android.util.Log
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
@@ -33,6 +35,7 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val TAG = "QuantumIDE"
         private const val PREFS_DOWNLOADS = "quantum_downloads"
+        private const val REQUEST_VOICE_INPUT = 9412
     }
 
     private val CHANNEL = "com.example.quantum_ide/native"
@@ -46,6 +49,7 @@ class MainActivity : FlutterActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val downloadIds = mutableMapOf<String, Long>()
     private var shizukuListenersRegistered = false
+    private var pendingVoiceResult: MethodChannel.Result? = null
 
     private fun loadPersistedDownloadIds() {
         val prefs = getSharedPreferences(PREFS_DOWNLOADS, Context.MODE_PRIVATE)
@@ -388,6 +392,37 @@ class MainActivity : FlutterActivity() {
                         }.start()
                     }
                 }
+                "startVoiceInput" -> {
+                    val locale = call.argument<String>("locale") ?: "ru-RU"
+                    val prompt = call.argument<String>("prompt") ?: "Говорите..."
+                    pendingVoiceResult?.success(null)
+                    pendingVoiceResult = null
+                    try {
+                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                            putExtra(
+                                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+                            )
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale)
+                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, locale)
+                            putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
+                            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                        }
+                        pendingVoiceResult = result
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(intent, REQUEST_VOICE_INPUT)
+                    } catch (e: android.content.ActivityNotFoundException) {
+                        pendingVoiceResult = null
+                        result.error(
+                            "VOICE_UNAVAILABLE",
+                            "Распознавание речи не установлено на устройстве",
+                            null
+                        )
+                    } catch (e: Exception) {
+                        pendingVoiceResult = null
+                        result.error("VOICE_ERROR", e.message ?: e.toString(), null)
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -669,6 +704,25 @@ class MainActivity : FlutterActivity() {
                 agentEventsChannel?.invokeMethod("onOpenAgentDiff", null)
             }
         }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == REQUEST_VOICE_INPUT) {
+            val callback = pendingVoiceResult
+            pendingVoiceResult = null
+            if (callback != null) {
+                if (resultCode == Activity.RESULT_OK) {
+                    val matches = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                    val best = matches?.firstOrNull()?.trim()
+                    callback.success(if (best.isNullOrEmpty()) null else best)
+                } else {
+                    callback.success(null)
+                }
+            }
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     private fun handleInstallIntent(intent: Intent?) {

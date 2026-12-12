@@ -28,12 +28,17 @@ import 'package:quantum_ide/features/agent/data/web_agent_tools.dart';
 import 'package:quantum_ide/features/agent/domain/agent_event.dart';
 import 'package:quantum_ide/features/agent/domain/agent_tool.dart' as ps;
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/code_symbol_index.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/diff_hunk_service.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_learned_rules.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_project_hooks.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_provider_factory.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_skill_loader.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_tool_catalog.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/smart_model_router.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/worktree_subagent_tool.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/features/mcp/application/mcp_controller.dart';
 import 'package:quantum_ide/features/mcp/data/mcp_connection_manager.dart'
@@ -978,6 +983,73 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     }
   }
 
+  /// Reverts a single diff hunk in a pending file edit without discarding the
+  /// remaining changes in that file.
+  Future<bool> revertFileHunk(String filePath, DiffHunk hunk) async {
+    final existing = state.pendingEdits[filePath];
+    if (existing == null || existing.restored) return false;
+    final nextContent = DiffHunkService.revertSingleHunk(
+      original: existing.originalContent,
+      updated: existing.updatedContent,
+      hunk: hunk,
+    );
+    if (nextContent == existing.updatedContent) return false;
+    try {
+      final file = File(filePath);
+      await file.writeAsString(nextContent);
+      await ref.read(editorProvider.notifier).reloadFileFromDisk(filePath);
+    } catch (e) {
+      TalkerService.error('[RoxumChat] Failed to revert hunk for $filePath: $e');
+      return false;
+    }
+    final nextPending = Map<String, RoxumPendingEdit>.from(state.pendingEdits);
+    if (nextContent == existing.originalContent) {
+      nextPending.remove(filePath);
+    } else {
+      final remaining = DiffHunkService.computeHunks(
+        existing.originalContent,
+        nextContent,
+      );
+      var added = 0;
+      var removed = 0;
+      for (final h in remaining) {
+        added += h.addedCount;
+        removed += h.removedCount;
+      }
+      nextPending[filePath] = RoxumPendingEdit(
+        filePath: existing.filePath,
+        originalContent: existing.originalContent,
+        updatedContent: nextContent,
+        existedBefore: existing.existedBefore,
+        addedLines: added,
+        removedLines: removed,
+        savedDiffLines: RoxumPendingEdit.computeCompactDiffLines(
+          existing.originalContent,
+          nextContent,
+        ),
+      );
+    }
+    state = state.copyWith(pendingEdits: nextPending);
+    return true;
+  }
+
+  /// Saves a user-taught preference/rule globally or for the current project
+  /// and invalidates cached system prompts so the very next turn obeys it.
+  Future<String> teachRule(
+    String rawRule, {
+    bool global = true,
+  }) async {
+    final workspace = ref.read(workspaceProvider).currentPath ?? '';
+    final path = await RoxumLearnedRules.addRule(
+      rawRule,
+      global: global,
+      workspace: workspace,
+    );
+    _sessionFrozenSystemPrompt.clear();
+    _sessionLastMemoryBlock.clear();
+    return path;
+  }
+
   String _checkpointDirForTurn(String workspace, String turnId) {
     final safeId = turnId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
     return p.join(workspace, '.quantum', 'checkpoints', safeId);
@@ -1346,6 +1418,72 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     final arg = spaceIdx == -1 ? '' : trimmed.substring(spaceIdx + 1).trim();
 
     switch (cmd) {
+      case '/learn':
+        final learnArg = arg.trim();
+        final ws = ref.read(workspaceProvider).currentPath ?? '';
+        if (learnArg.isEmpty) {
+          final existing = RoxumLearnedRules.loadGlobalRulesBlock(maxChars: 1200);
+          final b = StringBuffer(
+            '**Автообучение Roxum (`/learn`)**:\n'
+            '- `/learn <правило>` — запомнить глобально для всех проектов (например: `/learn всегда собирай APK под arm64`)\n'
+            '- `/learn project <правило>` — сохранить в `.quantum/agent_memory.md` текущего проекта\n'
+            '- `/learn skill <id>: <инструкция>` — создать переиспользуемый `SKILL.md`',
+          );
+          if (existing.isNotEmpty) {
+            b.writeln('\n\n**Текущие глобальные правила**:\n$existing');
+          }
+          _appendInfoTurn(trimmed, b.toString());
+          return true;
+        }
+        try {
+          if (learnArg.toLowerCase().startsWith('skill ')) {
+            final rest = learnArg.substring('skill '.length).trim();
+            final colon = rest.indexOf(':');
+            final rawId =
+                colon > 0 ? rest.substring(0, colon).trim() : 'custom-rule';
+            final body =
+                colon > 0 ? rest.substring(colon + 1).trim() : rest;
+            if (body.isEmpty) {
+              _appendInfoTurn(
+                trimmed,
+                'Укажите инструкцию после двоеточия, например: `/learn skill riverpod: Используй Riverpod Notifier вместо ChangeNotifier`.',
+              );
+              return true;
+            }
+            final skillPath = await RoxumLearnedRules.createSkillFromRule(
+              id: rawId,
+              title: rawId,
+              description: body.length > 110
+                  ? '${body.substring(0, 110)}…'
+                  : body,
+              body: body,
+              workspace: ws,
+              global: true,
+            );
+            _sessionFrozenSystemPrompt.clear();
+            _appendInfoTurn(
+              trimmed,
+              'Создан новый скилл `$rawId` → `$skillPath`. Он автоматически активен со следующего шага.',
+            );
+            return true;
+          }
+          final isProjectOnly = learnArg.toLowerCase().startsWith('project ');
+          final ruleText = isProjectOnly
+              ? learnArg.substring('project '.length).trim()
+              : learnArg;
+          final savedPath = await teachRule(
+            ruleText,
+            global: !isProjectOnly,
+          );
+          _appendInfoTurn(
+            trimmed,
+            'Запомнил правило (${isProjectOnly ? 'проект' : 'глобально'}):\n> $ruleText\n\nСохранено в `$savedPath`.',
+          );
+        } catch (e) {
+          _appendInfoTurn(trimmed, 'Не удалось сохранить правило: $e');
+        }
+        return true;
+
       case '/skills':
         final trimmedArg = arg.trim();
         if (trimmedArg.toLowerCase() == 'update' ||
@@ -2200,6 +2338,22 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       var systemPrompt = _sessionFrozenSystemPrompt[promptCacheKey];
       if (systemPrompt == null) {
         final staticRules = _loadStaticProjectRules(workspace);
+        final learnedRules = RoxumLearnedRules.loadGlobalRulesBlock();
+        String repoMapBlock = '';
+        if (isToolMode && workspace.isNotEmpty) {
+          try {
+            final map = await CodeSymbolIndex.instance.buildRepoMap(workspace);
+            if (map.trim().isNotEmpty) {
+              repoMapBlock =
+                  '[WORKSPACE REPO MAP (key files, symbols & architecture)]:\n$map';
+            }
+          } catch (_) {}
+        }
+        final combinedProjectBlocks = [
+          if (staticRules.trim().isNotEmpty) staticRules.trim(),
+          if (learnedRules.trim().isNotEmpty) learnedRules.trim(),
+          if (repoMapBlock.isNotEmpty) repoMapBlock,
+        ].join('\n\n');
         final skillsCatalogBlock = isToolMode
             ? RoxumSkillLoader.buildSkillsCatalogBlock(workspace)
             : '';
@@ -2207,7 +2361,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           isAgent: isToolMode,
           workspace: workspace,
           guestWorkspace: guestWorkspace,
-          projectBlocks: staticRules,
+          projectBlocks: combinedProjectBlocks,
           skillsBlock: skillsCatalogBlock,
         );
         final buf = StringBuffer(baseSystemPrompt);
@@ -2451,7 +2605,51 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           ),
           qa.UpdatePlanTool(planStore),
         ]);
+        if (isAgentMode && workspace.isNotEmpty) {
+          final wtParams = GenerationParams(
+            systemPrompt: '',
+            temperature: 0.2,
+            maxTokens: () {
+              const desired = 8192;
+              final cap = model.maxOutputTokens;
+              return (cap > 0 && cap < desired) ? cap : desired;
+            }(),
+            reasoningEffort: effortForModel(model),
+          );
+          extraCoreTools.add(
+            WorktreeSubagentTool(
+              provider: AppProviderAdapter(provider, wtParams, cancelToken),
+              model: model.model,
+              workspaceHostPath: workspace,
+              reasoningEffort: effortForModel(model),
+              runShellInDir: (hostDir, cmd) async {
+                final res = await runtime.runCommandDetailed(
+                  cmd,
+                  workingDirectory: hostDir,
+                  timeout: const Duration(seconds: 180),
+                );
+                return (exitCode: res.exitCode, output: res.combined);
+              },
+            ),
+          );
+        }
       }
+
+      // Configurable guardrails & post-edit hooks (`.quantum/hooks.json`).
+      final qa.AgentHooks? projectHooks = isAgentMode && workspace.isNotEmpty
+          ? RoxumProjectHooks(
+              workspace: workspace,
+              config: RoxumHooksConfig.loadForWorkspace(workspace),
+              runShellCommand: (cmd) async {
+                final res = await runtime.runCommandDetailed(
+                  cmd,
+                  workingDirectory: workspace,
+                  timeout: const Duration(seconds: 60),
+                );
+                return (exitCode: res.exitCode, output: res.combined);
+              },
+            )
+          : null;
 
       // Programmatic Zero-Error Loop: before accepting a final answer after
       // code edits, verify analyzer diagnostics and feed any errors back into
@@ -2492,6 +2690,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           in AgentEngine(
             maxSteps: null,
             maxContextChars: _contextBudgetChars(model),
+            hooks: projectHooks,
             preserveCacheUntilBudget: true,
           ).run(
             provider: provider,
@@ -2972,6 +3171,13 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       'searchTools' => 'Ищу инструменты',
       'delegateSubagent' =>
         'Подагент (${args?['role']?.toString() ?? 'research'})',
+      'delegateWorktreeAgent' =>
+        'Worktree-агент (${args?['name']?.toString() ?? 'worker'})…',
+      'inspectAppLogs' => 'Читаю логи приложения (logcat)…',
+      'captureDeviceScreen' => 'Снимаю скриншот экрана устройства…',
+      'hotReloadApp' => args?['restart'] == true
+          ? 'Выполняю Hot Restart…'
+          : 'Выполняю Hot Reload…',
       _ => 'Выполняю $name',
     };
   }

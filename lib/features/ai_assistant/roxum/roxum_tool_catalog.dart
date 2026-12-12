@@ -271,6 +271,30 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     requiresWriteAccess: true,
     defaultEnabled: true,
   ),
+  AgenticToolSpec(
+    name: 'inspectAppLogs',
+    label: 'Живой Logcat / логи запуска',
+    description:
+        'Читает свежие логи logcat (через Shizuku/ADB) и консольный вывод запущенного Flutter-приложения для диагностики крашей.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+  ),
+  AgenticToolSpec(
+    name: 'captureDeviceScreen',
+    label: 'Скриншот реального экрана',
+    description:
+        'Делает живой скриншот экрана Android (screencap через Shizuku/ADB) для визуальной проверки запущенного приложения.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+  ),
+  AgenticToolSpec(
+    name: 'hotReloadApp',
+    label: 'Hot Reload / Restart приложения',
+    description:
+        'Отправляет Hot Reload (r) или Hot Restart (R) в активную сессию запуска Flutter и возвращает свежий вывод.',
+    requiresWriteAccess: true,
+    defaultEnabled: true,
+  ),
 ];
 
 Map<String, bool> normalizeAgenticToolSelections(

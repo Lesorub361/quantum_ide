@@ -7,16 +7,19 @@ import 'package:quantum_ide/features/editor/utils/forge_controller_ext.dart';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
+import 'package:quantum_ide/core/services/adb_device_service.dart';
 import 'package:quantum_ide/core/services/fast_syntax_engine.dart';
 import 'package:quantum_ide/core/services/live_telemetry_service.dart';
 import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
+import 'package:quantum_ide/core/services/shizuku_bridge.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/core/services/workspace_path_resolver.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/code_symbol_index.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_tool_catalog.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/features/file_explorer/presentation/notifiers/file_explorer_notifier.dart';
+import 'package:quantum_ide/features/terminal/presentation/notifiers/dedicated_terminal_notifier.dart';
 import 'package:quantum_ide/models/optional_package.dart';
 
 class RoxumPendingEdit {
@@ -546,6 +549,51 @@ class RoxumAgenticTools {
         required: ['packages'],
       ),
       _toolDef(
+        'inspectAppLogs',
+        'Reads fresh Android logcat (via Shizuku or ADB) and Flutter Run console logs for the active app, showing real runtime crashes, Flutter exceptions, and stack traces.',
+        {
+          'packageName': {
+            'type': 'string',
+            'description':
+                'Optional Android applicationId to filter by PID (auto-detected from build.gradle if omitted).',
+          },
+          'lines': {
+            'type': 'integer',
+            'description': 'Max log lines to return (default 80, max 250).',
+          },
+          'minLevel': {
+            'type': 'string',
+            'enum': ['V', 'D', 'I', 'W', 'E'],
+            'description': 'Minimum Android logcat priority (default W).',
+          },
+          'filter': {
+            'type': 'string',
+            'description': 'Optional substring filter (case-insensitive).',
+          },
+        },
+      ),
+      _toolDef(
+        'captureDeviceScreen',
+        'Captures a real live screenshot of the connected Android phone screen (via Shizuku or ADB screencap) and attaches it as a visual preview so you can inspect the running app UI directly.',
+        {
+          'name': {
+            'type': 'string',
+            'description': 'Optional filename slug (default "device_screen").',
+          },
+        },
+      ),
+      _toolDef(
+        'hotReloadApp',
+        'Triggers Flutter Hot Reload ("r") or Hot Restart ("R") in the active Run terminal session and returns the fresh reload status/error output.',
+        {
+          'restart': {
+            'type': 'boolean',
+            'description':
+                'If true, performs full Hot Restart ("R") instead of Hot Reload ("r").',
+          },
+        },
+      ),
+      _toolDef(
         'runCommand',
         'Runs a shell command in the project workspace with full system PATH and SDK discovery.',
         {
@@ -1008,6 +1056,14 @@ class RoxumAgenticTools {
           return await _installPackages(
             pkgs,
             manager: args['manager']?.toString() ?? 'auto',
+          );
+        case 'inspectAppLogs':
+          return await _inspectAppLogs(args);
+        case 'captureDeviceScreen':
+          return await _captureDeviceScreen(args);
+        case 'hotReloadApp':
+          return await _hotReloadApp(
+            restart: _parseBool(args['restart'], defaultValue: false),
           );
         case 'runCommand':
         case 'bash':
@@ -3114,6 +3170,268 @@ void main() {
     return RoxumToolExecutionResult(
       success: true,
       output: 'Deleted plugin "$id" and refreshed QuantumIDE.',
+    );
+  }
+
+  String _tailDedicatedTerminal(
+    DedicatedTerminalType type, {
+    int maxLines = 60,
+  }) {
+    try {
+      final session = _ref.read(dedicatedTerminalProvider).sessions[type];
+      if (session == null) return '';
+      final buf = session.xtermTerminal.buffer;
+      final total = buf.lines.length;
+      if (total == 0) return '';
+      final collected = <String>[];
+      for (var i = total - 1; i >= 0 && collected.length < maxLines; i--) {
+        final text = buf.lines[i].toString().trimRight();
+        if (text.isEmpty && collected.isEmpty) continue;
+        collected.add(text);
+      }
+      return collected.reversed.join('\n').trim();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Future<RoxumToolExecutionResult> _inspectAppLogs(
+    Map<String, dynamic> args,
+  ) async {
+    final maxLines = (_parseInt(args['lines']) ?? 80).clamp(10, 250);
+    final rawLevel = (args['minLevel']?.toString() ?? 'W').trim().toUpperCase();
+    final minLevel =
+        const {'V', 'D', 'I', 'W', 'E'}.contains(rawLevel) ? rawLevel : 'W';
+    final filter = (args['filter']?.toString() ?? '').trim().toLowerCase();
+    var pkg = (args['packageName']?.toString() ?? '').trim();
+
+    if (pkg.isEmpty) {
+      try {
+        pkg =
+            await _ref
+                .read(adbDeviceServiceProvider.notifier)
+                .detectPackageNameForApk(workspacePath) ??
+            '';
+      } catch (_) {}
+    }
+
+    final sections = <String>[];
+
+    // 1. Live Flutter Run / AppLogs PTY tail (works even without Shizuku/ADB).
+    final runTail = _tailDedicatedTerminal(
+      DedicatedTerminalType.run,
+      maxLines: 50,
+    );
+    if (runTail.isNotEmpty) {
+      sections.add('=== Flutter Run Console (last lines) ===\n$runTail');
+    }
+    final appLogsTail = _tailDedicatedTerminal(
+      DedicatedTerminalType.appLogs,
+      maxLines: 40,
+    );
+    if (appLogsTail.isNotEmpty) {
+      sections.add('=== App Logs Panel ===\n$appLogsTail');
+    }
+
+    // 2. Android Logcat via Shizuku (local device uid=2000).
+    String logcatText = '';
+    String logSource = '';
+    if (Platform.isAndroid) {
+      try {
+        final shizuku = ShizukuBridge.instance;
+        if (!shizuku.isAvailable) {
+          await shizuku.initialize();
+        }
+        if (shizuku.isAvailable) {
+          String pid = '';
+          if (pkg.isNotEmpty && RegExp(r'^[a-zA-Z0-9._]+$').hasMatch(pkg)) {
+            final pidRes = await shizuku
+                .execute('sh', ['-c', 'pidof -s $pkg 2>/dev/null || true'])
+                .timeout(const Duration(seconds: 4));
+            pid = '${pidRes.stdout}'.trim().split(RegExp(r'\s+')).first;
+            if (!RegExp(r'^\d+$').hasMatch(pid)) pid = '';
+          }
+          final cmd = pid.isNotEmpty
+              ? 'logcat -d -v time --pid=$pid -t $maxLines *:$minLevel 2>&1'
+              : 'logcat -d -v time -t $maxLines flutter:V AndroidRuntime:E ActivityManager:W *:$minLevel 2>&1';
+          final res = await shizuku
+              .execute('sh', ['-c', cmd])
+              .timeout(const Duration(seconds: 8));
+          final out = '${res.stdout}'.trim();
+          if (out.isNotEmpty) {
+            logcatText = out;
+            logSource = pid.isNotEmpty
+                ? 'Shizuku logcat (pkg=$pkg, pid=$pid, >=$minLevel)'
+                : 'Shizuku logcat (>=$minLevel)';
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 3. Fallback: ADB connected device.
+    if (logcatText.isEmpty) {
+      try {
+        final adbState = _ref.read(adbDeviceServiceProvider);
+        if (adbState.hasConnectedDevice) {
+          final out = await _ref
+              .read(adbDeviceServiceProvider.notifier)
+              .getLogcatErrors(lines: maxLines);
+          if (out.trim().isNotEmpty) {
+            logcatText = out.trim();
+            logSource = 'ADB (${adbState.selectedDevice!.id})';
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (logcatText.isNotEmpty) {
+      sections.add('=== $logSource ===\n$logcatText');
+    }
+
+    if (sections.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output:
+            'No live logs available yet: Shizuku is not active, no ADB device is selected, and Flutter Run terminal has no output. Enable Shizuku or connect a device via ADB.',
+      );
+    }
+
+    var combined = sections.join('\n\n');
+    if (filter.isNotEmpty) {
+      final matched = combined
+          .split('\n')
+          .where((l) => l.startsWith('===') || l.toLowerCase().contains(filter))
+          .toList();
+      combined = matched.join('\n');
+    }
+    if (combined.length > 14000) {
+      combined =
+          '... [truncated older logs]\n${combined.substring(combined.length - 14000)}';
+    }
+    return RoxumToolExecutionResult(success: true, output: combined);
+  }
+
+  Future<RoxumToolExecutionResult> _captureDeviceScreen(
+    Map<String, dynamic> args,
+  ) async {
+    final rawName = (args['name']?.toString() ?? '').trim();
+    final slug = rawName.isEmpty
+        ? 'device_${DateTime.now().millisecondsSinceEpoch % 100000}'
+        : rawName.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    final previewDir = Directory(p.join(workspacePath, '.quantum', 'previews'));
+    if (!await previewDir.exists()) {
+      await previewDir.create(recursive: true);
+    }
+    final outPath = p.join(previewDir.path, '$slug.png');
+
+    List<int>? pngBytes;
+    String source = '';
+
+    // 1. Android local capture via Shizuku (uid=2000 screencap).
+    if (Platform.isAndroid) {
+      try {
+        final shizuku = ShizukuBridge.instance;
+        if (!shizuku.isAvailable) {
+          await shizuku.initialize();
+        }
+        if (shizuku.isAvailable) {
+          final res = await shizuku
+              .execute('sh', [
+                '-c',
+                'screencap -p /data/local/tmp/qide_cap.png && '
+                    '(base64 -w 0 /data/local/tmp/qide_cap.png 2>/dev/null || base64 /data/local/tmp/qide_cap.png) && '
+                    'rm -f /data/local/tmp/qide_cap.png',
+              ])
+              .timeout(const Duration(seconds: 12));
+          final cleanB64 = '${res.stdout}'.replaceAll(RegExp(r'\s+'), '');
+          if (cleanB64.length > 200) {
+            final decoded = base64Decode(cleanB64);
+            if (decoded.length > 8 &&
+                decoded[0] == 0x89 &&
+                decoded[1] == 0x50 &&
+                decoded[2] == 0x4E &&
+                decoded[3] == 0x47) {
+              pngBytes = decoded;
+              source = 'Shizuku screencap';
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 2. Fallback: ADB device screen frame.
+    if (pngBytes == null) {
+      try {
+        final adbState = _ref.read(adbDeviceServiceProvider);
+        if (adbState.hasConnectedDevice) {
+          final frame = await _ref
+              .read(adbDeviceServiceProvider.notifier)
+              .captureScreenFrame();
+          if (frame != null && frame.length > 200) {
+            pngBytes = frame;
+            source = 'ADB (${adbState.selectedDevice!.id})';
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (pngBytes == null) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output:
+            'Could not capture live device screen: neither Shizuku nor an online ADB device is available. Start Shizuku or connect an ADB device (or use captureUiPreview for offline widget golden preview).',
+      );
+    }
+
+    await File(outPath).writeAsBytes(pngBytes, flush: true);
+    final sizeKb = (pngBytes.length / 1024).toStringAsFixed(1);
+    return RoxumToolExecutionResult(
+      success: true,
+      output:
+          '[UI_PREVIEW_FILE:$outPath]\n'
+          'Captured live device screen ($sizeKb KB via $source) to .quantum/previews/$slug.png.',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _hotReloadApp({
+    required bool restart,
+  }) async {
+    final session = _ref
+        .read(dedicatedTerminalProvider)
+        .sessions[DedicatedTerminalType.run];
+    if (session == null || session.isExited) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output:
+            'No active Flutter Run session is open in the Run terminal. Start the app with `flutter run` first, or build/install APK.',
+      );
+    }
+
+    final beforeTail = _tailDedicatedTerminal(
+      DedicatedTerminalType.run,
+      maxLines: 8,
+    );
+    _ref
+        .read(dedicatedTerminalProvider.notifier)
+        .sendRawChar(DedicatedTerminalType.run, restart ? 'R' : 'r');
+
+    final waitMs = restart ? 2200 : 1400;
+    const stepMs = 200;
+    for (var elapsed = 0; elapsed < waitMs; elapsed += stepMs) {
+      if (isCancelled?.call() == true) break;
+      await Future.delayed(const Duration(milliseconds: stepMs));
+    }
+
+    final afterTail = _tailDedicatedTerminal(
+      DedicatedTerminalType.run,
+      maxLines: 40,
+    );
+    final action = restart ? 'Hot Restart (R)' : 'Hot Reload (r)';
+    final changed = afterTail != beforeTail;
+    return RoxumToolExecutionResult(
+      success: true,
+      output:
+          '$action sent to Run terminal (${changed ? 'new console output detected' : 'no new output yet'}):\n\n$afterTail',
     );
   }
 }

@@ -1,16 +1,16 @@
 {
-  "versionCode": 8450,
-  "versionName": "1.6.1",
-  "notes": "## 1.6.1\n- Встроен официальный AI-скилл Material 3 Expressive (`v0.2.0`) с 18 справочниками `references/`, шаблонами `templates/` и Python-скриптами анализа/оценки UI (`analyze_project.py`, `score_design.py`)\n- Добавлен менеджер и автообновление GitHub Agent Skills (`agentskills.io`) прямо в IDE (вкладка «Скиллы / MCP», команды `/skills update` и `/skills install owner/repo`) — новые релизы скиллов подтягиваются автоматически без пересборки APK\n- Расширен инструмент Roxum `useSkill(name, file)` для чтения `references/` и `templates/` по требованию и запуска скриптов скиллов в PRoot\n- Исправлены ошибки сборки `v1.6.0` (`ClipboardData` конфликт в `editor_page.dart`, `BundledMonoFont.assetFamily` в `settings_page.dart`, `contextLength` в тестах)\n- Включает все улучшения v1.6.0: обновлённый дизайн 2026/2027, единая M3-палитра, Conduit-настройки, рабочие плагины/инструменты IDE и шрифты для `captureUiPreview`",
+  "versionCode": 8500,
+  "versionName": "1.7.0",
+  "notes": "## 1.7.0\n- **Живая петля отладки (Live Device Debug Loop)**: инструменты `inspectAppLogs` (живой logcat через Shizuku/ADB + Run-консоль), `captureDeviceScreen` (живой скриншот экрана телефона для vision-проверки) и `hotReloadApp` (`r`/`R` Hot Reload & Hot Restart)\n- **Умные `@`-упоминания и Контекст-метр**: меню `@terminal`, `@errors`, `@diff`, `@file`, `@skill` в чате Roxum + кнопка «Сжать» (`/compact`) в полоске контекста\n- **Inline AI Edit (`Ctrl+K` / кнопка ✨ ИИ в редакторе)** + **Hunk-by-Hunk diff**: точечный откат и обсуждение каждого отдельного блока правок\n- **Авто-карта репозитория (Repo Map)** с 1-го шага для быстрого понимания архитектуры без лишних поисков\n- **Хуки и Guardrails (`.quantum/hooks.json`)**: защита от `rm -rf`, `git push --force` и правки `.env`/ключей подписи + пост-хуки (`dart format`, `flutter gen-l10n`) и UI-переключатели во вкладке «Скиллы / MCP»\n- **Параллельные пишущие субагенты в `git worktree`** (`delegateWorktreeAgent`)\n- **Автообучение `/learn` + Голосовой ввод (Android)**: запоминание правил глобально/по проекту, кнопка «Запомнить» на ходах и кнопка микрофона в чате\n- **Исправления UI и багов**: убрана двойная синяя рамка поля ввода чата, починены контрастные переключатели (белый бегунок на акцентном треке), добавлен 1-клик запуск/остановка/ключ на вкладке MCP «Компоненты», устранён HTTP 403 при автопроверке GitHub-скиллов на мобильных IP",
   "artifacts": {
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.6.1/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.7.0/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "1.6.1",
-  "buildNumber": 8450,
-  "tag_name": "v1.6.1",
-  "releaseNotes": "Релиз v1.6.1: встроен Material 3 Expressive Skill с автообновлением из GitHub Releases, установка любых GitHub-скиллов в 1 клик, чтение references/scripts в Roxum и исправление ошибок компиляции v1.6.0."
+  "version": "1.7.0",
+  "buildNumber": 8500,
+  "tag_name": "v1.7.0",
+  "releaseNotes": "Релиз v1.7.0: Live Device Debug Loop (logcat/screencap/Hot Reload), @-упоминания в чате, Inline AI Edit (Ctrl+K) + Hunk-by-Hunk diff, авто-карта репозитория, Guardrails (.quantum/hooks.json), параллельные worktree-субагенты, /learn + голосовой ввод и исправление багов UI/MCP/RemoteSkills."
 }

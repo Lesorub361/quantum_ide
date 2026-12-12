@@ -35,6 +35,7 @@ class _McpCatalogEntry {
 class _McpComponentSpec {
   const _McpComponentSpec({
     required this.id,
+    required this.catalogId,
     required this.name,
     required this.packageName,
     required this.checkCommand,
@@ -42,6 +43,7 @@ class _McpComponentSpec {
   });
 
   final String id;
+  final String catalogId;
   final String name;
   final String packageName;
   final String checkCommand;
@@ -221,12 +223,14 @@ const _mcpCatalog = <_McpCatalogEntry>[
 const _mcpComponents = <_McpComponentSpec>[
   _McpComponentSpec(
     id: 'dart',
+    catalogId: 'preset_dart_flutter_mcp',
     name: 'Dart & Flutter MCP',
     packageName: '',
     checkCommand: 'command -v dart',
   ),
   _McpComponentSpec(
     id: 'thinking',
+    catalogId: 'preset_local_thinking',
     name: 'Sequential Thinking',
     packageName: '@modelcontextprotocol/server-sequential-thinking',
     checkCommand:
@@ -236,6 +240,7 @@ const _mcpComponents = <_McpComponentSpec>[
   ),
   _McpComponentSpec(
     id: 'memory',
+    catalogId: 'preset_local_memory',
     name: 'Memory Graph',
     packageName: '@modelcontextprotocol/server-memory',
     checkCommand: 'npm list -g --depth=0 @modelcontextprotocol/server-memory',
@@ -243,6 +248,7 @@ const _mcpComponents = <_McpComponentSpec>[
   ),
   _McpComponentSpec(
     id: 'filesystem',
+    catalogId: 'preset_local_filesystem',
     name: 'Filesystem Access',
     packageName: '@modelcontextprotocol/server-filesystem',
     checkCommand:
@@ -251,6 +257,7 @@ const _mcpComponents = <_McpComponentSpec>[
   ),
   _McpComponentSpec(
     id: 'github',
+    catalogId: 'preset_local_github',
     name: 'GitHub MCP',
     packageName: '@modelcontextprotocol/server-github',
     checkCommand: 'npm list -g --depth=0 @modelcontextprotocol/server-github',
@@ -258,6 +265,7 @@ const _mcpComponents = <_McpComponentSpec>[
   ),
   _McpComponentSpec(
     id: 'firebase',
+    catalogId: 'preset_local_firebase',
     name: 'Firebase CLI MCP',
     packageName: 'firebase-tools',
     checkCommand: 'command -v firebase',
@@ -787,6 +795,9 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
                         cs: cs,
                         cardBg: cardBg,
                         borderColor: borderColor,
+                        serverById: serverById,
+                        serverByUrl: serverByUrl,
+                        connections: connections,
                       ),
               ),
             ],
@@ -1238,12 +1249,44 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
     );
   }
 
+  Future<void> _toggleComponentServer(
+    _McpComponentSpec spec,
+    _McpCatalogEntry entry,
+    McpServer? existing,
+    bool enable,
+    AppLocalizations l10n,
+  ) async {
+    final displayName = _catalogName(entry, l10n);
+    if (enable) {
+      if (existing != null) {
+        await ref.read(mcpActionsProvider).setEnabled(existing, true);
+      } else if (entry.authKey != null) {
+        await _promptAuthAndEnable(entry);
+      } else {
+        await ref.read(mcpActionsProvider).saveServer(
+              id: entry.id,
+              name: displayName,
+              url: entry.url,
+              transport: entry.transport,
+              connectNow: true,
+            );
+      }
+    } else if (existing != null) {
+      await ref.read(mcpActionsProvider).setEnabled(existing, false);
+    }
+  }
+
   Widget _buildComponentsTab({
     required AppLocalizations l10n,
     required ColorScheme cs,
     required Color cardBg,
     required Color borderColor,
+    required Map<String, McpServer> serverById,
+    required Map<String, McpServer> serverByUrl,
+    required Map<String, McpConnection> connections,
   }) {
+    final catalogById = {for (final e in _mcpCatalog) e.id: e};
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       children: [
@@ -1308,99 +1351,239 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
             ),
           ),
         ],
-        const SizedBox(height: 14),
+        const SizedBox(height: 8),
+        Text(
+          'Установите пакет один раз, затем нажмите «Запустить», чтобы подключить его инструменты к Roxum ИИ.',
+          style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+        ),
+        const SizedBox(height: 10),
         for (final spec in _mcpComponents)
           Builder(
             builder: (_) {
               final installed = _componentInstalled[spec.id];
               final isInstalling = _installingIds.contains(spec.id);
-              final statusLabel = _isCheckingComponents && installed == null
-                  ? l10n.mcpCheckingStatus
-                  : (installed == true
-                      ? l10n.mcpInstalledStatus
-                      : l10n.mcpMissingStatus);
-              final statusColor = installed == true
-                  ? const Color(0xFF22C55E)
-                  : cs.onSurfaceVariant;
+              final entry = catalogById[spec.catalogId];
+              final existing = entry == null
+                  ? null
+                  : (serverById[entry.id] ?? serverByUrl[entry.url.trim()]);
+              final conn = existing != null ? connections[existing.id] : null;
+              final isEnabled = existing?.enabled ?? false;
+              final connStatus = conn?.status ?? McpStatus.idle;
+              final isConnected = isEnabled && connStatus == McpStatus.connected;
+              final isConnecting =
+                  isEnabled && connStatus == McpStatus.connecting;
+              final isError = isEnabled && connStatus == McpStatus.error;
+
+              final String statusLabel;
+              final Color statusColor;
+              if (_isCheckingComponents && installed == null) {
+                statusLabel = l10n.mcpCheckingStatus;
+                statusColor = cs.onSurfaceVariant;
+              } else if (installed != true) {
+                statusLabel = l10n.mcpMissingStatus;
+                statusColor = cs.onSurfaceVariant;
+              } else if (isConnected) {
+                statusLabel = 'Запущен · ${conn!.tools.length} инстр.';
+                statusColor = const Color(0xFF22C55E);
+              } else if (isConnecting) {
+                statusLabel = 'Запуск…';
+                statusColor = cs.primary;
+              } else if (isError) {
+                statusLabel = 'Ошибка запуска';
+                statusColor = Colors.redAccent;
+              } else {
+                statusLabel = 'Установлен · выкл.';
+                statusColor = const Color(0xFFF59E0B);
+              }
+
               return Container(
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 13,
+                  horizontal: 14,
+                  vertical: 12,
                 ),
                 decoration: BoxDecoration(
                   color: cardBg,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: borderColor),
+                  border: Border.all(
+                    color: isConnected
+                        ? const Color(0xFF22C55E).withValues(alpha: 0.45)
+                        : borderColor,
+                  ),
                 ),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                spec.name,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: statusColor.withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  statusLabel,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: statusColor,
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    spec.name,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: statusColor.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      statusLabel,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: statusColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                _componentPackageName(spec, l10n),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: cs.onSurfaceVariant,
+                                  fontFamily: 'JetBrainsMono',
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            _componentPackageName(spec, l10n),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: cs.onSurfaceVariant,
-                              fontFamily: 'jetBrainsMono',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    if (spec.installCommand != null)
-                      FilledButton(
-                        onPressed: isInstalling || installed == true
-                            ? null
-                            : () => _installSingleComponent(spec),
-                        child: isInstalling
-                            ? const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
+                        ),
+                        const SizedBox(width: 10),
+                        if (installed != true && spec.installCommand != null)
+                          FilledButton(
+                            onPressed: isInstalling
+                                ? null
+                                : () async {
+                                    await _installSingleComponent(spec);
+                                    if (!mounted) return;
+                                    if (_componentInstalled[spec.id] == true &&
+                                        entry != null &&
+                                        entry.authKey == null) {
+                                      await _toggleComponentServer(
+                                        spec,
+                                        entry,
+                                        existing,
+                                        true,
+                                        l10n,
+                                      );
+                                    }
+                                  },
+                            child: isInstalling
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(l10n.mcpInstallBtn),
+                          )
+                        else if (installed == true && entry != null)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (isError && existing != null) ...[
+                                IconButton(
+                                  tooltip: l10n.mcpReconnectTooltip,
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => ref
+                                      .read(mcpConnectionsProvider.notifier)
+                                      .reconnect(existing),
+                                  icon: const Icon(Icons.refresh, size: 18),
                                 ),
-                              )
-                            : Text(
-                                installed == true
-                                    ? l10n.mcpReadyBtn
-                                    : l10n.mcpInstallBtn,
-                              ),
+                              ],
+                              if (isConnecting)
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 12),
+                                  child: SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                )
+                              else if (isEnabled)
+                                OutlinedButton(
+                                  onPressed: () => _toggleComponentServer(
+                                    spec,
+                                    entry,
+                                    existing,
+                                    false,
+                                    l10n,
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  child: const Text('Выкл.'),
+                                )
+                              else
+                                FilledButton.icon(
+                                  onPressed: () => _toggleComponentServer(
+                                    spec,
+                                    entry,
+                                    existing,
+                                    true,
+                                    l10n,
+                                  ),
+                                  style: FilledButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                    visualDensity: VisualDensity.compact,
+                                  ),
+                                  icon: Icon(
+                                    entry.authKey != null && existing == null
+                                        ? LucideIcons.key_round
+                                        : LucideIcons.play,
+                                    size: 13,
+                                  ),
+                                  label: Text(
+                                    entry.authKey != null && existing == null
+                                        ? 'Ключ и запуск'
+                                        : 'Запустить',
+                                  ),
+                                ),
+                            ],
+                          ),
+                      ],
+                    ),
+                    if (isError && conn?.errorMessage != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        conn!.errorMessage!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.redAccent,
+                        ),
                       ),
+                    ],
                   ],
                 ),
               );

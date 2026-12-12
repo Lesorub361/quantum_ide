@@ -868,7 +868,8 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                   style: GoogleFonts.inter(fontSize: 11, color: _muted),
                 ),
                 value: _showVirtualKeys,
-                activeThumbColor: _accent,
+                activeThumbColor: Colors.white,
+                activeTrackColor: _accent,
                 onChanged: (val) => setState(() {
                   _showVirtualKeys = val;
                   _isDirty = true;
@@ -959,7 +960,8 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                   ),
                 ),
                 value: _isCompact,
-                activeThumbColor: _accent,
+                activeThumbColor: Colors.white,
+                activeTrackColor: _accent,
                 onChanged: (val) => setState(() {
                   _isCompact = val;
                   _isDirty = true;
@@ -978,7 +980,8 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                   ),
                 ),
                 value: _showActionBar,
-                activeThumbColor: _accent,
+                activeThumbColor: Colors.white,
+                activeTrackColor: _accent,
                 onChanged: (val) => setState(() {
                   _showActionBar = val;
                   _isDirty = true;
@@ -1120,7 +1123,8 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                   ),
                   Switch.adaptive(
                     value: key.isEnabled,
-                    activeThumbColor: _accent,
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: _accent,
                     onChanged: (val) => setState(() {
                       _keys[index] = key.copyWith(isEnabled: val);
                       _isDirty = true;
@@ -1249,7 +1253,8 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                   ),
                   Switch.adaptive(
                     value: isEnabled,
-                    activeThumbColor: _accent,
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: _accent,
                     onChanged: (val) => setState(() {
                       if (val) {
                         _disabledPanelTabs.remove(tabId);
@@ -1378,7 +1383,8 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
                   ),
                   Switch.adaptive(
                     value: isEnabled,
-                    activeThumbColor: _secondaryAccent,
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: _secondaryAccent,
                     onChanged: (val) => setState(() {
                       if (val) {
                         _disabledSidebarSections.remove(secId);

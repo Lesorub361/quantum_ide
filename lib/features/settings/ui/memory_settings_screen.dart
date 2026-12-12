@@ -101,7 +101,8 @@ class _MemorySettingsScreenState extends ConsumerState<MemorySettingsScreen> {
             subtitle: const Text(
                 'Uses local indexing to recall relevant past facts across sessions'),
             value: _enableRAG,
-            activeThumbColor: tokens.accent,
+            activeThumbColor: Colors.white,
+            activeTrackColor: tokens.accent,
             onChanged: (val) {
               setState(() => _enableRAG = val);
               _save();

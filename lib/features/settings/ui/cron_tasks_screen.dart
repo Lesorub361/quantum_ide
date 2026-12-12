@@ -82,7 +82,8 @@ class CronTasksScreen extends ConsumerWidget {
               SwitchListTile(
                 title: Text(AppLocalizations.of(context)!.scrRecurringDailyCronJob06610e),
                 value: isRecurring,
-                activeThumbColor: tokens.accent,
+                activeThumbColor: Colors.white,
+                activeTrackColor: tokens.accent,
                 onChanged: (val) => setSheetState(() => isRecurring = val),
               ),
               const SizedBox(height: 16),

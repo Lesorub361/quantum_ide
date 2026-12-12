@@ -251,18 +251,31 @@ class AppTheme {
         textStyle: TextStyle(color: fg, fontSize: 12),
       ),
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? onPrimary : muted,
-        ),
-        trackColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? primary
-              : containerHighest,
-        ),
-        trackOutlineColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? Colors.transparent
-              : border,
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return muted.withValues(alpha: 0.45);
+          }
+          if (states.contains(WidgetState.selected)) {
+            return primary.computeLuminance() > 0.65
+                ? const Color(0xFF0A0D12)
+                : Colors.white;
+          }
+          return fg.withValues(alpha: 0.72);
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return primary;
+          }
+          return containerLow;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return Colors.transparent;
+          }
+          return border;
+        }),
+        trackOutlineWidth: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? 0.0 : 1.2,
         ),
       ),
       sliderTheme: SliderThemeData(
@@ -412,6 +425,36 @@ class AppTheme {
       inputDecorationTheme: theme.inputDecorationTheme.copyWith(
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          final cs = theme.colorScheme;
+          if (states.contains(WidgetState.disabled)) {
+            return cs.onSurface.withValues(alpha: 0.35);
+          }
+          if (states.contains(WidgetState.selected)) {
+            return cs.primary.computeLuminance() > 0.65
+                ? const Color(0xFF0A0D12)
+                : Colors.white;
+          }
+          return cs.onSurface.withValues(alpha: 0.72);
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          final cs = theme.colorScheme;
+          if (states.contains(WidgetState.selected)) {
+            return cs.primary;
+          }
+          return cs.surfaceContainerHighest;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          final cs = theme.colorScheme;
+          return states.contains(WidgetState.selected)
+              ? Colors.transparent
+              : cs.outline.withValues(alpha: 0.55);
+        }),
+        trackOutlineWidth: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? 0.0 : 1.2,
+        ),
       ),
     );
   }

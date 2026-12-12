@@ -375,6 +375,126 @@ class CodeSymbolIndex {
     return out;
   }
 
+  /// Builds a compact, PageRank-weighted architectural map of [workspace]
+  /// listing the most central files (by inbound import/symbol fan-in + entry
+  /// points) and their primary declarations. Designed to be injected once into
+  /// the frozen system prompt so the agent understands project architecture
+  /// from Turn 1 without wasting 4-5 exploration calls.
+  Future<String> buildRepoMap(
+    String workspace, {
+    int maxFiles = 26,
+    int maxChars = 3400,
+  }) async {
+    if (workspace.trim().isEmpty) return '';
+    final files = await _listSourceFiles(workspace);
+    if (files.isEmpty) return '';
+
+    final relToFile = <String, File>{};
+    final relToSymbols = <String, List<CodeSymbolEntry>>{};
+    final inboundScore = <String, int>{};
+
+    for (final file in files) {
+      final rel = p.relative(file.path, from: workspace).replaceAll('\\', '/');
+      relToFile[rel] = file;
+      final syms = await _symbolsForFile(workspace, file);
+      relToSymbols[rel] = syms;
+      var baseScore = 1;
+      final lower = rel.toLowerCase();
+      if (lower == 'lib/main.dart' ||
+          lower == 'lib/app.dart' ||
+          lower.endsWith('/main.dart') ||
+          lower.contains('router') ||
+          lower == 'src/main.ts' ||
+          lower == 'src/index.ts' ||
+          lower == 'main.py' ||
+          lower == 'app.py') {
+        baseScore += 18;
+      } else if (lower.startsWith('lib/core/') ||
+          lower.startsWith('lib/models/') ||
+          lower.startsWith('lib/theme/')) {
+        baseScore += 4;
+      } else if (lower.startsWith('test/') || lower.endsWith('_test.dart')) {
+        baseScore -= 2;
+      }
+      // Reward files exporting primary classes/providers/enums.
+      final primaryCount = syms
+          .where(
+            (s) =>
+                s.kind == 'class' ||
+                s.kind == 'provider' ||
+                s.kind == 'enum' ||
+                s.kind == 'mixin',
+          )
+          .length;
+      inboundScore[rel] = baseScore + primaryCount.clamp(0, 6);
+    }
+
+    // Lightweight import graph fan-in pass (reads header imports only).
+    final basenameIndex = <String, List<String>>{};
+    for (final rel in relToFile.keys) {
+      basenameIndex.putIfAbsent(p.basename(rel), () => []).add(rel);
+    }
+    final importRe = RegExp(
+      r'''(?:import|export|part|from)\s+['"]([^'"]+)['"]''',
+    );
+    for (final entry in relToFile.entries.take(350)) {
+      try {
+        if (entry.value.lengthSync() > 256 * 1024) continue;
+        final text = await entry.value.readAsString();
+        final head = text.length > 2600 ? text.substring(0, 2600) : text;
+        for (final m in importRe.allMatches(head)) {
+          final target = m.group(1) ?? '';
+          if (target.isEmpty) continue;
+          final targetBase = target.split('/').last;
+          final matches = basenameIndex[targetBase];
+          if (matches == null) continue;
+          for (final cand in matches) {
+            if (cand == entry.key) continue;
+            if (target.endsWith(cand) ||
+                cand.endsWith(target.replaceFirst(RegExp(r'^package:[^/]+/'), '')) ||
+                matches.length == 1) {
+              inboundScore[cand] = (inboundScore[cand] ?? 0) + 3;
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    final ranked = relToFile.keys.toList()
+      ..sort((a, b) {
+        final cmp = (inboundScore[b] ?? 0).compareTo(inboundScore[a] ?? 0);
+        return cmp != 0 ? cmp : a.compareTo(b);
+      });
+
+    final buf = StringBuffer(
+      '[WORKSPACE REPO MAP (${files.length} source files — top architecture nodes)]:\n',
+    );
+    var shown = 0;
+    for (final rel in ranked) {
+      if (shown >= maxFiles || buf.length >= maxChars) break;
+      final syms = relToSymbols[rel] ?? const <CodeSymbolEntry>[];
+      final primary = syms
+          .where(
+            (s) =>
+                s.kind == 'class' ||
+                s.kind == 'provider' ||
+                s.kind == 'enum' ||
+                s.kind == 'mixin' ||
+                s.kind == 'function',
+          )
+          .map((s) => s.name)
+          .toSet()
+          .take(6)
+          .toList();
+      final symStr = primary.isEmpty ? '' : ': ${primary.join(', ')}';
+      final line = '- `$rel`$symStr\n';
+      if (buf.length + line.length > maxChars) break;
+      buf.write(line);
+      shown++;
+    }
+    return buf.toString().trimRight();
+  }
+
   static bool _subsequenceMatch(String haystack, String needle) {
     var j = 0;
     for (var i = 0; i < haystack.length && j < needle.length; i++) {
