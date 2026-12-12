@@ -127,9 +127,9 @@ class WorktreeSubagentTool extends qa.Tool {
         qa.ReadFileTool(ws),
         qa.WriteFileTool(ws),
         qa.EditFileTool(ws),
-        qa.ListFilesTool(ws),
-        qa.GlobFilesTool(ws),
-        qa.GrepFilesTool(ws),
+        qa.ListDirTool(ws),
+        qa.GlobTool(ws),
+        qa.GrepTool(ws),
         const qa.ReadOutputTool(),
         _WorktreeShellTool(
           worktreeHostPath: wtHostPath,
