@@ -1171,7 +1171,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             itemCount: kBundledMonoFonts.length,
             itemBuilder: (ctx, i) {
               final font = kBundledMonoFonts[i];
-              final isSel = currentResolved == font.family;
+              final isSel = currentResolved == font.assetFamily;
               return _dialogOptionTile(
                 theme,
                 isSelected: isSel,
@@ -1181,7 +1181,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     Text(
                       font.label,
                       style: TextStyle(
-                        fontFamily: font.family,
+                        fontFamily: font.assetFamily,
                         fontFamilyFallback: kBundledMonoFallbacks,
                         color: theme.colorScheme.onSurface,
                         fontSize: 14,
@@ -1192,7 +1192,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     Text(
                       'fn main() => 0 != 1;',
                       style: TextStyle(
-                        fontFamily: font.family,
+                        fontFamily: font.assetFamily,
                         fontFamilyFallback: kBundledMonoFallbacks,
                         color: theme.colorScheme.onSurfaceVariant,
                         fontSize: 11,
@@ -1201,7 +1201,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ],
                 ),
                 onTap: () {
-                  onChanged(font.label);
+                  onChanged(font.id);
                   Navigator.pop(ctx);
                 },
               );

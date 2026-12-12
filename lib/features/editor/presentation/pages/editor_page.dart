@@ -10,7 +10,8 @@ import 'package:path/path.dart' as p;
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/features/git/presentation/notifiers/git_notifier.dart';
 import 'package:quantum_ide/shared/providers/panel_provider.dart';
-import 'package:quantum_ide/features/editor/presentation/widgets/file_tree_node.dart';
+import 'package:quantum_ide/features/editor/presentation/widgets/file_tree_node.dart'
+    hide ClipboardData;
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/core/services/workspace_watcher_service.dart';
 import 'package:quantum_ide/core/services/system_stats_service.dart';

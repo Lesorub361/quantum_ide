@@ -1,16 +1,16 @@
 {
-  "versionCode": 8440,
-  "versionName": "1.6.0",
-  "notes": "## 1.6.0\n- Полностью переработанный дизайн 2026/2027: единая Material 3 палитра без утечек чужих цветов, обновлённая главная страница (Hero Bento + быстрый запуск + карточки проектов), аккуратный Проводник (скрытие `build/`, чистые направляющие, живой поиск) и полировка шапки/вкладок/статус-бара редактора\n- Исправлены квадраты («тофу») на AI-скриншотах `captureUiPreview`: рендерер загружает настоящие шрифты Roboto, MaterialIcons и шрифты проекта\n- Полная привязка настроек и кастомизации UI к Conduit-терминалу: виртуальные клавиши, высота, шрифты из встроенного офлайн-набора, стиль курсора, прозрачность фона, аппаратная клавиатура и автосохранение\n- Реальные плагины, расширения и AI-нативность Roxum: кнопки плагинов в шапке редактора и Command Palette, AI-персоны в чате Roxum, сниппеты в редакторе, рабочие Todo Tree / Test Runner / Dependency Checker / Snippets и 5 инструментов Roxum (`listPlugins`, `getPluginSchema`, `upsertPlugin`, `togglePlugin`, `deletePlugin`)",
+  "versionCode": 8450,
+  "versionName": "1.6.1",
+  "notes": "## 1.6.1\n- Встроен официальный AI-скилл Material 3 Expressive (`v0.2.0`) с 18 справочниками `references/`, шаблонами `templates/` и Python-скриптами анализа/оценки UI (`analyze_project.py`, `score_design.py`)\n- Добавлен менеджер и автообновление GitHub Agent Skills (`agentskills.io`) прямо в IDE (вкладка «Скиллы / MCP», команды `/skills update` и `/skills install owner/repo`) — новые релизы скиллов подтягиваются автоматически без пересборки APK\n- Расширен инструмент Roxum `useSkill(name, file)` для чтения `references/` и `templates/` по требованию и запуска скриптов скиллов в PRoot\n- Исправлены ошибки сборки `v1.6.0` (`ClipboardData` конфликт в `editor_page.dart`, `BundledMonoFont.assetFamily` в `settings_page.dart`, `contextLength` в тестах)\n- Включает все улучшения v1.6.0: обновлённый дизайн 2026/2027, единая M3-палитра, Conduit-настройки, рабочие плагины/инструменты IDE и шрифты для `captureUiPreview`",
   "artifacts": {
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.6.0/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.6.1/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "1.6.0",
-  "buildNumber": 8440,
-  "tag_name": "v1.6.0",
-  "releaseNotes": "Большой релиз v1.6.0: современный дизайн главной и Проводника, единая M3-палитра, нормальные шрифты и иконки на AI-скриншотах, полная связка настроек и UI-кастомайзера с Conduit-терминалом, рабочие плагины/инструменты IDE и управление плагинами прямо через Roxum ИИ."
+  "version": "1.6.1",
+  "buildNumber": 8450,
+  "tag_name": "v1.6.1",
+  "releaseNotes": "Релиз v1.6.1: встроен Material 3 Expressive Skill с автообновлением из GitHub Releases, установка любых GitHub-скиллов в 1 клик, чтение references/scripts в Roxum и исправление ошибок компиляции v1.6.0."
 }

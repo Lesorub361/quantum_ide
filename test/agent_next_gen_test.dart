@@ -90,7 +90,7 @@ void bootstrapApp() {}
       method: RoxumToolCallingMethod.openAiCompatible,
       isFree: isFree,
       metadata: RoxumModelMetadata(
-        contextWindow: 128000,
+        contextLength: 128000,
         supportsTools: supportsTools,
         supportsCoding: true,
         isFree: isFree,
