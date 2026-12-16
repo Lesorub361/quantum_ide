@@ -5,12 +5,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:quantum_ide/core/constants/native_channels.dart';
 import 'package:quantum_ide/core/providers/locale_provider.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:quantum_ide/models/adb_device.dart';
 import 'package:quantum_ide/models/optional_package.dart';
 import 'runtime_service.dart';
+import 'shizuku_bridge.dart';
 
 class AdbDeviceState {
   final bool isChecking;
@@ -705,13 +707,29 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
     throw Exception('Failed to dump UI hierarchy');
   }
 
+  /// True when input commands can actually reach a device: a connected
+  /// ADB target, or Shizuku (same-device shell uid 2000 can run `input`).
+  bool get canAcceptInput =>
+      state.hasConnectedDevice || ShizukuBridge.instance.isAvailable;
+
   Future<void> _runInputCommand(String? deviceId, String inputArgs, {int timeout = 4}) async {
     final targetId = deviceId ?? state.selectedDevice?.id;
-    if (targetId == null) return;
+    if (targetId != null) {
+      try {
+        await _ref.read(runtimeServiceProvider).runCommand(
+          'timeout $timeout adb -s $targetId shell input $inputArgs 2>/dev/null || true',
+        );
+        return;
+      } catch (_) {}
+    }
+    // Same-device fallback: Shizuku's shell can run `input tap/...` directly.
     try {
-      await _ref.read(runtimeServiceProvider).runCommand(
-        'timeout $timeout adb -s $targetId shell input $inputArgs 2>/dev/null || true',
-      );
+      if (ShizukuBridge.instance.isAvailable) {
+        await ShizukuBridge.instance.execute(
+          'input',
+          inputArgs.split(' ').where((s) => s.isNotEmpty).toList(),
+        );
+      }
     } catch (_) {}
   }
 

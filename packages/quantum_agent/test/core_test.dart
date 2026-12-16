@@ -314,7 +314,72 @@ void main() {
       expect(usages[2].cachedTokens, 3400);
     });
 
-    test('deferred tool can also be called directly by name or suffix without prior searchTools', () async {
+    test(
+        'searchTools omits schemas by default and activation cap evicts oldest',
+        () async {
+      final seenToolLists = <List<String>>[];
+      var step = 0;
+      final provider = _ScriptedUsageProvider((req) async* {
+        seenToolLists.add([for (final t in req.tools) t.name]);
+        step++;
+        if (step == 1) {
+          yield const ToolCallsEvent([
+            ToolCall(
+              id: 'c1',
+              name: 'searchTools',
+              arguments: {'query': 'mcp__srv'},
+            ),
+          ]);
+          yield const StreamDone();
+        } else {
+          yield const TextDelta('Done.');
+          yield const StreamDone();
+        }
+      });
+
+      Tool echo(String n) => _EchoTool(name: n, description: 'desc');
+      final loop = AgentLoop(
+        provider: provider,
+        model: 'test-model',
+        tools: const [],
+        deferredTools: [
+          echo('mcp__srv__a'),
+          echo('mcp__srv__b'),
+          echo('mcp__srv__c'),
+          echo('mcp__srv__d'),
+        ],
+        permissions: PermissionPolicy(mode: PermissionMode.autonomous),
+        maxActivatedDeferredTools: 2,
+      );
+      loop.registerTool(
+        ToolSearchTool(
+          () => loop.allToolSpecs,
+          onActivated: loop.activateDeferredTools,
+        ),
+      );
+
+      String? searchOutput;
+      await for (final ev in loop.run(const [Message.user('find srv tools')])) {
+        if (ev is ToolCompleted && ev.call.name == 'searchTools') {
+          searchOutput = ev.outcome.output;
+        }
+      }
+
+      // Default search result is compact: names/descriptions, no schema JSON.
+      expect(searchOutput, isNotNull);
+      expect(searchOutput, contains('mcp__srv__a'));
+      expect(searchOutput, isNot(contains('parameters')));
+      expect(searchOutput, isNot(contains('"type":"object"')));
+      // Cap of 2 activated tools: only the last two matched stay active.
+      expect(seenToolLists[1], contains('mcp__srv__c'));
+      expect(seenToolLists[1], contains('mcp__srv__d'));
+      expect(seenToolLists[1], isNot(contains('mcp__srv__a')));
+      expect(seenToolLists[1], isNot(contains('mcp__srv__b')));
+    });
+
+    test(
+        'deferred tool can also be called directly by name or suffix without prior searchTools',
+        () async {
       var step = 0;
       final provider = _ScriptedUsageProvider((req) async* {
         step++;

@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -287,14 +288,81 @@ class ProjectService extends StateNotifier<List<Project>> {
     }
   }
 
+  /// Scans [dir] (top level only) for project folders not yet in [saved]
+  /// and appends them. Returns how many were added. Deduplication is by
+  /// normalized path, so re-running the scan is idempotent.
+  Future<int> _scanDirForProjects(
+    Directory dir,
+    List<Project> saved, {
+    required bool internal,
+  }) async {
+    if (!await dir.exists()) return 0;
+    var added = 0;
+    try {
+      await for (final entity in dir.list(followLinks: false)) {
+      if (entity is! Directory) continue;
+      final name = p.basename(entity.path);
+      if (name.startsWith('.')) continue;
+      final normalized = p.normalize(entity.path);
+      final alreadySaved = saved.any(
+        (pr) => p.normalize(pr.path) == normalized,
+      );
+      if (alreadySaved) continue;
+      DateTime lastOpened;
+      try {
+        lastOpened = (await entity.stat()).modified;
+      } catch (_) {
+        lastOpened = DateTime.now();
+      }
+      saved.add(
+        Project(
+          id: const Uuid().v4(),
+          name: name,
+          path: entity.path,
+          type: _identifyProjectType(entity.path),
+          lastOpened: lastOpened,
+          isInternal: internal,
+        ),
+      );
+      added++;
+      }
+    } catch (_) {
+      // Permission-denied listings (e.g. PRoot-owned dirs on Android) must
+      // not spam errors or abort the whole startup scan.
+    }
+    return added;
+  }
+
   Future<void> _loadAndScanProjects() async {
     final prefs = await SharedPreferences.getInstance();
     final data = prefs.getString(_key);
     List<Project> savedProjects = [];
 
     if (data != null) {
-      final List<dynamic> list = json.decode(data);
-      savedProjects = list.map((e) => Project.fromJson(e)).toList();
+      // Parse per-entry: one legacy/corrupt record must not empty the whole
+      // home list (previously a single bad entry silently hid every project).
+      try {
+        final decoded = json.decode(data);
+        if (decoded is List) {
+          for (final entry in decoded) {
+            try {
+              if (entry is Map) {
+                savedProjects.add(
+                  Project.fromJson(Map<String, dynamic>.from(entry)),
+                );
+              }
+            } catch (e, st) {
+              TalkerService.error(
+                'Skipping corrupt saved project entry: $entry',
+                e,
+                st,
+              );
+            }
+          }
+        }
+      } catch (e, st) {
+        TalkerService.error('Failed to decode saved projects', e, st);
+      }
     }
 
     // Dynamic path correction on PC: only convert legacy mobile paths when target does not exist
@@ -376,8 +444,97 @@ class ProjectService extends StateNotifier<List<Project>> {
       }
     }
 
+    if (Platform.isAndroid || Platform.isIOS) {
+      // Mobile previously only trusted SharedPreferences: folders created by
+      // the agent/terminal/git-clone in the projects dir never appeared on
+      // the home screen. Scan the internal projects dir (and the legacy
+      // PRoot-home projects dir) and auto-register what is missing.
+      try {
+        final runtime = _ref.read(runtimeServiceProvider);
+        var added = await _scanDirForProjects(
+          Directory(p.join(runtime.appDirectory, 'projects')),
+          savedProjects,
+          internal: true,
+        );
+        added += await _scanDirForProjects(
+          Directory(
+            p.join(
+              runtime.appDirectory,
+              'rootfs',
+              'ubuntu',
+              'root',
+              'projects',
+            ),
+          ),
+          savedProjects,
+          internal: false,
+        );
+        if (added > 0) {
+          TalkerService.info(
+            'Auto-registered $added project folder(s) found on disk',
+          );
+          await prefs.setString(
+            _key,
+            json.encode(savedProjects.map((e) => e.toJson()).toList()),
+          );
+        }
+      } catch (e, st) {
+        TalkerService.error('Failed to scan projects dir on mobile', e, st);
+      }
+    }
+
     state = savedProjects;
     state.sort((a, b) => b.lastOpened.compareTo(a.lastOpened));
+  }
+
+  /// Re-scans the on-disk project locations and registers folders that are
+  /// not in the home list yet. Returns how many projects were added.
+  /// Wired to the home-screen refresh action.
+  Future<int> rescanProjectsFromDisk() async {
+    final saved = List<Project>.from(state);
+    var added = 0;
+    try {
+      if (PlatformUtils.isDesktop) {
+        added += await _scanDirForProjects(
+          Directory(PlatformUtils.defaultDesktopProjectsDir),
+          saved,
+          internal: false,
+        );
+        final runtime = _ref.read(runtimeServiceProvider);
+        added += await _scanDirForProjects(
+          Directory(p.join(runtime.appDirectory, 'projects')),
+          saved,
+          internal: false,
+        );
+      } else {
+        final runtime = _ref.read(runtimeServiceProvider);
+        added += await _scanDirForProjects(
+          Directory(p.join(runtime.appDirectory, 'projects')),
+          saved,
+          internal: true,
+        );
+        added += await _scanDirForProjects(
+          Directory(
+            p.join(
+              runtime.appDirectory,
+              'rootfs',
+              'ubuntu',
+              'root',
+              'projects',
+            ),
+          ),
+          saved,
+          internal: false,
+        );
+      }
+    } catch (e, st) {
+      TalkerService.error('Projects rescan failed', e, st);
+    }
+    if (added > 0) {
+      state = saved..sort((a, b) => b.lastOpened.compareTo(a.lastOpened));
+      await _persistProjects();
+    }
+    return added;
   }
 
   ProjectType _identifyProjectType(String path) {
@@ -479,6 +636,12 @@ class ProjectService extends StateNotifier<List<Project>> {
       await projectDir.create(recursive: true);
     }
 
+    // Register BEFORE scaffolding: if _initializeProjectFiles fails, the
+    // folder exists but the project used to vanish from the home screen
+    // (no save happened). Now the partial project stays visible/editable
+    // and the error still propagates to the creation dialog.
+    await saveProject(project);
+
     await _initializeProjectFiles(
       finalPath,
       type,
@@ -489,7 +652,6 @@ class ProjectService extends StateNotifier<List<Project>> {
       packageName: packageName,
       minSdk: minSdk,
     );
-    await saveProject(project);
     return project;
   }
 

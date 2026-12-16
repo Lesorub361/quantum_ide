@@ -18,6 +18,7 @@ import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/core/services/voice_input_service.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
+import 'package:quantum_ide/shared/widgets/confirm_action_sheet.dart';
 import 'package:quantum_ide/core/theme/conduit_palette.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_brand_icon.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
@@ -60,6 +61,10 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
   final FocusNode _promptFocusNode = FocusNode();
   final ScrollController _scrollController = ScrollController();
   StreamSubscription<void>? _openDiffSub;
+  // Saved in initState: `ref` is unusable inside dispose() under Riverpod 3
+  // (throws "using ref when unmounted"), which blanked the whole screen
+  // with an error widget whenever this panel unmounted (close/expand/copy).
+  RoxumChatNotifier? _roxumNotifier;
   bool _pendingExpanded = false;
   int? _editingTurnIndex;
   final List<RoxumAttachment> _attachments = [];
@@ -125,6 +130,17 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
   @override
   void initState() {
     super.initState();
+    // Confirmation bridge for optional destructive-tool confirmation
+    // (Settings -> Agent tools). Consulted only when that setting is on.
+    _roxumNotifier = ref.read(roxumChatProvider.notifier);
+    _roxumNotifier!.confirmHandler = (tool, call) =>
+        ConfirmActionSheet.show(
+          context,
+          title: 'Выполнить ${tool.name}?',
+          description: tool.description,
+          arguments: _decodeConfirmArgs(call.argumentsJson),
+          showAllowAlways: true,
+        );
     _promptFocusNode.addListener(_handleFocusChange);
     _promptFocusNode.onKeyEvent = _handlePromptKeyEvent;
     _promptController.addListener(_handlePromptTextChange);
@@ -136,8 +152,18 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     });
   }
 
+  Map<String, dynamic> _decodeConfirmArgs(String json) {
+    try {
+      final decoded = jsonDecode(json);
+      return decoded is Map<String, dynamic> ? decoded : const {};
+    } catch (_) {
+      return const {};
+    }
+  }
+
   @override
   void dispose() {
+    _roxumNotifier?.confirmHandler = null;
     _openDiffSub?.cancel();
     _promptFocusNode.removeListener(_handleFocusChange);
     _promptFocusNode.dispose();
@@ -230,10 +256,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
   void _showCompactToast(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        duration: const Duration(seconds: 2),
-      ),
+      SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
     );
   }
 
@@ -389,9 +412,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
   Future<void> _pickFileMention() async {
     final ws = ref.read(workspaceProvider).currentPath ?? '';
     final openFiles = ref.read(editorProvider).openFiles;
-    final candidates = <String>[
-      for (final f in openFiles) f.path,
-    ];
+    final candidates = <String>[for (final f in openFiles) f.path];
     if (ws.isNotEmpty) {
       try {
         final dir = Directory(ws);
@@ -580,7 +601,10 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
             children: [
               Icon(LucideIcons.brain, size: 18),
               SizedBox(width: 8),
-              Text('Запомнить правило (/learn)', style: TextStyle(fontSize: 16)),
+              Text(
+                'Запомнить правило (/learn)',
+                style: TextStyle(fontSize: 16),
+              ),
             ],
           ),
           content: Column(
@@ -687,8 +711,14 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
   static String _redactExportSecrets(String text) {
     if (text.isEmpty) return text;
     return text
-        .replaceAll(RegExp(r'gh[pousr]_[A-Za-z0-9_]{16,}'), '[REDACTED_GITHUB_TOKEN]')
-        .replaceAll(RegExp(r'github_pat_[A-Za-z0-9_]{20,}'), '[REDACTED_GITHUB_TOKEN]')
+        .replaceAll(
+          RegExp(r'gh[pousr]_[A-Za-z0-9_]{16,}'),
+          '[REDACTED_GITHUB_TOKEN]',
+        )
+        .replaceAll(
+          RegExp(r'github_pat_[A-Za-z0-9_]{20,}'),
+          '[REDACTED_GITHUB_TOKEN]',
+        )
         .replaceAll(RegExp(r'sk-[A-Za-z0-9_-]{16,}'), '[REDACTED_API_KEY]')
         .replaceAll(RegExp(r'AIza[0-9A-Za-z_-]{20,}'), '[REDACTED_API_KEY]')
         .replaceAllMapped(
@@ -1031,8 +1061,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     final enabledMcpCount = mcpConnections.values
         .where((c) => c.status.name == 'connected')
         .length;
-    final hasOpenRouterKey =
-        AiConnection.findOpenRouterApiKey(settings).isNotEmpty;
+    final hasOpenRouterKey = AiConnection.findOpenRouterApiKey(
+      settings,
+    ).isNotEmpty;
 
     final panelTheme = Theme.of(context).copyWith(
       brightness: isDark ? Brightness.dark : Brightness.light,
@@ -1304,9 +1335,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                             child: Material(
                                 color: surfaceColor,
                                 elevation: 3,
-                                shadowColor: Colors.black.withValues(
-                                  alpha: 0.3,
-                                ),
+                              shadowColor: Colors.black.withValues(alpha: 0.3),
                                 borderRadius: BorderRadius.circular(18),
                                 child: InkWell(
                                   borderRadius: BorderRadius.circular(18),
@@ -1319,9 +1348,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(18),
                                       border: Border.all(
-                                        color: accentColor.withValues(
-                                          alpha: 0.4,
-                                        ),
+                                      color: accentColor.withValues(alpha: 0.4),
                                       ),
                                     ),
                                     child: Row(
@@ -2171,7 +2198,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       errorBorder: InputBorder.none,
                       focusedErrorBorder: InputBorder.none,
                       isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 3),
+                      contentPadding: const EdgeInsets.fromLTRB(2, 3, 2, 3),
                     ),
                   ),
                 ),
@@ -3004,6 +3031,26 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     }
   }
 
+  /// "DeepSeek: DeepSeek V4.1 Flash 1017" -> "DeepSeek V4.1 Flash":
+  /// drops the provider prefix (already shown by the avatar badge) and
+  /// trailing build-number tokens so the pill stays readable at ~100dp.
+  String _shortModelLabel(String name) {
+    var result = name.trim();
+    final delimiter = result.indexOf(': ');
+    if (delimiter > 0 && delimiter <= 24) {
+      result = result.substring(delimiter + 2).trim();
+    }
+    final words = result.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    if (words.length > 3) {
+      // Drop trailing purely-numeric build tokens ("1017").
+      while (words.length > 2 && RegExp(r'^\d+$').hasMatch(words.last)) {
+        words.removeLast();
+      }
+      result = words.join(' ');
+    }
+    return result;
+  }
+
   Widget _buildCompactModelPill({
     required BuildContext context,
     required List<RoxumModelOption> models,
@@ -3080,10 +3127,16 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
           children: [
             _modelAvatar(selectedModel, size: 16),
             const SizedBox(width: 5),
+            // Short label: provider already shown by the avatar badge, so
+            // strip a redundant "Provider: " prefix (OpenRouter names look
+            // like "DeepSeek: DeepSeek V4.1 Flash 1017" and truncated to
+            // "DeepSeek: Dee…" before). Capped box ellipsizes predictably
+            // inside the composer's Flexible slot instead of overflowing
+            // under the send button on narrow panels.
             ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 108),
+              constraints: const BoxConstraints(maxWidth: 104),
               child: Text(
-                selectedModel.name,
+                _shortModelLabel(selectedModel.name),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -3142,12 +3195,25 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         : (last?.usage.promptTokens ?? 0);
     // Actual context window occupancy = latest single LLM call (continuous
     // across turns thanks to live session wire history).
-    final currentContext =
+    var currentContext =
         (last != null && last.usage.lastContextTokens > 0)
             ? last.usage.lastContextTokens
             : (session.lastContextTokens > 0
                   ? session.lastContextTokens
                   : prompt);
+    // Failed requests report zero usage: fall back to the pre-flight
+    // estimate (system + tools + history) instead of a misleading "0".
+    var contextEstimated = false;
+    if (currentContext == 0 && last != null) {
+      final est =
+          last.usage.estimatedSystemTokens +
+          last.usage.estimatedToolsTokens +
+          last.usage.estimatedHistoryTokens;
+      if (est > 0) {
+        currentContext = est;
+        contextEstimated = true;
+      }
+    }
     var reasoning = session.reasoningTokens > 0
         ? session.reasoningTokens
         : (last?.usage.reasoningTokens ?? 0);
@@ -3185,10 +3251,15 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         ? Colors.redAccent
         : (pct > 0.7 ? const Color(0xFFF59E0B) : accentColor);
 
+    final hasUsage =
+        currentContext > 0 || completion > 0 || reasoning > 0 || prompt > 0;
     final subtitleParts = <String>[
-      '${fmt(currentContext)} / ${fmt(window)} · ${(pct * 100).round()}% окна',
-      if (showSessionSpend) 'сессия: ${fmt(session.totalTokens)}',
-      if (cachePct > 0) 'кэш $cachePct%',
+      if (hasUsage)
+        '${contextEstimated ? '~' : ''}${fmt(currentContext)} / ${fmt(window)} · ${(pct * 100).round()}% окна'
+      else
+        'ещё нет запросов в этой сессии',
+      if (hasUsage && showSessionSpend) 'сессия: ${fmt(session.totalTokens)}',
+      if (hasUsage && cachePct > 0) 'кэш $cachePct%',
     ];
 
     final canCompact = turns.length >= 2 && !chatState.isGenerating;
@@ -3205,9 +3276,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         padding: const EdgeInsets.fromLTRB(12, 7, 12, 7),
         decoration: BoxDecoration(
           border: Border(
-            bottom: BorderSide(
-              color: textColor.withValues(alpha: 0.07),
-            ),
+            bottom: BorderSide(color: textColor.withValues(alpha: 0.07)),
           ),
         ),
         child: Column(
@@ -3226,31 +3295,29 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   ),
                 ),
                 const Spacer(),
-                seg(
-                  LucideIcons.arrow_down,
-                  fmt(currentContext),
-                  const Color(0xFF38BDF8),
-                ),
-                if (cached > 0) ...[
+                if (hasUsage) ...[
+                  seg(
+                    LucideIcons.arrow_down,
+                    '${contextEstimated ? '~' : ''}${fmt(currentContext)}',
+                    const Color(0xFF38BDF8),
+                  ),
+                  if (cached > 0) ...[
+                    const SizedBox(width: 9),
+                    seg(LucideIcons.zap, fmt(cached), const Color(0xFF10B981)),
+                  ],
                   const SizedBox(width: 9),
                   seg(
-                    LucideIcons.zap,
-                    fmt(cached),
-                    const Color(0xFF10B981),
+                    LucideIcons.arrow_up,
+                    fmt(completion),
+                    const Color(0xFF22C55E),
+                  ),
+                  const SizedBox(width: 9),
+                  seg(
+                    LucideIcons.brain,
+                    '${reasoningEstimated ? '~' : ''}${fmt(reasoning)}',
+                    const Color(0xFFA78BFA),
                   ),
                 ],
-                const SizedBox(width: 9),
-                seg(
-                  LucideIcons.arrow_up,
-                  fmt(completion),
-                  const Color(0xFF22C55E),
-                ),
-                const SizedBox(width: 9),
-                seg(
-                  LucideIcons.brain,
-                  '${reasoningEstimated ? '~' : ''}${fmt(reasoning)}',
-                  const Color(0xFFA78BFA),
-                ),
               ],
             ),
             const SizedBox(height: 5),
@@ -3418,10 +3485,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                               '${liveModel.provider} · окно ${RoxumModelOption.formatTokenCount(liveModel.contextWindowTokens)} · вывод ${RoxumModelOption.formatTokenCount(liveModel.maxOutputTokens)}',
                               style: TextStyle(
                                 fontSize: 11.5,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurface
-                                    .withValues(alpha: 0.65),
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: 0.65),
                               ),
                             ),
                           ],
@@ -4377,9 +4443,11 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     final widgets = <Widget>[];
     final items = turn.timeline;
 
-    // Final-text item: the last non-empty text item with a visible body.
-    // Intermediate per-step narration and legacy `mcp_availability` banners
-    // are intentionally omitted so the dialog stays clean and readable.
+    // Final-text item: the last non-empty text item with a visible body,
+    // rendered as the emphasized answer card. Intermediate per-step
+    // narration is NOT dropped anymore (it used to vanish the moment the
+    // next step started, which read as "the answer disappeared before the
+    // command"); it renders chronologically as compact narration instead.
     var lastTextIndex = -1;
     for (var i = items.length - 1; i >= 0; i--) {
       final item = items[i];
@@ -4494,9 +4562,15 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
           }
         case RoxumTimelineKind.text:
           flushTools();
-          if (item.id == 'mcp_availability' || i != lastTextIndex) break;
+          if (item.id == 'mcp_availability') break;
           final visible = InlineToolCalls.strip(item.text);
-          if (visible.trim().isNotEmpty) {
+          if (visible.trim().isEmpty) break;
+          if (i != lastTextIndex) {
+            // Intermediate narration: stays visible in chronological order
+            // (compact, muted, left rail) instead of disappearing when the
+            // next step/tool starts.
+            widgets.add(_buildNarrationText(visible, textColor, accentColor));
+          } else {
             widgets.add(
               Padding(
                 padding: const EdgeInsets.only(top: 4, bottom: 8),
@@ -4641,6 +4715,31 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     );
   }
 
+  /// Compact in-flight narration for intermediate steps: visible in place,
+  /// visually lighter than the final answer card.
+  Widget _buildNarrationText(String text, Color textColor, Color accentColor) {
+    return Container(
+      margin: const EdgeInsets.only(left: 2, top: 3, bottom: 5),
+      padding: const EdgeInsets.only(left: 10, right: 6, top: 2, bottom: 2),
+      decoration: BoxDecoration(
+        border: Border(
+          left: BorderSide(
+            color: accentColor.withValues(alpha: 0.35),
+            width: 2,
+          ),
+        ),
+      ),
+      child: GptMarkdown(
+        text,
+        style: TextStyle(
+          color: textColor.withValues(alpha: 0.78),
+          fontSize: 13,
+          height: 1.45,
+        ),
+      ),
+    );
+  }
+
   Widget _buildAssistantTextCard({
     required String text,
     required bool isError,
@@ -4655,8 +4754,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
       chunk,
       style: TextStyle(
         color: isError ? Colors.redAccent : textColor,
-        fontSize: 13.5,
-        height: 1.5,
+        fontSize: 14.5,
+        height: 1.55,
       ),
       styleSheet: GptMarkdownStyleSheet(
         heading: HeadingStyle(
@@ -4733,6 +4832,12 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     );
 
     if (isError) {
+      // Long provider errors (e.g. key_ip_locked essays) used to fill the
+      // whole chat. Collapse them to a preview; tap expands the full text.
+      final firstLine = text.trim().split('\n').first;
+      final preview = firstLine.length > 140
+          ? '${firstLine.substring(0, 140)}…'
+          : firstLine;
       return Container(
         padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(
@@ -4740,12 +4845,52 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: Colors.redAccent.withValues(alpha: 0.35)),
         ),
-        child: markdown,
+        child: text.length <= 300
+            ? markdown
+            : ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: const EdgeInsets.only(top: 8),
+                iconColor: Colors.redAccent,
+                collapsedIconColor: Colors.redAccent.withValues(alpha: 0.7),
+                title: Text(
+                  preview,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    height: 1.4,
+                    color: Colors.redAccent,
+                  ),
+                ),
+                subtitle: Text(
+                  'Нажмите, чтобы раскрыть ошибку полностью',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Colors.redAccent.withValues(alpha: 0.65),
+                  ),
+                ),
+                children: [markdown],
+              ),
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+    // Final answer: a proper surface card (previously bare text on the chat
+    // background, which read as flat/sketchy next to the tool cards).
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: surfaceColor.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: accentColor.withValues(alpha: 0.22)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
       child: markdown,
     );
   }
@@ -4890,7 +5035,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         if (u.lastContextTokens > 0)
                           'окно ${f(u.lastContextTokens)}',
                         '↓${f(u.promptTokens)}',
-                        if (u.cachedTokens > 0) '⚡${f(u.cachedTokens)}',
+                        if (u.cachedTokens > 0)
+                          '⚡${f(u.cachedTokens)}${u.promptTokens > 0 ? ' (${(u.cachedTokens * 100 / u.promptTokens).clamp(0, 100).toStringAsFixed(0)}% кэш)' : ''}',
                         '↑${f(u.completionTokens)}',
                         if (u.reasoningTokens > 0) '🧠${f(u.reasoningTokens)}',
                         if (u.costUsd > 0) '\$${u.costUsd.toStringAsFixed(4)}',
@@ -4986,7 +5132,37 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(8),
                   onTap: () {
-                    Clipboard.setData(ClipboardData(text: turn.aiResponse));
+                    // Copy the whole ход (all timeline steps), not just the
+                    // last step's text that aiResponse currently holds.
+                    final transcript = StringBuffer();
+                    for (final item in turn.timeline) {
+                      switch (item.kind) {
+                        case RoxumTimelineKind.text:
+                          final t = item.text.trim();
+                          if (t.isNotEmpty) transcript.writeln(t);
+                        case RoxumTimelineKind.toolCall:
+                          final call = item.toolCall;
+                          if (call != null) {
+                            transcript.writeln('> ${call.name}');
+                            if (call.output.trim().isNotEmpty) {
+                              final out = call.output.length > 2000
+                                  ? call.output.substring(0, 2000)
+                                  : call.output;
+                              transcript.writeln(out);
+                            }
+                          }
+                        case RoxumTimelineKind.reasoning:
+                        case RoxumTimelineKind.fileEdit:
+                          break;
+                      }
+                    }
+                    Clipboard.setData(
+                      ClipboardData(
+                        text: transcript.isNotEmpty
+                            ? transcript.toString().trim()
+                            : turn.aiResponse,
+                      ),
+                    );
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(l10n.responseCopied),
@@ -5002,6 +5178,26 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               ),
             ],
           ),
+          if (turn.usage.estimatedSystemTokens > 0 ||
+              turn.usage.estimatedToolsTokens > 0 ||
+              turn.usage.estimatedHistoryTokens > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 2, left: 2),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '≈ система ${RoxumModelOption.formatTokenCount(turn.usage.estimatedSystemTokens)} · '
+                  'инструменты ${RoxumModelOption.formatTokenCount(turn.usage.estimatedToolsTokens)} · '
+                  'история ${RoxumModelOption.formatTokenCount(turn.usage.estimatedHistoryTokens)} ток.',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: textColor.withValues(alpha: 0.4),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -5402,11 +5598,7 @@ class _ComposerMenuCardState extends ConsumerState<_ComposerMenuCard> {
         Row(
           children: [
             if (selected != null)
-              AiModelIcon(
-                model: selected,
-                size: 22,
-                showProviderBadge: true,
-              )
+              AiModelIcon(model: selected, size: 22, showProviderBadge: true)
             else
               Icon(LucideIcons.sparkles, size: 18, color: widget.accentColor),
             const SizedBox(width: 8),
@@ -5574,7 +5766,11 @@ class _ComposerMenuCardState extends ConsumerState<_ComposerMenuCard> {
                     height: 14,
                     child: CircularProgressIndicator(strokeWidth: 1.8),
                   )
-                : Icon(LucideIcons.refresh_cw, size: 15, color: widget.mutedColor),
+                : Icon(
+                    LucideIcons.refresh_cw,
+                    size: 15,
+                    color: widget.mutedColor,
+                  ),
           ),
         ),
         Padding(

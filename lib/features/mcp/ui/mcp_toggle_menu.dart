@@ -14,9 +14,9 @@ class McpToggleMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tokens = context.glass;
-    final servers = ref.watch(mcpServersProvider).valueOrNull ?? const [];
+    final servers = ref.watch(mcpServersProvider).value ?? const [];
     final activeId = ref.watch(currentConversationIdProvider);
-    final conversation = ref.watch(currentConversationProvider).valueOrNull;
+    final conversation = ref.watch(currentConversationProvider).value;
 
     if (servers.isEmpty || activeId == null) {
       return const SizedBox.shrink();

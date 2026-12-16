@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/app/theme/glass_tokens.dart';
+import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/core/storage/prefs_provider.dart';
 import 'package:quantum_ide/shared/widgets/app_icons.dart';
 
@@ -15,7 +16,6 @@ class _AgentToolsScreenState extends ConsumerState<AgentToolsScreen> {
   bool _enableFilesystem = true;
   bool _enableWebSearch = true;
   bool _enableCalculator = true;
-  bool _enableCodeSandbox = true;
 
   @override
   void initState() {
@@ -24,7 +24,6 @@ class _AgentToolsScreenState extends ConsumerState<AgentToolsScreen> {
     _enableFilesystem = prefs.getBool('tool_filesystem') ?? true;
     _enableWebSearch = prefs.getBool('tool_websearch') ?? true;
     _enableCalculator = prefs.getBool('tool_calculator') ?? true;
-    _enableCodeSandbox = prefs.getBool('tool_codesandbox') ?? true;
   }
 
   Future<void> _update(String key, bool value) async {
@@ -77,14 +76,13 @@ class _AgentToolsScreenState extends ConsumerState<AgentToolsScreen> {
             },
           ),
           _ToolSwitchTile(
-            icon: AppIcons.code,
-            title: 'Code Execution Sandbox',
-            subtitle: 'Validates and evaluates safe code snippets',
-            value: _enableCodeSandbox,
-            onChanged: (v) {
-              setState(() => _enableCodeSandbox = v);
-              _update('tool_codesandbox', v);
-            },
+            icon: AppIcons.shieldCheck,
+            title: 'Confirm Destructive Tools',
+            subtitle:
+                'Ask before writes, shell commands, installs, git commits and device input (Roxum agent)',
+            value: ref.watch(settingsProvider).agentConfirmDestructive,
+            onChanged: (v) =>
+                ref.read(settingsProvider.notifier).setAgentConfirmDestructive(v),
           ),
         ],
       ),

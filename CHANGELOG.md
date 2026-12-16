@@ -1,3 +1,30 @@
+# 1.7.2
+
+## LSP: Kotlin и XML заработали, аудит всех языковых серверов
+- **Kotlin (`LspService`)**: время инициализации JVM-сервера поднято с 45с до 150с (в PRoot на телефоне Kotlin LS физически не успевал проиндексироваться), в `initialize` добавлены `workspaceFolders` и полноценные `capabilities` (completion/hover/definition/references/diagnostics), перед стартом прибиваются висячие JVM-инстансы с локами индекса, бинарь резолвится по абсолютным гостевым путям (cargo/go/npm/share) вместо зависимости от PATH. Добавлен маппинг расширения `kts`.
+- **XML (`lemminx` + локальный конфиг)**: расширение `xml/xsd/svg/plist` больше не проваливается в пустой сервер. Добавлен нативный XML-сервер LemMinX: новый optional-пакет `xml-lsp` (aarch64/x86_64, без Java, с фолбэками URL), детекция в менеджере пакетов и `deviceTap`-стиль запуска по абсолютному пути из zip. Одновременно добавлен `LanguageConfig 'xml'` с Android-тегами (`LinearLayout`, `ConstraintLayout`, `RecyclerView`…), атрибутами (`android:layout_width`, `layout_weight`, constraints…) и сниппетами — локальные подсказки работают даже без установленного сервера, а внутри тега после пробела предлагаются именно атрибуты.
+- **Аудит остальных серверов**: добавлены пропущенные расширения (`htm`, `mjs/cjs/mts/cts`, `scss/less`, `cc/cxx`, `pyw`); исправлен `python-lsp` (линковался только `pyright`, а серверу нужен `pyright-langserver`); `rust-analyzer` и `gopls` теперь находятся в `~/.cargo/bin` и `~/go/bin` (поиск + PATH гостя `:/root/.cargo/bin:/root/go/bin`); кэш доступности бинарей больше не запоминает `false` навсегда (установка пакета на лету подхватывается без перезапуска); трекинг `didOpen` — повторное открытие файла шлёт `didChange`, после рестарта сервера документы открываются заново; null-safe парсинг `label/detail/kind` в completions.
+
+## Агент Roxum: токены, субагенты, устройство, память
+- **MCP больше не съедает 10k+ токенов на шаг**: все MCP-инструменты отложены за `searchTools` без порога >4, в промпте только серверы и число инструментов, `searchTools` по умолчанию без схем, в ядре `quantum_agent` лимит активированных отложенных инструментов (8, LRU-вытеснение). Серверы можно закрепить булавкой в MCP-центре («всегда загружать схемы»).
+- **Живые субагенты**: ход `delegateSubagent` и `delegateWorktreeAgent` стримится в карточку (вызовы инструментов по мере выполнения), карточка раскрывается во время работы, показывает полное задание родителя, отчёт и кнопку «Открыть полностью» с диалогом сессии.
+- **Новые инструменты**: `registerProject`, `gitCommit`, `httpRequest`, `screenshotDiff`, ADB-ввод `deviceTap/deviceSwipe/deviceText/deviceKeyEvent` (с фолбэком на Shizuku), долгоживущие `backgroundProcess` (start/stop/logs/list/clear), `captureWebPreview` (headless WebView → PNG с vision-маркером). Оживлян мёртвый `replaceInProject` в каталоге, удалён фейковый `code_sandbox`.
+- **Память и задачи в главном агенте**: Hermes (`learn_user_preference/remember_fact/update_agent_soul`) и cron (`schedule_task/list_scheduled_tasks/cancel_scheduled_task`) подключены в Roxum (раньше были только в старом чате).
+- **7 новых встроенных скиллов**: `flutter-performance`, `android-release-signing`, `accessibility-i18n`, `api-integration-dio`, `git-worktree-workflow`, `ui-visual-review`, `security-privacy`.
+- **Подтверждения**: опция «Confirm Destructive Tools» в Настройках → Agent tools — writes/shell/installs/git/device-input спрашиваются через `ConfirmActionSheet` с «разрешить навсегда» на сессию (по умолчанию выключено, поведение прежнее).
+
+## Проекты и интерфейс
+- **Проекты на Android не пропадают с главной**: при старте сканируются `projects/` и легаси `rootfs/ubuntu/root/projects` с авторегистрацией папок, созданных агентом/терминалом; кнопка рескана в шапке списка проектов; загрузка сохранённого списка устойчива к битым записям; проект регистрируется в списке до инициализации файлов.
+- **Чат Roxum**: промежуточная речь шагов больше не пропадает при запуске инструмента (компактная наррация по хронологии, финальный ответ — карточкой), копирование хода копирует весь таймлайн, код-блоки с подсветкой синтаксиса (`flutter_highlight`), длинные ошибки сворачиваются в превью, чип модели не обрезается кнопкой отправки, в футере хода — разбивка «система/инструменты/история» и процент кэша промпта.
+- **Критический фикс белого экрана**: `ref.read` внутри `dispose()` Roxum-панели и DeviceMirror бросал в Riverpod 3 («using ref when unmounted») и заливал экран белой error-заливкой при закрытии/разворачивании чата и копировании в редакторе. Нотифаеры теперь сохраняются в полях состояния в `initState`.
+- **Клавиатурная панель**: на узких экранах чип позиции скрывается (дублирует статус-бар) и кнопки символов ужаты — лента символов больше не сжимается до одного символа у края.
+- **Подсказки редактора (`code_forge`)**: карточка документации подсказки, панель код-действий и hover-карточка клампятся к правому краю вьюпорта редактора и не уезжают за экран при курсоре у края.
+
+## Пакеты и сборка
+- Обновлены: `permission_handler 13.1`, `go_router 18.2`, `desktop_drop 0.8`, `dio_smart_retry 7`, `flutter_local_notifications 23.2` (миграция на named-API), `fl_chart 1.3`, `dartssh2 4.4`, `archive/crypto/drift/file_picker/http/markdown/mcp_dart/sqflite/talker/uuid`. `google_fonts 9` и `flex_color_scheme 9` сознательно оставлены на прежних мажорных (переехали на типы форка `material_ui`, несовместимые с темами приложения).
+- **Riverpod 3.5**: миграция на legacy-импорты (`StateNotifier/StateProvider/ChangeNotifierProvider`), `valueOrNull` → `value` по всему проекту и тестам.
+- Android: `compileSdk 37` (требование новых библиотек, `targetSdk` остался 36), включён AGP 9 built-in Kotlin, линковка `pyright-langserver`, PATH гостя дополнен cargo/go bin.
+
 # 1.7.1
 
 ## Исправления провайдеров ИИ, редактора кода и агента Roxum

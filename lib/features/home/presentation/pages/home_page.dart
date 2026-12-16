@@ -120,10 +120,14 @@ class _HomePageState extends ConsumerState<HomePage> {
   ) async {
     final dir = await FilePicker.getDirectoryPath();
     if (dir == null || dir.trim().isEmpty) return;
-    final imported = await ref
-        .read(projectServiceProvider.notifier)
-        .importProject(dir);
-    await ref.read(workspaceProvider.notifier).setWorkspace(imported.path);
+    // Capture notifiers BEFORE awaits: import copies whole project trees
+    // and the user can navigate away meanwhile; ref.read after dispose
+    // throws under Riverpod 3 ("using ref when unmounted").
+    final projectNotifier = ref.read(projectServiceProvider.notifier);
+    final workspaceNotifier = ref.read(workspaceProvider.notifier);
+    final imported = await projectNotifier.importProject(dir);
+    if (!mounted) return;
+    await workspaceNotifier.setWorkspace(imported.path);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -134,6 +138,23 @@ class _HomePageState extends ConsumerState<HomePage> {
       ),
     );
     context.go('/editor');
+  }
+
+  Future<void> _rescanProjectsFromDisk() async {
+    final added = await ref
+        .read(projectServiceProvider.notifier)
+        .rescanProjectsFromDisk();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          added > 0
+              ? 'На диске найдено и добавлено проектов: $added'
+              : 'Новых проектов на диске не найдено',
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   bool _matchesStackFilter(Project p) => switch (_selectedStackFilter) {
@@ -896,12 +917,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                             _buildEmptyStateSliver(context, theme)
                           else if (displayedProjects.isNotEmpty)
                             SliverPadding(
-                              padding: const EdgeInsets.fromLTRB(
-                                28,
-                                0,
-                                28,
-                                32,
-                              ),
+                              padding: const EdgeInsets.fromLTRB(28, 0, 28, 32),
                               sliver: SliverGrid(
                                 gridDelegate:
                                     const SliverGridDelegateWithMaxCrossAxisExtent(
@@ -1145,8 +1161,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        AppLocalizations.of(context)!
-                            .recommendedComponentsTitle,
+                        AppLocalizations.of(
+                          context,
+                        )!.recommendedComponentsTitle,
                         style: GoogleFonts.inter(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -1154,8 +1171,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                         ),
                       ),
                       Text(
-                        AppLocalizations.of(context)!
-                            .recommendedComponentsSubtitle,
+                        AppLocalizations.of(
+                          context,
+                        )!.recommendedComponentsSubtitle,
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           color: theme.colorScheme.primary,
@@ -1309,7 +1327,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                 },
                 child: Text(
                   AppLocalizations.of(context)!.laterAction,
-                  style: GoogleFonts.inter(color: theme.colorScheme.onSurfaceVariant),
+                  style: GoogleFonts.inter(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               ElevatedButton.icon(
@@ -1421,8 +1441,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                       runSpacing: 4,
                       children: [
                         Text(
-                          AppLocalizations.of(context)!
-                              .recommendedEnvComponentsTitle,
+                          AppLocalizations.of(
+                            context,
+                          )!.recommendedEnvComponentsTitle,
                           style: GoogleFonts.inter(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
@@ -1435,12 +1456,15 @@ class _HomePageState extends ConsumerState<HomePage> {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF0891B2).withValues(alpha: 0.2),
+                            color: const Color(
+                              0xFF0891B2,
+                            ).withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            AppLocalizations.of(context)!
-                                .availableCountBadge(uninstalled.length),
+                            AppLocalizations.of(
+                              context,
+                            )!.availableCountBadge(uninstalled.length),
                             style: GoogleFonts.firaCode(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
@@ -1452,8 +1476,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      AppLocalizations.of(context)!
-                          .recommendedEnvComponentsDesc,
+                      AppLocalizations.of(
+                        context,
+                      )!.recommendedEnvComponentsDesc,
                       style: GoogleFonts.inter(
                         fontSize: 12,
                         color: theme.colorScheme.onSurfaceVariant,
@@ -1601,10 +1626,13 @@ class _HomePageState extends ConsumerState<HomePage> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+                          color: theme.colorScheme.surfaceContainerHighest
+                              .withValues(alpha: 0.55),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+                            color: theme.colorScheme.outlineVariant.withValues(
+                              alpha: 0.5,
+                            ),
                           ),
                         ),
                         child: Text(
@@ -1931,11 +1959,18 @@ class _HomePageState extends ConsumerState<HomePage> {
               onTap: t.onTap,
               borderRadius: BorderRadius.circular(12),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.04),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.45)),
+                  border: Border.all(
+                    color: theme.colorScheme.outlineVariant.withValues(
+                      alpha: 0.45,
+                    ),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -1967,12 +2002,19 @@ class _HomePageState extends ConsumerState<HomePage> {
                             t.subtitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
                     ),
-                    Icon(LucideIcons.chevron_right, size: 15, color: theme.colorScheme.onSurfaceVariant),
+                    Icon(
+                      LucideIcons.chevron_right,
+                      size: 15,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ],
                 ),
               ),
@@ -1982,7 +2024,9 @@ class _HomePageState extends ConsumerState<HomePage> {
 
         return SafeArea(
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.86),
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.86,
+            ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
               child: Column(
@@ -2002,7 +2046,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      const Icon(LucideIcons.blocks, size: 16, color: const Color(0xFF0891B2)),
+                      const Icon(
+                        LucideIcons.blocks,
+                        size: 16,
+                        color: const Color(0xFF0891B2),
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -2023,7 +2071,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                     l10n.devToolsSheetSubtitle,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Flexible(
@@ -2087,8 +2138,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                   ),
                 )
               : IconButton(
-                  tooltip: AppLocalizations.of(context)!
-                      .updateProjectsOnSdTooltip,
+                  tooltip: AppLocalizations.of(
+                    context,
+                  )!.updateProjectsOnSdTooltip,
                   visualDensity: VisualDensity.compact,
                   icon: Icon(
                     LucideIcons.hard_drive_upload,
@@ -2097,6 +2149,12 @@ class _HomePageState extends ConsumerState<HomePage> {
                   ),
                   onPressed: _exportAllToSdCard,
                 ),
+        IconButton(
+          tooltip: AppLocalizations.of(context)!.refreshProjectFiles,
+          visualDensity: VisualDensity.compact,
+          icon: Icon(LucideIcons.refresh_cw, size: 18, color: muted),
+          onPressed: _rescanProjectsFromDisk,
+        ),
         IconButton(
           tooltip: _sortByName
               ? AppLocalizations.of(context)!.sortByNameTooltip
@@ -2277,7 +2335,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                   width: 32,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.12),
+                      color: theme.colorScheme.onSurface.withValues(
+                        alpha: 0.12,
+                      ),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -2309,7 +2369,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                                     ),
                               ),
                             )
-                          : Icon(project.icon, color: project.color, size: 22),
+                            : Icon(
+                                project.icon,
+                                color: project.color,
+                                size: 22,
+                              ),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -2400,7 +2464,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                 if (PlatformUtils.isDesktop)
                   _buildActionTile(
                     icon: LucideIcons.external_link,
-                    label: AppLocalizations.of(context)!.showInFileManagerLabel,
+                      label: AppLocalizations.of(
+                        context,
+                      )!.showInFileManagerLabel,
                     sublabel: project.path,
                     color: const Color(0xFF0891B2),
                     onTap: () {
@@ -2414,8 +2480,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                   _buildActionTile(
                     icon: LucideIcons.wrench,
                     label: AppLocalizations.of(context)!.fixAndroidBuild,
-                    sublabel: AppLocalizations.of(context)!
-                        .patchAndroidBuildDescription,
+                      sublabel: AppLocalizations.of(
+                        context,
+                      )!.patchAndroidBuildDescription,
                     color: Colors.orangeAccent,
                     onTap: () async {
                       Navigator.pop(ctx);
@@ -2427,8 +2494,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
-                              AppLocalizations.of(context)!
-                                  .apkBuildFixed(project.name),
+                                AppLocalizations.of(
+                                  context,
+                                )!.apkBuildFixed(project.name),
                               style: GoogleFonts.inter(),
                             ),
                             backgroundColor: const Color(0xFF10B981),
@@ -2446,7 +2514,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                   _buildActionTile(
                     icon: LucideIcons.package,
                     label: AppLocalizations.of(context)!.buildApk,
-                    sublabel: AppLocalizations.of(context)!.buildApkDescription,
+                      sublabel: AppLocalizations.of(
+                        context,
+                      )!.buildApkDescription,
                     color: Colors.tealAccent,
                     onTap: () {
                       Navigator.pop(ctx);

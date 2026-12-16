@@ -47,9 +47,13 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
   bool _autoScroll = true;
   Timer? _logcatTimer;
 
+  // Saved for dispose(): Riverpod 3 forbids `ref` after unmount.
+  AdbDeviceService? _adbService;
+
   @override
   void initState() {
     super.initState();
+    _adbService = ref.read(adbDeviceServiceProvider.notifier);
     if (widget.isActive) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _initDevice();
@@ -76,7 +80,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
   @override
   void dispose() {
     try {
-      ref.read(adbDeviceServiceProvider.notifier).stopPolling();
+      _adbService?.stopPolling();
     } catch (_) {}
     _streamTimer?.cancel();
     _logcatTimer?.cancel();
@@ -529,7 +533,14 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
               children: [
                 const Icon(LucideIcons.wifi, color: Colors.cyanAccent, size: 20),
                 const SizedBox(width: 8),
-                Text(l10n.wifiAdbConnectTitle, style: GoogleFonts.firaCode(fontSize: 16, color: Colors.white)),
+                Expanded(
+                  child: Text(
+                    l10n.wifiAdbConnectTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.firaCode(fontSize: 16, color: Colors.white),
+                  ),
+                ),
               ],
             ),
             content: Column(
@@ -538,26 +549,38 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
               children: [
                 Row(
                   children: [
-                    ChoiceChip(
-                      label: Text(l10n.directConnection),
-                      selected: !isPairingMode,
-                      onSelected: isSubmitting
-                          ? null
-                          : (v) => setDlgState(() {
-                                isPairingMode = !v;
-                                statusMessage = null;
-                              }),
+                    Expanded(
+                      child: ChoiceChip(
+                        label: Text(
+                          l10n.directConnection,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        selected: !isPairingMode,
+                        onSelected: isSubmitting
+                            ? null
+                            : (v) => setDlgState(() {
+                                  isPairingMode = !v;
+                                  statusMessage = null;
+                                }),
+                      ),
                     ),
                     const SizedBox(width: 8),
-                    ChoiceChip(
-                      label: Text(l10n.pairingAndroid11),
-                      selected: isPairingMode,
-                      onSelected: isSubmitting
-                          ? null
-                          : (v) => setDlgState(() {
-                                isPairingMode = v;
-                                statusMessage = null;
-                              }),
+                    Expanded(
+                      child: ChoiceChip(
+                        label: Text(
+                          l10n.pairingAndroid11,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        selected: isPairingMode,
+                        onSelected: isSubmitting
+                            ? null
+                            : (v) => setDlgState(() {
+                                  isPairingMode = v;
+                                  statusMessage = null;
+                                }),
+                      ),
                     ),
                   ],
                 ),

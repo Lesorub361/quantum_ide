@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:code_forge/code_forge.dart';
 import 'package:quantum_ide/features/editor/utils/forge_controller_ext.dart';
 import 'package:flutter/foundation.dart';

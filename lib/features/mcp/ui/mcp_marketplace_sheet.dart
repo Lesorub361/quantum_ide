@@ -172,7 +172,7 @@ class _McpMarketplaceSheetState extends ConsumerState<McpMarketplaceSheet> {
   Widget build(BuildContext context) {
     final tokens = context.glass;
     final theme = Theme.of(context);
-    final configured = ref.watch(mcpServersProvider).valueOrNull ?? const [];
+    final configured = ref.watch(mcpServersProvider).value ?? const [];
     final configuredUrls = configured.map((s) => s.url).toSet();
 
     final filteredPresets = _selectedCategory == 'All'

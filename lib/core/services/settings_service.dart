@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:quantum_ide/core/storage/prefs_provider.dart';
 import 'package:quantum_ide/core/storage/secure_keys.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,6 +37,11 @@ class SettingsState {
   final bool formatOnSave;
   final bool hardwareKeyboardMode;
   final bool syncAppWithTerminalPalette;
+
+  /// When true, Roxum asks for confirmation before destructive tools
+  /// (writes, shell, installs, git commits, device input) instead of the
+  /// default fully-autonomous allow-all.
+  final bool agentConfirmDestructive;
   final String deepseekApiKey;
   final String openrouterApiKey;
   final String openaiApiKey;
@@ -76,6 +82,7 @@ class SettingsState {
     this.formatOnSave = false,
     this.hardwareKeyboardMode = false,
     this.syncAppWithTerminalPalette = true,
+    this.agentConfirmDestructive = false,
     this.deepseekApiKey = '',
     this.openrouterApiKey = '',
     this.openaiApiKey = '',
@@ -118,6 +125,7 @@ class SettingsState {
     bool? formatOnSave,
     bool? hardwareKeyboardMode,
     bool? syncAppWithTerminalPalette,
+    bool? agentConfirmDestructive,
     String? deepseekApiKey,
     String? openrouterApiKey,
     String? openaiApiKey,
@@ -162,6 +170,8 @@ class SettingsState {
       hardwareKeyboardMode: hardwareKeyboardMode ?? this.hardwareKeyboardMode,
       syncAppWithTerminalPalette:
           syncAppWithTerminalPalette ?? this.syncAppWithTerminalPalette,
+      agentConfirmDestructive:
+          agentConfirmDestructive ?? this.agentConfirmDestructive,
       deepseekApiKey: deepseekApiKey ?? this.deepseekApiKey,
       openrouterApiKey: openrouterApiKey ?? this.openrouterApiKey,
       openaiApiKey: openaiApiKey ?? this.openaiApiKey,
@@ -215,6 +225,8 @@ class SettingsService extends StateNotifier<SettingsState> {
   static const _keyFormatOnSave = 'settings_format_on_save_v2';
   static const _keyHardwareKeyboard = 'settings_hardware_keyboard_mode';
   static const _keySyncPalette = 'settings_sync_app_with_terminal_palette';
+  static const _keyAgentConfirmDestructive =
+      'settings_agent_confirm_destructive';
   static const _keyDeepseekApiKey = 'settings_deepseek_api_key';
   static const _keyOpenrouterApiKey = 'settings_openrouter_api_key';
   static const _keyOpenaiApiKey = 'settings_openai_api_key';
@@ -284,6 +296,8 @@ class SettingsService extends StateNotifier<SettingsState> {
       formatOnSave: prefs.getBool(_keyFormatOnSave) ?? false,
       hardwareKeyboardMode: prefs.getBool(_keyHardwareKeyboard) ?? false,
       syncAppWithTerminalPalette: prefs.getBool(_keySyncPalette) ?? true,
+      agentConfirmDestructive:
+          prefs.getBool(_keyAgentConfirmDestructive) ?? false,
       customApiBaseUrl:
           prefs.getString(_keyCustomApiBaseUrl) ?? 'http://127.0.0.1:11434/v1',
       customApiModel: prefs.getString(_keyCustomApiModel) ?? 'qwen2.5-coder:7b',
@@ -409,6 +423,11 @@ class SettingsService extends StateNotifier<SettingsState> {
 
   Future<void> setHardwareKeyboardMode(bool v) =>
       _update(state.copyWith(hardwareKeyboardMode: v), () => _prefs.setBool(_keyHardwareKeyboard, v));
+
+  Future<void> setAgentConfirmDestructive(bool v) => _update(
+    state.copyWith(agentConfirmDestructive: v),
+    () => _prefs.setBool(_keyAgentConfirmDestructive, v),
+  );
 
   Future<void> setWordWrap(bool v) =>
       _update(state.copyWith(wordWrap: v), () => _prefs.setBool(_keyWordWrap, v));

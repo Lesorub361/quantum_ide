@@ -389,6 +389,10 @@ class KeyboardAccessoryBar extends ConsumerWidget {
           '.',
         ];
 
+        // На узких экранах фиксированные кнопки слева иначе съедают почти
+        // всю ширину, и ленте символов остаётся ~1 кнопка у правого края.
+        final btnSize = screenWidth < 430 ? 24.0 : 28.0;
+
         Widget buildBtn({
           required IconData icon,
           required VoidCallback onPressed,
@@ -403,8 +407,8 @@ class KeyboardAccessoryBar extends ConsumerWidget {
                 onTap: onPressed,
                 borderRadius: BorderRadius.circular(5),
                 child: Container(
-                  width: 28,
-                  height: 28,
+                  width: btnSize,
+                  height: btnSize,
                   alignment: Alignment.center,
                   child: Icon(
                     icon,
@@ -522,7 +526,9 @@ class KeyboardAccessoryBar extends ConsumerWidget {
                               border: Border.all(color: accentColor.withValues(alpha: 0.35)),
                             ),
                             child: Text(
-                              'Стр $line:$col • ${settings.fontSize.toInt()} px',
+                              screenWidth < 430
+                                  ? 'Стр $line:$col'
+                                  : 'Стр $line:$col • ${settings.fontSize.toInt()} px',
                               style: GoogleFonts.jetBrainsMono(
                                 fontSize: 10,
                                 color: accentColor,
@@ -586,41 +592,45 @@ class KeyboardAccessoryBar extends ConsumerWidget {
                   _showSnippetPicker(context, palette);
                 },
               ),
-              buildBtn(
-                icon: LucideIcons.volume_2,
-                tooltip: l10n.keyboardSoundTooltip,
-                onPressed: () {
-                  KeyboardSoundService.showSwitchSelectorDialog(context);
-                },
-              ),
-              CursorPositionBuilder(
-                controller: controller,
-                builder: (context, position) {
-                  final line = position.line + 1;
-                  final col = position.column + 1;
-                  return InkWell(
-                    onTap: () => _showGoToLineDialog(context, palette),
-                    borderRadius: BorderRadius.circular(4),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-                      margin: const EdgeInsets.symmetric(horizontal: 2),
-                      decoration: BoxDecoration(
-                        color: elevatedBg,
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: accentColor.withValues(alpha: 0.35)),
-                      ),
-                      child: Text(
-                        '$line:$col',
-                        style: GoogleFonts.jetBrainsMono(
-                          fontSize: 10,
-                          color: accentColor,
-                          fontWeight: FontWeight.bold,
+              if (screenWidth >= 430)
+                buildBtn(
+                  icon: LucideIcons.volume_2,
+                  tooltip: l10n.keyboardSoundTooltip,
+                  onPressed: () {
+                    KeyboardSoundService.showSwitchSelectorDialog(context);
+                  },
+                ),
+              // На узких экранах чип позиции дублирует статус-бар снизу и
+              // съедает почти всю ширину ленты символов (виден 1 символ).
+              if (screenWidth >= 430)
+                CursorPositionBuilder(
+                  controller: controller,
+                  builder: (context, position) {
+                    final line = position.line + 1;
+                    final col = position.column + 1;
+                    return InkWell(
+                      onTap: () => _showGoToLineDialog(context, palette),
+                      borderRadius: BorderRadius.circular(4),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        decoration: BoxDecoration(
+                          color: elevatedBg,
+                          borderRadius: BorderRadius.circular(4),
+                          border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+                        ),
+                        child: Text(
+                          '$line:$col',
+                          style: GoogleFonts.jetBrainsMono(
+                            fontSize: 10,
+                            color: accentColor,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                },
-              ),
+                    );
+                  },
+                ),
               Container(
                 width: 1,
                 height: 14,
@@ -641,7 +651,7 @@ class KeyboardAccessoryBar extends ConsumerWidget {
                       final activeTabFg = accentColor;
                       return Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 1.5,
+                          horizontal: 1,
                           vertical: 2,
                         ),
                         child: TextButton(
@@ -650,7 +660,7 @@ class KeyboardAccessoryBar extends ConsumerWidget {
                             _insertText(symbol, ref);
                           },
                           style: TextButton.styleFrom(
-                            minimumSize: Size(isTab ? 40 : 26, 26),
+                            minimumSize: Size(isTab ? 34 : 24, 26),
                             padding: EdgeInsets.zero,
                             backgroundColor: highlightTab ? activeTabBg : elevatedBg,
                             foregroundColor: highlightTab ? activeTabFg : symColor,

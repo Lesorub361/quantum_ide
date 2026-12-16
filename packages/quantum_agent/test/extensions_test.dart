@@ -215,21 +215,23 @@ Run release checklist first.
         readOnlyTools: [readTool, writeTool],
         workspaceLabel: '/ws',
       );
-      final res = await sub.run({'role': 'explore', 'task': 'find main'}, const ToolContext());
+      final res = await sub
+          .run({'role': 'explore', 'task': 'find main'}, const ToolContext());
 
       expect(res.isError, isFalse);
       expect(res.output, contains('[Subagent:explore]'));
       expect(res.output, contains('Found main.dart:12'));
       expect(readTool.calls, 1);
       expect(writeTool.calls, 0);
-      final sentNames = subProvider.requests.first.tools.map((t) => t.name).toList();
+      final sentNames =
+          subProvider.requests.first.tools.map((t) => t.name).toList();
       expect(sentNames, contains('read'));
       expect(sentNames, isNot(contains('write')));
     });
   });
 
   group('ToolSearchTool', () {
-    test('filters MCP tools by keyword and includes schema', () async {
+    test('filters MCP tools by keyword; schema only when requested', () async {
       final search = ToolSearchTool(() => const [
         ToolSpec(
           name: 'mcp__dart__analyze_files',
@@ -239,14 +241,28 @@ Run release checklist first.
         ToolSpec(
           name: 'mcp__github__list_issues',
           description: 'List repository issues',
-          parameters: {'type': 'object', 'properties': {'repo': {'type': 'string'}}},
+              parameters: {
+                'type': 'object',
+                'properties': {
+                  'repo': {'type': 'string'}
+                }
+              },
         ),
       ]);
 
-      final hit = await search.run({'query': 'github issues'}, const ToolContext());
+      final hit =
+          await search.run({'query': 'github issues'}, const ToolContext());
       expect(hit.output, contains('mcp__github__list_issues'));
       expect(hit.output, isNot(contains('analyze_files')));
-      expect(hit.output, contains('"repo"'));
+      // Default is compact (no schema JSON): activated tools get their
+      // schema in the tool list on the next step anyway.
+      expect(hit.output, isNot(contains('"repo"')));
+
+      final withSchema = await search.run(
+        {'query': 'github issues', 'includeSchema': true},
+        const ToolContext(),
+      );
+      expect(withSchema.output, contains('"repo"'));
     });
   });
 

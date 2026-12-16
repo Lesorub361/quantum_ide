@@ -136,6 +136,78 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     defaultEnabled: false,
   ),
   AgenticToolSpec(
+    name: 'replaceInProject',
+    label: 'Замена по всему проекту',
+    description:
+        'Заменяет текст/регулярку во всех подходящих файлах проекта (с dryRun).',
+    requiresWriteAccess: true,
+    defaultEnabled: false,
+  ),
+  AgenticToolSpec(
+    name: 'registerProject',
+    label: 'Регистрация проекта',
+    description:
+        'Добавляет существующую папку проекта в список на главной (для проектов, созданных агентом/терминалом).',
+    requiresWriteAccess: false,
+  ),
+  AgenticToolSpec(
+    name: 'gitCommit',
+    label: 'Git commit',
+    description: 'Коммитит текущие изменения репозитория одним сообщением.',
+    requiresWriteAccess: true,
+  ),
+  AgenticToolSpec(
+    name: 'httpRequest',
+    label: 'HTTP-запрос',
+    description:
+        'Выполняет HTTP-запрос (GET/POST/…) и возвращает статус, заголовки и тело.',
+    requiresWriteAccess: true,
+  ),
+  AgenticToolSpec(
+    name: 'screenshotDiff',
+    label: 'Сравнение скриншотов',
+    description:
+        'Сравнивает два изображения попиксельно: процент различий и суммарную статистику (для visual self-check).',
+    requiresWriteAccess: false,
+  ),
+  AgenticToolSpec(
+    name: 'deviceTap',
+    label: 'Тап по устройству',
+    description: 'Отправляет тап (x, y) на подключённое Android-устройство.',
+    requiresWriteAccess: true,
+  ),
+  AgenticToolSpec(
+    name: 'deviceSwipe',
+    label: 'Свайп по устройству',
+    description: 'Отправляет свайп между двумя точками на устройство.',
+    requiresWriteAccess: true,
+  ),
+  AgenticToolSpec(
+    name: 'deviceText',
+    label: 'Текст в устройство',
+    description: 'Вводит текст в сфокусированное поле устройства.',
+    requiresWriteAccess: true,
+  ),
+  AgenticToolSpec(
+    name: 'deviceKeyEvent',
+    label: 'Клавиша устройства',
+    description: 'Отправляет keyevent (back/home/enter/код) на устройство.',
+    requiresWriteAccess: true,
+  ),
+  AgenticToolSpec(
+    name: 'backgroundProcess',
+    label: 'Фоновые процессы',
+    description:
+        'Запуск/остановка/логи долгоживущих процессов (dev-сервер, watch).',
+    requiresWriteAccess: true,
+  ),
+  AgenticToolSpec(
+    name: 'captureWebPreview',
+    label: 'Скриншот веб-страницы',
+    description: 'Рендерит URL в PNG-скриншот через headless WebView.',
+    requiresWriteAccess: false,
+  ),
+  AgenticToolSpec(
     name: 'verifyProject',
     label: 'Полная проверка проекта',
     description:

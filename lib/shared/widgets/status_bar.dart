@@ -503,21 +503,33 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
             children: [
               Icon(icon, size: 15, color: color),
               const SizedBox(width: 8),
-              Text(
-                label,
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                  fontWeight: FontWeight.w600,
+              // Expanded label + ellipsized value: long label/value pairs
+              // ("Память устройства (Свободно / Всего)" + "Свободно 1.5 / 3.6 GB")
+              // used to overflow past the right edge and collide.
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-              const Spacer(),
-              Text(
-                value,
-                style: GoogleFonts.jetBrainsMono(
-                  fontSize: 12.5,
-                  color: color,
-                  fontWeight: FontWeight.bold,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: GoogleFonts.jetBrainsMono(
+                    fontSize: 12.5,
+                    color: color,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],

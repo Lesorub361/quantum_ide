@@ -2,7 +2,9 @@ import 'dart:io';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:quantum_ide/core/providers/locale_provider.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -89,7 +91,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
   double _rightAiPanelWidth = 380.0;
   bool _isResizingRight = false;
   bool _isAiDockExpanded = false;
-  double _mobileAiDrawerFraction = 0.88;
+  double _mobileAiDrawerFraction = 0.94;
 
   void _toggleAiAgent(BuildContext context, WidgetRef ref, bool canDockSide) {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -651,7 +653,21 @@ class _EditorPageState extends ConsumerState<EditorPage> {
       }
     });
 
-    return PopScope(
+    // The editor page can live in a secondary FlutterView without the
+    // root MaterialApp Localizations ancestor. Framework widgets inside
+    // (selection toolbar, tooltips, terminal) call
+    // MaterialLocalizations.of and threw null-check errors that blanked
+    // regions into grey RenderErrorBox bands. Provide delegates for the
+    // whole page subtree instead of only around the editor itself.
+    return Localizations(
+      locale: ref.watch(localeProvider),
+      delegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      child: PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
@@ -942,6 +958,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
           ],
         ),
         bottomNavigationBar: _isZenMode ? null : const StatusBar(),
+      ),
       ),
     );
   }

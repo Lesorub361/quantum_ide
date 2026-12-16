@@ -51,7 +51,7 @@ ProjectType _detectPanelProjectType(
 ) {
   if (registeredType != ProjectType.other) return registeredType;
   if (path == null || path.isEmpty) return ProjectType.other;
-  return ref.watch(_cachedProjectTypeProvider(path)).valueOrNull ??
+  return ref.watch(_cachedProjectTypeProvider(path)).value ??
       ProjectType.other;
 }
 

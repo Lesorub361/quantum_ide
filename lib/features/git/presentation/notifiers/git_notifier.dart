@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:quantum_ide/core/models/git_status.dart';
 import 'package:quantum_ide/core/services/git_service.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';

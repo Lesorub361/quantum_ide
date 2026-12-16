@@ -393,6 +393,45 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
     }
   }
 
+  /// Runs an npm-global install in the PRoot guest with a dedicated cache.
+  /// The default ~/.npm cache repeatedly died with "rename ... ENOENT"
+  /// between _cacache/tmp and content-v2 (PRoot bind mounts + leftovers
+  /// from timed-out installs). A fresh cache dir on the rootfs filesystem
+  /// plus one clean retry avoids the whole class of failures.
+  Future<({int exitCode, String stdout, String stderr})> _runNpmInstall(
+    String packages, {
+    required Duration timeout,
+  }) async {
+    final runtime = ref.read(runtimeServiceProvider);
+    Future<({int exitCode, String stdout, String stderr})> run(
+      String cacheSetup,
+    ) async {
+      final res = await runtime.runCommandDetailed(
+        '$cacheSetup; npm install -g --cache /root/.npm-quantum $packages',
+        timeout: timeout,
+      );
+      return (
+        exitCode: res.exitCode,
+        stdout: res.stdout,
+        stderr: res.stderr,
+      );
+    }
+
+    var result = await run(
+      'mkdir -p /root/.npm-quantum/_cacache/tmp && '
+      'rm -rf /root/.npm-quantum/_cacache/tmp/* 2>/dev/null',
+    );
+    if (result.exitCode != 0) {
+      final combined = '${result.stdout}\n${result.stderr}';
+      if (combined.contains('ENOENT') ||
+          combined.contains('rename') ||
+          combined.contains('_cacache')) {
+        result = await run('rm -rf /root/.npm-quantum && mkdir -p /root/.npm-quantum');
+      }
+    }
+    return result;
+  }
+
   Future<void> _installAllComponents() async {
     if (_isInstallingAll) return;
     final l10n = AppLocalizations.of(context)!;
@@ -401,14 +440,12 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
       _componentBanner = l10n.mcpInstallingStack;
     });
     try {
-      final runtime = ref.read(runtimeServiceProvider);
-      final res = await runtime.runCommandDetailed(
-        'npm install -g '
+      final res = await _runNpmInstall(
         '@modelcontextprotocol/server-sequential-thinking '
         '@modelcontextprotocol/server-memory '
         '@modelcontextprotocol/server-filesystem '
         '@modelcontextprotocol/server-github',
-        timeout: const Duration(seconds: 240),
+        timeout: const Duration(seconds: 600),
       );
       if (!mounted) return;
       final out = (res.stderr.trim().isNotEmpty ? res.stderr : res.stdout).trim();
@@ -437,10 +474,10 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
       _componentBanner = l10n.mcpInstallingSingle(spec.name);
     });
     try {
-      final runtime = ref.read(runtimeServiceProvider);
-      final res = await runtime.runCommandDetailed(
-        cmd,
-        timeout: const Duration(seconds: 180),
+      final packages = cmd.replaceFirst('npm install -g', '').trim();
+      final res = await _runNpmInstall(
+        packages,
+        timeout: const Duration(seconds: 600),
       );
       if (!mounted) return;
       final out = (res.stderr.trim().isNotEmpty ? res.stderr : res.stdout).trim();
@@ -1162,6 +1199,27 @@ class _McpCenterScreenState extends ConsumerState<McpCenterScreen> {
                 ),
               ),
               const SizedBox(width: 8),
+              if (existing != null)
+                IconButton(
+                  tooltip: 'Всегда загружать схемы инструментов этого сервера',
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    ref
+                        .read(mcpConnectionsProvider.notifier)
+                        .isAlwaysLoad(existing.id)
+                        ? Icons.push_pin
+                        : Icons.push_pin_outlined,
+                    size: 18,
+                    color: ref
+                            .read(mcpConnectionsProvider.notifier)
+                            .isAlwaysLoad(existing.id)
+                        ? cs.primary
+                        : cs.onSurfaceVariant,
+                  ),
+                  onPressed: () => ref
+                      .read(mcpConnectionsProvider.notifier)
+                      .toggleAlwaysLoad(existing.id),
+                ),
               Switch(
                 value: isEnabled,
                 onChanged: onToggle,

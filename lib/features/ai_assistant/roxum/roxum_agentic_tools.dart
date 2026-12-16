@@ -2,19 +2,25 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show Size;
 import 'package:diff_match_patch/diff_match_patch.dart';
 import 'package:quantum_ide/features/editor/utils/forge_controller_ext.dart';
 import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:image/image.dart' as img;
 import 'package:quantum_ide/core/services/adb_device_service.dart';
+import 'package:quantum_ide/core/services/background_process_service.dart';
 import 'package:quantum_ide/core/services/fast_syntax_engine.dart';
+import 'package:quantum_ide/core/services/project_service.dart';
 import 'package:quantum_ide/core/services/live_telemetry_service.dart';
 import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/services/shizuku_bridge.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/core/services/workspace_path_resolver.dart';
+import 'package:quantum_ide/core/utils/path_mapper.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/code_symbol_index.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_tool_catalog.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
@@ -513,7 +519,10 @@ class RoxumAgenticTools {
         'Enables or disables an installed QuantumIDE plugin by id and hot-reloads the IDE.',
         {
           'id': {'type': 'string', 'description': 'Plugin id to toggle.'},
-          'enabled': {'type': 'boolean', 'description': 'True to enable, false to disable.'},
+          'enabled': {
+            'type': 'boolean',
+            'description': 'True to enable, false to disable.',
+          },
         },
         required: ['id', 'enabled'],
       ),
@@ -600,6 +609,135 @@ class RoxumAgenticTools {
           'command': {'type': 'string', 'description': 'Shell command to run.'},
         },
         required: ['command'],
+      ),
+      _toolDef(
+        'registerProject',
+        'Registers an existing project folder in the QuantumIDE home project list (for projects created via flutter create/git clone/terminal that do not appear on the home screen).',
+        {
+          'path': {
+            'type': 'string',
+            'description':
+                'Project folder path (relative to workspace or absolute/guest).',
+          },
+        },
+        required: ['path'],
+      ),
+      _toolDef(
+        'gitCommit',
+        'Commits current workspace changes with the given message (git add -A by default). Returns the new commit hash and short status. Fails cleanly outside a git repo or when there is nothing to commit.',
+        {
+          'message': {'type': 'string', 'description': 'Commit message.'},
+          'addAll': {
+            'type': 'boolean',
+            'description': 'Stage all changes first (default true).',
+          },
+        },
+        required: ['message'],
+      ),
+      _toolDef(
+        'httpRequest',
+        'Performs an HTTP request and returns status line, response headers and a capped body. Use for probing/testing APIs without shell quoting issues.',
+        {
+          'url': {'type': 'string', 'description': 'Absolute http(s) URL.'},
+          'method': {
+            'type': 'string',
+            'description': 'HTTP method (default GET).',
+          },
+          'headers': {
+            'type': 'object',
+            'description': 'Optional additional headers as a JSON object.',
+          },
+          'body': {'type': 'string', 'description': 'Optional request body.'},
+        },
+        required: ['url'],
+      ),
+      _toolDef(
+        'screenshotDiff',
+        'Compares two images pixel-by-pixel (e.g. captureUiPreview before/after) and returns the percentage of changed pixels plus mean absolute difference. Pixels differing by more than threshold (0-255 per channel sum) count as changed.',
+        {
+          'firstPath': {
+            'type': 'string',
+            'description': 'First (baseline) image path.',
+          },
+          'secondPath': {'type': 'string', 'description': 'Second image path.'},
+          'threshold': {
+            'type': 'integer',
+            'description': 'Per-pixel channel-sum threshold (default 24).',
+          },
+        },
+        required: ['firstPath', 'secondPath'],
+      ),
+      _toolDef(
+        'deviceTap',
+        'Sends a tap at (x, y) to the connected Android device (ADB/Shizuku). Requires a connected device; combine with captureDeviceScreen to verify the result.',
+        {
+          'x': {'type': 'integer', 'description': 'Tap X coordinate in device pixels.'},
+          'y': {'type': 'integer', 'description': 'Tap Y coordinate in device pixels.'},
+        },
+        required: ['x', 'y'],
+      ),
+      _toolDef(
+        'deviceSwipe',
+        'Sends a swipe from (x1, y1) to (x2, y2) on the connected Android device.',
+        {
+          'x1': {'type': 'integer'},
+          'y1': {'type': 'integer'},
+          'x2': {'type': 'integer'},
+          'y2': {'type': 'integer'},
+          'durationMs': {
+            'type': 'integer',
+            'description': 'Gesture duration in ms (default 300).',
+          },
+        },
+        required: ['x1', 'y1', 'x2', 'y2'],
+      ),
+      _toolDef(
+        'deviceText',
+        'Types text into the focused field on the connected Android device.',
+        {
+          'text': {'type': 'string', 'description': 'Text to type.'},
+        },
+        required: ['text'],
+      ),
+      _toolDef(
+        'deviceKeyEvent',
+        'Sends an Android keyevent to the connected device. Accepts a numeric code or a name: back(4), home(3), enter(66), tab(61), esc(111), del(67), space(62), up/down/left/right(19/20/21/22).',
+        {
+          'key': {
+            'type': 'string',
+            'description': 'Key name or numeric keycode as string.',
+          },
+        },
+        required: ['key'],
+      ),
+      _toolDef(
+        'backgroundProcess',
+        'Manages long-running background processes (dev servers, watch builds) that outlive the turn. Actions: start (command), stop (id), logs (id, tailLines), list. Start returns an id; poll logs instead of blocking runCommand.',
+        {
+          'action': {
+            'type': 'string',
+            'enum': ['start', 'stop', 'logs', 'list', 'clear'],
+            'description': 'Action to perform.',
+          },
+          'command': {'type': 'string', 'description': 'For start: shell command.'},
+          'id': {'type': 'string', 'description': 'Process id for stop/logs.'},
+          'tailLines': {
+            'type': 'integer',
+            'description': 'For logs: how many tail lines (default 100).',
+          },
+        },
+        required: ['action'],
+      ),
+      _toolDef(
+        'captureWebPreview',
+        'Renders a URL (local dev server or public page) to a PNG screenshot via a headless WebView and attaches it for visual inspection (same [UI_PREVIEW_FILE] marker as captureUiPreview).',
+        {
+          'url': {'type': 'string', 'description': 'Absolute http(s) URL to render.'},
+          'name': {'type': 'string', 'description': 'Optional filename slug.'},
+          'width': {'type': 'integer', 'description': 'Viewport width px (default 412).'},
+          'height': {'type': 'integer', 'description': 'Viewport height px (default 915).'},
+        },
+        required: ['url'],
       ),
     ];
 
@@ -1069,6 +1207,29 @@ class RoxumAgenticTools {
         case 'bash':
         case 'run_command':
           return await _runShell(args['command']?.toString() ?? '');
+        case 'registerProject':
+          return await _registerProject(args['path']?.toString() ?? '');
+        case 'gitCommit':
+          return await _gitCommit(
+            message: args['message']?.toString() ?? '',
+            addAll: _parseBool(args['addAll'], defaultValue: true),
+          );
+        case 'httpRequest':
+          return await _httpRequest(args);
+        case 'screenshotDiff':
+          return await _screenshotDiff(args);
+        case 'deviceTap':
+          return await _deviceTap(args);
+        case 'deviceSwipe':
+          return await _deviceSwipe(args);
+        case 'deviceText':
+          return await _deviceText(args);
+        case 'deviceKeyEvent':
+          return await _deviceKeyEvent(args);
+        case 'backgroundProcess':
+          return await _backgroundProcess(args);
+        case 'captureWebPreview':
+          return await _captureWebPreview(args);
         default:
           return RoxumToolExecutionResult(
             success: false,
@@ -1468,6 +1629,497 @@ class RoxumAgenticTools {
       );
     }
     return await _runShell(command);
+  }
+
+  /// Resolves a path without the workspace sandbox (for registering sibling
+  /// projects / locating screenshots that may live outside this workspace).
+  String _resolvePathLoose(String rawPath) {
+    final trimmed = rawPath.trim();
+    if (trimmed.isEmpty) return workspacePath;
+    if (p.isAbsolute(trimmed)) {
+      final filesDir = _ref.read(runtimeServiceProvider).filesDir;
+      return PathMapper.mapToHost(
+        trimmed,
+        filesDir,
+        activeWorkspacePath: workspacePath,
+      );
+    }
+    return p.normalize(p.join(workspacePath, trimmed));
+  }
+
+  Future<RoxumToolExecutionResult> _registerProject(String rawPath) async {
+    if (rawPath.trim().isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'registerProject requires a non-empty path.',
+      );
+    }
+    final hostPath = _resolvePathLoose(rawPath);
+    final dir = Directory(hostPath);
+    if (!await dir.exists()) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output:
+            'Project folder not found: $hostPath. Create it first (e.g. flutter create) or check the path.',
+      );
+    }
+    final project = await _ref
+        .read(projectServiceProvider.notifier)
+        .importProject(hostPath);
+    return RoxumToolExecutionResult(
+      success: true,
+      output:
+          'Registered project "${project.name}" (${project.type.name}) at ${project.path}. It now appears on the home screen.',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _gitCommit({
+    required String message,
+    required bool addAll,
+  }) async {
+    final msg = message.trim();
+    if (msg.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'gitCommit requires a non-empty message.',
+      );
+    }
+    final status = await _runGitCommand('git status --porcelain');
+    if (!status.success) return status;
+    if (status.output.trim().isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'Nothing to commit: working tree is clean.',
+      );
+    }
+    final escaped = msg.replaceAll("'", "'\\''");
+    final command = addAll
+        ? "git add -A && git commit -m '$escaped'"
+        : "git commit -m '$escaped'";
+    final committed = await _runGitCommand(command);
+    if (!committed.success) return committed;
+    final head = await _runGitCommand('git log -1 --oneline');
+    final after = await _runGitCommand('git status --short');
+    return RoxumToolExecutionResult(
+      success: true,
+      output:
+          '${committed.output}\n${head.output}\nRemaining changes:\n${after.output.trim().isEmpty ? '(clean)' : after.output}',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _httpRequest(
+    Map<String, dynamic> args,
+  ) async {
+    final urlText = args['url']?.toString().trim() ?? '';
+    final uri = Uri.tryParse(urlText);
+    if (uri == null ||
+        !(uri.scheme == 'http' || uri.scheme == 'https') ||
+        uri.host.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'httpRequest requires an absolute http(s) url.',
+      );
+    }
+    final method = (args['method']?.toString().trim().toUpperCase() ?? 'GET');
+    const allowed = {
+      'GET',
+      'POST',
+      'PUT',
+      'PATCH',
+      'DELETE',
+      'HEAD',
+      'OPTIONS',
+    };
+    if (!allowed.contains(method)) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'Unsupported HTTP method: $method',
+      );
+    }
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15);
+    try {
+      final request = await client.openUrl(method, uri);
+      final headers = args['headers'];
+      if (headers is Map) {
+        headers.forEach((key, value) {
+          request.headers.set(key.toString(), value.toString());
+        });
+      }
+      final body = args['body']?.toString() ?? '';
+      if (body.isNotEmpty) {
+        request.headers.contentType = ContentType.json;
+        request.write(body);
+      }
+      final response = await request.close().timeout(
+        const Duration(seconds: 30),
+      );
+      final coreHeaders = <String>[
+        if (response.headers.contentType != null)
+          'content-type: ${response.headers.contentType}',
+        if (response.headers.contentLength >= 0)
+          'content-length: ${response.headers.contentLength}',
+      ];
+      final bytes = <int>[];
+      var truncated = false;
+      await for (final chunk in response) {
+        bytes.addAll(chunk);
+        if (bytes.length > 100000) {
+          truncated = true;
+          break;
+        }
+      }
+      var text = utf8.decode(bytes, allowMalformed: true);
+      if (text.length > 60000)
+        text = '${text.substring(0, 60000)}\n… [truncated]';
+      return RoxumToolExecutionResult(
+        success: response.statusCode < 400,
+        output:
+            '$method $urlText\n-> ${response.statusCode} ${response.reasonPhrase}\n'
+            '${coreHeaders.join('\n')}${coreHeaders.isEmpty ? '' : '\n'}\n$text'
+            '${truncated ? '\n… [body truncated at 100KB]' : ''}',
+      );
+    } catch (e) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'httpRequest failed: $e',
+      );
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<RoxumToolExecutionResult> _screenshotDiff(
+    Map<String, dynamic> args,
+  ) async {
+    final firstRaw = args['firstPath']?.toString().trim() ?? '';
+    final secondRaw = args['secondPath']?.toString().trim() ?? '';
+    if (firstRaw.isEmpty || secondRaw.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'screenshotDiff requires firstPath and secondPath.',
+      );
+    }
+    final threshold = ((_parseInt(args['threshold']) ?? 24)).clamp(0, 765);
+    final firstFile = File(_resolvePathLoose(firstRaw));
+    final secondFile = File(_resolvePathLoose(secondRaw));
+    if (!await firstFile.exists() || !await secondFile.exists()) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output:
+            'Image not found: ${!await firstFile.exists() ? firstRaw : secondRaw}',
+      );
+    }
+    final firstBytes = await firstFile.readAsBytes();
+    final secondBytes = await secondFile.readAsBytes();
+    final first = img.decodeImage(firstBytes);
+    var second = img.decodeImage(secondBytes);
+    if (first == null || second == null) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'screenshotDiff: could not decode one of the images.',
+      );
+    }
+    final sizeNote =
+        (first.width != second.width || first.height != second.height)
+        ? ' (sizes differ: ${first.width}x${first.height} vs ${second.width}x${second.height}; second resized to first)'
+        : '';
+    if (second.width != first.width || second.height != first.height) {
+      second = img.copyResize(second, width: first.width, height: first.height);
+    }
+    var changed = 0;
+    var sumAbs = 0;
+    final total = first.width * first.height;
+    for (var y = 0; y < first.height; y++) {
+      for (var x = 0; x < first.width; x++) {
+        final a = first.getPixel(x, y);
+        final b = second.getPixel(x, y);
+        final d = ((a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs())
+            .toInt();
+        sumAbs += d;
+        if (d > threshold) changed++;
+      }
+    }
+    final pct = total == 0 ? 0.0 : changed * 100.0 / total;
+    final mean = total == 0 ? 0.0 : sumAbs / total;
+    return RoxumToolExecutionResult(
+      success: true,
+      output:
+          'screenshotDiff: ${first.width}x${first.height}$sizeNote, '
+          'changed pixels: $changed/$total (${pct.toStringAsFixed(2)}%), '
+          'mean channel-sum difference: ${mean.toStringAsFixed(2)} '
+          '(threshold $threshold).',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _deviceTap(Map<String, dynamic> args) async {
+    final x = _parseInt(args['x']);
+    final y = _parseInt(args['y']);
+    if (x == null || y == null || x < 0 || y < 0) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'deviceTap requires non-negative integer x and y.',
+      );
+    }
+    final adb = _ref.read(adbDeviceServiceProvider.notifier);
+    if (!_ref.read(adbDeviceServiceProvider.notifier).canAcceptInput) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output:
+            'No connected Android device (ADB/Shizuku). Connect a device first, then retry.',
+      );
+    }
+    await adb.sendTap(x, y);
+    return RoxumToolExecutionResult(
+      success: true,
+      output: 'Tap sent at ($x, $y). Verify with captureDeviceScreen.',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _deviceSwipe(
+    Map<String, dynamic> args,
+  ) async {
+    final x1 = _parseInt(args['x1']);
+    final y1 = _parseInt(args['y1']);
+    final x2 = _parseInt(args['x2']);
+    final y2 = _parseInt(args['y2']);
+    if (x1 == null || y1 == null || x2 == null || y2 == null) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'deviceSwipe requires integer x1, y1, x2, y2.',
+      );
+    }
+    final adb = _ref.read(adbDeviceServiceProvider.notifier);
+    if (!_ref.read(adbDeviceServiceProvider.notifier).canAcceptInput) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output:
+            'No connected Android device (ADB/Shizuku). Connect a device first, then retry.',
+      );
+    }
+    await adb.sendSwipe(
+      x1,
+      y1,
+      x2,
+      y2,
+      durationMs: (_parseInt(args['durationMs']) ?? 300).clamp(1, 5000),
+    );
+    return RoxumToolExecutionResult(
+      success: true,
+      output: 'Swipe sent ($x1,$y1)->($x2,$y2). Verify with captureDeviceScreen.',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _deviceText(
+    Map<String, dynamic> args,
+  ) async {
+    final text = args['text']?.toString() ?? '';
+    if (text.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'deviceText requires non-empty text.',
+      );
+    }
+    final adb = _ref.read(adbDeviceServiceProvider.notifier);
+    if (!_ref.read(adbDeviceServiceProvider.notifier).canAcceptInput) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output:
+            'No connected Android device (ADB/Shizuku). Connect a device first, then retry.',
+      );
+    }
+    await adb.sendText(text);
+    return RoxumToolExecutionResult(
+      success: true,
+      output: 'Text sent to device (${text.length} chars).',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _deviceKeyEvent(
+    Map<String, dynamic> args,
+  ) async {
+    const named = {
+      'back': 4,
+      'home': 3,
+      'enter': 66,
+      'tab': 61,
+      'esc': 111,
+      'escape': 111,
+      'del': 67,
+      'delete': 67,
+      'space': 62,
+      'up': 19,
+      'down': 20,
+      'left': 21,
+      'right': 22,
+    };
+    final raw = args['key']?.toString().trim().toLowerCase() ?? '';
+    final code = named[raw] ?? int.tryParse(raw);
+    if (code == null) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output:
+            'deviceKeyEvent: unknown key "$raw". Use a name (${named.keys.join(', ')}) or a numeric keycode.',
+      );
+    }
+    final adb = _ref.read(adbDeviceServiceProvider.notifier);
+    if (!_ref.read(adbDeviceServiceProvider.notifier).canAcceptInput) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output:
+            'No connected Android device (ADB/Shizuku). Connect a device first, then retry.',
+      );
+    }
+    await adb.sendKeyEvent(code);
+    return RoxumToolExecutionResult(
+      success: true,
+      output: 'Keyevent $code sent to device.',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _backgroundProcess(
+    Map<String, dynamic> args,
+  ) async {
+    final action = args['action']?.toString().trim().toLowerCase() ?? '';
+    final service = _ref.read(backgroundProcessServiceProvider);
+    switch (action) {
+      case 'start':
+        final command = args['command']?.toString().trim() ?? '';
+        if (command.isEmpty) {
+          return const RoxumToolExecutionResult(
+            success: false,
+            output: 'backgroundProcess start requires a non-empty command.',
+          );
+        }
+        final runtime = _ref.read(runtimeServiceProvider);
+        final id = service.start(
+          runtime,
+          command: command,
+          workingDirectory: workspacePath,
+        );
+        return RoxumToolExecutionResult(
+          success: true,
+          output:
+              'Started background process $id: $command\n'
+              'Use backgroundProcess(action:"logs", id:"$id") to poll output and action:"stop" to terminate.',
+        );
+      case 'stop':
+        final id = args['id']?.toString().trim() ?? '';
+        final entry = service.byId(id);
+        if (entry == null) {
+          return RoxumToolExecutionResult(
+            success: false,
+            output: 'No background process with id "$id".',
+          );
+        }
+        await service.stop(id);
+        return RoxumToolExecutionResult(
+          success: true,
+          output: 'Stopped ${entry.describe()}',
+        );
+      case 'logs':
+        final id = args['id']?.toString().trim() ?? '';
+        final entry = service.byId(id);
+        if (entry == null) {
+          return RoxumToolExecutionResult(
+            success: false,
+            output: 'No background process with id "$id".',
+          );
+        }
+        final tail = (_parseInt(args['tailLines']) ?? 100).clamp(1, 220);
+        return RoxumToolExecutionResult(
+          success: true,
+          output: '${entry.describe()}\n${entry.tail(tail)}',
+        );
+      case 'list':
+        final all = service.entries;
+        return RoxumToolExecutionResult(
+          success: true,
+          output: all.isEmpty
+              ? 'No background processes.'
+              : all.map((e) => e.describe()).join('\n'),
+        );
+      case 'clear':
+        service.clearFinished();
+        return const RoxumToolExecutionResult(
+          success: true,
+          output: 'Finished background processes cleared.',
+        );
+      default:
+        return RoxumToolExecutionResult(
+          success: false,
+          output:
+              'backgroundProcess: unknown action "$action" (start|stop|logs|list|clear).',
+        );
+    }
+  }
+
+  Future<RoxumToolExecutionResult> _captureWebPreview(
+    Map<String, dynamic> args,
+  ) async {
+    final urlText = args['url']?.toString().trim() ?? '';
+    final uri = Uri.tryParse(urlText);
+    if (uri == null ||
+        !(uri.scheme == 'http' || uri.scheme == 'https') ||
+        uri.host.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'captureWebPreview requires an absolute http(s) url.',
+      );
+    }
+    final width = (_parseInt(args['width']) ?? 412).clamp(200, 1920);
+    final height = (_parseInt(args['height']) ?? 915).clamp(200, 2400);
+    final rawName = (args['name']?.toString() ?? '').trim();
+    final slug = rawName.isEmpty
+        ? 'web_${DateTime.now().millisecondsSinceEpoch % 100000}'
+        : rawName.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    final previewDir = Directory(p.join(workspacePath, '.quantum', 'previews'));
+    if (!await previewDir.exists()) {
+      await previewDir.create(recursive: true);
+    }
+    final outPath = p.join(previewDir.path, '$slug.png');
+
+    final loaded = Completer<void>();
+    HeadlessInAppWebView? webView;
+    try {
+      webView = HeadlessInAppWebView(
+        initialSize: Size(width.toDouble(), height.toDouble()),
+        initialUrlRequest: URLRequest(url: WebUri(urlText)),
+        onLoadStop: (controller, url) {
+          if (!loaded.isCompleted) loaded.complete();
+        },
+        onReceivedError: (controller, request, error) {
+          if (!loaded.isCompleted) loaded.completeError(error.toString());
+        },
+      );
+      await webView.run().timeout(const Duration(seconds: 20));
+      await loaded.future.timeout(const Duration(seconds: 25));
+      // Let late JS/layout settle before shooting.
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      final bytes = await webView.webViewController?.takeScreenshot();
+      if (bytes == null || bytes.isEmpty) {
+        return const RoxumToolExecutionResult(
+          success: false,
+          output:
+              'captureWebPreview: WebView returned no screenshot. Fall back to fetchWebPage for reading, or captureUiPreview for Flutter widgets.',
+        );
+      }
+      await File(outPath).writeAsBytes(bytes, flush: true);
+      return RoxumToolExecutionResult(
+        success: true,
+        output:
+            '[UI_PREVIEW_FILE:$outPath]\n'
+            'Web preview of $urlText (${width}x$height, ${bytes.length} bytes) for visual inspection.',
+      );
+    } catch (e) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output:
+            'captureWebPreview failed: $e. Fall back to fetchWebPage for reading, or captureUiPreview for Flutter widgets.',
+      );
+    } finally {
+      await webView?.dispose();
+    }
   }
 
   static final _lazyPlaceholderRe = RegExp(
@@ -2689,7 +3341,9 @@ fi
       final arm32AotFailure =
           look.contains('use_integer_division') ||
           look.contains('android_aot_release_android-arm');
-      final alreadyVerbose = RegExp(r'(^|\s)(-v|--verbose)(\s|$)').hasMatch(command);
+      final alreadyVerbose = RegExp(
+        r'(^|\s)(-v|--verbose)(\s|$)',
+      ).hasMatch(command);
       if (arm32AotFailure) {
         combined +=
             '\n[Hint: 32-bit android-arm AOT build failed (likely mismatched/broken gen_snapshot on ARM64 host). Call checkEnvironment to inspect engine gen_snapshot binaries, or build 64-bit APK with: flutter build apk --release --target-platform android-arm64]';
@@ -2849,15 +3503,22 @@ fi
     final width = ((args['width'] as num?)?.toInt() ?? 412).clamp(240, 1440);
     final height = ((args['height'] as num?)?.toInt() ?? 915).clamp(320, 2400);
 
-    final previewsDir = Directory(p.join(workspacePath, '.quantum', 'previews'));
+    final previewsDir = Directory(
+      p.join(workspacePath, '.quantum', 'previews'),
+    );
     await previewsDir.create(recursive: true);
     final testFile = File(
       p.join(workspacePath, '.quantum', '_preview_render_test.dart'),
     );
     final goldenRel = 'previews/$safeSlug.png';
-    final outPngPath = p.join(workspacePath, '.quantum', 'previews', '$safeSlug.png');
-    final needsMaterialWrap = !widgetExpr.contains('MaterialApp') &&
-        !widgetExpr.contains('MyApp');
+    final outPngPath = p.join(
+      workspacePath,
+      '.quantum',
+      'previews',
+      '$safeSlug.png',
+    );
+    final needsMaterialWrap =
+        !widgetExpr.contains('MaterialApp') && !widgetExpr.contains('MyApp');
     final materialPkg = pubspecText.contains('material_ui:')
         ? "import 'package:material_ui/material_ui.dart';"
         : "import 'package:flutter/material.dart';";
@@ -3080,8 +3741,9 @@ void main() {
   RoxumToolExecutionResult _getPluginSchema() {
     return RoxumToolExecutionResult(
       success: true,
-      output: const JsonEncoder.withIndent('  ')
-          .convert(QuantumPluginService.schemaDoc),
+      output: const JsonEncoder.withIndent(
+        '  ',
+      ).convert(QuantumPluginService.schemaDoc),
     );
   }
 

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:quantum_ide/core/db/app_database.dart';
 import 'package:quantum_ide/core/models/chat_models.dart';
 import 'package:quantum_ide/features/agent/data/agent_engine.dart';
@@ -24,10 +25,8 @@ const _uuid = Uuid();
 
 enum ChatMode { chat, agent, local }
 
-typedef ConfirmHandler = Future<ConfirmResult> Function(
-  AgentTool tool,
-  ToolCallInfo call,
-);
+typedef ConfirmHandler =
+    Future<ConfirmResult> Function(AgentTool tool, ToolCallInfo call);
 
 class ChatState {
   const ChatState({
@@ -343,10 +342,10 @@ class ChatController extends StateNotifier<ChatState> {
   /// Edits a past user message and re-runs from that point.
   Future<void> editAndResend(Message message, String newText) async {
     if (state.isGenerating) return;
-    await ref.read(appDatabaseProvider).messagesDao.deleteFrom(
-          message.conversationId,
-          message.createdAt,
-        );
+    await ref
+        .read(appDatabaseProvider)
+        .messagesDao
+        .deleteFrom(message.conversationId, message.createdAt);
     await sendMessage(text: newText);
   }
 
@@ -368,12 +367,14 @@ class ChatController extends StateNotifier<ChatState> {
     var tokenCount = 0;
     double? lastTps;
 
-    await for (final event in provider.streamMessage(ChatRequest(
+    await for (final event in provider.streamMessage(
+      ChatRequest(
       messages: history,
       model: model,
       params: params,
       cancelToken: _cancelToken,
-    ))) {
+      ),
+    )) {
       switch (event) {
         case TextDeltaEvent(:final text):
           buffer.write(text);
@@ -457,11 +458,20 @@ class ChatController extends StateNotifier<ChatState> {
     required GenerationParams params,
     required List<ChatMessage> history,
   }) async {
-    final tools = await _availableTools(conversationId);
+    final allTools = await _availableTools(conversationId);
+    // MCP schemas are deferred and loaded on demand via `searchTools` /
+    // direct call by exact name, instead of being resent on every step.
+    final tools = allTools.where((t) => t.mcpServerId == null).toList();
+    final deferredMcpTools = allTools
+        .where((t) => t.mcpServerId != null)
+        .toList();
     final forceConfirm = await _forcedMcpConfirmations(conversationId);
 
     final runId = _uuid.v4();
-    await ref.read(appDatabaseProvider).agentRunsDao.upsert(
+    await ref
+        .read(appDatabaseProvider)
+        .agentRunsDao
+        .upsert(
           AgentRunsCompanion.insert(
             id: runId,
             conversationId: conversationId,
@@ -485,6 +495,8 @@ class ChatController extends StateNotifier<ChatState> {
       model: model,
       params: params,
       tools: tools,
+      deferredTools: deferredMcpTools,
+      enableToolSearch: deferredMcpTools.isNotEmpty,
       policy: _policy,
       sessionApproved: _sessionApprovedTools,
       forceConfirm: forceConfirm,
@@ -522,25 +534,33 @@ class ChatController extends StateNotifier<ChatState> {
           );
           break;
         case AgentToolCallStartedEvent(:final call):
-          steps.add(AgentStep(
+          steps.add(
+            AgentStep(
             type: 'toolCall',
             timestamp: DateTime.now(),
             toolName: call.name,
             argumentsJson: call.argumentsJson,
-          ));
+            ),
+          );
           state = state.copyWith(
             steps: List.unmodifiable(steps),
             status: 'Running ${call.name}…',
           );
           break;
-        case AgentToolCallCompletedEvent(:final call, :final result, :final isError):
-          steps.add(AgentStep(
+        case AgentToolCallCompletedEvent(
+          :final call,
+          :final result,
+          :final isError,
+        ):
+          steps.add(
+            AgentStep(
             type: 'observation',
             timestamp: DateTime.now(),
             toolName: call.name,
             result: result,
             isError: isError,
-          ));
+            ),
+          );
           state = state.copyWith(
             steps: List.unmodifiable(steps),
             status: 'Reasoning…',
@@ -558,11 +578,13 @@ class ChatController extends StateNotifier<ChatState> {
           );
           break;
         case AgentToolCallDeniedEvent(:final call):
-          steps.add(AgentStep(
+          steps.add(
+            AgentStep(
             type: 'denied',
             timestamp: DateTime.now(),
             toolName: call.name,
-          ));
+            ),
+          );
           state = state.copyWith(
             steps: List.unmodifiable(steps),
             status: 'Denied ${call.name}',
@@ -606,9 +628,11 @@ class ChatController extends StateNotifier<ChatState> {
     if (imageGenSteps.isNotEmpty) {
       final verifiedImageTags = <String>[];
       for (final step in imageGenSteps) {
-        if (step.result != null && step.result!.contains('![Generated Image](')) {
-          final matches = RegExp(r'!\[Generated Image\]\([^)]+\)')
-              .allMatches(step.result!);
+        if (step.result != null &&
+            step.result!.contains('![Generated Image](')) {
+          final matches = RegExp(
+            r'!\[Generated Image\]\([^)]+\)',
+          ).allMatches(step.result!);
           for (final m in matches) {
             final tag = m.group(0);
             if (tag != null && !verifiedImageTags.contains(tag)) {
@@ -844,14 +868,13 @@ class ChatController extends StateNotifier<ChatState> {
         .getById(conversationId);
     if (conv != null && (conv.title == 'New chat' || conv.title.isEmpty)) {
       final title = text.length > 30 ? '${text.substring(0, 30)}…' : text;
-      await ref
-          .read(conversationActionsProvider)
-          .rename(conversationId, title);
+      await ref.read(conversationActionsProvider).rename(conversationId, title);
     }
   }
 }
 
-final chatControllerProvider =
-    StateNotifierProvider<ChatController, ChatState>((ref) {
+final chatControllerProvider = StateNotifierProvider<ChatController, ChatState>(
+  (ref) {
   return ChatController(ref);
-});
+  },
+);

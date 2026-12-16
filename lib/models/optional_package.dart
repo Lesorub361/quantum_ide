@@ -616,7 +616,7 @@ final defaultPackages = [
     id: 'python-lsp',
     name: 'Python IDE Plugin',
     description: 'Provides type checking, auto-imports, autocompletions, and diagnostics for Python projects (Pyright)',
-    command: '$_aptPrefix$ensureNodeLtsShell npm install -g pyright && NPM_BIN=\$(npm prefix -g 2>/dev/null)/bin && (ln -sf "\$NPM_BIN/pyright" /usr/local/bin/pyright 2>/dev/null || ln -sf /usr/local/lib/nodejs/bin/pyright /usr/local/bin/pyright 2>/dev/null || true)',
+    command: '$_aptPrefix$ensureNodeLtsShell npm install -g pyright && NPM_BIN=\$(npm prefix -g 2>/dev/null)/bin && (for b in pyright pyright-langserver; do ln -sf "\$NPM_BIN/\$b" "/usr/local/bin/\$b" 2>/dev/null || ln -sf "/usr/local/lib/nodejs/bin/\$b" "/usr/local/bin/\$b" 2>/dev/null || true; done)',
     icon: LucideIcons.terminal,
     category: 'IDE Plugins',
   ),
@@ -642,6 +642,14 @@ final defaultPackages = [
     description: 'Kotlin Language Server for code autocompletion, diagnostics, and hover information',
     command: _aptPrefix + r'apt-get install -y --no-install-recommends openjdk-21-jdk-headless wget curl unzip ca-certificates && mkdir -p /usr/share/kotlin-language-server && (wget -qO /tmp/ktls.zip https://github.com/fwcd/kotlin-language-server/releases/latest/download/server.zip || curl -fL --retry 3 -o /tmp/ktls.zip https://github.com/fwcd/kotlin-language-server/releases/latest/download/server.zip) && unzip -qo /tmp/ktls.zip -d /usr/share/kotlin-language-server && rm -f /tmp/ktls.zip && chmod +x /usr/share/kotlin-language-server/server/bin/kotlin-language-server 2>/dev/null || true && ln -sf /usr/share/kotlin-language-server/server/bin/kotlin-language-server /usr/local/bin/kotlin-language-server 2>/dev/null || true && ln -sf /usr/share/kotlin-language-server/server/bin/kotlin-language-server /usr/bin/kotlin-language-server 2>/dev/null || true',
     icon: LucideIcons.file_code,
+    category: 'IDE Plugins',
+  ),
+  OptionalPackage(
+    id: 'xml-lsp',
+    name: 'XML Language Server (LemMinX)',
+    description: 'Red Hat LemMinX XML language server for XML/Android-layout completion, diagnostics, and hover (native binary, no Java needed)',
+    command: _aptPrefix + r'apt-get install -y --no-install-recommends wget curl unzip ca-certificates && mkdir -p /usr/share/lemminx && ARCH=$(uname -m) && case "$ARCH" in aarch64|arm64) BIN=lemminx-linux-aarch_64.zip;; *) BIN=lemminx-linux-x86_64.zip;; esac && (curl -fL --retry 3 -o /tmp/lemminx.zip https://github.com/redhat-developer/vscode-xml/releases/latest/download/$BIN || curl -fL --retry 3 -o /tmp/lemminx.zip https://github.com/redhat-developer/vscode-xml/releases/latest/download/lemminx-linux.zip || wget -qO /tmp/lemminx.zip https://github.com/redhat-developer/vscode-xml/releases/latest/download/$BIN) && unzip -qo /tmp/lemminx.zip -d /usr/share/lemminx && rm -f /tmp/lemminx.zip && find /usr/share/lemminx -name "lemminx*" -type f -exec chmod +x {} \; && ln -sf $(find /usr/share/lemminx -name "lemminx*" -type f | head -n 1) /usr/local/bin/lemminx 2>/dev/null || true',
+    icon: LucideIcons.file_code_corner,
     category: 'IDE Plugins',
   ),
 

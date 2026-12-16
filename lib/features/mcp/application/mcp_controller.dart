@@ -10,6 +10,7 @@ import '../../../core/db/app_database.dart';
 import '../../../core/db/daos.dart';
 import '../../../core/services/runtime_service.dart';
 import '../../../core/services/workspace_service.dart';
+import '../../../core/storage/prefs_provider.dart';
 import '../../../core/storage/secure_keys.dart';
 import '../data/mcp_connection_manager.dart';
 
@@ -26,6 +27,32 @@ final mcpConnectionsProvider =
 
 class McpConnectionsNotifier extends Notifier<Map<String, McpConnection>> {
   late final McpConnectionManager manager;
+
+  static const _alwaysLoadKey = 'mcp_always_load_server_ids';
+
+  /// Servers whose tool schemas are always sent upfront instead of being
+  /// deferred behind `searchTools` (token-expensive but instant access).
+  Set<String> _alwaysLoadServerIds = {};
+
+  Set<String> get alwaysLoadServerIds => Set.unmodifiable(_alwaysLoadServerIds);
+
+  bool isAlwaysLoad(String serverId) =>
+      _alwaysLoadServerIds.contains(serverId);
+
+  Future<void> toggleAlwaysLoad(String serverId) async {
+    if (!_alwaysLoadServerIds.add(serverId)) {
+      _alwaysLoadServerIds.remove(serverId);
+    }
+    // Rebuild listeners (MCP center pin icons) without touching connections.
+    state = Map.from(state);
+    try {
+      final prefs = ref.read(sharedPreferencesProvider);
+      await prefs.setStringList(
+        _alwaysLoadKey,
+        _alwaysLoadServerIds.toList(),
+      );
+    } catch (_) {}
+  }
 
   @override
   Map<String, McpConnection> build() {
@@ -103,6 +130,16 @@ class McpConnectionsNotifier extends Notifier<Map<String, McpConnection>> {
         return [Root(uri: Uri.file(guest).toString(), name: 'workspace')];
       },
     );
+    try {
+      _alwaysLoadServerIds =
+          ref
+              .read(sharedPreferencesProvider)
+              .getStringList(_alwaysLoadKey)
+              ?.toSet() ??
+          {};
+    } catch (_) {
+      _alwaysLoadServerIds = {};
+    }
     ref.onDispose(manager.disposeAll);
     // Auto-connect enabled servers on startup.
     Future.microtask(connectEnabled);

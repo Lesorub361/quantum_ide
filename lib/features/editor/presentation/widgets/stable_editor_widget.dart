@@ -5,8 +5,11 @@ import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:quantum_ide/core/providers/locale_provider.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/models/code_diagnostic.dart';
 import 'package:quantum_ide/core/services/diff_service.dart';
@@ -368,9 +371,24 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
         palette?.foregroundFor(brightness) ??
         Theme.of(context).colorScheme.onSurface;
 
-    final editor = ColoredBox(
-      color: editorCanvas,
-      child: CodeForge(
+    // The editor may live in a secondary FlutterView without the root
+    // MaterialApp Localizations ancestor; framework widgets inside
+    // CodeForge (selection toolbar etc.) call MaterialLocalizations.of
+    // and threw null-check errors that blanked the editor into a grey
+    // RenderErrorBox band on every text selection. Provide delegates
+    // locally so the whole subtree is safe.
+    final editorLocale = ref.watch(localeProvider);
+    final editor = Localizations(
+      locale: editorLocale,
+      delegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      child: ColoredBox(
+        color: editorCanvas,
+        child: CodeForge(
       key: ValueKey('forge:${file.path}'),
       controller: _controller,
       undoController: file.undoController,
@@ -506,6 +524,7 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
       customCodeSnippets: _snippetsFor(file.path),
       customContextMenuItems: _contextMenuItems(context),
       finderBuilder: (context, finder) => CodeFindPanelView(controller: finder),
+        ),
       ),
     );
 

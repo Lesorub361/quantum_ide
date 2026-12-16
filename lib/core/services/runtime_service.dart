@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'dart:io';
 import 'package:quantum_ide/core/constants/native_channels.dart';
 import 'package:quantum_ide/core/services/runtime/cleanup_category.dart';
@@ -1376,7 +1377,7 @@ if [ -d "$JAVA_HOME" ] && ! grep -q "$JAVA_HOME" /root/.config/flutter/settings 
         python3 -c "import json; p='/root/.config/flutter/settings'; d=json.load(open(p)) if open(p).read().strip() else {}; d['jdk-dir']='$JAVA_HOME'; json.dump(d, open(p, 'w'))" 2>/dev/null || true
     fi
 fi
-export PATH=$JAVA_HOME/bin:/root/android-sdk/cmdline-tools/latest/bin:/root/android-sdk/platform-tools:/root/flutter/bin:/root/.bun/bin:/usr/local/bin:/usr/local/lib/nodejs/bin:/root/.local/bin:$PATH
+export PATH=$JAVA_HOME/bin:/root/android-sdk/cmdline-tools/latest/bin:/root/android-sdk/platform-tools:/root/flutter/bin:/root/.bun/bin:/usr/local/bin:/usr/local/lib/nodejs/bin:/root/.local/bin:/root/.cargo/bin:/root/go/bin:$PATH
 
 # Auto-detect terminal capability and heal missing terminfo
 [ -d /lib/terminfo ] && [ ! -d /usr/share/terminfo/x ] && ln -sf /lib/terminfo/* /usr/share/terminfo/ 2>/dev/null || true
@@ -1930,7 +1931,7 @@ fi
 if command -v flutter >/dev/null 2>&1 && [ -d "$JAVA_HOME" ]; then
     flutter config --jdk-dir="$JAVA_HOME" >/dev/null 2>&1 || true
 fi
-export PATH=$JAVA_HOME/bin:/root/android-sdk/cmdline-tools/latest/bin:/root/android-sdk/platform-tools:/root/flutter/bin:/root/.bun/bin:/usr/local/bin:/usr/local/lib/nodejs/bin:/root/.local/bin:$PATH
+export PATH=$JAVA_HOME/bin:/root/android-sdk/cmdline-tools/latest/bin:/root/android-sdk/platform-tools:/root/flutter/bin:/root/.bun/bin:/usr/local/bin:/usr/local/lib/nodejs/bin:/root/.local/bin:/root/.cargo/bin:/root/go/bin:$PATH
 export TERM=xterm-256color
 export COLORTERM=truecolor
 export LANG=C.UTF-8

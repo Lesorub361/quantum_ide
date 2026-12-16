@@ -105,8 +105,11 @@ class EditorSuggestionEngine {
         : rawWord;
     final charBefore = column > 0 ? lineText[column - 1] : '';
     final isTrigger = _triggerChars.contains(charBefore);
+    final insideTagAfterSpace =
+        (charBefore == ' ' || charBefore == '\t') &&
+        _insideTag(lineText, column);
 
-    if (word.isEmpty && !isTrigger) return dismiss();
+    if (word.isEmpty && !isTrigger && !insideTagAfterSpace) return dismiss();
 
     final id = ++_requestId;
     final config = LanguageService.getConfigForFile(filePath);
@@ -131,8 +134,28 @@ class EditorSuggestionEngine {
     }
     if (charBefore == '.') {
       final expr = _expressionBefore(lineText, column - 1);
-      for (final m in _dotMembers(expr)) {
+      final lowerPath = filePath.toLowerCase();
+      final kotlinLike =
+          lowerPath.endsWith('.kt') ||
+          lowerPath.endsWith('.kts') ||
+          lowerPath.endsWith('.java');
+      for (final m in _dotMembers(expr, kotlinLike: kotlinLike)) {
         local.add(_Item(m, CompletionItemType.property, detail: expr));
+      }
+    }
+    // Inside an XML/HTML tag after a space the user is typing an attribute
+    // name: suggest attributes (config keywords carry both tags and attrs;
+    // prefix filtering by the current word keeps it relevant).
+    if ((charBefore == ' ' || charBefore == '\t') &&
+        config != null &&
+        _isMarkup(config.name) &&
+        _insideTag(lineText, column)) {
+      for (final k in config.keywords) {
+        if (k.contains(':') ||
+            k.contains('_') ||
+            (word.isNotEmpty && k.toLowerCase().startsWith(lowerWord))) {
+          local.add(_Item(k, CompletionItemType.property));
+        }
       }
     }
     if (word.isNotEmpty) {
@@ -236,6 +259,15 @@ class EditorSuggestionEngine {
     return n == 'html' || n == 'css' || n == 'xml';
   }
 
+  /// True when the cursor sits inside a `<...` tag (no closing `>` yet).
+  bool _insideTag(String lineText, int column) {
+    final before = lineText.substring(0, column.clamp(0, lineText.length));
+    final lastOpen = before.lastIndexOf('<');
+    if (lastOpen < 0) return false;
+    final lastClose = before.lastIndexOf('>');
+    return lastOpen > lastClose;
+  }
+
   CompletionItemType _typeFromKind(int? kind) {
     for (final t in CompletionItemType.values) {
       if (t.value == kind) return t;
@@ -243,7 +275,7 @@ class EditorSuggestionEngine {
     return CompletionItemType.text;
   }
 
-  List<String> _dotMembers(String expr) {
+  List<String> _dotMembers(String expr, {bool kotlinLike = false}) {
     switch (expr) {
       case 'Colors':
         return ['blue', 'cyan', 'green', 'amber', 'red', 'purple', 'white', 'black', 'transparent', 'grey', 'indigo', 'teal', 'orange'];
@@ -265,8 +297,28 @@ class EditorSuggestionEngine {
       case 'Math':
       case 'math':
         return ['max', 'min', 'round', 'floor', 'ceil', 'random', 'sqrt', 'abs'];
-      default:
+      case 'String':
+      case 'string':
+        return ['length', 'isEmpty', 'isNotEmpty', 'toString', 'contains', 'startsWith', 'endsWith', 'substring', 'trim', 'lowercase', 'uppercase', 'replace', 'split', 'join'];
+      case 'List':
+      case 'list':
+        return ['size', 'length', 'isEmpty', 'isNotEmpty', 'add', 'remove', 'clear', 'contains', 'indexOf', 'first', 'last', 'forEach', 'map', 'filter', 'toList', 'join'];
+      case 'Map':
+      case 'map':
+        return ['size', 'isEmpty', 'isNotEmpty', 'containsKey', 'containsValue', 'put', 'remove', 'clear', 'keys', 'values', 'entries', 'getOrDefault'];
+      case 'println':
+      case 'print':
         return const [];
+      default:
+        if (!kotlinLike) return const [];
+        // Kotlin/Java-flavoured generic members: better than an empty
+        // popup while the real LSP server is still indexing.
+        return const [
+          'toString', 'also', 'apply', 'let', 'run', 'with', 'copy',
+          'length', 'size', 'isEmpty', 'isNotEmpty', 'contains',
+          'first', 'last', 'forEach', 'map', 'filter', 'join',
+          'println', 'print', 'require', 'check', 'error',
+        ];
     }
   }
 }

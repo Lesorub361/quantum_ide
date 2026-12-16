@@ -18,17 +18,23 @@ class WorktreeSubagentTool extends qa.Tool {
     required this.runShellInDir,
     this.maxSteps = 22,
     this.reasoningEffort = 'medium',
+    this.onProgress,
   });
 
   final qa.LlmProvider provider;
   final String model;
   final String workspaceHostPath;
 
+  /// Live progress lines (subagent tool calls) forwarded to the chat UI so
+  /// the user can watch the worktree agent work instead of a frozen row.
+  final void Function(String line)? onProgress;
+
   /// Runs a shell command inside [hostWorkingDir] and returns `(exitCode, output)`.
   final Future<({int exitCode, String output})> Function(
     String hostWorkingDir,
     String command,
-  ) runShellInDir;
+  )
+  runShellInDir;
 
   final int maxSteps;
   final String reasoningEffort;
@@ -105,7 +111,12 @@ class WorktreeSubagentTool extends qa.Tool {
     final stamp = DateTime.now().millisecondsSinceEpoch % 1000000;
     final branchName = 'qide-agent-$slug-$stamp';
     final wtRel = '.quantum/worktrees/$branchName';
-    final wtHostPath = p.join(workspaceHostPath, '.quantum', 'worktrees', branchName);
+    final wtHostPath = p.join(
+      workspaceHostPath,
+      '.quantum',
+      'worktrees',
+      branchName,
+    );
     final keepWorktree = args['keepWorktree'] == true;
 
     await Directory(p.dirname(wtHostPath)).create(recursive: true);
@@ -159,18 +170,38 @@ class WorktreeSubagentTool extends qa.Tool {
 
       String? lastAnswer;
       String? err;
-      await for (final ev in loop.run([qa.Message.user(task)], cancel: ctx.cancel)) {
+      final progressLog = StringBuffer();
+      void logProgress(String line) {
+        if (progressLog.length < 6000) progressLog.writeln(line);
+        onProgress?.call(line);
+      }
+
+      await for (final ev in loop.run([
+        qa.Message.user(task),
+      ], cancel: ctx.cancel)) {
         if (ev is qa.MessageAdded &&
             ev.message.role == qa.Role.assistant &&
             ev.message.content.trim().isNotEmpty) {
           lastAnswer = ev.message.content.trim();
-        } else if (ev is qa.AgentFinished && ev.reason == qa.FinishReason.error) {
+        } else if (ev is qa.ToolStarted) {
+          logProgress('→ ${ev.call.name}');
+        } else if (ev is qa.ToolCompleted) {
+          logProgress(
+            '${ev.outcome.isError ? '✗' : '✓'} ${ev.call.name}${ev.outcome.isError ? ' (ошибка)' : ''}',
+          );
+        } else if (ev is qa.StatusEvent && ev.text.isNotEmpty) {
+          logProgress(ev.text);
+        } else if (ev is qa.AgentFinished &&
+            ev.reason == qa.FinishReason.error) {
           err = ev.error;
         }
       }
 
       // Stage & commit changes on the isolated branch so parent can merge cleanly.
-      final statusRes = await runShellInDir(wtHostPath, 'git status --porcelain');
+      final statusRes = await runShellInDir(
+        wtHostPath,
+        'git status --porcelain',
+      );
       var commitSummary = '(no file changes)';
       if (statusRes.output.trim().isNotEmpty) {
         final safeMsg = 'agent($slug): automated worktree changes';
@@ -200,11 +231,13 @@ class WorktreeSubagentTool extends qa.Tool {
         );
       }
 
+      final logTail = progressLog.toString().trim();
       return qa.ToolOutcome.ok(
         '[WorktreeAgent:$slug | branch: `$branchName`]\n'
         'Changes:\n$commitSummary\n\n'
-        'Report:\n${lastAnswer ?? "Completed."}\n\n'
-        'To integrate these changes into the main workspace, run `git merge --no-ff $branchName` '
+        'Report:\n${lastAnswer ?? "Completed."}\n'
+        '${logTail.isEmpty ? '' : '\n--- Ход субагента ---\n$logTail\n'}'
+        '\nTo integrate these changes into the main workspace, run `git merge --no-ff $branchName` '
         '(or inspect with `git diff HEAD..$branchName`).',
       );
     } catch (e) {

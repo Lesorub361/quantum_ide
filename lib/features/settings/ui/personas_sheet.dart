@@ -15,7 +15,7 @@ class PersonaSwitcherRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tokens = context.glass;
-    final personas = ref.watch(personasProvider).valueOrNull ?? const [];
+    final personas = ref.watch(personasProvider).value ?? const [];
     final selectedId = ref.watch(selectedPersonaIdProvider);
 
     return Column(
@@ -142,7 +142,7 @@ class PersonasSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tokens = context.glass;
     final theme = Theme.of(context);
-    final personas = ref.watch(personasProvider).valueOrNull ?? const [];
+    final personas = ref.watch(personasProvider).value ?? const [];
 
     return Container(
       decoration: BoxDecoration(

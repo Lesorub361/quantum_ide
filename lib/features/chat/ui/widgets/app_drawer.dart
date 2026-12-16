@@ -33,7 +33,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
     final tokens = context.glass;
     final conversations = ref.watch(conversationsProvider);
     final currentId = ref.watch(currentConversationIdProvider);
-    final configs = ref.watch(providerConfigsProvider).valueOrNull ?? const [];
+    final configs = ref.watch(providerConfigsProvider).value ?? const [];
     final activeConfig =
         configs.where((c) => c.isDefault).firstOrNull ?? configs.firstOrNull;
     final activeAiName = activeConfig?.name.isNotEmpty == true
@@ -274,7 +274,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                               Consumer(
                                 builder: (context, ref, _) {
                                   final images = ref.watch(galleryImagesProvider);
-                                  final count = images.valueOrNull?.length ?? 0;
+                                  final count = images.value?.length ?? 0;
                                   return Container(
                                     padding: const EdgeInsets.symmetric(
                                         horizontal: 6, vertical: 2),

@@ -109,9 +109,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Widget build(BuildContext context) {
     final tokens = context.glass;
     final chatState = ref.watch(chatControllerProvider);
-    final messages = ref.watch(messagesProvider).valueOrNull ?? const [];
-    final conversation = ref.watch(currentConversationProvider).valueOrNull;
-    final configs = ref.watch(providerConfigsProvider).valueOrNull ?? const [];
+    final messages = ref.watch(messagesProvider).value ?? const [];
+    final conversation = ref.watch(currentConversationProvider).value;
+    final configs = ref.watch(providerConfigsProvider).value ?? const [];
     final localStore = ref.watch(localModelStoreProvider);
     final activeLocal = localStore.activeModel;
     final hasProvider = configs.isNotEmpty;
@@ -145,8 +145,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     });
 
     ref.listen(messagesProvider, (prev, next) {
-      final prevLen = prev?.valueOrNull?.length ?? 0;
-      final nextLen = next.valueOrNull?.length ?? 0;
+      final prevLen = prev?.value?.length ?? 0;
+      final nextLen = next.value?.length ?? 0;
       if (nextLen > prevLen && _autoScrollEnabled) {
         _scrollToBottom(animated: true);
       }

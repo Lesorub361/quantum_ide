@@ -50,7 +50,9 @@ class AgentLoop {
     this.reasoningEffort = 'medium',
     this.maxToolOutputChars = 8000,
     this.inactivityTimeout = const Duration(minutes: 5),
+    this.maxActivatedDeferredTools = 8,
   }) : _tools = {for (final t in tools) t.spec.name: t},
+        _baseToolNames = {for (final t in tools) t.spec.name},
        _deferredTools = {for (final t in deferredTools) t.spec.name: t},
        permissions = permissions ?? PermissionPolicy(),
        _guardrailsFactory = guardrailsFactory ?? Guardrails.new,
@@ -81,7 +83,16 @@ class AgentLoop {
   final int maxToolOutputChars;
   final Duration inactivityTimeout;
 
+  /// Cap on deferred (e.g. MCP) tools promoted into the active schema set.
+  /// Activated schemas are re-sent on every subsequent step, so promoting
+  /// dozens of them reintroduces the token blowup deferral exists to avoid.
+  /// Oldest activations are evicted (LRU) once the cap is exceeded; an
+  /// evicted tool can be re-activated by calling it / searching again.
+  final int maxActivatedDeferredTools;
+
   final Map<String, Tool> _tools;
+  final Set<String> _baseToolNames;
+  final List<String> _activatedDeferred = [];
   final Map<String, Tool> _deferredTools;
   final Guardrails Function() _guardrailsFactory;
 
@@ -96,8 +107,16 @@ class AgentLoop {
   void activateDeferredTools(Iterable<String> names) {
     for (final name in names) {
       final deferred = _deferredTools[name];
-      if (deferred != null) {
-        _tools[deferred.spec.name] = deferred;
+      if (deferred == null) continue;
+      final key = deferred.spec.name;
+      _tools[key] = deferred;
+      _activatedDeferred.remove(key);
+      _activatedDeferred.add(key);
+    }
+    while (_activatedDeferred.length > maxActivatedDeferredTools) {
+      final evicted = _activatedDeferred.removeAt(0);
+      if (!_baseToolNames.contains(evicted)) {
+        _tools.remove(evicted);
       }
     }
   }
@@ -150,12 +169,12 @@ class AgentLoop {
     // Also resolve deferred tools seamlessly (and promote them for follow-ups).
     final deferred = _deferredTools[name];
     if (deferred != null) {
-      _tools[deferred.spec.name] = deferred;
+      activateDeferredTools([deferred.spec.name]);
       return deferred;
     }
     for (final entry in _deferredTools.entries) {
       if (entry.key.endsWith('__$name')) {
-        _tools[entry.key] = entry.value;
+        activateDeferredTools([entry.key]);
         return entry.value;
       }
     }

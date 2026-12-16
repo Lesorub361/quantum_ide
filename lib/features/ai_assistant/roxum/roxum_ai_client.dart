@@ -404,6 +404,13 @@ class RoxumUsageStats {
   /// reflects actual window utilization rather than cumulative spend.
   final int lastContextTokens;
 
+  /// Estimated prompt breakdown for the first step of a turn (chars/4):
+  /// system prompt, active tool schemas, and conversation history.
+  /// Latest non-zero estimate wins in [operator +]; 0 = unknown.
+  final int estimatedSystemTokens;
+  final int estimatedToolsTokens;
+  final int estimatedHistoryTokens;
+
   const RoxumUsageStats({
     this.promptTokens = 0,
     this.completionTokens = 0,
@@ -412,6 +419,9 @@ class RoxumUsageStats {
     this.cachedTokens = 0,
     this.costUsd = 0.0,
     this.lastContextTokens = 0,
+    this.estimatedSystemTokens = 0,
+    this.estimatedToolsTokens = 0,
+    this.estimatedHistoryTokens = 0,
   });
 
   RoxumUsageStats operator +(RoxumUsageStats other) {
@@ -428,6 +438,15 @@ class RoxumUsageStats {
       cachedTokens: cachedTokens + other.cachedTokens,
       costUsd: costUsd + other.costUsd,
       lastContextTokens: nextContext,
+      estimatedSystemTokens: other.estimatedSystemTokens > 0
+          ? other.estimatedSystemTokens
+          : estimatedSystemTokens,
+      estimatedToolsTokens: other.estimatedToolsTokens > 0
+          ? other.estimatedToolsTokens
+          : estimatedToolsTokens,
+      estimatedHistoryTokens: other.estimatedHistoryTokens > 0
+          ? other.estimatedHistoryTokens
+          : estimatedHistoryTokens,
     );
   }
 }

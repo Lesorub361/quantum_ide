@@ -35,7 +35,11 @@ class ToolSearchTool extends Tool {
         },
         'includeSchema': {
           'type': 'boolean',
-          'description': 'Include JSON parameter schemas (default: true).',
+              'description':
+                  'Include JSON parameter schemas in the result text (default: false). '
+                      'Activated tools receive their schemas in the tool list on the '
+                      'next step automatically, so embedding them here as well would '
+                      'pay for the same schema twice every remaining step.',
         },
       },
     },
@@ -50,7 +54,7 @@ class ToolSearchTool extends Tool {
   @override
   Future<ToolOutcome> run(Map<String, Object?> args, ToolContext ctx) async {
     final query = args['query']?.toString().trim().toLowerCase() ?? '';
-    final includeSchema = args['includeSchema'] != false;
+    final includeSchema = args['includeSchema'] == true;
     final catalog = catalogProvider();
 
     if (catalog.isEmpty) {
@@ -75,12 +79,17 @@ class ToolSearchTool extends Tool {
 
     final top = matches.take(15).toList();
     if (query.isNotEmpty && onActivated != null) {
-      onActivated!([for (final t in top) t.name]);
+      // Activate only a working set; the loop also caps activations (LRU).
+      // Activating all 15 matches would send 15 schemas on every next step.
+      onActivated!([for (final t in top.take(8)) t.name]);
     }
 
     final b = StringBuffer();
     for (final t in top) {
-      b.writeln('- `${t.name}`: ${t.description}');
+      final desc = t.description.length > 160
+          ? '${t.description.substring(0, 160)}…'
+          : t.description;
+      b.writeln('- `${t.name}`: $desc');
       if (includeSchema) {
         b.writeln('  params: ${jsonEncode(t.parameters)}');
       }

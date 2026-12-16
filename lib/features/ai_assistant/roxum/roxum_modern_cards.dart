@@ -5,6 +5,8 @@ import 'package:diff_match_patch/diff_match_patch.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:flutter_highlight/flutter_highlight.dart';
+import 'package:flutter_highlight/theme_map.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:path/path.dart' as p;
@@ -236,6 +238,70 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
         _ => verbKey,
       };
 
+  /// Dominant phase of a grouped run of tool calls, shown as a prefix in
+  /// the group header ("Исследование · …", "Правки · …"). Null when the
+  /// group is mixed/no dominant phase.
+  String? _phaseLabel(List<RoxumToolCallRecord> calls) {
+    const research = {
+      'readFile',
+      'readFilesBatch',
+      'listFiles',
+      'globSearchFiles',
+      'grepInFiles',
+      'codeOutline',
+      'findSymbol',
+      'findReferences',
+      'getFileInfo',
+      'activeEditorFile',
+      'currentlySelectedText',
+      'searchTools',
+      'delegateSubagent',
+    };
+    const edits = {
+      'writeFile',
+      'editFile',
+      'multiEditFile',
+      'insertAtLine',
+      'replaceAllInFile',
+      'replaceInProject',
+      'deleteFile',
+      'renamePath',
+      'upsertPlugin',
+      'togglePlugin',
+      'deletePlugin',
+    };
+    const verify = {
+      'getLspDiagnostics',
+      'verifyProject',
+      'checkEnvironment',
+      'diagnostics',
+    };
+    const exec = {
+      'runCommand',
+      'installPackages',
+      'hotReloadApp',
+      'gitCommit',
+      'createCheckpoint',
+      'delegateWorktreeAgent',
+    };
+    final counts = <String, int>{};
+    for (final c in calls) {
+      final label = research.contains(c.name)
+          ? 'Исследование'
+          : edits.contains(c.name)
+          ? 'Правки'
+          : verify.contains(c.name)
+          ? 'Проверка'
+          : exec.contains(c.name)
+          ? 'Выполнение'
+          : null;
+      if (label != null) counts[label] = (counts[label] ?? 0) + 1;
+    }
+    if (counts.isEmpty) return null;
+    final best = counts.entries.reduce((a, b) => a.value >= b.value ? a : b);
+    return best.value * 5 >= calls.length * 3 ? best.key : null;
+  }
+
   String _groupLabel(String verbKey, int count, AppLocalizations l10n) =>
       switch (verbKey) {
         'Analyzed' => l10n.roxumGroupAnalyzed(count),
@@ -294,15 +360,21 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
       elapsed += d;
     }
 
+    final phase = _phaseLabel(calls);
     final String title;
     if (running && current != null) {
       final info = _desc(current);
-      title = '${_localizedVerb(info.verb, l10n)} ${info.primaryTarget}'.trim();
+      final base =
+          '${_localizedVerb(info.verb, l10n)} ${info.primaryTarget}'.trim();
+      title = phase == null ? base : '$phase · $base';
     } else {
       final base = failed > 0
           ? l10n.roxumCompletedStepsFailed(total, failed)
           : l10n.roxumCompletedSteps(total);
-      title = elapsed.inMilliseconds >= 300 ? '$base · ${_fmt(elapsed)}' : base;
+      final withTime = elapsed.inMilliseconds >= 300
+          ? '$base · ${_fmt(elapsed)}'
+          : base;
+      title = phase == null ? withTime : '$phase · $withTime';
     }
 
     return Padding(
@@ -500,15 +572,72 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
     );
   }
 
+  /// Full subagent session view: the exact task prompt the parent agent
+  /// wrote, plus everything the subagent did / reported.
+  void _showSubagentDetails(RoxumToolCallRecord tc) {
+    final task = tc.arguments['task']?.toString().trim() ?? '';
+    final role =
+        tc.arguments['role']?.toString().trim() ??
+        tc.arguments['name']?.toString().trim() ??
+        '';
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          role.isEmpty ? 'Субагент' : 'Субагент · $role',
+          style: const TextStyle(fontSize: 16),
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (task.isNotEmpty) ...[
+                const Text(
+                  'Задание (промпт родителя)',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+                ),
+                const SizedBox(height: 4),
+                SelectableText(task, style: const TextStyle(fontSize: 12.5)),
+                const SizedBox(height: 14),
+              ],
+              const Text(
+                'Ход и результат',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+              ),
+              const SizedBox(height: 4),
+              SelectableText(
+                tc.output.isEmpty
+                    ? (tc.isRunning ? 'Выполняется…' : '—')
+                    : tc.output,
+                style: GoogleFonts.jetBrainsMono(fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Закрыть'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildStepRow(RoxumToolCallRecord tc, AppLocalizations l10n) {
     final isExpanded = _expandedIds.contains(tc.id);
     final info = _desc(tc);
     final text = widget.textColor;
-    final muted = text.withValues(alpha: 0.62);
+    final muted = text.withValues(alpha: 0.72);
     final failed = !tc.isRunning && !tc.success;
     final isCmd = tc.name == 'runCommand';
+    final isSubagent =
+        tc.name == 'delegateSubagent' || tc.name == 'delegateWorktreeAgent';
     final hasOutput = tc.output.isNotEmpty;
-    final expandable = hasOutput || isCmd;
+    // Subagents are expandable even while running: live progress lines are
+    // streamed into output, and the task prompt is visible from the start.
+    final expandable = hasOutput || isCmd || isSubagent;
     final canOpenFile =
         info.filePath != null &&
         info.filePath!.isNotEmpty &&
@@ -540,15 +669,19 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
 
     Widget outputCard() {
       final out = tc.output;
+      final limit = isSubagent ? 8000 : 1600;
       String shown;
-      if (out.length <= 1600) {
+      if (out.length <= limit) {
         shown = out;
       } else if (isCmd) {
         shown =
-            '${l10n.roxumOutputTruncated}\n${out.substring(out.length - 1600)}';
+            '${l10n.roxumOutputTruncated}\n${out.substring(out.length - limit)}';
       } else {
-        shown = '${out.substring(0, 1600)}\n${l10n.roxumOutputTruncated}';
+        shown = '${out.substring(0, limit)}\n${l10n.roxumOutputTruncated}';
       }
+      final subagentTask = isSubagent
+          ? (tc.arguments['task']?.toString().trim() ?? '')
+          : '';
       return Container(
         margin: const EdgeInsets.only(top: 4, bottom: 4, left: 6),
         padding: const EdgeInsets.all(9),
@@ -578,6 +711,56 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
                   color: const Color(0xFF22C55E),
                 ),
               ),
+            if (isSubagent && subagentTask.isNotEmpty) ...[
+              Text(
+                'Задание субагента',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: info.iconColor,
+                ),
+              ),
+              const SizedBox(height: 3),
+              SelectableText(
+                subagentTask,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  height: 1.4,
+                  color: text.withValues(alpha: 0.88),
+                ),
+              ),
+              const SizedBox(height: 6),
+              InkWell(
+                borderRadius: BorderRadius.circular(6),
+                onTap: () => _showSubagentDetails(tc),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        LucideIcons.maximize_2,
+                        size: 12,
+                        color: info.iconColor,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Открыть полностью',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: info.iconColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+            ],
             if (hasOutput)
               SelectableText(
                 shown,
@@ -1066,7 +1249,10 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
           else if (raw.startsWith('-'))
             (op: DIFF_DELETE, text: raw.substring(1))
           else
-            (op: DIFF_EQUAL, text: raw.startsWith(' ') ? raw.substring(1) : raw),
+            (
+              op: DIFF_EQUAL,
+              text: raw.startsWith(' ') ? raw.substring(1) : raw,
+            ),
       ];
     }
     return const [];
@@ -1960,13 +2146,34 @@ class _RoxumCodeBlockCardState extends State<RoxumCodeBlockCard> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.all(10),
-            child: SelectableText(
+            // Syntax highlighting via flutter_highlight (already used
+            // elsewhere in the app) instead of one flat text color.
+            // Very large blocks fall back to plain text to avoid reparse
+            // jank while streaming.
+            child: widget.code.length > 12000
+                ? SelectableText(
               widget.code.trimRight(),
               style: GoogleFonts.jetBrainsMono(
                 fontSize: 11.5,
                 height: 1.45,
                 color: fg,
               ),
+                  )
+                : SelectionArea(
+                    child: HighlightView(
+                      widget.code.trimRight(),
+                      language: widget.language.trim().isEmpty
+                          ? null
+                          : widget.language.trim().toLowerCase(),
+                      theme:
+                          themeMap[isDark
+                              ? 'atom-one-dark'
+                              : 'atom-one-light']!,
+                      textStyle: GoogleFonts.jetBrainsMono(
+                        fontSize: 11.5,
+                        height: 1.45,
+                      ),
+                    ),
             ),
           ),
         ],
@@ -2680,11 +2887,7 @@ class _RoxumUiPreviewCardState extends State<RoxumUiPreviewCard> {
           children: [
             Row(
               children: [
-                const Icon(
-                  LucideIcons.eye,
-                  size: 16,
-                  color: Color(0xFFEC4899),
-                ),
+                const Icon(LucideIcons.eye, size: 16, color: Color(0xFFEC4899)),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -2700,10 +2903,7 @@ class _RoxumUiPreviewCardState extends State<RoxumUiPreviewCard> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(ctx).pop(),
-                  icon: const Icon(
-                    Icons.close_rounded,
-                    color: Colors.white70,
-                  ),
+                  icon: const Icon(Icons.close_rounded, color: Colors.white70),
                 ),
               ],
             ),
@@ -2916,7 +3116,10 @@ class _RoxumUiPreviewCardState extends State<RoxumUiPreviewCard> {
                                 padding: const EdgeInsets.all(14),
                                 child: Text(
                                   'Не удалось загрузить превью',
-                                  style: TextStyle(fontSize: 11, color: muted),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: muted,
+                                      ),
                                 ),
                               ),
                             ),

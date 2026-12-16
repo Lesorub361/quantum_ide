@@ -23,7 +23,7 @@ class LocalNotificationService {
           AndroidInitializationSettings('@mipmap/ic_launcher');
       const initSettings = InitializationSettings(android: androidSettings);
 
-      await _plugin.initialize(initSettings);
+      await _plugin.initialize(settings: initSettings);
 
       // Request Android 13+ Notification permission safely
       final androidImpl = _plugin.resolvePlatformSpecificImplementation<
@@ -63,10 +63,10 @@ class LocalNotificationService {
       const details = NotificationDetails(android: androidDetails);
 
       await _plugin.show(
-        id,
-        title,
-        body,
-        details,
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: details,
       );
     } catch (_) {}
   }
@@ -101,10 +101,10 @@ class LocalNotificationService {
       final details = NotificationDetails(android: androidDetails);
 
       await _plugin.show(
-        id,
-        title,
-        body,
-        details,
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: details,
       );
     } catch (_) {}
   }
@@ -112,7 +112,7 @@ class LocalNotificationService {
   Future<void> cancelNotification(int id) async {
     try {
       await init();
-      await _plugin.cancel(id);
+      await _plugin.cancel(id: id);
     } catch (_) {}
   }
 }

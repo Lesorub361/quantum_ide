@@ -103,6 +103,8 @@ class PackageDetailsDialog extends ConsumerWidget {
         return ['jdtls'];
       case 'kotlin-lsp':
         return ['kotlin-language-server'];
+      case 'xml-lsp':
+        return ['lemminx'];
       case 'typescript-lsp':
         return ['typescript-language-server', 'tsserver'];
       case 'html-css-lsp':
@@ -179,6 +181,8 @@ class PackageDetailsDialog extends ConsumerWidget {
         return '/usr/share/jdtls & /usr/local/bin/jdtls';
       case 'kotlin-lsp':
         return '/usr/share/kotlin-language-server & /usr/local/bin';
+      case 'xml-lsp':
+        return '/usr/share/lemminx & /usr/local/bin/lemminx';
       case 'uv':
         return '/root/.local/bin/uv & /usr/local/bin/uv';
       case 'bun':

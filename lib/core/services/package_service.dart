@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:async';
 import 'package:path/path.dart' as p;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/optional_package.dart';
 import 'package:quantum_ide/features/terminal/presentation/notifiers/terminal_tabs_notifier.dart';
@@ -521,6 +522,9 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
             case 'kotlin-lsp':
               exists = await hasCmd('kotlin-language-server') || await Directory('/usr/share/kotlin-language-server').exists();
               break;
+            case 'xml-lsp':
+              exists = await hasCmd('lemminx') || await Directory('/usr/share/lemminx').exists();
+              break;
             case 'typescript-lsp':
               exists = await hasCmd('typescript-language-server');
               break;
@@ -743,6 +747,10 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
             case 'kotlin-lsp':
               exists = await hasRootfsBin('kotlin-language-server') ||
                   await Directory(p.join(rootfsPath, 'usr', 'share', 'kotlin-language-server')).exists();
+              break;
+            case 'xml-lsp':
+              exists = await hasRootfsBin('lemminx') ||
+                  await Directory(p.join(rootfsPath, 'usr', 'share', 'lemminx')).exists();
               break;
             case 'typescript-lsp':
               exists = await hasRootfsBin('typescript-language-server');

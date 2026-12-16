@@ -22,7 +22,7 @@ if (keystorePropertiesFile.exists()) {
 android {
     namespace = "com.example.quantum_ide"
     // Поднимаем для совместимости с новыми плагинами (требование ошибки)
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     lint {

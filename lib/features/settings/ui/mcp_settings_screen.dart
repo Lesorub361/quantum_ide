@@ -16,7 +16,7 @@ class McpSettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tokens = context.glass;
-    final servers = ref.watch(mcpServersProvider).valueOrNull ?? const [];
+    final servers = ref.watch(mcpServersProvider).value ?? const [];
     final connections = ref.watch(mcpConnectionsProvider);
 
     return Scaffold(

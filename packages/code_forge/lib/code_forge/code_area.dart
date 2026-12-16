@@ -1491,19 +1491,46 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
             _controller.selection.start != _controller.selection.end;
 
         if (_isMobile) {
-          return TextSelectionToolbar(
-            anchorAbove: offset,
-            anchorBelow: Offset(offset.dx, offset.dy + 40),
-            toolbarBuilder: (BuildContext context, Widget child) {
-              return Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  color: _hoverDetailsStyle.backgroundColor,
-                ),
-                child: child,
-              );
-            },
-            children: [
+          // Custom positioned toolbar instead of framework
+          // TextSelectionToolbar: its _TextSelectionToolbarOverflowableState
+          // calls MaterialLocalizations.of(context), which is null inside
+          // secondary FlutterViews (editor surfaces) and threw on every
+          // long-press selection, replacing the editor with a grey
+          // RenderErrorBox band. This widget has no localization deps.
+          final screenSize = MediaQuery.sizeOf(context);
+          const toolbarHeight = 40.0;
+          final estimatedWidth =
+              (hasSelection && !_controller.readOnly ? 78.0 : 0.0) +
+              (hasSelection ? 82.0 : 0.0) +
+              (!_controller.readOnly ? 86.0 : 0.0) +
+              96.0;
+          final toolbarWidth = estimatedWidth
+              .clamp(120.0, screenSize.width - 16)
+              .toDouble();
+          final toolbarLeft = (offset.dx - toolbarWidth / 2)
+              .clamp(8.0, max(8.0, screenSize.width - toolbarWidth - 8))
+              .toDouble();
+          double toolbarTop = offset.dy - toolbarHeight - 10;
+          if (toolbarTop < 8) {
+            toolbarTop = offset.dy + 44;
+          }
+          toolbarTop = toolbarTop
+              .clamp(8.0, max(8.0, screenSize.height - toolbarHeight - 8))
+              .toDouble();
+          return Positioned(
+            left: toolbarLeft,
+            top: toolbarTop,
+            child: Material(
+              color: _hoverDetailsStyle.backgroundColor,
+              borderRadius: BorderRadius.circular(10),
+              elevation: 4,
+              child: Container(
+                constraints: BoxConstraints(maxWidth: screenSize.width - 16),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
               if (hasSelection) ...[
                 if (!_controller.readOnly)
                   TextSelectionToolbarTextButton(
@@ -1607,7 +1634,11 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                   ],
                 ),
               ),
-            ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
           );
         } else {
           return Positioned(
@@ -1976,6 +2007,24 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
             }
             final completionScrlCtrl = ScrollController();
 
+            // Docs card position, clamped inside the editor viewport so it
+            // cannot slide off the right edge when the caret is near it
+            // (previously mobile used raw caret.dx with 63% width).
+            final docWidth = screenWidth < 700 ? screenWidth * 0.63 : 420.0;
+            double docLeft = screenWidth < 700
+                ? caret.dx
+                : ((adjustedLeft + suggestionWidth + docWidth) >
+                      viewportRect.right
+                  ? adjustedLeft - docWidth - 10
+                  : adjustedLeft + suggestionWidth);
+            docLeft = docLeft.clamp(
+              viewportRect.left + 6.0,
+              max(
+                viewportRect.left + 6.0,
+                viewportRect.right - docWidth - 6.0,
+              ),
+            );
+
             return ValueListenableBuilder(
               valueListenable: _controller.selectedSuggestionNotifier,
               builder: (context, selected, child) {
@@ -2307,7 +2356,7 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                     if (_selectedSuggestionMd != null &&
                         _lspSignatureNotifier.value == null)
                       Positioned(
-                        width: screenWidth < 700 ? screenWidth * 0.63 : null,
+                        width: screenWidth < 700 ? docWidth : null,
                         top:
                             top +
                             (screenWidth < 700
@@ -2316,12 +2365,7 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                                       ? estimatedHeight
                                       : -100
                                 : 0),
-                        left: screenWidth < 700
-                            ? caret.dx
-                            : ((adjustedLeft + suggestionWidth + 420) >
-                                      screenWidth
-                                  ? adjustedLeft - 420 - 10
-                                  : adjustedLeft + suggestionWidth),
+                        left: docLeft,
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
                             maxWidth: 420,
@@ -2467,11 +2511,21 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
               valueListenable: hoverHeightNotifier,
               builder: (context, hoverHeight, child) {
                 final targetWidth = hoverWidth.$1 ?? width;
+                final clampedWidth = targetWidth.clamp(60, screenWidth - 20).toDouble();
+                // A previously resized (wide) hover card must not spill
+                // past the editor's right edge.
+                final effectiveLeft =
+                    adjustedLeft + clampedWidth > viewportRect.right - 6
+                    ? max(
+                        viewportRect.left + 6,
+                        viewportRect.right - clampedWidth - 6,
+                      )
+                    : adjustedLeft;
                 return Positioned(
                   top: adjustedTop,
                   bottom: adjustedBottom,
-                  left: adjustedLeft,
-                  width: targetWidth.clamp(60, screenWidth - 20),
+                  left: effectiveLeft,
+                  width: clampedWidth,
                   child: MouseRegion(
                     onEnter: (_) => _isHoveringPopup.value = true,
                     onExit: (_) => _isHoveringPopup.value = false,
@@ -4514,17 +4568,21 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
 
                       final mediaQuery = MediaQuery.of(context);
                       final screenWidth = mediaQuery.size.width;
+                      final panelWidth = screenWidth < 700
+                          ? screenWidth * 0.63
+                          : screenWidth * 0.3;
+                      final clampedLeft = offset.dx
+                          .clamp(6.0, max(6.0, screenWidth - panelWidth - 6.0))
+                          .toDouble();
 
                       return Positioned(
-                        width: screenWidth < 700
-                            ? screenWidth * 0.63
-                            : screenWidth * 0.3,
+                        width: panelWidth,
                         top:
                             offset.dy +
                             (widget.codeForgeStyling.textStyle?.fontSize ??
                                 14) +
                             10,
-                        left: offset.dx,
+                        left: clampedLeft,
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
                             maxHeight: 400,

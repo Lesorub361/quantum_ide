@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:diff_match_patch/diff_match_patch.dart';
 import 'package:uuid/uuid.dart';
 import 'package:path/path.dart' as p;

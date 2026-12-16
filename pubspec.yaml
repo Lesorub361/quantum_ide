@@ -1,7 +1,7 @@
 name: quantum_ide
 description: "QuantumIDE - Next-generation AI-powered mobile & desktop IDE with OpenCode-grade autonomous agent and embedded PocketStrike AI workstation (offline GGUF models, MCP, Hermes memory, Telegram relay). Built with Flutter."
 publish_to: 'none'
-version: 1.7.1+8510
+version: 1.7.2+8511
 
 environment:
   sdk: ^3.11.0
@@ -11,14 +11,14 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  flutter_riverpod: ^2.6.1
-  go_router: ^14.8.1
+  flutter_riverpod: ^3.5.0
+  go_router: ^18.2.1
   re_highlight: ^0.0.3
   code_forge:
     path: packages/code_forge
   path_provider: ^2.1.5
   file_picker: ^13.3.3
-  permission_handler: ^11.4.0
+  permission_handler: ^13.1.1
   flutter_lucide: 1.9.0
   flex_color_scheme: ^8.4.0
   flutter_inappwebview: ^6.1.5
@@ -41,18 +41,18 @@ dependencies:
   url_launcher: ^6.3.2
   open_filex: ^4.5.0
   diff_match_patch: ^0.4.1
-  desktop_drop: ^0.7.1
+  desktop_drop: ^0.8.0
   flutter_markdown_plus: ^1.0.12
   flutter_markdown: ^0.7.7+1
   markdown: ^7.3.0
   flutter_highlight: ^0.7.0
-  flutter_local_notifications: ^18.0.1
+  flutter_local_notifications: ^23.2.0
   photo_view: ^0.15.0
-  fl_chart: ^0.70.2
+  fl_chart: ^1.3.2
   package_info_plus: ^10.2.2
   flutter_secure_storage: ^11.2.0
   share_plus: ^13.3.1
-  dartssh2: ^2.22.1
+  dartssh2: ^4.4.1
   wakelock_plus: ">=1.6.1 <1.8.1"
   crypto: ^3.0.6
   sqflite: ^2.4.4+2
@@ -64,7 +64,7 @@ dependencies:
   device_frame: ^1.4.0
   audioplayers: ^6.8.1
   gpt_markdown: ^1.4.0
-  dio_smart_retry: ^6.0.0
+  dio_smart_retry: ^7.0.1
   flutter_animate: ^4.5.2
   llama_flutter_android: ^0.2.6
   flutter_background_service: ^5.1.0

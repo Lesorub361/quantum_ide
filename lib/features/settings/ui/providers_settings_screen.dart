@@ -16,7 +16,7 @@ class ProvidersSettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tokens = context.glass;
-    final configs = ref.watch(providerConfigsProvider).valueOrNull ?? const [];
+    final configs = ref.watch(providerConfigsProvider).value ?? const [];
 
     return Scaffold(
       appBar: AppBar(

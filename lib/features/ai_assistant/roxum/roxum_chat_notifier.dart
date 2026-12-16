@@ -22,6 +22,8 @@ import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/core/services/talker_service.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/features/agent/data/agent_engine.dart';
+import 'package:quantum_ide/features/agent/data/cron_task_store.dart';
+import 'package:quantum_ide/features/agent/data/hermes_memory_store.dart';
 import 'package:quantum_ide/features/agent/data/inline_tool_calls.dart';
 import 'package:quantum_ide/features/agent/data/built_in_tools.dart';
 import 'package:quantum_ide/features/agent/data/web_agent_tools.dart';
@@ -263,6 +265,9 @@ class RoxumConversationTurn {
     'reasoningTokens': usage.reasoningTokens,
     'cachedTokens': usage.cachedTokens,
     'lastContextTokens': usage.lastContextTokens,
+    'estimatedSystemTokens': usage.estimatedSystemTokens,
+    'estimatedToolsTokens': usage.estimatedToolsTokens,
+    'estimatedHistoryTokens': usage.estimatedHistoryTokens,
     'costUsd': usage.costUsd,
     'isError': isError,
     'budgetExhausted': budgetExhausted,
@@ -319,6 +324,12 @@ class RoxumConversationTurn {
         reasoningTokens: (json['reasoningTokens'] as num?)?.toInt() ?? 0,
         cachedTokens: (json['cachedTokens'] as num?)?.toInt() ?? 0,
         lastContextTokens: lastCtx,
+        estimatedSystemTokens:
+            (json['estimatedSystemTokens'] as num?)?.toInt() ?? 0,
+        estimatedToolsTokens:
+            (json['estimatedToolsTokens'] as num?)?.toInt() ?? 0,
+        estimatedHistoryTokens:
+            (json['estimatedHistoryTokens'] as num?)?.toInt() ?? 0,
         costUsd: cost,
       ),
       isError: json['isError'] == true,
@@ -499,7 +510,16 @@ final roxumChatProvider = NotifierProvider<RoxumChatNotifier, RoxumChatState>(
   RoxumChatNotifier.new,
 );
 
+typedef RoxumConfirmHandler =
+    Future<ConfirmResult> Function(ps.AgentTool tool, ToolCallInfo call);
+
 class RoxumChatNotifier extends Notifier<RoxumChatState> {
+  /// UI-installed confirmation bridge (panel shows ConfirmActionSheet).
+  /// Only consulted when the user enabled "confirm destructive" in settings.
+  RoxumConfirmHandler? confirmHandler;
+
+  final Set<String> _sessionApprovedTools = {};
+
   CancelToken? _activeCancelToken;
   StreamingCommand? _activeCli;
   bool _cancelled = false;
@@ -747,17 +767,36 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     } catch (_) {}
   }
 
+  List<RoxumChatSession> _parseSessions(String raw) {
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) return [];
+    final out = <RoxumChatSession>[];
+    for (final entry in decoded) {
+      try {
+        if (entry is Map) {
+          out.add(RoxumChatSession.fromJson(entry.cast<String, dynamic>()));
+        }
+      } catch (_) {
+        // One corrupt session must not wipe the whole history.
+      }
+    }
+    return out;
+  }
+
   Future<void> _restoreSessions(String prefsKey) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (_activePrefsKey != prefsKey) return;
       final raw = prefs.getString(prefsKey);
       if (raw == null || raw.isEmpty) return;
-      final list = jsonDecode(raw) as List;
-      final parsed = list
-          .whereType<Map>()
-          .map((e) => RoxumChatSession.fromJson(e.cast<String, dynamic>()))
-          .toList();
+      var parsed = _parseSessions(raw);
+      if (parsed.isEmpty) {
+        // Main copy unreadable: fall back to the pre-write backup.
+        final backup = prefs.getString('${prefsKey}_bak');
+        if (backup != null && backup.isNotEmpty) {
+          parsed = _parseSessions(backup);
+        }
+      }
       if (_activePrefsKey != prefsKey) return;
       final stillInitial =
           state.sessions.length == 1 && state.sessions.first.turns.isEmpty;
@@ -791,20 +830,47 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     return acc;
   }
 
+  Future<void>? _persistChain;
+  final Set<String> _backedUpKeys = {};
+
   Future<void> _persistSessions() async {
     if (!_sessionsDirty) return;
-    try {
-      final key = _activePrefsKey;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(key, _encodeSessionsForDisk());
-    } catch (_) {}
+    // Capture key + snapshot SYNCHRONOUSLY: encoding after an await let a
+    // workspace switch overwrite the old workspace history with the new
+    // workspace's fresh state, and concurrent unawaited writes could land
+    // out of order (older snapshot finishing last).
+    final key = _activePrefsKey;
+    final encoded = _encodeSessionsForDisk();
+    _persistChain = (_persistChain ?? Future<void>.value()).then((_) async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        if (_backedUpKeys.add(key)) {
+          final previous = prefs.getString(key);
+          if (previous != null &&
+              previous.isNotEmpty &&
+              previous != encoded) {
+            await prefs.setString('${key}_bak', previous);
+          }
+        }
+        final ok = await prefs.setString(key, encoded);
+        if (ok) _sessionsDirty = false;
+      } catch (_) {
+        // Keep dirty: next update / dispose retries the write.
+      }
+    });
+    await _persistChain;
   }
 
   String _encodeSessionsForDisk() {
+    String clipText(String value, int limit) =>
+        value.length > limit ? '${value.substring(0, limit)}…' : value;
+
     List<Map<String, dynamic>> slim({
       required int responseLimit,
       required int reasoningLimit,
       required int timelineLimit,
+      required int toolOutputLimit,
+      required int maxTurnsPerSession,
     }) {
       return [
         for (final session in state.sessions.take(25))
@@ -812,25 +878,56 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             final json = session.toJson();
             final turns = json['turns'];
             if (turns is List) {
+              final keptTurns = turns.length > maxTurnsPerSession
+                  ? turns.sublist(turns.length - maxTurnsPerSession)
+                  : turns;
               json['turns'] = [
-                for (final raw in turns)
+                for (final raw in keptTurns)
                   if (raw is Map)
                     () {
                       final turn = Map<String, dynamic>.from(raw);
-                      void clip(String field, int limit) {
-                        final value = turn[field]?.toString() ?? '';
-                        if (value.length > limit) {
-                          turn[field] = '${value.substring(0, limit)}…';
-                        }
-                      }
-
-                      clip('aiResponse', responseLimit);
-                      clip('reasoningText', reasoningLimit);
+                      turn['aiResponse'] = clipText(
+                        turn['aiResponse']?.toString() ?? '',
+                        responseLimit,
+                      );
+                      turn['reasoningText'] = clipText(
+                        turn['reasoningText']?.toString() ?? '',
+                        reasoningLimit,
+                      );
                       final timeline = turn['timeline'];
-                      if (timeline is List && timeline.length > timelineLimit) {
-                        turn['timeline'] = timeline.sublist(
-                          timeline.length - timelineLimit,
-                        );
+                      if (timeline is List) {
+                        final keptTimeline = timeline.length > timelineLimit
+                            ? timeline.sublist(
+                                timeline.length - timelineLimit,
+                              )
+                            : timeline;
+                        turn['timeline'] = [
+                          for (final rawItem in keptTimeline)
+                            if (rawItem is Map)
+                              () {
+                                final item = Map<String, dynamic>.from(rawItem);
+                                if (item['text'] is String) {
+                                  item['text'] = clipText(
+                                    item['text'] as String,
+                                    toolOutputLimit,
+                                  );
+                                }
+                                final call = item['toolCall'];
+                                if (call is Map) {
+                                  final callMap = Map<String, dynamic>.from(
+                                    call,
+                                  );
+                                  if (callMap['output'] is String) {
+                                    callMap['output'] = clipText(
+                                      callMap['output'] as String,
+                                      toolOutputLimit,
+                                    );
+                                  }
+                                  item['toolCall'] = callMap;
+                                }
+                                return item;
+                              }(),
+                        ];
                       }
                       return turn;
                     }(),
@@ -841,15 +938,43 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       ];
     }
 
-    var encoded = jsonEncode(
-      slim(responseLimit: 12000, reasoningLimit: 6000, timelineLimit: 60),
-    );
-    if (encoded.length > 700000) {
-      encoded = jsonEncode(
-        slim(responseLimit: 4000, reasoningLimit: 1500, timelineLimit: 16),
+    // SharedPreferences holds the whole file in memory and silently drops
+    // oversized commits: guarantee the payload stays well under the danger
+    // zone instead of failing writes forever for heavy histories.
+    const maxEncodedLength = 900000;
+    var responseLimit = 12000;
+    var reasoningLimit = 6000;
+    var timelineLimit = 60;
+    var toolOutputLimit = 4000;
+    var maxTurns = 100;
+    while (true) {
+      final encoded = jsonEncode(
+        slim(
+          responseLimit: responseLimit,
+          reasoningLimit: reasoningLimit,
+          timelineLimit: timelineLimit,
+          toolOutputLimit: toolOutputLimit,
+          maxTurnsPerSession: maxTurns,
+        ),
       );
+      if (encoded.length <= maxEncodedLength) return encoded;
+      if (timelineLimit <= 6) {
+        return jsonEncode(
+          slim(
+            responseLimit: 1200,
+            reasoningLimit: 400,
+            timelineLimit: 6,
+            toolOutputLimit: 600,
+            maxTurnsPerSession: 25,
+          ),
+        );
+      }
+      responseLimit = (responseLimit / 2).round().clamp(1200, 12000);
+      reasoningLimit = (reasoningLimit / 2).round().clamp(400, 6000);
+      timelineLimit = (timelineLimit / 2).round().clamp(6, 60);
+      toolOutputLimit = (toolOutputLimit / 2).round().clamp(600, 4000);
+      maxTurns = (maxTurns / 2).round().clamp(25, 100);
     }
-    return encoded;
   }
 
   void setChatMode(RoxumChatMode mode) {
@@ -1005,7 +1130,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       await file.writeAsString(nextContent);
       await ref.read(editorProvider.notifier).reloadFileFromDisk(filePath);
     } catch (e) {
-      TalkerService.error('[RoxumChat] Failed to revert hunk for $filePath: $e');
+      TalkerService.error(
+        '[RoxumChat] Failed to revert hunk for $filePath: $e',
+      );
       return false;
     }
     final nextPending = Map<String, RoxumPendingEdit>.from(state.pendingEdits);
@@ -1041,10 +1168,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
 
   /// Saves a user-taught preference/rule globally or for the current project
   /// and invalidates cached system prompts so the very next turn obeys it.
-  Future<String> teachRule(
-    String rawRule, {
-    bool global = true,
-  }) async {
+  Future<String> teachRule(String rawRule, {bool global = true}) async {
     final workspace = ref.read(workspaceProvider).currentPath ?? '';
     final path = await RoxumLearnedRules.addRule(
       rawRule,
@@ -1086,9 +1210,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       String? backupName;
       if (edit.existedBefore) {
         backupName = 'file_${manifest.length}.bak';
-        File(p.join(dir.path, backupName)).writeAsStringSync(
-          edit.originalContent,
-        );
+        File(
+          p.join(dir.path, backupName),
+        ).writeAsStringSync(edit.originalContent);
       }
       manifest[edit.filePath] = {
         'existedBefore': edit.existedBefore,
@@ -1141,9 +1265,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             'git ls-files --others --exclude-standard 2>/dev/null | head -n 500',
           )
           .timeout(const Duration(seconds: 6));
-      final match = RegExp(
-        r'__QIDE_TREE__:([0-9a-fA-F]{40})',
-      ).firstMatch(out);
+      final match = RegExp(r'__QIDE_TREE__:([0-9a-fA-F]{40})').firstMatch(out);
       final treeSha = match?.group(1);
       if (treeSha == null || treeSha.isEmpty) return;
 
@@ -1379,9 +1501,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     final workspace = ref.read(workspaceProvider).currentPath ?? '';
     final toCompact = turns.sublist(0, turns.length - 1);
     final kept = turns.last;
-    final buf = StringBuffer(
-      'Сжата история (${toCompact.length} ходов):\n',
-    );
+    final buf = StringBuffer('Сжата история (${toCompact.length} ходов):\n');
     for (var i = 0; i < toCompact.length; i++) {
       final t = toCompact[i];
       final summary = _buildTurnHistorySummary(t, workspace);
@@ -1428,7 +1548,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         final learnArg = arg.trim();
         final ws = ref.read(workspaceProvider).currentPath ?? '';
         if (learnArg.isEmpty) {
-          final existing = RoxumLearnedRules.loadGlobalRulesBlock(maxChars: 1200);
+          final existing = RoxumLearnedRules.loadGlobalRulesBlock(
+            maxChars: 1200,
+          );
           final b = StringBuffer(
             '**Автообучение Roxum (`/learn`)**:\n'
             '- `/learn <правило>` — запомнить глобально для всех проектов (например: `/learn всегда собирай APK под arm64`)\n'
@@ -1477,10 +1599,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           final ruleText = isProjectOnly
               ? learnArg.substring('project '.length).trim()
               : learnArg;
-          final savedPath = await teachRule(
-            ruleText,
-            global: !isProjectOnly,
-          );
+          final savedPath = await teachRule(ruleText, global: !isProjectOnly);
           _appendInfoTurn(
             trimmed,
             'Запомнил правило (${isProjectOnly ? 'проект' : 'глобально'}):\n> $ruleText\n\nСохранено в `$savedPath`.',
@@ -1875,9 +1994,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           final clipped = memText.length > 4000
               ? '${memText.substring(0, 4000)}\n...'
               : memText;
-          buf.writeln(
-            '[PROJECT MEMORY (.quantum/agent_memory.md)]:\n$clipped',
-          );
+          buf.writeln('[PROJECT MEMORY (.quantum/agent_memory.md)]:\n$clipped');
         }
       }
     } catch (_) {}
@@ -2260,6 +2377,42 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         state = state.copyWith(statusLine: 'Подготавливаю инструменты…');
       }
       final String finalAnswer;
+
+      /// Appends a live progress line to the currently-running subagent
+      /// tool-call record of this turn (kept in toolCalls + timeline).
+      void appendSubagentProgress(String toolName, String line) {
+        _updateTurn(turnId, (turn) {
+          final records = List<RoxumToolCallRecord>.from(turn.toolCalls);
+          final idx = records.indexWhere(
+            (r) => r.name == toolName && r.isRunning,
+          );
+          if (idx < 0) return turn;
+          final rec = records[idx];
+          final merged = rec.output.isEmpty ? line : '${rec.output}\n$line';
+          final updated = rec.copyWith(
+            output: merged.length > 6000
+                ? merged.substring(merged.length - 6000)
+                : merged,
+          );
+          records[idx] = updated;
+          final tl = [
+            for (final e in turn.timeline)
+              if (e.id == 'tool_${rec.id}')
+                RoxumTimelineItem(
+                  id: e.id,
+                  kind: e.kind,
+                  text: e.text,
+                  durationMs: e.durationMs,
+                  toolCall: updated,
+                  fileEdit: e.fileEdit,
+                )
+              else
+                e,
+          ];
+          return turn.copyWith(toolCalls: records, timeline: tl);
+        });
+      }
+
       final agentTools = isToolMode
           ? await _buildPocketStrikeTools(
               workspace: workspace,
@@ -2283,21 +2436,31 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                 }
               },
               isCancelled: () => _cancelled,
+              onSubagentProgress: appendSubagentProgress,
             )
           : const <ps.AgentTool>[];
 
       final mcpToolsInTurn = agentTools
           .where((t) => t.mcpServerId != null)
           .toList();
-      // When more than 4 MCP tools are attached, defer their full JSON Schemas
-      // so we do not burn 10k-15k tokens per LLM step on unused MCP schemas.
-      final deferMcpTools = mcpToolsInTurn.length > 4;
-      final activeAgentTools = deferMcpTools
-          ? agentTools.where((t) => t.mcpServerId == null).toList()
-          : agentTools;
-      final deferredMcpTools = deferMcpTools
-          ? mcpToolsInTurn
-          : const <ps.AgentTool>[];
+      // Always defer MCP tools: their full JSON Schemas are loaded on demand
+      // via `searchTools` (or a direct call by exact name). Sending every MCP
+      // schema on every step burned 10k+ prompt tokens per turn even when the
+      // model never called a single MCP tool. The system prompt only carries
+      // server names + tool counts (see catalog below), not every tool name.
+      // Servers pinned in MCP Center ("always load") keep their schemas
+      // active; everything else is deferred behind searchTools.
+      final pinnedMcpServers = ref
+          .read(mcpConnectionsProvider.notifier)
+          .alwaysLoadServerIds;
+      final deferredMcpTools = mcpToolsInTurn
+          .where((t) => !pinnedMcpServers.contains(t.mcpServerId))
+          .toList();
+      final activeAgentTools = [
+        for (final t in agentTools)
+          if (t.mcpServerId == null || pinnedMcpServers.contains(t.mcpServerId))
+            t,
+      ];
 
       String deferredMcpCatalog = '';
       if (deferredMcpTools.isNotEmpty) {
@@ -2312,12 +2475,14 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         final sortedServers = byServer.keys.toList()..sort();
         final buf = StringBuffer(
           '[CONNECTED MCP SERVERS (${deferredMcpTools.length} tools loaded on demand — '
-          'call `searchTools` with a keyword to load full parameter schemas before calling, '
-          'or call a known tool by exact name)]:\n',
+          'their schemas are NOT sent upfront. Call `searchTools` with a keyword '
+          '(server name or capability, e.g. "analyze") to activate the exact tools '
+          'you need, or call a known tool by its exact `mcp__<server>__<tool>` name)]:\n',
         );
         for (final srv in sortedServers) {
-          final names = byServer[srv]!..sort();
-          buf.writeln('- $srv: ${names.join(', ')}');
+          // Server name + count only. Listing every tool name here cost
+          // hundreds of tokens per turn and is exactly what searchTools is for.
+          buf.writeln('- $srv (${byServer[srv]!.length} tools)');
         }
         deferredMcpCatalog = buf.toString().trimRight();
       }
@@ -2372,10 +2537,13 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           skillsBlock: skillsCatalogBlock,
         );
         final buf = StringBuffer(baseSystemPrompt);
-        if (activePersona != null && activePersona.systemPrompt.trim().isNotEmpty) {
+        if (activePersona != null &&
+            activePersona.systemPrompt.trim().isNotEmpty) {
           buf.writeln();
           buf.writeln();
-          buf.writeln('# Active Custom Persona: ${activePersona.name} (${activePersona.role})');
+          buf.writeln(
+            '# Active Custom Persona: ${activePersona.name} (${activePersona.role})',
+          );
           buf.writeln(activePersona.systemPrompt.trim());
         }
         if (deferredMcpCatalog.isNotEmpty) {
@@ -2625,6 +2793,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           );
           extraCoreTools.add(
             WorktreeSubagentTool(
+              onProgress: (line) =>
+                  appendSubagentProgress('delegateWorktreeAgent', line),
               provider: AppProviderAdapter(provider, wtParams, cancelToken),
               model: model.model,
               workspaceHostPath: workspace,
@@ -2690,6 +2860,61 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             'Fix every error now and re-verify before giving your final answer.';
       }
 
+      // Optional per-tool confirmation gate: when the user enabled it in
+      // settings, destructive/write tools (and destructive-risk MCP tools)
+      // are force-confirmed via the panel's ConfirmActionSheet instead of
+      // the default autonomous allow-all. "allowAlways" approves the tool
+      // for the rest of the session.
+      final confirmDestructive =
+          ref.read(settingsProvider).agentConfirmDestructive;
+      final forceConfirmTools = confirmDestructive
+          ? {
+              for (final t in activeAgentTools)
+                if (t.risk == ps.ToolRisk.destructive ||
+                    isAgenticWriteTool(t.name))
+                  t.name,
+              for (final t in deferredMcpTools)
+                if (t.risk == ps.ToolRisk.destructive) t.name,
+            }
+          : const <String>{};
+
+      // Estimated prompt breakdown (~4 chars/token) shown in the turn
+      // footer so users can see system vs tools vs history cost.
+      {
+        var toolsChars = 0;
+        for (final t in activeAgentTools) {
+          toolsChars += jsonEncode({
+            'name': t.name,
+            'description': t.description,
+            'parameters': t.inputSchema,
+          }).length;
+        }
+        for (final t in extraCoreTools) {
+          toolsChars +=
+              (t.spec.name.length +
+                      t.spec.description.length +
+                      jsonEncode(t.spec.parameters).length);
+        }
+        final sysLen = systemPrompt.length;
+        final historyChars =
+            turnMessages.fold<int>(0, (sum, m) => sum + m.content.length) -
+            sysLen;
+        _updateTurn(
+          turnId,
+          (turn) => turn.copyWith(
+            usage: turn.usage +
+                RoxumUsageStats(
+                  estimatedSystemTokens: sysLen ~/ 4,
+                  estimatedToolsTokens: toolsChars ~/ 4,
+                  estimatedHistoryTokens: (historyChars < 0
+                      ? 0
+                      : historyChars) ~/
+                      4,
+                ),
+          ),
+        );
+      }
+
       // Unlimited steps (`maxSteps: null`): complex multi-file tasks run to
       // completion without arbitrary cutoffs; stagnation guardrails and user
       // stop remain active at all times.
@@ -2720,8 +2945,19 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             beforeFinish: isAgentMode ? runZeroErrorGate : null,
             extraCoreTools: extraCoreTools,
             policy: ps.ConfirmationPolicy.autonomous,
+            sessionApproved: _sessionApprovedTools,
+            forceConfirm: forceConfirmTools,
             cancelToken: cancelToken,
-            requestConfirmation: (tool, call) async => ConfirmResult.allow,
+            requestConfirmation: (tool, call) async {
+              if (!confirmDestructive) return ConfirmResult.allow;
+              final handler = confirmHandler;
+              if (handler == null) return ConfirmResult.allow;
+              final result = await handler(tool, call);
+              if (result == ConfirmResult.allowAlways) {
+                _sessionApprovedTools.add(tool.name);
+              }
+              return result;
+            },
           )) {
         // Any non-streaming event first flushes pending text so the timeline
         // keeps its order.
@@ -3082,10 +3318,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           workspace.isEmpty ? '(none open)' : workspace,
         )
         .replaceAll('{{shell_note}}', shellNote)
-        .replaceAll(
-          '{{active_file}}',
-          '(provided per-turn in <turn_context>)',
-        )
+        .replaceAll('{{active_file}}', '(provided per-turn in <turn_context>)')
         .replaceAll('{{env_info}}', envLines)
         .replaceAll('{{project_context}}', block(projectBlocks))
         .replaceAll('{{skills}}', block(skillsBlock))
@@ -3328,6 +3561,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     bool readOnlyOnly = false,
     void Function(String line)? onCommandLine,
     bool Function()? isCancelled,
+
+    /// Live progress lines from subagents (delegateSubagent /
+    /// delegateWorktreeAgent): tool calls the subagent is making right now,
+    /// forwarded to the running tool-call record so the user can watch what
+    /// the subagent does instead of staring at a frozen "launched" row.
+    void Function(String toolName, String line)? onSubagentProgress,
   }) async {
     final agenticRunner = RoxumAgenticTools(
       ref,
@@ -3475,6 +3714,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             final subTools = role == 'tester' ? testerTools : readOnlyTools;
             final subProvider = _buildPocketStrikeProvider(subModel);
             final subBuffer = StringBuffer();
+            final subLog = StringBuffer();
+            void logSubagent(String line) {
+              if (subLog.length < 6000) subLog.writeln(line);
+              onSubagentProgress?.call('delegateSubagent', line);
+            }
+
             String? subError;
             await for (final ev in AgentEngine(maxSteps: 30).run(
               provider: subProvider,
@@ -3505,6 +3750,14 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                 subBuffer
                   ..clear()
                   ..write(ev.message.content.trim());
+              } else if (ev is AgentToolCallStartedEvent) {
+                logSubagent('→ ${ev.call.name}');
+              } else if (ev is AgentToolCallCompletedEvent) {
+                logSubagent(
+                  '${ev.isError ? '✗' : '✓'} ${ev.call.name}${ev.isError ? ' (ошибка)' : ''}',
+                );
+              } else if (ev is AgentStatusEvent && ev.status.isNotEmpty) {
+                logSubagent(ev.status);
               } else if (ev is AgentRunErrorEvent) {
                 subError = ev.message;
               }
@@ -3513,7 +3766,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               final modelTag = subModel.id == model.id
                   ? ''
                   : ' · ${subModel.name}';
-              return '[Subagent:$role$modelTag report]\n$subBuffer';
+              final logTail = subLog.toString().trim();
+              return '[Subagent:$role$modelTag report]\n$subBuffer'
+                  '${logTail.isEmpty ? '' : '\n\n--- Ход субагента ---\n$logTail'}';
             }
             if (subError != null) {
               return 'Error: subagent "$role" failed: $subError';
@@ -3543,6 +3798,18 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     ]) {
       if (seenNames.add(builtIn.name)) {
         tools.add(builtIn);
+      }
+    }
+
+    // Long-term memory (Hermes) + scheduled tasks: previously only wired
+    // into the legacy chat path, so the main Roxum agent could not remember
+    // facts or schedule work. They do not overlap RoxumAgenticTools.
+    for (final extra in [
+      ...ref.read(hermesMemoryProvider.notifier).buildTools(),
+      ...ref.read(cronTaskProvider.notifier).buildTools(),
+    ]) {
+      if (seenNames.add(extra.name)) {
+        tools.add(extra);
       }
     }
 

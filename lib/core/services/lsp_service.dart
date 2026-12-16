@@ -48,6 +48,7 @@ class LspService {
       StreamController.broadcast();
 
   final Map<String, int> _serverVersions = {};
+  final Set<String> _openedDocs = {};
   final Map<String, Timer> _didChangeTimers = {};
 
   LspService(this.ref);
@@ -90,7 +91,7 @@ class LspService {
           return true;
         }
       }
-      _binaryAvailabilityCache[command] = false;
+      // Not cached (see below): rechecked after in-app package installs.
       return false;
     }
 
@@ -100,6 +101,22 @@ class LspService {
       p.join(filesDirPath, 'rootfs', 'ubuntu', 'bin'),
       p.join(filesDirPath, 'rootfs', 'ubuntu', 'sbin'),
       p.join(filesDirPath, 'rootfs', 'ubuntu', 'root', 'flutter', 'bin'),
+      p.join(filesDirPath, 'rootfs', 'ubuntu', 'root', '.local', 'bin'),
+      p.join(
+        filesDirPath,
+        'rootfs',
+        'ubuntu',
+        'usr',
+        'share',
+        'kotlin-language-server',
+        'server',
+        'bin',
+      ),
+      p.join(filesDirPath, 'rootfs', 'ubuntu', 'usr', 'share', 'lemminx'),
+      p.join(filesDirPath, 'rootfs', 'ubuntu', 'usr', 'share', 'jdtls'),
+      p.join(filesDirPath, 'rootfs', 'ubuntu', 'usr', 'local', 'lib', 'nodejs', 'bin'),
+      p.join(filesDirPath, 'rootfs', 'ubuntu', 'root', '.cargo', 'bin'),
+      p.join(filesDirPath, 'rootfs', 'ubuntu', 'root', 'go', 'bin'),
       p.join(
         filesDirPath,
         'rootfs',
@@ -117,22 +134,26 @@ class LspService {
       }
     }
 
-    _binaryAvailabilityCache[command] = false;
+    // Deliberately NOT cached: users install LSP packages at runtime, and a
+    // cached "false" would keep the server disabled until an app restart.
     return false;
   }
 
   static const _extToServer = {
     'dart': 'dart',
     'js': 'ts', 'ts': 'ts', 'jsx': 'ts', 'tsx': 'ts',
-    'html': 'html', 'css': 'css',
+    'mjs': 'ts', 'cjs': 'ts', 'mts': 'ts', 'cts': 'ts',
+    'html': 'html', 'htm': 'html', 'css': 'css', 'scss': 'css', 'less': 'css',
     'yaml': 'yaml', 'yml': 'yaml',
     'json': 'json',
     'md': 'markdown', 'markdown': 'markdown',
     'java': 'java',
-    'kt': 'kotlin', 'kotlin': 'kotlin',
-    'vue': 'vue', 'php': 'php', 'py': 'python',
+    'kt': 'kotlin', 'kts': 'kotlin', 'kotlin': 'kotlin',
+    'xml': 'xml', 'xsd': 'xml', 'svg': 'xml', 'plist': 'xml',
+    'vue': 'vue', 'php': 'php', 'py': 'python', 'pyw': 'python',
     'rs': 'rust', 'go': 'go',
-    'c': 'cpp', 'cpp': 'cpp', 'h': 'cpp', 'hpp': 'cpp',
+    'c': 'cpp', 'cpp': 'cpp', 'cc': 'cpp', 'cxx': 'cpp',
+    'h': 'cpp', 'hpp': 'cpp',
   };
 
   String _getServerKey(String path) =>
@@ -165,6 +186,66 @@ class LspService {
         ]).catchError((_) => ProcessResult(0, 0, '', ''));
       } catch (_) {}
     }
+    // JVM servers hold workspace index locks; a previous timed-out instance
+    // left running would block the fresh one from indexing/completing.
+    const orphanPatterns = {
+      'kotlin': 'kotlin-language-server',
+      'java': 'jdtls',
+      'xml': 'lemminx',
+    };
+    final pattern = orphanPatterns[key];
+    if (Platform.isAndroid && pattern != null) {
+      try {
+        await Process.run('pkill', [
+          '-9',
+          '-f',
+          pattern,
+        ]).catchError((_) => ProcessResult(0, 0, '', ''));
+      } catch (_) {}
+    }
+  }
+
+  /// Resolves a server binary name to its absolute guest path inside the
+  /// PRoot rootfs when present, so spawning does not depend on the guest
+  /// shell PATH containing cargo/go/npm bin dirs. Returns null to fall
+  /// back to PATH lookup by name.
+  Future<String?> _resolveGuestCommand(String key, String binaryName) async {
+    if (binaryName.contains('/')) return binaryName;
+    const candidates = <(String, String)>[
+      ('usr/local/bin', '/usr/local/bin'),
+      ('usr/bin', '/usr/bin'),
+      ('usr/local/lib/nodejs/bin', '/usr/local/lib/nodejs/bin'),
+      ('root/.cargo/bin', '/root/.cargo/bin'),
+      ('root/go/bin', '/root/go/bin'),
+      ('root/.local/bin', '/root/.local/bin'),
+      (
+        'usr/share/kotlin-language-server/server/bin',
+        '/usr/share/kotlin-language-server/server/bin',
+      ),
+      ('usr/share/jdtls', '/usr/share/jdtls'),
+    ];
+    for (final (relDir, guestDir) in candidates) {
+      final hostPath = p.join(filesDirPath, 'rootfs', 'ubuntu', relDir, binaryName);
+      if (await File(hostPath).exists()) {
+        return '$guestDir/$binaryName';
+      }
+    }
+    if (key == 'xml' && binaryName == 'lemminx') {
+      // The release zip ships `lemminx-linux-<arch>`; find whatever binary
+      // file landed in the install dir.
+      final dir = Directory(
+        p.join(filesDirPath, 'rootfs', 'ubuntu', 'usr', 'share', 'lemminx'),
+      );
+      if (await dir.exists()) {
+        await for (final entity in dir.list(followLinks: false)) {
+          if (entity is File &&
+              p.basename(entity.path).startsWith('lemminx')) {
+            return '/usr/share/lemminx/${p.basename(entity.path)}';
+          }
+        }
+      }
+    }
+    return null;
   }
 
   Future<bool> _ensureServerStarted(String key) async {
@@ -223,6 +304,7 @@ class LspService {
         'markdown': ['marksman', 'server'],
         'java': ['jdtls'],
         'kotlin': ['kotlin-language-server'],
+        'xml': ['lemminx'],
         'vue': ['vue-language-server', '--stdio'],
         'php': ['intelephense', '--stdio'],
         'python': ['pyright-langserver', '--stdio'],
@@ -252,11 +334,15 @@ class LspService {
         debugPrint(
           'LSP: Starting $key server via init-host at $initHostPath for $guestActivePath',
         );
+        final guestBinary = await _resolveGuestCommand(key, commandArgs[0]);
+        final effectiveArgs = guestBinary != null
+            ? [guestBinary, ...commandArgs.sublist(1)]
+            : commandArgs;
         process = await Process.start('sh', [
           initHostPath,
           filesDirPath,
           guestActivePath,
-          ...commandArgs,
+          ...effectiveArgs,
         ]);
       } else {
         debugPrint(
@@ -281,10 +367,37 @@ class LspService {
       });
 
       try {
+        final rootUri = Uri.file(guestActivePath).toString();
+        // JVM servers (Kotlin/JDTLS) take well over 45s to index a project
+        // inside PRoot on a phone; killing them at the old timeout meant
+        // Kotlin completion never came up. Give them a realistic budget.
+        final initTimeout = (key == 'kotlin' || key == 'java')
+            ? const Duration(seconds: 150)
+            : const Duration(seconds: 45);
         await _sendRequestForServer(key, 'initialize', {
           'processId': pid,
-          'rootUri': Uri.file(guestActivePath).toString(),
-          'capabilities': {},
+          'rootUri': rootUri,
+          'workspaceFolders': [
+            {'uri': rootUri, 'name': p.basename(guestActivePath)},
+          ],
+          'capabilities': {
+            'textDocument': {
+              'synchronization': {'didSave': true},
+              'completion': {
+                'completionItem': {'snippetSupport': true},
+                'contextSupport': true,
+              },
+              'hover': {'contentFormat': ['markdown', 'plaintext']},
+              'definition': {},
+              'references': {},
+              'publishDiagnostics': {'relatedInformationSupport': true},
+            },
+            'workspace': {
+              'workspaceFolders': true,
+              'configuration': true,
+              'applyEdit': true,
+            },
+          },
           if (key == 'dart')
             'initializationOptions': {
               'onlyAnalyzeProjectsWithOpenFiles': true,
@@ -292,9 +405,10 @@ class LspService {
               'outline': false,
               'flutterOutline': false,
             },
-        }).timeout(const Duration(seconds: 45));
+        }).timeout(initTimeout);
 
         _sendNotificationForServer(key, 'initialized', {});
+        _openedDocs.removeWhere((d) => d.startsWith('$key|'));
         _lastStartFailure.remove(key);
         debugPrint('LSP [$key]: Started and initialized');
         completer.complete(true);
@@ -463,6 +577,7 @@ class LspService {
     'python': 'python',
     'java': 'java',
     'kotlin': 'kotlin',
+    'xml': 'xml',
     'rust': 'rust',
     'go': 'go',
     'cpp': 'cpp',
@@ -475,11 +590,27 @@ class LspService {
     if (!await _ensureServerStarted(key)) return;
 
     final guestPath = PathMapper.mapToGuest(path, filesDirPath);
+    final uri = Uri.file(guestPath).toString();
+    final docKey = '$key|$uri';
+
+    if (_openedDocs.contains(docKey)) {
+      // Already open on this server instance: a second didOpen is rejected
+      // or ignored by several servers; send a full-text didChange instead.
+      _serverVersions[path] = (_serverVersions[path] ?? 1) + 1;
+      _sendNotificationForServer(key, 'textDocument/didChange', {
+        'textDocument': {'uri': uri, 'version': _serverVersions[path]},
+        'contentChanges': [
+          {'text': content},
+        ],
+      });
+      return;
+    }
 
     _serverVersions[path] = 1;
+    _openedDocs.add(docKey);
     _sendNotificationForServer(key, 'textDocument/didOpen', {
       'textDocument': {
-        'uri': Uri.file(guestPath).toString(),
+        'uri': uri,
         'languageId': _getLanguageId(key),
         'version': _serverVersions[path],
         'text': content,
@@ -553,6 +684,12 @@ class LspService {
       if (!await _ensureServerStarted(key)) return;
 
       final guestPath = PathMapper.mapToGuest(path, filesDirPath);
+      if (!_openedDocs.contains('$key|${Uri.file(guestPath)}')) {
+        // Never opened on this server instance (restarted meanwhile):
+        // didChange would be dropped, so open it properly first.
+        unawaited(onFileOpened(path, content));
+        return;
+      }
 
       _serverVersions[path] = (_serverVersions[path] ?? 1) + 1;
       _sendNotificationForServer(key, 'textDocument/didChange', {
@@ -631,6 +768,7 @@ class LspService {
 
     return items.map((item) {
       final map = item as Map<String, dynamic>;
+      final label = map['label']?.toString() ?? '';
       String? documentation;
       if (map['documentation'] is String) {
         documentation = map['documentation'];
@@ -639,10 +777,10 @@ class LspService {
       }
 
       return CompletionItem(
-        label: map['label'] as String,
-        insertText: map['insertText'] as String?,
-        kind: map['kind'] as int?,
-        detail: map['detail'] as String?,
+        label: label,
+        insertText: map['insertText']?.toString(),
+        kind: (map['kind'] as num?)?.toInt(),
+        detail: map['detail']?.toString(),
         documentation: documentation,
       );
     }).toList();
