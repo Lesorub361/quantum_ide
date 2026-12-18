@@ -8001,7 +8001,9 @@ void main() {
       );
     }
 
-    final lspItems = await LspService.instance.getCallHierarchy(
+    final lsp = _ref.read(lspServiceProvider);
+    await _ensureLspDocOpen(lsp, hostPath);
+    final lspItems = await lsp.getCallHierarchy(
       hostPath,
       (line - 1).clamp(0, 1000000),
       (column - 1).clamp(0, 10000),
