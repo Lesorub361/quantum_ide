@@ -233,11 +233,11 @@ class RoxumAgenticTools {
       ),
       _toolDef(
         'verifyProject',
-        'Runs full `flutter analyze` for the workspace and, when runTests is true, `flutter test`. Returns compact errors-only output. Call after edits, before claiming the task is done.',
+        'Auto-detects the workspace stack (Flutter/Dart, Rust, Node/TS, Kotlin/Gradle, Python, Go, static HTML/CSS/JS, and nested Android wrappers) and runs static analysis/syntax checks and optional tests. Call after edits before claiming the task is done.',
         {
           'runTests': {
             'type': 'boolean',
-            'description': 'Also run `flutter test` after analyze.',
+            'description': 'Also run unit tests after analysis when supported.',
           },
         },
       ),
@@ -734,14 +734,23 @@ class RoxumAgenticTools {
       ),
       _toolDef(
         'captureWebPreview',
-        'Renders a URL (local dev server or public page) to a PNG screenshot via a headless WebView and attaches it for visual inspection (same [UI_PREVIEW_FILE] marker as captureUiPreview).',
+        'Renders a local HTML file (`filePath`, e.g. "index.html" — served automatically via a built-in temporary local HTTP server with CSS/JS/images, no shell server needed) or an http(s) `url` to a PNG screenshot via headless WebView and displays it inline in chat.',
         {
-          'url': {'type': 'string', 'description': 'Absolute http(s) URL to render.'},
+          'filePath': {
+            'type': 'string',
+            'description':
+                'Workspace-relative HTML file path (e.g. "index.html") to render via built-in temporary static server.',
+          },
+          'url': {
+            'type': 'string',
+            'description':
+                'Optional absolute http(s) URL (live dev server or public page). Pass either filePath or url.',
+          },
           'name': {'type': 'string', 'description': 'Optional filename slug.'},
           'width': {'type': 'integer', 'description': 'Viewport width px (default 412).'},
           'height': {'type': 'integer', 'description': 'Viewport height px (default 915).'},
         },
-        required: ['url'],
+        required: const [],
       ),
       _toolDef(
         'readSymbol',
@@ -1911,7 +1920,15 @@ class RoxumAgenticTools {
     // OpenCode-style inline diagnostics right inside writeFile / editFile / multiEditFile
     if (runAutoDiagnostics && _isInsideWorkspace(path)) {
       final ext = p.extension(path).toLowerCase();
-      if (ext == '.dart') {
+      if (ext == '.kt') {
+        final rel = _relativePath(path);
+        final missingImports = checkKotlinCommonImports(rel, newContent);
+        if (missingImports.isNotEmpty) {
+          notes.write(
+            '\n[Kotlin Import Error: ${missingImports.join('; ')} — add the missing import(s)!]',
+          );
+        }
+      } else if (ext == '.dart') {
         final pubspec = File(p.join(workspacePath, 'pubspec.yaml'));
         if (await pubspec.exists()) {
           try {
@@ -2418,19 +2435,174 @@ class RoxumAgenticTools {
     }
   }
 
+  static ContentType _mimeTypeForExtension(String ext) {
+    return switch (ext.toLowerCase()) {
+      '.html' || '.htm' => ContentType.html,
+      '.css' => ContentType('text', 'css', charset: 'utf-8'),
+      '.js' || '.mjs' => ContentType('application', 'javascript', charset: 'utf-8'),
+      '.json' => ContentType.json,
+      '.svg' => ContentType('image', 'svg+xml', charset: 'utf-8'),
+      '.png' => ContentType('image', 'png'),
+      '.jpg' || '.jpeg' => ContentType('image', 'jpeg'),
+      '.gif' => ContentType('image', 'gif'),
+      '.webp' => ContentType('image', 'webp'),
+      '.ico' => ContentType('image', 'x-icon'),
+      '.woff' => ContentType('font', 'woff'),
+      '.woff2' => ContentType('font', 'woff2'),
+      '.ttf' => ContentType('font', 'ttf'),
+      '.otf' => ContentType('font', 'otf'),
+      '.xml' => ContentType('application', 'xml', charset: 'utf-8'),
+      '.txt' => ContentType.text,
+      '.mp4' => ContentType('video', 'mp4'),
+      '.webm' => ContentType('video', 'webm'),
+      _ => ContentType.binary,
+    };
+  }
+
+  /// Starts an ephemeral loopback HTTP server serving static files inside
+  /// [rootDir] with path-traversal protection and proper MIME types.
+  static Future<HttpServer> startStaticWorkspaceServer(String rootDir) async {
+    final canonicalRoot = p.canonicalize(rootDir);
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    unawaited(() async {
+      await for (final request in server) {
+        try {
+          String decodedPath;
+          try {
+            decodedPath = Uri.decodeComponent(request.uri.path);
+          } catch (_) {
+            decodedPath = request.uri.path;
+          }
+          var rel = decodedPath.replaceFirst(RegExp(r'^/+'), '');
+          if (rel.isEmpty || rel.endsWith('/')) {
+            rel = '${rel}index.html';
+          }
+          final candidate = p.normalize(p.join(canonicalRoot, rel));
+          if (!p.equals(canonicalRoot, candidate) &&
+              !p.isWithin(canonicalRoot, candidate)) {
+            request.response
+              ..statusCode = HttpStatus.forbidden
+              ..write('Forbidden');
+            await request.response.close();
+            continue;
+          }
+          var target = File(candidate);
+          if (!await target.exists()) {
+            final dirIndex = File(p.join(candidate, 'index.html'));
+            if (await dirIndex.exists()) {
+              target = dirIndex;
+            }
+          }
+          if (!await target.exists()) {
+            request.response
+              ..statusCode = HttpStatus.notFound
+              ..write('Not found: $rel');
+            await request.response.close();
+            continue;
+          }
+          request.response.headers.contentType = _mimeTypeForExtension(
+            p.extension(target.path),
+          );
+          request.response.headers.set('Cache-Control', 'no-store');
+          await target.openRead().pipe(request.response);
+        } catch (_) {
+          try {
+            request.response.statusCode = HttpStatus.internalServerError;
+            await request.response.close();
+          } catch (_) {}
+        }
+      }
+    }());
+    return server;
+  }
+
+  static bool _isLoopbackHostName(String host) {
+    final h = host.trim().toLowerCase();
+    return h == 'localhost' ||
+        h.endsWith('.localhost') ||
+        h == '127.0.0.1' ||
+        h == '0.0.0.0' ||
+        h == '::1' ||
+        h == '[::1]';
+  }
+
+  Future<List<int>?> _renderWebViewToPng({
+    required String targetUrl,
+    required int width,
+    required int height,
+  }) async {
+    final loaded = Completer<void>();
+    HeadlessInAppWebView? webView;
+    try {
+      webView = HeadlessInAppWebView(
+        initialSize: Size(width.toDouble(), height.toDouble()),
+        initialSettings: InAppWebViewSettings(
+          javaScriptEnabled: true,
+          useWideViewPort: true,
+          cacheEnabled: false,
+          clearCache: true,
+          cacheMode: CacheMode.LOAD_NO_CACHE,
+        ),
+        initialUrlRequest: URLRequest(url: WebUri(targetUrl)),
+        onLoadStop: (controller, url) {
+          if (!loaded.isCompleted) loaded.complete();
+        },
+        onReceivedError: (controller, request, error) {
+          // Only abort on main-frame failures; missing offline fonts/icons
+          // or analytics subresources must not block capturing the page.
+          if (request.isForMainFrame != false && !loaded.isCompleted) {
+            loaded.completeError(error.toString());
+          }
+        },
+      );
+      await webView.run().timeout(const Duration(seconds: 20));
+      await loaded.future.timeout(const Duration(seconds: 25));
+      // Let late JS/IntersectionObserver/layout animations settle before shooting.
+      await Future<void>.delayed(const Duration(milliseconds: 750));
+      return await webView.webViewController?.takeScreenshot();
+    } finally {
+      await webView?.dispose();
+    }
+  }
+
+  String? _resolveLocalFallbackRelPath(Uri uri) {
+    String decoded;
+    try {
+      decoded = Uri.decodeComponent(uri.path);
+    } catch (_) {
+      decoded = uri.path;
+    }
+    var rel = decoded.replaceFirst(RegExp(r'^/+'), '');
+    if (rel.isEmpty) rel = 'index.html';
+    final canonicalRoot = p.canonicalize(workspacePath);
+    final candidate = p.normalize(p.join(canonicalRoot, rel));
+    if (!p.equals(canonicalRoot, candidate) &&
+        !p.isWithin(canonicalRoot, candidate)) {
+      return null;
+    }
+    if (File(candidate).existsSync()) {
+      return p.relative(candidate, from: canonicalRoot).replaceAll('\\', '/');
+    }
+    final dirIndex = p.join(candidate, 'index.html');
+    if (File(dirIndex).existsSync()) {
+      return p.relative(dirIndex, from: canonicalRoot).replaceAll('\\', '/');
+    }
+    return null;
+  }
+
   Future<RoxumToolExecutionResult> _captureWebPreview(
     Map<String, dynamic> args,
   ) async {
+    final rawFilePath = (args['filePath'] ?? args['path'])?.toString().trim() ?? '';
     final urlText = args['url']?.toString().trim() ?? '';
-    final uri = Uri.tryParse(urlText);
-    if (uri == null ||
-        !(uri.scheme == 'http' || uri.scheme == 'https') ||
-        uri.host.isEmpty) {
+    if (rawFilePath.isEmpty && urlText.isEmpty) {
       return const RoxumToolExecutionResult(
         success: false,
-        output: 'captureWebPreview requires an absolute http(s) url.',
+        output:
+            'captureWebPreview requires either `filePath` (e.g. "index.html" for static sites) or an http(s) `url`.',
       );
     }
+
     final width = (_parseInt(args['width']) ?? 412).clamp(200, 1920);
     final height = (_parseInt(args['height']) ?? 915).clamp(200, 2400);
     final rawName = (args['name']?.toString() ?? '').trim();
@@ -2443,29 +2615,122 @@ class RoxumAgenticTools {
     }
     final outPath = p.join(previewDir.path, '$slug.png');
 
-    final loaded = Completer<void>();
-    HeadlessInAppWebView? webView;
+    // Determine whether to serve a local workspace HTML file directly via our
+    // built-in temporary HTTP server (zero external shell server needed).
+    String? localFileCandidate;
+    if (rawFilePath.isNotEmpty) {
+      localFileCandidate = rawFilePath;
+    } else if (urlText.startsWith('file://')) {
+      try {
+        localFileCandidate = Uri.tryParse(urlText)?.toFilePath();
+      } catch (_) {
+        localFileCandidate = urlText.replaceFirst(RegExp(r'^file://'), '');
+      }
+    } else {
+      final parsed = Uri.tryParse(urlText);
+      if (parsed == null || !(parsed.scheme == 'http' || parsed.scheme == 'https')) {
+        localFileCandidate = urlText;
+      }
+    }
+
+    HttpServer? ephemeralServer;
     try {
-      webView = HeadlessInAppWebView(
-        initialSize: Size(width.toDouble(), height.toDouble()),
-        initialUrlRequest: URLRequest(url: WebUri(urlText)),
-        onLoadStop: (controller, url) {
-          if (!loaded.isCompleted) loaded.complete();
-        },
-        onReceivedError: (controller, request, error) {
-          if (!loaded.isCompleted) loaded.completeError(error.toString());
-        },
-      );
-      await webView.run().timeout(const Duration(seconds: 20));
-      await loaded.future.timeout(const Duration(seconds: 25));
-      // Let late JS/layout settle before shooting.
-      await Future<void>.delayed(const Duration(milliseconds: 600));
-      final bytes = await webView.webViewController?.takeScreenshot();
+      String targetUrl;
+      String displayTarget;
+      if (localFileCandidate != null) {
+        final resolved = _resolvePath(localFileCandidate);
+        final file = File(resolved);
+        if (!await file.exists()) {
+          return RoxumToolExecutionResult(
+            success: false,
+            output:
+                'captureWebPreview: local file not found: $localFileCandidate',
+          );
+        }
+        final canonicalWs = p.canonicalize(workspacePath);
+        final canonicalFile = p.canonicalize(resolved);
+        final serveRoot = p.isWithin(canonicalWs, canonicalFile)
+            ? canonicalWs
+            : p.dirname(canonicalFile);
+        final rel = p
+            .relative(canonicalFile, from: serveRoot)
+            .replaceAll('\\', '/');
+        ephemeralServer = await startStaticWorkspaceServer(serveRoot);
+        final encodedRel = rel
+            .split('/')
+            .map(Uri.encodeComponent)
+            .join('/');
+        targetUrl = 'http://127.0.0.1:${ephemeralServer.port}/$encodedRel';
+        displayTarget = _relativePath(resolved);
+      } else {
+        final uri = Uri.tryParse(urlText);
+        if (uri == null || uri.host.isEmpty) {
+          return const RoxumToolExecutionResult(
+            success: false,
+            output:
+                'captureWebPreview requires a valid `filePath` (e.g. "index.html") or absolute http(s) `url`.',
+          );
+        }
+        targetUrl = urlText;
+        displayTarget = urlText;
+      }
+
+      List<int>? bytes;
+      String extraNote = '';
+      try {
+        bytes = await _renderWebViewToPng(
+          targetUrl: targetUrl,
+          width: width,
+          height: height,
+        );
+      } catch (e) {
+        final errStr = e.toString();
+        final uri = Uri.tryParse(targetUrl);
+        final isRefused =
+            errStr.contains('ERR_CONNECTION_REFUSED') ||
+            errStr.contains('CANNOT_CONNECT_TO_HOST');
+        // Transparent fallback: if the model tried http://localhost:<port>/index.html
+        // after `runCommand ... &` exited, automatically serve the workspace file!
+        if (ephemeralServer == null &&
+            isRefused &&
+            uri != null &&
+            _isLoopbackHostName(uri.host)) {
+          final fallbackRel = _resolveLocalFallbackRelPath(uri);
+          if (fallbackRel != null) {
+            ephemeralServer = await startStaticWorkspaceServer(workspacePath);
+            final encodedRel = fallbackRel
+                .split('/')
+                .map(Uri.encodeComponent)
+                .join('/');
+            final fallbackUrl =
+                'http://127.0.0.1:${ephemeralServer.port}/$encodedRel';
+            bytes = await _renderWebViewToPng(
+              targetUrl: fallbackUrl,
+              width: width,
+              height: height,
+            );
+            displayTarget = fallbackRel;
+            extraNote =
+                ' (auto-served from workspace via built-in static server; next time pass filePath: "$fallbackRel" directly)';
+          } else {
+            return RoxumToolExecutionResult(
+              success: false,
+              output:
+                  'captureWebPreview failed: $e.\n'
+                  'Hint: For static HTML files pass `filePath` (e.g. captureWebPreview(filePath: "index.html")). '
+                  'For dev servers (Vite/Next/Node), start them via `backgroundProcess(action: "start", command: "...")` — NOT `runCommand` with `&` (which terminates when runCommand finishes).',
+            );
+          }
+        } else {
+          rethrow;
+        }
+      }
+
       if (bytes == null || bytes.isEmpty) {
         return const RoxumToolExecutionResult(
           success: false,
           output:
-              'captureWebPreview: WebView returned no screenshot. Fall back to fetchWebPage for reading, or captureUiPreview for Flutter widgets.',
+              'captureWebPreview: WebView returned no screenshot. Try passing filePath: "index.html" for static sites, or check that the page renders content.',
         );
       }
       await File(outPath).writeAsBytes(bytes, flush: true);
@@ -2473,16 +2738,17 @@ class RoxumAgenticTools {
         success: true,
         output:
             '[UI_PREVIEW_FILE:$outPath]\n'
-            'Web preview of $urlText (${width}x$height, ${bytes.length} bytes) for visual inspection.',
+            'Web preview of $displayTarget (${width}x$height, ${bytes.length} bytes) saved to ${_relativePath(outPath)} for visual inspection.$extraNote',
       );
     } catch (e) {
       return RoxumToolExecutionResult(
         success: false,
         output:
-            'captureWebPreview failed: $e. Fall back to fetchWebPage for reading, or captureUiPreview for Flutter widgets.',
+            'captureWebPreview failed: $e.\n'
+            'Hint: For static HTML pages pass `filePath` (e.g. "index.html"). For dev servers use `backgroundProcess(action: "start", ...)`.',
       );
     } finally {
-      await webView?.dispose();
+      await ephemeralServer?.close(force: true);
     }
   }
 
@@ -3628,10 +3894,180 @@ fi
     );
   }
 
-  /// Full-project verification: `flutter analyze`, optionally `flutter test`.
-  /// Returns compact, errors-first output across polyglot projects
-  /// (Flutter/Dart, Rust, Node/TS, Gradle/Kotlin, Python, Go) so the model
-  /// verifies real compilation/tests instead of guessing.
+  /// Inspects a static web workspace (HTML/CSS/JS) for broken local asset
+  /// references, FastSyntaxEngine issues, and out-of-sync Android WebView
+  /// `assets/www` copies. Pure filesystem helper (unit-testable).
+  static Future<
+    ({
+      bool ok,
+      List<String> errors,
+      List<String> warnings,
+      List<String> jsFiles,
+      int htmlCount,
+      int cssCount,
+    })
+  >
+  inspectStaticWebWorkspace(String workspaceRoot) async {
+    final errors = <String>[];
+    final warnings = <String>[];
+    final jsFiles = <String>[];
+    var htmlCount = 0;
+    var cssCount = 0;
+    const skipDirs = {
+      '.git',
+      '.quantum',
+      '.quantum_android_apk',
+      'node_modules',
+      'build',
+      'dist',
+      '.gradle',
+      '.dart_tool',
+    };
+
+    Future<void> walk(Directory dir, int depth) async {
+      if (depth > 2) return;
+      List<FileSystemEntity> entities;
+      try {
+        entities = await dir.list(followLinks: false).toList();
+      } catch (_) {
+        return;
+      }
+      for (final e in entities) {
+        final name = p.basename(e.path);
+        if (e is Directory) {
+          if (skipDirs.contains(name) || name.startsWith('.')) continue;
+          await walk(e, depth + 1);
+        } else if (e is File) {
+          final ext = p.extension(name).toLowerCase();
+          final rel = p.relative(e.path, from: workspaceRoot).replaceAll('\\', '/');
+          if (ext == '.html' || ext == '.htm') {
+            htmlCount++;
+            try {
+              final html = await e.readAsString();
+              final refRe = RegExp(
+                r'''<(?:script\b[^>]*\bsrc|link\b[^>]*\bhref)\s*=\s*["']([^"']+)["']''',
+                caseSensitive: false,
+              );
+              for (final m in refRe.allMatches(html)) {
+                final raw = (m.group(1) ?? '').trim();
+                if (raw.isEmpty ||
+                    raw.startsWith('#') ||
+                    raw.startsWith('http://') ||
+                    raw.startsWith('https://') ||
+                    raw.startsWith('//') ||
+                    raw.startsWith('data:') ||
+                    raw.startsWith('mailto:') ||
+                    raw.startsWith('tel:') ||
+                    raw.startsWith('javascript:')) {
+                  continue;
+                }
+                final clean = raw.split('?').first.split('#').first;
+                if (clean.isEmpty) continue;
+                final targetPath = clean.startsWith('/')
+                    ? p.normalize(p.join(workspaceRoot, clean.substring(1)))
+                    : p.normalize(p.join(p.dirname(e.path), clean));
+                if (!await File(targetPath).exists()) {
+                  errors.add('$rel: missing local asset "$raw"');
+                }
+              }
+            } catch (_) {}
+          } else if (ext == '.js' || ext == '.mjs') {
+            jsFiles.add(rel);
+            try {
+              final src = await e.readAsString();
+              final diags = FastSyntaxEngine.instance.analyze(e.path, src);
+              for (final d in diags.take(5)) {
+                errors.add('$rel:${d.range.index + 1}: ${d.message}');
+              }
+            } catch (_) {}
+          } else if (ext == '.css') {
+            cssCount++;
+            try {
+              final src = await e.readAsString();
+              final diags = FastSyntaxEngine.instance.analyze(e.path, src);
+              for (final d in diags.take(5)) {
+                warnings.add('$rel:${d.range.index + 1}: ${d.message}');
+              }
+            } catch (_) {}
+          }
+        }
+      }
+    }
+
+    await walk(Directory(workspaceRoot), 0);
+
+    // Warn when a WebView wrapper's bundled assets/www copy has drifted from root.
+    final wwwDir = Directory(
+      p.join(workspaceRoot, '.quantum_android_apk', 'app', 'src', 'main', 'assets', 'www'),
+    );
+    if (await wwwDir.exists()) {
+      for (final name in const ['index.html', 'style.css', 'script.js']) {
+        final rootFile = File(p.join(workspaceRoot, name));
+        final copyFile = File(p.join(wwwDir.path, name));
+        if (await rootFile.exists() && await copyFile.exists()) {
+          try {
+            if (await rootFile.readAsString() != await copyFile.readAsString()) {
+              warnings.add(
+                '[sync] $name differs from .quantum_android_apk/app/src/main/assets/www/$name',
+              );
+            }
+          } catch (_) {}
+        }
+      }
+    }
+
+    return (
+      ok: errors.isEmpty,
+      errors: errors,
+      warnings: warnings,
+      jsFiles: jsFiles,
+      htmlCount: htmlCount,
+      cssCount: cssCount,
+    );
+  }
+
+  /// Fast static check for common missing Android imports in Kotlin source
+  /// files (catches mistakes like `Intent.ACTION_VIEW` without
+  /// `import android.content.Intent` immediately without waiting for Gradle).
+  static List<String> checkKotlinCommonImports(String relPath, String source) {
+    final issues = <String>[];
+    // Strip single-line and block comments so comment text doesn't trigger false positives.
+    final stripped = source
+        .replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), ' ')
+        .replaceAll(RegExp(r'//.*'), '');
+    final checks = <({String symbol, RegExp usage, RegExp importRe, String fqcn})>[
+      (
+        symbol: 'Intent',
+        usage: RegExp(r'(?<![\.\w])Intent(?:\s*\(|\.\w+)'),
+        importRe: RegExp(r'^\s*import\s+android\.content\.(?:Intent|\*)\b', multiLine: true),
+        fqcn: 'android.content.Intent',
+      ),
+      (
+        symbol: 'Uri',
+        usage: RegExp(r'(?<![\.\w])Uri\.\w+'),
+        importRe: RegExp(r'^\s*import\s+android\.net\.(?:Uri|\*)\b', multiLine: true),
+        fqcn: 'android.net.Uri',
+      ),
+      (
+        symbol: 'Toast',
+        usage: RegExp(r'(?<![\.\w])Toast\.\w+'),
+        importRe: RegExp(r'^\s*import\s+android\.widget\.(?:Toast|\*)\b', multiLine: true),
+        fqcn: 'android.widget.Toast',
+      ),
+    ];
+    for (final c in checks) {
+      if (c.usage.hasMatch(stripped) &&
+          !c.importRe.hasMatch(stripped) &&
+          !stripped.contains(c.fqcn)) {
+        issues.add('$relPath: uses `${c.symbol}` without `import ${c.fqcn}`');
+      }
+    }
+    return issues;
+  }
+
+  /// Full-project verification: auto-detects Flutter/Dart, Rust, Node/TS,
+  /// Gradle/Kotlin, Python, Go, static HTML/CSS/JS, and nested Android
+  /// wrappers so the model always verifies real syntax/compilation.
   Future<RoxumToolExecutionResult> _verifyProject({
     bool runTests = false,
   }) async {
@@ -3647,16 +4083,47 @@ fi
         await File(p.join(workspacePath, 'pyproject.toml')).exists() ||
         await File(p.join(workspacePath, 'requirements.txt')).exists();
 
+    String? nestedGradleRel;
+    if (!hasPubspec && !hasGradle) {
+      for (final candidate in const ['.quantum_android_apk', 'android']) {
+        final dir = p.join(workspacePath, candidate);
+        if (await File(p.join(dir, 'build.gradle.kts')).exists() ||
+            await File(p.join(dir, 'build.gradle')).exists()) {
+          nestedGradleRel = candidate;
+          break;
+        }
+      }
+    }
+    final hasStaticWeb =
+        !hasPubspec &&
+        !hasCargo &&
+        !hasPackageJson &&
+        !hasGradle &&
+        !hasGoMod &&
+        !hasPython &&
+        (await File(p.join(workspacePath, 'index.html')).exists() ||
+            (await Directory(workspacePath).exists() &&
+                await Directory(workspacePath)
+                    .list(followLinks: false)
+                    .any(
+                      (e) =>
+                          e is File &&
+                          const {'.html', '.htm', '.js', '.mjs'}
+                              .contains(p.extension(e.path).toLowerCase()),
+                    )));
+
     if (!hasPubspec &&
         !hasCargo &&
         !hasPackageJson &&
         !hasGradle &&
         !hasGoMod &&
-        !hasPython) {
+        !hasPython &&
+        !hasStaticWeb &&
+        nestedGradleRel == null) {
       return const RoxumToolExecutionResult(
         success: false,
         output:
-            'No recognized project manifest (pubspec.yaml, Cargo.toml, package.json, build.gradle, go.mod, pyproject.toml) found in workspace.',
+            'No recognized project manifest (pubspec.yaml, Cargo.toml, package.json, build.gradle, go.mod, pyproject.toml, index.html) found in workspace.',
       );
     }
 
@@ -3773,15 +4240,131 @@ fi
       );
     }
 
-    final pyCmd = runTests ? 'pytest -q 2>&1' : 'python3 -m py_compile \$(find . -maxdepth 3 -name "*.py") 2>&1';
-    final pyRes = await runtime.runCommandDetailed(
-      pyCmd,
-      workingDirectory: workspacePath,
-      timeout: const Duration(seconds: 300),
-    );
+    if (hasPython) {
+      final pyCmd = runTests
+          ? 'pytest -q 2>&1'
+          : 'python3 -m py_compile \$(find . -maxdepth 3 -name "*.py") 2>&1';
+      final pyRes = await runtime.runCommandDetailed(
+        pyCmd,
+        workingDirectory: workspacePath,
+        timeout: const Duration(seconds: 300),
+      );
+      return RoxumToolExecutionResult(
+        success: pyRes.exitCode == 0,
+        output:
+            '[python | ${pyRes.exitCode == 0 ? 'OK' : 'FAILED'}]\n${compact(pyRes.combined)}',
+      );
+    }
+
+    // Static Web (HTML/CSS/JS) and/or nested Android Gradle wrapper verification.
+    final report = StringBuffer();
+    var overallOk = true;
+
+    if (hasStaticWeb) {
+      final web = await inspectStaticWebWorkspace(workspacePath);
+      final webErrors = List<String>.from(web.errors);
+      // Run real `node --check` on JS files when Node.js is available.
+      if (web.jsFiles.isNotEmpty) {
+        final safeJs = web.jsFiles
+            .where(
+              (f) => !f.contains('"') && !f.contains(';') && !f.contains(r'$') && !f.contains('`'),
+            )
+            .take(25)
+            .map((f) => '"$f"')
+            .join(' ');
+        if (safeJs.isNotEmpty) {
+          final nodeRes = await runtime.runCommandDetailed(
+            'if command -v node >/dev/null 2>&1; then '
+            '  for f in $safeJs; do node --check "\$f" 2>&1 || exit 1; done; '
+            'fi',
+            workingDirectory: workspacePath,
+            timeout: const Duration(seconds: 45),
+          );
+          if (nodeRes.exitCode != 0 && nodeRes.combined.trim().isNotEmpty) {
+            webErrors.add('node --check failed:\n${compact(nodeRes.combined)}');
+          }
+        }
+      }
+      final webOk = webErrors.isEmpty;
+      overallOk = overallOk && webOk;
+      report.writeln(
+        '[static web | ${webOk ? 'OK' : 'FAILED (${webErrors.length} error(s))'}]'
+        ' (${web.htmlCount} HTML, ${web.cssCount} CSS, ${web.jsFiles.length} JS)',
+      );
+      if (webErrors.isNotEmpty) {
+        for (final err in webErrors.take(25)) {
+          report.writeln('error: $err');
+        }
+      } else {
+        report.writeln('No syntax or missing local asset errors found.');
+      }
+      if (web.warnings.isNotEmpty) {
+        for (final w in web.warnings.take(15)) {
+          report.writeln('warning: $w');
+        }
+      }
+    }
+
+    if (nestedGradleRel != null) {
+      final nestedAbs = p.join(workspacePath, nestedGradleRel);
+      final ktIssues = <String>[];
+      final javaSrcDir = Directory(p.join(nestedAbs, 'app', 'src', 'main', 'java'));
+      if (await javaSrcDir.exists()) {
+        var scanned = 0;
+        await for (final entity in javaSrcDir.list(recursive: true, followLinks: false)) {
+          if (scanned >= 20) break;
+          if (entity is File && entity.path.endsWith('.kt')) {
+            scanned++;
+            try {
+              final src = await entity.readAsString();
+              final rel = _relativePath(entity.path);
+              ktIssues.addAll(checkKotlinCommonImports(rel, src));
+              final diags = FastSyntaxEngine.instance.analyze(entity.path, src);
+              for (final d in diags.take(3)) {
+                ktIssues.add('$rel:${d.range.index + 1}: ${d.message}');
+              }
+            } catch (_) {}
+          }
+        }
+      }
+
+      if (report.isNotEmpty) report.writeln();
+      final editedNested = pendingEdits.keys.any(
+        (edited) => p.isWithin(nestedAbs, edited) || p.equals(nestedAbs, edited),
+      );
+      if (ktIssues.isNotEmpty) {
+        overallOk = false;
+        report.writeln('[android wrapper ($nestedGradleRel) | FAILED (${ktIssues.length} error(s))]');
+        for (final issue in ktIssues.take(20)) {
+          report.writeln('error: $issue');
+        }
+      } else if ((editedNested || !hasStaticWeb) &&
+          await File(p.join(nestedAbs, 'gradlew')).exists()) {
+        final cmd = runTests
+            ? './gradlew test 2>&1'
+            : './gradlew compileDebugKotlin 2>&1';
+        final gRes = await runtime.runCommandDetailed(
+          cmd,
+          workingDirectory: nestedAbs,
+          timeout: const Duration(seconds: 300),
+        );
+        final gOk = gRes.exitCode == 0;
+        overallOk = overallOk && gOk;
+        report.writeln(
+          '[android wrapper ($nestedGradleRel) | ${gOk ? 'OK' : 'FAILED'}]',
+        );
+        final out = compact(gRes.combined).trim();
+        if (out.isNotEmpty) report.writeln(out);
+      } else {
+        report.writeln(
+          '[android wrapper ($nestedGradleRel) | OK] Static Kotlin/import check passed.',
+        );
+      }
+    }
+
     return RoxumToolExecutionResult(
-      success: pyRes.exitCode == 0,
-      output: '[python | ${pyRes.exitCode == 0 ? 'OK' : 'FAILED'}]\n${compact(pyRes.combined)}',
+      success: overallOk,
+      output: report.toString().trimRight(),
     );
   }
 
@@ -3906,6 +4489,18 @@ fi
         combined +=
             '\n[Hint: Build failed. Re-run with `-v` (`--verbose`) or `--stacktrace` to see the exact failing command instead of searching SDK files.]';
       }
+    }
+    final spawnedBgServer =
+        RegExp(r'(?:^|[^&])&\s*(?:$|\n|;)').hasMatch(command) &&
+        RegExp(
+          r'\b(http\.server|serve|vite|uvicorn|flask|next|nodemon|webpack|server)\b',
+          caseSensitive: false,
+        ).hasMatch(command);
+    if (spawnedBgServer) {
+      combined +=
+          '\n[Hint: Background processes started with "&" inside runCommand terminate as soon as runCommand exits. '
+          'For static HTML screenshots call captureWebPreview(filePath: "index.html") directly (built-in server). '
+          'For long-running dev servers use backgroundProcess(action: "start", command: "...").]';
     }
     final header = exitCode == 0 ? '' : '[Exit code: $exitCode]\n';
     final failed = exitCode != 0;

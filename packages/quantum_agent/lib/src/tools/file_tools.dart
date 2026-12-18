@@ -396,7 +396,7 @@ class ReadOutputTool extends Tool {
       },
       'limit': {
         'type': 'integer',
-        'description': 'Max characters to return (default 6000, max 20000).',
+        'description': 'Max characters to return (default 6000, max 8000).',
       },
     }, required: ['id']),
   );
@@ -413,8 +413,8 @@ class ReadOutputTool extends Tool {
     if (id == null) return _argError('id');
     final OutputStore? store = ctx.outputStore;
     if (store == null) return const ToolOutcome.error('No output store.');
-    final offset = _int(args, 'offset') ?? 0;
-    final limit = (_int(args, 'limit') ?? 6000).clamp(1, 20000);
+    final offset = (_int(args, 'offset') ?? 0).clamp(0, 1 << 30);
+    final limit = (_int(args, 'limit') ?? 6000).clamp(1, 8000);
     final slice = store.read(id, offset: offset, limit: limit);
     if (slice == null) return ToolOutcome.error('Unknown output id "$id".');
     final total = store.length(id) ?? 0;

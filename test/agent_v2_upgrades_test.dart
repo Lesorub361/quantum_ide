@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -6,8 +7,11 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/models/chat_models.dart';
+import 'package:quantum_ide/core/services/runtime/resilient_http.dart';
 import 'package:quantum_ide/core/services/workspace_path_resolver.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_genui_surface.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_modern_cards.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_tool_catalog.dart';
 import 'package:quantum_ide/features/providers/data/anthropic_provider.dart';
 import 'package:quantum_ide/features/providers/data/gemini_provider.dart';
@@ -270,6 +274,148 @@ void main() {
           'recallMemory',
         ]),
       );
+    });
+  });
+
+  group('v1.8.3 Agent & Preview Reliability Fixes', () {
+    test('resilient_http never routes localhost or Connection refused to DoH', () {
+      expect(isLoopbackHost('localhost'), isTrue);
+      expect(isLoopbackHost('sub.localhost'), isTrue);
+      expect(isLoopbackHost('127.0.0.1'), isTrue);
+      expect(isLoopbackHost('::1'), isTrue);
+      expect(isLoopbackHost('github.com'), isFalse);
+
+      const refused = SocketException(
+        'Connection failed',
+        osError: OSError('Connection refused', 111),
+      );
+      const dnsFail = SocketException("Failed host lookup: 'github.com'");
+      expect(shouldFallbackToDoh(dnsFail, 'localhost'), isFalse);
+      expect(shouldFallbackToDoh(refused, 'localhost'), isFalse);
+      expect(shouldFallbackToDoh(refused, 'example.com'), isFalse);
+      expect(shouldFallbackToDoh(dnsFail, 'github.com'), isTrue);
+      expect(shouldFallbackToDoh(TimeoutException('dns'), 'github.com'), isTrue);
+    });
+
+    test('startStaticWorkspaceServer serves workspace files and blocks traversal', () async {
+      final tmp = await Directory.systemTemp.createTemp('quantum_static_srv_');
+      try {
+        await File(p.join(tmp.path, 'index.html'))
+            .writeAsString('<!doctype html><html><body>Hello</body></html>');
+        await File(p.join(tmp.path, 'style.css'))
+            .writeAsString('body { color: green; }');
+
+        await HttpOverrides.runWithHttpOverrides(() async {
+          final server = await RoxumAgenticTools.startStaticWorkspaceServer(tmp.path);
+          final client = HttpClient();
+          try {
+            final req = await client.get('127.0.0.1', server.port, '/index.html');
+            final res = await req.close();
+            expect(res.statusCode, HttpStatus.ok);
+            expect(res.headers.contentType?.mimeType, 'text/html');
+            final body = await utf8.decoder.bind(res).join();
+            expect(body, contains('Hello'));
+
+            final cssReq = await client.get('127.0.0.1', server.port, '/style.css');
+            final cssRes = await cssReq.close();
+            expect(cssRes.statusCode, HttpStatus.ok);
+            expect(cssRes.headers.contentType?.mimeType, 'text/css');
+            await cssRes.drain<void>();
+
+            final missReq = await client.get('127.0.0.1', server.port, '/nope.js');
+            final missRes = await missReq.close();
+            expect(missRes.statusCode, HttpStatus.notFound);
+            await missRes.drain<void>();
+
+            final travReq = await client.get(
+              '127.0.0.1',
+              server.port,
+              '/%2e%2e/secret.txt',
+            );
+            final travRes = await travReq.close();
+            expect(travRes.statusCode, HttpStatus.forbidden);
+            await travRes.drain<void>();
+          } finally {
+            client.close(force: true);
+            await server.close(force: true);
+          }
+        }, null);
+      } finally {
+        await tmp.delete(recursive: true);
+      }
+    });
+
+    test('inspectStaticWebWorkspace catches broken local assets & WebView sync drift', () async {
+      final tmp = await Directory.systemTemp.createTemp('quantum_web_verify_');
+      try {
+        await File(p.join(tmp.path, 'index.html')).writeAsString(
+          '<!doctype html><html><head>'
+          '<link rel="stylesheet" href="style.css">'
+          '<link rel="stylesheet" href="missing.css">'
+          '</head><body><script src="script.js"></script></body></html>',
+        );
+        await File(p.join(tmp.path, 'style.css')).writeAsString('body { margin: 0; }');
+        await File(p.join(tmp.path, 'script.js')).writeAsString('const ok = 1;');
+
+        final wwwDir = Directory(
+          p.join(tmp.path, '.quantum_android_apk', 'app', 'src', 'main', 'assets', 'www'),
+        );
+        await wwwDir.create(recursive: true);
+        await File(p.join(wwwDir.path, 'index.html')).writeAsString('<html>old</html>');
+
+        final res = await RoxumAgenticTools.inspectStaticWebWorkspace(tmp.path);
+        expect(res.ok, isFalse);
+        expect(res.errors, contains(contains('missing.css')));
+        expect(res.warnings, contains(contains('[sync] index.html differs')));
+        expect(res.jsFiles, contains('script.js'));
+      } finally {
+        await tmp.delete(recursive: true);
+      }
+    });
+
+    test('checkKotlinCommonImports catches missing android.content.Intent import', () {
+      const broken = '''
+package com.example.test4
+import android.webkit.WebView
+class MainActivity {
+    fun open(url: String) {
+        val i = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+    }
+}
+''';
+      final issues = RoxumAgenticTools.checkKotlinCommonImports('MainActivity.kt', broken);
+      expect(issues.length, 2);
+      expect(issues.join('\n'), contains('android.content.Intent'));
+      expect(issues.join('\n'), contains('android.net.Uri'));
+
+      const fixed = '''
+package com.example.test4
+import android.content.Intent
+import android.net.Uri
+class MainActivity {
+    fun open(url: String) {
+        val i = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+    }
+}
+''';
+      expect(RoxumAgenticTools.checkKotlinCommonImports('MainActivity.kt', fixed), isEmpty);
+    });
+
+    test('non-coding tools are deferred and preview tools render rich preview cards', () {
+      expect(isAgenticToolDeferredByDefault('update_agent_soul'), isTrue);
+      expect(isAgenticToolDeferredByDefault('learn_user_preference'), isTrue);
+      expect(isAgenticToolDeferredByDefault('remember_fact'), isTrue);
+      expect(isAgenticToolDeferredByDefault('schedule_task'), isTrue);
+      expect(isAgenticToolDeferredByDefault('get_current_time'), isTrue);
+      expect(isAgenticToolDeferredByDefault('calculator'), isTrue);
+      expect(isAgenticToolDeferredByDefault('captureWebPreview'), isTrue);
+      expect(isAgenticToolDeferredByDefault('readFile'), isFalse);
+
+      expect(isUiPreviewToolName('captureUiPreview'), isTrue);
+      expect(isUiPreviewToolName('captureWebPreview'), isTrue);
+      expect(isUiPreviewToolName('captureDeviceScreen'), isTrue);
+      expect(isUiPreviewToolName('inspectImage'), isTrue);
+      expect(isUiPreviewToolName('readFile'), isFalse);
     });
   });
 }

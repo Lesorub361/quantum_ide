@@ -162,4 +162,43 @@ void main() {
     expect(completed.single.outcome.isError, isFalse);
     expect(trace, ['seq:X']);
   });
+
+  test('AgentLoop does not re-cap readOutput into a new out2 handle', () async {
+    final store = InMemoryOutputStore();
+    final savedId = store.save('A' * 15000);
+    expect(savedId, 'out1');
+    final provider = _ScriptedProvider([
+      [
+        const ToolCallsEvent([
+          ToolCall(
+            id: 'r1',
+            name: 'readOutput',
+            arguments: {'id': 'out1', 'offset': 0, 'limit': 12000},
+          ),
+        ]),
+        const StreamDone(),
+      ],
+      [
+        const TextDelta('Read complete.'),
+        const StreamDone(),
+      ],
+    ]);
+    final loop = AgentLoop(
+      provider: provider,
+      model: 'test',
+      tools: const [ReadOutputTool()],
+      outputStore: store,
+      maxToolOutputChars: 5000,
+      permissions: PermissionPolicy(mode: PermissionMode.autonomous),
+    );
+    final events = await loop.run([const Message.user('read out1')]).toList();
+    final toolMsg = events
+        .whereType<MessageAdded>()
+        .map((e) => e.message)
+        .firstWhere((m) => m.role == Role.tool);
+    // Clamped to <= 8000 by ReadOutputTool AND never re-saved as out2.
+    expect(toolMsg.content, contains('[chars 0-8000 of 15000; next offset 8000]'));
+    expect(toolMsg.content, isNot(contains('full output saved as "out2"')));
+    expect(store.length('out2'), isNull);
+  });
 }

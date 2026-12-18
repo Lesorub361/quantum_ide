@@ -243,7 +243,8 @@ const List<AgenticToolSpec> agenticToolSpecs = [
   AgenticToolSpec(
     name: 'captureWebPreview',
     label: 'Скриншот веб-страницы',
-    description: 'Рендерит URL в PNG-скриншот через headless WebView.',
+    description:
+        'Рендерит локальный HTML-файл (filePath, через встроенный временный сервер) или URL в PNG-скриншот через headless WebView.',
     requiresWriteAccess: false,
     deferredByDefault: true,
   ),
@@ -251,7 +252,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     name: 'verifyProject',
     label: 'Полная проверка проекта',
     description:
-        'Автоматически определяет стек (Flutter/Dart, Rust, Node/TS, Kotlin/Gradle, Python, Go) и запускает анализ/тесты.',
+        'Автоматически определяет стек (Flutter/Dart, Rust, Node/TS, Kotlin/Gradle, Python, Go, статический HTML/CSS/JS и вложенные Android-проекты) и запускает анализ/тесты.',
     requiresWriteAccess: false,
   ),
   AgenticToolSpec(
@@ -618,7 +619,22 @@ bool isAgenticWriteTool(String toolName) {
   );
 }
 
+/// Non-coding companion tools (persona memory, reminders, clock, calculator)
+/// that stay callable on demand via `searchTools` or exact name without
+/// bloating coding prompts or inviting misuse as project task logs.
+const Set<String> _extraDeferredToolNames = {
+  'learn_user_preference',
+  'remember_fact',
+  'update_agent_soul',
+  'schedule_task',
+  'list_scheduled_tasks',
+  'cancel_scheduled_task',
+  'get_current_time',
+  'calculator',
+};
+
 bool isAgenticToolDeferredByDefault(String toolName) {
+  if (_extraDeferredToolNames.contains(toolName)) return true;
   return agenticToolSpecs.any(
     (spec) => spec.name == toolName && spec.deferredByDefault,
   );

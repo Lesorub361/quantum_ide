@@ -1,31 +1,31 @@
 {
-  "versionCode": 8620,
-  "versionName": "1.8.2",
-  "notes": "## 1.8.2\n- **Чат Roxum**: возвращена красивая шкала **Контекст** сверху композера (`↓ / ⚡ / ↑ / 🧠` + прогресс-бар + `сессия` + `кэш %` + кнопка «Сжать») при сохранении нового двухрядного композера без наложения кнопки отправки на выбор модели.\n- **Обновлённый интерфейс редактора**: убрано тройное дублирование имени файла — заголовок шапки превращён в компактную кнопку быстрого перехода по файлам (`Ctrl+P`) с именем проекта; вкладки получили современный дизайн с акцентной верхней полоской в стиле Zed/Cursor; хлебные крошки стали плоскими и лёгкими; кнопки действий и нижняя мини-панель (`L336:1`) полностью адаптированы под активную тему.\n- **Обновлённый проводник (`FileDrawer` + `FileExplorerPage`)**: в боковом проводнике появилась карточка проекта с веткой Git и быстрыми кнопками (`+ Папка`, `Свернуть всё`), улучшенные пилюли фильтров (`Dart`, `Web`, `JS/TS`, `Kotlin`, `YAML`, `JSON`), мягкие тональные бейджи иконок и чёткий левый индикатор активного файла; в полноэкранном проводнике переработаны карточки, поиск, хлебные крошки, статистика и убраны захардкоженные цвета.",
+  "versionCode": 8630,
+  "versionName": "1.8.3",
+  "notes": "## 1.8.3\n- **Надёжные скриншоты веб-проектов (`captureWebPreview`)**: добавлена прямая поддержка локальных HTML-файлов (`filePath: \"index.html\"`) со встроенным временным статическим HTTP-сервером (CSS/JS/картинки работают сразу без ручного запуска Python/Node-сервера), авто-фолбэк при `ERR_CONNECTION_REFUSED` на `localhost`, игнорирование ошибок внешних подресурсов и отображение веб-превью, скриншотов устройства и `inspectImage` прямо в чате в карточке `RoxumUiPreviewCard` с зумом.\n- **Исправлен `resilient_http` (`localhost` / DoH)**: локальные адреса (`localhost`, `127.0.0.1`, `::1`) и TCP-ошибки (`Connection refused`) больше не отправляются в внешние DoH-резолверы и не подменяются ложным `Failed host lookup: 'localhost'`.\n- **Исправлено зацикливание `readOutput` (`out1` → `out2`)**: результат `readOutput` больше не переобрезается в новый слот `outputStore`, а `limit` ограничен 8000 символами.\n- **Умный `verifyProject` и мгновенная проверка Kotlin-импортов**: добавлена нативная проверка статических веб-проектов (`HTML`/`CSS`/`JS`, `node --check`, битые локальные ассеты, контроль синхронизации `.quantum_android_apk/.../assets/www`) и вложенных Android-обёрток + мгновенное обнаружение пропущенных Android-импортов (`Intent`, `Uri`, `Toast`) прямо при `editFile`/`writeFile`.\n- **Чище инструменты и строже язык ответа**: не-кодинговые инструменты (`update_agent_soul`, `learn_user_preference`, `remember_fact`, cron, калькулятор, часы) переведены в отложенную загрузку (экономия токенов и защита `SOUL.md` от логов задач), обновлён каталог отложенных инструментов, добавлена подсказка при запуске серверов через `&` в `runCommand` и усилено правило ответа строго на языке пользователя.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.2/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.3/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.2/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.3/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.2/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.3/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.2/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.3/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "1.8.2",
-  "buildNumber": 8620,
-  "tag_name": "v1.8.2",
-  "releaseNotes": "Релиз v1.8.2: возвращена шкала контекста/токенов в чате, современный редизайн редактора (командный заголовок, вкладки с индикатором, плоские крошки) и проводника (карточка проекта с Git-веткой, обновлённое дерево и карточки файлов)."
+  "version": "1.8.3",
+  "buildNumber": 8630,
+  "tag_name": "v1.8.3",
+  "releaseNotes": "Релиз v1.8.3: встроенный сервер для captureWebPreview + превью в чате, фикс localhost/DoH, фикс readOutput out1->out2, verifyProject для статического веба и Kotlin-обёрток, отложенная загрузка не-кодинговых инструментов и строгий язык ответа."
 }

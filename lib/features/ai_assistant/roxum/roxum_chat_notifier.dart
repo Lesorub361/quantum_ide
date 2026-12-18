@@ -2510,9 +2510,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         catalogBuf.writeln(
           '[DEFERRED BUILT-IN IDE TOOLS (${deferredBuiltInTools.length} tools loaded on demand — '
           'call `searchTools` with a keyword or invoke directly by exact name)]:\n'
-          '- ADB / Android device control (adbDevices, adbLogcat, adbInstallApk, adbScreenshot, adbTap, adbInputText, adbUiDump, ...)\n'
-          '- IDE extensions & plugins (createPlugin, managePlugins, listPlugins, createCustomBot)\n'
-          '- Specialized dev tools (inspectSqlite, gitBlame, gitBranch, renderInteractiveUi, httpRequest, visualPreview, captureAppScreenshot, launchApp, buildApk, generateImage, manageCronTasks, webScrape)',
+          '- Visual previews & device debug: captureWebPreview (supports local HTML `filePath` directly!), captureUiPreview, captureDeviceScreen, inspectImage, screenshotDiff, inspectAppLogs, hotReloadApp, deviceTap, deviceSwipe, deviceText, deviceKeyEvent\n'
+          '- Servers, HTTP, DB & packages: backgroundProcess (persistent dev servers), httpRequest, inspectSqlite, inspectPackage, installPackages, checkEnvironment, registerProject\n'
+          '- Refactoring, Git & Memory: formatCode, lspCodeActions, lspRenameSymbol, createCheckpoint, gitRestoreCheckpoint, gitCommit, gitBranch, gitBlame, deleteFile, renamePath, saveMemory, recallMemory\n'
+          '- IDE plugins & GenUI: listPlugins, getPluginSchema, upsertPlugin, togglePlugin, deletePlugin, renderInteractiveUi',
         );
       }
       if (deferredMcpTools.isNotEmpty) {
@@ -3485,6 +3486,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         'Worktree-агент (${args?['name']?.toString() ?? 'worker'})…',
       'inspectAppLogs' => 'Читаю логи приложения (logcat)…',
       'captureDeviceScreen' => 'Снимаю скриншот экрана устройства…',
+      'captureWebPreview' => 'Снимаю веб-превью…',
+      'backgroundProcess' =>
+        'Фоновый процесс${args?['action'] != null ? ' (${args!['action']})' : ''}…',
       'hotReloadApp' => args?['restart'] == true
           ? 'Выполняю Hot Restart…'
           : 'Выполняю Hot Reload…',

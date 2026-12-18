@@ -233,14 +233,14 @@ INSTRUCTIONS:
       AgentTool(
         name: 'update_agent_soul',
         description:
-            'Refines the agent’s personality, identity, or communication dynamic in SOUL.md to complement the user.',
+            'Refines the assistant’s personality or communication tone in SOUL.md ONLY when the user explicitly asks to change your style/persona. NEVER use this for coding task summaries, changelogs, or project facts (use saveMemory instead).',
         inputSchema: const {
           'type': 'object',
           'properties': {
             'trait': {
               'type': 'string',
               'description':
-                  'The persona trait or communication rule to adopt.',
+                  'Short assistant persona/tone rule requested by the user (e.g. "Be concise and reply in Russian"). NOT a task log.',
             },
           },
           'required': ['trait'],

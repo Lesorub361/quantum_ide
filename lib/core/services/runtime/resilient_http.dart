@@ -61,17 +61,74 @@ const _dohEndpoints = <({String url, bool allowBadCert})>[
 final Map<String, List<InternetAddress>> _dohCache = {};
 
 bool _isIp(String host) {
+  final stripped = host.startsWith('[') && host.endsWith(']')
+      ? host.substring(1, host.length - 1)
+      : host;
   try {
-    InternetAddress(host);
+    InternetAddress(stripped);
     return true;
   } catch (_) {
     return false;
   }
 }
 
+/// True for local loopback hostnames/addresses that must never be sent to
+/// external DNS-over-HTTPS resolvers.
+bool isLoopbackHost(String host) {
+  final h = host.trim().toLowerCase();
+  return h == 'localhost' ||
+      h.endsWith('.localhost') ||
+      h == '127.0.0.1' ||
+      h == '::1' ||
+      h == '[::1]' ||
+      h == '0.0.0.0';
+}
+
+/// True only when [error] looks like a DNS/name-resolution failure on a
+/// public hostname (not `localhost`, raw IP, or TCP `Connection refused`).
+bool shouldFallbackToDoh(Object error, String host) {
+  if (_isIp(host) || isLoopbackHost(host)) return false;
+  if (error is TimeoutException) return true;
+  if (error is! SocketException) return false;
+  final msg =
+      '${error.message} ${error.osError?.message ?? ''}'.toLowerCase();
+  const nonDnsMarkers = [
+    'connection refused',
+    'connection reset',
+    'broken pipe',
+    'host is down',
+    'network is unreachable',
+    'no route to host',
+    'software caused connection abort',
+  ];
+  for (final marker in nonDnsMarkers) {
+    if (msg.contains(marker)) return false;
+  }
+  return true;
+}
+
 Future<Socket> _openTcp(String host, int port) async {
   if (_isIp(host)) {
     return Socket.connect(host, port, timeout: const Duration(seconds: 20));
+  }
+  if (isLoopbackHost(host)) {
+    try {
+      return await Socket.connect(
+        InternetAddress.loopbackIPv4,
+        port,
+        timeout: const Duration(seconds: 8),
+      );
+    } on SocketException catch (ipv4Error) {
+      try {
+        return await Socket.connect(
+          InternetAddress.loopbackIPv6,
+          port,
+          timeout: const Duration(seconds: 4),
+        );
+      } on SocketException {
+        throw ipv4Error;
+      }
+    }
   }
   try {
     return await Socket.connect(
@@ -80,7 +137,7 @@ Future<Socket> _openTcp(String host, int port) async {
       timeout: const Duration(seconds: 8),
     );
   } catch (error) {
-    if (error is! SocketException && error is! TimeoutException) rethrow;
+    if (!shouldFallbackToDoh(error, host)) rethrow;
     debugPrint('ResilientHttp: system DNS failed for $host ($error), trying DoH');
     final ips = await _resolveDoh(host);
     if (ips.isEmpty) {

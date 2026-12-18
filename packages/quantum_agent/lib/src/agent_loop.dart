@@ -480,7 +480,9 @@ class AgentLoop {
               : await _run(p.tool!, p.effectiveCall, cancel);
         }
         final raw = p.immediate ?? p.ran!;
-        var content = _render(_cap(raw));
+        var content = _render(
+          _cap(raw, toolName: p.tool?.spec.name ?? p.call.name),
+        );
         var reported = raw;
 
         if (p.immediate == null) {
@@ -790,13 +792,21 @@ class AgentLoop {
 
   /// Saves oversized output and shows head+tail (build errors live at the
   /// end), so nothing is silently lost.
-  ToolOutcome _cap(ToolOutcome o) {
-    if (o.output.length <= maxToolOutputChars) return o;
+  ///
+  /// `readOutput` is exempt: it already returns a bounded page from
+  /// [outputStore], so re-capping it would create recursive `out2`/`out3`
+  /// handles and send the model paging in circles.
+  ToolOutcome _cap(ToolOutcome o, {String? toolName}) {
+    if (toolName == 'readOutput' || o.output.length <= maxToolOutputChars) {
+      return o;
+    }
     final id = outputStore?.save(o.output);
+    final pageHint = toolName == 'readFile'
+        ? 'use readFile(startLine, endLine) for specific lines or readOutput(id: "$id") to page through it'
+        : 'use readOutput to page through it';
     final note = id == null
         ? ''
-        : '\n[full output saved as "$id" (${o.output.length} chars); '
-              'use readOutput to page through it]';
+        : '\n[full output saved as "$id" (${o.output.length} chars); $pageHint]';
     final shown = truncateHeadTail(o.output) + note;
     return o.isError
         ? ToolOutcome.error(shown, hint: o.hint)

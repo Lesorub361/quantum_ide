@@ -2933,8 +2933,12 @@ class _RoxumWebCallCardState extends State<RoxumWebCallCard> {
   }
 }
 
-/// True when [toolName] renders a Flutter UI screenshot preview.
-bool isUiPreviewToolName(String toolName) => toolName == 'captureUiPreview';
+/// True when [toolName] emits a `[UI_PREVIEW_FILE:...]` screenshot/image card.
+bool isUiPreviewToolName(String toolName) =>
+    toolName == 'captureUiPreview' ||
+    toolName == 'captureWebPreview' ||
+    toolName == 'captureDeviceScreen' ||
+    toolName == 'inspectImage';
 
 /// Extracts the rendered PNG path from `[UI_PREVIEW_FILE:<path>]`.
 String? extractUiPreviewPath(String output) {
@@ -3025,12 +3029,27 @@ class _RoxumUiPreviewCardState extends State<RoxumUiPreviewCard> {
 
     final widgetName =
         (tc.arguments['name'] ??
+                tc.arguments['filePath'] ??
+                tc.arguments['path'] ??
+                tc.arguments['url'] ??
                 tc.arguments['widgetName'] ??
                 tc.arguments['widgetExpression'])
             ?.toString()
             .trim() ??
         '';
-    final title = widgetName.isNotEmpty ? widgetName : 'UI Превью';
+    final badgeLabel = switch (tc.name) {
+      'captureWebPreview' => 'WEB ПРЕВЬЮ',
+      'captureDeviceScreen' => 'ЭКРАН',
+      'inspectImage' => 'КАРТИНКА',
+      _ => 'UI ПРЕВЬЮ',
+    };
+    final defaultTitle = switch (tc.name) {
+      'captureWebPreview' => 'Веб-превью',
+      'captureDeviceScreen' => 'Скриншот устройства',
+      'inspectImage' => 'Изображение',
+      _ => 'UI Превью',
+    };
+    final title = widgetName.isNotEmpty ? widgetName : defaultTitle;
     final imagePath = extractUiPreviewPath(tc.output);
     File? imageFile;
     if (imagePath != null) {
@@ -3110,7 +3129,7 @@ class _RoxumUiPreviewCardState extends State<RoxumUiPreviewCard> {
                         borderRadius: BorderRadius.circular(5),
                       ),
                       child: Text(
-                        'UI ПРЕВЬЮ',
+                        badgeLabel,
                         style: TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w800,
