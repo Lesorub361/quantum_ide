@@ -141,9 +141,10 @@ jobs:
         run: cargo install --locked cargo-ndk
 
       - name: Test and build Rust quantum_core for Android ABIs
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
         run: |
+          export ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/28.2.13676358"
+          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
+          echo "Using NDK: $ANDROID_NDK_HOME"
           mkdir -p android/app/src/main/jniLibs
           cd rust/quantum_core
           cargo test --release
