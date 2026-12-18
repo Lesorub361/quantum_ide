@@ -155,7 +155,29 @@ class OpenAiResponsesProvider implements AIProvider {
       return;
     }
 
-    final calls = <String, _Fn>{};
+    final orderedCalls = <_Fn>[];
+    final callsById = <String, _Fn>{};
+
+    _Fn ensureCall({
+      required String itemId,
+      required String callId,
+      required String name,
+    }) {
+      var fn = (itemId.isNotEmpty ? callsById[itemId] : null) ??
+          (callId.isNotEmpty ? callsById[callId] : null);
+      if (fn == null) {
+        final effectiveId = callId.isNotEmpty ? callId : itemId;
+        fn = _Fn(effectiveId, name);
+        orderedCalls.add(fn);
+      } else {
+        if (fn.id.isEmpty && callId.isNotEmpty) fn.id = callId;
+        if (fn.name.isEmpty && name.isNotEmpty) fn.name = name;
+      }
+      if (itemId.isNotEmpty) callsById[itemId] = fn;
+      if (callId.isNotEmpty) callsById[callId] = fn;
+      return fn;
+    }
+
     await for (final json in parseSseJsonStream(body.stream)) {
       final type = json['type']?.toString() ?? '';
       if (type == 'response.output_text.delta' || type == 'response.refusal.delta') {
@@ -170,22 +192,46 @@ class OpenAiResponsesProvider implements AIProvider {
         if (item is Map && item['type'] == 'function_call') {
           final itemId = (item['id'] ?? '').toString();
           final callId = (item['call_id'] ?? itemId).toString();
-          final fn = _Fn(callId, (item['name'] ?? '').toString());
-          if (itemId.isNotEmpty) calls[itemId] = fn;
-          if (callId.isNotEmpty) calls[callId] = fn;
+          final fn = ensureCall(
+            itemId: itemId,
+            callId: callId,
+            name: (item['name'] ?? '').toString(),
+          );
+          final initialArgs = item['arguments']?.toString();
+          if (initialArgs != null && initialArgs.isNotEmpty && fn.args.isEmpty) {
+            fn.args.write(initialArgs);
+          }
+        }
+      } else if (type == 'response.output_item.done') {
+        final item = json['item'];
+        if (item is Map && item['type'] == 'function_call') {
+          final itemId = (item['id'] ?? '').toString();
+          final callId = (item['call_id'] ?? itemId).toString();
+          final fn = ensureCall(
+            itemId: itemId,
+            callId: callId,
+            name: (item['name'] ?? '').toString(),
+          );
+          final fullArgs = item['arguments']?.toString();
+          if (fullArgs != null && fullArgs.isNotEmpty) {
+            fn.args
+              ..clear()
+              ..write(fullArgs);
+          }
         }
       } else if (type == 'response.function_call_arguments.delta') {
         final id = (json['item_id'] ?? json['call_id'] ?? '').toString();
         final delta = json['delta']?.toString() ?? '';
-        final fn = calls[id];
+        final fn = callsById[id];
         if (fn != null) fn.args.write(delta);
       } else if (type == 'response.function_call_arguments.done') {
         final id = (json['item_id'] ?? json['call_id'] ?? '').toString();
-        final fn = calls[id];
+        final fn = callsById[id];
         final full = json['arguments']?.toString();
         if (fn != null && full != null && full.isNotEmpty) {
-          fn.args.clear();
-          fn.args.write(full);
+          fn.args
+            ..clear()
+            ..write(full);
         }
       } else if (type == 'response.completed') {
         final resp = json['response'];
@@ -236,9 +282,9 @@ class OpenAiResponsesProvider implements AIProvider {
       }
     }
 
-    if (calls.isNotEmpty) {
+    if (orderedCalls.isNotEmpty) {
       yield ToolCallsEvent([
-        for (final fn in calls.values)
+        for (final fn in orderedCalls)
           if (fn.name.isNotEmpty)
             ToolCallInfo(
               id: fn.id.isEmpty ? fn.name : fn.id,
@@ -275,7 +321,7 @@ class OpenAiResponsesProvider implements AIProvider {
 
 class _Fn {
   _Fn(this.id, this.name);
-  final String id;
-  final String name;
+  String id;
+  String name;
   final StringBuffer args = StringBuffer();
 }

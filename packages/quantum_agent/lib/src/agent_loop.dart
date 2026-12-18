@@ -578,7 +578,14 @@ class AgentLoop {
             out.reasoning.write(text);
             yield ReasoningChunk(text);
           case ToolCallsEvent(:final calls):
-            out.calls.addAll(calls);
+            final seenIds = {
+              for (final existing in out.calls)
+                if (existing.id.isNotEmpty) existing.id,
+            };
+            for (final c in calls) {
+              if (c.id.isNotEmpty && !seenIds.add(c.id)) continue;
+              out.calls.add(c);
+            }
           case UsageEvent(:final usage):
             // The last non-zero usage fields of a step are authoritative.
             if (usage.promptTokens > 0) out.promptTokens = usage.promptTokens;

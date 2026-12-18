@@ -1099,6 +1099,99 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
           icon: LucideIcons.globe,
           iconColor: const Color(0xFF06B6D4),
         );
+      case 'applyPatch':
+        final patches = tc.arguments['patches'];
+        final count = patches is List ? patches.length : 0;
+        return _StepDescriptor(
+          verb: 'Патч',
+          primaryTarget: count > 0 ? '$count файл(ов)' : 'multi-file diff',
+          icon: LucideIcons.layers,
+          iconColor: const Color(0xFFF59E0B),
+        );
+      case 'projectOverview':
+        return const _StepDescriptor(
+          verb: 'Паспорт проекта',
+          primaryTarget: 'структура · SDK · git',
+          icon: LucideIcons.folder_tree,
+          iconColor: Color(0xFF38BDF8),
+        );
+      case 'importGraph':
+        return _StepDescriptor(
+          verb: 'Граф импортов',
+          primaryTarget: base.isNotEmpty ? base : 'dependencies',
+          icon: LucideIcons.git_branch,
+          iconColor: const Color(0xFFA78BFA),
+          filePath: fp,
+        );
+      case 'formatCode':
+        return _StepDescriptor(
+          verb: 'Форматирование',
+          primaryTarget: base.isNotEmpty ? base : 'workspace',
+          icon: LucideIcons.sparkles,
+          iconColor: const Color(0xFF10B981),
+        );
+      case 'inspectPackage':
+        final pkg = tc.arguments['packageName']?.toString() ?? 'package';
+        return _StepDescriptor(
+          verb: 'Пакет',
+          primaryTarget: pkg,
+          icon: LucideIcons.package_plus,
+          iconColor: const Color(0xFF0EA5E9),
+        );
+      case 'inspectImage':
+        return _StepDescriptor(
+          verb: 'Просмотр фото',
+          primaryTarget: base.isNotEmpty ? base : 'image',
+          icon: LucideIcons.image,
+          iconColor: const Color(0xFFEC4899),
+          filePath: fp,
+        );
+      case 'saveMemory':
+      case 'recallMemory':
+        return _StepDescriptor(
+          verb: tc.name == 'saveMemory' ? 'Память · сохранил' : 'Память · поиск',
+          primaryTarget:
+              (tc.arguments['note'] ?? tc.arguments['query'] ?? 'agent_memory')
+                  .toString(),
+          icon: LucideIcons.brain,
+          iconColor: const Color(0xFFA78BFA),
+        );
+      case 'lspCodeActions':
+        return _StepDescriptor(
+          verb: tc.arguments['applyIndex'] != null
+              ? 'LSP Quick Fix'
+              : 'LSP действия',
+          primaryTarget: base.isNotEmpty ? base : 'code actions',
+          icon: LucideIcons.wrench,
+          iconColor: const Color(0xFFF59E0B),
+          filePath: fp,
+        );
+      case 'readSymbol':
+        return _StepDescriptor(
+          verb: 'Символ',
+          primaryTarget:
+              tc.arguments['symbolName']?.toString() ??
+              (base.isNotEmpty ? base : 'AST'),
+          icon: LucideIcons.code,
+          iconColor: const Color(0xFF38BDF8),
+          filePath: fp,
+        );
+      case 'runTests':
+        return _StepDescriptor(
+          verb: 'Тесты',
+          primaryTarget:
+              tc.arguments['filter']?.toString() ??
+              (base.isNotEmpty ? base : 'suite'),
+          icon: LucideIcons.circle_check,
+          iconColor: const Color(0xFF22C55E),
+        );
+      case 'inspectSqlite':
+        return _StepDescriptor(
+          verb: 'SQLite',
+          primaryTarget: tc.arguments['dbPath']?.toString() ?? 'database',
+          icon: LucideIcons.database,
+          iconColor: const Color(0xFF38BDF8),
+        );
       default:
         if (isMcpServerCall(tc.name)) {
           final parsed = parseMcpToolCall(tc.name);

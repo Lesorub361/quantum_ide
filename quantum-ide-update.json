@@ -1,31 +1,31 @@
 {
-  "versionCode": 8600,
-  "versionName": "1.8.0",
-  "notes": "## 1.8.0\n- **Нативное Rust-ядро (`quantum_core` + `quantum_core_ffi`)**: параллельный поиск по проекту (`ignore` + `grep-searcher` + `rayon` — ~40 мс на 459 файлах), fuzzy-ранжирование (`nucleo-matcher`), полиглотный AST-индекс символов (~106 мс на 8 109 символах), быстрые diff-хунки (`similar`), пакетный ANSI/VT100 парсер (`vte`) и кооперативные токены отмены. Подключено в Global Search, Quick Switcher, TODO Tree, Disk Analyzer, Diff, Fast Syntax и инструменты Roxum; на Web работает безопасный fallback.\n- **Агент Roxum + 13 новых IDE-инструментов + GenUI**: добавлены `readSymbol`, `lspGoToDefinition`, `lspHover`, `lspReferences`, `lspRenameSymbol`, `lspCodeActions`, `runTests`, `gitRestoreCheckpoint`, `gitBranch`, `gitBlame`, `inspectSqlite` (read-only), `askUser` и `renderInteractiveUi` с интерактивными карточками GenUI прямо в чате; пресет официального `Dart & Flutter MCP Server`; отложенная загрузка ~24 нишевых встроенных инструментов через `searchTools`.\n- **Исправления провайдеров и цикла агента**: починен HTTP 400 в Anthropic при параллельных вызовах инструментов и конфликт `top_p` с extended thinking, добавлена поддержка `imageDataUrls` (Anthropic/Gemini), `thought` и `thoughtSignature` в Gemini, реальный параллельный запуск read-only батчей, защита от symlink-побега из воркспейса и fail-closed `StorageTools`.\n- **Анти-фриз и ликвидация утечек памяти**: устранены утечки `ScrollController`/`TextEditingController`/`FocusNode`/`Timer`/`StreamSubscription` в редакторе, терминале ZMODEM и диалогах; все 28 вызовов `MediaQuery.of(context)` заменены на `MediaQuery.sizeOf/viewInsetsOf`; сохранение чата переведено на debounce; тяжёлые операции вынесены в Rust / `Isolate.run`.\n- **Android-мост, галерея и оптимизация APK**: починен канал `com.pocketstrike.app/gallery` (`GalleryBridge.kt` с MediaStore/FileProvider), все сырые `Thread` в `MainActivity.kt` заменены на управляемый `ExecutorService`, добавлен `NativeCoreBridge.kt` + `jnigen.yaml`, включены R8 (`isMinifyEnabled`/`isShrinkResources`) и выбор split-ABI APK в апдейтере.\n- **Очистка зависимостей и CI**: удалены 4 дублирующих пакета (`flutter_markdown`, `flutter_markdown_plus`, `markdown`, `flutter_highlight`), унифицированы `gpt_markdown` и `re_highlight`; во все CI-воркфлоу (Android/Linux/Windows/macOS/iOS) добавлена сборка Rust `quantum_core`, обновлён Web splash screen.",
+  "versionCode": 8610,
+  "versionName": "1.8.1",
+  "notes": "## 1.8.1\n- **Фикс OpenAI Responses API и цикла агента**: устранено удвоение каждого tool call в `OpenAiResponsesProvider` (при разных `item.id` и `call_id`), добавлена поддержка `response.output_item.done`, страховка дедупликации по `call.id` в `AgentLoop`, защита от перезаписи успешных результатов в таймлайне и честный подсчёт реального времени `Thinking`.\n- **8 новых кодинг-инструментов Roxum**: `applyPatch` (атомарный мультифайловый unified diff / patch за 1 шаг), `projectOverview` (мгновенный паспорт проекта за 1 вызов), `importGraph` (граф импортов, обратные ссылки, циклы и связанные тесты), применение реальных LSP Quick Fix через `lspCodeActions(applyIndex)` с кэшем диагностик, `formatCode`, `inspectPackage` (pub/npm/cargo/pypi + локальный кэш исходников), `inspectImage` (просмотр изображений из проекта через Vision), `saveMemory`/`recallMemory`, улучшенные подсказки при промахе `editFile` и «диета» активных схем.\n- **Обновлённый мобильный интерфейс чата Roxum**: исправлено наложение кнопки отправки на селектор модели (адаптивный двухрядный композер с тонкой полоской контекста сверху, полным именем модели и просторной панелью действий снизу), убрано дублирование статистики токенов (раскрывается по тапу в футере), улучшена типографика карточек ответов, inline-code и верхнего хедера.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.0/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.1/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.0/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.1/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.0/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.1/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.0/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.1/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "1.8.0",
-  "buildNumber": 8600,
-  "tag_name": "v1.8.0",
-  "releaseNotes": "Релиз v1.8.0: нативное Rust-ядро quantum_core (grep 40ms, AST-индекс 106ms, nucleo fuzzy, similar diff, vte), 13 новых инструментов Roxum (LSP, AST, Git, SQLite, runTests, askUser, GenUI), исправления Anthropic/Gemini/AgentLoop и защита от symlink-побега, ликвидация утечек памяти и всех MediaQuery.of, починенный GalleryBridge + R8/split-ABI сжатие APK, удаление 4 дублирующих пакетов и CI-сборка Rust под все платформы."
+  "version": "1.8.1",
+  "buildNumber": 8610,
+  "tag_name": "v1.8.1",
+  "releaseNotes": "Релиз v1.8.1: фикс дублирования tool calls в Responses API и таймера Thinking, 8 новых кодинг-инструментов Roxum (applyPatch, projectOverview, importGraph, LSP Quick Fix, formatCode, inspectPackage, inspectImage, saveMemory/recallMemory) и адаптивный редизайн мобильного чата без наложений."
 }

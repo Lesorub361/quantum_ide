@@ -2236,10 +2236,11 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     final activeFilePath = ref.read(editorProvider).activeFilePath;
 
     final startedAt = DateTime.now();
-    var stepStartedAt = startedAt;
+    DateTime? stepReasoningStartedAt;
     var lastCmdStatusAt = DateTime.fromMillisecondsSinceEpoch(0);
     var currentStep = 0;
     final stepReasonings = <int, String>{};
+    final stepReasoningDurations = <int, int>{};
     final turnEditedPaths = <String>{};
     final pendingCopy = Map<String, RoxumPendingEdit>.from(state.pendingEdits);
     final lastSeenContent = <String, String>{
@@ -2317,6 +2318,13 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         final list = List<RoxumToolCallRecord>.from(turn.toolCalls);
         final idx = list.indexWhere((c) => c.id == record.id);
         if (idx >= 0) {
+          final existing = list[idx];
+          if (!existing.isRunning &&
+              existing.success &&
+              !record.success &&
+              record.output.contains('Duplicate identical tool call')) {
+            return turn;
+          }
           list[idx] = record;
         } else {
           list.add(record);
@@ -2354,11 +2362,17 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
 
     void handleReasoningText(String reasoning) {
       final now = DateTime.now();
-      final totalElapsed = now.difference(startedAt).inMilliseconds;
-      final stepElapsed = now.difference(stepStartedAt).inMilliseconds;
+      final stepElapsed = stepReasoningStartedAt == null
+          ? 0
+          : now.difference(stepReasoningStartedAt!).inMilliseconds;
       if (reasoning.trim().isNotEmpty) {
         stepReasonings[currentStep] = reasoning.trim();
+        stepReasoningDurations[currentStep] = stepElapsed;
       }
+      final totalReasoningMs = stepReasoningDurations.values.fold<int>(
+        0,
+        (a, b) => a + b,
+      );
       final combinedReasoning = (stepReasonings.keys.toList()..sort())
           .map((k) => stepReasonings[k]!)
           .join('\n\n');
@@ -2376,7 +2390,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               );
         return turn.copyWith(
           reasoningText: combinedReasoning,
-          thinkingDurationMs: totalElapsed,
+          thinkingDurationMs: totalReasoningMs > 0
+              ? totalReasoningMs
+              : now.difference(startedAt).inMilliseconds,
           timeline: tl,
         );
       });
@@ -2722,6 +2738,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         'multiEditFile',
         'multiEdit',
         'multiedit',
+        'applyPatch',
+        'formatCode',
         'insertAtLine',
         'replaceAllInFile',
       };
@@ -3014,10 +3032,11 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             if (step > 0) currentStep = step;
             stepTextBuffer.clear();
             reasoningBuffer.clear();
-            stepStartedAt = DateTime.now();
+            stepReasoningStartedAt = null;
           case AgentStatusEvent(:final status):
             setStatus(status);
           case AgentReasoningDeltaEvent(:final text):
+            stepReasoningStartedAt ??= DateTime.now();
             reasoningBuffer.write(text);
             reasoningDirty = true;
             if (DateTime.now().difference(lastStreamFlush).inMilliseconds >=
@@ -3440,6 +3459,18 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       'readFile' || 'readFilesBatch' => 'Читаю$target',
       'readOutput' => 'Дочитываю полный вывод',
       'writeFile' || 'editFile' || 'multiEditFile' => 'Правлю$target',
+      'applyPatch' => 'Применяю патч…',
+      'projectOverview' => 'Собираю паспорт проекта…',
+      'importGraph' => 'Анализирую зависимости$target',
+      'formatCode' => 'Форматирую код$target',
+      'inspectPackage' =>
+        'Изучаю пакет ${args?['packageName']?.toString() ?? ''}…'.trim(),
+      'inspectImage' => 'Просматриваю изображение$target',
+      'saveMemory' => 'Сохраняю правило в память…',
+      'recallMemory' => 'Читаю память проекта…',
+      'lspCodeActions' => args?['applyIndex'] != null
+          ? 'Применяю LSP Quick Fix$target'
+          : 'Ищу LSP Quick Fix$target',
       'grepInFiles' || 'globSearchFiles' => 'Ищу$target',
       'listFiles' => 'Смотрю структуру$target',
       'runCommand' => 'Выполняю команду',

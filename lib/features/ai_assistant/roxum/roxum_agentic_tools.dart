@@ -25,6 +25,7 @@ import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/core/services/workspace_path_resolver.dart';
 import 'package:quantum_ide/core/utils/path_mapper.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/code_symbol_index.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_learned_rules.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_tool_catalog.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/features/file_explorer/presentation/notifiers/file_explorer_notifier.dart';
@@ -802,11 +803,15 @@ class RoxumAgenticTools {
       ),
       _toolDef(
         'lspCodeActions',
-        'Lists available LSP quick-fixes and refactorings for a line range.',
+        'Lists available LSP quick-fixes and refactorings for a line range, and optionally applies one by `applyIndex`.',
         {
           'filePath': {'type': 'string', 'description': 'Workspace-relative file path.'},
           'startLine': {'type': 'integer', 'description': '1-indexed start line.'},
           'endLine': {'type': 'integer', 'description': '1-indexed end line (optional).'},
+          'applyIndex': {
+            'type': 'integer',
+            'description': 'Optional 0-based action index from a previous list to apply via LSP WorkspaceEdit.',
+          },
         },
         required: ['filePath', 'startLine'],
       ),
@@ -896,6 +901,95 @@ class RoxumAgenticTools {
           'submitLabel': {'type': 'string', 'description': 'Custom submit button text.'},
         },
         required: ['kind', 'title'],
+      ),
+      _toolDef(
+        'applyPatch',
+        'Atomically applies edits across multiple files in ONE call (supports structured `patches` array OR unified diff / *** Update File `patch` text). Aborts cleanly if any hunk fails.',
+        {
+          'patches': {
+            'type': 'array',
+            'description': 'List of per-file operations: [{filePath, action?: "update"|"create"|"delete", content?: string, edits?: [{oldText, newText}]}].',
+          },
+          'patch': {
+            'type': 'string',
+            'description': 'Alternative: unified diff (--- a/path / +++ b/path / @@ ... @@) or *** Begin Patch text.',
+          },
+        },
+      ),
+      _toolDef(
+        'projectOverview',
+        'One-shot project passport: top-level directory tree, detected stacks & SDK/manifest versions (pubspec, package.json, Cargo.toml, Gradle, AndroidManifest), disk usage, largest files, TODOs, and git status.',
+        {
+          'maxDepth': {'type': 'integer', 'description': 'Tree depth (1-3, default 2).'},
+        },
+      ),
+      _toolDef(
+        'importGraph',
+        'Analyzes outgoing imports, incoming importers ("who imports this file?"), direct circular imports, and related test files for a workspace file.',
+        {
+          'filePath': {'type': 'string', 'description': 'Workspace-relative file path to analyze.'},
+        },
+        required: ['filePath'],
+      ),
+      _toolDef(
+        'formatCode',
+        'Auto-formats files using the workspace stack formatter (dart format / dart fix, cargo fmt, prettier, ruff/black, gofmt).',
+        {
+          'filePaths': {
+            'type': 'array',
+            'items': {'type': 'string'},
+            'description': 'Optional list of relative file paths to format (defaults to whole project / changed files).',
+          },
+          'applyFixes': {
+            'type': 'boolean',
+            'description': 'Also apply safe lint auto-fixes (e.g. `dart fix --apply` / `ruff check --fix`, default false).',
+          },
+        },
+      ),
+      _toolDef(
+        'inspectPackage',
+        'Inspects real package metadata (installed lockfile version, latest registry version, description, docs URL) for pub, npm, cargo, or pypi, and optionally reads installed local package sources.',
+        {
+          'packageName': {'type': 'string', 'description': 'Package name (e.g. flutter_riverpod, dio, serde, react).'},
+          'ecosystem': {
+            'type': 'string',
+            'enum': ['pub', 'npm', 'cargo', 'pypi'],
+            'description': 'Package ecosystem (auto-detected from workspace if omitted).',
+          },
+          'readLocalSource': {
+            'type': 'boolean',
+            'description': 'List or read installed source files from .pub-cache / node_modules (default false).',
+          },
+          'sourceFile': {
+            'type': 'string',
+            'description': 'Optional relative path inside the installed package to read (implies readLocalSource=true).',
+          },
+        },
+        required: ['packageName'],
+      ),
+      _toolDef(
+        'inspectImage',
+        'Reads image dimensions/size and attaches a workspace image (PNG/JPG/WebP/GIF) to vision context for visual inspection or mockup implementation.',
+        {
+          'filePath': {'type': 'string', 'description': 'Workspace-relative path to the image file.'},
+        },
+        required: ['filePath'],
+      ),
+      _toolDef(
+        'saveMemory',
+        'Saves a concise architectural decision, build quirk, or user preference into project memory (.quantum/agent_memory.md) or global learned rules.',
+        {
+          'note': {'type': 'string', 'description': 'Concise rule or lesson to persist (1-2 sentences).'},
+          'global': {'type': 'boolean', 'description': 'Save globally across all projects instead of current workspace (default false).'},
+        },
+        required: ['note'],
+      ),
+      _toolDef(
+        'recallMemory',
+        'Reads saved project memory (.quantum/agent_memory.md) and global learned rules, optionally filtered by keyword.',
+        {
+          'query': {'type': 'string', 'description': 'Optional keyword filter.'},
+        },
       ),
     ];
 
@@ -1430,6 +1524,7 @@ class RoxumAgenticTools {
             args['filePath']?.toString() ?? '',
             _parseInt(args['startLine']) ?? 1,
             _parseInt(args['endLine']),
+            applyIndex: _parseInt(args['applyIndex']),
           );
         case 'runTests':
           return await _runTests(
@@ -1464,6 +1559,41 @@ class RoxumAgenticTools {
           return _askUser(args);
         case 'renderInteractiveUi':
           return _renderInteractiveUi(args);
+        case 'applyPatch':
+          return await _applyPatch(args);
+        case 'projectOverview':
+          return await _projectOverview(
+            maxDepth: (_parseInt(args['maxDepth']) ?? 2).clamp(1, 3),
+          );
+        case 'importGraph':
+          return await _importGraph(args['filePath']?.toString() ?? '');
+        case 'formatCode':
+          return await _formatCode(
+            filePaths: (args['filePaths'] as List?)
+                ?.map((e) => e.toString())
+                .where((e) => e.trim().isNotEmpty)
+                .toList(),
+            applyFixes: _parseBool(args['applyFixes'], defaultValue: false),
+          );
+        case 'inspectPackage':
+          return await _inspectPackage(
+            packageName: args['packageName']?.toString().trim() ?? '',
+            ecosystem: args['ecosystem']?.toString().trim(),
+            readLocalSource: _parseBool(
+              args['readLocalSource'],
+              defaultValue: false,
+            ),
+            sourceFile: args['sourceFile']?.toString().trim(),
+          );
+        case 'inspectImage':
+          return await _inspectImage(args['filePath']?.toString() ?? '');
+        case 'saveMemory':
+          return await _saveMemory(
+            note: (args['note'] ?? args['rule'] ?? '').toString(),
+            global: _parseBool(args['global'], defaultValue: false),
+          );
+        case 'recallMemory':
+          return await _recallMemory(query: args['query']?.toString());
         default:
           return RoxumToolExecutionResult(
             success: false,
@@ -2768,35 +2898,60 @@ class RoxumAgenticTools {
 
   String _closestLineHint(String content, String target) {
     if (target.trim().isEmpty) return '';
-    final firstNonEmptyLine = target
+    final tokenRe = RegExp(r'[A-Za-z0-9_]+');
+    Set<String> tokenize(String s) => tokenRe
+        .allMatches(s)
+        .map((m) => m.group(0)!)
+        .where((t) => t.isNotEmpty)
+        .toSet();
+
+    final nonEmpty = target
         .split('\n')
         .map((l) => l.trim())
-        .firstWhere((l) => l.isNotEmpty, orElse: () => target.trim());
-    final targetWords = firstNonEmptyLine
-        .split(RegExp(r'\s+'))
-        .where((e) => e.isNotEmpty)
-        .toSet();
-    if (targetWords.isEmpty) return '';
+        .where((l) => l.isNotEmpty)
+        .take(6)
+        .toList();
+    if (nonEmpty.isEmpty) return '';
+
+    // Pick the most distinctive anchor line (most identifier tokens, breaking
+    // ties by length) so boilerplate lines like `{` or `return (` don't match
+    // random lines elsewhere in the file.
+    var anchorLine = nonEmpty.first;
+    var anchorTokens = tokenize(anchorLine);
+    for (final candidate in nonEmpty.skip(1)) {
+      final toks = tokenize(candidate);
+      if (toks.length > anchorTokens.length ||
+          (toks.length == anchorTokens.length &&
+              candidate.length > anchorLine.length)) {
+        anchorLine = candidate;
+        anchorTokens = toks;
+      }
+    }
+    if (anchorTokens.isEmpty) {
+      anchorTokens = anchorLine
+          .split(RegExp(r'\s+'))
+          .where((e) => e.isNotEmpty)
+          .toSet();
+    }
+    if (anchorTokens.isEmpty) return '';
 
     var best = 0.0;
     var bestLine = 0;
     final lines = content.split('\n');
     for (var i = 0; i < lines.length; i++) {
-      final words = lines[i]
-          .trim()
-          .split(RegExp(r'\s+'))
-          .where((e) => e.isNotEmpty)
-          .toSet();
-      if (words.isEmpty) continue;
+      final trimmed = lines[i].trim();
+      if (trimmed.isEmpty) continue;
+      final toks = tokenize(trimmed);
+      if (toks.isEmpty) continue;
       final score =
-          targetWords.intersection(words).length /
-          targetWords.union(words).length;
+          anchorTokens.intersection(toks).length /
+          anchorTokens.union(toks).length;
       if (score > best) {
         best = score;
         bestLine = i + 1;
       }
     }
-    if (best < 0.45 || bestLine == 0) return '';
+    if (best < 0.35 || bestLine == 0) return '';
     final winStart = (bestLine - 5).clamp(1, lines.length);
     final winEnd = (bestLine + 9).clamp(winStart, lines.length);
     final snippet = StringBuffer();
@@ -4750,8 +4905,9 @@ void main() {
   Future<RoxumToolExecutionResult> _lspCodeActions(
     String rawPath,
     int startLine,
-    int? endLine,
-  ) async {
+    int? endLine, {
+    int? applyIndex,
+  }) async {
     final hostPath = _resolvePath(rawPath);
     if (!await File(hostPath).exists()) {
       return RoxumToolExecutionResult(
@@ -4770,13 +4926,100 @@ void main() {
         output: 'No LSP code actions available for ${_relativePath(hostPath)}:$startLine.',
       );
     }
+    if (applyIndex != null) {
+      if (applyIndex < 0 || applyIndex >= actions.length) {
+        return RoxumToolExecutionResult(
+          success: false,
+          output:
+              'Invalid applyIndex=$applyIndex (available 0..${actions.length - 1}).',
+        );
+      }
+      final action = actions[applyIndex];
+      final edit = action.edit;
+      if (edit == null) {
+        return RoxumToolExecutionResult(
+          success: false,
+          output:
+              'LSP action [$applyIndex] "${action.title}" has no WorkspaceEdit payload (command-only action).',
+        );
+      }
+      // Snapshot touched files before applying so pendingEdits & undo stay accurate.
+      final filesDir = _ref.read(runtimeServiceProvider).appDirectory;
+      final affectedHostPaths = <String>{hostPath};
+      final rawChanges = edit['changes'];
+      if (rawChanges is Map) {
+        for (final uriStr in rawChanges.keys) {
+          try {
+            final gp = Uri.parse(uriStr.toString()).toFilePath();
+            affectedHostPaths.add(
+              PathMapper.mapToHost(
+                gp,
+                filesDir,
+                activeWorkspacePath: workspacePath,
+              ),
+            );
+          } catch (_) {}
+        }
+      }
+      final docChanges = edit['documentChanges'];
+      if (docChanges is List) {
+        for (final dc in docChanges) {
+          if (dc is Map && dc['textDocument'] is Map) {
+            final uriStr = dc['textDocument']['uri']?.toString();
+            if (uriStr != null) {
+              try {
+                final gp = Uri.parse(uriStr).toFilePath();
+                affectedHostPaths.add(
+                  PathMapper.mapToHost(
+                    gp,
+                    filesDir,
+                    activeWorkspacePath: workspacePath,
+                  ),
+                );
+              } catch (_) {}
+            }
+          }
+        }
+      }
+      final originals = <String, String>{};
+      for (final hp in affectedHostPaths) {
+        final f = File(hp);
+        if (await f.exists()) {
+          originals[hp] = await f.readAsString();
+        }
+      }
+      await lsp.applyWorkspaceEdit(edit);
+      final modifiedRels = <String>[];
+      for (final hp in affectedHostPaths) {
+        final f = File(hp);
+        if (!await f.exists()) continue;
+        final updated = await f.readAsString();
+        final orig = originals[hp];
+        if (orig != updated) {
+          await _recordAndWrite(
+            hp,
+            updated,
+            existedBefore: orig != null,
+            originalContent: orig ?? '',
+            runAutoDiagnostics: false,
+          );
+          modifiedRels.add(_relativePath(hp));
+        }
+      }
+      return RoxumToolExecutionResult(
+        success: true,
+        output:
+            'Applied LSP code action [$applyIndex] "${action.title}". Modified: ${modifiedRels.isEmpty ? _relativePath(hostPath) : modifiedRels.join(', ')}.',
+      );
+    }
     final lines = [
       for (var i = 0; i < actions.length; i++)
-        '[$i] ${actions[i].title}${actions[i].kind != null ? ' (${actions[i].kind})' : ''}',
+        '[$i] ${actions[i].title}${actions[i].kind != null ? ' (${actions[i].kind})' : ''}${actions[i].edit != null ? ' [applyable]' : ''}',
     ];
     return RoxumToolExecutionResult(
       success: true,
-      output: 'Available LSP code actions:\n${lines.join('\n')}',
+      output:
+          'Available LSP code actions (pass applyIndex to apply an [applyable] fix):\n${lines.join('\n')}',
     );
   }
 
@@ -5046,6 +5289,1148 @@ void main() {
       output:
           '[GENUI_SURFACE:${jsonEncode(safePayload)}]\n'
           'Interactive GenUI surface "$title" ($kind) rendered in chat.',
+    );
+  }
+
+  // ── v1.8.1 Pro Coding Tools ────────────────────────────────────────────────
+
+  Future<RoxumToolExecutionResult> _applyPatch(Map<String, dynamic> args) async {
+    final rawPatches = args['patches'];
+    final rawDiff = args['patch']?.toString() ?? '';
+
+    final stagedWrites =
+        <String, ({String content, bool existedBefore, String original})>{};
+    final stagedDeletes = <String>{};
+    final failures = <String>[];
+
+    Future<String> loadCurrent(String hostPath) async {
+      final staged = stagedWrites[hostPath];
+      if (staged != null) return staged.content;
+      final f = File(hostPath);
+      if (await f.exists()) return f.readAsString();
+      return '';
+    }
+
+    Future<bool> existsCurrent(String hostPath) async {
+      if (stagedDeletes.contains(hostPath)) return false;
+      if (stagedWrites.containsKey(hostPath)) return true;
+      return File(hostPath).exists();
+    }
+
+    if (rawPatches is List && rawPatches.isNotEmpty) {
+      for (var i = 0; i < rawPatches.length; i++) {
+        final item = rawPatches[i];
+        if (item is! Map) {
+          failures.add('Patch #${i + 1}: expected an object.');
+          continue;
+        }
+        final rawFile = (item['filePath'] ?? item['path'] ?? '').toString().trim();
+        if (rawFile.isEmpty) {
+          failures.add('Patch #${i + 1}: missing filePath.');
+          continue;
+        }
+        late final String hostPath;
+        try {
+          hostPath = _resolvePath(rawFile);
+        } catch (e) {
+          failures.add('Patch #${i + 1} ($rawFile): $e');
+          continue;
+        }
+        final rel = _relativePath(hostPath);
+        final action = (item['action'] ?? '').toString().trim().toLowerCase();
+
+        if (action == 'delete') {
+          if (!await existsCurrent(hostPath)) {
+            failures.add('Patch #${i + 1} ($rel): file does not exist to delete.');
+            continue;
+          }
+          stagedDeletes.add(hostPath);
+          stagedWrites.remove(hostPath);
+          continue;
+        }
+
+        final hasContent = item.containsKey('content') && item['content'] != null;
+        final edits = _parseMultiEditsArg(item['edits']);
+        if (action == 'create' || (hasContent && edits.isEmpty)) {
+          final existed = await existsCurrent(hostPath);
+          final orig = existed ? await loadCurrent(hostPath) : '';
+          stagedDeletes.remove(hostPath);
+          stagedWrites[hostPath] = (
+            content: item['content']?.toString() ?? '',
+            existedBefore: stagedWrites[hostPath]?.existedBefore ?? existed,
+            original: stagedWrites[hostPath]?.original ?? orig,
+          );
+          continue;
+        }
+
+        if (!await existsCurrent(hostPath)) {
+          failures.add('Patch #${i + 1} ($rel): file not found.');
+          continue;
+        }
+        if (edits.isEmpty) {
+          failures.add('Patch #${i + 1} ($rel): missing `edits` or `content`.');
+          continue;
+        }
+
+        final baseOriginal = stagedWrites[hostPath]?.original ?? await loadCurrent(hostPath);
+        var working = await loadCurrent(hostPath);
+        for (var j = 0; j < edits.length; j++) {
+          final e = edits[j];
+          if (e is! Map) {
+            failures.add('Patch #${i + 1} ($rel) edit #${j + 1}: invalid edit entry.');
+            continue;
+          }
+          final oldText = (e['oldText'] ?? e['old_text'] ?? e['search'] ?? '').toString();
+          final newText = (e['newText'] ?? e['new_text'] ?? e['replace'] ?? '').toString();
+          if (oldText.isEmpty) {
+            failures.add('Patch #${i + 1} ($rel) edit #${j + 1}: oldText is empty.');
+            continue;
+          }
+          final res = _applySmartReplacement(working, oldText, newText);
+          if (res.updated == null) {
+            final detail = res.error ?? 'snippet not found.${_closestLineHint(working, oldText)}';
+            failures.add('Patch #${i + 1} ($rel) edit #${j + 1}: $detail');
+          } else {
+            working = res.updated!;
+          }
+        }
+        stagedWrites[hostPath] = (
+          content: working,
+          existedBefore: stagedWrites[hostPath]?.existedBefore ?? true,
+          original: baseOriginal,
+        );
+      }
+    } else if (rawDiff.trim().isNotEmpty) {
+      final parsed = _parseTextPatch(rawDiff);
+      if (parsed.isEmpty) {
+        return const RoxumToolExecutionResult(
+          success: false,
+          output:
+              'Could not parse `patch`. Use unified diff (`--- a/path` / `+++ b/path` / `@@`) or structured `patches` array.',
+        );
+      }
+      for (final fp in parsed) {
+        late final String hostPath;
+        try {
+          hostPath = _resolvePath(fp.filePath);
+        } catch (e) {
+          failures.add('${fp.filePath}: $e');
+          continue;
+        }
+        final rel = _relativePath(hostPath);
+        if (fp.isDelete) {
+          if (!await existsCurrent(hostPath)) {
+            failures.add('$rel: file does not exist to delete.');
+          } else {
+            stagedDeletes.add(hostPath);
+            stagedWrites.remove(hostPath);
+          }
+          continue;
+        }
+        if (fp.isAdd) {
+          final existed = await existsCurrent(hostPath);
+          final orig = existed ? await loadCurrent(hostPath) : '';
+          stagedDeletes.remove(hostPath);
+          stagedWrites[hostPath] = (
+            content: fp.addedContent ?? '',
+            existedBefore: existed,
+            original: orig,
+          );
+          continue;
+        }
+        if (!await existsCurrent(hostPath)) {
+          failures.add('$rel: target file not found.');
+          continue;
+        }
+        final orig = stagedWrites[hostPath]?.original ?? await loadCurrent(hostPath);
+        var working = await loadCurrent(hostPath);
+        for (var hi = 0; hi < fp.hunks.length; hi++) {
+          final hunk = fp.hunks[hi];
+          final res = _applySmartReplacement(working, hunk.oldText, hunk.newText);
+          if (res.updated == null) {
+            final detail = res.error ?? 'hunk not found.${_closestLineHint(working, hunk.oldText)}';
+            failures.add('$rel hunk #${hi + 1}: $detail');
+          } else {
+            working = res.updated!;
+          }
+        }
+        stagedWrites[hostPath] = (
+          content: working,
+          existedBefore: stagedWrites[hostPath]?.existedBefore ?? true,
+          original: orig,
+        );
+      }
+    } else {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'applyPatch requires either `patches` (array) or `patch` (unified diff string).',
+      );
+    }
+
+    if (failures.isNotEmpty) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output:
+            'Atomic applyPatch aborted (${failures.length} failure(s); NO files were modified):\n${failures.join('\n')}',
+      );
+    }
+
+    final summary = <String>[];
+    final warnings = StringBuffer();
+    for (final entry in stagedWrites.entries) {
+      final warn = await _recordAndWrite(
+        entry.key,
+        entry.value.content,
+        existedBefore: entry.value.existedBefore,
+        originalContent: entry.value.original,
+        runAutoDiagnostics: stagedWrites.length <= 4,
+      );
+      summary.add('${entry.value.existedBefore ? 'M' : 'A'} ${_relativePath(entry.key)}');
+      if (warn.trim().isNotEmpty) warnings.writeln(warn.trim());
+    }
+    for (final delPath in stagedDeletes) {
+      final f = File(delPath);
+      if (await f.exists()) {
+        await f.delete();
+        summary.add('D ${_relativePath(delPath)}');
+      }
+    }
+    if (stagedDeletes.isNotEmpty) _refreshWorkspaceExplorer();
+
+    return RoxumToolExecutionResult(
+      success: true,
+      output:
+          'Applied atomic patch across ${summary.length} file(s):\n${summary.join('\n')}${warnings.isNotEmpty ? '\n${warnings.toString().trim()}' : ''}',
+    );
+  }
+
+  List<({String filePath, bool isAdd, bool isDelete, String? addedContent, List<({String oldText, String newText})> hunks})>
+  _parseTextPatch(String raw) {
+    final result = <({String filePath, bool isAdd, bool isDelete, String? addedContent, List<({String oldText, String newText})> hunks})>[];
+    final lines = raw.replaceAll('\r\n', '\n').split('\n');
+
+    String cleanPath(String pStr) {
+      var s = pStr.trim();
+      if (s.startsWith('a/') || s.startsWith('b/')) s = s.substring(2);
+      final tabIdx = s.indexOf('\t');
+      if (tabIdx > 0) s = s.substring(0, tabIdx).trim();
+      return s;
+    }
+
+    var i = 0;
+    while (i < lines.length) {
+      final line = lines[i];
+      if (line.startsWith('*** Delete File:')) {
+        final fp = cleanPath(line.substring('*** Delete File:'.length));
+        if (fp.isNotEmpty) {
+          result.add((filePath: fp, isAdd: false, isDelete: true, addedContent: null, hunks: const []));
+        }
+        i++;
+        continue;
+      }
+      if (line.startsWith('*** Add File:')) {
+        final fp = cleanPath(line.substring('*** Add File:'.length));
+        i++;
+        final buf = <String>[];
+        while (i < lines.length &&
+            !lines[i].startsWith('*** ') &&
+            !lines[i].startsWith('diff --git ')) {
+          final l = lines[i];
+          buf.add(l.startsWith('+') ? l.substring(1) : l);
+          i++;
+        }
+        if (fp.isNotEmpty) {
+          result.add((filePath: fp, isAdd: true, isDelete: false, addedContent: buf.join('\n'), hunks: const []));
+        }
+        continue;
+      }
+
+      String? targetFile;
+      var isAdd = false;
+      var isDelete = false;
+      if (line.startsWith('*** Update File:')) {
+        targetFile = cleanPath(line.substring('*** Update File:'.length));
+        i++;
+      } else if (line.startsWith('--- ') &&
+          i + 1 < lines.length &&
+          lines[i + 1].startsWith('+++ ')) {
+        final oldP = cleanPath(line.substring(4));
+        final newP = cleanPath(lines[i + 1].substring(4));
+        isAdd = oldP == '/dev/null';
+        isDelete = newP == '/dev/null';
+        targetFile = isDelete ? oldP : newP;
+        i += 2;
+      } else {
+        i++;
+        continue;
+      }
+
+      if (targetFile.isEmpty) continue;
+      if (isDelete) {
+        result.add((filePath: targetFile, isAdd: false, isDelete: true, addedContent: null, hunks: const []));
+        while (i < lines.length &&
+            !lines[i].startsWith('--- ') &&
+            !lines[i].startsWith('*** ') &&
+            !lines[i].startsWith('diff --git ')) {
+          i++;
+        }
+        continue;
+      }
+
+      final hunks = <({String oldText, String newText})>[];
+      final addedAll = <String>[];
+      while (i < lines.length) {
+        final cur = lines[i];
+        if (cur.startsWith('*** ') ||
+            cur.startsWith('diff --git ') ||
+            (cur.startsWith('--- ') &&
+                i + 1 < lines.length &&
+                lines[i + 1].startsWith('+++ '))) {
+          break;
+        }
+        if (cur.startsWith('@@')) {
+          i++;
+          final oldBuf = <String>[];
+          final newBuf = <String>[];
+          while (i < lines.length) {
+            final hl = lines[i];
+            if (hl.startsWith('@@') ||
+                hl.startsWith('*** ') ||
+                hl.startsWith('diff --git ') ||
+                (hl.startsWith('--- ') &&
+                    i + 1 < lines.length &&
+                    lines[i + 1].startsWith('+++ '))) {
+              break;
+            }
+            if (hl.startsWith(r'\ No newline')) {
+              i++;
+              continue;
+            }
+            if (hl.startsWith('+')) {
+              final body = hl.substring(1);
+              newBuf.add(body);
+              addedAll.add(body);
+            } else if (hl.startsWith('-')) {
+              oldBuf.add(hl.substring(1));
+            } else if (hl.startsWith(' ')) {
+              final body = hl.substring(1);
+              oldBuf.add(body);
+              newBuf.add(body);
+              addedAll.add(body);
+            } else if (hl.isEmpty) {
+              oldBuf.add('');
+              newBuf.add('');
+            }
+            i++;
+          }
+          if (oldBuf.isNotEmpty || newBuf.isNotEmpty) {
+            hunks.add((oldText: oldBuf.join('\n'), newText: newBuf.join('\n')));
+          }
+        } else {
+          i++;
+        }
+      }
+      if (isAdd) {
+        result.add((filePath: targetFile, isAdd: true, isDelete: false, addedContent: addedAll.join('\n'), hunks: const []));
+      } else if (hunks.isNotEmpty) {
+        result.add((filePath: targetFile, isAdd: false, isDelete: false, addedContent: null, hunks: hunks));
+      }
+    }
+    return result;
+  }
+
+  Future<RoxumToolExecutionResult> _projectOverview({int maxDepth = 2}) async {
+    final root = Directory(workspacePath);
+    if (!await root.exists()) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'Workspace directory not found: $workspacePath',
+      );
+    }
+
+    const skipDirs = {
+      '.git',
+      'build',
+      '.dart_tool',
+      'node_modules',
+      'target',
+      '.gradle',
+      '.idea',
+      '__pycache__',
+      '.venv',
+      'venv',
+      'dist',
+    };
+
+    final buf = StringBuffer('# Project Overview\n');
+    buf.writeln('Workspace: `${p.basename(workspacePath)}`');
+
+    // 1. Compact directory tree
+    final treeLines = <String>[];
+    Future<void> walk(Directory dir, int depth, String prefix) async {
+      if (depth > maxDepth || treeLines.length >= 85) return;
+      List<FileSystemEntity> entries;
+      try {
+        entries = await dir.list(followLinks: false).toList();
+      } catch (_) {
+        return;
+      }
+      entries.sort((a, b) {
+        final ad = a is Directory ? 0 : 1;
+        final bd = b is Directory ? 0 : 1;
+        if (ad != bd) return ad.compareTo(bd);
+        return p.basename(a.path).compareTo(p.basename(b.path));
+      });
+      for (final e in entries) {
+        if (treeLines.length >= 85) {
+          treeLines.add('$prefix… (truncated)');
+          return;
+        }
+        final name = p.basename(e.path);
+        if (e is Directory) {
+          if (skipDirs.contains(name)) continue;
+          treeLines.add('$prefix$name/');
+          if (depth < maxDepth) {
+            await walk(e, depth + 1, '$prefix  ');
+          }
+        } else if (e is File) {
+          final size = (await e.stat()).size;
+          final sizeLabel = size >= 1024 * 1024
+              ? '${(size / (1024 * 1024)).toStringAsFixed(1)}MB'
+              : (size >= 1024 ? '${(size / 1024).round()}KB' : '${size}B');
+          treeLines.add('$prefix$name ($sizeLabel)');
+        }
+      }
+    }
+
+    await walk(root, 1, '');
+    buf.writeln('\n## Structure (depth $maxDepth)');
+    buf.writeln(treeLines.join('\n'));
+
+    // 2. Detected stacks & manifest metadata
+    final manifests = <String>[];
+    Future<String?> readIfExists(String rel) async {
+      final f = File(p.join(workspacePath, rel));
+      if (!await f.exists()) return null;
+      try {
+        return await f.readAsString();
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final pubspec = await readIfExists('pubspec.yaml');
+    if (pubspec != null) {
+      final name = RegExp(r'^name:\s*(.+)$', multiLine: true).firstMatch(pubspec)?.group(1)?.trim();
+      final ver = RegExp(r'^version:\s*(.+)$', multiLine: true).firstMatch(pubspec)?.group(1)?.trim();
+      final sdk = RegExp(r'^\s*sdk:\s*(.+)$', multiLine: true).firstMatch(pubspec)?.group(1)?.trim();
+      manifests.add('- **Flutter/Dart** (`pubspec.yaml`): name=${name ?? '?'}, version=${ver ?? '?'}, sdk=${sdk ?? '?'}');
+    }
+    final pkgJson = await readIfExists('package.json');
+    if (pkgJson != null) {
+      try {
+        final m = jsonDecode(pkgJson) as Map<String, dynamic>;
+        final deps = (m['dependencies'] as Map?)?.length ?? 0;
+        final scripts = (m['scripts'] as Map?)?.keys.take(6).join(', ') ?? '';
+        manifests.add('- **Node/Web** (`package.json`): name=${m['name'] ?? '?'}, version=${m['version'] ?? '?'}, deps=$deps, scripts=[$scripts]');
+      } catch (_) {
+        manifests.add('- **Node/Web** (`package.json`)');
+      }
+    }
+    final cargo = await readIfExists('Cargo.toml') ?? await readIfExists('rust/quantum_core/Cargo.toml');
+    if (cargo != null) {
+      final name = RegExp(r'^name\s*=\s*"([^"]+)"', multiLine: true).firstMatch(cargo)?.group(1);
+      final ver = RegExp(r'^version\s*=\s*"([^"]+)"', multiLine: true).firstMatch(cargo)?.group(1);
+      manifests.add('- **Rust** (`Cargo.toml`): name=${name ?? '?'}, version=${ver ?? '?'}');
+    }
+    final gradle = await readIfExists('android/app/build.gradle.kts') ??
+        await readIfExists('android/app/build.gradle') ??
+        await readIfExists('.quantum_android_apk/app/build.gradle.kts');
+    if (gradle != null) {
+      final appId = RegExp(r'applicationId\s*=?\s*"([^"]+)"').firstMatch(gradle)?.group(1);
+      final minSdk = RegExp(r'minSdk\s*=?\s*(\d+)').firstMatch(gradle)?.group(1);
+      final compileSdk = RegExp(r'compileSdk\s*=?\s*(\d+)').firstMatch(gradle)?.group(1);
+      final targetSdk = RegExp(r'targetSdk\s*=?\s*(\d+)').firstMatch(gradle)?.group(1);
+      manifests.add('- **Android Gradle**: appId=${appId ?? '?'}, compileSdk=${compileSdk ?? '?'}, minSdk=${minSdk ?? '?'}, targetSdk=${targetSdk ?? '?'}');
+    }
+    final manifestXml = await readIfExists('android/app/src/main/AndroidManifest.xml') ??
+        await readIfExists('.quantum_android_apk/app/src/main/AndroidManifest.xml');
+    if (manifestXml != null) {
+      final label = RegExp(r'android:label="([^"]+)"').firstMatch(manifestXml)?.group(1);
+      final cleartext = manifestXml.contains('usesCleartextTraffic="true"');
+      manifests.add('- **AndroidManifest**: label="${label ?? '?'}"${cleartext ? ', usesCleartextTraffic=true' : ''}');
+    }
+    if (await File(p.join(workspacePath, 'index.html')).exists()) {
+      manifests.add('- **Static Web**: `index.html` present at root');
+    }
+    if (await File(p.join(workspacePath, 'pyproject.toml')).exists() ||
+        await File(p.join(workspacePath, 'requirements.txt')).exists()) {
+      manifests.add('- **Python** project detected');
+    }
+    if (await File(p.join(workspacePath, 'go.mod')).exists()) {
+      manifests.add('- **Go** (`go.mod`) detected');
+    }
+    if (manifests.isNotEmpty) {
+      buf.writeln('\n## Stacks & Manifests');
+      buf.writeln(manifests.join('\n'));
+    }
+
+    // 3. Rust disk usage & TODO summary (fast native path when available)
+    if (QuantumCoreBridge.instance.isAvailable) {
+      try {
+        final usage = await QuantumCoreBridge.instance.diskUsage(
+          workspacePath,
+          topFilesLimit: 6,
+        );
+        if (usage != null && usage.ok) {
+          final totalMb = (usage.totalBytes / (1024 * 1024)).toStringAsFixed(2);
+          buf.writeln('\n## Size & Largest Files (total $totalMb MB)');
+          for (final tf in usage.topFiles) {
+            final kb = (tf.sizeBytes / 1024).toStringAsFixed(1);
+            buf.writeln('- ${_relativePath(tf.path)} ($kb KB)');
+          }
+        }
+      } catch (_) {}
+      try {
+        final todos = await QuantumCoreBridge.instance.scanTodos(workspacePath);
+        if (todos != null && todos.isNotEmpty) {
+          buf.writeln('\n## TODO / FIXME (${todos.length} total, top 8)');
+          for (final t in todos.take(8)) {
+            buf.writeln('- [${t.kind}] ${t.filePath}:${t.line} — ${t.text}');
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 4. Compact git status & recent commits
+    if (await Directory(p.join(workspacePath, '.git')).exists()) {
+      final st = await _runGitCommand('git status -sb');
+      final log = await _runGitCommand('git log -n 3 --oneline');
+      if (st.success && st.output.trim().isNotEmpty) {
+        final stLines = st.output.trim().split('\n').take(15).join('\n');
+        buf.writeln('\n## Git Status\n$stLines');
+      }
+      if (log.success && log.output.trim().isNotEmpty) {
+        buf.writeln('\n## Recent Commits\n${log.output.trim()}');
+      }
+    }
+
+    return RoxumToolExecutionResult(success: true, output: buf.toString().trim());
+  }
+
+  Future<RoxumToolExecutionResult> _importGraph(String rawPath) async {
+    if (rawPath.trim().isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'filePath is required for importGraph.',
+      );
+    }
+    final hostPath = _resolvePath(rawPath);
+    final file = File(hostPath);
+    if (!await file.exists()) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'File not found: ${_relativePath(hostPath)}',
+      );
+    }
+    final rel = _relativePath(hostPath).replaceAll('\\', '/');
+    final content = await file.readAsString();
+
+    List<String> extractImports(String src, String fileExt) {
+      final found = <String>{};
+      final patterns = <RegExp>[
+        if (fileExt == '.dart')
+          RegExp(r'''^\s*(?:import|export|part)\s+['"]([^'"]+)['"]''', multiLine: true),
+        if (const {'.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs'}.contains(fileExt)) ...[
+          RegExp(r'''(?:import|export)\s+[^'"]*?from\s+['"]([^'"]+)['"]'''),
+          RegExp(r'''require\(\s*['"]([^'"]+)['"]\s*\)'''),
+        ],
+        if (fileExt == '.py') ...[
+          RegExp(r'^\s*from\s+([\w.]+)\s+import\s+', multiLine: true),
+          RegExp(r'^\s*import\s+([\w.]+)', multiLine: true),
+        ],
+        if (fileExt == '.rs') ...[
+          RegExp(r'^\s*(?:pub\s+)?mod\s+(\w+)\s*;', multiLine: true),
+          RegExp(r'^\s*(?:pub\s+)?use\s+([\w:]+)', multiLine: true),
+        ],
+        if (const {'.kt', '.java'}.contains(fileExt))
+          RegExp(r'^\s*import\s+([\w.*]+)', multiLine: true),
+        if (const {'.c', '.cc', '.cpp', '.h', '.hpp'}.contains(fileExt))
+          RegExp(r'^\s*#include\s+[<"]([^>"]+)[>"]', multiLine: true),
+        if (fileExt == '.go')
+          RegExp(r'^\s*"([^"]+)"', multiLine: true),
+      ];
+      for (final re in patterns) {
+        for (final m in re.allMatches(src)) {
+          final v = m.group(1)?.trim();
+          if (v != null && v.isNotEmpty) found.add(v);
+        }
+      }
+      return found.toList()..sort();
+    }
+
+    final ext = p.extension(hostPath).toLowerCase();
+    final outgoing = extractImports(content, ext);
+    final baseNoExt = p.basenameWithoutExtension(hostPath);
+    final baseName = p.basename(hostPath);
+    final dirRel = p.dirname(rel).replaceAll('\\', '/');
+
+    // Resolve local outgoing targets (relative paths + package:<proj>/lib/...)
+    final outgoingLocalRels = <String>{};
+    for (final imp in outgoing) {
+      if (imp.startsWith('package:')) {
+        final slash = imp.indexOf('/');
+        if (slash > 0) {
+          outgoingLocalRels.add('lib/${imp.substring(slash + 1)}');
+        }
+      } else if (imp.startsWith('.')) {
+        final joined = p.normalize(p.join(dirRel, imp)).replaceAll('\\', '/');
+        outgoingLocalRels.add(joined);
+        if (p.extension(joined).isEmpty && ext.isNotEmpty) {
+          outgoingLocalRels.add('$joined$ext');
+        }
+      }
+    }
+
+    // Scan workspace source files to find incoming importers & related tests.
+    const skipDirs = {
+      '.git', 'build', '.dart_tool', 'node_modules', 'target', '.gradle', '__pycache__', '.venv', 'dist',
+    };
+    const codeExts = {
+      '.dart', '.js', '.jsx', '.ts', '.tsx', '.mjs', '.py', '.rs', '.kt', '.java', '.go', '.c', '.cpp', '.h', '.hpp',
+    };
+    final incoming = <String>[];
+    final cycles = <String>[];
+    final relatedTests = <String>[];
+    var scanned = 0;
+
+    final needleSuffix = rel.startsWith('lib/') ? rel.substring(4) : rel;
+
+    Future<void> scan(Directory d) async {
+      if (scanned >= 1200) return;
+      List<FileSystemEntity> entries;
+      try {
+        entries = await d.list(followLinks: false).toList();
+      } catch (_) {
+        return;
+      }
+      for (final e in entries) {
+        if (scanned >= 1200) return;
+        final name = p.basename(e.path);
+        if (e is Directory) {
+          if (skipDirs.contains(name)) continue;
+          await scan(e);
+        } else if (e is File) {
+          final eExt = p.extension(name).toLowerCase();
+          if (!codeExts.contains(eExt)) continue;
+          final eRel = _relativePath(e.path).replaceAll('\\', '/');
+          if (eRel == rel) continue;
+          scanned++;
+
+          final isTestFile = eRel.contains('test/') ||
+              name.endsWith('_test$eExt') ||
+              name.contains('.test.') ||
+              name.contains('.spec.') ||
+              name.startsWith('test_');
+          if (isTestFile && name.toLowerCase().contains(baseNoExt.toLowerCase())) {
+            relatedTests.add(eRel);
+          }
+
+          String text;
+          try {
+            final st = await e.stat();
+            if (st.size > 512 * 1024) continue;
+            text = await e.readAsString();
+          } catch (_) {
+            continue;
+          }
+          if (!text.contains(baseNoExt)) continue;
+
+          final otherImports = extractImports(text, eExt);
+          final eDir = p.dirname(eRel).replaceAll('\\', '/');
+          var referencesTarget = false;
+          for (final imp in otherImports) {
+            if (imp.endsWith('/$needleSuffix') ||
+                imp == needleSuffix ||
+                imp.endsWith('/$baseName') ||
+                imp == baseName ||
+                (eExt != '.dart' && (imp.endsWith('/$baseNoExt') || imp == baseNoExt || imp.endsWith('::$baseNoExt') || imp.endsWith('.$baseNoExt')))) {
+              referencesTarget = true;
+              break;
+            }
+            if (imp.startsWith('.')) {
+              final resolved = p.normalize(p.join(eDir, imp)).replaceAll('\\', '/');
+              if (resolved == rel || '$resolved$ext' == rel) {
+                referencesTarget = true;
+                break;
+              }
+            }
+          }
+          if (referencesTarget) {
+            incoming.add(eRel);
+            if (isTestFile && !relatedTests.contains(eRel)) {
+              relatedTests.add(eRel);
+            }
+            if (outgoingLocalRels.contains(eRel) ||
+                outgoingLocalRels.any((o) => eRel.endsWith(o))) {
+              cycles.add('$rel <-> $eRel');
+            }
+          }
+        }
+      }
+    }
+
+    await scan(Directory(workspacePath));
+    incoming.sort();
+    relatedTests.sort();
+
+    final buf = StringBuffer('# Import Graph: `$rel`\n');
+    buf.writeln('\n## Outgoing imports (${outgoing.length})');
+    if (outgoing.isEmpty) {
+      buf.writeln('- (none)');
+    } else {
+      for (final imp in outgoing.take(50)) {
+        buf.writeln('- $imp');
+      }
+    }
+    buf.writeln('\n## Incoming importers / impact radius (${incoming.length}, scanned $scanned files)');
+    if (incoming.isEmpty) {
+      buf.writeln('- (none found)');
+    } else {
+      for (final inc in incoming.take(50)) {
+        buf.writeln('- $inc');
+      }
+      if (incoming.length > 50) {
+        buf.writeln('- … +${incoming.length - 50} more');
+      }
+    }
+    if (cycles.isNotEmpty) {
+      buf.writeln('\n## Direct Circular Imports (${cycles.length})');
+      for (final c in cycles) {
+        buf.writeln('- ⚠ $c');
+      }
+    }
+    if (relatedTests.isNotEmpty) {
+      buf.writeln('\n## Related Tests (${relatedTests.length})');
+      for (final t in relatedTests.take(20)) {
+        buf.writeln('- $t');
+      }
+    }
+    return RoxumToolExecutionResult(success: true, output: buf.toString().trim());
+  }
+
+  Future<RoxumToolExecutionResult> _formatCode({
+    List<String>? filePaths,
+    bool applyFixes = false,
+  }) async {
+    final runtime = _ref.read(runtimeServiceProvider);
+    final resolvedTargets = <String>[];
+    final originals = <String, String>{};
+    if (filePaths != null && filePaths.isNotEmpty) {
+      for (final fp in filePaths) {
+        final hp = _resolvePath(fp);
+        if (await File(hp).exists()) {
+          resolvedTargets.add(hp);
+          originals[hp] = await File(hp).readAsString();
+        }
+      }
+    }
+    final relArgs = resolvedTargets
+        .map((hp) => _shellQuote(_relativePath(hp)))
+        .join(' ');
+
+    String cmd;
+    String label;
+    if (await File(p.join(workspacePath, 'pubspec.yaml')).exists()) {
+      label = applyFixes ? 'dart fix + dart format' : 'dart format';
+      final fmt = relArgs.isNotEmpty ? 'dart format $relArgs' : 'dart format lib test';
+      cmd = applyFixes ? 'dart fix --apply && $fmt 2>&1' : '$fmt 2>&1';
+    } else if (await File(p.join(workspacePath, 'Cargo.toml')).exists()) {
+      label = 'cargo fmt';
+      cmd = 'cargo fmt 2>&1';
+    } else if (await File(p.join(workspacePath, 'package.json')).exists()) {
+      label = 'prettier';
+      final target = relArgs.isNotEmpty ? relArgs : '.';
+      cmd = 'npx --no-install prettier --write $target 2>&1';
+    } else if (await File(p.join(workspacePath, 'pyproject.toml')).exists() ||
+        await File(p.join(workspacePath, 'requirements.txt')).exists()) {
+      label = 'ruff/black';
+      final target = relArgs.isNotEmpty ? relArgs : '.';
+      cmd = applyFixes
+          ? '(ruff check --fix $target && ruff format $target) 2>&1 || black $target 2>&1'
+          : 'ruff format $target 2>&1 || black $target 2>&1';
+    } else if (await File(p.join(workspacePath, 'go.mod')).exists()) {
+      label = 'gofmt';
+      final target = relArgs.isNotEmpty ? relArgs : '.';
+      cmd = 'gofmt -w $target 2>&1';
+    } else {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'No recognized formatter detected in workspace.',
+      );
+    }
+
+    final res = await runtime.runCommandDetailed(
+      cmd,
+      workingDirectory: workspacePath,
+      timeout: const Duration(seconds: 120),
+    );
+    var changed = 0;
+    for (final entry in originals.entries) {
+      final f = File(entry.key);
+      if (!await f.exists()) continue;
+      final after = await f.readAsString();
+      if (after != entry.value) {
+        changed++;
+        await _recordAndWrite(
+          entry.key,
+          after,
+          existedBefore: true,
+          originalContent: entry.value,
+          runAutoDiagnostics: false,
+        );
+      }
+    }
+    final out = res.combined.trim();
+    final clipped = out.length > 3000 ? '${out.substring(0, 3000)}\n…' : out;
+    return RoxumToolExecutionResult(
+      success: res.exitCode == 0,
+      output:
+          '[$label | exit=${res.exitCode}${changed > 0 ? ' | reformatted $changed file(s)' : ''}]\n$clipped',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _inspectPackage({
+    required String packageName,
+    String? ecosystem,
+    bool readLocalSource = false,
+    String? sourceFile,
+  }) async {
+    if (packageName.isEmpty ||
+        !RegExp(r'^[@A-Za-z0-9._/-]+$').hasMatch(packageName)) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'Invalid packageName: "$packageName".',
+      );
+    }
+
+    var eco = ecosystem?.toLowerCase();
+    if (eco == null || eco.isEmpty) {
+      if (await File(p.join(workspacePath, 'pubspec.yaml')).exists()) {
+        eco = 'pub';
+      } else if (await File(p.join(workspacePath, 'package.json')).exists()) {
+        eco = 'npm';
+      } else if (await File(p.join(workspacePath, 'Cargo.toml')).exists()) {
+        eco = 'cargo';
+      } else if (await File(p.join(workspacePath, 'pyproject.toml')).exists() ||
+          await File(p.join(workspacePath, 'requirements.txt')).exists()) {
+        eco = 'pypi';
+      } else {
+        eco = 'pub';
+      }
+    }
+
+    final buf = StringBuffer('# Package: `$packageName` ($eco)\n');
+
+    // 1. Local lockfile / manifest version
+    String? localVersion;
+    if (eco == 'pub') {
+      final lock = File(p.join(workspacePath, 'pubspec.lock'));
+      if (await lock.exists()) {
+        final txt = await lock.readAsString();
+        final m = RegExp(
+          '\\n  ${RegExp.escape(packageName)}:\\n[\\s\\S]{0,400}?version:\\s*"([^"]+)"',
+        ).firstMatch(txt);
+        localVersion = m?.group(1);
+      }
+    } else if (eco == 'npm') {
+      final pkg = File(p.join(workspacePath, 'package.json'));
+      if (await pkg.exists()) {
+        try {
+          final m = jsonDecode(await pkg.readAsString()) as Map<String, dynamic>;
+          localVersion =
+              (m['dependencies'] as Map?)?[packageName]?.toString() ??
+              (m['devDependencies'] as Map?)?[packageName]?.toString();
+        } catch (_) {}
+      }
+    } else if (eco == 'cargo') {
+      final lock = File(p.join(workspacePath, 'Cargo.lock'));
+      if (await lock.exists()) {
+        final txt = await lock.readAsString();
+        final m = RegExp(
+          'name = "${RegExp.escape(packageName)}"\\nversion = "([^"]+)"',
+        ).firstMatch(txt);
+        localVersion = m?.group(1);
+      }
+    }
+    if (localVersion != null) {
+      buf.writeln('- Local version: `$localVersion`');
+    }
+
+    // 2. Live registry lookup
+    final url = switch (eco) {
+      'pub' => 'https://pub.dev/api/packages/${Uri.encodeComponent(packageName)}',
+      'npm' => 'https://registry.npmjs.org/${Uri.encodeComponent(packageName)}/latest',
+      'cargo' => 'https://crates.io/api/v1/crates/${Uri.encodeComponent(packageName)}',
+      'pypi' => 'https://pypi.org/pypi/${Uri.encodeComponent(packageName)}/json',
+      _ => '',
+    };
+    if (url.isNotEmpty) {
+      final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+      try {
+        final req = await client.getUrl(Uri.parse(url));
+        req.headers.set('User-Agent', 'QuantumIDE/1.8 (package-inspector)');
+        req.headers.set('Accept', 'application/json');
+        final resp = await req.close().timeout(const Duration(seconds: 10));
+        final body = await resp.transform(utf8.decoder).join();
+        if (resp.statusCode >= 200 && resp.statusCode < 300) {
+          final data = jsonDecode(body) as Map<String, dynamic>;
+          if (eco == 'pub') {
+            final latest = data['latest'] as Map?;
+            final pubspec = latest?['pubspec'] as Map?;
+            buf.writeln('- Latest version: `${latest?['version'] ?? '?'}`');
+            if (pubspec?['description'] != null) {
+              buf.writeln('- Description: ${pubspec!['description']}');
+            }
+            if (pubspec?['environment'] is Map) {
+              buf.writeln('- Environment: ${pubspec!['environment']}');
+            }
+            final repo = pubspec?['repository'] ?? pubspec?['homepage'];
+            if (repo != null) buf.writeln('- Docs/Repo: $repo');
+          } else if (eco == 'npm') {
+            buf.writeln('- Latest version: `${data['version'] ?? '?'}`');
+            if (data['description'] != null) {
+              buf.writeln('- Description: ${data['description']}');
+            }
+            if (data['homepage'] != null) {
+              buf.writeln('- Homepage: ${data['homepage']}');
+            }
+          } else if (eco == 'cargo') {
+            final crate = data['crate'] as Map?;
+            buf.writeln('- Latest version: `${crate?['max_stable_version'] ?? crate?['newest_version'] ?? '?'}`');
+            if (crate?['description'] != null) {
+              buf.writeln('- Description: ${crate!['description']}');
+            }
+            if (crate?['documentation'] != null) {
+              buf.writeln('- Docs: ${crate!['documentation']}');
+            }
+          } else if (eco == 'pypi') {
+            final info = data['info'] as Map?;
+            buf.writeln('- Latest version: `${info?['version'] ?? '?'}`');
+            if (info?['summary'] != null) {
+              buf.writeln('- Summary: ${info!['summary']}');
+            }
+            if (info?['requires_python'] != null) {
+              buf.writeln('- Requires Python: ${info!['requires_python']}');
+            }
+          }
+        } else {
+          buf.writeln('- Registry HTTP ${resp.statusCode}');
+        }
+      } catch (e) {
+        buf.writeln('- Registry lookup skipped/failed: $e');
+      } finally {
+        client.close(force: true);
+      }
+    }
+
+    // 3. Optional local installed source inspection
+    if (readLocalSource || (sourceFile != null && sourceFile.isNotEmpty)) {
+      Directory? pkgDir;
+      if (eco == 'npm') {
+        final d = Directory(p.join(workspacePath, 'node_modules', packageName));
+        if (await d.exists()) pkgDir = d;
+      } else if (eco == 'pub') {
+        final envCache = Platform.environment['PUB_CACHE'];
+        final home = Platform.environment['HOME'] ?? '';
+        final candidates = <String>[
+          if (envCache != null && envCache.isNotEmpty) p.join(envCache, 'hosted', 'pub.dev'),
+          if (home.isNotEmpty) p.join(home, '.pub-cache', 'hosted', 'pub.dev'),
+        ];
+        for (final base in candidates) {
+          final dir = Directory(base);
+          if (!await dir.exists()) continue;
+          if (localVersion != null) {
+            final exact = Directory(p.join(base, '$packageName-$localVersion'));
+            if (await exact.exists()) {
+              pkgDir = exact;
+              break;
+            }
+          }
+          try {
+            final matches = await dir
+                .list(followLinks: false)
+                .where(
+                  (e) =>
+                      e is Directory &&
+                      p.basename(e.path).startsWith('$packageName-'),
+                )
+                .toList();
+            if (matches.isNotEmpty) {
+              matches.sort((a, b) => b.path.compareTo(a.path));
+              pkgDir = matches.first as Directory;
+              break;
+            }
+          } catch (_) {}
+        }
+      }
+
+      if (pkgDir == null) {
+        buf.writeln('\nLocal package source directory not found in cache.');
+      } else if (sourceFile != null && sourceFile.isNotEmpty) {
+        final normalized = p.normalize(p.join(pkgDir.path, sourceFile));
+        if (!p.isWithin(pkgDir.path, normalized)) {
+          buf.writeln('\nRefused sourceFile outside package directory.');
+        } else {
+          final f = File(normalized);
+          if (await f.exists()) {
+            final raw = await f.readAsString();
+            final shown = raw.length > 4500
+                ? '${raw.substring(0, 4500)}\n… [truncated ${raw.length - 4500} chars]'
+                : raw;
+            buf.writeln('\n## Local Source: `$sourceFile`\n```dart\n$shown\n```');
+          } else {
+            buf.writeln('\nFile `$sourceFile` not found inside `${p.basename(pkgDir.path)}`.');
+          }
+        }
+      } else {
+        final libDir = Directory(p.join(pkgDir.path, 'lib'));
+        final scanRoot = await libDir.exists() ? libDir : pkgDir;
+        final files = <String>[];
+        try {
+          await for (final e in scanRoot.list(recursive: true, followLinks: false)) {
+            if (e is File) {
+              files.add(p.relative(e.path, from: pkgDir.path));
+              if (files.length >= 40) break;
+            }
+          }
+        } catch (_) {}
+        files.sort();
+        buf.writeln('\n## Local Source Files (${p.basename(pkgDir.path)})');
+        buf.writeln(files.map((f) => '- $f').join('\n'));
+      }
+    }
+
+    return RoxumToolExecutionResult(success: true, output: buf.toString().trim());
+  }
+
+  Future<RoxumToolExecutionResult> _inspectImage(String rawPath) async {
+    if (rawPath.trim().isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'filePath is required for inspectImage.',
+      );
+    }
+    final hostPath = _resolvePath(rawPath);
+    final file = File(hostPath);
+    if (!await file.exists()) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'Image not found: ${_relativePath(hostPath)}',
+      );
+    }
+    final ext = p.extension(hostPath).toLowerCase();
+    const supported = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'};
+    if (!supported.contains(ext)) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'Unsupported image format "$ext". Supported: ${supported.join(', ')}.',
+      );
+    }
+    final bytes = await file.readAsBytes();
+    if (bytes.isEmpty) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'Image file is empty: ${_relativePath(hostPath)}',
+      );
+    }
+    String dims = 'unknown dimensions';
+    try {
+      final decoded = img.decodeImage(bytes);
+      if (decoded != null) {
+        dims = '${decoded.width}x${decoded.height}px';
+      }
+    } catch (_) {}
+    final kb = (bytes.length / 1024).toStringAsFixed(1);
+    final note = bytes.length > 4 * 1024 * 1024
+        ? '\n(Image exceeds 4 MB vision inline limit; metadata only.)'
+        : '\n[UI_PREVIEW_FILE:$hostPath]';
+    return RoxumToolExecutionResult(
+      success: true,
+      output: 'Image `${_relativePath(hostPath)}`: $dims, $kb KB$note',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _saveMemory({
+    required String note,
+    bool global = false,
+  }) async {
+    final clean = note.trim();
+    if (clean.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'note must not be empty.',
+      );
+    }
+    try {
+      final path = await RoxumLearnedRules.addRule(
+        clean,
+        global: global,
+        workspace: workspacePath,
+      );
+      return RoxumToolExecutionResult(
+        success: true,
+        output:
+            'Saved to ${global ? 'global learned rules' : 'project memory'} ($path): "$clean"',
+      );
+    } catch (e) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'Failed to save memory: $e',
+      );
+    }
+  }
+
+  Future<RoxumToolExecutionResult> _recallMemory({String? query}) async {
+    final q = query?.trim().toLowerCase() ?? '';
+    final sections = <String>[];
+
+    Future<void> addFile(String title, File? file) async {
+      if (file == null || !await file.exists()) return;
+      final raw = (await file.readAsString()).trim();
+      if (raw.isEmpty) return;
+      if (q.isEmpty) {
+        sections.add('## $title\n$raw');
+      } else {
+        final matched = raw
+            .split('\n')
+            .where((l) => l.toLowerCase().contains(q))
+            .toList();
+        if (matched.isNotEmpty) {
+          sections.add('## $title (matching "$q")\n${matched.join('\n')}');
+        }
+      }
+    }
+
+    if (workspacePath.trim().isNotEmpty) {
+      await addFile(
+        'Project Memory (.quantum/agent_memory.md)',
+        File(p.join(workspacePath, '.quantum', 'agent_memory.md')),
+      );
+    }
+    await addFile('Global Learned Rules', RoxumLearnedRules.globalRulesFile());
+
+    if (sections.isEmpty) {
+      return RoxumToolExecutionResult(
+        success: true,
+        output: q.isEmpty
+            ? 'No saved memory entries yet.'
+            : 'No saved memory entries matching "$q".',
+      );
+    }
+    return RoxumToolExecutionResult(
+      success: true,
+      output: sections.join('\n\n'),
     );
   }
 }

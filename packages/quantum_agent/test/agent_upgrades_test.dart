@@ -134,4 +134,32 @@ void main() {
     expect(finished.reason, FinishReason.error);
     expect(provider.requests.length, 1);
   });
+
+  test('AgentLoop deduplicates repeated ToolCall events sharing the same call.id', () async {
+    final trace = <String>[];
+    final provider = _ScriptedProvider([
+      [
+        const ToolCallsEvent([
+          ToolCall(id: 'same_id_1', name: 'seqWrite', arguments: {'id': 'X'}),
+          ToolCall(id: 'same_id_1', name: 'seqWrite', arguments: {'id': 'X'}),
+        ]),
+        const StreamDone(),
+      ],
+      [
+        const TextDelta('Done once.'),
+        const StreamDone(),
+      ],
+    ]);
+    final loop = AgentLoop(
+      provider: provider,
+      model: 'test',
+      tools: [_SeqWriteTool(trace)],
+      permissions: PermissionPolicy(mode: PermissionMode.autonomous),
+    );
+    final events = await loop.run([const Message.user('go')]).toList();
+    final completed = events.whereType<ToolCompleted>().toList();
+    expect(completed.length, 1);
+    expect(completed.single.outcome.isError, isFalse);
+    expect(trace, ['seq:X']);
+  });
 }

@@ -51,6 +51,27 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     requiresWriteAccess: true,
   ),
   AgenticToolSpec(
+    name: 'applyPatch',
+    label: 'Мультифайловый патч',
+    description:
+        'Атомарно применяет патч (unified diff или список правок) сразу к нескольким файлам за 1 шаг.',
+    requiresWriteAccess: true,
+  ),
+  AgenticToolSpec(
+    name: 'projectOverview',
+    label: 'Паспорт проекта',
+    description:
+        'За 1 вызов собирает структуру проекта, стек/SDK, крупные файлы, TODO и git-статус.',
+    requiresWriteAccess: false,
+  ),
+  AgenticToolSpec(
+    name: 'importGraph',
+    label: 'Граф импортов / влияние',
+    description:
+        'Показывает исходящие импорты файла, кто импортирует его (обратные ссылки), циклы и связанные тесты.',
+    requiresWriteAccess: false,
+  ),
+  AgenticToolSpec(
     name: 'listFiles',
     label: 'Список файлов',
     description: 'Показывает файлы и папки в директории.',
@@ -93,12 +114,14 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     label: 'Удаление файла',
     description: 'Удаляет файл из проекта.',
     requiresWriteAccess: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'renamePath',
     label: 'Переименование',
     description: 'Переименовывает или перемещает файл/папку.',
     requiresWriteAccess: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'gitStatus',
@@ -118,6 +141,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description:
         'Создаёт git-коммит-снимок текущего состояния перед рискованными операциями.',
     requiresWriteAccess: true,
+    deferredByDefault: true,
   ),
   // Дополнительные инструменты (можно включить вручную, всегда поддерживаются при вызове)
   AgenticToolSpec(
@@ -162,6 +186,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     label: 'Git commit',
     description: 'Коммитит текущие изменения репозитория одним сообщением.',
     requiresWriteAccess: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'httpRequest',
@@ -436,12 +461,13 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Безопасно переименовывает символ по всему проекту через textDocument/rename.',
     requiresWriteAccess: true,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'lspCodeActions',
     label: 'LSP: быстрые исправления',
     description:
-        'Возвращает доступные Quick Fix и рефакторинги LSP для диапазона строк.',
+        'Возвращает и применяет (applyIndex) доступные Quick Fix и рефакторинги LSP для диапазона строк.',
     requiresWriteAccess: false,
     defaultEnabled: true,
     deferredByDefault: true,
@@ -461,6 +487,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Откатывает рабочие файлы к указанному коммиту/чекпоинту (или конкретным файлам).',
     requiresWriteAccess: true,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'gitBranch',
@@ -469,6 +496,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Управление ветками (list/create/checkout/merge/delete), включая интеграцию worktree-субагентов.',
     requiresWriteAccess: true,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'gitBlame',
@@ -500,6 +528,51 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     label: 'GenUI / A2UI виджет в чате',
     description:
         'Рендерит интерактивный Flutter-виджет из доверенного каталога IDE (форма настроек, чек-лист ханков, метрики/график, кнопки действий).',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'formatCode',
+    label: 'Форматирование кода',
+    description:
+        'Автоматически форматирует файлы проекта (dart format / dart fix, rustfmt, prettier, ruff, gofmt).',
+    requiresWriteAccess: true,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'inspectPackage',
+    label: 'Инспектор пакета (pub/npm/cargo/pypi)',
+    description:
+        'Показывает актуальную и локальную версию пакета, описание, документацию и исходники из кэша/lockfile.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'inspectImage',
+    label: 'Просмотр изображения (Vision)',
+    description:
+        'Читает размеры/метаданные картинки из проекта и передаёт её в vision-контекст для визуального анализа.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'saveMemory',
+    label: 'Сохранить в память',
+    description:
+        'Сохраняет архитектурное решение, грабли сборки или правило стиля в память проекта (.quantum/agent_memory.md) или глобально.',
+    requiresWriteAccess: true,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'recallMemory',
+    label: 'Прочитать память',
+    description:
+        'Читает и ищет сохранённые правила и заметки проекта/пользователя из памяти агента.',
     requiresWriteAccess: false,
     defaultEnabled: true,
     deferredByDefault: true,

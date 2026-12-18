@@ -50,6 +50,7 @@ class LspService {
   final Map<String, int> _serverVersions = {};
   final Set<String> _openedDocs = {};
   final Map<String, Timer> _didChangeTimers = {};
+  final Map<String, List<Map<String, dynamic>>> _lastRawDiagnostics = {};
 
   LspService(this.ref);
 
@@ -482,6 +483,11 @@ class LspService {
     final diagnosticsJson = params['diagnostics'] as List;
     final cappedJson =
         diagnosticsJson.length > 100 ? diagnosticsJson.take(100) : diagnosticsJson;
+
+    _lastRawDiagnostics[hostPath] = [
+      for (final item in cappedJson)
+        if (item is Map) Map<String, dynamic>.from(item),
+    ];
 
     final diagnostics = cappedJson.map((d) {
       final start = d['range']['start'];
@@ -935,13 +941,28 @@ class LspService {
 
     final guestPath = PathMapper.mapToGuest(path, filesDirPath);
 
+    final rawDiags = _lastRawDiagnostics[path] ?? const <Map<String, dynamic>>[];
+    final matchingDiags = <Map<String, dynamic>>[];
+    for (final d in rawDiags) {
+      final range = d['range'];
+      if (range is Map) {
+        final ds = (range['start'] is Map ? range['start']['line'] : null) as num?;
+        final de = (range['end'] is Map ? range['end']['line'] : null) as num?;
+        if (ds != null && de != null) {
+          if (de.toInt() >= startLine && ds.toInt() <= endLine) {
+            matchingDiags.add(d);
+          }
+        }
+      }
+    }
+
     final result = await _sendRequestForServer(key, 'textDocument/codeAction', {
       'textDocument': {'uri': Uri.file(guestPath).toString()},
       'range': {
         'start': {'line': startLine, 'character': startColumn},
         'end': {'line': endLine, 'character': endColumn},
       },
-      'context': {'diagnostics': []},
+      'context': {'diagnostics': matchingDiags},
     });
 
     if (result == null || result is! List) return [];
@@ -951,7 +972,12 @@ class LspService {
       return CodeAction(
         title: map['title'] as String? ?? '',
         kind: map['kind'] as String?,
-        command: map['command'] as Map<String, dynamic>?,
+        command: map['command'] is Map
+            ? Map<String, dynamic>.from(map['command'] as Map)
+            : null,
+        edit: map['edit'] is Map
+            ? Map<String, dynamic>.from(map['edit'] as Map)
+            : null,
       );
     }).toList();
   }
@@ -1196,6 +1222,7 @@ class CodeAction {
   final String title;
   final String? kind;
   final Map<String, dynamic>? command;
+  final Map<String, dynamic>? edit;
 
-  const CodeAction({required this.title, this.kind, this.command});
+  const CodeAction({required this.title, this.kind, this.command, this.edit});
 }

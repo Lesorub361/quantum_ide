@@ -77,6 +77,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
   bool _isListeningVoice = false;
   bool _showScrollToBottom = false;
   String? _dismissedActiveFilePath;
+  final Set<String> _expandedFooterTurnIds = {};
   final GlobalKey _composerKey = GlobalKey();
 
   static const List<({String cmd, String desc, bool needsArg})> _slashCommands =
@@ -1441,24 +1442,40 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
   }) {
     final l10n = AppLocalizations.of(context)!;
     return Container(
-      height: 42,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      height: 46,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Row(
         children: [
-          // Clickable session title -> opens chat history
+          // Clickable session title pill -> opens chat history
           Expanded(
             child: InkWell(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(11),
               onTap: () => _showHistoryDialog(context, chatState, accentColor),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                decoration: BoxDecoration(
+                  color: textColor.withValues(alpha: 0.045),
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(
+                    color: textColor.withValues(alpha: 0.08),
+                  ),
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      LucideIcons.message_square,
-                      size: 15,
-                      color: accentColor,
+                    Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        LucideIcons.sparkles,
+                        size: 12,
+                        color: accentColor,
+                      ),
                     ),
                     const SizedBox(width: 7),
                     Flexible(
@@ -1469,6 +1486,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 13.5,
+                          letterSpacing: -0.1,
                           color: textColor,
                         ),
                       ),
@@ -1480,6 +1498,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               ),
             ),
           ),
+          const SizedBox(width: 4),
           // New chat
           IconButton(
             onPressed: () =>
@@ -1813,41 +1832,48 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
               ),
             ),
 
-          // Unified Composer Card
+          // Unified Adaptive Mobile-First Composer Card
           AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: const Duration(milliseconds: 180),
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: surfaceColor,
-              borderRadius: BorderRadius.circular(16),
+              color: isDark
+                  ? Color.lerp(surfaceColor, Colors.white, 0.025)
+                  : surfaceColor,
+              borderRadius: BorderRadius.circular(20),
               border: Border.all(
                 color: _isInputFocused
                     ? accentColor.withValues(alpha: 0.65)
-                    : textColor.withValues(alpha: 0.14),
+                    : textColor.withValues(alpha: isDark ? 0.13 : 0.11),
                 width: _isInputFocused ? 1.25 : 1,
               ),
-              boxShadow: _isInputFocused
-                  ? [
-                      BoxShadow(
-                        color: accentColor.withValues(alpha: 0.10),
-                        blurRadius: 10,
-                        spreadRadius: 0.5,
-                      ),
-                    ]
-                  : null,
+              boxShadow: [
+                BoxShadow(
+                  color: _isInputFocused
+                      ? accentColor.withValues(alpha: 0.12)
+                      : Colors.black.withValues(alpha: isDark ? 0.24 : 0.05),
+                  blurRadius: _isInputFocused ? 16 : 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Context meter above the input field (was a pill in the
-                // bottom bar; now a slim, always-visible usage strip).
-                _buildContextMeter(
+                // Top sleek strip: hairline context fill bar + Mode + Model + compact Context pill
+                _buildComposerTopStrip(
+                  context: context,
                   chatState: chatState,
+                  models: models,
                   selectedModel: selectedModel,
                   hasOpenRouterKey: hasOpenRouterKey,
                   textColor: textColor,
                   mutedColor: mutedColor,
                   accentColor: accentColor,
+                  surfaceColor: surfaceColor,
+                  isDark: isDark,
+                  l10n: l10n,
                 ),
                 // Top context / attachments strip
                 if (hasTopChips)
@@ -2176,15 +2202,15 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 // Center: Clean full-width TextField (explicitly overrides global
                 // InputDecorationTheme filled/OutlineInputBorder to avoid double-box borders).
                 Padding(
-                  padding: EdgeInsets.fromLTRB(12, hasTopChips ? 4 : 8, 12, 4),
+                  padding: EdgeInsets.fromLTRB(14, hasTopChips ? 4 : 7, 14, 3),
                   child: TextField(
                     controller: _promptController,
                     focusNode: _promptFocusNode,
                     cursorColor: accentColor,
                     style: TextStyle(
                       color: textColor,
-                      fontSize: 13.5,
-                      height: 1.4,
+                      fontSize: 14,
+                      height: 1.42,
                     ),
                     minLines: 1,
                     maxLines: 5,
@@ -2198,8 +2224,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         RoxumChatMode.ask => l10n.askAboutCodeHint,
                       },
                       hintStyle: TextStyle(
-                        color: mutedColor.withValues(alpha: 0.65),
-                        fontSize: 13,
+                        color: mutedColor.withValues(alpha: 0.62),
+                        fontSize: 13.5,
                       ),
                       filled: false,
                       fillColor: Colors.transparent,
@@ -2211,156 +2237,163 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       errorBorder: InputBorder.none,
                       focusedErrorBorder: InputBorder.none,
                       isDense: true,
-                      contentPadding: const EdgeInsets.fromLTRB(2, 3, 2, 3),
+                      contentPadding: const EdgeInsets.fromLTRB(0, 3, 0, 3),
                     ),
                   ),
                 ),
 
-                // Bottom action bar inside card (height 40px)
-                Container(
-                  height: 40,
-                  padding: const EdgeInsets.fromLTRB(8, 0, 6, 0),
+                // Bottom action bar inside card (spacious, zero collision on mobile)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 2, 8, 7),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _composerIconBtn(
-                            icon: LucideIcons.at_sign,
-                            tooltip: 'Контекст: @terminal, @errors, @diff, @file, @skill',
-                            color: _mentionQuery.isNotEmpty
-                                ? accentColor
-                                : mutedColor,
-                            onTap: chatState.isGenerating
-                                ? null
-                                : () {
-                                    final raw = _promptController.text;
-                                    final prefix = raw.isEmpty || raw.endsWith(' ')
-                                        ? raw
-                                        : '$raw ';
-                                    final next = '$prefix@';
-                                    _promptController.value = TextEditingValue(
-                                      text: next,
-                                      selection: TextSelection.collapsed(
-                                        offset: next.length,
-                                      ),
-                                    );
-                                    _promptFocusNode.requestFocus();
-                                  },
-                          ),
-                          const SizedBox(width: 2),
-                          _composerIconBtn(
-                            icon: LucideIcons.paperclip,
-                            tooltip: l10n.attachFileTooltip,
-                            color: mutedColor,
-                            onTap: chatState.isGenerating
-                                ? null
-                                : () => _pickAttachment(imagesOnly: false),
-                          ),
-                          const SizedBox(width: 2),
-                          _composerIconBtn(
-                            icon: LucideIcons.image,
-                            tooltip: l10n.attachPhotoTooltip,
-                            color: mutedColor,
-                            onTap: chatState.isGenerating
-                                ? null
-                                : () => _pickAttachment(imagesOnly: true),
-                          ),
-                          if (VoiceInputService.isSupported) ...[
-                            const SizedBox(width: 2),
-                            _composerIconBtn(
-                              icon: LucideIcons.mic,
-                              tooltip: _isListeningVoice
-                                  ? 'Слушаю речь…'
-                                  : 'Голосовой ввод (Android)',
-                              color: _isListeningVoice
-                                  ? Colors.redAccent
-                                  : mutedColor,
-                              onTap: chatState.isGenerating
-                                  ? null
-                                  : _startVoiceDictation,
-                            ),
-                          ],
-                          const SizedBox(width: 2),
-                          Builder(
-                            builder: (_) {
-                              final internetOn =
-                                  (chatState.toolSelections['webSearch'] ??
-                                      true) ||
-                                  (chatState.toolSelections['fetchWebPage'] ??
-                                      true);
-                              const webBlue = Color(0xFF0EA5E9);
-                              return Tooltip(
-                                message: internetOn
-                                    ? 'Интернет включён (поиск и чтение веб-страниц)'
-                                    : 'Интернет выключен (нажмите, чтобы включить)',
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(8),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _composerIconBtn(
+                                icon: LucideIcons.at_sign,
+                                tooltip: 'Контекст: @terminal, @errors, @diff, @file, @skill',
+                                color: _mentionQuery.isNotEmpty
+                                    ? accentColor
+                                    : mutedColor,
+                                active: _mentionQuery.isNotEmpty,
+                                accentColor: accentColor,
+                                onTap: chatState.isGenerating
+                                    ? null
+                                    : () {
+                                        final raw = _promptController.text;
+                                        final prefix = raw.isEmpty || raw.endsWith(' ')
+                                            ? raw
+                                            : '$raw ';
+                                        final next = '$prefix@';
+                                        _promptController.value = TextEditingValue(
+                                          text: next,
+                                          selection: TextSelection.collapsed(
+                                            offset: next.length,
+                                          ),
+                                        );
+                                        _promptFocusNode.requestFocus();
+                                      },
+                              ),
+                              const SizedBox(width: 4),
+                              _composerIconBtn(
+                                icon: LucideIcons.paperclip,
+                                tooltip: l10n.attachFileTooltip,
+                                color: mutedColor,
+                                onTap: chatState.isGenerating
+                                    ? null
+                                    : () => _pickAttachment(imagesOnly: false),
+                              ),
+                              const SizedBox(width: 4),
+                              _composerIconBtn(
+                                icon: LucideIcons.image,
+                                tooltip: l10n.attachPhotoTooltip,
+                                color: mutedColor,
+                                onTap: chatState.isGenerating
+                                    ? null
+                                    : () => _pickAttachment(imagesOnly: true),
+                              ),
+                              if (VoiceInputService.isSupported) ...[
+                                const SizedBox(width: 4),
+                                _composerIconBtn(
+                                  icon: LucideIcons.mic,
+                                  tooltip: _isListeningVoice
+                                      ? 'Слушаю речь…'
+                                      : 'Голосовой ввод (Android)',
+                                  color: _isListeningVoice
+                                      ? Colors.redAccent
+                                      : mutedColor,
+                                  active: _isListeningVoice,
+                                  accentColor: Colors.redAccent,
                                   onTap: chatState.isGenerating
                                       ? null
-                                      : () => ref
-                                            .read(roxumChatProvider.notifier)
-                                            .toggleInternetAccess(!internetOn),
-                                  child: Container(
-                                    width: 24,
-                                    height: 24,
-                                    decoration: BoxDecoration(
-                                      color: internetOn
-                                          ? webBlue.withValues(alpha: 0.14)
-                                          : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(7),
-                                      border: internetOn
-                                          ? Border.all(
-                                              color: webBlue.withValues(
-                                                alpha: 0.35,
-                                              ),
-                                            )
-                                          : null,
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: Icon(
-                                      LucideIcons.globe,
-                                      size: 14.5,
-                                      color: chatState.isGenerating
-                                          ? (internetOn ? webBlue : mutedColor)
-                                                .withValues(alpha: 0.4)
-                                          : (internetOn ? webBlue : mutedColor),
-                                    ),
-                                  ),
+                                      : _startVoiceDictation,
                                 ),
-                              );
-                            },
+                              ],
+                              const SizedBox(width: 4),
+                              Builder(
+                                builder: (_) {
+                                  final internetOn =
+                                      (chatState.toolSelections['webSearch'] ??
+                                          true) ||
+                                      (chatState.toolSelections['fetchWebPage'] ??
+                                          true);
+                                  const webBlue = Color(0xFF0EA5E9);
+                                  return Tooltip(
+                                    message: internetOn
+                                        ? 'Интернет включён (поиск и чтение веб-страниц)'
+                                        : 'Интернет выключен (нажмите, чтобы включить)',
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(10),
+                                      onTap: chatState.isGenerating
+                                          ? null
+                                          : () => ref
+                                                .read(roxumChatProvider.notifier)
+                                                .toggleInternetAccess(!internetOn),
+                                      child: Container(
+                                        height: 30,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: internetOn
+                                              ? webBlue.withValues(alpha: 0.14)
+                                              : textColor.withValues(alpha: 0.04),
+                                          borderRadius: BorderRadius.circular(10),
+                                          border: Border.all(
+                                            color: internetOn
+                                                ? webBlue.withValues(alpha: 0.35)
+                                                : textColor.withValues(alpha: 0.08),
+                                          ),
+                                        ),
+                                        alignment: Alignment.center,
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              LucideIcons.globe,
+                                              size: 14,
+                                              color: chatState.isGenerating
+                                                  ? (internetOn ? webBlue : mutedColor)
+                                                        .withValues(alpha: 0.4)
+                                                  : (internetOn ? webBlue : mutedColor),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              'Web',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: chatState.isGenerating
+                                                    ? (internetOn ? webBlue : mutedColor)
+                                                          .withValues(alpha: 0.4)
+                                                    : (internetOn ? webBlue : mutedColor),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                      const SizedBox(width: 4),
-                      _buildCompactModePill(
-                        mode: chatState.chatMode,
-                        textColor: textColor,
-                        accentColor: accentColor,
-                        isDark: isDark,
-                        l10n: l10n,
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: _buildCompactModelPill(
-                          context: context,
-                          models: models,
-                          selectedModel: selectedModel,
-                          isRefreshing: chatState.isRefreshingModels,
-                          textColor: textColor,
-                          mutedColor: mutedColor,
-                          accentColor: accentColor,
-                          surfaceColor: surfaceColor,
-                          isDark: isDark,
-                          l10n: l10n,
                         ),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 8),
                       Builder(
                         builder: (btnContext) {
                           final queueReady = chatState.isGenerating && canSend;
+                          final activeBtnColor = chatState.isGenerating
+                              ? Colors.redAccent
+                              : (canSend
+                                    ? accentColor
+                                    : textColor.withValues(alpha: 0.10));
                           return Tooltip(
                             message: chatState.isGenerating
                                 ? (queueReady
@@ -2371,40 +2404,53 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                               onLongPress: queueReady
                                   ? () => _openQueueMenu(btnContext)
                                   : null,
-                              child: Material(
-                                color: chatState.isGenerating
-                                    ? Colors.redAccent
-                                    : (canSend
-                                          ? accentColor
-                                          : textColor.withValues(alpha: 0.12)),
-                                shape: const CircleBorder(),
-                                child: InkWell(
-                                  customBorder: const CircleBorder(),
-                                  onTap: chatState.isGenerating
-                                      ? () => ref
-                                            .read(roxumChatProvider.notifier)
-                                            .stopGeneration()
-                                      : (canSend ? _sendPrompt : null),
-                                  child: SizedBox(
-                                    width: 32,
-                                    height: 32,
-                                    child: Icon(
-                                      chatState.isGenerating
-                                          ? Icons.stop_rounded
-                                          : LucideIcons.arrow_up,
-                                      size: 17,
-                                      color: chatState.isGenerating
-                                          ? Colors.white
-                                          : (canSend
-                                                ? (ThemeData.estimateBrightnessForColor(
-                                                            accentColor,
-                                                          ) ==
-                                                          Brightness.dark
-                                                      ? Colors.white
-                                                      : const Color(0xFF0F172A))
-                                                : mutedColor.withValues(
-                                                    alpha: 0.5,
-                                                  )),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 160),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  boxShadow: (canSend || chatState.isGenerating)
+                                      ? [
+                                          BoxShadow(
+                                            color: activeBtnColor.withValues(
+                                              alpha: 0.34,
+                                            ),
+                                            blurRadius: 10,
+                                            offset: const Offset(0, 2),
+                                          ),
+                                        ]
+                                      : null,
+                                ),
+                                child: Material(
+                                  color: activeBtnColor,
+                                  shape: const CircleBorder(),
+                                  child: InkWell(
+                                    customBorder: const CircleBorder(),
+                                    onTap: chatState.isGenerating
+                                        ? () => ref
+                                              .read(roxumChatProvider.notifier)
+                                              .stopGeneration()
+                                        : (canSend ? _sendPrompt : null),
+                                    child: SizedBox(
+                                      width: 34,
+                                      height: 34,
+                                      child: Icon(
+                                        chatState.isGenerating
+                                            ? Icons.stop_rounded
+                                            : LucideIcons.arrow_up,
+                                        size: 18,
+                                        color: chatState.isGenerating
+                                            ? Colors.white
+                                            : (canSend
+                                                  ? (ThemeData.estimateBrightnessForColor(
+                                                              accentColor,
+                                                            ) ==
+                                                            Brightness.dark
+                                                        ? Colors.white
+                                                        : const Color(0xFF0F172A))
+                                                  : mutedColor.withValues(
+                                                      alpha: 0.45,
+                                                    )),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -2429,18 +2475,29 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     required String tooltip,
     required Color color,
     required VoidCallback? onTap,
+    bool active = false,
+    Color? accentColor,
   }) {
+    final tint = accentColor ?? color;
     return Tooltip(
       message: tooltip,
       child: InkWell(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
         onTap: onTap,
-        child: SizedBox(
-          width: 20,
-          height: 26,
+        child: Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: active ? tint.withValues(alpha: 0.14) : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+            border: active
+                ? Border.all(color: tint.withValues(alpha: 0.32))
+                : null,
+          ),
+          alignment: Alignment.center,
           child: Icon(
             icon,
-            size: 16,
+            size: 15.5,
             color: onTap == null ? color.withValues(alpha: 0.35) : color,
           ),
         ),
@@ -2562,18 +2619,18 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
             borderRadius: BorderRadius.circular(14),
             onTap: () => _openAgentMenu(pillContext, accentColor),
             child: Container(
-              height: 26,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              height: 28,
+              padding: const EdgeInsets.symmetric(horizontal: 9),
               decoration: BoxDecoration(
                 color: hasAccent
-                    ? pillColor.withValues(alpha: 0.16)
+                    ? pillColor.withValues(alpha: 0.15)
                     : (isDark
                           ? Colors.white.withValues(alpha: 0.06)
                           : Colors.black.withValues(alpha: 0.05)),
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: hasAccent
-                      ? pillColor.withValues(alpha: 0.42)
+                      ? pillColor.withValues(alpha: 0.38)
                       : textColor.withValues(alpha: 0.12),
                 ),
               ),
@@ -3081,12 +3138,12 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         borderRadius: BorderRadius.circular(14),
         onTap: () => showAiConnectionsSheet(context, ref),
         child: Container(
-          height: 26,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          height: 28,
+          padding: const EdgeInsets.symmetric(horizontal: 9),
           decoration: BoxDecoration(
-            color: Colors.orange.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.orange.withValues(alpha: 0.45)),
+            color: Colors.orange.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.orange.withValues(alpha: 0.42)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -3096,9 +3153,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 size: 12,
                 color: Colors.orangeAccent,
               ),
-              const SizedBox(width: 4),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 108),
+              const SizedBox(width: 5),
+              Flexible(
                 child: Text(
                   l10n.connectApiLabel,
                   maxLines: 1,
@@ -3117,7 +3173,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     }
 
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(10),
       onTap: () => _showComposerMenu(
         models: models,
         selectedModel: selectedModel,
@@ -3128,33 +3184,26 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         isDark: isDark,
       ),
       child: Container(
-        height: 26,
+        height: 28,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
-          color: textColor.withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: textColor.withValues(alpha: 0.11)),
+          color: textColor.withValues(alpha: 0.055),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: textColor.withValues(alpha: 0.10)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             _modelAvatar(selectedModel, size: 16),
-            const SizedBox(width: 5),
-            // Short label: provider already shown by the avatar badge, so
-            // strip a redundant "Provider: " prefix (OpenRouter names look
-            // like "DeepSeek: DeepSeek V4.1 Flash 1017" and truncated to
-            // "DeepSeek: Dee…" before). Capped box ellipsizes predictably
-            // inside the composer's Flexible slot instead of overflowing
-            // under the send button on narrow panels.
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 104),
+            const SizedBox(width: 6),
+            Flexible(
               child: Text(
                 _shortModelLabel(selectedModel.name),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 11.5,
-                  color: textColor.withValues(alpha: 0.9),
+                  color: textColor.withValues(alpha: 0.92),
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -3167,7 +3216,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 child: CircularProgressIndicator(strokeWidth: 1.5),
               ),
             ] else ...[
-              const SizedBox(width: 2),
+              const SizedBox(width: 3),
               Icon(LucideIcons.chevron_down, size: 12, color: mutedColor),
             ],
           ],
@@ -3176,18 +3225,23 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     );
   }
 
-  /// Compact context-usage meter shown above the input field: last turn's
-  /// prompt/completion/reasoning tokens plus % of the selected model's
-  /// context window. Tap opens the detailed telemetry sheet.
-  Widget _buildContextMeter({
+  /// Sleek 2-in-1 top strip inside the composer card:
+  /// 1) Razor-thin 2.5px context usage progress bar along the top edge
+  /// 2) One compact row with [Mode] [Expanded Model Selector] [Compact Context Pill]
+  /// Tap on the context pill opens the full usage telemetry sheet.
+  Widget _buildComposerTopStrip({
+    required BuildContext context,
     required RoxumChatState chatState,
+    required List<RoxumModelOption> models,
     required RoxumModelOption? selectedModel,
     required bool hasOpenRouterKey,
     required Color textColor,
     required Color mutedColor,
     required Color accentColor,
+    required Color surfaceColor,
+    required bool isDark,
+    required AppLocalizations l10n,
   }) {
-    if (selectedModel == null) return const SizedBox.shrink();
     final turns = chatState.currentSession.turns;
     RoxumConversationTurn? last;
     for (final t in turns.reversed) {
@@ -3197,25 +3251,15 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
       }
     }
     final session = chatState.sessionUsage;
-    final completion = session.completionTokens > 0
-        ? session.completionTokens
-        : (last?.usage.completionTokens ?? 0);
-    final cached = session.cachedTokens > 0
-        ? session.cachedTokens
-        : (last?.usage.cachedTokens ?? 0);
     final prompt = session.promptTokens > 0
         ? session.promptTokens
         : (last?.usage.promptTokens ?? 0);
-    // Actual context window occupancy = latest single LLM call (continuous
-    // across turns thanks to live session wire history).
     var currentContext =
         (last != null && last.usage.lastContextTokens > 0)
             ? last.usage.lastContextTokens
             : (session.lastContextTokens > 0
                   ? session.lastContextTokens
                   : prompt);
-    // Failed requests report zero usage: fall back to the pre-flight
-    // estimate (system + tools + history) instead of a misleading "0".
     var contextEstimated = false;
     if (currentContext == 0 && last != null) {
       final est =
@@ -3227,139 +3271,118 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         contextEstimated = true;
       }
     }
-    var reasoning = session.reasoningTokens > 0
-        ? session.reasoningTokens
-        : (last?.usage.reasoningTokens ?? 0);
-    var reasoningEstimated = false;
-    if (reasoning == 0 && (last?.reasoningText.isNotEmpty ?? false)) {
-      reasoning = last!.reasoningText.length ~/ 4;
-      reasoningEstimated = true;
-    }
-    final window = selectedModel.contextWindowTokens;
+    final window = selectedModel?.contextWindowTokens ?? 0;
     final pct = window > 0 ? (currentContext / window).clamp(0.0, 1.0) : 0.0;
-    final cachePct = prompt > 0 && cached > 0
-        ? ((cached / prompt) * 100).round().clamp(0, 100)
-        : 0;
-    final showSessionSpend =
-        session.totalTokens > currentContext && currentContext > 0;
     String fmt(int v) => RoxumModelOption.formatTokenCount(v);
-
-    Widget seg(IconData icon, String label, Color color) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 11, color: color),
-        const SizedBox(width: 3),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w500,
-            color: textColor.withValues(alpha: 0.8),
-          ),
-        ),
-      ],
-    );
 
     final barColor = pct > 0.9
         ? Colors.redAccent
         : (pct > 0.7 ? const Color(0xFFF59E0B) : accentColor);
-
-    final hasUsage =
-        currentContext > 0 || completion > 0 || reasoning > 0 || prompt > 0;
-    final subtitleParts = <String>[
-      if (hasUsage)
-        '${contextEstimated ? '~' : ''}${fmt(currentContext)} / ${fmt(window)} · ${(pct * 100).round()}% окна'
-      else
-        'ещё нет запросов в этой сессии',
-      if (hasUsage && showSessionSpend) 'сессия: ${fmt(session.totalTokens)}',
-      if (hasUsage && cachePct > 0) 'кэш $cachePct%',
-    ];
-
+    final hasUsage = currentContext > 0;
     final canCompact = turns.length >= 2 && !chatState.isGenerating;
-    return InkWell(
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
-      onTap: () => _showUsageTelemetrySheet(
-        context: context,
-        hasOpenRouterKey: hasOpenRouterKey,
-        accentColor: accentColor,
-        selectedModel: selectedModel,
-        currentContextTokens: currentContext,
-      ),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 7, 12, 7),
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(color: textColor.withValues(alpha: 0.07)),
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (selectedModel != null)
+          LinearProgressIndicator(
+            value: hasUsage ? pct.clamp(0.02, 1.0) : 0.0,
+            minHeight: 2.5,
+            backgroundColor: textColor.withValues(alpha: 0.06),
+            valueColor: AlwaysStoppedAnimation(barColor),
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(LucideIcons.gauge, size: 12, color: barColor),
-                const SizedBox(width: 5),
-                Text(
-                  'Контекст',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: mutedColor,
-                  ),
-                ),
-                const Spacer(),
-                if (hasUsage) ...[
-                  seg(
-                    LucideIcons.arrow_down,
-                    '${contextEstimated ? '~' : ''}${fmt(currentContext)}',
-                    const Color(0xFF38BDF8),
-                  ),
-                  if (cached > 0) ...[
-                    const SizedBox(width: 9),
-                    seg(LucideIcons.zap, fmt(cached), const Color(0xFF10B981)),
-                  ],
-                  const SizedBox(width: 9),
-                  seg(
-                    LucideIcons.arrow_up,
-                    fmt(completion),
-                    const Color(0xFF22C55E),
-                  ),
-                  const SizedBox(width: 9),
-                  seg(
-                    LucideIcons.brain,
-                    '${reasoningEstimated ? '~' : ''}${fmt(reasoning)}',
-                    const Color(0xFFA78BFA),
-                  ),
-                ],
-              ],
+        Container(
+          padding: const EdgeInsets.fromLTRB(8, 7, 8, 5),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: textColor.withValues(alpha: 0.06)),
             ),
-            const SizedBox(height: 5),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(
-                value: pct,
-                minHeight: 3,
-                backgroundColor: textColor.withValues(alpha: 0.1),
-                valueColor: AlwaysStoppedAnimation(barColor),
+          ),
+          child: Row(
+            children: [
+              _buildCompactModePill(
+                mode: chatState.chatMode,
+                textColor: textColor,
+                accentColor: accentColor,
+                isDark: isDark,
+                l10n: l10n,
               ),
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    subtitleParts.join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 10.5, color: mutedColor),
+              const SizedBox(width: 6),
+              Expanded(
+                child: _buildCompactModelPill(
+                  context: context,
+                  models: models,
+                  selectedModel: selectedModel,
+                  isRefreshing: chatState.isRefreshingModels,
+                  textColor: textColor,
+                  mutedColor: mutedColor,
+                  accentColor: accentColor,
+                  surfaceColor: surfaceColor,
+                  isDark: isDark,
+                  l10n: l10n,
+                ),
+              ),
+              if (selectedModel != null) ...[
+                const SizedBox(width: 6),
+                Tooltip(
+                  message: hasUsage
+                      ? 'Контекст: ${contextEstimated ? '~' : ''}${fmt(currentContext)} / ${fmt(window)} (${(pct * 100).round()}%) — нажмите для деталей'
+                      : 'Окно контекста: ${fmt(window)} — нажмите для телеметрии',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => _showUsageTelemetrySheet(
+                      context: context,
+                      hasOpenRouterKey: hasOpenRouterKey,
+                      accentColor: accentColor,
+                      selectedModel: selectedModel,
+                      currentContextTokens: currentContext,
+                    ),
+                    child: Container(
+                      height: 28,
+                      padding: const EdgeInsets.symmetric(horizontal: 7),
+                      decoration: BoxDecoration(
+                        color: hasUsage
+                            ? barColor.withValues(alpha: 0.11)
+                            : textColor.withValues(alpha: 0.045),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: hasUsage
+                              ? barColor.withValues(alpha: 0.28)
+                              : textColor.withValues(alpha: 0.09),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            LucideIcons.gauge,
+                            size: 11.5,
+                            color: hasUsage ? barColor : mutedColor,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            hasUsage
+                                ? '${(pct * 100).round()}%'
+                                : fmt(window),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: hasUsage
+                                  ? barColor
+                                  : mutedColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
                 if (canCompact) ...[
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 4),
                   Tooltip(
-                    message: 'Сжать тяжёлые выводы и историю (/compact)',
+                    message: 'Сжать историю и тяжёлые выводы (/compact)',
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(10),
                       onTap: () {
                         final n = ref
                             .read(roxumChatProvider.notifier)
@@ -3371,45 +3394,30 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         );
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
+                        width: 28,
+                        height: 28,
                         decoration: BoxDecoration(
-                          color: accentColor.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(6),
+                          color: accentColor.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: accentColor.withValues(alpha: 0.25),
+                            color: accentColor.withValues(alpha: 0.22),
                           ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              LucideIcons.minimize_2,
-                              size: 10.5,
-                              color: accentColor,
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              'Сжать',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: accentColor,
-                              ),
-                            ),
-                          ],
+                        alignment: Alignment.center,
+                        child: Icon(
+                          LucideIcons.minimize_2,
+                          size: 12.5,
+                          color: accentColor,
                         ),
                       ),
                     ),
                   ),
                 ],
               ],
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 
@@ -4812,9 +4820,11 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
           showDivider: false,
         ),
         inlineCode: InlineCodeStyle(
-          color: inlineAccent,
-          backgroundColor: inlineAccent.withValues(alpha: 0.14),
-          borderColor: inlineAccent.withValues(alpha: 0.28),
+          color: isDark
+              ? (Color.lerp(inlineAccent, textColor, 0.28) ?? inlineAccent)
+              : inlineAccent,
+          backgroundColor: inlineAccent.withValues(alpha: isDark ? 0.10 : 0.08),
+          borderColor: inlineAccent.withValues(alpha: isDark ? 0.18 : 0.15),
         ),
         table: TableStyle(
           headerBackground: isDark
@@ -4918,20 +4928,24 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
       );
     }
 
-    // Final answer: a proper surface card (previously bare text on the chat
-    // background, which read as flat/sketchy next to the tool cards).
+    // Final answer: editorial clean tonal surface with soft hairline border.
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
       decoration: BoxDecoration(
-        color: surfaceColor.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: accentColor.withValues(alpha: 0.22)),
+        color: isDark
+            ? (Color.lerp(surfaceColor, Colors.white, 0.02) ?? surfaceColor)
+                  .withValues(alpha: 0.72)
+            : surfaceColor,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: textColor.withValues(alpha: isDark ? 0.09 : 0.08),
+        ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
+            color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.045),
             blurRadius: 12,
-            offset: const Offset(0, 4),
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -5045,9 +5059,63 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         turn.aiResponse.contains('Достигнут лимит шагов') ||
         turn.aiResponse.contains('Step limit reached');
     final canUndoTurn = ref.read(roxumChatProvider.notifier).canUndoTurn(turn);
-    final muted = textColor.withValues(alpha: 0.55);
+    final muted = textColor.withValues(alpha: 0.58);
+    final isExpandedStats = _expandedFooterTurnIds.contains(turn.id);
+    final u = turn.usage;
+    String fmt(int v) => RoxumModelOption.formatTokenCount(v);
+    final cachePct = u.promptTokens > 0 && u.cachedTokens > 0
+        ? (u.cachedTokens * 100 / u.promptTokens).clamp(0, 100).round()
+        : 0;
+    final compactStatLabel = <String>[
+      if (u.lastContextTokens > 0)
+        fmt(u.lastContextTokens)
+      else if (u.totalTokens > 0)
+        fmt(u.totalTokens),
+      if (cachePct > 0) '⚡$cachePct%',
+      if (u.costUsd > 0) '\$${u.costUsd.toStringAsFixed(4)}',
+    ].join(' · ');
+
+    Widget actionPill({
+      required String tooltip,
+      required IconData icon,
+      required VoidCallback onTap,
+      String? label,
+    }) => Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(9),
+        onTap: onTap,
+        child: Container(
+          height: 28,
+          padding: EdgeInsets.symmetric(horizontal: label != null ? 8 : 7),
+          decoration: BoxDecoration(
+            color: textColor.withValues(alpha: 0.045),
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: textColor.withValues(alpha: 0.07)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 13.5, color: muted),
+              if (label != null) ...[
+                const SizedBox(width: 4),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: muted,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+
     return Padding(
-      padding: const EdgeInsets.only(top: 4, left: 2, right: 2),
+      padding: const EdgeInsets.only(top: 4, left: 4, right: 4, bottom: 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -5069,176 +5137,157 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
             ),
           Row(
             children: [
-              if (turn.usage.totalTokens > 0)
-                Expanded(
-                  child: Text(
-                    () {
-                      final u = turn.usage;
-                      String f(int v) => RoxumModelOption.formatTokenCount(v);
-                      final parts = <String>[
-                        if (u.lastContextTokens > 0)
-                          'окно ${f(u.lastContextTokens)}',
-                        '↓${f(u.promptTokens)}',
-                        if (u.cachedTokens > 0)
-                          '⚡${f(u.cachedTokens)}${u.promptTokens > 0 ? ' (${(u.cachedTokens * 100 / u.promptTokens).clamp(0, 100).toStringAsFixed(0)}% кэш)' : ''}',
-                        '↑${f(u.completionTokens)}',
-                        if (u.reasoningTokens > 0) '🧠${f(u.reasoningTokens)}',
-                        if (u.costUsd > 0) '\$${u.costUsd.toStringAsFixed(4)}',
-                      ];
-                      return parts.join(' · ');
-                    }(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      color: textColor.withValues(alpha: 0.45),
-                    ),
-                  ),
-                )
-              else
-                const Spacer(),
-              if (canUndoTurn) ...[
-                Tooltip(
-                  message: 'Откатить правки хода',
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(8),
-                    onTap: () async {
-                      final count = await ref
-                          .read(roxumChatProvider.notifier)
-                          .undoTurnEdits(turn);
-                      if (!mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            count > 0
-                                ? 'Откачены правки хода (файлов: $count)'
-                                : 'Нет правок для отката',
-                          ),
-                          duration: const Duration(seconds: 2),
-                        ),
-                      );
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 5,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.undo_rounded, size: 14, color: muted),
-                          const SizedBox(width: 3),
-                          Text(
-                            'Откатить',
-                            style: TextStyle(fontSize: 11, color: muted),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 2),
-              ],
-              Tooltip(
-                message: 'Запомнить правило (/learn)',
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () => _showLearnRuleDialog(
-                    prefill: turn.userRequest.length <= 160
-                        ? turn.userRequest
-                        : null,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(7),
-                    child: Icon(LucideIcons.brain, size: 14, color: muted),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 2),
-              Tooltip(
-                message: l10n.retryResponseTooltip,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () {
-                    ref
-                        .read(roxumChatProvider.notifier)
-                        .sendPrompt(turn.userRequest, truncateFromIndex: index);
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.all(7),
-                    child: Icon(LucideIcons.refresh_cw, size: 14, color: muted),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 2),
-              Tooltip(
-                message: l10n.copyResponseTooltip,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () {
-                    // Copy the whole ход (all timeline steps), not just the
-                    // last step's text that aiResponse currently holds.
-                    final transcript = StringBuffer();
-                    for (final item in turn.timeline) {
-                      switch (item.kind) {
-                        case RoxumTimelineKind.text:
-                          final t = item.text.trim();
-                          if (t.isNotEmpty) transcript.writeln(t);
-                        case RoxumTimelineKind.toolCall:
-                          final call = item.toolCall;
-                          if (call != null) {
-                            transcript.writeln('> ${call.name}');
-                            if (call.output.trim().isNotEmpty) {
-                              final out = call.output.length > 2000
-                                  ? call.output.substring(0, 2000)
-                                  : call.output;
-                              transcript.writeln(out);
-                            }
-                          }
-                        case RoxumTimelineKind.reasoning:
-                        case RoxumTimelineKind.fileEdit:
-                          break;
-                      }
+              if (compactStatLabel.isNotEmpty)
+                InkWell(
+                  borderRadius: BorderRadius.circular(9),
+                  onTap: () => setState(() {
+                    if (!_expandedFooterTurnIds.remove(turn.id)) {
+                      _expandedFooterTurnIds.add(turn.id);
                     }
-                    Clipboard.setData(
-                      ClipboardData(
-                        text: transcript.isNotEmpty
-                            ? transcript.toString().trim()
-                            : turn.aiResponse,
-                      ),
-                    );
+                  }),
+                  child: Container(
+                    height: 26,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    decoration: BoxDecoration(
+                      color: textColor.withValues(alpha: 0.04),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          compactStatLabel,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: textColor.withValues(alpha: 0.50),
+                          ),
+                        ),
+                        const SizedBox(width: 3),
+                        Icon(
+                          LucideIcons.chevron_down,
+                          size: 11,
+                          color: textColor.withValues(alpha: 0.38),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              const Spacer(),
+              if (canUndoTurn) ...[
+                actionPill(
+                  tooltip: 'Откатить правки хода',
+                  icon: Icons.undo_rounded,
+                  label: 'Откатить',
+                  onTap: () async {
+                    final count = await ref
+                        .read(roxumChatProvider.notifier)
+                        .undoTurnEdits(turn);
+                    if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text(l10n.responseCopied),
-                        duration: const Duration(seconds: 1),
+                        content: Text(
+                          count > 0
+                              ? 'Откачены правки хода (файлов: $count)'
+                              : 'Нет правок для отката',
+                        ),
+                        duration: const Duration(seconds: 2),
                       ),
                     );
                   },
-                  child: Padding(
-                    padding: const EdgeInsets.all(7),
-                    child: Icon(LucideIcons.copy, size: 14, color: muted),
-                  ),
                 ),
+                const SizedBox(width: 5),
+              ],
+              actionPill(
+                tooltip: 'Запомнить правило (/learn)',
+                icon: LucideIcons.brain,
+                onTap: () => _showLearnRuleDialog(
+                  prefill: turn.userRequest.length <= 160
+                      ? turn.userRequest
+                      : null,
+                ),
+              ),
+              const SizedBox(width: 5),
+              actionPill(
+                tooltip: l10n.retryResponseTooltip,
+                icon: LucideIcons.refresh_cw,
+                onTap: () {
+                  ref
+                      .read(roxumChatProvider.notifier)
+                      .sendPrompt(turn.userRequest, truncateFromIndex: index);
+                },
+              ),
+              const SizedBox(width: 5),
+              actionPill(
+                tooltip: l10n.copyResponseTooltip,
+                icon: LucideIcons.copy,
+                onTap: () {
+                  final transcript = StringBuffer();
+                  for (final item in turn.timeline) {
+                    switch (item.kind) {
+                      case RoxumTimelineKind.text:
+                        final t = item.text.trim();
+                        if (t.isNotEmpty) transcript.writeln(t);
+                      case RoxumTimelineKind.toolCall:
+                        final call = item.toolCall;
+                        if (call != null) {
+                          transcript.writeln('> ${call.name}');
+                          if (call.output.trim().isNotEmpty) {
+                            final out = call.output.length > 2000
+                                ? call.output.substring(0, 2000)
+                                : call.output;
+                            transcript.writeln(out);
+                          }
+                        }
+                      case RoxumTimelineKind.reasoning:
+                      case RoxumTimelineKind.fileEdit:
+                        break;
+                    }
+                  }
+                  Clipboard.setData(
+                    ClipboardData(
+                      text: transcript.isNotEmpty
+                          ? transcript.toString().trim()
+                          : turn.aiResponse,
+                    ),
+                  );
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(l10n.responseCopied),
+                      duration: const Duration(seconds: 1),
+                    ),
+                  );
+                },
               ),
             ],
           ),
-          if (turn.usage.estimatedSystemTokens > 0 ||
-              turn.usage.estimatedToolsTokens > 0 ||
-              turn.usage.estimatedHistoryTokens > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 2, left: 2),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  '≈ система ${RoxumModelOption.formatTokenCount(turn.usage.estimatedSystemTokens)} · '
-                  'инструменты ${RoxumModelOption.formatTokenCount(turn.usage.estimatedToolsTokens)} · '
-                  'история ${RoxumModelOption.formatTokenCount(turn.usage.estimatedHistoryTokens)} ток.',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: textColor.withValues(alpha: 0.4),
-                  ),
+          if (isExpandedStats && u.totalTokens > 0)
+            Container(
+              margin: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: textColor.withValues(alpha: 0.04),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: textColor.withValues(alpha: 0.07)),
+              ),
+              child: Text(
+                [
+                  if (u.lastContextTokens > 0) 'окно ${fmt(u.lastContextTokens)}',
+                  '↓${fmt(u.promptTokens)}',
+                  if (u.cachedTokens > 0) '⚡${fmt(u.cachedTokens)} ($cachePct% кэш)',
+                  '↑${fmt(u.completionTokens)}',
+                  if (u.reasoningTokens > 0) '🧠${fmt(u.reasoningTokens)}',
+                  if (u.estimatedSystemTokens > 0)
+                    'система ${fmt(u.estimatedSystemTokens)}',
+                  if (u.estimatedToolsTokens > 0)
+                    'инстр. ${fmt(u.estimatedToolsTokens)}',
+                  if (u.estimatedHistoryTokens > 0)
+                    'ист. ${fmt(u.estimatedHistoryTokens)}',
+                ].join(' · '),
+                style: TextStyle(
+                  fontSize: 10.5,
+                  height: 1.4,
+                  color: textColor.withValues(alpha: 0.55),
                 ),
               ),
             ),
