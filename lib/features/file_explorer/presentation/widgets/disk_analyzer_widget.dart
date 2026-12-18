@@ -32,6 +32,14 @@ class _FolderSizeInfo {
   });
 }
 
+typedef _DiskScanResult = ({
+  bool exists,
+  int totalSize,
+  int rootFilesSize,
+  Map<String, int> folderSizes,
+  List<({String name, String path, int size})> topFiles,
+});
+
 class _FileSizeInfo {
   final String name;
   final String path;
@@ -74,13 +82,7 @@ class _DiskAnalyzerWidgetState extends ConsumerState<DiskAnalyzerWidget> {
 
   int _scanGeneration = 0;
 
-  static ({
-    bool exists,
-    int totalSize,
-    int rootFilesSize,
-    Map<String, int> folderSizes,
-    List<({String name, String path, int size})> topFiles,
-  }) _scanDiskInIsolate(String workspacePath) {
+  static _DiskScanResult _scanDiskInIsolate(String workspacePath) {
     final rootDir = Directory(workspacePath);
     if (!rootDir.existsSync()) {
       return (
@@ -160,14 +162,7 @@ class _DiskAnalyzerWidgetState extends ConsumerState<DiskAnalyzerWidget> {
     });
 
     try {
-      ({
-        bool exists,
-        int totalSize,
-        int rootFilesSize,
-        Map<String, int> folderSizes,
-        List<({String name, String path, int size})> topFiles,
-      })?
-      result;
+      _DiskScanResult? result;
 
       if (QuantumCoreBridge.instance.isAvailable) {
         final rust = await QuantumCoreBridge.instance.diskUsage(
@@ -188,8 +183,11 @@ class _DiskAnalyzerWidgetState extends ConsumerState<DiskAnalyzerWidget> {
         }
       }
 
-      final resolved =
-          result ?? await Isolate.run(() => _scanDiskInIsolate(workspacePath));
+      final _DiskScanResult resolved =
+          result ??
+          await Isolate.run<_DiskScanResult>(
+            () => _scanDiskInIsolate(workspacePath),
+          );
       if (!mounted || gen != _scanGeneration) return;
 
       if (!resolved.exists) {

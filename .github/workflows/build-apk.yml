@@ -144,14 +144,16 @@ jobs:
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
         run: |
-          cargo test --release --manifest-path rust/quantum_core/Cargo.toml
           mkdir -p android/app/src/main/jniLibs
+          cd rust/quantum_core
+          cargo test --release
           cargo ndk \
             -t arm64-v8a \
             -t armeabi-v7a \
             -t x86_64 \
-            -o android/app/src/main/jniLibs \
-            build --release --manifest-path rust/quantum_core/Cargo.toml
+            -o ../../android/app/src/main/jniLibs \
+            build --release
+          cd ../..
           ls -lh android/app/src/main/jniLibs/*/libquantum_core.so
 
       - name: Get dependencies
