@@ -37,7 +37,7 @@ object NativeCoreBridge {
     }
 
     @JvmStatic
-    fun getBootstrapStatus(context: Context): String {
+    fun getBootstrapStatus(context: Context): Map<String, Any> {
         val filesDir = context.filesDir.absolutePath
         val nativeLibDir = context.applicationInfo.nativeLibraryDir
         return BootstrapManager(context.applicationContext, filesDir, nativeLibDir)

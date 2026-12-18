@@ -16,4 +16,19 @@
 -keep class io.flutter.plugins.** { *; }
 -dontwarn io.flutter.**
 
+# Keep plugins relying on JNI callbacks or background service reflection
+-keep class com.write4me.llama_flutter_android.** { *; }
+-dontwarn com.write4me.llama_flutter_android.**
+-keep class id.flutter.flutter_background_service.** { *; }
+-dontwarn id.flutter.flutter_background_service.**
+
+# Optional / provided dependencies referenced by commons-compress, zstd-jni, and Flutter deferred components
+-dontwarn org.brotli.dec.**
+-dontwarn org.objectweb.asm.**
+-dontwarn org.osgi.**
+-dontwarn com.google.android.play.core.**
+-dontwarn javax.naming.**
+-dontwarn java.lang.management.**
+-dontwarn java.beans.**
+
 
