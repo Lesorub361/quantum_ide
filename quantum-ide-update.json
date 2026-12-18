@@ -1,31 +1,31 @@
 {
-  "versionCode": 8630,
-  "versionName": "1.8.3",
-  "notes": "## 1.8.3\n- **Надёжные скриншоты веб-проектов (`captureWebPreview`)**: добавлена прямая поддержка локальных HTML-файлов (`filePath: \"index.html\"`) со встроенным временным статическим HTTP-сервером (CSS/JS/картинки работают сразу без ручного запуска Python/Node-сервера), авто-фолбэк при `ERR_CONNECTION_REFUSED` на `localhost`, игнорирование ошибок внешних подресурсов и отображение веб-превью, скриншотов устройства и `inspectImage` прямо в чате в карточке `RoxumUiPreviewCard` с зумом.\n- **Исправлен `resilient_http` (`localhost` / DoH)**: локальные адреса (`localhost`, `127.0.0.1`, `::1`) и TCP-ошибки (`Connection refused`) больше не отправляются в внешние DoH-резолверы и не подменяются ложным `Failed host lookup: 'localhost'`.\n- **Исправлено зацикливание `readOutput` (`out1` → `out2`)**: результат `readOutput` больше не переобрезается в новый слот `outputStore`, а `limit` ограничен 8000 символами.\n- **Умный `verifyProject` и мгновенная проверка Kotlin-импортов**: добавлена нативная проверка статических веб-проектов (`HTML`/`CSS`/`JS`, `node --check`, битые локальные ассеты, контроль синхронизации `.quantum_android_apk/.../assets/www`) и вложенных Android-обёрток + мгновенное обнаружение пропущенных Android-импортов (`Intent`, `Uri`, `Toast`) прямо при `editFile`/`writeFile`.\n- **Чище инструменты и строже язык ответа**: не-кодинговые инструменты (`update_agent_soul`, `learn_user_preference`, `remember_fact`, cron, калькулятор, часы) переведены в отложенную загрузку (экономия токенов и защита `SOUL.md` от логов задач), обновлён каталог отложенных инструментов, добавлена подсказка при запуске серверов через `&` в `runCommand` и усилено правило ответа строго на языке пользователя.",
+  "versionCode": 8640,
+  "versionName": "1.8.4",
+  "notes": "## 1.8.4\n- **DOM/CSS/Layout-рентген и консоль в `captureWebPreview`**: перед скриншотом WebView собирает ошибки JS-консоли, битые картинки (`naturalWidth=0`), горизонтальный overflow, проверку видимости `<h1>` (не уехал ли за первый экран) и диагностику гигантских/дублирующихся картинок с неописанными CSS-классами (например `.decor-leaf`). Агент сразу получает жёсткий `[DOM Layout Audit]` и больше не оправдывает сломанную вёрстку на картинке как «намеренный дизайн».\n- **Усиленная VLM-самопроверка (`agent_engine.dart`) и чистая карточка превью**: визуальный follow-up промпт строго проверяет видимость главного экрана/заголовка и сверяет каждый пункт `[DOM Layout Audit]`; из лога карточки `RoxumUiPreviewCard` убран сырой служебный маркер `[UI_PREVIEW_FILE:...]`. \n- **Исправлен `grepInFiles`**: включён режим regex по умолчанию (`isRegex: true` как в схеме), добавлена поддержка поиска по одиночному файлу (`directoryPath: \"style.css\"`) и автоповтор при двойном экранировании `\\\\.`.\n- **Умный `checkKotlinCommonImports` и `getLspDiagnostics`**: ловится смешанное использование (`android.content.Intent(Intent.ACTION_VIEW, ...)` без `import android.content.Intent`), а `getLspDiagnostics` и Zero-Error Loop теперь автоматически проверяют статические веб-проекты и Kotlin-обёртки.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.3/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.4/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.3/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.4/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.3/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.4/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.3/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.4/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "1.8.3",
-  "buildNumber": 8630,
-  "tag_name": "v1.8.3",
-  "releaseNotes": "Релиз v1.8.3: встроенный сервер для captureWebPreview + превью в чате, фикс localhost/DoH, фикс readOutput out1->out2, verifyProject для статического веба и Kotlin-обёрток, отложенная загрузка не-кодинговых инструментов и строгий язык ответа."
+  "version": "1.8.4",
+  "buildNumber": 8640,
+  "tag_name": "v1.8.4",
+  "releaseNotes": "Релиз v1.8.4: X-Ray DOM/CSS/Layout-аудит и JS-консоль в captureWebPreview, усиленная VLM-проверка вёрстки, фикс grepInFiles (regex по умолчанию и поиск по файлу), фикс Kotlin-импортов и диагностики для статических веб-проектов."
 }

@@ -418,4 +418,118 @@ class MainActivity {
       expect(isUiPreviewToolName('readFile'), isFalse);
     });
   });
+
+  group('v1.8.4 DOM Layout Audit, grepInFiles & Kotlin Import Fixes', () {
+    test('formatDomAuditReport detects unstyled duplicate decor images pushing h1 off-screen', () {
+      final brokenJson = jsonEncode({
+        'vw': 412,
+        'vh': 915,
+        'scrollW': 412,
+        'scrollH': 2400,
+        'sheetsReadable': 1,
+        'heading': {
+          'tag': 'h1',
+          'text': 'Кубатурник и расчёт леса',
+          'top': 945,
+          'bottom': 1020,
+          'height': 75,
+          'opacity': 1.0,
+          'display': 'block',
+        },
+        'brokenImages': const [],
+        'largeFoldImages': [
+          {
+            'selector': 'div.decor-leaf.decor-leaf--tl > img',
+            'src': 'images/lesorub/icon.jpg',
+            'x': 0,
+            'y': 64,
+            'w': 412,
+            'h': 412,
+            'areaPct': 45,
+            'pos': 'static',
+            'parentPos': 'static',
+            'overlapsHeading': false,
+            'missingClasses': ['.decor-leaf', '.decor-leaf--tl'],
+          },
+          {
+            'selector': 'div.decor-leaf.decor-leaf--tr > img',
+            'src': 'images/lesorub/icon.jpg',
+            'x': 0,
+            'y': 476,
+            'w': 412,
+            'h': 412,
+            'areaPct': 45,
+            'pos': 'static',
+            'parentPos': 'static',
+            'overlapsHeading': false,
+            'missingClasses': ['.decor-leaf', '.decor-leaf--tr'],
+          },
+        ],
+        'duplicateLargeImages': [
+          {'src': 'images/lesorub/icon.jpg', 'count': 2},
+        ],
+        'overflowEls': const [],
+      });
+
+      final report = RoxumAgenticTools.formatDomAuditReport(
+        brokenJson,
+        consoleErrors: const ['TypeError: null is not an object'],
+      );
+      expect(report, contains('LAYOUT/RUNTIME ISSUE(S) DETECTED'));
+      expect(report, contains('JS console: TypeError: null is not an object'));
+      expect(report, contains('pushed BELOW the initial viewport'));
+      expect(report, contains('Unstyled large image above the fold'));
+      expect(report, contains('.decor-leaf'));
+      expect(report, contains('Duplicate large image above the fold'));
+
+      final cleanJson = jsonEncode({
+        'vw': 412,
+        'vh': 915,
+        'scrollW': 412,
+        'scrollH': 1800,
+        'sheetsReadable': 1,
+        'heading': {
+          'tag': 'h1',
+          'text': 'Кубатурник и расчёт леса',
+          'top': 120,
+          'bottom': 190,
+          'height': 70,
+          'opacity': 1.0,
+          'display': 'block',
+        },
+        'brokenImages': const [],
+        'largeFoldImages': const [],
+        'duplicateLargeImages': const [],
+        'overflowEls': const [],
+      });
+      expect(
+        RoxumAgenticTools.formatDomAuditReport(cleanJson),
+        '[DOM Layout Audit (412x915)]: OK (0 console errors, 0 broken images, 0 overflow, <h1> visible at y=120px).',
+      );
+    });
+
+    test('checkKotlinCommonImports catches mixed qualified and unqualified Intent usage', () {
+      const mixed = '''
+package com.example.test4
+import android.webkit.WebView
+class MainActivity {
+    fun open(url: String) {
+        val i = android.content.Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+    }
+}
+''';
+      final issues = RoxumAgenticTools.checkKotlinCommonImports('MainActivity.kt', mixed);
+      expect(issues, ['MainActivity.kt: uses `Intent` without `import android.content.Intent`']);
+
+      const allFqcn = '''
+package com.example.test4
+class MainActivity {
+    fun open(url: String) {
+        val i = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+    }
+}
+''';
+      expect(RoxumAgenticTools.checkKotlinCommonImports('MainActivity.kt', allFqcn), isEmpty);
+    });
+  });
 }

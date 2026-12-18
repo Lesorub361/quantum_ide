@@ -245,12 +245,13 @@ class AgentEngine {
           ? 'image/webp'
           : 'image/png';
       final dataUrl = 'data:$mime;base64,${base64Encode(bytes)}';
-      const prompt =
+      final hasDomAudit = outcome.output.contains('[DOM Layout Audit');
+      final prompt =
           '[Visual self-check — rendered UI preview]\n'
-          'Inspect this rendered screenshot carefully: check visual hierarchy, '
-          'contrast, spacing, alignment, text clipping/overflow, and polish. '
-          'If anything looks cramped, misaligned, broken, or plain, fix it '
-          'right now; otherwise proceed cleanly.';
+          'Inspect this rendered screenshot critically as a strict QA designer:\n'
+          '1. Is the primary hero / main heading (`<h1>`, value proposition, CTA/UI) actually visible in the top screen, or is it pushed off-screen or hidden?\n'
+          '2. Are there giant unstyled decorative/icon images, duplicate logos, broken CSS blocks, text overlaps, clipping, or horizontal overflow?\n'
+          '3. NEVER rationalize broken or giant unstyled elements as "intentional decorative design" — treat them as CRITICAL BUGS and inspect/fix the HTML & CSS immediately.${hasDomAudit ? '\n4. Cross-check EVERY issue listed in `[DOM Layout Audit]` above against the image and fix every reported CSS/DOM/console bug right now.' : ''}';
       final appMsg = ChatMessage(
         id: _uuid.v4(),
         role: MessageRole.user,

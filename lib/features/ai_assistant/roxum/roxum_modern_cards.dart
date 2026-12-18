@@ -3278,31 +3278,40 @@ class _RoxumUiPreviewCardState extends State<RoxumUiPreviewCard> {
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOutCubic,
               alignment: Alignment.topCenter,
-              child: (_showLog && tc.output.trim().isNotEmpty)
-                  ? Container(
-                      margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                      padding: const EdgeInsets.all(9),
-                      decoration: BoxDecoration(
-                        color: widget.surfaceColor.withValues(alpha: 0.92),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: accent.withValues(alpha: 0.22),
-                        ),
-                      ),
-                      child: SelectableText(
-                        tc.output.length > 2000
-                            ? '${tc.output.substring(0, 2000)}\n…'
-                            : tc.output,
-                        style: GoogleFonts.jetBrainsMono(
-                          fontSize: 10.5,
-                          height: 1.38,
-                          color: failed
-                              ? Colors.redAccent
-                              : text.withValues(alpha: 0.82),
-                        ),
-                      ),
+              child: () {
+                final cleanOutput = tc.output
+                    .replaceAll(
+                      RegExp(r'^\[UI_PREVIEW_FILE:[^\]]+\]\r?\n?'),
+                      '',
                     )
-                  : const SizedBox(width: double.infinity),
+                    .trim();
+                if (!_showLog || cleanOutput.isEmpty) {
+                  return const SizedBox(width: double.infinity);
+                }
+                return Container(
+                  margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: widget.surfaceColor.withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: accent.withValues(alpha: 0.22),
+                    ),
+                  ),
+                  child: SelectableText(
+                    cleanOutput.length > 2000
+                        ? '${cleanOutput.substring(0, 2000)}\n…'
+                        : cleanOutput,
+                    style: GoogleFonts.jetBrainsMono(
+                      fontSize: 10.5,
+                      height: 1.38,
+                      color: failed
+                          ? Colors.redAccent
+                          : text.withValues(alpha: 0.82),
+                    ),
+                  ),
+                );
+              }(),
             ),
           ],
         ),

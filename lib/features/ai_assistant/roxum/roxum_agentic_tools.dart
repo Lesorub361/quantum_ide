@@ -1403,7 +1403,7 @@ class RoxumAgenticTools {
           return await _grepInFiles(
             (args['query'] ?? args['pattern'])?.toString() ?? '',
             directoryPath: (args['directoryPath'] ?? args['path'])?.toString(),
-            isRegex: _parseBool(args['isRegex'], defaultValue: false),
+            isRegex: _parseBool(args['isRegex'], defaultValue: true),
             caseSensitive: _parseBool(
               args['caseSensitive'],
               defaultValue: false,
@@ -1769,6 +1769,52 @@ class RoxumAgenticTools {
       return RoxumToolExecutionResult(
         success: !hasError,
         output: jsonEncode(items),
+      );
+    }
+
+    // Fallback static checks for static web sites and nested Android Kotlin wrappers
+    // so getLspDiagnostics and Zero-Error Loop catch missing imports, broken
+    // local assets, or JS syntax errors even without pubspec.yaml/tsconfig.json.
+    final fallbackErrors = <String>[];
+    final fallbackWarnings = <String>[];
+    final hasHtml = await File(p.join(workspacePath, 'index.html')).exists();
+    if (hasHtml) {
+      final web = await inspectStaticWebWorkspace(workspacePath);
+      fallbackErrors.addAll(web.errors);
+      fallbackWarnings.addAll(web.warnings);
+    }
+    for (final candidate in const ['.quantum_android_apk', 'android']) {
+      final ktRoot = Directory(
+        p.join(workspacePath, candidate, 'app', 'src', 'main', 'java'),
+      );
+      if (await ktRoot.exists()) {
+        var scanned = 0;
+        await for (final entity in ktRoot.list(recursive: true, followLinks: false)) {
+          if (scanned >= 20) break;
+          if (entity is File && entity.path.endsWith('.kt')) {
+            scanned++;
+            try {
+              final src = await entity.readAsString();
+              final rel = _relativePath(entity.path);
+              fallbackErrors.addAll(checkKotlinCommonImports(rel, src));
+            } catch (_) {}
+          }
+        }
+      }
+    }
+    if (fallbackErrors.isNotEmpty || fallbackWarnings.isNotEmpty) {
+      final buf = StringBuffer(
+        'Summary: ${fallbackErrors.length} error(s), ${fallbackWarnings.length} warning(s), 0 info(s).\n',
+      );
+      for (final e in fallbackErrors.take(25)) {
+        buf.writeln('error: $e');
+      }
+      for (final w in fallbackWarnings.take(15)) {
+        buf.writeln('warning: $w');
+      }
+      return RoxumToolExecutionResult(
+        success: fallbackErrors.isEmpty,
+        output: buf.toString().trimRight(),
       );
     }
 
@@ -2526,12 +2572,307 @@ class RoxumAgenticTools {
         h == '[::1]';
   }
 
-  Future<List<int>?> _renderWebViewToPng({
+  /// JavaScript executed inside headless WebView right before `takeScreenshot()`
+  /// to collect deterministic DOM, stylesheet, above-the-fold layout, and image
+  /// diagnostics so the agent never rationalizes broken CSS as "intentional".
+  static const String webPreviewDomAuditJs = r'''
+(function() {
+  try {
+    var vw = window.innerWidth || document.documentElement.clientWidth || 0;
+    var vh = window.innerHeight || document.documentElement.clientHeight || 0;
+    var scrollW = document.documentElement.scrollWidth || 0;
+    var scrollH = document.documentElement.scrollHeight || 0;
+
+    // Collect all class names referenced by loaded CSS stylesheets (including @media).
+    var definedClasses = {};
+    var sheetsReadable = 0;
+    function scanRules(rules) {
+      if (!rules) return;
+      for (var i = 0; i < rules.length; i++) {
+        var r = rules[i];
+        if (r.selectorText) {
+          var matches = r.selectorText.match(/\.[a-zA-Z_-][a-zA-Z0-9_-]*/g);
+          if (matches) {
+            for (var j = 0; j < matches.length; j++) {
+              definedClasses[matches[j].slice(1)] = true;
+            }
+          }
+        }
+        if (r.cssRules) scanRules(r.cssRules);
+      }
+    }
+    var sheets = document.styleSheets || [];
+    for (var s = 0; s < sheets.length; s++) {
+      try {
+        if (sheets[s].cssRules) {
+          sheetsReadable++;
+          scanRules(sheets[s].cssRules);
+        }
+      } catch (e) {}
+    }
+
+    function selOf(el) {
+      if (!el || !el.tagName) return '';
+      var tag = el.tagName.toLowerCase();
+      var id = el.id ? '#' + el.id : '';
+      var cls = '';
+      if (el.classList && el.classList.length) {
+        cls = '.' + Array.prototype.slice.call(el.classList, 0, 3).join('.');
+      }
+      return tag + id + cls;
+    }
+
+    function missingCls(el) {
+      var out = [];
+      if (!sheetsReadable || !el || !el.classList) return out;
+      for (var i = 0; i < el.classList.length; i++) {
+        var c = el.classList[i];
+        if (!definedClasses[c]) out.push('.' + c);
+      }
+      return out;
+    }
+
+    // Check primary heading visibility above the fold.
+    var h1 = document.querySelector('h1') || document.querySelector('h2');
+    var hr = h1 ? h1.getBoundingClientRect() : null;
+    var headingInfo = null;
+    if (h1 && hr) {
+      var hcs = window.getComputedStyle(h1);
+      headingInfo = {
+        tag: h1.tagName.toLowerCase(),
+        text: (h1.innerText || h1.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 70),
+        top: Math.round(hr.top),
+        bottom: Math.round(hr.bottom),
+        height: Math.round(hr.height),
+        opacity: parseFloat(hcs.opacity || '1'),
+        display: hcs.display
+      };
+    }
+
+    // Inspect images: broken images + large above-the-fold images + duplicates + unstyled wrappers.
+    var brokenImages = [];
+    var largeFoldImages = [];
+    var srcCounts = {};
+    var imgs = document.querySelectorAll('img');
+    for (var k = 0; k < imgs.length; k++) {
+      var img = imgs[k];
+      var srcAttr = img.getAttribute('src') || img.currentSrc || '';
+      var r = img.getBoundingClientRect();
+      var cs = window.getComputedStyle(img);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      if (img.complete && img.naturalWidth === 0 && srcAttr) {
+        brokenImages.push({ selector: selOf(img), src: srcAttr });
+        continue;
+      }
+      if (r.bottom > 0 && r.top < vh && r.width >= 100 && r.height >= 100) {
+        var par = img.parentElement;
+        var pcs = par ? window.getComputedStyle(par) : null;
+        var mc = missingCls(img).concat(missingCls(par));
+        var areaPct = (vw > 0 && vh > 0)
+          ? Math.round((Math.min(r.bottom, vh) - Math.max(r.top, 0)) * Math.min(r.width, vw) * 100 / (vw * vh))
+          : 0;
+        var overlapsHeading = !!(hr && hr.height > 0 && hr.width > 0 &&
+          r.bottom > hr.top && r.top < hr.bottom && r.right > hr.left && r.left < hr.right);
+        var item = {
+          selector: (par ? selOf(par) + ' > ' : '') + selOf(img),
+          src: srcAttr,
+          x: Math.round(r.left),
+          y: Math.round(r.top),
+          w: Math.round(r.width),
+          h: Math.round(r.height),
+          areaPct: areaPct,
+          pos: cs.position,
+          parentPos: pcs ? pcs.position : 'static',
+          overlapsHeading: overlapsHeading,
+          missingClasses: mc
+        };
+        largeFoldImages.push(item);
+        if (srcAttr) srcCounts[srcAttr] = (srcCounts[srcAttr] || 0) + 1;
+      }
+    }
+
+    var duplicateLargeImages = [];
+    for (var key in srcCounts) {
+      if (srcCounts[key] >= 2) {
+        duplicateLargeImages.push({ src: key, count: srcCounts[key] });
+      }
+    }
+
+    // Check horizontal overflow culprits.
+    var overflowEls = [];
+    if (scrollW > vw + 4) {
+      var all = document.querySelectorAll('body *');
+      for (var m = 0; m < all.length && overflowEls.length < 5; m++) {
+        var el = all[m];
+        var er = el.getBoundingClientRect();
+        if (er.right > vw + 4 && er.width > 0 && er.height > 0) {
+          overflowEls.push({
+            selector: selOf(el),
+            right: Math.round(er.right),
+            width: Math.round(er.width)
+          });
+        }
+      }
+    }
+
+    return JSON.stringify({
+      vw: vw,
+      vh: vh,
+      scrollW: scrollW,
+      scrollH: scrollH,
+      sheetsReadable: sheetsReadable,
+      heading: headingInfo,
+      brokenImages: brokenImages.slice(0, 10),
+      largeFoldImages: largeFoldImages.slice(0, 12),
+      duplicateLargeImages: duplicateLargeImages,
+      overflowEls: overflowEls
+    });
+  } catch (e) {
+    return JSON.stringify({ error: String(e) });
+  }
+})();
+''';
+
+  /// Formats the JSON output of [webPreviewDomAuditJs] plus captured WebView
+  /// console errors into a compact, actionable layout report for the agent.
+  static String formatDomAuditReport(
+    dynamic rawEvalResult, {
+    List<String> consoleErrors = const [],
+  }) {
+    Map<String, dynamic>? data;
+    if (rawEvalResult is Map) {
+      data = Map<String, dynamic>.from(rawEvalResult);
+    } else if (rawEvalResult is String && rawEvalResult.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawEvalResult);
+        if (decoded is Map) {
+          data = Map<String, dynamic>.from(decoded);
+        } else if (decoded is String) {
+          final inner = jsonDecode(decoded);
+          if (inner is Map) data = Map<String, dynamic>.from(inner);
+        }
+      } catch (_) {}
+    }
+    if (data == null || data['error'] != null) {
+      if (consoleErrors.isEmpty) return '';
+      return '[Web Console Errors (${consoleErrors.length})]:\n${consoleErrors.map((e) => '- $e').join('\n')}';
+    }
+
+    final vw = (data['vw'] as num?)?.toInt() ?? 0;
+    final vh = (data['vh'] as num?)?.toInt() ?? 0;
+    final scrollW = (data['scrollW'] as num?)?.toInt() ?? 0;
+    final issues = <String>[];
+
+    for (final ce in consoleErrors.take(10)) {
+      issues.add('JS console: $ce');
+    }
+
+    final broken = (data['brokenImages'] as List?) ?? const [];
+    for (final b in broken) {
+      if (b is Map) {
+        issues.add('Broken image (naturalWidth=0): ${b['selector']} src="${b['src']}"');
+      }
+    }
+
+    if (vw > 0 && scrollW > vw + 4) {
+      final overflow = (data['overflowEls'] as List?) ?? const [];
+      final culprits = overflow
+          .whereType<Map>()
+          .map((e) => '${e['selector']} (right=${e['right']}px)')
+          .join(', ');
+      issues.add(
+        'Horizontal overflow: scrollWidth=${scrollW}px > viewport=${vw}px'
+        '${culprits.isEmpty ? '' : ' — culprits: $culprits'}',
+      );
+    }
+
+    final heading = data['heading'];
+    String headingSummary = '';
+    if (heading is Map) {
+      final tag = heading['tag']?.toString() ?? 'h1';
+      final text = heading['text']?.toString() ?? '';
+      final top = (heading['top'] as num?)?.toInt() ?? 0;
+      final height = (heading['height'] as num?)?.toInt() ?? 0;
+      final opacity = (heading['opacity'] as num?)?.toDouble() ?? 1.0;
+      final display = heading['display']?.toString() ?? '';
+      if (display == 'none' || height == 0 || opacity == 0) {
+        issues.add(
+          'Primary heading <$tag> "$text" is INVISIBLE (display=$display, opacity=$opacity, height=${height}px)!',
+        );
+      } else if (vh > 0 && top >= vh - 20) {
+        issues.add(
+          'Primary heading <$tag> "$text" is pushed BELOW the initial viewport (top=${top}px >= viewport ${vh}px) — something giant above it is pushing the hero off-screen!',
+        );
+      } else {
+        headingSummary = ', <$tag> visible at y=${top}px';
+      }
+    }
+
+    final largeImgs = (data['largeFoldImages'] as List?) ?? const [];
+    final decorNameRe = RegExp(
+      r'(decor|leaf|ornament|watermark|bg|badge|icon|logo)',
+      caseSensitive: false,
+    );
+    for (final rawImg in largeImgs) {
+      if (rawImg is! Map) continue;
+      final sel = rawImg['selector']?.toString() ?? 'img';
+      final src = rawImg['src']?.toString() ?? '';
+      final y = (rawImg['y'] as num?)?.toInt() ?? 0;
+      final w = (rawImg['w'] as num?)?.toInt() ?? 0;
+      final h = (rawImg['h'] as num?)?.toInt() ?? 0;
+      final areaPct = (rawImg['areaPct'] as num?)?.toInt() ?? 0;
+      final parentPos = rawImg['parentPos']?.toString() ?? 'static';
+      final overlapsHeading = rawImg['overlapsHeading'] == true;
+      final missing = ((rawImg['missingClasses'] as List?) ?? const [])
+          .map((e) => e.toString())
+          .toList();
+      final isDecor = decorNameRe.hasMatch('$sel $src');
+      final isStaticHugeDecor =
+          parentPos == 'static' && (w >= 160 || h >= 160) && isDecor && areaPct >= 18;
+      if (missing.isNotEmpty) {
+        issues.add(
+          'Unstyled large image above the fold: $sel [src="$src"] (${w}x${h}px at y=${y}px, ${areaPct}% of viewport, parent position=$parentPos) — CSS class(es) NOT DEFINED in loaded stylesheets: ${missing.join(', ')}!',
+        );
+      } else if (isStaticHugeDecor || (isDecor && areaPct >= 30)) {
+        issues.add(
+          'Suspicious giant decorative/icon image dominating viewport: $sel [src="$src"] (${w}x${h}px at y=${y}px, ${areaPct}% of viewport, parent position=$parentPos) — likely missing position:absolute or size constraint!',
+        );
+      }
+      if (overlapsHeading && areaPct >= 15) {
+        issues.add(
+          'Large image $sel [src="$src"] overlaps primary heading!',
+        );
+      }
+    }
+
+    final dupImgs = (data['duplicateLargeImages'] as List?) ?? const [];
+    for (final d in dupImgs) {
+      if (d is Map) {
+        issues.add(
+          'Duplicate large image above the fold: "${d['src']}" is rendered ${d['count']} times at >=100px in the first screen!',
+        );
+      }
+    }
+
+    if (issues.isEmpty) {
+      return '[DOM Layout Audit (${vw}x$vh)]: OK (0 console errors, 0 broken images, 0 overflow$headingSummary).';
+    }
+    final buf = StringBuffer(
+      '[DOM Layout Audit (${vw}x$vh)] — ${issues.length} LAYOUT/RUNTIME ISSUE(S) DETECTED (DO NOT treat as intentional; inspect HTML/CSS and fix):\n',
+    );
+    for (final issue in issues) {
+      buf.writeln('- $issue');
+    }
+    return buf.toString().trimRight();
+  }
+
+  Future<({List<int>? bytes, String auditReport})> _renderWebViewToPng({
     required String targetUrl,
     required int width,
     required int height,
   }) async {
     final loaded = Completer<void>();
+    final consoleErrors = <String>[];
     HeadlessInAppWebView? webView;
     try {
       webView = HeadlessInAppWebView(
@@ -2544,6 +2885,14 @@ class RoxumAgenticTools {
           cacheMode: CacheMode.LOAD_NO_CACHE,
         ),
         initialUrlRequest: URLRequest(url: WebUri(targetUrl)),
+        onConsoleMessage: (controller, msg) {
+          if (msg.messageLevel == ConsoleMessageLevel.ERROR) {
+            final text = msg.message.trim();
+            if (text.isNotEmpty && consoleErrors.length < 12) {
+              consoleErrors.add(text);
+            }
+          }
+        },
         onLoadStop: (controller, url) {
           if (!loaded.isCompleted) loaded.complete();
         },
@@ -2559,7 +2908,18 @@ class RoxumAgenticTools {
       await loaded.future.timeout(const Duration(seconds: 25));
       // Let late JS/IntersectionObserver/layout animations settle before shooting.
       await Future<void>.delayed(const Duration(milliseconds: 750));
-      return await webView.webViewController?.takeScreenshot();
+      dynamic rawAudit;
+      try {
+        rawAudit = await webView.webViewController?.evaluateJavascript(
+          source: webPreviewDomAuditJs,
+        );
+      } catch (_) {}
+      final auditReport = formatDomAuditReport(
+        rawAudit,
+        consoleErrors: consoleErrors,
+      );
+      final bytes = await webView.webViewController?.takeScreenshot();
+      return (bytes: bytes, auditReport: auditReport);
     } finally {
       await webView?.dispose();
     }
@@ -2676,13 +3036,16 @@ class RoxumAgenticTools {
       }
 
       List<int>? bytes;
+      String auditReport = '';
       String extraNote = '';
       try {
-        bytes = await _renderWebViewToPng(
+        final rendered = await _renderWebViewToPng(
           targetUrl: targetUrl,
           width: width,
           height: height,
         );
+        bytes = rendered.bytes;
+        auditReport = rendered.auditReport;
       } catch (e) {
         final errStr = e.toString();
         final uri = Uri.tryParse(targetUrl);
@@ -2704,11 +3067,13 @@ class RoxumAgenticTools {
                 .join('/');
             final fallbackUrl =
                 'http://127.0.0.1:${ephemeralServer.port}/$encodedRel';
-            bytes = await _renderWebViewToPng(
+            final rendered = await _renderWebViewToPng(
               targetUrl: fallbackUrl,
               width: width,
               height: height,
             );
+            bytes = rendered.bytes;
+            auditReport = rendered.auditReport;
             displayTarget = fallbackRel;
             extraNote =
                 ' (auto-served from workspace via built-in static server; next time pass filePath: "$fallbackRel" directly)';
@@ -2734,11 +3099,12 @@ class RoxumAgenticTools {
         );
       }
       await File(outPath).writeAsBytes(bytes, flush: true);
+      final auditSection = auditReport.isEmpty ? '' : '\n$auditReport';
       return RoxumToolExecutionResult(
         success: true,
         output:
             '[UI_PREVIEW_FILE:$outPath]\n'
-            'Web preview of $displayTarget (${width}x$height, ${bytes.length} bytes) saved to ${_relativePath(outPath)} for visual inspection.$extraNote',
+            'Web preview of $displayTarget (${width}x$height, ${bytes.length} bytes) saved to ${_relativePath(outPath)} for visual inspection.$extraNote$auditSection',
       );
     } catch (e) {
       return RoxumToolExecutionResult(
@@ -3507,17 +3873,71 @@ class RoxumAgenticTools {
       );
     }
     final base = _resolvePath(directoryPath ?? '');
+    final baseFile = File(base);
     final dir = Directory(base);
-    if (!await dir.exists()) {
+    final isSingleFile = await baseFile.exists();
+    if (!isSingleFile && !await dir.exists()) {
       return const RoxumToolExecutionResult(
         success: false,
-        output: 'Directory not found.',
+        output: 'Directory or file not found.',
+      );
+    }
+
+    // Модели часто передают шаблон с лишним экранированием (`LucideIcons\\.`).
+    // Пробуем как regex, потом с одинарным слэшем, потом как точный текст.
+    final patterns = <String>[query];
+    final unescaped = query.replaceAll(r'\\', r'\');
+    if (unescaped != query) patterns.add(unescaped);
+    patterns.add(RegExp.escape(query));
+    RegExp? regex;
+    try {
+      regex = RegExp(patterns.first, caseSensitive: caseSensitive);
+    } catch (_) {
+      regex = RegExp(patterns.last, caseSensitive: caseSensitive);
+    }
+    bool matches(String line) {
+      if (!isRegex) {
+        return caseSensitive
+            ? line.contains(query)
+            : line.toLowerCase().contains(query.toLowerCase());
+      }
+      if (regex!.hasMatch(line)) return true;
+      for (final pat in patterns.skip(1)) {
+        try {
+          if (RegExp(pat, caseSensitive: caseSensitive).hasMatch(line)) {
+            return true;
+          }
+        } catch (_) {}
+      }
+      return false;
+    }
+
+    if (isSingleFile) {
+      final hits = <String>[];
+      try {
+        final stat = await baseFile.stat();
+        if (stat.size <= 1024 * 1024) {
+          final rel = _relativePath(baseFile.path);
+          final lines = await baseFile.readAsLines();
+          for (int i = 0; i < lines.length; i++) {
+            if (matches(lines[i])) {
+              hits.add('$rel:${i + 1}: ${lines[i].trim()}');
+              if (hits.length >= 100) break;
+            }
+          }
+        }
+      } catch (_) {}
+      return RoxumToolExecutionResult(
+        success: true,
+        output: hits.isEmpty
+            ? 'No matches found.'
+            : '${hits.join('\n')}${hits.length >= 100 ? '\n... and more matches.' : ''}',
       );
     }
 
     // Native Rust ripgrep fast-path (10-50x faster, runs off UI thread).
     if (QuantumCoreBridge.instance.isAvailable) {
-      final rust = await QuantumCoreBridge.instance.grep(
+      var rust = await QuantumCoreBridge.instance.grep(
         workspace: workspacePath,
         query: query,
         isRegex: isRegex,
@@ -3526,6 +3946,26 @@ class RoxumAgenticTools {
         maxMatches: 120,
         maxFiles: 100,
       );
+      // Models frequently double-escape backslashes (`\\.logo`) in JSON args;
+      // retry once with single backslash if the first Rust pass matched nothing.
+      if (rust != null &&
+          rust.ok &&
+          rust.groups.isEmpty &&
+          isRegex &&
+          unescaped != query) {
+        final retry = await QuantumCoreBridge.instance.grep(
+          workspace: workspacePath,
+          query: unescaped,
+          isRegex: true,
+          caseSensitive: caseSensitive,
+          directory: base,
+          maxMatches: 120,
+          maxFiles: 100,
+        );
+        if (retry != null && retry.ok && retry.groups.isNotEmpty) {
+          rust = retry;
+        }
+      }
       if (rust != null && rust.ok) {
         final rustHits = <String>[];
         for (final g in rust.groups) {
@@ -3545,35 +3985,6 @@ class RoxumAgenticTools {
     }
 
     final hits = <String>[];
-    RegExp? regex;
-    // Модели часто передают шаблон с лишним экранированием (`LucideIcons\\.`).
-    // Пробуем как regex, потом как точный текст — результаты должны быть не
-    // пустыми просто из-за кавычек в JSON.
-    var patterns = <String>[query];
-    final unescaped = query.replaceAll(r'\\', r'\');
-    if (unescaped != query) patterns.add(unescaped);
-    patterns.add(RegExp.escape(query));
-    try {
-      regex = RegExp(patterns.first, caseSensitive: caseSensitive);
-    } catch (_) {
-      regex = RegExp(patterns.last, caseSensitive: caseSensitive);
-    }
-    bool matches(String line) {
-      if (!isRegex) {
-        return caseSensitive
-            ? line.contains(query)
-            : line.toLowerCase().contains(query.toLowerCase());
-      }
-      if (regex!.hasMatch(line)) return true;
-      for (final p in patterns.skip(1)) {
-        try {
-          if (RegExp(p, caseSensitive: caseSensitive).hasMatch(line))
-            return true;
-        } catch (_) {}
-      }
-      return false;
-    }
-
     await for (final entity in dir.list(recursive: true, followLinks: false)) {
       if (entity is! File) continue;
       final rel = _relativePath(entity.path);
@@ -4056,9 +4467,7 @@ fi
       ),
     ];
     for (final c in checks) {
-      if (c.usage.hasMatch(stripped) &&
-          !c.importRe.hasMatch(stripped) &&
-          !stripped.contains(c.fqcn)) {
+      if (c.usage.hasMatch(stripped) && !c.importRe.hasMatch(stripped)) {
         issues.add('$relPath: uses `${c.symbol}` without `import ${c.fqcn}`');
       }
     }
