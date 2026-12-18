@@ -26,9 +26,25 @@ class ContextManager {
   final bool preserveCacheUntilBudget;
 
   /// [level] shrinks the budget for emergency recovery from context-overflow
-  /// errors (each level halves it).
-  List<Message> prepare(List<Message> history, {int level = 0}) {
-    final budget = (maxChars / (1 << level)).floor();
+  /// errors (each level halves it). [reservedSystemChars] subtracts the
+  /// length of any external top-level system prompt so it cannot overflow the
+  /// context window.
+  List<Message> prepare(
+    List<Message> history, {
+    int level = 0,
+    int reservedSystemChars = 0,
+  }) {
+    final minFloor = maxChars < 4000
+        ? (maxChars ~/ 4).clamp(1, maxChars)
+        : 4000;
+    final effectiveCap = (maxChars - reservedSystemChars).clamp(
+      minFloor,
+      maxChars,
+    );
+    final budget = (effectiveCap / (1 << level)).floor().clamp(
+      minFloor,
+      maxChars,
+    );
     if (preserveCacheUntilBudget &&
         level == 0 &&
         _size(history) <= (budget * 0.65).floor()) {
@@ -111,7 +127,10 @@ class ContextManager {
           final body = facts.isEmpty
               ? '[Context note: $count earlier messages were omitted to fit the context window.]'
               : '[Context summary of $count earlier omitted messages:\n$facts]';
-          out.add(Message.system(body));
+          // Use a user note (never a mid-conversation system role) so strict
+          // providers like Anthropic/Gemini do not hoist it into system prompt
+          // and invalidate KV prompt caching.
+          out.add(Message.user(body));
           noted = true;
         }
         continue;

@@ -10,6 +10,7 @@ class ToolCall {
     required this.name,
     this.arguments = const {},
     this.parseError,
+    this.thoughtSignature,
   });
 
   final String id;
@@ -19,6 +20,10 @@ class ToolCall {
   /// Set by the provider adapter when the model produced unparsable JSON
   /// arguments. The loop reports it back to the model instead of executing.
   final String? parseError;
+
+  /// Optional provider-specific cryptographic signature for thinking models
+  /// (e.g. Gemini thinking models require echoing `thoughtSignature` back).
+  final String? thoughtSignature;
 }
 
 class Message {

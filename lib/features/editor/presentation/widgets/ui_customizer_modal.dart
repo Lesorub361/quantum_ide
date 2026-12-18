@@ -570,7 +570,10 @@ class _UiCustomizerModalState extends ConsumerState<UiCustomizerModal>
           ],
         ),
       ),
-    );
+    ).whenComplete(() {
+      labelCtrl.dispose();
+      cmdCtrl.dispose();
+    });
   }
 
   @override

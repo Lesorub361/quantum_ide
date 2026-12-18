@@ -24,6 +24,19 @@ jobs:
           flutter-version: '3.50.0'
           cache: true
 
+      - name: Setup Rust toolchain (iOS arm64)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - name: Cache Rust cargo build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/quantum_core
+
+      - name: Build Rust quantum_core (iOS arm64)
+        run: cargo build --release --target aarch64-apple-ios --manifest-path rust/quantum_core/Cargo.toml
+
       - name: Get dependencies
         run: flutter pub get
 
@@ -34,6 +47,8 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
+          mkdir -p Payload/Runner.app/Frameworks
+          cp rust/quantum_core/target/aarch64-apple-ios/release/libquantum_core.dylib Payload/Runner.app/Frameworks/
           zip -qry quantum_ide-ios-unsigned.ipa Payload
 
       - name: Upload IPA

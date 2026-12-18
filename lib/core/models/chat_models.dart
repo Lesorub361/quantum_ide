@@ -12,6 +12,7 @@ class ToolCallInfo {
     required this.argumentsJson,
     this.result,
     this.isError,
+    this.thoughtSignature,
   });
 
   final String id;
@@ -19,6 +20,7 @@ class ToolCallInfo {
   final String argumentsJson;
   final String? result;
   final bool? isError;
+  final String? thoughtSignature;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -26,6 +28,7 @@ class ToolCallInfo {
     'argumentsJson': argumentsJson,
     if (result != null) 'result': result,
     if (isError != null) 'isError': isError,
+    if (thoughtSignature != null) 'thoughtSignature': thoughtSignature,
   };
 
   factory ToolCallInfo.fromJson(Map<String, dynamic> json) => ToolCallInfo(
@@ -34,6 +37,7 @@ class ToolCallInfo {
     argumentsJson: (json['argumentsJson'] as String?) ?? '{}',
     result: json['result'] as String?,
     isError: json['isError'] as bool?,
+    thoughtSignature: json['thoughtSignature'] as String?,
   );
 }
 

@@ -156,7 +156,7 @@ class PersonasSheet extends ConsumerWidget {
         16,
         16,
         16,
-        16 + MediaQuery.of(context).viewPadding.bottom,
+        16 + MediaQuery.viewPaddingOf(context).bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

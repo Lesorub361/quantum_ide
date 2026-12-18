@@ -28,7 +28,7 @@ class _AgentTimelineState extends State<AgentTimeline> {
       return const SizedBox.shrink();
     }
 
-    final maxWidth = MediaQuery.of(context).size.width * 0.86;
+    final maxWidth = MediaQuery.sizeOf(context).width * 0.86;
     final lastStep = widget.steps.isNotEmpty ? widget.steps.last : null;
 
     String currentActionText;

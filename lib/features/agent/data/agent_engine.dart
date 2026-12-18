@@ -112,8 +112,19 @@ class AgentEngine {
       beforeFinish: beforeFinish,
       reasoningEffort: params.reasoningEffort,
       confirm: (tool, call) async {
-        final app = tool is AppToolAdapter ? tool.tool : null;
-        if (app == null) return qa.Decision.allow;
+        final app = tool is AppToolAdapter
+            ? tool.tool
+            : AgentTool(
+                name: tool.spec.name,
+                description: tool.spec.description,
+                inputSchema: Map<String, dynamic>.from(tool.spec.parameters),
+                risk: switch (tool.risk) {
+                  qa.ToolRisk.read => ToolRisk.safe,
+                  qa.ToolRisk.network => ToolRisk.external,
+                  qa.ToolRisk.write || qa.ToolRisk.exec => ToolRisk.destructive,
+                },
+                run: (_) async => '',
+              );
         final result = await requestConfirmation(app, _toInfo(call));
         return switch (result) {
           ConfirmResult.allow => qa.Decision.allow,
@@ -259,11 +270,18 @@ class AgentEngine {
     id: c.id,
     name: c.name,
     argumentsJson: jsonEncode(c.arguments),
+    thoughtSignature: c.thoughtSignature,
   );
 
   static qa.ToolCall _toCoreCall(ToolCallInfo c) {
     final raw = c.argumentsJson.trim();
-    if (raw.isEmpty) return qa.ToolCall(id: c.id, name: c.name);
+    if (raw.isEmpty) {
+      return qa.ToolCall(
+        id: c.id,
+        name: c.name,
+        thoughtSignature: c.thoughtSignature,
+      );
+    }
     try {
       final decoded = jsonDecode(raw);
       if (decoded is Map) {
@@ -271,15 +289,22 @@ class AgentEngine {
           id: c.id,
           name: c.name,
           arguments: decoded.map((k, v) => MapEntry(k.toString(), v)),
+          thoughtSignature: c.thoughtSignature,
         );
       }
       return qa.ToolCall(
         id: c.id,
         name: c.name,
         parseError: 'arguments must be a JSON object',
+        thoughtSignature: c.thoughtSignature,
       );
     } catch (e) {
-      return qa.ToolCall(id: c.id, name: c.name, parseError: '$e');
+      return qa.ToolCall(
+        id: c.id,
+        name: c.name,
+        parseError: '$e',
+        thoughtSignature: c.thoughtSignature,
+      );
     }
   }
 
@@ -463,11 +488,20 @@ class AppToolAdapter extends qa.Tool {
     Map<String, Object?> args,
     qa.ToolContext context,
   ) async {
+    if (context.cancel?.isCancelled ?? false) {
+      return const qa.ToolOutcome.error('Cancelled by the user.');
+    }
     try {
       final out = await tool.run(Map<String, dynamic>.from(args));
+      if (context.cancel?.isCancelled ?? false) {
+        return const qa.ToolOutcome.error('Cancelled by the user.');
+      }
       final trimmed = out.trimLeft();
       if (trimmed.startsWith('Error:')) {
         return qa.ToolOutcome.error(trimmed.substring(6).trim());
+      }
+      if (trimmed.startsWith('Error ')) {
+        return qa.ToolOutcome.error(trimmed);
       }
       if (trimmed.startsWith('[FAILURE') || trimmed.contains('\n[FAILURE]')) {
         return qa.ToolOutcome.error(out);

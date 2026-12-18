@@ -567,6 +567,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     ModelMetadataCatalog.instance.addListener(onCatalogUpdated);
     ref.onDispose(() {
       ModelMetadataCatalog.instance.removeListener(onCatalogUpdated);
+      _persistDebounceTimer?.cancel();
+      _persistDebounceTimer = null;
       _activeCancelToken?.cancel('disposed');
       _endAgentForeground();
       if (_sessionsDirty) {
@@ -831,9 +833,26 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   }
 
   Future<void>? _persistChain;
+  Timer? _persistDebounceTimer;
   final Set<String> _backedUpKeys = {};
 
+  /// Schedules session persistence with a debounce window so rapid streaming
+  /// deltas (12+ flushes/sec) do not synchronously JSON-encode and rewrite
+  /// `SharedPreferences` on every frame.
+  void _schedulePersistSessions({
+    Duration delay = const Duration(milliseconds: 1500),
+  }) {
+    if (!_sessionsDirty) return;
+    _persistDebounceTimer?.cancel();
+    _persistDebounceTimer = Timer(delay, () {
+      _persistDebounceTimer = null;
+      unawaited(_persistSessions());
+    });
+  }
+
   Future<void> _persistSessions() async {
+    _persistDebounceTimer?.cancel();
+    _persistDebounceTimer = null;
     if (!_sessionsDirty) return;
     // Capture key + snapshot SYNCHRONOUSLY: encoding after an await let a
     // workspace switch overwrite the old workspace history with the new
@@ -2443,27 +2462,45 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final mcpToolsInTurn = agentTools
           .where((t) => t.mcpServerId != null)
           .toList();
-      // Always defer MCP tools: their full JSON Schemas are loaded on demand
-      // via `searchTools` (or a direct call by exact name). Sending every MCP
-      // schema on every step burned 10k+ prompt tokens per turn even when the
-      // model never called a single MCP tool. The system prompt only carries
-      // server names + tool counts (see catalog below), not every tool name.
-      // Servers pinned in MCP Center ("always load") keep their schemas
-      // active; everything else is deferred behind searchTools.
+      // Always defer non-pinned MCP tools AND niche built-in tools behind
+      // `searchTools` (or direct invocation by exact name). Sending 65+ JSON
+      // schemas on every step burned 8k-14k prompt tokens per turn even on
+      // simple coding tasks. Core ~25 coding/LSP/git/test/UI tools stay active.
       final pinnedMcpServers = ref
           .read(mcpConnectionsProvider.notifier)
           .alwaysLoadServerIds;
       final deferredMcpTools = mcpToolsInTurn
           .where((t) => !pinnedMcpServers.contains(t.mcpServerId))
           .toList();
+      final deferredBuiltInTools = [
+        for (final t in agentTools)
+          if (t.mcpServerId == null && isAgenticToolDeferredByDefault(t.name))
+            t,
+      ];
+      final deferredToolsForLoop = <ps.AgentTool>[
+        ...deferredMcpTools,
+        ...deferredBuiltInTools,
+      ];
       final activeAgentTools = [
         for (final t in agentTools)
-          if (t.mcpServerId == null || pinnedMcpServers.contains(t.mcpServerId))
+          if ((t.mcpServerId == null &&
+                  !isAgenticToolDeferredByDefault(t.name)) ||
+              pinnedMcpServers.contains(t.mcpServerId))
             t,
       ];
 
-      String deferredMcpCatalog = '';
+      final catalogBuf = StringBuffer();
+      if (deferredBuiltInTools.isNotEmpty) {
+        catalogBuf.writeln(
+          '[DEFERRED BUILT-IN IDE TOOLS (${deferredBuiltInTools.length} tools loaded on demand — '
+          'call `searchTools` with a keyword or invoke directly by exact name)]:\n'
+          '- ADB / Android device control (adbDevices, adbLogcat, adbInstallApk, adbScreenshot, adbTap, adbInputText, adbUiDump, ...)\n'
+          '- IDE extensions & plugins (createPlugin, managePlugins, listPlugins, createCustomBot)\n'
+          '- Specialized dev tools (inspectSqlite, gitBlame, gitBranch, renderInteractiveUi, httpRequest, visualPreview, captureAppScreenshot, launchApp, buildApk, generateImage, manageCronTasks, webScrape)',
+        );
+      }
       if (deferredMcpTools.isNotEmpty) {
+        if (catalogBuf.isNotEmpty) catalogBuf.writeln();
         final byServer = <String, List<String>>{};
         for (final t in deferredMcpTools) {
           final parts = t.name.split('__');
@@ -2473,19 +2510,19 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           byServer.putIfAbsent(serverLabel, () => []).add(t.name);
         }
         final sortedServers = byServer.keys.toList()..sort();
-        final buf = StringBuffer(
+        catalogBuf.writeln(
           '[CONNECTED MCP SERVERS (${deferredMcpTools.length} tools loaded on demand — '
           'their schemas are NOT sent upfront. Call `searchTools` with a keyword '
           '(server name or capability, e.g. "analyze") to activate the exact tools '
-          'you need, or call a known tool by its exact `mcp__<server>__<tool>` name)]:\n',
+          'you need, or call a known tool by its exact `mcp__<server>__<tool>` name)]:',
         );
         for (final srv in sortedServers) {
           // Server name + count only. Listing every tool name here cost
           // hundreds of tokens per turn and is exactly what searchTools is for.
-          buf.writeln('- $srv (${byServer[srv]!.length} tools)');
+          catalogBuf.writeln('- $srv (${byServer[srv]!.length} tools)');
         }
-        deferredMcpCatalog = buf.toString().trimRight();
       }
+      final deferredMcpCatalog = catalogBuf.toString().trimRight();
 
       // Keep messages[0] byte-identical across turns (including Plan -> Agent
       // transitions) to maximize provider KV prompt caching (85-95% cache hit).
@@ -2873,8 +2910,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                 if (t.risk == ps.ToolRisk.destructive ||
                     isAgenticWriteTool(t.name))
                   t.name,
-              for (final t in deferredMcpTools)
-                if (t.risk == ps.ToolRisk.destructive) t.name,
+              for (final t in deferredToolsForLoop)
+                if (t.risk == ps.ToolRisk.destructive ||
+                    isAgenticWriteTool(t.name))
+                  t.name,
             }
           : const <String>{};
 
@@ -2939,7 +2978,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               reasoningEffort: effortForModel(model),
             ),
             tools: activeAgentTools,
-            deferredTools: deferredMcpTools,
+            deferredTools: deferredToolsForLoop,
             enableToolSearch: isToolMode,
             supportsVision: model.supportsVision,
             beforeFinish: isAgentMode ? runZeroErrorGate : null,
@@ -3524,18 +3563,23 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
 
   void _updateTurn(
     String turnId,
-    RoxumConversationTurn Function(RoxumConversationTurn) transform,
-  ) {
+    RoxumConversationTurn Function(RoxumConversationTurn) transform, {
+    bool immediatePersist = false,
+  }) {
     final current = state.currentSession;
     final nextTurns = current.turns
         .map((t) => t.id == turnId ? transform(t) : t)
         .toList();
-    _updateCurrentSession(turns: nextTurns);
+    _updateCurrentSession(
+      turns: nextTurns,
+      immediatePersist: immediatePersist,
+    );
   }
 
   void _updateCurrentSession({
     String? title,
     List<RoxumConversationTurn>? turns,
+    bool immediatePersist = true,
   }) {
     final nextSessions = state.sessions.map((s) {
       if (s.id != state.currentSessionId) return s;
@@ -3547,7 +3591,11 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     }).toList();
     state = state.copyWith(sessions: nextSessions);
     _sessionsDirty = true;
-    unawaited(_persistSessions());
+    if (immediatePersist) {
+      unawaited(_persistSessions());
+    } else {
+      _schedulePersistSessions();
+    }
   }
 
   AIProvider _buildPocketStrikeProvider(RoxumModelOption model) =>

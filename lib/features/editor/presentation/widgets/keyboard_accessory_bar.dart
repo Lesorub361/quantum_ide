@@ -105,7 +105,7 @@ class KeyboardAccessoryBar extends ConsumerWidget {
         title: 'Flutter StatelessWidget',
         desc: 'Виджет без состояния',
         code:
-            'import "package:flutter/material.dart";\n\nclass CustomWidget extends StatelessWidget {\n  const CustomWidget({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return Container();\n  }\n}',
+            'import "package:flutter/material.dart";\n\nclass CustomWidget extends StatelessWidget {\n  const CustomWidget({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return const SizedBox.shrink();\n  }\n}',
       ),
       (
         title: 'Python Main Script',

@@ -379,6 +379,10 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
   final OverlayPortalController _suggestionPortal = OverlayPortalController();
   final OverlayPortalController _hoverPortal = OverlayPortalController();
   final ScrollController _minimapScrollCtrl = ScrollController();
+  final ScrollController _completionScrollCtrl = ScrollController();
+  final ScrollController _hoverScrollCtrl = ScrollController();
+  final ScrollController _errorScrollCtrl = ScrollController();
+  final ScrollController _sigScrollCtrl = ScrollController();
   TextInputConnection? _connection;
   StreamSubscription? _lspResponsesSubscription;
   bool _isHovering = false, _isSignatureInvoked = false;
@@ -1368,6 +1372,11 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
     _minimapSelectionRevision.dispose();
     _suggScrollController.dispose();
     _actionScrollController.dispose();
+    _minimapScrollCtrl.dispose();
+    _completionScrollCtrl.dispose();
+    _hoverScrollCtrl.dispose();
+    _errorScrollCtrl.dispose();
+    _sigScrollCtrl.dispose();
     _hoverTimer?.cancel();
     _hoverRequestTimer?.cancel();
     _semanticTokenTimer?.cancel();
@@ -1950,10 +1959,11 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
             }
             final viewportOrigin = viewportRender.localToGlobal(Offset.zero);
             final viewportRect = viewportOrigin & viewportRender.size;
-            final mediaQuery = MediaQuery.of(context);
-            final screenWidth = mediaQuery.size.width;
-            final screenHeight = mediaQuery.size.height;
-            final keyboardTop = screenHeight - mediaQuery.viewInsets.bottom;
+            final screenSize = MediaQuery.sizeOf(context);
+            final screenWidth = screenSize.width;
+            final screenHeight = screenSize.height;
+            final keyboardTop =
+                screenHeight - MediaQuery.viewInsetsOf(context).bottom;
             final safeTop = viewportRect.top + 4.0;
             final safeBottom = min(viewportRect.bottom, keyboardTop) - 6.0;
             final caret = viewportOrigin + offset;
@@ -2005,7 +2015,7 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                 max(safeTop, safeBottom - popupHeight),
               );
             }
-            final completionScrlCtrl = ScrollController();
+            final completionScrlCtrl = _completionScrollCtrl;
 
             // Docs card position, clamped inside the editor viewport so it
             // cannot slide off the right edge when the caret is near it
@@ -2470,9 +2480,9 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
         final viewportOrigin = viewportRender.localToGlobal(Offset.zero);
         final viewportRect = viewportOrigin & viewportRender.size;
         final Offset position = viewportOrigin + hov.$1;
-        final mediaQuery = MediaQuery.of(context);
-        final screenWidth = mediaQuery.size.width;
-        final screenHeight = mediaQuery.size.height;
+        final screenSize = MediaQuery.sizeOf(context);
+        final screenWidth = screenSize.width;
+        final screenHeight = screenSize.height;
         final width = _isMobile ? screenWidth * 0.63 : screenWidth * 0.3;
         final maxHeight = _isMobile ? screenHeight * 0.4 : 550.0;
 
@@ -2498,8 +2508,8 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
           adjustedTop = position.dy;
         }
 
-        final hoverScrollController = ScrollController();
-        final errorSCrollController = ScrollController();
+        final hoverScrollController = _hoverScrollCtrl;
+        final errorSCrollController = _errorScrollCtrl;
 
         final hoverWidthNotifier = _controller.hoverWidthNotifier;
         final hoverHeightNotifier = _controller.hoverHeightNotifier;
@@ -4194,9 +4204,8 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                               signature.parameters.isEmpty) {
                             return SizedBox.shrink();
                           }
-                          final sigScrollCtrl = ScrollController();
-                          final mediaQuery = MediaQuery.of(context);
-                          final screenWidth = mediaQuery.size.width;
+                          final sigScrollCtrl = _sigScrollCtrl;
+                          final screenWidth = MediaQuery.sizeOf(context).width;
 
                           final desiredWidth = screenWidth < 700
                               ? screenWidth * 0.63
@@ -4566,8 +4575,7 @@ class _CodeForgeState extends State<CodeForge> with TickerProviderStateMixin {
                         return SizedBox.shrink();
                       }
 
-                      final mediaQuery = MediaQuery.of(context);
-                      final screenWidth = mediaQuery.size.width;
+                      final screenWidth = MediaQuery.sizeOf(context).width;
                       final panelWidth = screenWidth < 700
                           ? screenWidth * 0.63
                           : screenWidth * 0.3;
@@ -8311,7 +8319,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
     if (isRTL && !lineWrap) {
       final viewportWidth = constraints.maxWidth.isFinite
           ? constraints.maxWidth
-          : MediaQuery.of(context).size.width;
+          : MediaQuery.sizeOf(context).width;
       final newContentWidth =
           viewportWidth - _gutterWidth - (innerPadding?.horizontal ?? 0);
       if ((_cachedRtlContentWidth - newContentWidth).abs() > 1) {
@@ -8336,14 +8344,14 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
         computedContentHeight,
         constraints.maxHeight.isFinite
             ? constraints.maxHeight
-            : MediaQuery.of(context).size.height,
+            : MediaQuery.sizeOf(context).height,
       );
       final computedWidth = lineWrap
           ? (constraints.maxWidth.isFinite
                 ? constraints.maxWidth
-                : MediaQuery.of(context).size.width)
+                : MediaQuery.sizeOf(context).width)
           : _longLineWidth + (innerPadding?.left ?? 0) + _gutterWidth;
-      final minWidth = lineWrap ? 0.0 : MediaQuery.of(context).size.width;
+      final minWidth = lineWrap ? 0.0 : MediaQuery.sizeOf(context).width;
       final contentWidth = max(computedWidth, minWidth);
       size = constraints.constrain(
         Size(
@@ -8362,7 +8370,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
     if (lineWrap) {
       final viewportWidth = constraints.maxWidth.isFinite
           ? constraints.maxWidth
-          : MediaQuery.of(context).size.width;
+          : MediaQuery.sizeOf(context).width;
       final newWrapWidth =
           viewportWidth - _gutterWidth - (innerPadding?.horizontal ?? 0);
       final clampedWrapWidth = newWrapWidth < 100 ? 100.0 : newWrapWidth;
@@ -8429,7 +8437,7 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
             viewTop +
             (vscrollController.hasClients
                 ? vscrollController.position.viewportDimension
-                : MediaQuery.of(context).size.height);
+                : MediaQuery.sizeOf(context).height);
         final firstVisible = (viewTop / _lineHeight).floor().clamp(
           0,
           lineCount - 1,
@@ -8469,15 +8477,15 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
       computedContentHeight,
       constraints.maxHeight.isFinite
           ? constraints.maxHeight
-          : MediaQuery.of(context).size.height,
+          : MediaQuery.sizeOf(context).height,
     );
     final computedWidth = lineWrap
         ? (constraints.maxWidth.isFinite
               ? constraints.maxWidth
-              : MediaQuery.of(context).size.width)
+              : MediaQuery.sizeOf(context).width)
         : maxLineWidth + (innerPadding?.left ?? 0) + _gutterWidth;
 
-    final minWidth = lineWrap ? 0.0 : MediaQuery.of(context).size.width;
+    final minWidth = lineWrap ? 0.0 : MediaQuery.sizeOf(context).width;
     final contentWidth = max(computedWidth, minWidth);
 
     size = constraints.constrain(
@@ -12425,6 +12433,8 @@ class _CodeFieldRenderer extends RenderBox implements MouseTrackerAnnotation {
 
   @override
   void dispose() {
+    _resizeTimer?.cancel();
+    _resizeTimer = null;
     controller.removeListener(_onControllerChange);
     controller.setScrollCallback(null);
     syntaxHighlighter.dispose();

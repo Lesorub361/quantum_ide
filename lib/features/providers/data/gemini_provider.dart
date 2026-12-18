@@ -125,17 +125,24 @@ class GeminiProvider implements AIProvider {
 
       for (final raw in parts) {
         final part = raw as Map<String, dynamic>;
+        final isThought = part['thought'] == true;
         final text = part['text'];
         if (text is String && text.isNotEmpty) {
-          yield TextDeltaEvent(text);
+          if (isThought) {
+            yield ReasoningDeltaEvent(text);
+          } else {
+            yield TextDeltaEvent(text);
+          }
         }
         final fnCall = part['functionCall'] as Map<String, dynamic>?;
         if (fnCall != null) {
+          final thoughtSig = part['thoughtSignature'] as String?;
           toolCalls.add(
             ToolCallInfo(
               id: 'gemini_${toolCalls.length}_${fnCall['name']}',
               name: fnCall['name'] as String? ?? '',
               argumentsJson: jsonEncode(fnCall['args'] ?? const {}),
+              thoughtSignature: thoughtSig,
             ),
           );
         }
@@ -163,51 +170,95 @@ class GeminiProvider implements AIProvider {
     }
 
     addSystem(extraSystemPrompt);
-    for (final m in messages) {
-      if (m.role == MessageRole.system) addSystem(m.content);
+    final out = <Map<String, dynamic>>[];
+
+    void appendTurnParts(String role, List<Map<String, dynamic>> newParts) {
+      if (newParts.isEmpty) return;
+      if (out.isNotEmpty && out.last['role'] == role) {
+        final existing = out.last['parts'];
+        if (existing is List) {
+          existing.addAll(newParts);
+          return;
+        }
+      }
+      out.add({'role': role, 'parts': newParts});
     }
 
-    final out = <Map<String, dynamic>>[];
+    // Only hoist leading system messages to systemInstruction so mid-turn
+    // context summaries/nudges do not mutate the cached system prefix.
+    var sawNonSystem = false;
     for (final m in messages) {
+      if (m.role == MessageRole.system && !sawNonSystem) {
+        addSystem(m.content);
+        continue;
+      }
+      sawNonSystem = true;
       switch (m.role) {
         case MessageRole.system:
-          break;
-        case MessageRole.user:
-          out.add({
-            'role': 'user',
-            'parts': [
+          if (m.content.trim().isNotEmpty) {
+            appendTurnParts('user', [
               {'text': m.content},
-            ],
-          });
+            ]);
+          }
+        case MessageRole.user:
+          final parts = <Map<String, dynamic>>[
+            for (final url in m.imageDataUrls)
+              if (_dataUrlToGeminiPart(url) case final img?) img,
+            if (m.content.isNotEmpty) {'text': m.content},
+          ];
+          if (parts.isEmpty) {
+            parts.add({'text': ''});
+          }
+          appendTurnParts('user', parts);
         case MessageRole.assistant:
-          out.add({
-            'role': 'model',
-            'parts': [
-              if (m.content.isNotEmpty) {'text': m.content},
-              for (final call in m.toolCalls)
-                {
-                  'functionCall': {
-                    'name': call.name,
-                    'args': _tryDecodeJson(call.argumentsJson),
-                  },
-                },
-            ],
-          });
-        case MessageRole.tool:
-          out.add({
-            'role': 'user',
-            'parts': [
+          final parts = <Map<String, dynamic>>[
+            if (m.content.isNotEmpty) {'text': m.content},
+            for (final call in m.toolCalls)
               {
-                'functionResponse': {
-                  'name': m.toolName ?? '',
-                  'response': {'result': m.content},
+                'functionCall': {
+                  'name': call.name,
+                  'args': _tryDecodeJson(call.argumentsJson),
                 },
+                if (call.thoughtSignature != null &&
+                    call.thoughtSignature!.isNotEmpty)
+                  'thoughtSignature': call.thoughtSignature,
               },
-            ],
-          });
+          ];
+          if (parts.isEmpty) {
+            parts.add({'text': ''});
+          }
+          appendTurnParts('model', parts);
+        case MessageRole.tool:
+          // Coalesce parallel functionResponse parts into ONE user turn.
+          appendTurnParts('user', [
+            {
+              'functionResponse': {
+                'name': m.toolName ?? '',
+                'response': {'result': m.content},
+              },
+            },
+          ]);
       }
     }
     return (systemParts.isEmpty ? null : systemParts.join('\n\n'), out);
+  }
+
+  static Map<String, dynamic>? _dataUrlToGeminiPart(String url) {
+    final trimmed = url.trim();
+    if (!trimmed.startsWith('data:')) return null;
+    final comma = trimmed.indexOf(',');
+    if (comma <= 5) return null;
+    final meta = trimmed.substring(5, comma);
+    final semi = meta.indexOf(';');
+    final mimeType = semi > 0 ? meta.substring(0, semi) : meta;
+    final data = trimmed.substring(comma + 1);
+    if (data.isEmpty) return null;
+    return {
+      'inlineData': {
+        'mimeType': mimeType.isEmpty ? 'image/png' : mimeType,
+        'data': data,
+      },
+    };
   }
 
   static Object _tryDecodeJson(String json) {

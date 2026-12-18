@@ -1,0 +1,7 @@
+# Shorebird OTA Code Push configuration (optional).
+# To activate instant Dart hotfixes without a full APK re-download:
+# 1. Run `shorebird init` locally to populate your real `app_id`.
+# 2. Add `SHOREBIRD_TOKEN` to GitHub repository Secrets.
+# 3. Trigger `.github/workflows/shorebird-patch.yml` via workflow_dispatch.
+app_id: REPLACE_WITH_SHOREBIRD_APP_ID
+auto_update: true

@@ -1,16 +1,31 @@
 {
-  "versionCode": 8511,
-  "versionName": "1.7.2",
-  "notes": "## 1.7.2\n- **LSP для Kotlin и XML полностью исправлен**: Kotlin-серверу дано реальное время инициализации (150с вместо 45с в PRoot), добавлены `workspaceFolders` и полноценные capabilities, очистка висячих JVM-серверов, поиск бинарей в cargo/go/npm-папках и абсолютный резолв путей внутри PRoot. Добавлен нативный XML-сервер LemMinX (пакет `xml-lsp` в разделе пакетов) и локальный конфиг XML с Android-тегами/атрибутами и сниппетами — автодополнение в `.xml`/`.xsd`/`.svg`/`.plist` и `.kts` теперь работает из коробки.\n- **Аудит всех LSP**: добавлены недостающие расширения (`htm`, `mjs/cjs/mts/cts`, `scss/less`, `cc/cxx`, `pyw`), чинён `pyright-langserver` (линковался только `pyright`), `rust-analyzer`/`gopls` находятся в cargo/go-bin, `didOpen` больше не отправляется повторно после рестарта сервера, ложно-отрицательный кэш бинарей сброшен при установке пакетов на лету.\n- **Агент Roxum**: MCP-схемы больше не грузятся в каждый запрос (всегда отложенная загрузка через `searchTools`, лимит активированных инструментов, закреплённые серверы в MCP-центре), живой ход субагентов в карточках (задание, шаги, результат), новые инструменты `registerProject`, `gitCommit`, `httpRequest`, `screenshotDiff`, ADB-ввод `deviceTap/deviceSwipe/deviceText/deviceKeyEvent`, фоновые процессы `backgroundProcess`, веб-скриншот `captureWebPreview`, Hermes-память и cron в главном агенте, 7 новых встроенных скиллов, опциональное подтверждение опасных инструментов.\n- **Проекты на телефоне**: автоскан папок проектов на Android при старте (проекты от агента/терминала больше не пропадают с главной), кнопка рескана, устойчивая загрузка списка, проект регистрируется до инициализации файлов.\n- **Интерфейс чата и редактора**: текст по шагам больше не пропадает (наррация по хронологии + финальная карточка), подсветка синтаксиса в код-блоках, сворачивающиеся длинные ошибки и карточки субагентов, чип модели не вылезает под кнопку отправки, лента символов над клавиатурой получила ширину на узких экранах, всплывающие карточки подсказок клампятся к правому краю редактора.\n- **Критический баг белого экрана**: `ref` в `dispose()` Roxum-панели и DeviceMirror падал в Riverpod 3 при закрытии/разворачивании чата и копировании кода — экран заливал белой error-заливкой. Исправлено сохранением нотифаеров в полях состояния.\n- **Пакеты**: permission_handler 13, go_router 18, desktop_drop 0.8, dio_smart_retry 7, flutter_local_notifications 23 (новый named-API), fl_chart 1.3, dartssh2 4.x и миграция на Riverpod 3.5 (legacy-импорты StateNotifier/StateProvider, `valueOrNull` → `value`); compileSdk поднят до 37, включён AGP 9 built-in Kotlin.",
+  "versionCode": 8600,
+  "versionName": "1.8.0",
+  "notes": "## 1.8.0\n- **Нативное Rust-ядро (`quantum_core` + `quantum_core_ffi`)**: параллельный поиск по проекту (`ignore` + `grep-searcher` + `rayon` — ~40 мс на 459 файлах), fuzzy-ранжирование (`nucleo-matcher`), полиглотный AST-индекс символов (~106 мс на 8 109 символах), быстрые diff-хунки (`similar`), пакетный ANSI/VT100 парсер (`vte`) и кооперативные токены отмены. Подключено в Global Search, Quick Switcher, TODO Tree, Disk Analyzer, Diff, Fast Syntax и инструменты Roxum; на Web работает безопасный fallback.\n- **Агент Roxum + 13 новых IDE-инструментов + GenUI**: добавлены `readSymbol`, `lspGoToDefinition`, `lspHover`, `lspReferences`, `lspRenameSymbol`, `lspCodeActions`, `runTests`, `gitRestoreCheckpoint`, `gitBranch`, `gitBlame`, `inspectSqlite` (read-only), `askUser` и `renderInteractiveUi` с интерактивными карточками GenUI прямо в чате; пресет официального `Dart & Flutter MCP Server`; отложенная загрузка ~24 нишевых встроенных инструментов через `searchTools`.\n- **Исправления провайдеров и цикла агента**: починен HTTP 400 в Anthropic при параллельных вызовах инструментов и конфликт `top_p` с extended thinking, добавлена поддержка `imageDataUrls` (Anthropic/Gemini), `thought` и `thoughtSignature` в Gemini, реальный параллельный запуск read-only батчей, защита от symlink-побега из воркспейса и fail-closed `StorageTools`.\n- **Анти-фриз и ликвидация утечек памяти**: устранены утечки `ScrollController`/`TextEditingController`/`FocusNode`/`Timer`/`StreamSubscription` в редакторе, терминале ZMODEM и диалогах; все 28 вызовов `MediaQuery.of(context)` заменены на `MediaQuery.sizeOf/viewInsetsOf`; сохранение чата переведено на debounce; тяжёлые операции вынесены в Rust / `Isolate.run`.\n- **Android-мост, галерея и оптимизация APK**: починен канал `com.pocketstrike.app/gallery` (`GalleryBridge.kt` с MediaStore/FileProvider), все сырые `Thread` в `MainActivity.kt` заменены на управляемый `ExecutorService`, добавлен `NativeCoreBridge.kt` + `jnigen.yaml`, включены R8 (`isMinifyEnabled`/`isShrinkResources`) и выбор split-ABI APK в апдейтере.\n- **Очистка зависимостей и CI**: удалены 4 дублирующих пакета (`flutter_markdown`, `flutter_markdown_plus`, `markdown`, `flutter_highlight`), унифицированы `gpt_markdown` и `re_highlight`; во все CI-воркфлоу (Android/Linux/Windows/macOS/iOS) добавлена сборка Rust `quantum_core`, обновлён Web splash screen.",
   "artifacts": {
+    "arm64-v8a": {
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.0/app-arm64-v8a-release.apk",
+      "sha256": "",
+      "sizeBytes": 0
+    },
+    "armeabi-v7a": {
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.0/app-armeabi-v7a-release.apk",
+      "sha256": "",
+      "sizeBytes": 0
+    },
+    "x86_64": {
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.0/app-x86_64-release.apk",
+      "sha256": "",
+      "sizeBytes": 0
+    },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.7.2/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.0/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "1.7.2",
-  "buildNumber": 8511,
-  "tag_name": "v1.7.2",
-  "releaseNotes": "Релиз v1.7.2: полностью исправленные LSP для Kotlin (инициализация, workspaceFolders, очистка висячих серверов) и XML (LemMinX + локальный конфиг с Android-атрибутами), аудит всех языковых серверов; агент Roxum с ленивым MCP, живыми субагентами, ADB-вводом, фоновыми процессами и 7 новыми скиллами; автоскан проектов на Android; фикс белого экрана при закрытии чата/копировании (ref в dispose), лента символов на узких экранах, клампы всплывающих подсказок; обновления пакетов и Riverpod 3.5, compileSdk 37."
+  "version": "1.8.0",
+  "buildNumber": 8600,
+  "tag_name": "v1.8.0",
+  "releaseNotes": "Релиз v1.8.0: нативное Rust-ядро quantum_core (grep 40ms, AST-индекс 106ms, nucleo fuzzy, similar diff, vte), 13 новых инструментов Roxum (LSP, AST, Git, SQLite, runTests, askUser, GenUI), исправления Anthropic/Gemini/AgentLoop и защита от symlink-побега, ликвидация утечек памяти и всех MediaQuery.of, починенный GalleryBridge + R8/split-ABI сжатие APK, удаление 4 дублирующих пакетов и CI-сборка Rust под все платформы."
 }

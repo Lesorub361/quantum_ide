@@ -3,8 +3,7 @@ import 'dart:ui';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
-import 'package:markdown/markdown.dart' as md;
+import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:quantum_ide/app/theme/app_theme.dart';
 import 'package:quantum_ide/app/theme/glass_tokens.dart';
@@ -56,21 +55,11 @@ class MarkdownMessage extends StatelessWidget {
     GlassTokens tokens,
     ThemeData theme,
   ) {
-    return MarkdownBody(
-      data: markdownData,
-      selectable: false,
-      sizedImageBuilder: (config) {
-        return _InteractiveImageCard(
-          uri: config.uri,
-          alt: config.alt ?? config.title,
-        );
-      },
-      styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-        p: theme.textTheme.bodyMedium?.copyWith(
-          height: 1.45,
-          fontSize: 13.5,
-          letterSpacing: 0.1,
-        ),
+    final isDark = theme.brightness == Brightness.dark;
+    return GptMarkdownTheme(
+      gptThemeData: GptMarkdownThemeData(
+        brightness: isDark ? Brightness.dark : Brightness.light,
+        highlightColor: tokens.accent.withValues(alpha: 0.12),
         h1: theme.textTheme.titleLarge?.copyWith(
           fontSize: 17,
           fontWeight: FontWeight.bold,
@@ -86,28 +75,38 @@ class MarkdownMessage extends StatelessWidget {
           fontWeight: FontWeight.w600,
           height: 1.3,
         ),
-        code: AppTheme.mono(
-          fontSize: 12,
+        linkColor: tokens.accent,
+        inlineCode: InlineCodeStyle(
           color: tokens.accent,
+          backgroundColor: tokens.accent.withValues(alpha: 0.10),
+          fontFamily: AppTheme.mono().fontFamily,
+          fontSizeFactor: 0.9,
         ),
-        codeblockDecoration: const BoxDecoration(),
-        blockquoteDecoration: BoxDecoration(
-          color: tokens.accent.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(tokens.radiusSm),
-          border: Border(
-            left: BorderSide(color: tokens.accent, width: 3),
+        styleSheet: GptMarkdownStyleSheet(
+          blockQuote: BlockQuoteStyle(
+            barColor: tokens.accent,
+            barWidth: 3,
           ),
         ),
-        blockquotePadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        listBullet: theme.textTheme.bodyMedium?.copyWith(
-          color: tokens.accent,
-          fontWeight: FontWeight.bold,
-        ),
       ),
-      builders: {
-        'code': _CodeElementBuilder(),
-      },
+      child: GptMarkdown(
+        markdownData,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          height: 1.45,
+          fontSize: 13.5,
+          letterSpacing: 0.1,
+        ),
+        imageBuilder: (ctx, imageUrl, width, height) {
+          final uri = Uri.tryParse(imageUrl) ?? Uri.file(imageUrl);
+          return _InteractiveImageCard(uri: uri);
+        },
+        codeBuilder: (ctx, name, code, closed) {
+          return CodeBlock(
+            code: code.trimRight(),
+            language: name.isEmpty ? null : name,
+          );
+        },
+      ),
     );
   }
 }
@@ -742,19 +741,6 @@ class _InteractiveImageCard extends StatelessWidget {
   }
 }
 
-/// Routes fenced code blocks to the glass [CodeBlock] widget.
-class _CodeElementBuilder extends MarkdownElementBuilder {
-  @override
-  Widget? visitElementAfter(md.Element element, TextStyle? preferredStyle) {
-    final language =
-        (element.attributes['class'] ?? '').replaceFirst('language-', '');
-    return CodeBlock(
-      code: element.textContent.trimRight(),
-      language: language.isEmpty ? null : language,
-    );
-  }
-}
-
 /// Executive Horizontally Scrollable Markdown Table Card (Hermes / OpenClaw style)
 class _ModernMarkdownTable extends StatefulWidget {
   const _ModernMarkdownTable({
@@ -1215,7 +1201,7 @@ class _FullScreenTableSheetState extends State<_FullScreenTableSheet> {
 
     return Container(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.90,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.90,
       ),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
@@ -1228,7 +1214,7 @@ class _FullScreenTableSheetState extends State<_FullScreenTableSheet> {
         16,
         14,
         16,
-        16 + MediaQuery.of(context).viewPadding.bottom,
+        16 + MediaQuery.viewPaddingOf(context).bottom,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

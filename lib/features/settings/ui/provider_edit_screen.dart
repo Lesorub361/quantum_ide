@@ -177,7 +177,7 @@ class _ProviderEditScreenState extends ConsumerState<ProviderEditScreen> {
                       .toList();
             return Container(
               constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.75,
+                maxHeight: MediaQuery.sizeOf(context).height * 0.75,
               ),
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surface,

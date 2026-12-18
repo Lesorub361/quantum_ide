@@ -27,6 +27,19 @@ jobs:
       - name: Enable Windows Desktop
         run: flutter config --enable-windows-desktop
 
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-pc-windows-msvc
+
+      - name: Cache Rust cargo build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/quantum_core
+
+      - name: Build Rust quantum_core (Windows x64)
+        run: cargo build --release --manifest-path rust/quantum_core/Cargo.toml
+
       - name: Get dependencies
         run: flutter pub get
 
@@ -39,8 +52,10 @@ jobs:
         shell: pwsh
         run: |
           if (Test-Path "build\windows\x64\runner\Release") {
+            Copy-Item "rust\quantum_core\target\release\quantum_core.dll" "build\windows\x64\runner\Release\" -Force
             Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath quantum_ide-windows-x64.zip
           } elseif (Test-Path "build\windows\runner\Release") {
+            Copy-Item "rust\quantum_core\target\release\quantum_core.dll" "build\windows\runner\Release\" -Force
             Compress-Archive -Path build\windows\runner\Release\* -DestinationPath quantum_ide-windows-x64.zip
           } else {
             Write-Error "Release build directory not found"
@@ -60,7 +75,11 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
+          cargo build --release --target aarch64-pc-windows-msvc --manifest-path rust/quantum_core/Cargo.toml
           if (Test-Path "build\windows\arm64\runner\Release") {
+            if (Test-Path "rust\quantum_core\target\aarch64-pc-windows-msvc\release\quantum_core.dll") {
+              Copy-Item "rust\quantum_core\target\aarch64-pc-windows-msvc\release\quantum_core.dll" "build\windows\arm64\runner\Release\" -Force
+            }
             Compress-Archive -Path build\windows\arm64\runner\Release\* -DestinationPath quantum_ide-windows-arm64.zip
           }
 

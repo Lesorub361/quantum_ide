@@ -80,3 +80,8 @@ test/scratch_test.dart
 # Локальные дистрибутивы (собираются из build/)
 dist/
 android/build/
+
+# Rust native core build artifacts & local sub-package lockfiles
+rust/*/target/
+packages/*/pubspec.lock
+

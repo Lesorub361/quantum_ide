@@ -1,7 +1,9 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:path/path.dart' as p;
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 
 class TodoItem {
@@ -82,42 +84,59 @@ class TodoTreeNotifier extends StateNotifier<TodoTreeState> {
 
   TodoTreeNotifier(this._ref) : super(const TodoTreeState());
 
+  int _scanGeneration = 0;
+
   Future<void> scan() async {
     final workspacePath = _ref.read(workspaceProvider).currentPath;
     if (workspacePath == null || workspacePath.isEmpty) return;
 
+    final gen = ++_scanGeneration;
     state = state.copyWith(isLoading: true);
 
-    final items = <TodoItem>[];
-    await _scanDirectory(Directory(workspacePath), items, workspacePath);
-
-    const typeOrder = {'FIXME': 0, 'BUG': 1, 'TODO': 2, 'HACK': 3, 'XXX': 4};
-    items.sort((a, b) {
-      final cmp = (typeOrder[a.type] ?? 5).compareTo(typeOrder[b.type] ?? 5);
-      if (cmp != 0) return cmp;
-      final pathCmp = a.filePath.compareTo(b.filePath);
-      if (pathCmp != 0) return pathCmp;
-      return a.line.compareTo(b.line);
-    });
+    List<TodoItem>? items;
+    if (QuantumCoreBridge.instance.isAvailable) {
+      final rustItems = await QuantumCoreBridge.instance.scanTodos(
+        workspacePath,
+      );
+      if (rustItems != null) {
+        items = [
+          for (final it in rustItems)
+            TodoItem(
+              filePath: it.filePath,
+              absolutePath: it.absolutePath,
+              line: it.line,
+              text: it.text,
+              type: it.kind,
+            ),
+        ];
+      }
+    }
+    items ??= await Isolate.run(() => _scanWorkspaceInIsolate(workspacePath));
+    if (!mounted || gen != _scanGeneration) return;
 
     state = state.copyWith(items: items, isLoading: false);
   }
 
-  Future<void> _scanDirectory(
-    Directory dir,
-    List<TodoItem> items,
-    String rootPath,
-  ) async {
-    try {
-      await for (final entity in dir.list(followLinks: false)) {
+  static List<TodoItem> _scanWorkspaceInIsolate(String rootPath) {
+    final items = <TodoItem>[];
+    final rootDir = Directory(rootPath);
+    if (!rootDir.existsSync()) return items;
+
+    final trailingCommentRe = RegExp(r'\s*(?:\*/|-->)\s*$');
+    void walk(Directory dir) {
+      List<FileSystemEntity> entries;
+      try {
+        entries = dir.listSync(followLinks: false);
+      } catch (_) {
+        return;
+      }
+      for (final entity in entries) {
         if (entity is File) {
           final ext = p.extension(entity.path).toLowerCase();
-          if (!_isScannable(ext)) continue;
-
+          if (!_isScannableStatic(ext)) continue;
           try {
-            final stat = await entity.stat();
-            if (stat.size > 512 * 1024) continue;
-            final content = await entity.readAsString();
+            if (entity.lengthSync() > 512 * 1024) continue;
+            final content = entity.readAsStringSync();
             final lines = content.split('\n');
             final relativePath = p.relative(entity.path, from: rootPath);
 
@@ -126,7 +145,7 @@ class TodoTreeNotifier extends StateNotifier<TodoTreeState> {
               if (match == null) continue;
               final type = match.group(1)!;
               var body = (match.group(2) ?? '').trim();
-              body = body.replaceAll(RegExp(r'\s*(?:\*/|-->)\s*$'), '').trim();
+              body = body.replaceAll(trailingCommentRe, '').trim();
               final text = body.isEmpty ? type : body;
               items.add(
                 TodoItem(
@@ -144,15 +163,26 @@ class TodoTreeNotifier extends StateNotifier<TodoTreeState> {
         } else if (entity is Directory) {
           final name = p.basename(entity.path);
           if (!name.startsWith('.') && !_ignoredDirs.contains(name)) {
-            await _scanDirectory(entity, items, rootPath);
+            walk(entity);
           }
         }
-        await Future<void>.delayed(Duration.zero);
       }
-    } catch (_) {}
+    }
+
+    walk(rootDir);
+
+    const typeOrder = {'FIXME': 0, 'BUG': 1, 'TODO': 2, 'HACK': 3, 'XXX': 4};
+    items.sort((a, b) {
+      final cmp = (typeOrder[a.type] ?? 5).compareTo(typeOrder[b.type] ?? 5);
+      if (cmp != 0) return cmp;
+      final pathCmp = a.filePath.compareTo(b.filePath);
+      if (pathCmp != 0) return pathCmp;
+      return a.line.compareTo(b.line);
+    });
+    return items;
   }
 
-  bool _isScannable(String ext) {
+  static bool _isScannableStatic(String ext) {
     return const {
       '.dart',
       '.ts',

@@ -75,6 +75,11 @@ abstract class Tool {
 
   Duration get timeout => const Duration(minutes: 2);
 
+  /// Whether multiple calls to this tool can execute concurrently in the same
+  /// batch. Defaults to `true` for read-only tools; isolated write tools such
+  /// as `delegateWorktreeAgent` can override this to `true`.
+  bool get supportsParallelExecution => risk == ToolRisk.read;
+
   /// Exploration tools (grep/find/ls/read) feed the stagnation detector.
   /// May depend on the arguments (e.g. a shell `grep` vs `flutter build`).
   bool isExploratory(Map<String, Object?> args) => risk == ToolRisk.read;

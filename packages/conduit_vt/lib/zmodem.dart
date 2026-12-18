@@ -64,21 +64,36 @@ class ZModemMux {
   ZModemRequestHandler? onFileRequest;
 
   ZModemMux({required this.stdin, required this.stdout}) {
+    _terminalSinkSubscription = _terminalSink.stream
+        .transform(Utf8Decoder(allowMalformed: true))
+        .listen((data) => onTerminalInput?.call(data));
     _stdoutSubscription = stdout.listen(_handleStdout);
   }
 
   /// Subscriptions to [stdout]. Used to pause/resume the stream when no more
   /// space is available in local buffers.
   late final StreamSubscription<Uint8List> _stdoutSubscription;
+  late final StreamSubscription<String> _terminalSinkSubscription;
 
-  late final _terminalSink =
-      StreamController<List<int>>(
-          // onPause: _stdoutSubscription.pause,
-          // onResume: _stdoutSubscription.resume,
-        )
-        ..stream
-            .transform(Utf8Decoder(allowMalformed: true))
-            .listen(onTerminalInput);
+  late final _terminalSink = StreamController<List<int>>(
+    // onPause: _stdoutSubscription.pause,
+    // onResume: _stdoutSubscription.resume,
+  );
+
+  bool _disposed = false;
+
+  /// Cancels stream subscriptions and closes controllers to avoid leaks.
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    await _stdoutSubscription.cancel();
+    await _terminalSinkSubscription.cancel();
+    await _terminalSink.close();
+    await _receiveSink?.close();
+    _receiveSink = null;
+    _session = null;
+    _fileOffers = null;
+  }
 
   /// Current ZModem session. If null, no session is active.
   ZModemCore? _session;

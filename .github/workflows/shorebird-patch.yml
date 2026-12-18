@@ -1,0 +1,40 @@
+name: Shorebird OTA Patch (Optional)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Existing Shorebird release version to patch (e.g. 1.8.0+8600)'
+        required: true
+        type: string
+
+jobs:
+  patch-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify Shorebird configuration
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: |
+          if [ -z "$SHOREBIRD_TOKEN" ]; then
+            echo "::error::SHOREBIRD_TOKEN secret is not set. Add it in Settings -> Secrets and run shorebird init first."
+            exit 1
+          fi
+          if grep -q "REPLACE_WITH_SHOREBIRD_APP_ID" shorebird.yaml; then
+            echo "::error::shorebird.yaml still contains placeholder app_id. Run 'shorebird init' to configure."
+            exit 1
+          fi
+
+      - name: Setup Shorebird CLI
+        uses: shorebirdtech/setup-shorebird@v1
+
+      - name: Publish Android Dart OTA patch
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: |
+          shorebird patch android \
+            --release-version="${{ github.event.inputs.release_version }}" \
+            --no-confirm

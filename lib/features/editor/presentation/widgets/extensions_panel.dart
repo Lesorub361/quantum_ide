@@ -931,13 +931,12 @@ class _ExtensionsPanelState extends ConsumerState<ExtensionsPanel> {
                 foregroundColor: c.onAccent,
               ),
               onPressed: () async {
+                final customName = nameController.text.trim();
                 Navigator.pop(ctx);
                 final service = ref.read(quantumPluginServiceProvider.notifier);
                 final created = await service.createPluginFromTemplate(
                   selectedTemplate,
-                  customName: nameController.text.trim().isNotEmpty
-                      ? nameController.text.trim()
-                      : null,
+                  customName: customName.isNotEmpty ? customName : null,
                 );
                 if (created.filePath.isNotEmpty) {
                   ref.read(editorProvider.notifier).openFile(created.filePath);
@@ -958,7 +957,7 @@ class _ExtensionsPanelState extends ConsumerState<ExtensionsPanel> {
           ],
         ),
       ),
-    );
+    ).whenComplete(nameController.dispose);
   }
 
   Widget _buildPluginDocumentationCard(

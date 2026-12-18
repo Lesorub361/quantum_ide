@@ -1,6 +1,9 @@
+import 'dart:collection';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:path/path.dart' as p;
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 
 /// A single code symbol definition discovered by [CodeSymbolIndex].
 class CodeSymbolEntry {
@@ -82,7 +85,27 @@ class CodeSymbolIndex {
     '.swift',
   };
 
-  final Map<String, ({int stampMs, List<CodeSymbolEntry> symbols})> _cache = {};
+  static const int _maxCachedFiles = 2000;
+  String? _lastWorkspace;
+  final LinkedHashMap<String, ({int stampMs, List<CodeSymbolEntry> symbols})>
+  _cache = LinkedHashMap();
+
+  /// Clears cached symbols (call when switching or closing workspaces).
+  void clearCache() {
+    _cache.clear();
+    _lastWorkspace = null;
+  }
+
+  void _touchCache(
+    String path,
+    ({int stampMs, List<CodeSymbolEntry> symbols}) value,
+  ) {
+    _cache.remove(path);
+    _cache[path] = value;
+    while (_cache.length > _maxCachedFiles) {
+      _cache.remove(_cache.keys.first);
+    }
+  }
 
   static final List<({String kind, RegExp regex})> _patterns = [
     (
@@ -166,11 +189,75 @@ class CodeSymbolIndex {
     String? kindFilter,
     int limit = 25,
   }) async {
+    if (QuantumCoreBridge.instance.isAvailable) {
+      final rustSyms = await QuantumCoreBridge.instance.indexWorkspaceSymbols(
+        workspace: workspace,
+        query: query,
+        kind: kindFilter,
+        limit: limit,
+      );
+      if (rustSyms != null) {
+        return [
+          for (final s in rustSyms)
+            CodeSymbolEntry(
+              name: s.name,
+              kind: s.kind,
+              relativePath: s.relativePath,
+              line: s.startLine,
+              signature: s.signature,
+            ),
+        ];
+      }
+    }
+
+    if (_lastWorkspace != null && _lastWorkspace != workspace) {
+      _cache.clear();
+    }
+    _lastWorkspace = workspace;
+
     final q = query.trim().toLowerCase();
     final files = await _listSourceFiles(workspace);
     final all = <CodeSymbolEntry>[];
+    final toParse = <({String path, String rel, int stampMs})>[];
+
     for (final file in files) {
-      all.addAll(await _symbolsForFile(workspace, file));
+      try {
+        final stat = await file.stat();
+        if (stat.size > 512 * 1024) continue;
+        final stampMs = stat.modified.millisecondsSinceEpoch ^ stat.size;
+        final cached = _cache[file.path];
+        if (cached != null && cached.stampMs == stampMs) {
+          _touchCache(file.path, cached);
+          all.addAll(cached.symbols);
+        } else {
+          final rel = p
+              .relative(file.path, from: workspace)
+              .replaceAll('\\', '/');
+          toParse.add((path: file.path, rel: rel, stampMs: stampMs));
+        }
+      } catch (_) {}
+    }
+
+    if (toParse.isNotEmpty) {
+      final parsed = await Isolate.run(() {
+        final batch = <({String path, int stampMs, List<CodeSymbolEntry> symbols})>[];
+        for (final item in toParse) {
+          try {
+            final content = File(item.path).readAsStringSync();
+            final symbols = extractSymbolsFromText(item.rel, content);
+            batch.add((
+              path: item.path,
+              stampMs: item.stampMs,
+              symbols: symbols,
+            ));
+          } catch (_) {}
+        }
+        return batch;
+      });
+      for (final entry in parsed) {
+        _touchCache(entry.path, (stampMs: entry.stampMs, symbols: entry.symbols));
+        all.addAll(entry.symbols);
+      }
     }
 
     final kindNorm = kindFilter?.trim().toLowerCase();
@@ -229,48 +316,95 @@ class CodeSymbolIndex {
   }) async {
     final target = symbol.trim();
     if (target.isEmpty) return const [];
-    final wordRe = RegExp('\\b${RegExp.escape(target)}\\b');
-    final defRe = RegExp(
-      r'\b(?:class|struct|interface|trait|enum|mixin|extension|typedef|def|fn|func|fun|function)\s+'
-      '${RegExp.escape(target)}\\b|'
-      r'^\s*(?:final|const)\s+'
-      '${RegExp.escape(target)}\\s*=',
-    );
 
-    final files = await _listSourceFiles(workspace);
-    final defs = <CodeReferenceEntry>[];
-    final refs = <CodeReferenceEntry>[];
-    for (final file in files) {
-      String text;
-      try {
-        if (file.lengthSync() > 512 * 1024) continue;
-        text = await file.readAsString();
-      } catch (_) {
-        continue;
-      }
-      if (!text.contains(target)) continue;
-      final rel = p.relative(file.path, from: workspace).replaceAll('\\', '/');
-      final lines = text.split('\n');
-      for (var i = 0; i < lines.length; i++) {
-        final line = lines[i];
-        if (!wordRe.hasMatch(line)) continue;
-        final trimmed = line.trim();
-        final isDef = defRe.hasMatch(line);
-        final entry = CodeReferenceEntry(
-          relativePath: rel,
-          line: i + 1,
-          code: trimmed.length > 140 ? '${trimmed.substring(0, 140)}…' : trimmed,
-          isDefinition: isDef,
+    if (QuantumCoreBridge.instance.isAvailable) {
+      final grepRes = await QuantumCoreBridge.instance.grep(
+        workspace: workspace,
+        query: target,
+        isRegex: false,
+        caseSensitive: true,
+        wholeWord: true,
+        maxMatches: limit * 2,
+      );
+      if (grepRes != null && grepRes.ok) {
+        final defRe = RegExp(
+          r'\b(?:class|struct|interface|trait|enum|mixin|extension|typedef|def|fn|func|fun|function)\s+'
+          '${RegExp.escape(target)}\\b|'
+          r'^\s*(?:final|const)\s+'
+          '${RegExp.escape(target)}\\s*=',
         );
-        if (isDef) {
-          defs.add(entry);
-        } else {
-          refs.add(entry);
+        final defs = <CodeReferenceEntry>[];
+        final refs = <CodeReferenceEntry>[];
+        for (final g in grepRes.groups) {
+          for (final m in g.matches) {
+            final trimmed = m.text.trim();
+            final isDef = defRe.hasMatch(m.text);
+            final entry = CodeReferenceEntry(
+              relativePath: g.relativePath,
+              line: m.line,
+              code: trimmed.length > 140
+                  ? '${trimmed.substring(0, 140)}…'
+                  : trimmed,
+              isDefinition: isDef,
+            );
+            if (isDef) {
+              defs.add(entry);
+            } else {
+              refs.add(entry);
+            }
+          }
         }
-        if (defs.length + refs.length >= limit * 2) break;
+        return [...defs, ...refs].take(limit).toList();
       }
     }
-    return [...defs, ...refs].take(limit).toList();
+
+    final files = await _listSourceFiles(workspace);
+    final paths = [for (final f in files) f.path];
+    return Isolate.run(() {
+      final wordRe = RegExp('\\b${RegExp.escape(target)}\\b');
+      final defRe = RegExp(
+        r'\b(?:class|struct|interface|trait|enum|mixin|extension|typedef|def|fn|func|fun|function)\s+'
+        '${RegExp.escape(target)}\\b|'
+        r'^\s*(?:final|const)\s+'
+        '${RegExp.escape(target)}\\s*=',
+      );
+      final defs = <CodeReferenceEntry>[];
+      final refs = <CodeReferenceEntry>[];
+      for (final filePath in paths) {
+        final file = File(filePath);
+        String text;
+        try {
+          if (file.lengthSync() > 512 * 1024) continue;
+          text = file.readAsStringSync();
+        } catch (_) {
+          continue;
+        }
+        if (!text.contains(target)) continue;
+        final rel = p.relative(filePath, from: workspace).replaceAll('\\', '/');
+        final lines = text.split('\n');
+        for (var i = 0; i < lines.length; i++) {
+          final line = lines[i];
+          if (!wordRe.hasMatch(line)) continue;
+          final trimmed = line.trim();
+          final isDef = defRe.hasMatch(line);
+          final entry = CodeReferenceEntry(
+            relativePath: rel,
+            line: i + 1,
+            code: trimmed.length > 140
+                ? '${trimmed.substring(0, 140)}…'
+                : trimmed,
+            isDefinition: isDef,
+          );
+          if (isDef) {
+            defs.add(entry);
+          } else {
+            refs.add(entry);
+          }
+          if (defs.length + refs.length >= limit * 2) break;
+        }
+      }
+      return [...defs, ...refs].take(limit).toList();
+    });
   }
 
   /// Pure symbol extractor for a single file's contents (also used by unit tests).

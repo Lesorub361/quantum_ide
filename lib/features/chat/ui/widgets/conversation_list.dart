@@ -278,28 +278,63 @@ class _ConversationTile extends ConsumerWidget {
   }
 
   Future<String?> _promptRename(BuildContext context) {
-    final controller = TextEditingController(text: conversation.title);
     return showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(AppLocalizations.of(context)!.scrRenameChat3c1a5c),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(hintText: AppLocalizations.of(context)!.scrChatTitleebf6ab),
-          onSubmitted: (v) => Navigator.pop(dialogContext, v),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: const Text('Save'),
-          ),
-        ],
+      builder: (dialogContext) => _RenameChatDialog(
+        initialTitle: conversation.title,
+        title: AppLocalizations.of(context)!.scrRenameChat3c1a5c,
+        hint: AppLocalizations.of(context)!.scrChatTitleebf6ab,
       ),
+    );
+  }
+}
+
+class _RenameChatDialog extends StatefulWidget {
+  const _RenameChatDialog({
+    required this.initialTitle,
+    required this.title,
+    required this.hint,
+  });
+
+  final String initialTitle;
+  final String title;
+  final String hint;
+
+  @override
+  State<_RenameChatDialog> createState() => _RenameChatDialogState();
+}
+
+class _RenameChatDialogState extends State<_RenameChatDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialTitle,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        decoration: InputDecoration(hintText: widget.hint),
+        onSubmitted: (v) => Navigator.pop(context, v),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: const Text('Save'),
+        ),
+      ],
     );
   }
 }

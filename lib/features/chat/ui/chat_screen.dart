@@ -869,7 +869,7 @@ class _ImageGenerationLoadingCardState
       child: Align(
         alignment: Alignment.centerLeft,
         child: Container(
-          width: MediaQuery.of(context).size.width * 0.86,
+          width: MediaQuery.sizeOf(context).width * 0.86,
           decoration: BoxDecoration(
             color: tokens.glassColor,
             borderRadius: BorderRadius.circular(16),

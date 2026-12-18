@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:path/path.dart' as p;
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/core/utils/file_icon_helper.dart';
@@ -55,12 +57,19 @@ class _GlobalSearchPanelState extends ConsumerState<GlobalSearchPanel> {
   bool _wholeWord = false;
 
   bool _searching = false;
+  int _searchGeneration = 0;
+  int _activeRustCancelToken = 0;
   List<_FileSearchGroup> _results = [];
   String? _statusKey;
   Map<String, dynamic>? _statusArgs;
 
   @override
   void dispose() {
+    if (_activeRustCancelToken != 0) {
+      QuantumCoreBridge.instance.cancelToken(_activeRustCancelToken);
+      QuantumCoreBridge.instance.freeCancelToken(_activeRustCancelToken);
+      _activeRustCancelToken = 0;
+    }
     _controller.dispose();
     _debounceTimer?.cancel();
     super.dispose();
@@ -73,8 +82,55 @@ class _GlobalSearchPanelState extends ConsumerState<GlobalSearchPanel> {
     });
   }
 
+  static Future<List<_FileSearchGroup>> _runSearchInIsolate({
+    required String workspacePath,
+    required String pattern,
+    required bool caseSensitive,
+  }) async {
+    final regex = RegExp(pattern, caseSensitive: caseSensitive);
+    final searchResults = <_FileSearchGroup>[];
+    final dir = Directory(workspacePath);
+    if (!await dir.exists()) return searchResults;
+
+    await for (final entity in WorkspaceFileWalker.walkTextFiles(workspacePath)) {
+      try {
+        final content = await entity.readAsString();
+        final lines = content.split('\n');
+        final matchesInFile = <_SearchMatch>[];
+
+        for (int i = 0; i < lines.length; i++) {
+          final line = lines[i];
+          for (final match in regex.allMatches(line)) {
+            matchesInFile.add(
+              _SearchMatch(
+                lineNumber: i + 1,
+                lineContent: line,
+                startOffset: match.start,
+                endOffset: match.end,
+              ),
+            );
+          }
+        }
+
+        if (matchesInFile.isNotEmpty) {
+          searchResults.add(
+            _FileSearchGroup(
+              filePath: entity.path,
+              fileName: p.basename(entity.path),
+              matches: matchesInFile,
+            ),
+          );
+        }
+      } catch (_) {
+        // Ignore file read errors (e.g. invalid encoding)
+      }
+    }
+    return searchResults;
+  }
+
   Future<void> _performSearch() async {
     final query = _controller.text;
+    final gen = ++_searchGeneration;
     if (query.isEmpty) {
       setState(() {
         _results = [];
@@ -96,6 +152,25 @@ class _GlobalSearchPanelState extends ConsumerState<GlobalSearchPanel> {
       return;
     }
 
+    // Validate regex upfront before spawning background work.
+    String effectivePattern;
+    if (_useRegex) {
+      try {
+        RegExp(query, caseSensitive: _caseSensitive);
+        effectivePattern = query;
+      } catch (_) {
+        setState(() {
+          _statusKey = 'searchInvalidRegex';
+          _statusArgs = null;
+          _searching = false;
+        });
+        return;
+      }
+    } else {
+      final escapedQuery = RegExp.escape(query);
+      effectivePattern = _wholeWord ? '\\b$escapedQuery\\b' : escapedQuery;
+    }
+
     setState(() {
       _searching = true;
       _statusKey = 'searchingInProgress';
@@ -103,68 +178,64 @@ class _GlobalSearchPanelState extends ConsumerState<GlobalSearchPanel> {
     });
 
     try {
-      final List<_FileSearchGroup> searchResults = [];
-      final dir = Directory(workspacePath);
+      final caseSensitive = _caseSensitive;
+      final useRegex = _useRegex;
+      final wholeWord = _wholeWord;
 
-      if (await dir.exists()) {
-        // Prepare regex
-        RegExp regex;
-        if (_useRegex) {
-          try {
-            regex = RegExp(query, caseSensitive: _caseSensitive);
-          } catch (e) {
-            setState(() {
-              _statusKey = 'searchInvalidRegex';
-              _statusArgs = null;
-              _searching = false;
-            });
-            return;
-          }
-        } else {
-          String escapedQuery = RegExp.escape(query);
-          if (_wholeWord) {
-            escapedQuery = '\\b$escapedQuery\\b';
-          }
-          regex = RegExp(escapedQuery, caseSensitive: _caseSensitive);
-        }
+      // Cancel any in-flight native Rust search before starting a new one.
+      if (_activeRustCancelToken != 0) {
+        QuantumCoreBridge.instance.cancelToken(_activeRustCancelToken);
+        QuantumCoreBridge.instance.freeCancelToken(_activeRustCancelToken);
+        _activeRustCancelToken = 0;
+      }
 
-        await for (final entity in WorkspaceFileWalker.walkTextFiles(
-          workspacePath,
-        )) {
-          try {
-            final content = await entity.readAsString();
-            final lines = content.split('\n');
-            final List<_SearchMatch> matchesInFile = [];
-
-            for (int i = 0; i < lines.length; i++) {
-              final line = lines[i];
-              final iterable = regex.allMatches(line);
-              for (final match in iterable) {
-                matchesInFile.add(
-                  _SearchMatch(
-                    lineNumber: i + 1,
-                    lineContent: line,
-                    startOffset: match.start,
-                    endOffset: match.end,
-                  ),
-                );
-              }
-            }
-
-            if (matchesInFile.isNotEmpty) {
-              searchResults.add(
+      List<_FileSearchGroup>? searchResults;
+      if (QuantumCoreBridge.instance.isAvailable) {
+        final tok = QuantumCoreBridge.instance.createCancelToken();
+        _activeRustCancelToken = tok;
+        try {
+          final rustRes = await QuantumCoreBridge.instance.grep(
+            workspace: workspacePath,
+            query: query,
+            isRegex: useRegex,
+            caseSensitive: caseSensitive,
+            wholeWord: wholeWord,
+            cancelTokenId: tok,
+          );
+          if (rustRes != null && rustRes.ok && !rustRes.cancelled) {
+            searchResults = [
+              for (final g in rustRes.groups)
                 _FileSearchGroup(
-                  filePath: entity.path,
-                  fileName: p.basename(entity.path),
-                  matches: matchesInFile,
+                  filePath: g.path,
+                  fileName: p.basename(g.path),
+                  matches: [
+                    for (final m in g.matches)
+                      _SearchMatch(
+                        lineNumber: m.line,
+                        lineContent: m.text,
+                        startOffset: m.start,
+                        endOffset: m.end,
+                      ),
+                  ],
                 ),
-              );
-            }
-          } catch (_) {
-            // Ignore file read errors (e.g. invalid encoding)
+            ];
           }
+        } finally {
+          if (_activeRustCancelToken == tok) {
+            _activeRustCancelToken = 0;
+          }
+          QuantumCoreBridge.instance.freeCancelToken(tok);
         }
       }
+
+      searchResults ??= await Isolate.run(
+        () => _runSearchInIsolate(
+          workspacePath: workspacePath,
+          pattern: effectivePattern,
+          caseSensitive: caseSensitive,
+        ),
+      );
+      if (!mounted || gen != _searchGeneration) return;
 
       final int totalMatches = searchResults.fold(
         0,
@@ -183,6 +254,7 @@ class _GlobalSearchPanelState extends ConsumerState<GlobalSearchPanel> {
         }
       });
     } catch (e) {
+      if (!mounted || gen != _searchGeneration) return;
       setState(() {
         _searching = false;
         _statusKey = 'searchError';

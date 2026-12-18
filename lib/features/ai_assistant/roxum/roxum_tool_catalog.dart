@@ -7,12 +7,18 @@ class AgenticToolSpec {
   final bool requiresWriteAccess;
   final bool defaultEnabled;
 
+  /// When true, the tool remains callable directly or via `searchTools`,
+  /// while its JSON schema is deferred out of the initial prompt to cut
+  /// per-turn input tokens by 50-65%.
+  final bool deferredByDefault;
+
   const AgenticToolSpec({
     required this.name,
     required this.label,
     required this.description,
     required this.requiresWriteAccess,
     this.defaultEnabled = true,
+    this.deferredByDefault = false,
   });
 }
 
@@ -149,6 +155,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description:
         'Добавляет существующую папку проекта в список на главной (для проектов, созданных агентом/терминалом).',
     requiresWriteAccess: false,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'gitCommit',
@@ -162,6 +169,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description:
         'Выполняет HTTP-запрос (GET/POST/…) и возвращает статус, заголовки и тело.',
     requiresWriteAccess: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'screenshotDiff',
@@ -169,30 +177,35 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description:
         'Сравнивает два изображения попиксельно: процент различий и суммарную статистику (для visual self-check).',
     requiresWriteAccess: false,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'deviceTap',
     label: 'Тап по устройству',
     description: 'Отправляет тап (x, y) на подключённое Android-устройство.',
     requiresWriteAccess: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'deviceSwipe',
     label: 'Свайп по устройству',
     description: 'Отправляет свайп между двумя точками на устройство.',
     requiresWriteAccess: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'deviceText',
     label: 'Текст в устройство',
     description: 'Вводит текст в сфокусированное поле устройства.',
     requiresWriteAccess: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'deviceKeyEvent',
     label: 'Клавиша устройства',
     description: 'Отправляет keyevent (back/home/enter/код) на устройство.',
     requiresWriteAccess: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'backgroundProcess',
@@ -200,18 +213,20 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description:
         'Запуск/остановка/логи долгоживущих процессов (dev-сервер, watch).',
     requiresWriteAccess: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'captureWebPreview',
     label: 'Скриншот веб-страницы',
     description: 'Рендерит URL в PNG-скриншот через headless WebView.',
     requiresWriteAccess: false,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'verifyProject',
     label: 'Полная проверка проекта',
     description:
-        'Запускает полный flutter analyze (и тесты при включённой опции) после правок.',
+        'Автоматически определяет стек (Flutter/Dart, Rust, Node/TS, Kotlin/Gradle, Python, Go) и запускает анализ/тесты.',
     requiresWriteAccess: false,
   ),
   AgenticToolSpec(
@@ -221,6 +236,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Ищет установленные в системе Flutter, Dart, Java, Gradle, Node, Python, Git, Rust.',
     requiresWriteAccess: false,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'installPackages',
@@ -229,6 +245,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Устанавливает недостающие пакеты и библиотеки (pub, npm, pip, apt, cargo).',
     requiresWriteAccess: true,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'activeEditorFile',
@@ -236,6 +253,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description: 'Получает путь к текущему открытому файлу в редакторе.',
     requiresWriteAccess: false,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'currentlySelectedText',
@@ -243,6 +261,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description: 'Получает выделенный текст в активном редакторе.',
     requiresWriteAccess: false,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'getFileInfo',
@@ -250,6 +269,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description: 'Возвращает размер и время изменения файла.',
     requiresWriteAccess: false,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'getPendingEditsForFile',
@@ -304,6 +324,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Рендерит экран/виджет Flutter в PNG-скриншот для визуальной самопроверки и показа в чате.',
     requiresWriteAccess: false,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'listPlugins',
@@ -312,6 +333,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Показывает установленные плагины QuantumIDE, их статус, состав и ошибки JSON.',
     requiresWriteAccess: false,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'getPluginSchema',
@@ -320,6 +342,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Возвращает актуальную JSON-схему плагинов, доступные иконки, действия кнопок и секции интерфейса.',
     requiresWriteAccess: false,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'upsertPlugin',
@@ -328,6 +351,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Валидирует JSON-плагин, сохраняет его в .quantum/plugins/<id>.json и мгновенно применяет в IDE.',
     requiresWriteAccess: true,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'togglePlugin',
@@ -335,6 +359,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description: 'Включает или отключает установленный плагин QuantumIDE.',
     requiresWriteAccess: true,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'deletePlugin',
@@ -342,6 +367,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description: 'Удаляет JSON-плагин QuantumIDE с диска и обновляет интерфейс.',
     requiresWriteAccess: true,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'inspectAppLogs',
@@ -350,6 +376,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Читает свежие логи logcat (через Shizuku/ADB) и консольный вывод запущенного Flutter-приложения для диагностики крашей.',
     requiresWriteAccess: false,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'captureDeviceScreen',
@@ -358,6 +385,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Делает живой скриншот экрана Android (screencap через Shizuku/ADB) для визуальной проверки запущенного приложения.',
     requiresWriteAccess: false,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'hotReloadApp',
@@ -366,6 +394,115 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Отправляет Hot Reload (r) или Hot Restart (R) в активную сессию запуска Flutter и возвращает свежий вывод.',
     requiresWriteAccess: true,
     defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  // --- New v2.0 Semantic LSP, Rust AST, Git, Test, SQLite & GenUI tools ---
+  AgenticToolSpec(
+    name: 'readSymbol',
+    label: 'Чтение символа (Rust AST)',
+    description:
+        'Читает точное тело класса, метода или функции (#Lstart-Lend) без загрузки всего файла.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+  ),
+  AgenticToolSpec(
+    name: 'lspGoToDefinition',
+    label: 'LSP: перейти к определению',
+    description:
+        'Точный семантический переход к определению символа через активный LSP-сервер.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+  ),
+  AgenticToolSpec(
+    name: 'lspHover',
+    label: 'LSP: тип и документация',
+    description:
+        'Возвращает точный тип, сигнатуру и документацию символа в позиции (line, column).',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+  ),
+  AgenticToolSpec(
+    name: 'lspReferences',
+    label: 'LSP: семантические ссылки',
+    description:
+        'Находит все точные ссылки на символ через LSP (с fallback на Rust ripgrep).',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+  ),
+  AgenticToolSpec(
+    name: 'lspRenameSymbol',
+    label: 'LSP: переименование символа',
+    description:
+        'Безопасно переименовывает символ по всему проекту через textDocument/rename.',
+    requiresWriteAccess: true,
+    defaultEnabled: true,
+  ),
+  AgenticToolSpec(
+    name: 'lspCodeActions',
+    label: 'LSP: быстрые исправления',
+    description:
+        'Возвращает доступные Quick Fix и рефакторинги LSP для диапазона строк.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'runTests',
+    label: 'Запуск тестов',
+    description:
+        'Запускает тесты проекта (Flutter/Dart, Rust cargo test, Node/TS, Python pytest, Go) с компактной сводкой.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+  ),
+  AgenticToolSpec(
+    name: 'gitRestoreCheckpoint',
+    label: 'Откат к Git-чекпоинту',
+    description:
+        'Откатывает рабочие файлы к указанному коммиту/чекпоинту (или конкретным файлам).',
+    requiresWriteAccess: true,
+    defaultEnabled: true,
+  ),
+  AgenticToolSpec(
+    name: 'gitBranch',
+    label: 'Git ветки и слияние',
+    description:
+        'Управление ветками (list/create/checkout/merge/delete), включая интеграцию worktree-субагентов.',
+    requiresWriteAccess: true,
+    defaultEnabled: true,
+  ),
+  AgenticToolSpec(
+    name: 'gitBlame',
+    label: 'Git blame',
+    description: 'Показывает историю изменений строк файла с авторами и коммитами.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'inspectSqlite',
+    label: 'Инспектор SQLite (read-only)',
+    description:
+        'Выполняет только read-only запросы (SELECT / PRAGMA / .tables) к локальной SQLite БД проекта.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'askUser',
+    label: 'Интерактивный выбор (кнопки)',
+    description:
+        'Показывает в чате интерактивную карточку с готовыми вариантами ответа для пользователя.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+  ),
+  AgenticToolSpec(
+    name: 'renderInteractiveUi',
+    label: 'GenUI / A2UI виджет в чате',
+    description:
+        'Рендерит интерактивный Flutter-виджет из доверенного каталога IDE (форма настроек, чек-лист ханков, метрики/график, кнопки действий).',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
   ),
 ];
 
@@ -405,5 +542,11 @@ List<Map<String, dynamic>> filterAgenticToolsBySelection(
 bool isAgenticWriteTool(String toolName) {
   return agenticToolSpecs.any(
     (spec) => spec.name == toolName && spec.requiresWriteAccess,
+  );
+}
+
+bool isAgenticToolDeferredByDefault(String toolName) {
+  return agenticToolSpecs.any(
+    (spec) => spec.name == toolName && spec.deferredByDefault,
   );
 }

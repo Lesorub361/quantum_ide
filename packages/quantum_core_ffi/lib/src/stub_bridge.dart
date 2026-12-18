@@ -1,0 +1,86 @@
+import 'dart:typed_data';
+
+import 'models.dart';
+
+/// Web / non-FFI stub implementation — always returns `null` / `isAvailable = false`
+/// so callers automatically use their pure-Dart fallback without breaking dart2js
+/// or dart2wasm compilation.
+class QuantumCoreBridge {
+  QuantumCoreBridge._();
+
+  static final QuantumCoreBridge instance = QuantumCoreBridge._();
+
+  void configureLibraryPath(String? path) {}
+
+  bool get isAvailable => false;
+
+  String? get version => null;
+
+  int createCancelToken() => 0;
+
+  void cancelToken(int id) {}
+
+  void freeCancelToken(int id) {}
+
+  Future<QcGrepResult?> grep({
+    required String workspace,
+    required String query,
+    bool isRegex = false,
+    bool caseSensitive = false,
+    bool wholeWord = false,
+    String? directory,
+    String? glob,
+    int maxMatches = 5000,
+    int maxFiles = 500,
+    int cancelTokenId = 0,
+  }) async => null;
+
+  Future<QcGlobResult?> glob({
+    required String workspace,
+    required String pattern,
+    String? directory,
+    int maxResults = 1000,
+    int cancelTokenId = 0,
+  }) async => null;
+
+  Future<QcDiskUsage?> diskUsage(
+    String workspacePath, {
+    int topFilesLimit = 10,
+  }) async => null;
+
+  Future<List<QcTodoItem>?> scanTodos(String workspacePath) async => null;
+
+  Future<List<QcFuzzyHit>?> fuzzyMatch({
+    required String query,
+    required List<String> items,
+    int limit = 50,
+    bool caseSensitive = false,
+  }) async => null;
+
+  Future<QcOutlineResult?> outline(String filePath, {String? content}) async =>
+      null;
+
+  Future<List<QcSymbolBody>?> readSymbol(
+    String filePath,
+    String symbolName, {
+    int maxLines = 250,
+  }) async => null;
+
+  Future<List<QcAstSymbol>?> indexWorkspaceSymbols({
+    required String workspace,
+    String query = '',
+    String? kind,
+    int limit = 40,
+  }) async => null;
+
+  List<QcDiagnostic>? diagnosticsSync(String filePath, String content) => null;
+
+  Future<QcDiffResult?> diff({
+    required String original,
+    required String current,
+    bool includeUnified = false,
+    int contextLines = 3,
+  }) async => null;
+
+  List<Map<String, dynamic>>? parseVtBatchSync(Uint8List bytes) => null;
+}

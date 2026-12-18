@@ -32,16 +32,27 @@ class AppUpdateInfo {
     required this.notes,
   });
 
-  factory AppUpdateInfo.fromJson(Map<String, dynamic> json) {
+  factory AppUpdateInfo.fromJson(
+    Map<String, dynamic> json, {
+    String? preferredAbi,
+  }) {
     final rootCode = json['versionCode'] is int
         ? json['versionCode'] as int
         : int.tryParse(json['versionCode']?.toString() ?? '0') ?? 0;
     final rootName = json['versionName']?.toString() ?? '$rootCode';
     final notes = json['notes']?.toString() ?? '';
 
-    // Find artifact
+    // Prefer ABI-specific split APK artifact (e.g. arm64-v8a / armeabi-v7a /
+    // x86_64) before falling back to universal `online` / `default`.
     final artifacts = json['artifacts'] as Map<String, dynamic>?;
-    final artifact = (artifacts != null ? (artifacts['online'] ?? artifacts['default'] ?? artifacts.values.firstOrNull) : null) ?? json;
+    final artifact =
+        (artifacts != null
+            ? ((preferredAbi != null ? artifacts[preferredAbi] : null) ??
+                artifacts['online'] ??
+                artifacts['default'] ??
+                artifacts.values.firstOrNull)
+            : null) ??
+        json;
 
     final url = (artifact['url'] ?? artifact['apkUrl'])?.toString() ?? '';
     final sha256 = (artifact['sha256'] ?? '')?.toString().toLowerCase() ?? '';
@@ -262,12 +273,15 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
                   if (mNotes != null && mNotes.isNotEmpty) {
                     detailedNotes = mNotes;
                   }
-                  final mSize = mData['artifacts']?['online']?['sizeBytes'];
+                  final abiKey = await _deviceAbi();
+                  final mArtifacts = mData['artifacts'] as Map<String, dynamic>?;
+                  final mArt = (mArtifacts?[abiKey] ?? mArtifacts?['online'])
+                      as Map<String, dynamic>?;
+                  final mSize = mArt?['sizeBytes'];
                   if (mSize is int && mSize > 0) {
                     sizeBytes = mSize;
                   }
-                  final mSha =
-                      mData['artifacts']?['online']?['sha256']?.toString() ?? '';
+                  final mSha = mArt?['sha256']?.toString() ?? '';
                   if (mSha.length == 64) sha256 = mSha.toLowerCase();
                   final mCode = mData['versionCode'];
                   if (mCode is int) manifestCode = mCode;
@@ -398,7 +412,10 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
             ? response.data as Map<String, dynamic>
             : jsonDecode(response.data.toString()) as Map<String, dynamic>;
 
-        final info = AppUpdateInfo.fromJson(data);
+        final info = AppUpdateInfo.fromJson(
+          data,
+          preferredAbi: await _deviceAbi(),
+        );
         if ((info.versionCode > currentCode || isNewerVersion(info.versionName, currentVersion)) &&
             info.apkUrl.isNotEmpty) {
           state = state.copyWith(

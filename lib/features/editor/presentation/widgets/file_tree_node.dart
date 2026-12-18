@@ -937,7 +937,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
           ),
         ],
       ),
-    );
+    ).whenComplete(controller.dispose);
 
     if (zipName != null && zipName.isNotEmpty) {
       try {

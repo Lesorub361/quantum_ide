@@ -49,10 +49,46 @@ class WorkspacePathResolver {
       candidate = p.join(root, guest);
     }
     candidate = p.normalize(candidate);
-    if (enforceSandbox && !_inside(root, candidate)) {
-      throw WorkspacePathException(
-        'Path is outside the workspace: "$inputPath". Use a path inside "$root".',
-      );
+    if (enforceSandbox) {
+      if (!_inside(root, candidate)) {
+        throw WorkspacePathException(
+          'Path is outside the workspace: "$inputPath". Use a path inside "$root".',
+        );
+      }
+      // Verify symlink targets cannot escape the workspace root.
+      try {
+        final realRoot = Directory(root).existsSync()
+            ? Directory(root).resolveSymbolicLinksSync()
+            : root;
+        String? realCandidate;
+        final entityType = FileSystemEntity.typeSync(
+          candidate,
+          followLinks: false,
+        );
+        if (entityType != FileSystemEntityType.notFound) {
+          realCandidate = File(candidate).resolveSymbolicLinksSync();
+        } else {
+          // Walk up to nearest existing ancestor directory and check its real path.
+          var ancestor = p.dirname(candidate);
+          while (ancestor != p.dirname(ancestor)) {
+            if (Directory(ancestor).existsSync()) {
+              final realAnc = Directory(ancestor).resolveSymbolicLinksSync();
+              realCandidate = p.normalize(
+                p.join(realAnc, p.relative(candidate, from: ancestor)),
+              );
+              break;
+            }
+            ancestor = p.dirname(ancestor);
+          }
+        }
+        if (realCandidate != null && !_inside(realRoot, realCandidate)) {
+          throw WorkspacePathException(
+            'Symlink path escapes workspace: "$inputPath". Use a path inside "$root".',
+          );
+        }
+      } on WorkspacePathException {
+        rethrow;
+      } catch (_) {}
     }
     return candidate;
   }

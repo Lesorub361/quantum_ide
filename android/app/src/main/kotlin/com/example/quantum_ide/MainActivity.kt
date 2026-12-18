@@ -28,6 +28,9 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuProvider
 
@@ -41,6 +44,8 @@ class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.example.quantum_ide/native"
     private val DOWNLOAD_CHANNEL = "com.example.quantum_ide/download"
     private val AGENT_EVENTS_CHANNEL = "com.example.quantum_ide/agent_events"
+    private val GALLERY_CHANNEL = "com.pocketstrike.app/gallery"
+    private val ioExecutor: ExecutorService = Executors.newCachedThreadPool()
     private var nativeChannel: MethodChannel? = null
     private var agentEventsChannel: MethodChannel? = null
     private lateinit var bootstrapManager: BootstrapManager
@@ -154,14 +159,14 @@ class MainActivity : FlutterActivity() {
                 "runCommand" -> {
                     val command = call.argument<String>("command")
                     if (command != null) {
-                        Thread {
+                        ioExecutor.execute {
                             try {
                                 val output = processManager.runInProotSync(command)
                                 runOnUiThread { result.success(output) }
                             } catch (e: Exception) {
                                 runOnUiThread { result.error("RUN_ERROR", e.message, null) }
                             }
-                        }.start()
+                        }
                     } else {
                         result.error("INVALID_ARGS", "Command is null", null)
                     }
@@ -169,27 +174,27 @@ class MainActivity : FlutterActivity() {
                 "extractRootfs" -> {
                     val tarPath = call.argument<String>("tarPath")
                     if (tarPath != null) {
-                        Thread {
+                        ioExecutor.execute {
                             try {
                                 bootstrapManager.extractRootfs(tarPath)
                                 runOnUiThread { result.success(true) }
                             } catch (e: Throwable) {
                                 runOnUiThread { result.error("EXTRACT_ERROR", e.message ?: e.toString(), null) }
                             }
-                        }.start()
+                        }
                     } else result.error("INVALID_ARGS", "tarPath required", null)
                 }
                 "setupDirs" -> {
-                    Thread {
+                    ioExecutor.execute {
                         bootstrapManager.setupDirectories()
                         runOnUiThread { result.success(true) }
-                    }.start()
+                    }
                 }
                 "writeResolv" -> {
-                    Thread {
+                    ioExecutor.execute {
                         bootstrapManager.writeResolvConf()
                         runOnUiThread { result.success(true) }
-                    }.start()
+                    }
                 }
                 "copyToClipboard" -> {
                     val text = call.argument<String>("text")
@@ -247,9 +252,9 @@ class MainActivity : FlutterActivity() {
                     val apkPath = call.argument<String>("apkPath")
                     val launchAfter = call.argument<Boolean>("launchAfterInstall") ?: true
                     if (apkPath != null) {
-                        Thread {
+                        ioExecutor.execute {
                             installApk(apkPath, launchAfter, result)
-                        }.start()
+                        }
                     } else {
                         result.error("INVALID_ARGS", "apkPath is required", null)
                     }
@@ -277,7 +282,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "getConnectedUsbDevices" -> {
                     val autoReq = call.argument<Boolean>("autoRequestPermission") ?: true
-                    Thread {
+                    ioExecutor.execute {
                         try {
                             val list = usbAdbBridge?.scanAndConnectUsbDevices(autoRequestPermission = autoReq)
                                 ?: emptyList()
@@ -285,10 +290,10 @@ class MainActivity : FlutterActivity() {
                         } catch (e: Exception) {
                             runOnUiThread { result.success(emptyList<Map<String, Any?>>()) }
                         }
-                    }.start()
+                    }
                 }
                 "connectUsbOtg" -> {
-                    Thread {
+                    ioExecutor.execute {
                         try {
                             val list = usbAdbBridge?.scanAndConnectUsbDevices(autoRequestPermission = true)
                                 ?: emptyList()
@@ -296,10 +301,10 @@ class MainActivity : FlutterActivity() {
                         } catch (e: Exception) {
                             runOnUiThread { result.error("USB_OTG_ERROR", e.message, null) }
                         }
-                    }.start()
+                    }
                 }
                 "shizukuStatus" -> {
-                    Thread {
+                    ioExecutor.execute {
                         try {
                             if (!Shizuku.pingBinder()) {
                                 try {
@@ -325,7 +330,7 @@ class MainActivity : FlutterActivity() {
                                 ))
                             }
                         }
-                    }.start()
+                    }
                 }
                 "shizukuRequestPermission" -> {
                     try {
@@ -357,7 +362,7 @@ class MainActivity : FlutterActivity() {
                     if (executable.isNullOrBlank()) {
                         result.error("INVALID_ARGS", "executable required", null)
                     } else {
-                        Thread {
+                        ioExecutor.execute {
                             try {
                                 val cmd = arrayOf(executable, *args.toTypedArray())
                                 val method = Shizuku::class.java.getDeclaredMethod(
@@ -368,14 +373,15 @@ class MainActivity : FlutterActivity() {
                                 )
                                 method.isAccessible = true
                                 val proc = method.invoke(null, cmd, null, null) as java.lang.Process
-                                var stderr = ""
-                                val errThread = Thread {
-                                    stderr = try {
+                                val errFuture = ioExecutor.submit<String> {
+                                    try {
                                         proc.errorStream.bufferedReader().use { it.readText() }
                                     } catch (_: Throwable) { "" }
-                                }.apply { start() }
+                                }
                                 val stdout = proc.inputStream.bufferedReader().use { it.readText() }
-                                errThread.join(5000)
+                                val stderr = try {
+                                    errFuture.get(5, TimeUnit.SECONDS)
+                                } catch (_: Throwable) { "" }
                                 val exitCode = proc.waitFor()
                                 runOnUiThread {
                                     result.success(mapOf(
@@ -389,7 +395,7 @@ class MainActivity : FlutterActivity() {
                                     result.error("SHIZUKU_EXEC_ERROR", e.message ?: e.toString(), null)
                                 }
                             }
-                        }.start()
+                        }
                     }
                 }
                 "startVoiceInput" -> {
@@ -500,6 +506,66 @@ class MainActivity : FlutterActivity() {
                         }
                     } else {
                         result.error("INVALID_ARGS", "filename required", null)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, GALLERY_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "saveImageToGallery" -> {
+                    val bytes = call.argument<ByteArray>("bytes")
+                    val fileName = call.argument<String>("fileName")
+                        ?: "QuantumIDE_${System.currentTimeMillis()}.jpg"
+                    if (bytes == null || bytes.isEmpty()) {
+                        result.error("INVALID_ARGS", "bytes required", null)
+                    } else {
+                        ioExecutor.execute {
+                            try {
+                                val saved = GalleryBridge.saveImageToGallery(
+                                    applicationContext,
+                                    bytes,
+                                    fileName,
+                                )
+                                runOnUiThread { result.success(saved) }
+                            } catch (e: Exception) {
+                                runOnUiThread {
+                                    result.error("GALLERY_SAVE_ERROR", e.message ?: e.toString(), null)
+                                }
+                            }
+                        }
+                    }
+                }
+                "scanFilePath" -> {
+                    val filePath = call.argument<String>("filePath")
+                    if (filePath.isNullOrBlank()) {
+                        result.error("INVALID_ARGS", "filePath required", null)
+                    } else {
+                        ioExecutor.execute {
+                            try {
+                                val ok = GalleryBridge.scanFilePath(applicationContext, filePath)
+                                runOnUiThread { result.success(ok) }
+                            } catch (e: Exception) {
+                                runOnUiThread {
+                                    result.error("GALLERY_SCAN_ERROR", e.message ?: e.toString(), null)
+                                }
+                            }
+                        }
+                    }
+                }
+                "shareImage" -> {
+                    val filePath = call.argument<String>("filePath")
+                    val text = call.argument<String>("text")
+                    if (filePath.isNullOrBlank()) {
+                        result.error("INVALID_ARGS", "filePath required", null)
+                    } else {
+                        try {
+                            val ok = GalleryBridge.shareImage(this, filePath, text)
+                            result.success(ok)
+                        } catch (e: Exception) {
+                            result.error("GALLERY_SHARE_ERROR", e.message ?: e.toString(), null)
+                        }
                     }
                 }
                 else -> result.notImplemented()
@@ -816,7 +882,9 @@ class MainActivity : FlutterActivity() {
             shizukuListenersRegistered = false
         }
         nativeChannel = null
+        agentEventsChannel = null
         usbAdbBridge?.stop()
+        ioExecutor.shutdownNow()
         super.onDestroy()
     }
 }

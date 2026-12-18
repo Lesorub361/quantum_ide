@@ -1,3 +1,4 @@
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/models/code_diagnostic.dart';
 
 /// Ultra-lightweight, zero-overhead in-process syntax and diagnostic engine.
@@ -18,6 +19,29 @@ class FastSyntaxEngine {
   /// Analyzes source code and produces instantaneous diagnostics.
   List<CodeDiagnostic> analyze(String filePath, String content) {
     if (content.isEmpty) return const [];
+
+    if (QuantumCoreBridge.instance.isAvailable) {
+      final nativeDiags = QuantumCoreBridge.instance.diagnosticsSync(
+        filePath,
+        content,
+      );
+      if (nativeDiags != null) {
+        return [
+          for (final d in nativeDiags)
+            CodeDiagnostic(
+              range: CodeLineRange(
+                index: (d.line - 1).clamp(0, 1 << 30),
+                start: (d.column - 1).clamp(0, 1 << 30),
+                end: d.column.clamp(1, 1 << 30),
+              ),
+              severity: d.severity == 'warning'
+                  ? CodeDiagnosticSeverity.warning
+                  : CodeDiagnosticSeverity.error,
+              message: d.message,
+            ),
+        ];
+      }
+    }
 
     final ext = filePath.contains('.') ? filePath.split('.').last.toLowerCase() : '';
     switch (ext) {

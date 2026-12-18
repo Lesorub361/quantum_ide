@@ -1,18 +1,22 @@
 # Quantum IDE - Project Architecture & Agent Instructions
 
-This document defines the core architecture, conventions, and engineering rules for the **QuantumIDE** project. All code modifications must strictly adhere to these guidelines.
+This document defines the core architecture, conventions, and engineering rules for **QuantumIDE**. All code modifications must strictly adhere to these guidelines.
 
 ---
 
 ## 1. Project Overview & Tech Stack
 
-QuantumIDE is an AI-powered mobile and desktop IDE for web and mobile development, built using Flutter.
+QuantumIDE is an AI-powered mobile and desktop IDE built with Flutter and a native Rust performance engine.
 
-- **SDK**: Flutter 3.47+ / Dart 3.13+ (`sdk: ^3.11.4` in `pubspec.yaml`)
-- **State Management**: [Riverpod](https://pub.dev/packages/flutter_riverpod) (`flutter_riverpod: ^2.6.1`)
-- **Routing**: [GoRouter](https://pub.dev/packages/go_router) (`go_router: ^14.8.1`)
-- **Code Editor**: `re_editor` + `re_highlight`
-- **Terminal & Shell**: `xterm` + `flutter_pty` + Ubuntu 24.04 PRoot sandbox
+- **SDK**: Flutter 3.50+ / Dart 3.11+ (`sdk: ^3.11.0` in `pubspec.yaml`)
+- **State Management**: [Riverpod 3](https://pub.dev/packages/flutter_riverpod) (`flutter_riverpod: ^3.5.0`)
+- **Routing**: [GoRouter](https://pub.dev/packages/go_router) (`go_router: ^18.2.1`)
+- **Code Editor**: Local `packages/code_forge` + unified `re_highlight` syntax engine
+- **Terminal & Shell**: Local `packages/conduit_vt` + `flutter_pty` + Ubuntu 24.04 PRoot sandbox (or native Root mode)
+- **Native Rust Core**: `rust/quantum_core` (`ignore`, `grep-searcher`, `nucleo-matcher`, `similar`, `vte`, polyglot AST/diagnostics) bridged via `packages/quantum_core_ffi` (`dart:ffi` + `ffigen` + Web stub fallback)
+- **Autonomous AI Agent (Roxum)**: Local `packages/quantum_agent` loop + `lib/features/ai_assistant/roxum/` (LSP/AST/Git/Test/SQLite/GenUI/askUser tools, deferred tool schemas, MCP client with Dart & Flutter official MCP preset, Hermes memory, worktree subagents)
+- **Markdown & Rendering**: Unified `gpt_markdown` + `ReHighlightCodeView` (`lib/shared/widgets/code_block.dart`)
+- **Android Native Bridge**: `MainActivity.kt` (bounded `ExecutorService`), `GalleryBridge.kt` (`MediaStore`/`FileProvider`), `NativeCoreBridge.kt` + `jnigen.yaml` + `lib/core/services/native_bridge.dart`, R8 shrinking (`isMinifyEnabled = true`, `isShrinkResources = true`) & per-ABI split APKs
 - **Design System**: Material 3, `flex_color_scheme`, Lucide icons (`flutter_lucide`), Outfit & JetBrains Mono fonts
 - **Logging**: [Talker](https://pub.dev/packages/talker_flutter) (`TalkerService`)
 - **Localization**: Flutter l10n with ARB files (`lib/l10n/`)
@@ -21,76 +25,80 @@ QuantumIDE is an AI-powered mobile and desktop IDE for web and mobile developmen
 
 ## 2. Directory Layout & Modular Structure
 
-```
+```text
+rust/
+└── quantum_core/                  # Native Rust cdylib (grep, glob, nucleo fuzzy, AST, diff, vte)
+packages/
+├── code_forge/                    # Custom high-performance Flutter code editor + LSP UI
+├── conduit_vt/                    # Custom VT100/ANSI terminal emulator + ZMODEM
+├── quantum_agent/                 # Pure-Dart provider-agnostic autonomous agent loop
+└── quantum_core_ffi/              # FFIgen Dart bindings + Isolate.run wrapper + Web stub
 lib/
 ├── main.dart                      # App entry point
 ├── app.dart                       # MaterialApp, theme configuration, router attachment
 ├── core/
-│   ├── models/                    # Global core data models (diagnostics, AI configs)
-│   ├── providers/                 # Top-level providers (e.g. locale, theme)
+│   ├── models/                    # Global core data models (diagnostics, chat/tool models)
+│   ├── providers/                 # Top-level providers (locale, theme)
 │   ├── router/                    # GoRouter configuration (app_router.dart)
-│   ├── services/                  # Platform, runtime, and background services:
-│   │   ├── runtime_service.dart   # PRoot Linux sandbox lifecycle & process spawning
-│   │   ├── lsp_service.dart       # Language Server Protocol integration
-│   │   ├── git_service.dart       # Local git operations
-│   │   ├── mcp_service.dart       # Model Context Protocol client & server integrations
-│   │   ├── quantum_ai_agent_service.dart # Multi-turn AI agent engine
-│   │   ├── service_providers.dart # Global Riverpod providers for services
-│   │   └── talker_service.dart    # Centralized logging service
-│   ├── theme/                     # Glassmorphic and FlexColorScheme theming
-│   └── utils/                     # Path converters (host <-> PRoot sandbox), helpers
-├── features/                      # Feature modules (UI, state, widgets per feature):
-│   ├── ai_assistant/              # AI chat, MCP tools dialogs, completions
+│   ├── services/                  # Runtime, LSP, Git, Diff, TODO, Symbol Index, NativeBridge, Updater
+│   ├── theme/                     # Glassmorphic theming & QuantumContextX extensions
+│   └── utils/                     # Path converters (host <-> PRoot sandbox), workspace walker
+├── features/
+│   ├── agent/                     # Agent engine, storage tools, hooks, memory
+│   ├── ai_assistant/roxum/        # Roxum chat UI, tool catalog, GenUI surfaces, subagents
 │   ├── editor/                    # Code editor tabs, diagnostics, accessory bar
-│   ├── file_explorer/             # Project tree, bookmarks, search
+│   ├── file_explorer/             # Project tree, bookmarks, Rust-accelerated search & disk analyzer
+│   ├── gallery/                   # AI-generated image gallery + Android MediaStore bridge
 │   ├── git/                       # Git status, commits, visual diffs
 │   ├── home/                      # Project dashboard, settings, local servers
+│   ├── mcp/                       # MCP Center & Marketplace (incl. Dart/Flutter MCP)
 │   ├── preview/                   # In-app WebView preview & console
+│   ├── providers/                 # OpenAI, Anthropic, Gemini, Local GGUF providers
 │   └── terminal/                  # PTY terminal tabs, virtual keyboard
 ├── models/                        # Cross-feature data models
-└── shared/                        # Reusable UI widgets and split-view layouts
+└── shared/                        # Reusable UI widgets (CodeBlock, IdeDialog, IdePanelHeader)
 ```
 
 ---
 
-## 3. Strict Coding Conventions & Lint Rules
+## 3. Strict Coding Conventions & Performance Rules
 
 All code must comply with `analysis_options.yaml`:
 
-1. **Async Safety**:
-   - Always check `if (!mounted) return;` (in `StatefulWidget`) or `if (!context.mounted) return;` (when using `BuildContext`) across any `await` boundary.
-   - Never use `BuildContext` in an async callback without checking `mounted`.
+1. **Zero Memory Leaks (Enforced via `leak_tracker_flutter_testing`)**:
+   - NEVER instantiate `ScrollController()`, `TextEditingController()`, `FocusNode()`, `Timer`, or `StreamSubscription` inside `build()` or dialog builders without a `StatefulWidget` or `.whenComplete(ctrl.dispose)`.
+   - Every controller, focus node, timer, and stream subscription MUST be disposed/cancelled in `dispose()`.
+   - In Riverpod 3 `ConsumerStatefulWidget`, save notifier references in `initState` if cleanup is needed in `dispose()` (never call `ref.read` inside `dispose()`).
 
-2. **State Management with Riverpod**:
-   - Prefer `NotifierProvider` / `AsyncNotifierProvider` or `StateNotifierProvider` for stateful logic.
-   - Use `ref.watch()` only inside `build()` methods to subscribe to changes.
-   - Use `ref.read()` inside callbacks, event handlers, and lifecycle hooks (`initState`, `dispose`).
-   - Always register cleanup in `ref.onDispose(() => service.dispose())`.
+2. **UI Anti-Jank & Off-Thread Execution**:
+   - **Never call `MediaQuery.of(context)`** — always use scoped selectors (`MediaQuery.sizeOf(context)`, `MediaQuery.viewInsetsOf(context)`, `MediaQuery.paddingOf(context)`, or `context.screenSize` from `context_extensions.dart`).
+   - Offload heavy I/O, regex search, diffing, AST indexing, and disk scanning to **Rust (`QuantumCoreBridge.instance`)** or `Isolate.run(...)` with generation/cancellation checks.
+   - Never perform synchronous `SharedPreferences` serialization on high-frequency streaming ticks (debounce ≥ 1s and flush on completion/`ref.onDispose`).
 
-3. **Logging & Diagnostics**:
-   - **Never use `print()`**. Use `TalkerService` or `talker.info(...)` / `talker.error(...)` / `talker.warning(...)`.
-   - All critical background errors must be routed to `talker` so users can inspect them in the DevTools / Logs view.
+3. **Modern Flutter & Dart 3.11+ Idioms**:
+   - Use `Row(spacing: ...)` and `Column(spacing: ...)` instead of boilerplate `SizedBox(height/width: ...)` spacers.
+   - Use Dart 3.10+ dot shorthands (`.start`, `.center`, `.all(12)`, `.circular(14)`) in new UI code where the target type is unambiguous.
+   - Use `const SizedBox.shrink()` instead of empty `Container()`.
+   - Prefer `const` constructors, `final` locals, and single quotes.
+   - Always check `if (!mounted) return;` / `if (!context.mounted) return;` across `await` boundaries.
 
-4. **Formatting & Style**:
-   - Prefer `const` constructors wherever possible (`prefer_const_constructors`).
-   - Prefer `final` local variable declarations (`prefer_final_locals`).
-   - Prefer single quotes for strings (`prefer_single_quotes`).
-   - Avoid empty or unnecessary `Container()` widgets.
-   - Ensure null safety: avoid force-unwrapping `!` unless nullability is proven via previous checks.
+4. **Logging & Diagnostics**:
+   - **Never use `print()`**. Route errors and telemetry to `TalkerService`.
 
-5. **Sandbox, Native Root Mode & Cross-OS File Paths**:
-   - **Android (Ubuntu 24.04 PRoot Mode)**: Projects reside in fast internal storage (`$_filesDir/projects/<name>`), mapped inside PRoot as `/root/projects/<name>`. Use `RuntimeService.toProotPath()` / `PathMapper.mapToGuest()` when translating host paths to guest paths.
-   - **Android (Native Root Kernel Mode — `su`)**: Users with Root access (Magisk / KernelSU / APatch) can enable `useNativeRootMode` (`RuntimeService.setUseNativeRootMode(true)`) to execute terminal and AI agent commands directly on the Android device kernel without downloading the Ubuntu 24.04 rootfs or invoking `libproot.so`.
-   - **Desktop (Linux / Windows / macOS)**:
-     - Imported projects are opened **in-place** at their real filesystem path (`isInternal: false`) without copying into `~/.quantum_ide/projects`.
-     - Newly created projects default to `PlatformUtils.defaultDesktopProjectsDir` (`~/QuantumIDEProjects` or `/persistent/home/<user>/QuantumIDEProjects`) or the user-selected folder from the Create Project dialog.
-     - `RuntimeService.desktopEnv` and `PlatformUtils.commonBinaryDirs` automatically scan all candidate home directories (including `/persistent/home/<user>`, `~/.local/bin`, `~/.agy/bin`, `~/.gemini/antigravity/bin`, `/opt/flutter/bin`, `/snap/bin`) so `flutter`, `dart`, `agy`, `node`, `npm`, `cargo`, `go`, and `python3` work out of the box in both the terminal and AI agents.
+5. **Single-Engine Discipline**:
+   - Markdown rendering: **`gpt_markdown` only** (do NOT re-add `flutter_markdown` or `flutter_markdown_plus`).
+   - Syntax highlighting: **`re_highlight` / `ReHighlightCodeView` only** (do NOT re-add `flutter_highlight`).
+
+6. **Sandbox, Symlink Safety & Cross-OS Paths**:
+   - All agent file operations MUST go through `WorkspacePathResolver` (which enforces workspace containment including symlink target resolution) or fail-closed `StorageTools` (`allowedRoots.isNotEmpty`).
+   - Never interpolate untrusted file paths/refs into shell strings without single-quote escaping.
 
 ---
 
 ## 4. Verification Workflow
 
-Before completing any task or code edit:
-1. Run `dart analyze <path_to_file>` or `flutter analyze` via terminal to verify zero compilation errors or fatal warnings.
-2. Format updated Dart files using `dart format <path_to_file>` if needed.
-3. Keep changes minimal, clean, and directly related to the user request.
+Before completing any change:
+1. Run `cargo test --release` in `rust/quantum_core` if touching Rust code.
+2. Run `dart analyze` and `dart test` in `packages/quantum_core_ffi` and `packages/quantum_agent` when touching those packages.
+3. Run `flutter analyze` and `flutter test` (including `test/memory_leak_regression_test.dart` and `test/agent_v2_upgrades_test.dart`).
+4. Keep git working trees free of `rust/*/target/` and temporary build artifacts.

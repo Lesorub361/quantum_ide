@@ -56,6 +56,20 @@ jobs:
       - name: Enable Linux Desktop
         run: flutter config --enable-linux-desktop
 
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust cargo build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/quantum_core
+
+      - name: Test and build Rust quantum_core (Linux)
+        run: |
+          cargo test --release --manifest-path rust/quantum_core/Cargo.toml
+          cargo build --release --manifest-path rust/quantum_core/Cargo.toml
+          ls -lh rust/quantum_core/target/release/libquantum_core.so
+
       - name: Get dependencies
         run: flutter pub get
 
@@ -65,10 +79,13 @@ jobs:
       - name: Package Linux Bundle
         run: |
           if [ -d "build/linux/${{ matrix.arch }}/release/bundle" ]; then
-            cd build/linux/${{ matrix.arch }}/release/bundle
+            BUNDLE_DIR="build/linux/${{ matrix.arch }}/release/bundle"
           else
-            cd build/linux/*/release/bundle
+            BUNDLE_DIR=$(echo build/linux/*/release/bundle | awk '{print $1}')
           fi
+          mkdir -p "$BUNDLE_DIR/lib"
+          cp rust/quantum_core/target/release/libquantum_core.so "$BUNDLE_DIR/lib/"
+          cd "$BUNDLE_DIR"
           tar -czvf /tmp/${{ matrix.artifact }}.tar.gz .
 
       - name: Upload Linux artifact

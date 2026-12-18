@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:photo_view/photo_view.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
@@ -144,38 +144,70 @@ class FilePreviewPage extends ConsumerWidget {
 
         final data = snapshot.data ?? '';
 
-        return Markdown(
-          data: data,
-          selectable: true,
-          styleSheet: MarkdownStyleSheet(
-            h1: GoogleFonts.outfit(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
-            h2: GoogleFonts.outfit(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-            h3: GoogleFonts.outfit(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-            p: GoogleFonts.inter(color: Colors.white70, fontSize: 13, height: 1.5),
-            code: GoogleFonts.firaCode(
-              color: const Color(0xFFFF3C3C),
-              backgroundColor: Colors.white.withValues(alpha: 0.05),
-              fontSize: 11.5,
+        return SelectionArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: GptMarkdownTheme(
+              gptThemeData: GptMarkdownThemeData(
+                brightness: Brightness.dark,
+                highlightColor: Colors.white.withValues(alpha: 0.06),
+                h1: GoogleFonts.outfit(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+                h2: GoogleFonts.outfit(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+                h3: GoogleFonts.outfit(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+                hrLineColor: Colors.white.withValues(alpha: 0.1),
+                linkColor: const Color(0xFFFF3C3C),
+                inlineCode: InlineCodeStyle(
+                  color: const Color(0xFFFF3C3C),
+                  backgroundColor: Colors.white.withValues(alpha: 0.05),
+                  fontFamily: GoogleFonts.firaCode().fontFamily,
+                  fontSizeFactor: 0.9,
+                ),
+                styleSheet: GptMarkdownStyleSheet(
+                  codeBlock: CodeBlockStyle(
+                    backgroundColor: Colors.white.withValues(alpha: 0.03),
+                    borderColor: Colors.white.withValues(alpha: 0.05),
+                    borderWidth: 0.8,
+                    textColor: Colors.white70,
+                    showCopyButton: true,
+                    fontFamily: GoogleFonts.firaCode().fontFamily,
+                    fontSize: 11.5,
+                  ),
+                  blockQuote: BlockQuoteStyle(
+                    barColor: const Color(0xFFFF3C3C),
+                    barWidth: 3.5,
+                  ),
+                  table: TableStyle(
+                    borderColor: Colors.white.withValues(alpha: 0.1),
+                    headerBackground: Colors.white.withValues(alpha: 0.05),
+                    headerTextStyle: GoogleFonts.inter(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ),
+              child: GptMarkdown(
+                data,
+                style: GoogleFonts.inter(
+                  color: Colors.white70,
+                  fontSize: 13,
+                  height: 1.5,
+                ),
+              ),
             ),
-            codeblockPadding: const EdgeInsets.all(12),
-            codeblockDecoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.03),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.05), width: 0.8),
-            ),
-            blockquote: GoogleFonts.inter(color: Colors.white54, fontSize: 12.5),
-            blockquoteDecoration: const BoxDecoration(
-              border: Border(left: BorderSide(color: Color(0xFFFF3C3C), width: 3.5)),
-            ),
-            blockquotePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            horizontalRuleDecoration: BoxDecoration(
-              border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.1), width: 0.8)),
-            ),
-            listBullet: GoogleFonts.inter(color: const Color(0xFFFF3C3C)),
-            tableHead: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
-            tableBody: GoogleFonts.inter(color: Colors.white70, fontSize: 11.5),
-            tableBorder: TableBorder.all(color: Colors.white.withValues(alpha: 0.1), width: 0.5),
-            tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           ),
         );
       },

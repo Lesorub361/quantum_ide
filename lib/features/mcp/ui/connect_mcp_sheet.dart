@@ -258,8 +258,8 @@ class _ConnectMcpSheetState extends ConsumerState<ConnectMcpSheet> {
     final tokens = context.glass;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final screenHeight = MediaQuery.of(context).size.height;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final screenHeight = MediaQuery.sizeOf(context).height;
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
@@ -278,7 +278,7 @@ class _ConnectMcpSheetState extends ConsumerState<ConnectMcpSheet> {
           20,
           16,
           20,
-          16 + MediaQuery.of(context).viewPadding.bottom,
+          16 + MediaQuery.viewPaddingOf(context).bottom,
         ),
         child: SingleChildScrollView(
           child: Column(

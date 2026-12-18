@@ -64,6 +64,7 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
   SwitcherMode _mode = SwitcherMode.files;
   List<dynamic> _results = [];
   int _selectedIndex = 0;
+  int _searchGeneration = 0;
   final ScrollController _scrollController = ScrollController();
 
   @override
@@ -448,30 +449,35 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
     ];
   }
 
-  void _updateResults() {
+  Future<void> _updateResults() async {
     final text = _controller.text;
-    
-    setState(() {
-      if (_mode == SwitcherMode.files) {
-        final indexer = ref.read(symbolIndexerProvider.notifier);
-        _results = indexer.searchFiles(text);
-      } else if (_mode == SwitcherMode.symbols) {
-        final query = text.startsWith('#') ? text.substring(1) : text;
-        final indexer = ref.read(symbolIndexerProvider.notifier);
-        _results = indexer.searchSymbols(query);
-      } else if (_mode == SwitcherMode.commands) {
-        final query = text.startsWith('>') ? text.substring(1).trim() : text.trim();
-        final allCommands = _getCommandsList(context);
-        if (query.isEmpty) {
-          _results = allCommands;
-        } else {
-          _results = allCommands.where((cmd) {
-            return cmd.title.toLowerCase().contains(query.toLowerCase()) ||
-                cmd.description.toLowerCase().contains(query.toLowerCase());
-          }).toList();
-        }
+    final gen = ++_searchGeneration;
+
+    List<dynamic> nextResults = const [];
+    if (_mode == SwitcherMode.files) {
+      final indexer = ref.read(symbolIndexerProvider.notifier);
+      nextResults = await indexer.searchFilesFuzzy(text);
+    } else if (_mode == SwitcherMode.symbols) {
+      final query = text.startsWith('#') ? text.substring(1) : text;
+      final indexer = ref.read(symbolIndexerProvider.notifier);
+      nextResults = await indexer.searchSymbolsFuzzy(query);
+    } else if (_mode == SwitcherMode.commands) {
+      final query = text.startsWith('>') ? text.substring(1).trim() : text.trim();
+      final allCommands = _getCommandsList(context);
+      if (query.isEmpty) {
+        nextResults = allCommands;
+      } else {
+        final q = query.toLowerCase();
+        nextResults = allCommands.where((cmd) {
+          return cmd.title.toLowerCase().contains(q) ||
+              cmd.description.toLowerCase().contains(q);
+        }).toList();
       }
-      
+    }
+
+    if (!mounted || gen != _searchGeneration) return;
+    setState(() {
+      _results = nextResults;
       if (_selectedIndex >= _results.length) {
         _selectedIndex = 0;
       }

@@ -1,0 +1,30 @@
+[package]
+name = "quantum_core"
+version = "0.1.0"
+edition = "2021"
+description = "High-performance native Rust core for QuantumIDE (ripgrep search, nucleo fuzzy, polyglot AST/diagnostics, similar diff, vte terminal parser)."
+license = "MIT"
+
+[lib]
+name = "quantum_core"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+globset = "0.4"
+grep-matcher = "0.1"
+grep-regex = "0.1"
+grep-searcher = "0.1"
+ignore = "0.4"
+nucleo-matcher = "0.3"
+rayon = "1.10"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+similar = "2.7"
+vte = "0.15"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

@@ -5,8 +5,7 @@ import 'package:diff_match_patch/diff_match_patch.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:flutter_highlight/flutter_highlight.dart';
-import 'package:flutter_highlight/theme_map.dart';
+import 'package:quantum_ide/shared/widgets/code_block.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:path/path.dart' as p;
@@ -2146,35 +2145,32 @@ class _RoxumCodeBlockCardState extends State<RoxumCodeBlockCard> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.all(10),
-            // Syntax highlighting via flutter_highlight (already used
-            // elsewhere in the app) instead of one flat text color.
-            // Very large blocks fall back to plain text to avoid reparse
-            // jank while streaming.
+            // Syntax highlighting via unified re_highlight engine (shared
+            // with code_forge). Very large blocks fall back to plain text to
+            // avoid reparse jank while streaming.
             child: widget.code.length > 12000
                 ? SelectableText(
-              widget.code.trimRight(),
-              style: GoogleFonts.jetBrainsMono(
-                fontSize: 11.5,
-                height: 1.45,
-                color: fg,
-              ),
+                    widget.code.trimRight(),
+                    style: GoogleFonts.jetBrainsMono(
+                      fontSize: 11.5,
+                      height: 1.45,
+                      color: fg,
+                    ),
                   )
                 : SelectionArea(
-                    child: HighlightView(
-                      widget.code.trimRight(),
+                    child: ReHighlightCodeView(
+                      code: widget.code.trimRight(),
                       language: widget.language.trim().isEmpty
                           ? null
                           : widget.language.trim().toLowerCase(),
-                      theme:
-                          themeMap[isDark
-                              ? 'atom-one-dark'
-                              : 'atom-one-light']!,
+                      isDark: isDark,
                       textStyle: GoogleFonts.jetBrainsMono(
                         fontSize: 11.5,
                         height: 1.45,
+                        color: fg,
                       ),
                     ),
-            ),
+                  ),
           ),
         ],
       ),

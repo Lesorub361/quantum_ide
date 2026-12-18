@@ -1,0 +1,211 @@
+// ignore_for_file: type=lint, always_specify_types, camel_case_types, non_constant_identifier_names
+
+// GENERATED CODE - matches rust/quantum_core/include/quantum_core.h
+// Regenerate via: `cd packages/quantum_core_ffi && dart run ffigen --config ffigen.yaml`
+
+import 'dart:ffi' as ffi;
+
+/// Low-level C-ABI bindings to `libquantum_core`.
+class QuantumCoreBindings {
+  final ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName)
+  _lookup;
+
+  QuantumCoreBindings(ffi.DynamicLibrary dynamicLibrary)
+    : _lookup = dynamicLibrary.lookup;
+
+  QuantumCoreBindings.fromLookup(
+    ffi.Pointer<T> Function<T extends ffi.NativeType>(String symbolName) lookup,
+  ) : _lookup = lookup;
+
+  ffi.Pointer<ffi.Char> qc_version() => _qc_version();
+  late final _qc_versionPtr =
+      _lookup<ffi.NativeFunction<ffi.Pointer<ffi.Char> Function()>>(
+        'qc_version',
+      );
+  late final _qc_version = _qc_versionPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function()>();
+
+  void qc_free_string(ffi.Pointer<ffi.Char> ptr) => _qc_free_string(ptr);
+  late final _qc_free_stringPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Char>)>>(
+        'qc_free_string',
+      );
+  late final _qc_free_string = _qc_free_stringPtr
+      .asFunction<void Function(ffi.Pointer<ffi.Char>)>();
+
+  int qc_cancel_token_new() => _qc_cancel_token_new();
+  late final _qc_cancel_token_newPtr =
+      _lookup<ffi.NativeFunction<ffi.Uint64 Function()>>('qc_cancel_token_new');
+  late final _qc_cancel_token_new = _qc_cancel_token_newPtr
+      .asFunction<int Function()>();
+
+  void qc_cancel_token_cancel(int token_id) =>
+      _qc_cancel_token_cancel(token_id);
+  late final _qc_cancel_token_cancelPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Uint64)>>(
+        'qc_cancel_token_cancel',
+      );
+  late final _qc_cancel_token_cancel = _qc_cancel_token_cancelPtr
+      .asFunction<void Function(int)>();
+
+  void qc_cancel_token_free(int token_id) => _qc_cancel_token_free(token_id);
+  late final _qc_cancel_token_freePtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Uint64)>>(
+        'qc_cancel_token_free',
+      );
+  late final _qc_cancel_token_free = _qc_cancel_token_freePtr
+      .asFunction<void Function(int)>();
+
+  ffi.Pointer<ffi.Char> qc_grep_json(
+    ffi.Pointer<ffi.Char> request_json,
+    int cancel_token_id,
+  ) => _qc_grep_json(request_json, cancel_token_id);
+  late final _qc_grep_jsonPtr = _lookup<
+    ffi.NativeFunction<
+      ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>, ffi.Uint64)
+    >
+  >('qc_grep_json');
+  late final _qc_grep_json = _qc_grep_jsonPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>, int)
+      >();
+
+  ffi.Pointer<ffi.Char> qc_glob_json(
+    ffi.Pointer<ffi.Char> request_json,
+    int cancel_token_id,
+  ) => _qc_glob_json(request_json, cancel_token_id);
+  late final _qc_glob_jsonPtr = _lookup<
+    ffi.NativeFunction<
+      ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>, ffi.Uint64)
+    >
+  >('qc_glob_json');
+  late final _qc_glob_json = _qc_glob_jsonPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>, int)
+      >();
+
+  ffi.Pointer<ffi.Char> qc_disk_usage_json(
+    ffi.Pointer<ffi.Char> workspace_path,
+    int top_files_limit,
+  ) => _qc_disk_usage_json(workspace_path, top_files_limit);
+  late final _qc_disk_usage_jsonPtr = _lookup<
+    ffi.NativeFunction<
+      ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>, ffi.Uint32)
+    >
+  >('qc_disk_usage_json');
+  late final _qc_disk_usage_json = _qc_disk_usage_jsonPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>, int)
+      >();
+
+  ffi.Pointer<ffi.Char> qc_todo_scan_json(
+    ffi.Pointer<ffi.Char> workspace_path,
+  ) => _qc_todo_scan_json(workspace_path);
+  late final _qc_todo_scan_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_todo_scan_json');
+  late final _qc_todo_scan_json = _qc_todo_scan_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_fuzzy_match_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_fuzzy_match_json(request_json);
+  late final _qc_fuzzy_match_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_fuzzy_match_json');
+  late final _qc_fuzzy_match_json = _qc_fuzzy_match_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_outline_json(
+    ffi.Pointer<ffi.Char> file_path,
+    ffi.Pointer<ffi.Char> content_opt,
+  ) => _qc_outline_json(file_path, content_opt);
+  late final _qc_outline_jsonPtr = _lookup<
+    ffi.NativeFunction<
+      ffi.Pointer<ffi.Char> Function(
+        ffi.Pointer<ffi.Char>,
+        ffi.Pointer<ffi.Char>,
+      )
+    >
+  >('qc_outline_json');
+  late final _qc_outline_json = _qc_outline_jsonPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+        )
+      >();
+
+  ffi.Pointer<ffi.Char> qc_read_symbol_json(
+    ffi.Pointer<ffi.Char> file_path,
+    ffi.Pointer<ffi.Char> symbol_name,
+    int max_lines,
+  ) => _qc_read_symbol_json(file_path, symbol_name, max_lines);
+  late final _qc_read_symbol_jsonPtr = _lookup<
+    ffi.NativeFunction<
+      ffi.Pointer<ffi.Char> Function(
+        ffi.Pointer<ffi.Char>,
+        ffi.Pointer<ffi.Char>,
+        ffi.Uint32,
+      )
+    >
+  >('qc_read_symbol_json');
+  late final _qc_read_symbol_json = _qc_read_symbol_jsonPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          int,
+        )
+      >();
+
+  ffi.Pointer<ffi.Char> qc_index_workspace_symbols_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_index_workspace_symbols_json(request_json);
+  late final _qc_index_workspace_symbols_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_index_workspace_symbols_json');
+  late final _qc_index_workspace_symbols_json =
+      _qc_index_workspace_symbols_jsonPtr
+          .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_diagnostics_json(
+    ffi.Pointer<ffi.Char> file_path,
+    ffi.Pointer<ffi.Char> content,
+  ) => _qc_diagnostics_json(file_path, content);
+  late final _qc_diagnostics_jsonPtr = _lookup<
+    ffi.NativeFunction<
+      ffi.Pointer<ffi.Char> Function(
+        ffi.Pointer<ffi.Char>,
+        ffi.Pointer<ffi.Char>,
+      )
+    >
+  >('qc_diagnostics_json');
+  late final _qc_diagnostics_json = _qc_diagnostics_jsonPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+        )
+      >();
+
+  ffi.Pointer<ffi.Char> qc_diff_json(ffi.Pointer<ffi.Char> request_json) =>
+      _qc_diff_json(request_json);
+  late final _qc_diff_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_diff_json');
+  late final _qc_diff_json = _qc_diff_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_vt_parse_batch_json(
+    ffi.Pointer<ffi.Uint8> data,
+    int len,
+  ) => _qc_vt_parse_batch_json(data, len);
+  late final _qc_vt_parse_batch_jsonPtr = _lookup<
+    ffi.NativeFunction<
+      ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Uint8>, ffi.Size)
+    >
+  >('qc_vt_parse_batch_json');
+  late final _qc_vt_parse_batch_json = _qc_vt_parse_batch_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Uint8>, int)>();
+}

@@ -47,6 +47,8 @@ class FindController extends ChangeNotifier {
     findInputController.removeListener(_onFindInputChanged);
     findInputController.dispose();
     replaceInputController.dispose();
+    findInputFocusNode.dispose();
+    replaceInputFocusNode.dispose();
     super.dispose();
   }
 

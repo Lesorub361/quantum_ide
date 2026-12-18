@@ -1,5 +1,6 @@
 import 'package:diff_match_patch/diff_match_patch.dart';
 import 'package:flutter/foundation.dart';
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 
 enum DiffType { added, removed, modified }
 
@@ -29,7 +30,27 @@ class DiffHunk {
 class DiffService {
   Future<List<DiffMarker>> calculateDiff(String original, String current) async {
     if (original == current) return [];
-    
+
+    if (QuantumCoreBridge.instance.isAvailable) {
+      final rust = await QuantumCoreBridge.instance.diff(
+        original: original,
+        current: current,
+      );
+      if (rust != null && rust.ok) {
+        return [
+          for (final m in rust.markers)
+            DiffMarker(
+              line: m.line,
+              type: switch (m.kind) {
+                'added' => DiffType.added,
+                'removed' => DiffType.removed,
+                _ => DiffType.modified,
+              },
+            ),
+        ];
+      }
+    }
+
     // Large files should be processed in an isolate to keep UI smooth
     if (original.length > 10000 || current.length > 10000) {
       return compute(_calculateDiffStatic, _DiffInput(original, current));
@@ -71,6 +92,42 @@ class DiffService {
 
     return uniqueMarkers.values.toList();
   }
+
+  static Future<List<DiffHunk>> calculateHunksAsync(
+    String original,
+    String current,
+  ) async {
+    if (original == current) return const [];
+    if (QuantumCoreBridge.instance.isAvailable) {
+      final rust = await QuantumCoreBridge.instance.diff(
+        original: original,
+        current: current,
+      );
+      if (rust != null && rust.ok) {
+        return [
+          for (final h in rust.hunks)
+            DiffHunk(
+              index: h.index,
+              type: switch (h.kind) {
+                'added' => DiffType.added,
+                'removed' => DiffType.removed,
+                _ => DiffType.modified,
+              },
+              text: h.text,
+              startLine: h.startLine,
+              endLine: h.endLine,
+            ),
+        ];
+      }
+    }
+    if (original.length > 10000 || current.length > 10000) {
+      return compute(_calculateHunksStatic, _DiffInput(original, current));
+    }
+    return calculateHunks(original, current);
+  }
+
+  static List<DiffHunk> _calculateHunksStatic(_DiffInput input) =>
+      calculateHunks(input.original, input.current);
 
   static List<DiffHunk> calculateHunks(String original, String current) {
     if (original == current) return [];

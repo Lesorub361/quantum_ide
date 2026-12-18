@@ -31,6 +31,7 @@ import 'package:quantum_ide/features/mcp/application/mcp_controller.dart';
 import 'package:quantum_ide/features/mcp/presentation/mcp_center_screen.dart';
 import 'package:quantum_ide/features/agent/data/inline_tool_calls.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_genui_surface.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_modern_cards.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/features/terminal/conduit/conduit_appearance_sheet.dart';
@@ -953,6 +954,18 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     ref
         .read(roxumChatProvider.notifier)
         .enqueuePrompt(text, attachments: attached);
+  }
+
+  void _submitGenUiReply(String reply) {
+    final clean = reply.trim();
+    if (clean.isEmpty) return;
+    final chat = ref.read(roxumChatProvider);
+    if (chat.isGenerating) {
+      ref.read(roxumChatProvider.notifier).enqueuePrompt(clean);
+    } else {
+      ref.read(roxumChatProvider.notifier).sendPrompt(clean);
+    }
+    _scrollToBottom();
   }
 
   bool _blockedImages(List<RoxumAttachment> attached) {
@@ -4550,6 +4563,24 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   textColor: textColor,
                 ),
               );
+            } else if (call.name == 'askUser' ||
+                call.name == 'renderInteractiveUi' ||
+                call.output.contains('[ASK_USER_CARD:') ||
+                call.output.contains('[GENUI_SURFACE:')) {
+              flushTools();
+              final payloads = RoxumGenUiPayload.extractFromText(call.output);
+              if (payloads.isEmpty) {
+                toolBuffer.add(call);
+              } else {
+                for (final payload in payloads) {
+                  widgets.add(
+                    RoxumGenUiSurface(
+                      payload: payload,
+                      onSubmitResponse: _submitGenUiReply,
+                    ),
+                  );
+                }
+              }
             } else {
               toolBuffer.add(call);
             }
@@ -4563,24 +4594,37 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         case RoxumTimelineKind.text:
           flushTools();
           if (item.id == 'mcp_availability') break;
-          final visible = InlineToolCalls.strip(item.text);
-          if (visible.trim().isEmpty) break;
-          if (i != lastTextIndex) {
-            // Intermediate narration: stays visible in chronological order
-            // (compact, muted, left rail) instead of disappearing when the
-            // next step/tool starts.
-            widgets.add(_buildNarrationText(visible, textColor, accentColor));
-          } else {
-            widgets.add(
-              Padding(
-                padding: const EdgeInsets.only(top: 4, bottom: 8),
-                child: _buildAssistantTextCard(
-                  text: visible,
-                  isError: turn.isError && i == items.length - 1,
-                  surfaceColor: surfaceColor,
-                  textColor: textColor,
-                  accentColor: accentColor,
+          final rawVisible = InlineToolCalls.strip(item.text);
+          final embeddedSurfaces = RoxumGenUiPayload.extractFromText(rawVisible);
+          final visible = embeddedSurfaces.isEmpty
+              ? rawVisible
+              : RoxumGenUiPayload.stripMarkers(rawVisible);
+          if (visible.trim().isNotEmpty) {
+            if (i != lastTextIndex) {
+              // Intermediate narration: stays visible in chronological order
+              // (compact, muted, left rail) instead of disappearing when the
+              // next step/tool starts.
+              widgets.add(_buildNarrationText(visible, textColor, accentColor));
+            } else {
+              widgets.add(
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 8),
+                  child: _buildAssistantTextCard(
+                    text: visible,
+                    isError: turn.isError && i == items.length - 1,
+                    surfaceColor: surfaceColor,
+                    textColor: textColor,
+                    accentColor: accentColor,
+                  ),
                 ),
+              );
+            }
+          }
+          for (final payload in embeddedSurfaces) {
+            widgets.add(
+              RoxumGenUiSurface(
+                payload: payload,
+                onSubmitResponse: _submitGenUiReply,
               ),
             );
           }

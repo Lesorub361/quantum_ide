@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:path/path.dart' as p;
 import 'package:quantum_agent/quantum_agent.dart' as qa;
@@ -76,6 +77,9 @@ class WorktreeSubagentTool extends qa.Tool {
   qa.ToolRisk get risk => qa.ToolRisk.write;
 
   @override
+  bool get supportsParallelExecution => true;
+
+  @override
   bool isExploratory(Map<String, Object?> args) => false;
 
   @override
@@ -109,7 +113,11 @@ class WorktreeSubagentTool extends qa.Tool {
         .replaceAll(RegExp(r'^-+|-+$'), '');
     final slug = rawName.isEmpty ? 'worker' : rawName;
     final stamp = DateTime.now().millisecondsSinceEpoch % 1000000;
-    final branchName = 'qide-agent-$slug-$stamp';
+    final randHex = math.Random()
+        .nextInt(0x100000)
+        .toRadixString(16)
+        .padLeft(5, '0');
+    final branchName = 'qide-agent-$slug-$stamp-$randHex';
     final wtRel = '.quantum/worktrees/$branchName';
     final wtHostPath = p.join(
       workspaceHostPath,
@@ -203,22 +211,29 @@ class WorktreeSubagentTool extends qa.Tool {
         'git status --porcelain',
       );
       var commitSummary = '(no file changes)';
+      var commitFailed = false;
       if (statusRes.output.trim().isNotEmpty) {
         final safeMsg = 'agent($slug): automated worktree changes';
-        await runShellInDir(
+        final commitRes = await runShellInDir(
           wtHostPath,
-          'git add -A && git commit -m "$safeMsg"',
+          'git add -A && git -c user.name="QuantumIDE Agent" -c user.email="agent@quantum-ide.local" commit -m "$safeMsg"',
         );
-        final diffStat = await runShellInDir(
-          wtHostPath,
-          'git diff --stat HEAD~1..HEAD',
-        );
-        commitSummary = diffStat.output.trim().isEmpty
-            ? 'Committed on branch `$branchName`'
-            : diffStat.output.trim();
+        if (commitRes.exitCode != 0) {
+          commitFailed = true;
+          commitSummary =
+              'WARNING: git commit failed (exit ${commitRes.exitCode}) — worktree preserved at `$wtRel` to avoid losing edits:\n${commitRes.output.trim()}';
+        } else {
+          final diffStat = await runShellInDir(
+            wtHostPath,
+            'git diff --stat HEAD~1..HEAD',
+          );
+          commitSummary = diffStat.output.trim().isEmpty
+              ? 'Committed on branch `$branchName`'
+              : diffStat.output.trim();
+        }
       }
 
-      if (!keepWorktree) {
+      if (!keepWorktree && !commitFailed) {
         await runShellInDir(
           workspaceHostPath,
           'git worktree remove --force "$wtRel" 2>/dev/null || true',
@@ -292,15 +307,21 @@ class _WorktreeShellTool extends qa.Tool {
     }
     final res = await runShellInDir(worktreeHostPath, cmd);
     final out = res.output.trim();
+    String truncateHeadTailLocal(String s) {
+      if (s.length <= 4000) return s;
+      const head = 1500;
+      const tail = 2400;
+      final omitted = s.length - head - tail;
+      return '${s.substring(0, head)}\n... [$omitted chars omitted] ...\n${s.substring(s.length - tail)}';
+    }
+
     if (res.exitCode != 0) {
       return qa.ToolOutcome.error(
-        'Exit code ${res.exitCode}:\n${out.length > 4000 ? out.substring(0, 4000) : out}',
+        'Exit code ${res.exitCode}:\n${truncateHeadTailLocal(out)}',
       );
     }
     return qa.ToolOutcome.ok(
-      out.isEmpty
-          ? '(completed with exit code 0)'
-          : (out.length > 4000 ? '${out.substring(0, 4000)}\n...' : out),
+      out.isEmpty ? '(completed with exit code 0)' : truncateHeadTailLocal(out),
     );
   }
 }

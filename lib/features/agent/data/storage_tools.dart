@@ -42,10 +42,30 @@ class StorageAgentTools {
   }
 
   static bool _isAllowed(String targetPath, List<String> allowedRoots) {
-    if (allowedRoots.isEmpty) return true; // Default fallback to system access
-    final normalizedTarget = p.canonicalize(targetPath);
+    // Fail-closed: never allow unrestricted disk access when no roots are configured.
+    if (allowedRoots.isEmpty) return false;
+    var normalizedTarget = p.canonicalize(targetPath);
+    try {
+      final entityType = FileSystemEntity.typeSync(normalizedTarget, followLinks: false);
+      if (entityType != FileSystemEntityType.notFound) {
+        normalizedTarget = File(normalizedTarget).resolveSymbolicLinksSync();
+      } else {
+        final parent = Directory(p.dirname(normalizedTarget));
+        if (parent.existsSync()) {
+          normalizedTarget = p.join(
+            parent.resolveSymbolicLinksSync(),
+            p.basename(normalizedTarget),
+          );
+        }
+      }
+    } catch (_) {}
     for (final root in allowedRoots) {
-      final normalizedRoot = p.canonicalize(root);
+      var normalizedRoot = p.canonicalize(root);
+      try {
+        if (Directory(normalizedRoot).existsSync()) {
+          normalizedRoot = Directory(normalizedRoot).resolveSymbolicLinksSync();
+        }
+      } catch (_) {}
       if (normalizedTarget == normalizedRoot ||
           p.isWithin(normalizedRoot, normalizedTarget)) {
         return true;

@@ -50,7 +50,7 @@ class MessageBubble extends ConsumerWidget {
     if (isTool) return const SizedBox.shrink();
 
     final toolCalls = !isUser ? _getToolCalls() : const <ToolCallInfo>[];
-    final maxWidth = MediaQuery.of(context).size.width * (isUser ? 0.78 : 0.88);
+    final maxWidth = MediaQuery.sizeOf(context).width * (isUser ? 0.78 : 0.88);
 
     final liveTps = isStreaming
         ? ref.watch(chatControllerProvider.select((s) => s.tokensPerSecond))
@@ -452,7 +452,7 @@ class _ToolInspectorSheet extends StatelessWidget {
 
     return Container(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.85,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
       ),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
@@ -465,7 +465,7 @@ class _ToolInspectorSheet extends StatelessWidget {
         20,
         14,
         20,
-        16 + MediaQuery.of(context).viewPadding.bottom,
+        16 + MediaQuery.viewPaddingOf(context).bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

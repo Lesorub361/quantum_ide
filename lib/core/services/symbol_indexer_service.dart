@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:path/path.dart' as p;
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 
 class IndexSymbol {
@@ -321,6 +322,55 @@ class SymbolIndexerNotifier extends StateNotifier<SymbolIndexerState> {
       }
     } catch (_) {}
     return symbols;
+  }
+
+  /// Async nucleo-powered fuzzy file search via Rust core (falls back to Dart).
+  Future<List<String>> searchFilesFuzzy(String query, {int limit = 50}) async {
+    if (query.trim().isEmpty) return state.files.take(limit).toList();
+    if (QuantumCoreBridge.instance.isAvailable && state.files.isNotEmpty) {
+      final hits = await QuantumCoreBridge.instance.fuzzyMatch(
+        query: query,
+        items: state.files,
+        limit: limit,
+      );
+      if (hits != null) {
+        return [
+          for (final h in hits)
+            if (h.index >= 0 && h.index < state.files.length)
+              state.files[h.index],
+        ];
+      }
+    }
+    return searchFiles(query);
+  }
+
+  /// Async nucleo-powered fuzzy symbol search via Rust core (falls back to Dart).
+  Future<List<IndexSymbol>> searchSymbolsFuzzy(
+    String query, {
+    String? typeFilter,
+    int limit = 50,
+  }) async {
+    if (query.trim().isEmpty) {
+      return searchSymbols(query, typeFilter: typeFilter);
+    }
+    if (QuantumCoreBridge.instance.isAvailable && state.symbols.isNotEmpty) {
+      final filtered = typeFilter == null
+          ? state.symbols
+          : state.symbols.where((s) => s.type == typeFilter).toList();
+      final names = [for (final s in filtered) s.name];
+      final hits = await QuantumCoreBridge.instance.fuzzyMatch(
+        query: query,
+        items: names,
+        limit: limit,
+      );
+      if (hits != null) {
+        return [
+          for (final h in hits)
+            if (h.index >= 0 && h.index < filtered.length) filtered[h.index],
+        ];
+      }
+    }
+    return searchSymbols(query, typeFilter: typeFilter);
   }
 
   List<IndexSymbol> searchSymbols(String query, {String? typeFilter}) {

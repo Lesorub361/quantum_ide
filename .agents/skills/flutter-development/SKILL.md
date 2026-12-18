@@ -1,46 +1,38 @@
 ---
 name: flutter-development
 description: >-
-  Use this skill when developing, refactoring, analyzing, or fixing Flutter and Dart code in this project.
+  Use this skill when developing, refactoring, analyzing, or fixing Flutter, Dart, and Rust FFI code in QuantumIDE.
 ---
 
-# Flutter & Dart Quality Guide for QuantumIDE
+# Flutter, Dart & Rust FFI Quality Guide for QuantumIDE
 
-This skill provides step-by-step procedures to write, analyze, and format code in QuantumIDE.
-
-## 1. Code Analysis
-
-After making any code modifications, verify the code using `dart analyze`:
+## 1. Code Analysis & Testing
 
 ```bash
-# Analyze a single file
-dart analyze lib/path/to/file.dart
+# Rust core tests & release library
+cd rust/quantum_core && cargo test --release
 
-# Or analyze the entire lib directory (or specific feature)
-dart analyze lib/features/editor/
+# Pure-Dart local packages
+cd packages/quantum_core_ffi && dart analyze && dart test
+cd packages/quantum_agent && dart analyze && dart test
+
+# Full Flutter app
+flutter analyze
+flutter test
 ```
 
-### Addressing Common Linter Warnings
-- **`use_build_context_synchronously`**: Add `if (!context.mounted) return;` immediately before accessing `context` or `Navigator` after an `await`.
-- **`cancel_subscriptions`**: Always cancel `StreamSubscription` instances in the `dispose()` method.
-- **`prefer_const_constructors`**: Add `const` before immutable widget constructors.
-- **`prefer_final_locals`**: Declare local variables that are never reassigned with `final`.
-- **`prefer_single_quotes`**: Use single quotes `'...'` for strings, unless double quotes are needed to avoid escaping single quotes.
-- **`avoid_print`**: Replace `print(...)` with `ref.read(talkerServiceProvider).info(...)` or appropriate logging methods.
+## 2. Mandatory Performance & Leak Guardrails
 
-## 2. Formatting
+- **No `MediaQuery.of(context)`**: Use `MediaQuery.sizeOf(context)`, `MediaQuery.viewInsetsOf(context)`, `MediaQuery.paddingOf(context)`, or `context.screenSize` (`lib/core/theme/context_extensions.dart`).
+- **No leaked controllers/timers**: Every `ScrollController`, `TextEditingController`, `FocusNode`, `Timer`, and `StreamSubscription` must be owned by a `State` (or disposed in `.whenComplete(...)` for dialogs) and cleaned up in `dispose()`.
+- **No heavy work on the UI isolate**: Prefer `QuantumCoreBridge.instance` (Rust FFI) with an `Isolate.run(...)` Dart fallback for file walking, grep, fuzzy search, diffing, and symbol indexing.
+- **No duplicate packages**: Use `gpt_markdown` for Markdown and `re_highlight` (`ReHighlightCodeView`) for syntax highlighting.
 
-Ensure code formatting matches the project standard:
+## 3. Modern Flutter / Dart 3.11+ Style
 
-```bash
-dart format lib/path/to/file.dart
-```
-
-## 3. Riverpod State Guidelines
-
-- In widgets, use `ConsumerWidget` or `ConsumerStatefulWidget`.
-- Inside `build(BuildContext context, WidgetRef ref)`:
-  - Use `ref.watch(provider)` to listen to values.
-  - Avoid calling methods that cause side-effects inside `build()`.
-- Inside buttons, event handlers, and callbacks:
-  - Use `ref.read(provider.notifier).method()`.
+- Prefer `Row(spacing: 8, children: [...])` / `Column(spacing: 12, children: [...])` over `SizedBox` spacers.
+- Prefer Dart dot shorthands (`.start`, `.center`, `.all(12)`, `.circular(12)`) in new widgets.
+- Use `const SizedBox.shrink()` instead of empty `Container()`.
+- Check `if (!mounted) return;` / `if (!context.mounted) return;` after every `await`.
+- Never call `ref.read(...)` inside `dispose()` under Riverpod 3 — cache notifier references in `initState`.
+- Never use `print()` — log via `TalkerService`.

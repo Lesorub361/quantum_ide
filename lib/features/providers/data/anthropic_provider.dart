@@ -75,7 +75,7 @@ class AnthropicProvider implements AIProvider {
         ],
       'max_tokens': maxTokens,
       'temperature': budget != null ? 1 : request.params.temperature,
-      'top_p': request.params.topP,
+      if (budget == null) 'top_p': request.params.topP,
       'stream': true,
       if (budget != null)
         'thinking': {'type': 'enabled', 'budget_tokens': budget},
@@ -212,46 +212,120 @@ class AnthropicProvider implements AIProvider {
     }
 
     addSystem(extraSystemPrompt);
-    for (final m in messages) {
-      if (m.role == MessageRole.system) addSystem(m.content);
+    final out = <Map<String, dynamic>>[];
+
+    void appendUserBlocks(List<Map<String, dynamic>> blocks) {
+      if (blocks.isEmpty) return;
+      if (out.isNotEmpty && out.last['role'] == 'user') {
+        final existing = out.last['content'];
+        if (existing is List) {
+          existing.addAll(blocks);
+          return;
+        }
+        if (existing is String) {
+          out.last['content'] = [
+            if (existing.isNotEmpty) {'type': 'text', 'text': existing},
+            ...blocks,
+          ];
+          return;
+        }
+      }
+      out.add({'role': 'user', 'content': blocks});
     }
 
-    final out = <Map<String, dynamic>>[];
+    // Only hoist leading system messages (before the first non-system turn)
+    // so mid-conversation system nudges/summaries never mutate the cached
+    // top-level `system` prompt prefix.
+    var sawNonSystem = false;
     for (final m in messages) {
+      if (m.role == MessageRole.system && !sawNonSystem) {
+        addSystem(m.content);
+        continue;
+      }
+      sawNonSystem = true;
       switch (m.role) {
         case MessageRole.system:
-          break; // hoisted above
+          // Mid-conversation system note rides inside a user turn to keep
+          // the top-level cached system prompt byte-identical.
+          if (m.content.trim().isNotEmpty) {
+            appendUserBlocks([
+              {'type': 'text', 'text': m.content},
+            ]);
+          }
         case MessageRole.user:
-          out.add({'role': 'user', 'content': m.content});
+          final blocks = <Map<String, dynamic>>[
+            for (final dataUrl in m.imageDataUrls)
+              if (_dataUrlToAnthropicImageBlock(dataUrl) case final img?) img,
+            if (m.content.isNotEmpty) {'type': 'text', 'text': m.content},
+          ];
+          if (blocks.isEmpty) {
+            blocks.add({'type': 'text', 'text': ''});
+          }
+          appendUserBlocks(blocks);
         case MessageRole.assistant:
-          out.add({
-            'role': 'assistant',
-            'content': [
-              if (m.content.isNotEmpty) {'type': 'text', 'text': m.content},
-              for (final call in m.toolCalls)
-                {
-                  'type': 'tool_use',
-                  'id': call.id,
-                  'name': call.name,
-                  'input': _tryDecodeJson(call.argumentsJson),
-                },
-            ],
-          });
-        case MessageRole.tool:
-          // Anthropic expects tool results inside a user turn.
-          out.add({
-            'role': 'user',
-            'content': [
+          final blocks = <Map<String, dynamic>>[
+            if (m.content.isNotEmpty) {'type': 'text', 'text': m.content},
+            for (final call in m.toolCalls)
               {
-                'type': 'tool_result',
-                'tool_use_id': m.toolCallId,
-                'content': m.content,
+                'type': 'tool_use',
+                'id': call.id,
+                'name': call.name,
+                'input': _tryDecodeJson(call.argumentsJson),
               },
-            ],
-          });
+          ];
+          if (blocks.isEmpty) {
+            blocks.add({'type': 'text', 'text': ''});
+          }
+          if (out.isNotEmpty && out.last['role'] == 'assistant') {
+            final existing = out.last['content'];
+            if (existing is List) {
+              existing.addAll(blocks);
+              break;
+            }
+          }
+          out.add({'role': 'assistant', 'content': blocks});
+        case MessageRole.tool:
+          // Anthropic requires all tool_result blocks for a parallel assistant
+          // tool_use turn to be coalesced into ONE user turn.
+          appendUserBlocks([
+            {
+              'type': 'tool_result',
+              'tool_use_id': m.toolCallId,
+              'content': m.content,
+            },
+          ]);
       }
     }
     return (systemParts.isEmpty ? null : systemParts.join('\n\n'), out);
+  }
+
+  static Map<String, dynamic>? _dataUrlToAnthropicImageBlock(String url) {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.startsWith('data:')) {
+      final comma = trimmed.indexOf(',');
+      if (comma <= 5) return null;
+      final meta = trimmed.substring(5, comma);
+      final semi = meta.indexOf(';');
+      final mediaType = semi > 0 ? meta.substring(0, semi) : meta;
+      final data = trimmed.substring(comma + 1);
+      if (data.isEmpty) return null;
+      return {
+        'type': 'image',
+        'source': {
+          'type': 'base64',
+          'media_type': mediaType.isEmpty ? 'image/png' : mediaType,
+          'data': data,
+        },
+      };
+    }
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return {
+        'type': 'image',
+        'source': {'type': 'url', 'url': trimmed},
+      };
+    }
+    return null;
   }
 
   static Object _tryDecodeJson(String json) {

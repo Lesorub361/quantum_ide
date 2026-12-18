@@ -1,0 +1,7 @@
+language = "C"
+include_guard = "QUANTUM_CORE_H"
+cpp_compat = true
+header = "/* Auto-generated C-ABI header for QuantumIDE Rust Core (libquantum_core). */"
+
+[export]
+prefix = ""

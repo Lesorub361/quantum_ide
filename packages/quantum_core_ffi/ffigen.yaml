@@ -1,0 +1,13 @@
+name: QuantumCoreBindings
+description: Auto-generated Dart FFI bindings for rust/quantum_core/include/quantum_core.h
+output: 'lib/src/bindings.g.dart'
+headers:
+  entry-points:
+    - '../../rust/quantum_core/include/quantum_core.h'
+  include-directives:
+    - '../../rust/quantum_core/include/quantum_core.h'
+functions:
+  include:
+    - 'qc_.*'
+preamble: |
+  // ignore_for_file: type=lint, always_specify_types, camel_case_types, non_constant_identifier_names

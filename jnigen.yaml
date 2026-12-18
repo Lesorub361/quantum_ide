@@ -1,0 +1,15 @@
+# JNIgen configuration for direct Kotlin/Java <-> Dart bindings without
+# MethodChannel codec overhead.
+# Regenerate with: `dart run jnigen --config jnigen.yaml` (requires Gradle build).
+android_sdk_config:
+  add_gradle_deps: true
+  android_example: '.'
+
+output:
+  dart:
+    path: lib/core/services/native_bridge.jnigen.g.dart
+    structure: single_file
+
+classes:
+  - 'com.example.quantum_ide.NativeCoreBridge'
+  - 'com.example.quantum_ide.GalleryBridge'

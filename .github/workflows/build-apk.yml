@@ -127,6 +127,33 @@ jobs:
           ls -lh assets/bin/ruri-arm64
           rm -rf /tmp/ruri-src
 
+      - name: Setup Rust toolchain (Android targets)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - name: Cache Rust cargo build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/quantum_core
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@cargo-ndk
+
+      - name: Test and build Rust quantum_core for Android ABIs
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
+        run: |
+          cargo test --release --manifest-path rust/quantum_core/Cargo.toml
+          mkdir -p android/app/src/main/jniLibs
+          cargo ndk \
+            -t arm64-v8a \
+            -t armeabi-v7a \
+            -t x86_64 \
+            -o android/app/src/main/jniLibs \
+            build --release --manifest-path rust/quantum_core/Cargo.toml
+          ls -lh android/app/src/main/jniLibs/*/libquantum_core.so
+
       - name: Get dependencies
         run: flutter pub get
 

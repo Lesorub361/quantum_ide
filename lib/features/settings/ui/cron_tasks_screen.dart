@@ -10,109 +10,11 @@ class CronTasksScreen extends ConsumerWidget {
   const CronTasksScreen({super.key});
 
   void _showAddTaskSheet(BuildContext context, WidgetRef ref) {
-    final tokens = context.glass;
-    final titleController = TextEditingController();
-    final promptController = TextEditingController();
-    double delayMinutes = 30;
-    bool isRecurring = false;
-
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setSheetState) => Container(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-          ),
-          decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(tokens.radiusLg)),
-            border: Border.all(color: tokens.glassBorder),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(AppIcons.sparkles, color: tokens.accent, size: 20),
-                  const SizedBox(width: 8),
-                  Text(AppLocalizations.of(context)!.scrNewTaskCronJob2ce82a,
-                      style: Theme.of(context).textTheme.titleMedium),
-                ],
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: titleController,
-                decoration: InputDecoration(
-                  labelText: AppLocalizations.of(context)!.scrTaskTitleEGDrinkWaterbc0391,
-                  filled: true,
-                  fillColor: tokens.glassColor,
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: promptController,
-                decoration: InputDecoration(
-                  labelText: AppLocalizations.of(context)!.scrPromptInstructionEGRemindMe42bd2d,
-                  filled: true,
-                  fillColor: tokens.glassColor,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Text('Delay (${delayMinutes.toInt()} mins): '),
-                  Expanded(
-                    child: Slider(
-                      value: delayMinutes,
-                      min: 5,
-                      max: 240,
-                      divisions: 47,
-                      activeColor: tokens.accent,
-                      onChanged: (val) => setSheetState(() => delayMinutes = val),
-                    ),
-                  ),
-                ],
-              ),
-              SwitchListTile(
-                title: Text(AppLocalizations.of(context)!.scrRecurringDailyCronJob06610e),
-                value: isRecurring,
-                activeThumbColor: Colors.white,
-                activeTrackColor: tokens.accent,
-                onChanged: (val) => setSheetState(() => isRecurring = val),
-              ),
-              const SizedBox(height: 16),
-              GlassButton(
-                label: 'Create Scheduled Task',
-                icon: AppIcons.plus,
-                expanded: true,
-                onPressed: () async {
-                  if (titleController.text.trim().isEmpty) return;
-                  final now = DateTime.now();
-                  final newTask = CronTask(
-                    id: 'task_${now.millisecondsSinceEpoch}',
-                    title: titleController.text.trim(),
-                    prompt: promptController.text.trim().isEmpty
-                        ? titleController.text.trim()
-                        : promptController.text.trim(),
-                    type: isRecurring ? CronTaskType.recurring : CronTaskType.oneShot,
-                    nextRunAt: now.add(Duration(minutes: delayMinutes.toInt())),
-                    recurringSchedule: isRecurring ? 'daily_7am' : null,
-                    createdAt: now,
-                  );
-                  await ref.read(cronTaskProvider.notifier).addTask(newTask);
-                  if (context.mounted) Navigator.pop(context);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
+      builder: (_) => _AddCronTaskSheet(ref: ref),
     );
   }
 
@@ -224,6 +126,134 @@ class CronTasksScreen extends ConsumerWidget {
                 );
               },
             ),
+    );
+  }
+}
+
+
+class _AddCronTaskSheet extends StatefulWidget {
+  const _AddCronTaskSheet({required this.ref});
+
+  final WidgetRef ref;
+
+  @override
+  State<_AddCronTaskSheet> createState() => _AddCronTaskSheetState();
+}
+
+class _AddCronTaskSheetState extends State<_AddCronTaskSheet> {
+  final TextEditingController _titleController = TextEditingController();
+  final TextEditingController _promptController = TextEditingController();
+  double _delayMinutes = 30;
+  bool _isRecurring = false;
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _promptController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.glass;
+    return Container(
+      padding: EdgeInsets.only(
+        left: 20,
+        right: 20,
+        top: 20,
+        bottom: MediaQuery.viewInsetsOf(context).bottom + 20,
+      ),
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(tokens.radiusLg),
+        ),
+        border: Border.all(color: tokens.glassBorder),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          Row(
+            spacing: 8,
+            children: [
+              Icon(AppIcons.sparkles, color: tokens.accent, size: 20),
+              Text(
+                AppLocalizations.of(context)!.scrNewTaskCronJob2ce82a,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ],
+          ),
+          TextField(
+            controller: _titleController,
+            decoration: InputDecoration(
+              labelText:
+                  AppLocalizations.of(context)!.scrTaskTitleEGDrinkWaterbc0391,
+              filled: true,
+              fillColor: tokens.glassColor,
+            ),
+          ),
+          TextField(
+            controller: _promptController,
+            decoration: InputDecoration(
+              labelText: AppLocalizations.of(
+                context,
+              )!.scrPromptInstructionEGRemindMe42bd2d,
+              filled: true,
+              fillColor: tokens.glassColor,
+            ),
+          ),
+          Row(
+            children: [
+              Text('Delay (${_delayMinutes.toInt()} mins): '),
+              Expanded(
+                child: Slider(
+                  value: _delayMinutes,
+                  min: 5,
+                  max: 240,
+                  divisions: 47,
+                  activeColor: tokens.accent,
+                  onChanged: (val) => setState(() => _delayMinutes = val),
+                ),
+              ),
+            ],
+          ),
+          SwitchListTile(
+            title: Text(
+              AppLocalizations.of(context)!.scrRecurringDailyCronJob06610e,
+            ),
+            value: _isRecurring,
+            activeThumbColor: Colors.white,
+            activeTrackColor: tokens.accent,
+            onChanged: (val) => setState(() => _isRecurring = val),
+          ),
+          GlassButton(
+            label: 'Create Scheduled Task',
+            icon: AppIcons.plus,
+            expanded: true,
+            onPressed: () async {
+              if (_titleController.text.trim().isEmpty) return;
+              final now = DateTime.now();
+              final newTask = CronTask(
+                id: 'task_${now.millisecondsSinceEpoch}',
+                title: _titleController.text.trim(),
+                prompt: _promptController.text.trim().isEmpty
+                    ? _titleController.text.trim()
+                    : _promptController.text.trim(),
+                type: _isRecurring
+                    ? CronTaskType.recurring
+                    : CronTaskType.oneShot,
+                nextRunAt: now.add(Duration(minutes: _delayMinutes.toInt())),
+                recurringSchedule: _isRecurring ? 'daily_7am' : null,
+                createdAt: now,
+              );
+              await widget.ref.read(cronTaskProvider.notifier).addTask(newTask);
+              if (context.mounted) Navigator.pop(context);
+            },
+          ),
+        ],
+      ),
     );
   }
 }

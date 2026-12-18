@@ -29,6 +29,8 @@ jobs:
         run: flutter pub get
 
       - name: Build Web release
+        # Note: `--wasm` is intentionally omitted while ~114 IDE files import
+        # `dart:io` unconditionally; `quantum_core_ffi` uses a web-safe stub.
         run: flutter build web --release --no-tree-shake-icons --web-content-hash
 
       - name: Package Web build

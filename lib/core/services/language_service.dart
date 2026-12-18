@@ -64,13 +64,13 @@ class LanguageService {
       snippets: [
         const CodeSnippet(
           label: 'stless',
-          snippet: 'class NewWidget extends StatelessWidget {\n  const NewWidget({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return Container();\n  }\n}',
+          snippet: 'class NewWidget extends StatelessWidget {\n  const NewWidget({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return const SizedBox.shrink();\n  }\n}',
           description: 'Flutter StatelessWidget',
           selection: TextSelection.collapsed(offset: 6),
         ),
         const CodeSnippet(
           label: 'stful',
-          snippet: 'class NewWidget extends StatefulWidget {\n  const NewWidget({super.key});\n\n  @override\n  State<NewWidget> createState() => _NewWidgetState();\n}\n\nclass _NewWidgetState extends State<NewWidget> {\n  @override\n  Widget build(BuildContext context) {\n    return Container();\n  }\n}',
+          snippet: 'class NewWidget extends StatefulWidget {\n  const NewWidget({super.key});\n\n  @override\n  State<NewWidget> createState() => _NewWidgetState();\n}\n\nclass _NewWidgetState extends State<NewWidget> {\n  @override\n  Widget build(BuildContext context) {\n    return const SizedBox.shrink();\n  }\n}',
           description: 'Flutter StatefulWidget',
           selection: TextSelection.collapsed(offset: 6),
         ),
@@ -106,7 +106,7 @@ class LanguageService {
         ),
         const CodeSnippet(
           label: 'inkwell',
-          snippet: 'InkWell(\n  borderRadius: BorderRadius.circular(8),\n  onTap: () {\n    \n  },\n  child: Container(),\n)',
+          snippet: 'InkWell(\n  borderRadius: BorderRadius.circular(8),\n  onTap: () {\n    \n  },\n  child: const SizedBox.shrink(),\n)',
           description: 'InkWell with onTap',
           selection: TextSelection.collapsed(offset: 64),
         ),
@@ -130,7 +130,7 @@ class LanguageService {
         ),
         const CodeSnippet(
           label: 'build',
-          snippet: '@override\nWidget build(BuildContext context) {\n  return Container();\n}',
+          snippet: '@override\nWidget build(BuildContext context) {\n  return const SizedBox.shrink();\n}',
           description: 'Widget build method',
           selection: TextSelection.collapsed(offset: 56),
         ),
@@ -142,25 +142,25 @@ class LanguageService {
         ),
         const CodeSnippet(
           label: 'futurebuilder',
-          snippet: 'FutureBuilder<T>(\n  future: myFuture,\n  builder: (context, snapshot) {\n    if (snapshot.connectionState == ConnectionState.waiting) {\n      return const Center(child: CircularProgressIndicator());\n    }\n    if (snapshot.hasError) {\n      return Center(child: Text(\'Error: \${snapshot.error}\'));\n    }\n    final data = snapshot.data;\n    return Container();\n  },\n)',
+          snippet: 'FutureBuilder<T>(\n  future: myFuture,\n  builder: (context, snapshot) {\n    if (snapshot.connectionState == ConnectionState.waiting) {\n      return const Center(child: CircularProgressIndicator());\n    }\n    if (snapshot.hasError) {\n      return Center(child: Text(\'Error: \${snapshot.error}\'));\n    }\n    final data = snapshot.data;\n    return const SizedBox.shrink();\n  },\n)',
           description: 'FutureBuilder with loading/error handling',
           selection: TextSelection.collapsed(offset: 14),
         ),
         const CodeSnippet(
           label: 'streambuilder',
-          snippet: 'StreamBuilder<T>(\n  stream: myStream,\n  builder: (context, snapshot) {\n    if (snapshot.hasData) {\n      return Container();\n    }\n    return const Center(child: CircularProgressIndicator());\n  },\n)',
+          snippet: 'StreamBuilder<T>(\n  stream: myStream,\n  builder: (context, snapshot) {\n    if (snapshot.hasData) {\n      return const SizedBox.shrink();\n    }\n    return const Center(child: CircularProgressIndicator());\n  },\n)',
           description: 'StreamBuilder',
           selection: TextSelection.collapsed(offset: 14),
         ),
         const CodeSnippet(
           label: 'consumer',
-          snippet: 'Consumer(\n  builder: (context, ref, child) {\n    return Container();\n  },\n)',
+          snippet: 'Consumer(\n  builder: (context, ref, child) {\n    return const SizedBox.shrink();\n  },\n)',
           description: 'Riverpod Consumer widget',
           selection: TextSelection.collapsed(offset: 55),
         ),
         const CodeSnippet(
           label: 'consumerstful',
-          snippet: 'class NewWidget extends ConsumerStatefulWidget {\n  const NewWidget({super.key});\n\n  @override\n  ConsumerState<NewWidget> createState() => _NewWidgetState();\n}\n\nclass _NewWidgetState extends ConsumerState<NewWidget> {\n  @override\n  Widget build(BuildContext context) {\n    return Container();\n  }\n}',
+          snippet: 'class NewWidget extends ConsumerStatefulWidget {\n  const NewWidget({super.key});\n\n  @override\n  ConsumerState<NewWidget> createState() => _NewWidgetState();\n}\n\nclass _NewWidgetState extends ConsumerState<NewWidget> {\n  @override\n  Widget build(BuildContext context) {\n    return const SizedBox.shrink();\n  }\n}',
           description: 'Riverpod ConsumerStatefulWidget',
           selection: TextSelection.collapsed(offset: 6),
         ),

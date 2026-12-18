@@ -10,14 +10,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:image/image.dart' as img;
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/services/adb_device_service.dart';
 import 'package:quantum_ide/core/services/background_process_service.dart';
 import 'package:quantum_ide/core/services/fast_syntax_engine.dart';
+import 'package:quantum_ide/core/services/lsp_service.dart';
 import 'package:quantum_ide/core/services/project_service.dart';
 import 'package:quantum_ide/core/services/live_telemetry_service.dart';
 import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/services/shizuku_bridge.dart';
+import 'package:quantum_ide/core/services/sqlite/sqlite_facade.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/core/services/workspace_path_resolver.dart';
 import 'package:quantum_ide/core/utils/path_mapper.dart';
@@ -739,6 +742,161 @@ class RoxumAgenticTools {
         },
         required: ['url'],
       ),
+      _toolDef(
+        'readSymbol',
+        'Reads the exact definition body (with line numbers) of a class, method, or function using Rust AST parsing without loading the entire file.',
+        {
+          'filePath': {'type': 'string', 'description': 'Workspace-relative file path.'},
+          'symbolName': {
+            'type': 'string',
+            'description': 'Symbol name or ClassName.methodName to extract.',
+          },
+          'maxLines': {
+            'type': 'integer',
+            'description': 'Max lines to return (default 250).',
+          },
+        },
+        required: ['filePath', 'symbolName'],
+      ),
+      _toolDef(
+        'lspGoToDefinition',
+        'Uses the active LSP server (textDocument/definition) to locate the exact definition of the symbol at (line, column).',
+        {
+          'filePath': {'type': 'string', 'description': 'Workspace-relative file path.'},
+          'line': {'type': 'integer', 'description': '1-indexed line number.'},
+          'column': {'type': 'integer', 'description': '1-indexed column number.'},
+        },
+        required: ['filePath', 'line', 'column'],
+      ),
+      _toolDef(
+        'lspHover',
+        'Uses the active LSP server (textDocument/hover) to retrieve exact type, signature, and documentation at (line, column).',
+        {
+          'filePath': {'type': 'string', 'description': 'Workspace-relative file path.'},
+          'line': {'type': 'integer', 'description': '1-indexed line number.'},
+          'column': {'type': 'integer', 'description': '1-indexed column number.'},
+        },
+        required: ['filePath', 'line', 'column'],
+      ),
+      _toolDef(
+        'lspReferences',
+        'Uses the active LSP server (textDocument/references) to find all semantic usages of the symbol at (line, column), with Rust ripgrep fallback.',
+        {
+          'filePath': {'type': 'string', 'description': 'Workspace-relative file path.'},
+          'line': {'type': 'integer', 'description': '1-indexed line number.'},
+          'column': {'type': 'integer', 'description': '1-indexed column number.'},
+          'symbolName': {'type': 'string', 'description': 'Optional symbol name for fallback search if LSP is offline.'},
+        },
+        required: ['filePath', 'line', 'column'],
+      ),
+      _toolDef(
+        'lspRenameSymbol',
+        'Semantically renames a symbol across the entire workspace via LSP textDocument/rename.',
+        {
+          'filePath': {'type': 'string', 'description': 'Workspace-relative file path.'},
+          'line': {'type': 'integer', 'description': '1-indexed line number.'},
+          'column': {'type': 'integer', 'description': '1-indexed column number.'},
+          'newName': {'type': 'string', 'description': 'New valid identifier name.'},
+        },
+        required: ['filePath', 'line', 'column', 'newName'],
+      ),
+      _toolDef(
+        'lspCodeActions',
+        'Lists available LSP quick-fixes and refactorings for a line range.',
+        {
+          'filePath': {'type': 'string', 'description': 'Workspace-relative file path.'},
+          'startLine': {'type': 'integer', 'description': '1-indexed start line.'},
+          'endLine': {'type': 'integer', 'description': '1-indexed end line (optional).'},
+        },
+        required: ['filePath', 'startLine'],
+      ),
+      _toolDef(
+        'runTests',
+        'Runs project tests (auto-detects Flutter/Dart, Rust cargo test, Node/TS, Python pytest, Go) with compact failure output.',
+        {
+          'target': {'type': 'string', 'description': 'Optional test file path or package directory.'},
+          'filter': {'type': 'string', 'description': 'Optional test name filter pattern.'},
+        },
+      ),
+      _toolDef(
+        'gitRestoreCheckpoint',
+        'Restores working files to a git commit/checkpoint created by createCheckpoint.',
+        {
+          'ref': {'type': 'string', 'description': 'Git commit hash or ref (default HEAD).'},
+          'filePaths': {
+            'type': 'array',
+            'items': {'type': 'string'},
+            'description': 'Optional subset of relative file paths to restore.',
+          },
+        },
+      ),
+      _toolDef(
+        'gitBranch',
+        'Manages git branches: list, create, checkout, merge (e.g. worktree subagent branch), or delete.',
+        {
+          'action': {
+            'type': 'string',
+            'enum': ['list', 'create', 'checkout', 'merge', 'delete'],
+            'description': 'Branch operation to execute.',
+          },
+          'name': {'type': 'string', 'description': 'Branch name (required for create/checkout/merge/delete).'},
+        },
+        required: ['action'],
+      ),
+      _toolDef(
+        'gitBlame',
+        'Shows git blame commit/author annotations for a line range in a file.',
+        {
+          'filePath': {'type': 'string', 'description': 'Workspace-relative file path.'},
+          'startLine': {'type': 'integer', 'description': '1-indexed start line (default 1).'},
+          'endLine': {'type': 'integer', 'description': '1-indexed end line (default startLine + 40).'},
+        },
+        required: ['filePath'],
+      ),
+      _toolDef(
+        'inspectSqlite',
+        'Executes a strictly read-only SQLite query (SELECT / PRAGMA / EXPLAIN) against a workspace SQLite database.',
+        {
+          'dbPath': {'type': 'string', 'description': 'Workspace-relative path to the .db / .sqlite file.'},
+          'query': {'type': 'string', 'description': 'Read-only SQL statement (SELECT or PRAGMA).'},
+          'limit': {'type': 'integer', 'description': 'Max rows to return (default 50, max 200).'},
+        },
+        required: ['dbPath', 'query'],
+      ),
+      _toolDef(
+        'askUser',
+        'Renders an interactive multiple-choice question card directly in chat so the user can tap an answer instead of typing.',
+        {
+          'question': {'type': 'string', 'description': 'Short question to ask the user.'},
+          'options': {
+            'type': 'array',
+            'items': {'type': 'string'},
+            'description': '2-6 concrete concise choices.',
+          },
+          'multiSelect': {'type': 'boolean', 'description': 'Allow selecting multiple options (default false).'},
+        },
+        required: ['question', 'options'],
+      ),
+      _toolDef(
+        'renderInteractiveUi',
+        'GenUI / A2UI surface: renders a vetted native Flutter interactive widget card in chat (kind: choice | form | checklist | metrics | actions).',
+        {
+          'kind': {
+            'type': 'string',
+            'enum': ['choice', 'form', 'checklist', 'metrics', 'actions'],
+            'description': 'Catalog widget type to render.',
+          },
+          'title': {'type': 'string', 'description': 'Card heading.'},
+          'subtitle': {'type': 'string', 'description': 'Optional helper text.'},
+          'fields': {'type': 'array', 'description': 'For kind=form: [{key, label, defaultValue?, placeholder?, secret?}].'},
+          'items': {'type': 'array', 'description': 'For kind=checklist: [{id, label, detail?, checked?}].'},
+          'metrics': {'type': 'array', 'description': 'For kind=metrics: [{label, value, display?}].'},
+          'actions': {'type': 'array', 'description': 'For kind=actions: [{label, value}].'},
+          'options': {'type': 'array', 'items': {'type': 'string'}, 'description': 'For kind=choice: list of options.'},
+          'submitLabel': {'type': 'string', 'description': 'Custom submit button text.'},
+        },
+        required: ['kind', 'title'],
+      ),
     ];
 
     return filterAgenticToolsBySelection(all, selections);
@@ -1155,10 +1313,15 @@ class RoxumAgenticTools {
         case 'gitStatus':
           return await _runGitCommand('git status --short');
         case 'gitDiff':
-          final fp = args['filePath']?.toString();
-          return await _runGitCommand(
-            fp != null && fp.isNotEmpty ? 'git diff -- "$fp"' : 'git diff',
-          );
+          final fp = args['filePath']?.toString().trim();
+          if (fp != null && fp.isNotEmpty) {
+            // Validate path stays inside workspace and strictly POSIX-quote it
+            // to eliminate shell injection on a read-only tool.
+            final resolved = _resolvePath(fp);
+            final rel = _relativePath(resolved);
+            return await _runGitCommand('git diff -- ${_shellQuote(rel)}');
+          }
+          return await _runGitCommand('git diff');
         case 'gitLog':
           final limit = ((args['limit'] as num?)?.toInt() ?? 10).clamp(1, 50);
           return await _runGitCommand('git log -n $limit --oneline');
@@ -1230,6 +1393,77 @@ class RoxumAgenticTools {
           return await _backgroundProcess(args);
         case 'captureWebPreview':
           return await _captureWebPreview(args);
+        case 'readSymbol':
+          return await _readSymbol(
+            args['filePath']?.toString() ?? '',
+            args['symbolName']?.toString() ?? '',
+            maxLines: (_parseInt(args['maxLines']) ?? 250).clamp(20, 600),
+          );
+        case 'lspGoToDefinition':
+          return await _lspGoToDefinition(
+            args['filePath']?.toString() ?? '',
+            _parseInt(args['line']) ?? 1,
+            _parseInt(args['column']) ?? 1,
+          );
+        case 'lspHover':
+          return await _lspHover(
+            args['filePath']?.toString() ?? '',
+            _parseInt(args['line']) ?? 1,
+            _parseInt(args['column']) ?? 1,
+          );
+        case 'lspReferences':
+          return await _lspReferences(
+            args['filePath']?.toString() ?? '',
+            _parseInt(args['line']) ?? 1,
+            _parseInt(args['column']) ?? 1,
+            fallbackSymbol: args['symbolName']?.toString(),
+          );
+        case 'lspRenameSymbol':
+          return await _lspRenameSymbol(
+            args['filePath']?.toString() ?? '',
+            _parseInt(args['line']) ?? 1,
+            _parseInt(args['column']) ?? 1,
+            args['newName']?.toString() ?? '',
+          );
+        case 'lspCodeActions':
+          return await _lspCodeActions(
+            args['filePath']?.toString() ?? '',
+            _parseInt(args['startLine']) ?? 1,
+            _parseInt(args['endLine']),
+          );
+        case 'runTests':
+          return await _runTests(
+            target: args['target']?.toString(),
+            filter: args['filter']?.toString(),
+          );
+        case 'gitRestoreCheckpoint':
+          return await _gitRestoreCheckpoint(
+            ref: args['ref']?.toString(),
+            filePaths: (args['filePaths'] as List?)
+                ?.map((e) => e.toString())
+                .toList(),
+          );
+        case 'gitBranch':
+          return await _gitBranch(
+            action: args['action']?.toString() ?? 'list',
+            name: args['name']?.toString(),
+          );
+        case 'gitBlame':
+          return await _gitBlame(
+            args['filePath']?.toString() ?? '',
+            startLine: (_parseInt(args['startLine']) ?? 1).clamp(1, 1000000),
+            endLine: _parseInt(args['endLine']),
+          );
+        case 'inspectSqlite':
+          return await _inspectSqlite(
+            args['dbPath']?.toString() ?? '',
+            args['query']?.toString() ?? '',
+            limit: (_parseInt(args['limit']) ?? 50).clamp(1, 200),
+          );
+        case 'askUser':
+          return _askUser(args);
+        case 'renderInteractiveUi':
+          return _renderInteractiveUi(args);
         default:
           return RoxumToolExecutionResult(
             success: false,
@@ -2436,11 +2670,20 @@ class RoxumAgenticTools {
       }
     }
 
-    if (appliedCount == 0) {
+    if (failures.isNotEmpty) {
+      // Strictly atomic: never persist a half-patched broken file to disk.
       return RoxumToolExecutionResult(
         success: false,
         output:
-            'None of the ${editList.length} edits matched in $rel.\n${failures.join('\n')}',
+            'Atomic multiEditFile aborted (${failures.length}/${editList.length} edit(s) failed in $rel; file left untouched):\n'
+            '${failures.join('\n')}',
+      );
+    }
+
+    if (appliedCount == 0) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'No edits were applied to $rel.',
       );
     }
 
@@ -2450,13 +2693,9 @@ class RoxumAgenticTools {
       existedBefore: true,
       originalContent: original,
     );
-    final failSummary = failures.isEmpty
-        ? ''
-        : '\n[Partial warning: ${failures.length} edit(s) did not match:\n${failures.join('\n')}]';
     return RoxumToolExecutionResult(
       success: true,
-      output:
-          'Applied $appliedCount/${editList.length} edit(s) to $rel.$failSummary$syntaxWarn',
+      output: 'Applied $appliedCount/${editList.length} edit(s) atomically to $rel.$syntaxWarn',
     );
   }
 
@@ -2788,13 +3027,33 @@ class RoxumAgenticTools {
     String pattern, {
     String? directoryPath,
   }) async {
-    final root = Directory(_resolvePath(directoryPath ?? '.'));
+    final base = _resolvePath(directoryPath ?? '.');
+    final root = Directory(base);
     if (!await root.exists()) {
       return const RoxumToolExecutionResult(
         success: false,
         output: 'Workspace directory does not exist.',
       );
     }
+
+    // Native Rust parallel glob fast-path.
+    if (QuantumCoreBridge.instance.isAvailable) {
+      final rust = await QuantumCoreBridge.instance.glob(
+        workspace: workspacePath,
+        pattern: pattern,
+        directory: base,
+        maxResults: 120,
+      );
+      if (rust != null && rust.ok) {
+        return RoxumToolExecutionResult(
+          success: true,
+          output: rust.files.isEmpty
+              ? 'No matching files.'
+              : rust.files.join('\n'),
+        );
+      }
+    }
+
     final regex = globPatternToRegExp(pattern);
     final matches = <String>[];
     await for (final entity in root.list(recursive: true, followLinks: false)) {
@@ -2834,6 +3093,36 @@ class RoxumAgenticTools {
         output: 'Directory not found.',
       );
     }
+
+    // Native Rust ripgrep fast-path (10-50x faster, runs off UI thread).
+    if (QuantumCoreBridge.instance.isAvailable) {
+      final rust = await QuantumCoreBridge.instance.grep(
+        workspace: workspacePath,
+        query: query,
+        isRegex: isRegex,
+        caseSensitive: caseSensitive,
+        directory: base,
+        maxMatches: 120,
+        maxFiles: 100,
+      );
+      if (rust != null && rust.ok) {
+        final rustHits = <String>[];
+        for (final g in rust.groups) {
+          for (final m in g.matches) {
+            rustHits.add('${g.relativePath}:${m.line}: ${m.text.trim()}');
+            if (rustHits.length >= 100) break;
+          }
+          if (rustHits.length >= 100) break;
+        }
+        return RoxumToolExecutionResult(
+          success: true,
+          output: rustHits.isEmpty
+              ? 'No matches found.'
+              : '${rustHits.join('\n')}${rust.truncated || rustHits.length >= 100 ? '\n... and more matches. Narrow your directoryPath or pattern.' : ''}',
+        );
+      }
+    }
+
     final hits = <String>[];
     RegExp? regex;
     // Модели часто передают шаблон с лишним экранированием (`LucideIcons\\.`).
@@ -2946,6 +3235,29 @@ class RoxumAgenticTools {
 
   Future<RoxumToolExecutionResult> _codeOutline(String rawPath) async {
     final targetPath = _resolvePath(rawPath);
+    if (QuantumCoreBridge.instance.isAvailable &&
+        await File(targetPath).exists()) {
+      final outline = await QuantumCoreBridge.instance.outline(targetPath);
+      if (outline != null && outline.ok) {
+        final rel = _relativePath(targetPath);
+        if (outline.symbols.isEmpty) {
+          return RoxumToolExecutionResult(
+            success: true,
+            output:
+                '$rel (${outline.totalLines} lines, ${outline.language}): (no top-level classes/functions matched)',
+          );
+        }
+        final lines = [
+          for (final s in outline.symbols.take(80))
+            '  #L${s.startLine}-${s.endLine} [${s.kind}] '
+                '${s.parent != null ? '${s.parent}.${s.name}' : s.name}: ${s.signature}',
+        ];
+        return RoxumToolExecutionResult(
+          success: true,
+          output: '$rel (#L1-${outline.totalLines}, ${outline.language}):\n${lines.join('\n')}',
+        );
+      }
+    }
     final symRegex = RegExp(
       r'^\s*(?:abstract\s+|sealed\s+|final\s+)?(?:class|enum|mixin|extension|typedef|def|function|interface|struct)\s+([A-Za-z0-9_]+)|^\s*(?:@override\s+)?(?:Future<[^>]+>|Stream<[^>]+>|Widget|State<[^>]+>|void|String|int|bool|double|dynamic)\s+([A-Za-z0-9_]+)\s*\(',
     );
@@ -3162,18 +3474,37 @@ fi
   }
 
   /// Full-project verification: `flutter analyze`, optionally `flutter test`.
-  /// Returns compact, errors-first output so the model fixes real problems
-  /// instead of trusting its own claim that the code compiles.
+  /// Returns compact, errors-first output across polyglot projects
+  /// (Flutter/Dart, Rust, Node/TS, Gradle/Kotlin, Python, Go) so the model
+  /// verifies real compilation/tests instead of guessing.
   Future<RoxumToolExecutionResult> _verifyProject({
     bool runTests = false,
   }) async {
-    if (!await File(p.join(workspacePath, 'pubspec.yaml')).exists()) {
+    final runtime = _ref.read(runtimeServiceProvider);
+    final hasPubspec = await File(p.join(workspacePath, 'pubspec.yaml')).exists();
+    final hasCargo = await File(p.join(workspacePath, 'Cargo.toml')).exists();
+    final hasPackageJson = await File(p.join(workspacePath, 'package.json')).exists();
+    final hasGradle =
+        await File(p.join(workspacePath, 'build.gradle')).exists() ||
+        await File(p.join(workspacePath, 'build.gradle.kts')).exists();
+    final hasGoMod = await File(p.join(workspacePath, 'go.mod')).exists();
+    final hasPython =
+        await File(p.join(workspacePath, 'pyproject.toml')).exists() ||
+        await File(p.join(workspacePath, 'requirements.txt')).exists();
+
+    if (!hasPubspec &&
+        !hasCargo &&
+        !hasPackageJson &&
+        !hasGradle &&
+        !hasGoMod &&
+        !hasPython) {
       return const RoxumToolExecutionResult(
         success: false,
-        output: 'No pubspec.yaml in the workspace — nothing to verify.',
+        output:
+            'No recognized project manifest (pubspec.yaml, Cargo.toml, package.json, build.gradle, go.mod, pyproject.toml) found in workspace.',
       );
     }
-    final runtime = _ref.read(runtimeServiceProvider);
+
     String compact(String raw) {
       final lines = raw.split('\n');
       final interesting = lines
@@ -3181,53 +3512,122 @@ fi
             (l) =>
                 l.contains('error •') ||
                 l.contains('warning •') ||
+                l.contains('error[E') ||
+                l.contains('error TS') ||
                 l.contains('issues found') ||
                 l.contains('No issues found') ||
                 l.contains('All tests passed') ||
                 l.contains('Some tests failed') ||
+                l.contains('test result:') ||
+                l.contains('FAILED') ||
                 l.contains('[E]'),
           )
           .toList();
       final text = interesting.isEmpty
-          ? lines.take(30).join('\n')
+          ? lines.take(40).join('\n')
           : interesting.take(80).join('\n');
       return text.length > 6000
           ? '${text.substring(0, 6000)}\n… [truncated]'
           : text;
     }
 
-    // `flutter analyze` exits 1 when only info/warning lints exist, which
-    // made the model treat a clean check as failed and re-verify in a loop.
-    // Success = zero `error •` lines (and no timeout), regardless of exit code.
-    final analyze = await runtime.runCommandDetailed(
-      'flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings 2>&1',
-      workingDirectory: workspacePath,
-      timeout: const Duration(seconds: 600),
-    );
-    final errorCount = analyze.combined
-        .split('\n')
-        .where((l) => l.contains('error •'))
-        .length;
-    final analyzeOk = analyze.exitCode != 124 && errorCount == 0;
-    final out = StringBuffer(
-      '[flutter analyze | ${analyzeOk ? 'OK' : 'FAILED ($errorCount errors)'}]\n'
-      '${compact(analyze.combined)}',
-    );
-    var ok = analyzeOk;
-    if (runTests) {
-      final tests = await runtime.runCommandDetailed(
-        'flutter test --no-pub 2>&1',
+    if (hasPubspec) {
+      final analyze = await runtime.runCommandDetailed(
+        'flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings 2>&1',
         workingDirectory: workspacePath,
         timeout: const Duration(seconds: 600),
       );
-      final testsOk =
-          tests.exitCode == 0 && !tests.combined.contains('Some tests failed');
-      out.write(
-        '\n\n[flutter test | ${testsOk ? 'OK' : 'FAILED'}]\n${compact(tests.combined)}',
+      final errorCount = analyze.combined
+          .split('\n')
+          .where((l) => l.contains('error •'))
+          .length;
+      final analyzeOk = analyze.exitCode != 124 && errorCount == 0;
+      final out = StringBuffer(
+        '[flutter analyze | ${analyzeOk ? 'OK' : 'FAILED ($errorCount errors)'}]\n'
+        '${compact(analyze.combined)}',
       );
-      ok = ok && testsOk;
+      var ok = analyzeOk;
+      if (runTests) {
+        final tests = await runtime.runCommandDetailed(
+          'flutter test --no-pub 2>&1',
+          workingDirectory: workspacePath,
+          timeout: const Duration(seconds: 600),
+        );
+        final testsOk =
+            tests.exitCode == 0 && !tests.combined.contains('Some tests failed');
+        out.write(
+          '\n\n[flutter test | ${testsOk ? 'OK' : 'FAILED'}]\n${compact(tests.combined)}',
+        );
+        ok = ok && testsOk;
+      }
+      return RoxumToolExecutionResult(success: ok, output: out.toString());
     }
-    return RoxumToolExecutionResult(success: ok, output: out.toString());
+
+    if (hasCargo) {
+      final cmd = runTests ? 'cargo check 2>&1 && cargo test 2>&1' : 'cargo check 2>&1';
+      final res = await runtime.runCommandDetailed(
+        cmd,
+        workingDirectory: workspacePath,
+        timeout: const Duration(seconds: 600),
+      );
+      return RoxumToolExecutionResult(
+        success: res.exitCode == 0,
+        output: '[cargo | ${res.exitCode == 0 ? 'OK' : 'FAILED'}]\n${compact(res.combined)}',
+      );
+    }
+
+    if (hasPackageJson) {
+      final hasTs = await File(p.join(workspacePath, 'tsconfig.json')).exists();
+      final cmd = hasTs
+          ? (runTests ? 'npx tsc --noEmit 2>&1 && npm test 2>&1' : 'npx tsc --noEmit 2>&1')
+          : (runTests ? 'npm test 2>&1' : 'npm run build --if-present 2>&1');
+      final res = await runtime.runCommandDetailed(
+        cmd,
+        workingDirectory: workspacePath,
+        timeout: const Duration(seconds: 300),
+      );
+      return RoxumToolExecutionResult(
+        success: res.exitCode == 0,
+        output: '[node/ts | ${res.exitCode == 0 ? 'OK' : 'FAILED'}]\n${compact(res.combined)}',
+      );
+    }
+
+    if (hasGradle) {
+      final cmd = runTests ? './gradlew test 2>&1' : './gradlew compileDebugKotlin 2>&1 || ./gradlew assembleDebug 2>&1';
+      final res = await runtime.runCommandDetailed(
+        cmd,
+        workingDirectory: workspacePath,
+        timeout: const Duration(seconds: 600),
+      );
+      return RoxumToolExecutionResult(
+        success: res.exitCode == 0,
+        output: '[gradle | ${res.exitCode == 0 ? 'OK' : 'FAILED'}]\n${compact(res.combined)}',
+      );
+    }
+
+    if (hasGoMod) {
+      final cmd = runTests ? 'go vet ./... 2>&1 && go test ./... 2>&1' : 'go vet ./... 2>&1';
+      final res = await runtime.runCommandDetailed(
+        cmd,
+        workingDirectory: workspacePath,
+        timeout: const Duration(seconds: 300),
+      );
+      return RoxumToolExecutionResult(
+        success: res.exitCode == 0,
+        output: '[go | ${res.exitCode == 0 ? 'OK' : 'FAILED'}]\n${compact(res.combined)}',
+      );
+    }
+
+    final pyCmd = runTests ? 'pytest -q 2>&1' : 'python3 -m py_compile \$(find . -maxdepth 3 -name "*.py") 2>&1';
+    final pyRes = await runtime.runCommandDetailed(
+      pyCmd,
+      workingDirectory: workspacePath,
+      timeout: const Duration(seconds: 300),
+    );
+    return RoxumToolExecutionResult(
+      success: pyRes.exitCode == 0,
+      output: '[python | ${pyRes.exitCode == 0 ? 'OK' : 'FAILED'}]\n${compact(pyRes.combined)}',
+    );
   }
 
   Future<RoxumToolExecutionResult> _runShell(String command) async {
@@ -4094,6 +4494,558 @@ void main() {
       success: true,
       output:
           '$action sent to Run terminal (${changed ? 'new console output detected' : 'no new output yet'}):\n\n$afterTail',
+    );
+  }
+
+  // ---- v2.0 Semantic LSP, Rust AST, Git, Test, SQLite & GenUI tools ----
+
+  static String _shellQuote(String value) =>
+      "'${value.replaceAll("'", "'\\''")}'";
+
+  Future<void> _ensureLspDocOpen(LspService lsp, String hostPath) async {
+    try {
+      final f = File(hostPath);
+      if (await f.exists()) {
+        final content = await f.readAsString();
+        lsp.onFileOpened(hostPath, content);
+      }
+    } catch (_) {}
+  }
+
+  String _formatLspLocation(Location loc, LspService lsp) {
+    var display = loc.uri;
+    try {
+      final filePath = Uri.parse(loc.uri).toFilePath();
+      final hostPath = PathMapper.mapToHost(
+        filePath,
+        lsp.filesDirPath,
+        activeWorkspacePath: workspacePath,
+      );
+      display = _relativePath(hostPath);
+    } catch (_) {}
+    return '$display:${loc.range.start.line + 1}:${loc.range.start.character + 1}';
+  }
+
+  Future<RoxumToolExecutionResult> _readSymbol(
+    String rawPath,
+    String symbolName, {
+    required int maxLines,
+  }) async {
+    final target = symbolName.trim();
+    if (rawPath.trim().isEmpty || target.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'readSymbol requires both `filePath` and `symbolName`.',
+      );
+    }
+    final hostPath = _resolvePath(rawPath);
+    final file = File(hostPath);
+    if (!await file.exists()) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'File not found: ${_relativePath(hostPath)}',
+      );
+    }
+    final rel = _relativePath(hostPath);
+
+    if (QuantumCoreBridge.instance.isAvailable) {
+      final matches = await QuantumCoreBridge.instance.readSymbol(
+        hostPath,
+        target,
+        maxLines: maxLines,
+      );
+      if (matches != null && matches.isNotEmpty) {
+        final buf = StringBuffer();
+        for (final m in matches) {
+          final qualified = m.parent != null ? '${m.parent}.${m.name}' : m.name;
+          buf.writeln(
+            '[$rel #L${m.startLine}-${m.endLine} | ${m.kind} $qualified'
+            '${m.truncated ? ' (truncated to $maxLines lines)' : ''}]',
+          );
+          buf.writeln(m.body);
+        }
+        return RoxumToolExecutionResult(success: true, output: buf.toString());
+      }
+    }
+
+    // Pure-Dart brace-aware fallback when native .so is not bundled.
+    final lines = await file.readAsLines();
+    final wantName = target.contains('.') ? target.split('.').last : target;
+    final declRe = RegExp(
+      r'\b(?:class|enum|mixin|extension|struct|interface|trait|typedef|def|fn|func|fun|function)\s+'
+      '${RegExp.escape(wantName)}\\b|\\b${RegExp.escape(wantName)}\\s*\\(',
+    );
+    var startIdx = -1;
+    for (var i = 0; i < lines.length; i++) {
+      if (declRe.hasMatch(lines[i])) {
+        startIdx = i;
+        break;
+      }
+    }
+    if (startIdx < 0) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'Symbol "$target" not found in $rel.',
+      );
+    }
+    var depth = 0;
+    var sawBrace = false;
+    var endIdx = (startIdx + maxLines - 1).clamp(startIdx, lines.length - 1);
+    for (var i = startIdx; i < lines.length && i < startIdx + maxLines; i++) {
+      for (final ch in lines[i].codeUnits) {
+        if (ch == 123) {
+          depth++;
+          sawBrace = true;
+        } else if (ch == 125) {
+          depth--;
+          if (sawBrace && depth <= 0) {
+            endIdx = i;
+            break;
+          }
+        }
+      }
+      if (sawBrace && depth <= 0) break;
+    }
+    final buf = StringBuffer('[$rel #L${startIdx + 1}-${endIdx + 1} | $target]\n');
+    for (var i = startIdx; i <= endIdx; i++) {
+      buf.writeln('${(i + 1).toString().padLeft(5)}: ${lines[i]}');
+    }
+    return RoxumToolExecutionResult(success: true, output: buf.toString());
+  }
+
+  Future<RoxumToolExecutionResult> _lspGoToDefinition(
+    String rawPath,
+    int line,
+    int column,
+  ) async {
+    final hostPath = _resolvePath(rawPath);
+    if (!await File(hostPath).exists()) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'File not found: ${_relativePath(hostPath)}',
+      );
+    }
+    final lsp = _ref.read(lspServiceProvider);
+    await _ensureLspDocOpen(lsp, hostPath);
+    final locs = await lsp.getDefinition(
+      hostPath,
+      (line - 1).clamp(0, 1000000),
+      (column - 1).clamp(0, 1000000),
+    );
+    if (locs.isEmpty) {
+      return RoxumToolExecutionResult(
+        success: true,
+        output:
+            'LSP returned no definition at ${_relativePath(hostPath)}:$line:$column (server may still be indexing; try findSymbol).',
+      );
+    }
+    final formatted = [for (final l in locs) '- ${_formatLspLocation(l, lsp)}'];
+    return RoxumToolExecutionResult(
+      success: true,
+      output: 'Definition(s):\n${formatted.join('\n')}',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _lspHover(
+    String rawPath,
+    int line,
+    int column,
+  ) async {
+    final hostPath = _resolvePath(rawPath);
+    if (!await File(hostPath).exists()) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'File not found: ${_relativePath(hostPath)}',
+      );
+    }
+    final lsp = _ref.read(lspServiceProvider);
+    await _ensureLspDocOpen(lsp, hostPath);
+    final hover = await lsp.getHover(
+      hostPath,
+      (line - 1).clamp(0, 1000000),
+      (column - 1).clamp(0, 1000000),
+    );
+    if (hover == null || hover.contents.trim().isEmpty) {
+      return RoxumToolExecutionResult(
+        success: true,
+        output: 'No LSP hover info at ${_relativePath(hostPath)}:$line:$column.',
+      );
+    }
+    return RoxumToolExecutionResult(success: true, output: hover.contents.trim());
+  }
+
+  Future<RoxumToolExecutionResult> _lspReferences(
+    String rawPath,
+    int line,
+    int column, {
+    String? fallbackSymbol,
+  }) async {
+    final hostPath = _resolvePath(rawPath);
+    if (!await File(hostPath).exists()) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'File not found: ${_relativePath(hostPath)}',
+      );
+    }
+    final lsp = _ref.read(lspServiceProvider);
+    await _ensureLspDocOpen(lsp, hostPath);
+    final locs = await lsp.getReferences(
+      hostPath,
+      (line - 1).clamp(0, 1000000),
+      (column - 1).clamp(0, 1000000),
+    );
+    if (locs.isNotEmpty) {
+      final formatted = [
+        for (final l in locs.take(60)) '- ${_formatLspLocation(l, lsp)}',
+      ];
+      return RoxumToolExecutionResult(
+        success: true,
+        output: 'LSP References (${locs.length}):\n${formatted.join('\n')}',
+      );
+    }
+    if (fallbackSymbol != null && fallbackSymbol.trim().isNotEmpty) {
+      return await _findReferences(fallbackSymbol.trim());
+    }
+    return RoxumToolExecutionResult(
+      success: true,
+      output: 'No LSP references found at ${_relativePath(hostPath)}:$line:$column.',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _lspRenameSymbol(
+    String rawPath,
+    int line,
+    int column,
+    String newName,
+  ) async {
+    final cleanName = newName.trim();
+    if (cleanName.isEmpty || !RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(cleanName)) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'Invalid identifier for newName: "$newName".',
+      );
+    }
+    final hostPath = _resolvePath(rawPath);
+    if (!await File(hostPath).exists()) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'File not found: ${_relativePath(hostPath)}',
+      );
+    }
+    final lsp = _ref.read(lspServiceProvider);
+    await _ensureLspDocOpen(lsp, hostPath);
+    await lsp.rename(
+      hostPath,
+      (line - 1).clamp(0, 1000000),
+      (column - 1).clamp(0, 1000000),
+      cleanName,
+    );
+    return RoxumToolExecutionResult(
+      success: true,
+      output:
+          'LSP rename requested at ${_relativePath(hostPath)}:$line:$column -> "$cleanName". Verify with gitDiff / verifyProject.',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _lspCodeActions(
+    String rawPath,
+    int startLine,
+    int? endLine,
+  ) async {
+    final hostPath = _resolvePath(rawPath);
+    if (!await File(hostPath).exists()) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'File not found: ${_relativePath(hostPath)}',
+      );
+    }
+    final lsp = _ref.read(lspServiceProvider);
+    await _ensureLspDocOpen(lsp, hostPath);
+    final s = (startLine - 1).clamp(0, 1000000);
+    final e = ((endLine ?? startLine) - 1).clamp(s, 1000000);
+    final actions = await lsp.getCodeActions(hostPath, s, 0, e, 200);
+    if (actions.isEmpty) {
+      return RoxumToolExecutionResult(
+        success: true,
+        output: 'No LSP code actions available for ${_relativePath(hostPath)}:$startLine.',
+      );
+    }
+    final lines = [
+      for (var i = 0; i < actions.length; i++)
+        '[$i] ${actions[i].title}${actions[i].kind != null ? ' (${actions[i].kind})' : ''}',
+    ];
+    return RoxumToolExecutionResult(
+      success: true,
+      output: 'Available LSP code actions:\n${lines.join('\n')}',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _runTests({
+    String? target,
+    String? filter,
+  }) async {
+    final runtime = _ref.read(runtimeServiceProvider);
+    final cleanTarget = target?.trim() ?? '';
+    final cleanFilter = filter?.trim() ?? '';
+
+    String cmd;
+    String label;
+    if (await File(p.join(workspacePath, 'pubspec.yaml')).exists()) {
+      label = 'flutter test';
+      final parts = <String>['flutter test --no-pub -r compact'];
+      if (cleanFilter.isNotEmpty) parts.add('--name ${_shellQuote(cleanFilter)}');
+      if (cleanTarget.isNotEmpty) {
+        final resolved = _resolvePath(cleanTarget);
+        parts.add(_shellQuote(_relativePath(resolved)));
+      }
+      cmd = '${parts.join(' ')} 2>&1';
+    } else if (await File(p.join(workspacePath, 'Cargo.toml')).exists()) {
+      label = 'cargo test';
+      cmd = cleanFilter.isNotEmpty
+          ? 'cargo test ${_shellQuote(cleanFilter)} 2>&1'
+          : 'cargo test 2>&1';
+    } else if (await File(p.join(workspacePath, 'package.json')).exists()) {
+      label = 'npm test';
+      cmd = cleanFilter.isNotEmpty
+          ? 'npm test -- ${_shellQuote(cleanFilter)} 2>&1'
+          : 'npm test 2>&1';
+    } else if (await File(p.join(workspacePath, 'go.mod')).exists()) {
+      label = 'go test';
+      cmd = cleanFilter.isNotEmpty
+          ? 'go test -run ${_shellQuote(cleanFilter)} ./... 2>&1'
+          : 'go test ./... 2>&1';
+    } else if (await File(p.join(workspacePath, 'pyproject.toml')).exists() ||
+        await File(p.join(workspacePath, 'requirements.txt')).exists()) {
+      label = 'pytest';
+      final parts = <String>['pytest -q'];
+      if (cleanFilter.isNotEmpty) parts.add('-k ${_shellQuote(cleanFilter)}');
+      if (cleanTarget.isNotEmpty) {
+        parts.add(_shellQuote(_relativePath(_resolvePath(cleanTarget))));
+      }
+      cmd = '${parts.join(' ')} 2>&1';
+    } else {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'No recognized test runner found in workspace.',
+      );
+    }
+
+    final res = await runtime.runCommandDetailed(
+      cmd,
+      workingDirectory: workspacePath,
+      timeout: const Duration(seconds: 600),
+    );
+    final raw = res.combined.trim();
+    final clipped = raw.length > 6000
+        ? '${raw.substring(0, 1800)}\n... [${raw.length - 5600} chars omitted] ...\n${raw.substring(raw.length - 3800)}'
+        : raw;
+    return RoxumToolExecutionResult(
+      success: res.exitCode == 0,
+      output: '[$label | exit=${res.exitCode}]\n$clipped',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _gitRestoreCheckpoint({
+    String? ref,
+    List<String>? filePaths,
+  }) async {
+    final targetRef = (ref?.trim().isNotEmpty == true) ? ref!.trim() : 'HEAD';
+    if (!RegExp(r'^[A-Za-z0-9._/~^-]+$').hasMatch(targetRef)) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'Invalid git ref: "$targetRef".',
+      );
+    }
+    if (filePaths != null && filePaths.isNotEmpty) {
+      final quoted = [
+        for (final fp in filePaths)
+          _shellQuote(_relativePath(_resolvePath(fp))),
+      ];
+      return await _runGitCommand(
+        'git checkout ${_shellQuote(targetRef)} -- ${quoted.join(' ')}',
+      );
+    }
+    return await _runGitCommand('git reset --hard ${_shellQuote(targetRef)}');
+  }
+
+  Future<RoxumToolExecutionResult> _gitBranch({
+    required String action,
+    String? name,
+  }) async {
+    final cleanName = name?.trim() ?? '';
+    bool validBranch(String b) =>
+        b.isNotEmpty && RegExp(r'^[A-Za-z0-9._/-]+$').hasMatch(b) && !b.startsWith('-');
+    switch (action) {
+      case 'list':
+        return await _runGitCommand('git branch -a --sort=-committerdate');
+      case 'create':
+        if (!validBranch(cleanName)) {
+          return const RoxumToolExecutionResult(
+            success: false,
+            output: 'gitBranch create requires a valid branch `name`.',
+          );
+        }
+        return await _runGitCommand('git checkout -b ${_shellQuote(cleanName)}');
+      case 'checkout':
+        if (!validBranch(cleanName)) {
+          return const RoxumToolExecutionResult(
+            success: false,
+            output: 'gitBranch checkout requires a valid branch `name`.',
+          );
+        }
+        return await _runGitCommand('git checkout ${_shellQuote(cleanName)}');
+      case 'merge':
+        if (!validBranch(cleanName)) {
+          return const RoxumToolExecutionResult(
+            success: false,
+            output: 'gitBranch merge requires a valid branch `name`.',
+          );
+        }
+        return await _runGitCommand('git merge --no-ff ${_shellQuote(cleanName)}');
+      case 'delete':
+        if (!validBranch(cleanName)) {
+          return const RoxumToolExecutionResult(
+            success: false,
+            output: 'gitBranch delete requires a valid branch `name`.',
+          );
+        }
+        return await _runGitCommand('git branch -d ${_shellQuote(cleanName)}');
+      default:
+        return RoxumToolExecutionResult(
+          success: false,
+          output: 'Unsupported gitBranch action: "$action".',
+        );
+    }
+  }
+
+  Future<RoxumToolExecutionResult> _gitBlame(
+    String rawPath, {
+    required int startLine,
+    int? endLine,
+  }) async {
+    final hostPath = _resolvePath(rawPath);
+    if (!await File(hostPath).exists()) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'File not found: ${_relativePath(hostPath)}',
+      );
+    }
+    final rel = _relativePath(hostPath);
+    final end = (endLine ?? (startLine + 40)).clamp(startLine, startLine + 120);
+    return await _runGitCommand(
+      'git blame -L $startLine,$end --date=short -- ${_shellQuote(rel)}',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _inspectSqlite(
+    String rawDbPath,
+    String rawQuery, {
+    required int limit,
+  }) async {
+    final query = rawQuery.trim();
+    if (rawDbPath.trim().isEmpty || query.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'inspectSqlite requires both `dbPath` and `query`.',
+      );
+    }
+    // Enforce strictly read-only SQL (no INSERT/UPDATE/DELETE/DROP/ALTER/ATTACH/VACUUM).
+    final upper = query.toUpperCase();
+    final isReadOnlyPrefix =
+        upper.startsWith('SELECT ') ||
+        upper.startsWith('WITH ') ||
+        upper.startsWith('PRAGMA ') ||
+        upper.startsWith('EXPLAIN ');
+    final hasForbidden = RegExp(
+      r'\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE|ATTACH|DETACH|VACUUM|REINDEX)\b',
+      caseSensitive: false,
+    ).hasMatch(query);
+    if (!isReadOnlyPrefix || hasForbidden || query.contains(';')) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output:
+            'REJECTED: inspectSqlite only permits a single read-only SELECT / WITH / PRAGMA / EXPLAIN query without semicolons.',
+      );
+    }
+    final hostPath = _resolvePath(rawDbPath);
+    if (!await File(hostPath).exists()) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'SQLite file not found: ${_relativePath(hostPath)}',
+      );
+    }
+    final db = await openSqliteDatabase(hostPath, readOnly: true);
+    try {
+      final rows = await db.rawQuery(query);
+      final clipped = rows.take(limit).toList();
+      return RoxumToolExecutionResult(
+        success: true,
+        output: jsonEncode({
+          'db': _relativePath(hostPath),
+          'totalRows': rows.length,
+          'returnedRows': clipped.length,
+          'rows': clipped,
+        }),
+      );
+    } finally {
+      await db.close();
+    }
+  }
+
+  RoxumToolExecutionResult _askUser(Map<String, dynamic> args) {
+    final question = args['question']?.toString().trim() ?? '';
+    final options =
+        (args['options'] as List?)
+            ?.map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList() ??
+        const <String>[];
+    if (question.isEmpty || options.length < 2) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'askUser requires `question` and at least 2 `options`.',
+      );
+    }
+    final payload = jsonEncode({
+      'kind': 'choice',
+      'title': question,
+      'options': options.take(6).toList(),
+      'multiSelect': _parseBool(args['multiSelect'], defaultValue: false),
+    });
+    return RoxumToolExecutionResult(
+      success: true,
+      output:
+          '[ASK_USER_CARD:$payload]\n'
+          'Interactive choice card displayed to the user. Stop calling tools and wait for the user to tap an option.',
+    );
+  }
+
+  RoxumToolExecutionResult _renderInteractiveUi(Map<String, dynamic> args) {
+    final kind = args['kind']?.toString().trim() ?? '';
+    final title = args['title']?.toString().trim() ?? '';
+    if (kind.isEmpty || title.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'renderInteractiveUi requires `kind` and `title`.',
+      );
+    }
+    final safePayload = <String, dynamic>{
+      'kind': kind,
+      'title': title,
+      if (args['subtitle'] != null) 'subtitle': args['subtitle'].toString(),
+      if (args['fields'] is List) 'fields': args['fields'],
+      if (args['items'] is List) 'items': args['items'],
+      if (args['metrics'] is List) 'metrics': args['metrics'],
+      if (args['actions'] is List) 'actions': args['actions'],
+      if (args['options'] is List) 'options': args['options'],
+      if (args['submitLabel'] != null)
+        'submitLabel': args['submitLabel'].toString(),
+    };
+    return RoxumToolExecutionResult(
+      success: true,
+      output:
+          '[GENUI_SURFACE:${jsonEncode(safePayload)}]\n'
+          'Interactive GenUI surface "$title" ($kind) rendered in chat.',
     );
   }
 }

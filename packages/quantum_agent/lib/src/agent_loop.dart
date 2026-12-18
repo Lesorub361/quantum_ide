@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'context_manager.dart';
 import 'events.dart';
@@ -49,7 +50,7 @@ class AgentLoop {
     this.maxZeroErrorRetries = 2,
     this.reasoningEffort = 'medium',
     this.maxToolOutputChars = 8000,
-    this.inactivityTimeout = const Duration(minutes: 5),
+    this.inactivityTimeout = const Duration(seconds: 90),
     this.maxActivatedDeferredTools = 8,
   }) : _tools = {for (final t in tools) t.spec.name: t},
         _baseToolNames = {for (final t in tools) t.spec.name},
@@ -140,18 +141,49 @@ class AgentLoop {
     _ => 'off',
   };
 
+  static final _nonRetryableHttp = RegExp(
+    r'\b(400|401|403|404|422)\b|invalid_api_key|authentication_error|permission_error|invalid_request_error',
+    caseSensitive: false,
+  );
+
+  static final _retryAfterRe = RegExp(
+    r'retry[- ]after[:\s=]+(\d+(?:\.\d+)?)',
+    caseSensitive: false,
+  );
+
+  static bool _isRetryableError(String error) {
+    if (_nonRetryableHttp.hasMatch(error)) return false;
+    return true;
+  }
+
+  static Duration _retryDelay(int attempt, String error) {
+    final m = _retryAfterRe.firstMatch(error);
+    if (m != null) {
+      final secs = double.tryParse(m.group(1) ?? '');
+      if (secs != null && secs > 0) {
+        return Duration(milliseconds: (secs * 1000).round().clamp(500, 15000));
+      }
+    }
+    final baseMs = 600 * (1 << (attempt - 1));
+    final jitterMs = math.Random().nextInt(350);
+    return Duration(milliseconds: (baseMs + jitterMs).clamp(500, 10000));
+  }
+
   static final _deferredProse = RegExp(
-    r"```|I will |I'll |I need to|next step|let me|let's|"
+    r"\bI will\b|\bI'll\b|\bI need to\b|\bnext step\b|\blet me\b|\blet's\b|"
     r'сейчас (измен|прав|добав|удал|созда|я )|'
     r'я (измен|правл|добав|удал|создам|должен|буду)|'
-    r'вот (исправлен|обновл)|давайте (измен|сдела)|'
-    r'нужно (измен|прав|добав|созда|исправ)|'
-    r'make the|apply the|update the|fix the|change the',
+    r'давайте (измен|сдела)|'
+    r'нужно (измен|прав|добав|созда|исправ)',
     caseSensitive: false,
   );
 
   static bool _looksDeferredProse(String prose, List<Message> messages) {
-    if (prose.trim().isEmpty || !_deferredProse.hasMatch(prose)) return false;
+    final trimmed = prose.trim();
+    if (trimmed.isEmpty || !_deferredProse.hasMatch(trimmed)) return false;
+    // Do not nudge on long complete answers/explanations that merely include
+    // a phrase or code example.
+    if (trimmed.length > 900) return false;
     final lastUser = messages
         .lastWhere((m) => m.role == Role.user, orElse: () => messages.last)
         .content
@@ -190,7 +222,11 @@ class AgentLoop {
     model: model,
     messages: [
       if (systemPrompt != null) Message.system(systemPrompt!),
-      ...context.prepare(messages, level: level),
+      ...context.prepare(
+        messages,
+        level: level,
+        reservedSystemChars: systemPrompt?.length ?? 0,
+      ),
     ],
     tools: withTools ? [for (final t in _tools.values) t.spec] : const [],
     reasoningEffort: effort,
@@ -266,19 +302,20 @@ class AgentLoop {
       final error = out.error;
       if (error != null) {
         if (!out.timedOut) {
-          if (_overflow.hasMatch(error) && level < 2) {
+          if (_overflow.hasMatch(error) && level < 3) {
             level++;
             yield const StatusEvent(
               'Context window exceeded — compacting history and retrying…',
             );
             continue;
           }
-          if (transportRetries < 2) {
+          if (_isRetryableError(error) && transportRetries < 3) {
             transportRetries++;
-            yield const StatusEvent('Connection problem — retrying…');
-            await Future<void>.delayed(
-              Duration(milliseconds: 500 * transportRetries),
+            final delay = _retryDelay(transportRetries, error);
+            yield StatusEvent(
+              'Transient API error — retrying ($transportRetries/3 in ${delay.inMilliseconds}ms)…',
             );
+            await Future<void>.delayed(delay);
             continue;
           }
         }
@@ -306,9 +343,9 @@ class AgentLoop {
       if (out.calls.isEmpty) {
         if (text.trim().isEmpty && executedTools && emptyRetries < 2) {
           emptyRetries++;
-          const nudge = Message.system(
-            'You stopped with an empty reply right after using tools. '
-            'Continue the task, or give the final answer concisely.',
+          const nudge = Message.user(
+            '[Agent loop notice] You stopped with an empty reply right after '
+            'using tools. Continue the task, or give the final answer concisely.',
           );
           messages.add(nudge);
           yield const MessageAdded(nudge);
@@ -318,13 +355,14 @@ class AgentLoop {
           proseNudges++;
           final narrated = Message.assistant(text, reasoning: out.reasoning.toString());
           messages.add(narrated);
-          const nudge = Message.system(
-            'Do not describe the change or paste a patch. Call the tools now '
-            '(readFile, editFile, writeFile, or runCommand) to apply it. '
-            'If nothing needs to change, reply with the concise final answer only.',
+          const nudge = Message.user(
+            '[Agent loop notice] Do not describe the change or paste a patch. '
+            'Call the tools now (readFile, editFile, writeFile, or runCommand) '
+            'to apply it. If nothing needs to change, reply with the concise '
+            'final answer only.',
           );
           messages.add(nudge);
-          yield const StatusEvent('Жду реальный вызов инструмента…');
+          yield const StatusEvent('Waiting for tool execution…');
           continue;
         }
         if (beforeFinish != null &&
@@ -370,28 +408,65 @@ class AgentLoop {
       emptyRetries = 0;
       proseNudges = 0;
 
-      // 1) Prepare: resolve, validate, guard, permissions, pre-hooks.
+      // 1) Prepare: resolve, validate, intra-batch dedup, guard, permissions, pre-hooks.
       final prepared = <_Prepared>[];
+      final batchSignatures = <String>{};
       for (final call in out.calls) {
         yield ToolStarted(call);
-        final p = await _prepare(call, guard);
+        final p = await _prepare(call, guard, batchSignatures);
         prepared.add(p);
         for (final e in p.events) {
           yield e;
         }
       }
 
-      // 2) Execute. Read-only batches run in parallel.
-      final runnable = prepared.where((p) => p.immediate == null).toList();
-      final parallel =
-          runnable.length > 1 &&
-          runnable.every((p) => p.tool!.risk == ToolRisk.read);
-      if (parallel) {
-        final results = await Future.wait([
-          for (final p in runnable) _run(p.tool!, p.effectiveCall, cancel),
-        ]);
-        for (var i = 0; i < runnable.length; i++) {
-          runnable[i].ran = results[i];
+      // 2) Execute: run contiguous batches of parallelizable tools
+      //    (read-only tools AND isolated worktree subagents) concurrently
+      //    even in mixed read+write turns, while preserving sequential order
+      //    for workspace-mutating tools.
+      var idx = 0;
+      while (idx < prepared.length) {
+        final cur = prepared[idx];
+        if (cur.immediate != null) {
+          idx++;
+          continue;
+        }
+        if (cur.tool!.supportsParallelExecution) {
+          final parallelBatch = <_Prepared>[cur];
+          var j = idx + 1;
+          while (j < prepared.length) {
+            final next = prepared[j];
+            if (next.immediate != null) {
+              j++;
+              continue;
+            }
+            if (!next.tool!.supportsParallelExecution) break;
+            parallelBatch.add(next);
+            j++;
+          }
+          if (parallelBatch.length > 1) {
+            final results = await Future.wait([
+              for (final item in parallelBatch)
+                (cancel?.isCancelled ?? false)
+                    ? Future.value(
+                        const ToolOutcome.error('Cancelled by the user.'),
+                      )
+                    : _run(item.tool!, item.effectiveCall, cancel),
+            ]);
+            for (var k = 0; k < parallelBatch.length; k++) {
+              parallelBatch[k].ran = results[k];
+            }
+          } else {
+            cur.ran = (cancel?.isCancelled ?? false)
+                ? const ToolOutcome.error('Cancelled by the user.')
+                : await _run(cur.tool!, cur.effectiveCall, cancel);
+          }
+          idx = j;
+        } else {
+          cur.ran = (cancel?.isCancelled ?? false)
+              ? const ToolOutcome.error('Cancelled by the user.')
+              : await _run(cur.tool!, cur.effectiveCall, cancel);
+          idx++;
         }
       }
 
@@ -545,7 +620,7 @@ class AgentLoop {
     int totalTokensSoFar = 0,
   }) async* {
     yield SynthesisStarted(reason);
-    final note = Message.system(instruction);
+    final note = Message.user('[Agent loop synthesis instruction] $instruction');
     messages.add(note);
     yield MessageAdded(note);
     yield const StatusEvent('Summarising…');
@@ -575,7 +650,11 @@ class AgentLoop {
     }
   }
 
-  Future<_Prepared> _prepare(ToolCall call, Guardrails guard) async {
+  Future<_Prepared> _prepare(
+    ToolCall call,
+    Guardrails guard,
+    Set<String> batchSignatures,
+  ) async {
     final p = _Prepared(call);
     final tool = _resolve(call.name);
     if (tool == null) {
@@ -594,6 +673,15 @@ class AgentLoop {
       return p;
     }
     p.exploratory = tool.isExploratory(call.arguments);
+
+    final sig = Guardrails.signature(tool.spec.name, call.arguments);
+    if (!batchSignatures.add(sig)) {
+      p.immediate = const ToolOutcome.error(
+        'Duplicate identical tool call within the same batch — skipped.',
+        hint: 'Use the result from the first identical call in this step.',
+      );
+      return p;
+    }
 
     final verdict = guard.beforeCall(
       tool.spec.name,

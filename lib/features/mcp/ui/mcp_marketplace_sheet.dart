@@ -29,6 +29,17 @@ class McpMarketplacePreset {
 
 const mcpMarketplacePresets = <McpMarketplacePreset>[
   McpMarketplacePreset(
+    id: 'dart_flutter_mcp',
+    name: 'Dart & Flutter Official MCP Server',
+    description:
+        'Live dart analyze, widget tree inspection, runtime errors, pub.dev search, and hot reload via official Dart SDK MCP.',
+    url: 'dart mcp-server',
+    transport: 'stdio',
+    icon: AppIcons.sparkles,
+    category: 'Developer',
+    toolCountHint: '15+ tools',
+  ),
+  McpMarketplacePreset(
     id: 'fastmcp_calc',
     name: 'Example MCP Server (placeholder)',
     description: 'Placeholder entry — replace the URL with your own MCP server.',
@@ -183,7 +194,7 @@ class _McpMarketplaceSheetState extends ConsumerState<McpMarketplaceSheet> {
 
     return Container(
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.88,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.88,
       ),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
@@ -196,7 +207,7 @@ class _McpMarketplaceSheetState extends ConsumerState<McpMarketplaceSheet> {
         20,
         16,
         20,
-        16 + MediaQuery.of(context).viewPadding.bottom,
+        16 + MediaQuery.viewPaddingOf(context).bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

@@ -27,6 +27,17 @@ jobs:
       - name: Enable macOS Desktop
         run: flutter config --enable-macos-desktop
 
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust cargo build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust/quantum_core
+
+      - name: Build Rust quantum_core (macOS)
+        run: cargo build --release --manifest-path rust/quantum_core/Cargo.toml
+
       - name: Get dependencies
         run: flutter pub get
 
@@ -35,6 +46,10 @@ jobs:
 
       - name: Package macOS Bundle
         run: |
+          for app in build/macos/Build/Products/Release/*.app; do
+            mkdir -p "$app/Contents/Frameworks"
+            cp rust/quantum_core/target/release/libquantum_core.dylib "$app/Contents/Frameworks/"
+          done
           cd build/macos/Build/Products/Release
           zip -r /tmp/quantum_ide-macos.zip *.app
 

@@ -1,10 +1,12 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:path/path.dart' as p;
 import 'package:fl_chart/fl_chart.dart';
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
@@ -70,6 +72,73 @@ class _DiskAnalyzerWidgetState extends ConsumerState<DiskAnalyzerWidget> {
     Future.microtask(() => _runScan());
   }
 
+  int _scanGeneration = 0;
+
+  static ({
+    bool exists,
+    int totalSize,
+    int rootFilesSize,
+    Map<String, int> folderSizes,
+    List<({String name, String path, int size})> topFiles,
+  }) _scanDiskInIsolate(String workspacePath) {
+    final rootDir = Directory(workspacePath);
+    if (!rootDir.existsSync()) {
+      return (
+        exists: false,
+        totalSize: 0,
+        rootFilesSize: 0,
+        folderSizes: const {},
+        topFiles: const [],
+      );
+    }
+
+    final folderSizesMap = <String, int>{};
+    final allFiles = <({String name, String path, int size})>[];
+    var rootFilesSize = 0;
+    var calculatedTotal = 0;
+
+    void walk(Directory dir, String? topSubdir) {
+      List<FileSystemEntity> entries;
+      try {
+        entries = dir.listSync(followLinks: false);
+      } catch (_) {
+        return;
+      }
+      for (final entity in entries) {
+        if (entity is File) {
+          try {
+            final size = entity.lengthSync();
+            calculatedTotal += size;
+            allFiles.add((
+              name: p.basename(entity.path),
+              path: entity.path,
+              size: size,
+            ));
+            if (topSubdir != null) {
+              folderSizesMap[topSubdir] = (folderSizesMap[topSubdir] ?? 0) + size;
+            } else {
+              rootFilesSize += size;
+            }
+          } catch (_) {}
+        } else if (entity is Directory) {
+          final sub = topSubdir ?? p.basename(entity.path);
+          walk(entity, sub);
+        }
+      }
+    }
+
+    walk(rootDir, null);
+    allFiles.sort((a, b) => b.size.compareTo(a.size));
+
+    return (
+      exists: true,
+      totalSize: calculatedTotal,
+      rootFilesSize: rootFilesSize,
+      folderSizes: folderSizesMap,
+      topFiles: allFiles.take(10).toList(),
+    );
+  }
+
   Future<void> _runScan() async {
     final workspacePath = ref.read(workspaceProvider).currentPath;
     if (workspacePath == null || workspacePath.isEmpty) {
@@ -80,6 +149,7 @@ class _DiskAnalyzerWidgetState extends ConsumerState<DiskAnalyzerWidget> {
       return;
     }
 
+    final gen = ++_scanGeneration;
     setState(() {
       _scanning = true;
       _errorKey = null;
@@ -90,8 +160,38 @@ class _DiskAnalyzerWidgetState extends ConsumerState<DiskAnalyzerWidget> {
     });
 
     try {
-      final rootDir = Directory(workspacePath);
-      if (!await rootDir.exists()) {
+      ({
+        bool exists,
+        int totalSize,
+        int rootFilesSize,
+        Map<String, int> folderSizes,
+        List<({String name, String path, int size})> topFiles,
+      })?
+      result;
+
+      if (QuantumCoreBridge.instance.isAvailable) {
+        final rust = await QuantumCoreBridge.instance.diskUsage(
+          workspacePath,
+          topFilesLimit: 10,
+        );
+        if (rust != null && rust.ok) {
+          result = (
+            exists: rust.exists,
+            totalSize: rust.totalBytes,
+            rootFilesSize: rust.rootFilesBytes,
+            folderSizes: rust.folderSizes,
+            topFiles: [
+              for (final f in rust.topFiles)
+                (name: f.name, path: f.path, size: f.sizeBytes),
+            ],
+          );
+        }
+      }
+
+      result ??= await Isolate.run(() => _scanDiskInIsolate(workspacePath));
+      if (!mounted || gen != _scanGeneration) return;
+
+      if (!result.exists) {
         setState(() {
           _errorKey = 'projectFolderNotFound';
           _errorDetail = '';
@@ -100,46 +200,10 @@ class _DiskAnalyzerWidgetState extends ConsumerState<DiskAnalyzerWidget> {
         return;
       }
 
-      final Map<String, int> folderSizesMap = {};
-      final List<_FileSizeInfo> allFiles = [];
-      int rootFilesSize = 0;
-      int calculatedTotal = 0;
-
-      final entities = await rootDir.list(recursive: true, followLinks: false).toList();
-
-      for (final entity in entities) {
-        if (entity is File) {
-          try {
-            final stat = await entity.stat();
-            final size = stat.size;
-            calculatedTotal += size;
-
-            // Track file size info
-            allFiles.add(_FileSizeInfo(
-              name: p.basename(entity.path),
-              path: entity.path,
-              sizeInBytes: size,
-            ));
-
-            // Determine direct subfolder in workspace root
-            final relPath = p.relative(entity.path, from: workspacePath);
-            final parts = p.split(relPath);
-            if (parts.length > 1) {
-              final rootSubdir = parts.first;
-              folderSizesMap[rootSubdir] = (folderSizesMap[rootSubdir] ?? 0) + size;
-            } else {
-              rootFilesSize += size;
-            }
-          } catch (_) {
-            // Ignore stats errors
-          }
-        }
-      }
-
       // Convert folder sizes
       final List<_FolderSizeInfo> foldersList = [];
       int colorIndex = 0;
-      folderSizesMap.forEach((subdirName, size) {
+      result.folderSizes.forEach((subdirName, size) {
         foldersList.add(_FolderSizeInfo(
           name: subdirName,
           path: p.join(workspacePath, subdirName),
@@ -149,32 +213,31 @@ class _DiskAnalyzerWidgetState extends ConsumerState<DiskAnalyzerWidget> {
         colorIndex++;
       });
 
-      if (rootFilesSize > 0) {
+      if (result.rootFilesSize > 0) {
         foldersList.add(_FolderSizeInfo(
           name: '[root]',
           path: workspacePath,
-          sizeInBytes: rootFilesSize,
+          sizeInBytes: result.rootFilesSize,
           color: Colors.grey,
         ));
       }
 
-      // Sort folders by size descending
       foldersList.sort((a, b) => b.sizeInBytes.compareTo(a.sizeInBytes));
-
-      // Sort files by size descending, keep top 10
-      allFiles.sort((a, b) => b.sizeInBytes.compareTo(a.sizeInBytes));
-      final topFiles = allFiles.take(10).toList();
+      final topFiles = [
+        for (final f in result.topFiles)
+          _FileSizeInfo(name: f.name, path: f.path, sizeInBytes: f.size),
+      ];
 
       if (mounted) {
         setState(() {
           _folderSizes = foldersList;
           _largestFiles = topFiles;
-          _totalSize = calculatedTotal;
+          _totalSize = result.totalSize;
           _scanning = false;
         });
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && gen == _scanGeneration) {
         setState(() {
           _errorKey = 'scanningError';
           _errorDetail = e.toString();
