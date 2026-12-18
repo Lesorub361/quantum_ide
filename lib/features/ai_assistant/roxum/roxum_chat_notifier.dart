@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_agent/quantum_agent.dart' as qa;
@@ -2510,9 +2511,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         catalogBuf.writeln(
           '[DEFERRED BUILT-IN IDE TOOLS (${deferredBuiltInTools.length} tools loaded on demand — '
           'call `searchTools` with a keyword or invoke directly by exact name)]:\n'
-          '- Visual previews & device debug: captureWebPreview (supports local HTML `filePath` directly!), captureUiPreview, captureDeviceScreen, inspectImage, screenshotDiff, inspectAppLogs, hotReloadApp, deviceTap, deviceSwipe, deviceText, deviceKeyEvent\n'
-          '- Servers, HTTP, DB & packages: backgroundProcess (persistent dev servers), httpRequest, inspectSqlite, inspectPackage, installPackages, checkEnvironment, registerProject\n'
-          '- Refactoring, Git & Memory: formatCode, lspCodeActions, lspRenameSymbol, createCheckpoint, gitRestoreCheckpoint, gitCommit, gitBranch, gitBlame, deleteFile, renamePath, saveMemory, recallMemory\n'
+          '- Visual previews, Web QA & Android device: captureWebPreview (local HTML `filePath`!), webInteract (click/type/scroll/evalJs/console+404 check), captureUiPreview, androidUiTree (UIAutomator tree + tap coords), captureDeviceScreen, apkInspect, syncWebToAndroid, inspectImage, screenshotDiff, inspectAppLogs, hotReloadApp, deviceTap, deviceSwipe, deviceText, deviceKeyEvent\n'
+          '- Semantic Search, Call Hierarchy & GitHub CI: semanticSearch (offline BM25 + RU/EN synonyms), lspCallHierarchy (incoming/outgoing), githubCi (runs, failedLogs, releases, issues, prs), backgroundProcess, httpRequest, inspectSqlite, inspectPackage, installPackages, checkEnvironment, registerProject\n'
+          '- DevSecOps, Refactoring, Git & Memory: securityAudit, dependencyAudit, sizeDiff, formatCode, lspCodeActions, lspRenameSymbol, createCheckpoint, gitRestoreCheckpoint, gitCommit, gitBranch, gitBlame, deleteFile, renamePath, saveMemory, recallMemory\n'
           '- IDE plugins & GenUI: listPlugins, getPluginSchema, upsertPlugin, togglePlugin, deletePlugin, renderInteractiveUi',
         );
       }
@@ -2728,6 +2729,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final callArgs = <String, Map<String, dynamic>>{};
       String? lastDiagnostics;
       var dirtySinceLastDiag = false;
+      var executedToolCount = 0;
       const editToolNames = {
         'writeFile',
         'createFile',
@@ -3073,6 +3075,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             :final result,
             :final isError,
           ):
+            executedToolCount++;
             if (!isError && editToolNames.contains(call.name)) {
               final a = callArgs[call.id];
               final p = (a?['filePath'] ?? a?['path'])?.toString();
@@ -3276,8 +3279,15 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           );
         });
 
-        // Notify user via Android status bar when a long/background run finishes.
-        if (DateTime.now().difference(startedAt).inSeconds >= 10) {
+        // Notify user via Android status bar when a long or background run finishes.
+        bool isAppBackgrounded = false;
+        try {
+          isAppBackgrounded =
+              WidgetsBinding.instance.lifecycleState !=
+              AppLifecycleState.resumed;
+        } catch (_) {}
+        if (DateTime.now().difference(startedAt).inSeconds >= 10 ||
+            (isAppBackgrounded && executedToolCount >= 3)) {
           final notifTitle = isPlanMode
               ? 'Quantum IDE · План готов'
               : 'Quantum IDE · Задача выполнена';
@@ -3487,6 +3497,17 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       'inspectAppLogs' => 'Читаю логи приложения (logcat)…',
       'captureDeviceScreen' => 'Снимаю скриншот экрана устройства…',
       'captureWebPreview' => 'Снимаю веб-превью…',
+      'webInteract' => 'Провожу интерактивный Web QA…',
+      'androidUiTree' => 'Читаю дерево Android UI…',
+      'apkInspect' => 'Анализирую APK-сборку…',
+      'syncWebToAndroid' => 'Синхронизирую Web -> Android…',
+      'semanticSearch' => 'Семантический поиск по коду…',
+      'lspCallHierarchy' => 'Строю иерархию вызовов (LSP)…',
+      'securityAudit' => 'Провожу DevSecOps-аудит…',
+      'dependencyAudit' => 'Проверяю зависимости и SDK…',
+      'sizeDiff' => 'Анализирую вес и ассеты…',
+      'githubCi' =>
+        'Запрашиваю GitHub CI (${args?['action'] ?? 'runs'})…',
       'backgroundProcess' =>
         'Фоновый процесс${args?['action'] != null ? ' (${args!['action']})' : ''}…',
       'hotReloadApp' => args?['restart'] == true
@@ -3733,24 +3754,41 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             (t) => readOnlyNames.contains(t.name) || t.name == 'verifyProject',
           )
           .toList(growable: false);
+      const qaAuditExtraNames = {
+        'webInteract',
+        'captureWebPreview',
+        'captureDeviceScreen',
+        'androidUiTree',
+        'apkInspect',
+        'securityAudit',
+        'dependencyAudit',
+        'sizeDiff',
+        'semanticSearch',
+        'githubCi',
+        'verifyProject',
+      };
+      final qaAuditTools = [
+        for (final t in tools)
+          if (readOnlyNames.contains(t.name) || qaAuditExtraNames.contains(t.name))
+            t,
+      ];
       tools.add(
         ps.AgentTool(
           name: 'delegateSubagent',
           description:
-              'Runs an isolated subagent ("research", "reviewer", or "tester") '
+              'Runs an isolated subagent ("research", "reviewer", "tester", "qa", or "audit") '
               'in a separate context window to explore files, search symbols, '
-              'audit code/diffs, or run verification/test audits and return a '
-              'concise structured report. You may invoke multiple '
-              '`delegateSubagent` calls in parallel in one step to investigate '
-              'independent modules simultaneously.',
+              'audit code/diffs/security/APK, or run interactive Web/test verification '
+              'and return a concise structured report. Fast/economical models are '
+              'automatically routed for research/tester/qa/audit roles.',
           inputSchema: const {
             'type': 'object',
             'properties': {
               'role': {
                 'type': 'string',
-                'enum': ['research', 'reviewer', 'tester'],
+                'enum': ['research', 'reviewer', 'tester', 'qa', 'audit'],
                 'description':
-                    'Subagent role: "research" for codebase exploration, "reviewer" for code/diff review, or "tester" for running analyze/tests and auditing coverage.',
+                    'Subagent role: "research" (exploration), "reviewer" (code/diff review), "tester" (analyze/tests), "qa" (webInteract/UI/APK verification), or "audit" (securityAudit/dependencyAudit/sizeDiff).',
               },
               'task': {
                 'type': 'string',
@@ -3787,6 +3825,16 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                     '(workspace: $workspace). Run `verifyProject` / `getLspDiagnostics`, '
                     'inspect existing tests and target code, and return exact '
                     'failure traces, missing edge cases, and ready-to-add test specs.',
+              'qa' =>
+                'You are an interactive Web & Mobile QA subagent inside QuantumIDE '
+                    '(workspace: $workspace). Use `webInteract`, `captureWebPreview`, '
+                    '`androidUiTree`, `apkInspect`, and `verifyProject` to test flows, '
+                    'check DOM/console errors, and report concrete visual/runtime bugs.',
+              'audit' =>
+                'You are a DevSecOps & Performance Audit subagent inside QuantumIDE '
+                    '(workspace: $workspace). Use `securityAudit`, `dependencyAudit`, '
+                    '`sizeDiff`, and `apkInspect` to report critical security, signing, '
+                    'outdated SDK, and bloat findings with exact file:line citations.',
               _ =>
                 'You are a focused read-only Codebase Research subagent '
                     'inside QuantumIDE (workspace: $workspace). Use parallel '
@@ -3794,7 +3842,11 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                     '`grepInFiles`) to explore files and symbols, then return '
                     'a concise structured report with exact file paths and line numbers.',
             };
-            final subTools = role == 'tester' ? testerTools : readOnlyTools;
+            final subTools = switch (role) {
+              'tester' => testerTools,
+              'qa' || 'audit' => qaAuditTools,
+              _ => readOnlyTools,
+            };
             final subProvider = _buildPocketStrikeProvider(subModel);
             final subBuffer = StringBuffer();
             final subLog = StringBuffer();

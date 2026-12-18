@@ -578,6 +578,97 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     defaultEnabled: true,
     deferredByDefault: true,
   ),
+  // --- v1.9.0 "2027 Pro Suite" (отложенные по умолчанию для экономии токенов) ---
+  AgenticToolSpec(
+    name: 'webInteract',
+    label: 'Интерактивный Web QA',
+    description:
+        'Открывает сайт/локальный HTML, кликает, вводит текст, скроллит, ловит console.error/404 и делает скриншот.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'androidUiTree',
+    label: 'Дерево Android UI',
+    description:
+        'Читает UIAutomator-иерархию экрана (ADB/Shizuku) и возвращает элементы с точными координатами (cx, cy).',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'apkInspect',
+    label: 'Инспектор APK',
+    description:
+        'Разбирает собранный .apk: размер, ABI, DEX, подпись debug/release, манифест, ассеты и топ тяжёлых файлов.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'syncWebToAndroid',
+    label: 'Синхронизация Web -> Android',
+    description:
+        'Синхронизирует веб-файлы и картинки из корня проекта в assets/www/ Android-обёртки.',
+    requiresWriteAccess: true,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'semanticSearch',
+    label: 'Семантический поиск кода',
+    description:
+        'Локальный BM25-поиск по смыслу (camelCase/snake_case + RU/EN синонимы) без траты облачных токенов.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'lspCallHierarchy',
+    label: 'Иерархия вызовов (LSP)',
+    description:
+        'Показывает входящие и исходящие вызовы функции/метода через LSP callHierarchy (или grep-фолбэк).',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'securityAudit',
+    label: 'DevSecOps аудит безопасности',
+    description:
+        'Ищет утекшие ключи/токены, опасные флаги AndroidManifest/WebView, debug-подпись release и XSS-стоки.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'dependencyAudit',
+    label: 'Аудит зависимостей и тулчейна',
+    description:
+        'Проверяет устаревшие пакеты и совместимость SDK/Gradle/AGP (Flutter, npm, Gradle).',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'sizeDiff',
+    label: 'Профилировщик веса и мёртвых ассетов',
+    description:
+        'Считает вес проекта/APK/картинок, находит неиспользуемые изображения и сравнивает с baseline.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'githubCi',
+    label: 'GitHub CI/CD и релизы',
+    description:
+        'Читает workflow runs, логи упавших шагов, релизы, issues и PR в GitHub Actions.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
 ];
 
 Map<String, bool> normalizeAgenticToolSelections(

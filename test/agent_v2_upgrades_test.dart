@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -12,6 +13,7 @@ import 'package:quantum_ide/core/services/workspace_path_resolver.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_genui_surface.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_modern_cards.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_pro_suite_tools.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_tool_catalog.dart';
 import 'package:quantum_ide/features/providers/data/anthropic_provider.dart';
 import 'package:quantum_ide/features/providers/data/gemini_provider.dart';
@@ -530,6 +532,183 @@ class MainActivity {
 }
 ''';
       expect(RoxumAgenticTools.checkKotlinCommonImports('MainActivity.kt', allFqcn), isEmpty);
+    });
+  });
+
+  group('v1.9.0 2027 Pro Suite Tools', () {
+    test('parseAndroidUiTreeXml extracts clickable elements & tap center coordinates', () {
+      const xml = '''
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" clickable="false" bounds="[0,0][1080,2400]">
+    <node index="1" text="Скачать APK" resource-id="com.wood.calc:id/btn_dl" class="android.widget.Button" clickable="true" enabled="true" bounds="[100,1000][500,1200]" />
+    <node index="2" text="Отмена" content-desc="cancel_btn" resource-id="" class="android.widget.TextView" clickable="false" bounds="[600,1000][800,1200]" />
+  </node>
+</hierarchy>
+''';
+      final all = RoxumProSuite.parseAndroidUiTreeXml(xml);
+      expect(all, contains('(cx=300, cy=1100)'));
+      expect(all, contains('text="Скачать APK"'));
+      expect(all, contains('id="btn_dl"'));
+      expect(all, contains('(cx=700, cy=1100)'));
+
+      final filtered = RoxumProSuite.parseAndroidUiTreeXml(xml, filterText: 'скачать');
+      expect(filtered, contains('btn_dl'));
+      expect(filtered, isNot(contains('cancel_btn')));
+    });
+
+    test('inspectApkFile decodes APK, lists ABIs, DEX, and flags debug signing', () async {
+      final tmp = await Directory.systemTemp.createTemp('quantum_apk_inspect_');
+      try {
+        final archive = Archive()
+          ..addFile(ArchiveFile('AndroidManifest.xml', 4, [1, 2, 3, 4]))
+          ..addFile(ArchiveFile('resources.arsc', 8, List.filled(8, 0)))
+          ..addFile(ArchiveFile('classes.dex', 16, List.filled(16, 1)))
+          ..addFile(ArchiveFile('lib/arm64-v8a/libapp.so', 32, List.filled(32, 2)))
+          ..addFile(ArchiveFile('assets/www/index.html', 12, utf8.encode('<html></html>')))
+          ..addFile(ArchiveFile('META-INF/CERT.RSA', 24, latin1.encode('CN=Android Debug,O=Android')));
+
+        final apkPath = p.join(tmp.path, 'app-debug.apk');
+        await File(apkPath).writeAsBytes(ZipEncoder().encode(archive)!);
+
+        final report = await RoxumProSuite.inspectApkFile(apkPath);
+        expect(report, contains('ABIs: arm64-v8a'));
+        expect(report, contains('DEX: 1 file(s)'));
+        expect(report, contains('DEBUG-SIGNED'));
+        expect(report, contains('WebView assets/www/: 1 file(s)'));
+        expect(report, contains('lib/arm64-v8a/libapp.so'));
+      } finally {
+        await tmp.delete(recursive: true);
+      }
+    });
+
+    test('syncWebAssetsToAndroid copies changed files cleanly and respects dryRun', () async {
+      final tmp = await Directory.systemTemp.createTemp('quantum_sync_web_');
+      try {
+        await Directory(p.join(tmp.path, '.quantum_android_apk', 'app', 'src', 'main', 'assets', 'www'))
+            .create(recursive: true);
+        await Directory(p.join(tmp.path, 'images')).create(recursive: true);
+        await File(p.join(tmp.path, 'index.html')).writeAsString('<h1>New</h1>');
+        await File(p.join(tmp.path, 'images', 'logo.png')).writeAsBytes([1, 2, 3, 4]);
+
+        final dry = await RoxumProSuite.syncWebAssetsToAndroid(tmp.path, dryRun: true);
+        expect(dry.ok, isTrue);
+        expect(dry.copied, 2);
+        expect(
+          await File(p.join(tmp.path, '.quantum_android_apk/app/src/main/assets/www/index.html')).exists(),
+          isFalse,
+        );
+
+        final synced = await RoxumProSuite.syncWebAssetsToAndroid(tmp.path);
+        expect(synced.ok, isTrue);
+        expect(synced.copied, 2);
+        expect(
+          await File(p.join(tmp.path, '.quantum_android_apk/app/src/main/assets/www/index.html')).readAsString(),
+          '<h1>New</h1>',
+        );
+
+        final second = await RoxumProSuite.syncWebAssetsToAndroid(tmp.path);
+        expect(second.copied, 0);
+        expect(second.unchanged, 2);
+      } finally {
+        await tmp.delete(recursive: true);
+      }
+    });
+
+    test('semanticSearchWorkspace matches bilingual RU/EN concepts & camelCase tokens', () async {
+      final tmp = await Directory.systemTemp.createTemp('quantum_sem_');
+      try {
+        await Directory(p.join(tmp.path, 'lib')).create(recursive: true);
+        await File(p.join(tmp.path, 'lib', 'auth_service.dart')).writeAsString('''
+class AuthService {
+  Future<String?> refreshAccessToken() async => 'tok';
+}
+''');
+        await File(p.join(tmp.path, 'lib', 'theme_helper.dart')).writeAsString('''
+class ThemeHelper {
+  void applyDarkPalette() {}
+}
+''');
+        final res = await RoxumProSuite.semanticSearchWorkspace(
+          tmp.path,
+          'обновление токена авторизации',
+        );
+        expect(res, contains('lib/auth_service.dart'));
+        expect(res, contains('refreshAccessToken'));
+      } finally {
+        await tmp.delete(recursive: true);
+      }
+    });
+
+    test('runSecurityAudit flags masked secrets, manifest flags & debug release signing', () async {
+      final tmp = await Directory.systemTemp.createTemp('quantum_sec_');
+      try {
+        const fakeSecret = 'ghp_1234567890abcdefghijklmnop';
+        await File(p.join(tmp.path, 'config.dart')).writeAsString("const tok = '$fakeSecret';\n");
+        await File(p.join(tmp.path, 'AndroidManifest.xml')).writeAsString(
+          '<application android:usesCleartextTraffic="true" android:debuggable="true"></application>',
+        );
+        await File(p.join(tmp.path, 'build.gradle.kts')).writeAsString('''
+buildTypes {
+  release {
+    signingConfig = signingConfigs.getByName("debug")
+  }
+}
+''');
+        final res = await RoxumProSuite.runSecurityAudit(tmp.path);
+        expect(res.critical, 1);
+        expect(res.high, 2);
+        expect(res.medium, 1);
+        expect(res.report, contains('GitHub PAT'));
+        expect(res.report, isNot(contains(fakeSecret)));
+      } finally {
+        await tmp.delete(recursive: true);
+      }
+    });
+
+    test('computeSizeReport finds dead images and computes baseline delta', () async {
+      final tmp = await Directory.systemTemp.createTemp('quantum_size_');
+      try {
+        await Directory(p.join(tmp.path, 'images')).create(recursive: true);
+        await File(p.join(tmp.path, 'index.html')).writeAsString('<img src="images/used.png">');
+        await File(p.join(tmp.path, 'images', 'used.png')).writeAsBytes(List.filled(64, 1));
+        await File(p.join(tmp.path, 'images', 'unused_old.jpg')).writeAsBytes(List.filled(200, 2));
+
+        final r1 = await RoxumProSuite.computeSizeReport(tmp.path, saveBaseline: true);
+        expect(r1, contains('Potentially unreferenced images (1 file(s)'));
+        expect(r1, contains('images/unused_old.jpg'));
+
+        await File(p.join(tmp.path, 'app.apk')).writeAsBytes(List.filled(2048, 3));
+        final r2 = await RoxumProSuite.computeSizeReport(tmp.path);
+        expect(r2, contains('Delta vs baseline:'));
+      } finally {
+        await tmp.delete(recursive: true);
+      }
+    });
+
+    test('parseGitHubRepoFromRemote handles HTTPS and SSH remotes & catalog registers 10 tools', () {
+      expect(
+        RoxumProSuite.parseGitHubRepoFromRemote('https://github.com/Lesorub361/quantum_ide.git'),
+        (owner: 'Lesorub361', repo: 'quantum_ide'),
+      );
+      expect(
+        RoxumProSuite.parseGitHubRepoFromRemote('git@github.com:Lesorub361/quantum_ide.git'),
+        (owner: 'Lesorub361', repo: 'quantum_ide'),
+      );
+      for (final name in const [
+        'webInteract',
+        'androidUiTree',
+        'apkInspect',
+        'syncWebToAndroid',
+        'semanticSearch',
+        'lspCallHierarchy',
+        'securityAudit',
+        'dependencyAudit',
+        'sizeDiff',
+        'githubCi',
+      ]) {
+        expect(isAgenticToolDeferredByDefault(name), isTrue, reason: '$name should be deferred');
+      }
+      expect(isUiPreviewToolName('webInteract'), isTrue);
     });
   });
 }

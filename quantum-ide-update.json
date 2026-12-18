@@ -1,31 +1,31 @@
 {
-  "versionCode": 8640,
-  "versionName": "1.8.4",
-  "notes": "## 1.8.4\n- **DOM/CSS/Layout-рентген и консоль в `captureWebPreview`**: перед скриншотом WebView собирает ошибки JS-консоли, битые картинки (`naturalWidth=0`), горизонтальный overflow, проверку видимости `<h1>` (не уехал ли за первый экран) и диагностику гигантских/дублирующихся картинок с неописанными CSS-классами (например `.decor-leaf`). Агент сразу получает жёсткий `[DOM Layout Audit]` и больше не оправдывает сломанную вёрстку на картинке как «намеренный дизайн».\n- **Усиленная VLM-самопроверка (`agent_engine.dart`) и чистая карточка превью**: визуальный follow-up промпт строго проверяет видимость главного экрана/заголовка и сверяет каждый пункт `[DOM Layout Audit]`; из лога карточки `RoxumUiPreviewCard` убран сырой служебный маркер `[UI_PREVIEW_FILE:...]`. \n- **Исправлен `grepInFiles`**: включён режим regex по умолчанию (`isRegex: true` как в схеме), добавлена поддержка поиска по одиночному файлу (`directoryPath: \"style.css\"`) и автоповтор при двойном экранировании `\\\\.`.\n- **Умный `checkKotlinCommonImports` и `getLspDiagnostics`**: ловится смешанное использование (`android.content.Intent(Intent.ACTION_VIEW, ...)` без `import android.content.Intent`), а `getLspDiagnostics` и Zero-Error Loop теперь автоматически проверяют статические веб-проекты и Kotlin-обёртки.",
+  "versionCode": 8700,
+  "versionName": "1.9.0",
+  "notes": "## 1.9.0 — 2027 Pro Suite (все 5 блоков)\n- **1. Интерактивный Web QA (`webInteract`)**: многошаговая автоматизация сайтов в headless WebView (`click`, `type`, `scroll`, `scrollTo`, `wait`, `evalJs`, режимы `mobile`/`desktop`), перехват ошибок JS-консоли и `HTTP 4xx/5xx`, DOM/Layout-рентген и карточка `WEB QA` прямо в чате.\n- **2. Android UI & APK (`androidUiTree`, `apkInspect`, `syncWebToAndroid`)**: разбор UIAutomator-дерева с точными центрами `(cx, cy)` для `deviceTap` (ADB + Shizuku), инспектор `.apk` (размеры, ABI, DEX, проверка подписи debug vs release, `aapt2 badging`, топ тяжёлых файлов) и автосинхронизация веб-ассетов в `assets/www/`.\n- **3. Семантический поиск и Call Hierarchy (`semanticSearch`, `lspCallHierarchy`)**: локальный BM25-поиск с camelCase/snake_case и RU↔EN словарём синонимов (0 облачных токенов) + LSP `callHierarchy` (incoming/outgoing) с grep-фолбэком.\n- **4. DevSecOps и вес сборки (`securityAudit`, `dependencyAudit`, `sizeDiff`)**: поиск утекших ключей/токенов (с маскировкой), флагов `AndroidManifest`/WebView и debug-подписи release, аудит устаревших пакетов и SDK/Gradle, профилировщик веса с поиском неиспользуемых картинок и сравнением с baseline.\n- **5. GitHub CI/CD, фоновые пуши и умный QA-роутинг (`githubCi`, `delegateSubagent`)**: чтение workflow runs, логов упавших шагов, релизов, issues и PR в GitHub, мгновенные пуш-уведомления при завершении задач в фоне, а также роли `qa` и `audit` в `SmartModelRouter` (все 10 инструментов отложены по умолчанию без раздувания промпта).",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.4/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.9.0/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.4/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.9.0/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.4/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.9.0/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.4/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.9.0/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "1.8.4",
-  "buildNumber": 8640,
-  "tag_name": "v1.8.4",
-  "releaseNotes": "Релиз v1.8.4: X-Ray DOM/CSS/Layout-аудит и JS-консоль в captureWebPreview, усиленная VLM-проверка вёрстки, фикс grepInFiles (regex по умолчанию и поиск по файлу), фикс Kotlin-импортов и диагностики для статических веб-проектов."
+  "version": "1.9.0",
+  "buildNumber": 8700,
+  "tag_name": "v1.9.0",
+  "releaseNotes": "Релиз v1.9.0 (2027 Pro Suite): webInteract QA, androidUiTree + apkInspect + syncWebToAndroid, offline semanticSearch + lspCallHierarchy, securityAudit + dependencyAudit + sizeDiff, githubCi + умный QA/Audit роутинг."
 }

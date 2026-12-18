@@ -2937,6 +2937,7 @@ class _RoxumWebCallCardState extends State<RoxumWebCallCard> {
 bool isUiPreviewToolName(String toolName) =>
     toolName == 'captureUiPreview' ||
     toolName == 'captureWebPreview' ||
+    toolName == 'webInteract' ||
     toolName == 'captureDeviceScreen' ||
     toolName == 'inspectImage';
 
@@ -3039,12 +3040,14 @@ class _RoxumUiPreviewCardState extends State<RoxumUiPreviewCard> {
         '';
     final badgeLabel = switch (tc.name) {
       'captureWebPreview' => 'WEB ПРЕВЬЮ',
+      'webInteract' => 'WEB QA',
       'captureDeviceScreen' => 'ЭКРАН',
       'inspectImage' => 'КАРТИНКА',
       _ => 'UI ПРЕВЬЮ',
     };
     final defaultTitle = switch (tc.name) {
       'captureWebPreview' => 'Веб-превью',
+      'webInteract' => 'Веб QA-превью',
       'captureDeviceScreen' => 'Скриншот устройства',
       'inspectImage' => 'Изображение',
       _ => 'UI Превью',

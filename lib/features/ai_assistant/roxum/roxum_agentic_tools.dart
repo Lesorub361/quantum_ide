@@ -2,7 +2,9 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui' show Size;
+import 'package:dio/dio.dart';
 import 'package:diff_match_patch/diff_match_patch.dart';
 import 'package:quantum_ide/features/editor/utils/forge_controller_ext.dart';
 import 'dart:io';
@@ -18,7 +20,9 @@ import 'package:quantum_ide/core/services/lsp_service.dart';
 import 'package:quantum_ide/core/services/project_service.dart';
 import 'package:quantum_ide/core/services/live_telemetry_service.dart';
 import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
+import 'package:quantum_ide/core/services/runtime/resilient_http.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
+import 'package:quantum_ide/core/services/secure_storage_service.dart';
 import 'package:quantum_ide/core/services/shizuku_bridge.dart';
 import 'package:quantum_ide/core/services/sqlite/sqlite_facade.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
@@ -26,6 +30,7 @@ import 'package:quantum_ide/core/services/workspace_path_resolver.dart';
 import 'package:quantum_ide/core/utils/path_mapper.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/code_symbol_index.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_learned_rules.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_pro_suite_tools.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_tool_catalog.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/features/file_explorer/presentation/notifiers/file_explorer_notifier.dart';
@@ -1000,6 +1005,108 @@ class RoxumAgenticTools {
           'query': {'type': 'string', 'description': 'Optional keyword filter.'},
         },
       ),
+      // --- v1.9.0 "2027 Pro Suite" (All 5 Blocks, deferred by default) ---
+      _toolDef(
+        'webInteract',
+        'Interactive Web QA agent: opens a local HTML file (`filePath`, served automatically) or http(s) `url` in headless WebView, executes actions (click, type, scroll, scrollTo, wait, evalJs) in mobile or desktop viewport, captures JS console errors + HTTP 4xx/5xx + DOM Layout Audit, and attaches a screenshot.',
+        {
+          'filePath': {'type': 'string', 'description': 'Workspace HTML path (e.g. "index.html").'},
+          'url': {'type': 'string', 'description': 'Optional http(s) URL.'},
+          'viewport': {
+            'type': 'string',
+            'enum': ['mobile', 'desktop'],
+            'description': 'Preset viewport: mobile (412x915) or desktop (1280x900).',
+          },
+          'width': {'type': 'integer', 'description': 'Custom viewport width px.'},
+          'height': {'type': 'integer', 'description': 'Custom viewport height px.'},
+          'name': {'type': 'string', 'description': 'Optional screenshot filename slug.'},
+          'actions': {
+            'type': 'array',
+            'items': {'type': 'object'},
+            'description': 'List of steps: [{type: "click"|"type"|"scroll"|"scrollTo"|"wait"|"evalJs", selector?, text?, y?, ms?, script?}].',
+          },
+        },
+      ),
+      _toolDef(
+        'androidUiTree',
+        'Dumps the live Android UIAutomator hierarchy (ADB or Shizuku) into clickable/labeled nodes with exact center (cx, cy) coordinates for deviceTap.',
+        {
+          'filterText': {'type': 'string', 'description': 'Optional text/id filter.'},
+          'maxNodes': {'type': 'integer', 'description': 'Max nodes to return (default 60).'},
+        },
+      ),
+      _toolDef(
+        'apkInspect',
+        'Inspects an Android .apk archive (size, ABIs, DEX breakdown, debug vs release signing check, largest entries, WebView assets count, and aapt2 badging). Auto-detects the latest workspace APK if filePath is omitted.',
+        {
+          'filePath': {'type': 'string', 'description': 'Optional path to .apk file.'},
+        },
+      ),
+      _toolDef(
+        'syncWebToAndroid',
+        'Syncs root web files (index.html, style.css, script.js, images/, assets/, etc.) into the Android WebView wrapper `assets/www/` folder so the APK matches the website.',
+        {
+          'targetDir': {'type': 'string', 'description': 'Optional custom target assets dir relative to workspace.'},
+          'dryRun': {'type': 'boolean', 'description': 'Preview changes without copying (default false).'},
+        },
+      ),
+      _toolDef(
+        'semanticSearch',
+        'Offline BM25 + camelCase/snake_case + Russian<->English synonym semantic search across the project (zero cloud tokens). Use when searching by concept rather than exact identifier.',
+        {
+          'query': {'type': 'string', 'description': 'Concept or keywords in Russian or English.'},
+          'maxResults': {'type': 'integer', 'description': 'Max files to return (default 10).'},
+        },
+        required: ['query'],
+      ),
+      _toolDef(
+        'lspCallHierarchy',
+        'Uses LSP callHierarchy (or fallback grep) to inspect incoming callers and outgoing callees for the symbol at (filePath, line, column).',
+        {
+          'filePath': {'type': 'string', 'description': 'Workspace-relative file path.'},
+          'line': {'type': 'integer', 'description': '1-based line number.'},
+          'column': {'type': 'integer', 'description': '1-based column number.'},
+          'direction': {
+            'type': 'string',
+            'enum': ['incoming', 'outgoing', 'both'],
+            'description': 'Call hierarchy direction (default "both").',
+          },
+        },
+        required: ['filePath', 'line', 'column'],
+      ),
+      _toolDef(
+        'securityAudit',
+        'DevSecOps scanner: finds leaked secrets/API keys (masked), insecure AndroidManifest flags, debug release signing, WebView SSL/file risks, and dangerous JS/XSS sinks.',
+        {},
+      ),
+      _toolDef(
+        'dependencyAudit',
+        'Checks outdated packages and manifest/toolchain compatibility across Flutter/Dart, Node/npm, Gradle/AGP/Kotlin, Rust Cargo, and Python.',
+        {},
+      ),
+      _toolDef(
+        'sizeDiff',
+        'Profiles workspace, APK, image, web, and code sizes, detects unreferenced dead images, and compares against `.quantum/size_baseline.json` (or saves a new baseline).',
+        {
+          'saveBaseline': {'type': 'boolean', 'description': 'Save current sizes as baseline (default false).'},
+          'compareBaseline': {'type': 'boolean', 'description': 'Compare against saved baseline (default true).'},
+        },
+      ),
+      _toolDef(
+        'githubCi',
+        'Queries GitHub Actions workflow runs, failed job logs, releases, issues, and PRs using the IDE GitHub token (owner/repo auto-detected from .git/config if omitted).',
+        {
+          'action': {
+            'type': 'string',
+            'enum': ['runs', 'failedLogs', 'releases', 'issues', 'prs'],
+            'description': 'GitHub CI/repo query to execute.',
+          },
+          'repo': {'type': 'string', 'description': 'Optional "owner/repo" (auto-detected from git origin).'},
+          'runId': {'type': 'integer', 'description': 'Workflow run ID for failedLogs.'},
+          'limit': {'type': 'integer', 'description': 'Max items (default 8).'},
+        },
+        required: ['action'],
+      ),
     ];
 
     return filterAgenticToolsBySelection(all, selections);
@@ -1603,6 +1710,43 @@ class RoxumAgenticTools {
           );
         case 'recallMemory':
           return await _recallMemory(query: args['query']?.toString());
+        case 'webInteract':
+          return await _webInteract(args);
+        case 'androidUiTree':
+          return await _androidUiTree(
+            filterText: args['filterText']?.toString(),
+            maxNodes: (_parseInt(args['maxNodes']) ?? 60).clamp(1, 200),
+          );
+        case 'apkInspect':
+          return await _apkInspect(args['filePath']?.toString());
+        case 'syncWebToAndroid':
+          return await _syncWebToAndroid(
+            targetDir: args['targetDir']?.toString(),
+            dryRun: _parseBool(args['dryRun'], defaultValue: false),
+          );
+        case 'semanticSearch':
+          return await _semanticSearch(
+            args['query']?.toString() ?? '',
+            maxResults: (_parseInt(args['maxResults']) ?? 10).clamp(1, 25),
+          );
+        case 'lspCallHierarchy':
+          return await _lspCallHierarchy(
+            args['filePath']?.toString() ?? '',
+            _parseInt(args['line']) ?? 1,
+            _parseInt(args['column']) ?? 1,
+            direction: args['direction']?.toString().trim() ?? 'both',
+          );
+        case 'securityAudit':
+          return await _securityAudit();
+        case 'dependencyAudit':
+          return await _dependencyAudit();
+        case 'sizeDiff':
+          return await _sizeDiff(
+            saveBaseline: _parseBool(args['saveBaseline'], defaultValue: false),
+            compareBaseline: _parseBool(args['compareBaseline'], defaultValue: true),
+          );
+        case 'githubCi':
+          return await _githubCi(args);
         default:
           return RoxumToolExecutionResult(
             success: false,
@@ -7436,5 +7580,771 @@ void main() {
       success: true,
       output: sections.join('\n\n'),
     );
+  }
+
+  // ---------------------------------------------------------------------------
+  // v1.9.0 "2027 Pro Suite" Tool Implementations
+  // ---------------------------------------------------------------------------
+
+  Future<RoxumToolExecutionResult> _webInteract(
+    Map<String, dynamic> args,
+  ) async {
+    final rawFilePath = (args['filePath'] ?? args['path'])?.toString().trim() ?? '';
+    final urlText = args['url']?.toString().trim() ?? '';
+    if (rawFilePath.isEmpty && urlText.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'webInteract requires either `filePath` (e.g. "index.html") or an http(s) `url`.',
+      );
+    }
+
+    final viewport = args['viewport']?.toString().trim().toLowerCase() ?? 'mobile';
+    final defaultW = viewport == 'desktop' ? 1280 : 412;
+    final defaultH = viewport == 'desktop' ? 900 : 915;
+    final width = (_parseInt(args['width']) ?? defaultW).clamp(200, 1920);
+    final height = (_parseInt(args['height']) ?? defaultH).clamp(200, 2400);
+    final rawName = (args['name']?.toString() ?? '').trim();
+    final slug = rawName.isEmpty
+        ? 'qa_${DateTime.now().millisecondsSinceEpoch % 100000}'
+        : rawName.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    final previewDir = Directory(p.join(workspacePath, '.quantum', 'previews'));
+    if (!await previewDir.exists()) {
+      await previewDir.create(recursive: true);
+    }
+    final outPath = p.join(previewDir.path, '$slug.png');
+    final rawActions = args['actions'] is List
+        ? List<dynamic>.from(args['actions'] as List)
+        : const <dynamic>[];
+
+    String? localFileCandidate;
+    if (rawFilePath.isNotEmpty) {
+      localFileCandidate = rawFilePath;
+    } else if (urlText.startsWith('file://')) {
+      try {
+        localFileCandidate = Uri.tryParse(urlText)?.toFilePath();
+      } catch (_) {
+        localFileCandidate = urlText.replaceFirst(RegExp(r'^file://'), '');
+      }
+    } else {
+      final parsed = Uri.tryParse(urlText);
+      if (parsed == null || !(parsed.scheme == 'http' || parsed.scheme == 'https')) {
+        localFileCandidate = urlText;
+      }
+    }
+
+    HttpServer? ephemeralServer;
+    HeadlessInAppWebView? webView;
+    try {
+      String targetUrl;
+      String displayTarget;
+      if (localFileCandidate != null) {
+        final resolved = _resolvePath(localFileCandidate);
+        final file = File(resolved);
+        if (!await file.exists()) {
+          return RoxumToolExecutionResult(
+            success: false,
+            output: 'webInteract: local file not found: $localFileCandidate',
+          );
+        }
+        final canonicalWs = p.canonicalize(workspacePath);
+        final canonicalFile = p.canonicalize(resolved);
+        final serveRoot = p.isWithin(canonicalWs, canonicalFile)
+            ? canonicalWs
+            : p.dirname(canonicalFile);
+        final rel = p.relative(canonicalFile, from: serveRoot).replaceAll('\\', '/');
+        ephemeralServer = await startStaticWorkspaceServer(serveRoot);
+        final encodedRel = rel.split('/').map(Uri.encodeComponent).join('/');
+        targetUrl = 'http://127.0.0.1:${ephemeralServer.port}/$encodedRel';
+        displayTarget = _relativePath(resolved);
+      } else {
+        targetUrl = urlText;
+        displayTarget = urlText;
+      }
+
+      final loaded = Completer<void>();
+      final consoleErrors = <String>[];
+      final consoleWarnings = <String>[];
+      final httpErrors = <String>[];
+
+      webView = HeadlessInAppWebView(
+        initialSize: Size(width.toDouble(), height.toDouble()),
+        initialSettings: InAppWebViewSettings(
+          javaScriptEnabled: true,
+          useWideViewPort: true,
+          cacheEnabled: false,
+          clearCache: true,
+          cacheMode: CacheMode.LOAD_NO_CACHE,
+        ),
+        initialUrlRequest: URLRequest(url: WebUri(targetUrl)),
+        onConsoleMessage: (controller, msg) {
+          final text = msg.message.trim();
+          if (text.isEmpty) return;
+          if (msg.messageLevel == ConsoleMessageLevel.ERROR) {
+            if (consoleErrors.length < 15) consoleErrors.add(text);
+          } else if (msg.messageLevel == ConsoleMessageLevel.WARNING) {
+            if (consoleWarnings.length < 10) consoleWarnings.add(text);
+          }
+        },
+        onReceivedHttpError: (controller, request, errorResponse) {
+          if (httpErrors.length < 15) {
+            httpErrors.add(
+              'HTTP ${errorResponse.statusCode} ${request.url}',
+            );
+          }
+        },
+        onLoadStop: (controller, url) {
+          if (!loaded.isCompleted) loaded.complete();
+        },
+        onReceivedError: (controller, request, error) {
+          if (request.isForMainFrame != false && !loaded.isCompleted) {
+            loaded.completeError(error.toString());
+          }
+        },
+      );
+
+      await webView.run().timeout(const Duration(seconds: 20));
+      await loaded.future.timeout(const Duration(seconds: 25));
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+
+      final ctrl = webView.webViewController;
+      final actionLog = <String>[];
+      if (ctrl != null) {
+        for (var i = 0; i < rawActions.length && i < 20; i++) {
+          final act = rawActions[i];
+          if (act is! Map) continue;
+          final type = (act['type'] ?? '').toString().trim().toLowerCase();
+          final selector = (act['selector'] ?? '').toString().trim();
+          final text = (act['text'] ?? '').toString();
+          switch (type) {
+            case 'click':
+              if (selector.isEmpty) {
+                actionLog.add('[${i + 1}] click skipped: missing selector');
+                break;
+              }
+              final res = await ctrl.evaluateJavascript(
+                source: '''
+(function() {
+  var el = document.querySelector(${jsonEncode(selector)});
+  if (!el) return "NOT_FOUND";
+  el.scrollIntoView({behavior: "instant", block: "center"});
+  el.click();
+  return "CLICKED:" + (el.tagName || "").toLowerCase();
+})();
+''',
+              );
+              actionLog.add('[${i + 1}] click("$selector") -> $res');
+              await Future<void>.delayed(const Duration(milliseconds: 350));
+            case 'type':
+              if (selector.isEmpty) {
+                actionLog.add('[${i + 1}] type skipped: missing selector');
+                break;
+              }
+              final res = await ctrl.evaluateJavascript(
+                source: '''
+(function() {
+  var el = document.querySelector(${jsonEncode(selector)});
+  if (!el) return "NOT_FOUND";
+  el.focus();
+  el.value = ${jsonEncode(text)};
+  el.dispatchEvent(new Event("input", {bubbles: true}));
+  el.dispatchEvent(new Event("change", {bubbles: true}));
+  return "TYPED";
+})();
+''',
+              );
+              actionLog.add('[${i + 1}] type("$selector") -> $res');
+              await Future<void>.delayed(const Duration(milliseconds: 250));
+            case 'scroll':
+              final dy = _parseInt(act['y']) ?? 600;
+              await ctrl.evaluateJavascript(
+                source: 'window.scrollBy(0, $dy);',
+              );
+              actionLog.add('[${i + 1}] scrollBy(0, $dy)');
+              await Future<void>.delayed(const Duration(milliseconds: 350));
+            case 'scrollto':
+              if (selector.isNotEmpty) {
+                final res = await ctrl.evaluateJavascript(
+                  source: '''
+(function() {
+  var el = document.querySelector(${jsonEncode(selector)});
+  if (!el) return "NOT_FOUND";
+  el.scrollIntoView({behavior: "instant", block: "start"});
+  return "SCROLLED";
+})();
+''',
+                );
+                actionLog.add('[${i + 1}] scrollTo("$selector") -> $res');
+              } else {
+                final y = _parseInt(act['y']) ?? 0;
+                await ctrl.evaluateJavascript(source: 'window.scrollTo(0, $y);');
+                actionLog.add('[${i + 1}] scrollTo(0, $y)');
+              }
+              await Future<void>.delayed(const Duration(milliseconds: 350));
+            case 'wait':
+              final ms = (_parseInt(act['ms']) ?? 500).clamp(50, 5000);
+              await Future<void>.delayed(Duration(milliseconds: ms));
+              actionLog.add('[${i + 1}] wait(${ms}ms)');
+            case 'evaljs':
+              final script = (act['script'] ?? '').toString();
+              if (script.trim().isNotEmpty) {
+                final res = await ctrl.evaluateJavascript(source: script);
+                final s = res?.toString() ?? 'null';
+                actionLog.add(
+                  '[${i + 1}] evalJs -> ${s.length > 200 ? '${s.substring(0, 200)}…' : s}',
+                );
+                await Future<void>.delayed(const Duration(milliseconds: 200));
+              }
+          }
+        }
+      }
+
+      dynamic rawAudit;
+      try {
+        rawAudit = await ctrl?.evaluateJavascript(
+          source: RoxumAgenticTools.webPreviewDomAuditJs,
+        );
+      } catch (_) {}
+      final combinedErrors = [...consoleErrors, ...httpErrors];
+      final auditReport = RoxumAgenticTools.formatDomAuditReport(
+        rawAudit,
+        consoleErrors: combinedErrors,
+      );
+      final bytes = await ctrl?.takeScreenshot();
+      if (bytes == null || bytes.isEmpty) {
+        return const RoxumToolExecutionResult(
+          success: false,
+          output: 'webInteract: WebView returned no screenshot.',
+        );
+      }
+      await File(outPath).writeAsBytes(bytes, flush: true);
+
+      final out = StringBuffer()
+        ..writeln('[UI_PREVIEW_FILE:$outPath]')
+        ..writeln(
+          'Web QA of $displayTarget (${width}x$height, ${bytes.length} bytes) saved to ${_relativePath(outPath)}.',
+        );
+      if (actionLog.isNotEmpty) {
+        out.writeln('\nActions executed (${actionLog.length}):');
+        out.writeln(actionLog.join('\n'));
+      }
+      if (consoleWarnings.isNotEmpty) {
+        out.writeln('\nJS console warnings (${consoleWarnings.length}):');
+        for (final w in consoleWarnings.take(5)) {
+          out.writeln('- $w');
+        }
+      }
+      if (auditReport.isNotEmpty) {
+        out.writeln('\n$auditReport');
+      }
+      return RoxumToolExecutionResult(
+        success: true,
+        output: out.toString().trimRight(),
+      );
+    } catch (e) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'webInteract failed: $e',
+      );
+    } finally {
+      await webView?.dispose();
+      await ephemeralServer?.close(force: true);
+    }
+  }
+
+  Future<RoxumToolExecutionResult> _androidUiTree({
+    String? filterText,
+    int maxNodes = 60,
+  }) async {
+    String? xml;
+    final adbState = _ref.read(adbDeviceServiceProvider);
+    final adbNotifier = _ref.read(adbDeviceServiceProvider.notifier);
+
+    if (adbState.hasConnectedDevice) {
+      try {
+        xml = await adbNotifier.dumpUiHierarchy();
+      } catch (_) {}
+    }
+    if ((xml == null || xml.trim().isEmpty) && ShizukuBridge.instance.isAvailable) {
+      try {
+        final res = await ShizukuBridge.instance.execute('sh', [
+          '-c',
+          'uiautomator dump /data/local/tmp/quantum_ui.xml >/dev/null 2>&1 && '
+              'cat /data/local/tmp/quantum_ui.xml; '
+              'rm -f /data/local/tmp/quantum_ui.xml 2>/dev/null || true',
+        ]);
+        if (res.stdout.toString().contains('<hierarchy')) {
+          xml = res.stdout.toString();
+        }
+      } catch (_) {}
+    }
+    if (xml == null || xml.trim().isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output:
+            'androidUiTree: no connected ADB device or authorized Shizuku shell returned UI hierarchy. Connect ADB or grant Shizuku permission first.',
+      );
+    }
+    return RoxumToolExecutionResult(
+      success: true,
+      output: RoxumProSuite.parseAndroidUiTreeXml(
+        xml,
+        filterText: filterText,
+        maxNodes: maxNodes,
+      ),
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _apkInspect(String? rawFilePath) async {
+    String? apkPath;
+    if (rawFilePath != null && rawFilePath.trim().isNotEmpty) {
+      apkPath = _resolvePath(rawFilePath.trim());
+    } else {
+      final candidates = <({String path, DateTime modified})>[];
+      final wsDir = Directory(workspacePath);
+      if (await wsDir.exists()) {
+        await for (final entity in wsDir.list(recursive: true, followLinks: false)) {
+          if (entity is File && entity.path.toLowerCase().endsWith('.apk')) {
+            try {
+              final st = await entity.stat();
+              candidates.add((path: entity.path, modified: st.modified));
+            } catch (_) {}
+          }
+        }
+      }
+      if (candidates.isNotEmpty) {
+        candidates.sort((a, b) => b.modified.compareTo(a.modified));
+        apkPath = candidates.first.path;
+      }
+    }
+
+    if (apkPath == null || !await File(apkPath).exists()) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'apkInspect: no .apk file found in workspace. Pass `filePath` explicitly or build the APK first.',
+      );
+    }
+
+    String? badging;
+    try {
+      final runtime = _ref.read(runtimeServiceProvider);
+      final rel = _relativePath(apkPath);
+      final safe = !rel.contains('"') && !rel.contains(r'$') && !rel.contains('`');
+      if (safe) {
+        final res = await runtime.runCommandDetailed(
+          'if command -v aapt2 >/dev/null 2>&1; then aapt2 dump badging "$rel" 2>/dev/null | head -n 40; fi',
+          workingDirectory: workspacePath,
+          timeout: const Duration(seconds: 15),
+        );
+        if (res.combined.trim().isNotEmpty) {
+          badging = res.combined;
+        }
+      }
+    } catch (_) {}
+
+    final report = await RoxumProSuite.inspectApkFile(
+      apkPath,
+      aapt2Badging: badging,
+    );
+    return RoxumToolExecutionResult(
+      success: !report.startsWith('Error:'),
+      output: report,
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _syncWebToAndroid({
+    String? targetDir,
+    bool dryRun = false,
+  }) async {
+    final res = await RoxumProSuite.syncWebAssetsToAndroid(
+      workspacePath,
+      targetWwwRel: targetDir,
+      dryRun: dryRun,
+    );
+    if (res.ok && !dryRun && res.copied > 0) {
+      _refreshWorkspaceExplorer();
+    }
+    return RoxumToolExecutionResult(success: res.ok, output: res.report);
+  }
+
+  Future<RoxumToolExecutionResult> _semanticSearch(
+    String query, {
+    int maxResults = 10,
+  }) async {
+    final out = await RoxumProSuite.semanticSearchWorkspace(
+      workspacePath,
+      query,
+      maxResults: maxResults,
+    );
+    return RoxumToolExecutionResult(
+      success: !out.startsWith('Error:'),
+      output: out,
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _lspCallHierarchy(
+    String filePath,
+    int line,
+    int column, {
+    String direction = 'both',
+  }) async {
+    if (filePath.trim().isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'lspCallHierarchy requires `filePath`, `line`, and `column`.',
+      );
+    }
+    final hostPath = _resolvePath(filePath);
+    if (!await File(hostPath).exists()) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'File not found: $filePath',
+      );
+    }
+
+    final lspItems = await LspService.instance.getCallHierarchy(
+      hostPath,
+      (line - 1).clamp(0, 1000000),
+      (column - 1).clamp(0, 10000),
+      direction: direction,
+    );
+    if (lspItems.isNotEmpty) {
+      final buf = StringBuffer(
+        'Call hierarchy (${_relativePath(hostPath)}:$line:$column, ${lspItems.length} entries):\n',
+      );
+      for (final item in lspItems) {
+        final rawFile = item['file']?.toString() ?? '';
+        final rel = rawFile.isNotEmpty ? _relativePath(rawFile) : '';
+        buf.writeln(
+          '- [${item['direction']}] ${item['name']} ($rel:${item['line']})'
+          '${(item['detail']?.toString() ?? '').isNotEmpty ? ' — ${item['detail']}' : ''}',
+        );
+      }
+      return RoxumToolExecutionResult(
+        success: true,
+        output: buf.toString().trimRight(),
+      );
+    }
+
+    // Fallback: extract identifier at (line, column) and find call sites via grep.
+    try {
+      final lines = await File(hostPath).readAsLines();
+      if (line >= 1 && line <= lines.length) {
+        final text = lines[line - 1];
+        final idx = (column - 1).clamp(0, math.max(0, text.length - 1));
+        final wordRe = RegExp(r'[A-Za-z_][A-Za-z0-9_]*');
+        String? symbol;
+        for (final m in wordRe.allMatches(text)) {
+          if (idx >= m.start && idx <= m.end) {
+            symbol = m.group(0);
+            break;
+          }
+        }
+        if (symbol != null && symbol.length >= 2) {
+          final grepRes = await _grepInFiles(
+            '\\b$symbol\\s*\\(',
+            isRegex: true,
+            caseSensitive: true,
+          );
+          return RoxumToolExecutionResult(
+            success: true,
+            output:
+                'LSP callHierarchy unavailable; call-site fallback for `$symbol(`:\n${grepRes.output}',
+          );
+        }
+      }
+    } catch (_) {}
+
+    return const RoxumToolExecutionResult(
+      success: true,
+      output: 'No call hierarchy items found at the specified position.',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _securityAudit() async {
+    final res = await RoxumProSuite.runSecurityAudit(workspacePath);
+    return RoxumToolExecutionResult(success: true, output: res.report);
+  }
+
+  Future<RoxumToolExecutionResult> _dependencyAudit() async {
+    final buf = StringBuffer('=== Dependency & Toolchain Audit ===\n');
+    final runtime = _ref.read(runtimeServiceProvider);
+    var checkedAny = false;
+
+    final pubspec = File(p.join(workspacePath, 'pubspec.yaml'));
+    if (await pubspec.exists()) {
+      checkedAny = true;
+      buf.writeln('\n[Flutter / Dart]');
+      final res = await runtime.runCommandDetailed(
+        'if command -v flutter >/dev/null 2>&1; then flutter pub outdated --no-dev-dependencies --no-transitive 2>&1 | head -n 45; else echo "flutter CLI not on PATH"; fi',
+        workingDirectory: workspacePath,
+        timeout: const Duration(seconds: 45),
+      );
+      buf.writeln(res.combined.trim());
+    }
+
+    final pkgJson = File(p.join(workspacePath, 'package.json'));
+    if (await pkgJson.exists()) {
+      checkedAny = true;
+      buf.writeln('\n[Node / npm]');
+      final res = await runtime.runCommandDetailed(
+        'if command -v npm >/dev/null 2>&1; then npm outdated 2>&1 | head -n 35; else echo "npm not installed"; fi',
+        workingDirectory: workspacePath,
+        timeout: const Duration(seconds: 45),
+      );
+      final txt = res.combined.trim();
+      buf.writeln(txt.isEmpty ? 'All npm dependencies up to date.' : txt);
+    }
+
+    for (final gradleRel in const [
+      'android/app/build.gradle.kts',
+      'android/app/build.gradle',
+      '.quantum_android_apk/app/build.gradle.kts',
+      'app/build.gradle.kts',
+    ]) {
+      final gf = File(p.join(workspacePath, gradleRel));
+      if (await gf.exists()) {
+        checkedAny = true;
+        final gText = await gf.readAsString();
+        final compileM = RegExp(r'compileSdk\s*=?\s*(\d+)').firstMatch(gText);
+        final targetM = RegExp(r'targetSdk\s*=?\s*(\d+)').firstMatch(gText);
+        final minM = RegExp(r'minSdk\s*=?\s*(\d+)').firstMatch(gText);
+        buf.writeln(
+          '\n[Gradle: $gradleRel] compileSdk=${compileM?.group(1) ?? '?'}, targetSdk=${targetM?.group(1) ?? '?'}, minSdk=${minM?.group(1) ?? '?'}',
+        );
+        final targetSdk = int.tryParse(targetM?.group(1) ?? '');
+        if (targetSdk != null && targetSdk < 35) {
+          buf.writeln('- [WARN] targetSdk=$targetSdk is below Android 15 (35) store requirement.');
+        }
+      }
+    }
+
+    final propsRel = await File(
+      p.join(workspacePath, 'android/gradle/wrapper/gradle-wrapper.properties'),
+    ).exists()
+        ? 'android/gradle/wrapper/gradle-wrapper.properties'
+        : (await File(
+                p.join(workspacePath, '.quantum_android_apk/gradle/wrapper/gradle-wrapper.properties'),
+              ).exists()
+              ? '.quantum_android_apk/gradle/wrapper/gradle-wrapper.properties'
+              : null);
+    if (propsRel != null) {
+      checkedAny = true;
+      final props = await File(p.join(workspacePath, propsRel)).readAsString();
+      final verM = RegExp(r'gradle-([0-9.]+)-').firstMatch(props);
+      buf.writeln('Gradle wrapper ($propsRel): ${verM?.group(1) ?? 'unknown'}');
+    }
+
+    if (!checkedAny) {
+      buf.writeln(
+        'No pubspec.yaml, package.json, or build.gradle manifest found (static/standalone project — 0 external dependency conflicts).',
+      );
+    }
+
+    return RoxumToolExecutionResult(
+      success: true,
+      output: buf.toString().trimRight(),
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _sizeDiff({
+    bool saveBaseline = false,
+    bool compareBaseline = true,
+  }) async {
+    final out = await RoxumProSuite.computeSizeReport(
+      workspacePath,
+      saveBaseline: saveBaseline,
+      compareBaseline: compareBaseline,
+    );
+    return RoxumToolExecutionResult(success: true, output: out);
+  }
+
+  Future<RoxumToolExecutionResult> _githubCi(Map<String, dynamic> args) async {
+    final action = (args['action'] ?? '').toString().trim().toLowerCase();
+    if (action.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'githubCi requires `action` (runs|failedLogs|releases|issues|prs).',
+      );
+    }
+    var repo = (args['repo'] ?? '').toString().trim();
+    if (repo.isEmpty && workspacePath.trim().isNotEmpty) {
+      final gitConfig = File(p.join(workspacePath, '.git', 'config'));
+      if (await gitConfig.exists()) {
+        try {
+          final text = await gitConfig.readAsString();
+          for (final line in text.split('\n')) {
+            final parsed = RoxumProSuite.parseGitHubRepoFromRemote(
+              line.replaceFirst(RegExp(r'^\s*url\s*=\s*'), ''),
+            );
+            if (parsed != null) {
+              repo = '${parsed.owner}/${parsed.repo}';
+              break;
+            }
+          }
+        } catch (_) {}
+      }
+    }
+    if (repo.isEmpty || !repo.contains('/')) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output:
+            'githubCi: could not detect GitHub owner/repo from .git/config. Pass `repo: "owner/repo"` explicitly.',
+      );
+    }
+
+    final token = (await SecureStorageService().retrieve('github_token'))?.trim() ?? '';
+    final headers = <String, String>{
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'QuantumIDE/1.9',
+      if (token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+    final dio = createResilientDio(
+      options: BaseOptions(
+        baseUrl: 'https://api.github.com',
+        connectTimeout: const Duration(seconds: 12),
+        receiveTimeout: const Duration(seconds: 25),
+        validateStatus: (s) => s != null && s < 500,
+        headers: headers,
+      ),
+    );
+    final limit = (_parseInt(args['limit']) ?? 8).clamp(1, 20);
+
+    try {
+      switch (action) {
+        case 'runs':
+          final resp = await dio.get<dynamic>(
+            '/repos/$repo/actions/runs',
+            queryParameters: {'per_page': limit},
+          );
+          if ((resp.statusCode ?? 0) >= 400) {
+            return RoxumToolExecutionResult(
+              success: false,
+              output: 'GitHub API HTTP ${resp.statusCode}: ${resp.data}',
+            );
+          }
+          final runs = (resp.data is Map ? resp.data['workflow_runs'] as List? : null) ?? const [];
+          if (runs.isEmpty) {
+            return RoxumToolExecutionResult(success: true, output: 'No workflow runs in $repo.');
+          }
+          final buf = StringBuffer('GitHub Actions runs for $repo:\n');
+          for (final r in runs.whereType<Map>()) {
+            buf.writeln(
+              '- #${r['id']} | ${r['name']} | ${r['head_branch']} | ${r['status']} / ${r['conclusion'] ?? 'running'} | ${r['html_url']}',
+            );
+          }
+          return RoxumToolExecutionResult(success: true, output: buf.toString().trimRight());
+
+        case 'failedlogs':
+          var runId = _parseInt(args['runId']);
+          if (runId == null) {
+            final resp = await dio.get<dynamic>(
+              '/repos/$repo/actions/runs',
+              queryParameters: {'per_page': 10},
+            );
+            final runs = (resp.data is Map ? resp.data['workflow_runs'] as List? : null) ?? const [];
+            for (final r in runs.whereType<Map>()) {
+              if (r['conclusion'] == 'failure') {
+                runId = (r['id'] as num?)?.toInt();
+                break;
+              }
+            }
+          }
+          if (runId == null) {
+            return RoxumToolExecutionResult(
+              success: true,
+              output: 'No failed workflow runs found in recent runs of $repo.',
+            );
+          }
+          final jobsResp = await dio.get<dynamic>('/repos/$repo/actions/runs/$runId/jobs');
+          if ((jobsResp.statusCode ?? 0) >= 400) {
+            return RoxumToolExecutionResult(
+              success: false,
+              output: 'GitHub API HTTP ${jobsResp.statusCode} fetching jobs for run $runId.',
+            );
+          }
+          final jobs = (jobsResp.data is Map ? jobsResp.data['jobs'] as List? : null) ?? const [];
+          final buf = StringBuffer('Failed run #$runId ($repo):\n');
+          int? failedJobId;
+          for (final j in jobs.whereType<Map>()) {
+            buf.writeln('- Job ${j['name']}: ${j['status']} / ${j['conclusion']}');
+            if (j['conclusion'] == 'failure') {
+              failedJobId ??= (j['id'] as num?)?.toInt();
+              for (final s in (j['steps'] as List? ?? const []).whereType<Map>()) {
+                if (s['conclusion'] == 'failure') {
+                  buf.writeln('  ✗ Step ${s['number']}: ${s['name']}');
+                }
+              }
+            }
+          }
+          if (failedJobId != null) {
+            final logResp = await dio.get<String>(
+              '/repos/$repo/actions/jobs/$failedJobId/logs',
+              options: Options(responseType: ResponseType.plain),
+            );
+            if (logResp.statusCode == 200 && logResp.data != null) {
+              final rawLog = logResp.data!;
+              final tail = rawLog.length > 4000
+                  ? rawLog.substring(rawLog.length - 4000)
+                  : rawLog;
+              buf.writeln('\n--- Job log tail ---\n$tail');
+            }
+          }
+          return RoxumToolExecutionResult(success: true, output: buf.toString().trimRight());
+
+        case 'releases':
+          final resp = await dio.get<dynamic>(
+            '/repos/$repo/releases',
+            queryParameters: {'per_page': limit},
+          );
+          if ((resp.statusCode ?? 0) >= 400) {
+            return RoxumToolExecutionResult(
+              success: false,
+              output: 'GitHub API HTTP ${resp.statusCode}: ${resp.data}',
+            );
+          }
+          final list = resp.data is List ? resp.data as List : const [];
+          final buf = StringBuffer('Releases for $repo:\n');
+          for (final rel in list.whereType<Map>()) {
+            final assets = (rel['assets'] as List? ?? const []).length;
+            buf.writeln(
+              '- ${rel['tag_name']} (${rel['name']}) | assets: $assets | ${rel['html_url']}',
+            );
+          }
+          return RoxumToolExecutionResult(success: true, output: buf.toString().trimRight());
+
+        case 'issues':
+        case 'prs':
+          final isPr = action == 'prs';
+          final resp = await dio.get<dynamic>(
+            isPr ? '/repos/$repo/pulls' : '/repos/$repo/issues',
+            queryParameters: {'per_page': limit, 'state': 'open'},
+          );
+          if ((resp.statusCode ?? 0) >= 400) {
+            return RoxumToolExecutionResult(
+              success: false,
+              output: 'GitHub API HTTP ${resp.statusCode}: ${resp.data}',
+            );
+          }
+          final list = resp.data is List ? resp.data as List : const [];
+          final buf = StringBuffer('Open ${isPr ? 'PRs' : 'issues'} for $repo:\n');
+          for (final item in list.whereType<Map>()) {
+            if (!isPr && item['pull_request'] != null) continue;
+            buf.writeln('#${item['number']} ${item['title']} (${item['html_url']})');
+          }
+          return RoxumToolExecutionResult(success: true, output: buf.toString().trimRight());
+
+        default:
+          return RoxumToolExecutionResult(
+            success: false,
+            output: 'githubCi: unknown action "$action" (runs|failedLogs|releases|issues|prs).',
+          );
+      }
+    } catch (e) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'githubCi failed: $e',
+      );
+    }
   }
 }

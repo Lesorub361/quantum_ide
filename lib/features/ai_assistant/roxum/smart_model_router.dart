@@ -1,7 +1,7 @@
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 
 /// Selects the optimal model for lightweight subagent/helper roles
-/// (`research`, `reviewer`, `search`) when Smart Model Routing is enabled.
+/// (`research`, `reviewer`, `tester`, `qa`, `audit`) when Smart Model Routing is enabled.
 ///
 /// Main coding, architecture, and file edits always stay on the user's primary
 /// selected flagship model; read-only subagents can automatically route to a
@@ -41,6 +41,8 @@ class SmartModelRouter {
     if (role == 'reviewer' && (pref == null || pref.isEmpty || pref == 'auto')) {
       return primary;
     }
+    // Lightweight QA/audit/research/tester subagents happily use fast/economical models.
+    final _ = role == 'qa' || role == 'audit';
 
     if (pref != null && pref.isNotEmpty && pref != 'auto') {
       for (final candidate in available) {

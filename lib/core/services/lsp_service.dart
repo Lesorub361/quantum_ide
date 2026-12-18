@@ -982,6 +982,104 @@ class LspService {
     }).toList();
   }
 
+  /// Resolves incoming/outgoing call hierarchy via LSP 3.16 (`prepareCallHierarchy`
+  /// + `callHierarchy/incomingCalls` / `callHierarchy/outgoingCalls`).
+  Future<List<Map<String, dynamic>>> getCallHierarchy(
+    String path,
+    int line,
+    int column, {
+    String direction = 'both',
+  }) async {
+    final key = _getServerKey(path);
+    if (!await _ensureServerStarted(key)) return const [];
+    final guestPath = PathMapper.mapToGuest(path, filesDirPath);
+    try {
+      final prepared = await _sendRequestForServer(
+        key,
+        'textDocument/prepareCallHierarchy',
+        {
+          'textDocument': {'uri': Uri.file(guestPath).toString()},
+          'position': {'line': line, 'character': column},
+        },
+      );
+      if (prepared is! List || prepared.isEmpty) return const [];
+      final rootItem = prepared.first;
+      if (rootItem is! Map) return const [];
+
+      final out = <Map<String, dynamic>>[];
+
+      String hostFileFromItem(Map item) {
+        final rawUri = item['uri']?.toString() ?? '';
+        if (rawUri.isEmpty) return '';
+        try {
+          final parsed = Uri.parse(rawUri);
+          return PathMapper.mapToHost(
+            parsed.toFilePath(),
+            filesDirPath,
+            activeWorkspacePath: activeProjectPath,
+          );
+        } catch (_) {
+          return rawUri;
+        }
+      }
+
+      int lineFromItem(Map item) {
+        final range = item['selectionRange'] ?? item['range'];
+        if (range is Map && range['start'] is Map) {
+          return ((range['start']['line'] as num?)?.toInt() ?? 0) + 1;
+        }
+        return 1;
+      }
+
+      if (direction == 'incoming' || direction == 'both') {
+        final inc = await _sendRequestForServer(
+          key,
+          'callHierarchy/incomingCalls',
+          {'item': rootItem},
+        );
+        if (inc is List) {
+          for (final entry in inc.take(30)) {
+            if (entry is Map && entry['from'] is Map) {
+              final from = entry['from'] as Map;
+              out.add({
+                'direction': 'incoming',
+                'name': from['name']?.toString() ?? '',
+                'detail': from['detail']?.toString() ?? '',
+                'file': hostFileFromItem(from),
+                'line': lineFromItem(from),
+              });
+            }
+          }
+        }
+      }
+
+      if (direction == 'outgoing' || direction == 'both') {
+        final outg = await _sendRequestForServer(
+          key,
+          'callHierarchy/outgoingCalls',
+          {'item': rootItem},
+        );
+        if (outg is List) {
+          for (final entry in outg.take(30)) {
+            if (entry is Map && entry['to'] is Map) {
+              final to = entry['to'] as Map;
+              out.add({
+                'direction': 'outgoing',
+                'name': to['name']?.toString() ?? '',
+                'detail': to['detail']?.toString() ?? '',
+                'file': hostFileFromItem(to),
+                'line': lineFromItem(to),
+              });
+            }
+          }
+        }
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// Apply workspace edits (used by rename and format operations)
   Future<void> applyWorkspaceEdit(Map<String, dynamic> workspaceEdit) async {
     final changes = workspaceEdit['changes'] as Map<String, dynamic>?;
