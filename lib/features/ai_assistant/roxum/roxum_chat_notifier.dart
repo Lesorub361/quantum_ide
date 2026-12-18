@@ -1944,7 +1944,6 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       userRequest: rawCommand,
       aiResponse:
           'Запускаю **Agent Eval** (${tasks.length} задач, модель `${model.name}`)…',
-      modelName: model.name,
       timestamp: DateTime.now(),
     );
     _updateCurrentSession(turns: [...state.currentSession.turns, turn]);

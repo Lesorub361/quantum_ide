@@ -197,13 +197,16 @@ class StepCheckpointManager {
   String _writeBlob(String content) {
     final blobsDir = Directory('$stepsDirPath/blobs');
     if (!blobsDir.existsSync()) blobsDir.createSync(recursive: true);
-    var h = 0xcbf29ce484222325;
+    var h1 = 0x811c9dc5;
+    var h2 = 0x9e3779b1;
     final bytes = utf8.encode(content);
     for (final b in bytes) {
-      h ^= b;
-      h = (h * 0x100000001b3) & 0x7fffffffffffffff;
+      h1 ^= b;
+      h1 = (h1 * 0x01000193) & 0xffffffff;
+      h2 = ((h2 ^ b) * 0x85ebca6b) & 0xffffffff;
     }
-    final relBlob = 'blobs/${h.toRadixString(16)}_${bytes.length}.bak';
+    final relBlob =
+        'blobs/${h1.toRadixString(16)}_${h2.toRadixString(16)}_${bytes.length}.bak';
     final f = File('$stepsDirPath/$relBlob');
     if (!f.existsSync()) {
       f.writeAsStringSync(content);
