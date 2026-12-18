@@ -488,7 +488,7 @@ class KeyboardAccessoryBar extends ConsumerWidget {
             return const SizedBox.shrink();
           }
           return Container(
-            height: 30,
+            height: 32,
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 8),
             decoration: BoxDecoration(
@@ -496,7 +496,7 @@ class KeyboardAccessoryBar extends ConsumerWidget {
               border: Border(
                 top: BorderSide(
                   color: topBorderColor,
-                  width: 0.8,
+                  width: 0.7,
                 ),
               ),
             ),
@@ -515,24 +515,33 @@ class KeyboardAccessoryBar extends ConsumerWidget {
                       builder: (context, position) {
                         final line = position.line + 1;
                         final col = position.column + 1;
-                        return InkWell(
-                          onTap: () => _showGoToLineDialog(context, palette),
-                          borderRadius: BorderRadius.circular(4),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
-                            decoration: BoxDecoration(
-                              color: elevatedBg,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: accentColor.withValues(alpha: 0.35)),
-                            ),
-                            child: Text(
-                              screenWidth < 430
-                                  ? 'Стр $line:$col'
-                                  : 'Стр $line:$col • ${settings.fontSize.toInt()} px',
-                              style: GoogleFonts.jetBrainsMono(
-                                fontSize: 10,
-                                color: accentColor,
-                                fontWeight: FontWeight.w600,
+                        return Tooltip(
+                          message: 'Перейти к строке ($line:$col)',
+                          child: InkWell(
+                            onTap: () => _showGoToLineDialog(context, palette),
+                            borderRadius: BorderRadius.circular(7),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: accentColor.withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(7),
+                                border: Border.all(
+                                  color: accentColor.withValues(alpha: 0.24),
+                                  width: 0.7,
+                                ),
+                              ),
+                              child: Text(
+                                screenWidth < 430
+                                    ? 'L$line:$col'
+                                    : 'L$line:$col · ${settings.fontSize.toInt()}px',
+                                style: GoogleFonts.jetBrainsMono(
+                                  fontSize: 10,
+                                  color: accentColor,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ),

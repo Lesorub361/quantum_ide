@@ -1,31 +1,31 @@
 {
-  "versionCode": 8610,
-  "versionName": "1.8.1",
-  "notes": "## 1.8.1\n- **Фикс OpenAI Responses API и цикла агента**: устранено удвоение каждого tool call в `OpenAiResponsesProvider` (при разных `item.id` и `call_id`), добавлена поддержка `response.output_item.done`, страховка дедупликации по `call.id` в `AgentLoop`, защита от перезаписи успешных результатов в таймлайне и честный подсчёт реального времени `Thinking`.\n- **8 новых кодинг-инструментов Roxum**: `applyPatch` (атомарный мультифайловый unified diff / patch за 1 шаг), `projectOverview` (мгновенный паспорт проекта за 1 вызов), `importGraph` (граф импортов, обратные ссылки, циклы и связанные тесты), применение реальных LSP Quick Fix через `lspCodeActions(applyIndex)` с кэшем диагностик, `formatCode`, `inspectPackage` (pub/npm/cargo/pypi + локальный кэш исходников), `inspectImage` (просмотр изображений из проекта через Vision), `saveMemory`/`recallMemory`, улучшенные подсказки при промахе `editFile` и «диета» активных схем.\n- **Обновлённый мобильный интерфейс чата Roxum**: исправлено наложение кнопки отправки на селектор модели (адаптивный двухрядный композер с тонкой полоской контекста сверху, полным именем модели и просторной панелью действий снизу), убрано дублирование статистики токенов (раскрывается по тапу в футере), улучшена типографика карточек ответов, inline-code и верхнего хедера.",
+  "versionCode": 8620,
+  "versionName": "1.8.2",
+  "notes": "## 1.8.2\n- **Чат Roxum**: возвращена красивая шкала **Контекст** сверху композера (`↓ / ⚡ / ↑ / 🧠` + прогресс-бар + `сессия` + `кэш %` + кнопка «Сжать») при сохранении нового двухрядного композера без наложения кнопки отправки на выбор модели.\n- **Обновлённый интерфейс редактора**: убрано тройное дублирование имени файла — заголовок шапки превращён в компактную кнопку быстрого перехода по файлам (`Ctrl+P`) с именем проекта; вкладки получили современный дизайн с акцентной верхней полоской в стиле Zed/Cursor; хлебные крошки стали плоскими и лёгкими; кнопки действий и нижняя мини-панель (`L336:1`) полностью адаптированы под активную тему.\n- **Обновлённый проводник (`FileDrawer` + `FileExplorerPage`)**: в боковом проводнике появилась карточка проекта с веткой Git и быстрыми кнопками (`+ Папка`, `Свернуть всё`), улучшенные пилюли фильтров (`Dart`, `Web`, `JS/TS`, `Kotlin`, `YAML`, `JSON`), мягкие тональные бейджи иконок и чёткий левый индикатор активного файла; в полноэкранном проводнике переработаны карточки, поиск, хлебные крошки, статистика и убраны захардкоженные цвета.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.1/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.2/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.1/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.2/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.1/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.2/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.1/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.8.2/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "1.8.1",
-  "buildNumber": 8610,
-  "tag_name": "v1.8.1",
-  "releaseNotes": "Релиз v1.8.1: фикс дублирования tool calls в Responses API и таймера Thinking, 8 новых кодинг-инструментов Roxum (applyPatch, projectOverview, importGraph, LSP Quick Fix, formatCode, inspectPackage, inspectImage, saveMemory/recallMemory) и адаптивный редизайн мобильного чата без наложений."
+  "version": "1.8.2",
+  "buildNumber": 8620,
+  "tag_name": "v1.8.2",
+  "releaseNotes": "Релиз v1.8.2: возвращена шкала контекста/токенов в чате, современный редизайн редактора (командный заголовок, вкладки с индикатором, плоские крошки) и проводника (карточка проекта с Git-веткой, обновлённое дерево и карточки файлов)."
 }

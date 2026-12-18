@@ -24,24 +24,27 @@ class ActionIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveColor = color ?? const Color(0xFF94A3B8);
-    final effectiveBg = backgroundColor ?? const Color(0xFF141720);
-    final effectiveBorder = borderColor ?? Colors.white.withValues(alpha: 0.08);
+    final scheme = Theme.of(context).colorScheme;
+    final effectiveColor = color ?? scheme.onSurfaceVariant;
+    final effectiveBg =
+        backgroundColor ?? scheme.surfaceContainerHigh.withValues(alpha: 0.62);
+    final effectiveBorder =
+        borderColor ?? scheme.outlineVariant.withValues(alpha: 0.55);
 
     Widget button = Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(7),
-        splashColor: Colors.white.withValues(alpha: 0.08),
-        highlightColor: Colors.white.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(9),
+        splashColor: scheme.onSurface.withValues(alpha: 0.08),
+        highlightColor: scheme.onSurface.withValues(alpha: 0.04),
         child: Container(
           width: size,
           height: size,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: effectiveBg,
-            borderRadius: BorderRadius.circular(7),
+            borderRadius: BorderRadius.circular(9),
             border: Border.all(color: effectiveBorder, width: 0.8),
           ),
           child: Icon(icon, size: iconSize, color: effectiveColor),

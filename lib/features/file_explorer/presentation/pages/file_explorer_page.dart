@@ -12,7 +12,6 @@ import 'package:quantum_ide/core/theme/conduit_palette.dart';
 import 'package:quantum_ide/features/terminal/conduit/conduit_appearance_sheet.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:quantum_ide/features/file_explorer/domain/file_node.dart';
-import 'package:quantum_ide/shared/widgets/glass_container.dart';
 import 'package:quantum_ide/core/utils/file_icon_helper.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/file_tree_node.dart';
@@ -609,8 +608,8 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
             final confirm = await showDialog<bool>(
               context: context,
               builder: (context) => AlertDialog(
-                backgroundColor: const Color(0xFF151922),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                 title: Text(
                   AppLocalizations.of(context)!.closeProject,
                   style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.bold),
@@ -750,78 +749,93 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
 
     final sizeStr = _formatSize(totalSizeBytes);
 
+    final scheme = Theme.of(context).colorScheme;
+    Widget statChip(IconData icon, String label, Color color) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: color.withValues(alpha: 0.22), width: 0.6),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12.5, color: color),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              color: scheme.onSurface.withValues(alpha: 0.82),
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+
     return Padding(
-      padding: EdgeInsets.only(left: horizontalPadding, right: horizontalPadding, bottom: 8),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.03),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: borderColor, width: 0.6),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(LucideIcons.folder, size: 13, color: Colors.blueAccent),
-                const SizedBox(width: 5),
-                Text(
-                  AppLocalizations.of(context)!.foldersCount(folderCount),
-                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), fontSize: 11, fontWeight: FontWeight.w500),
-                ),
-              ],
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(LucideIcons.file, size: 13, color: Colors.tealAccent),
-                const SizedBox(width: 5),
-                Text(
-                  AppLocalizations.of(context)!.filesCount(fileCount),
-                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), fontSize: 11, fontWeight: FontWeight.w500),
-                ),
-              ],
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(LucideIcons.hard_drive, size: 13, color: Colors.purpleAccent),
-                const SizedBox(width: 5),
-                Text(
-                  sizeStr,
-                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7), fontSize: 11, fontWeight: FontWeight.w500),
-                ),
-              ],
-            ),
-          ],
-        ),
+      padding: EdgeInsets.only(left: horizontalPadding, right: horizontalPadding, bottom: 10),
+      child: Row(
+        children: [
+          statChip(
+            LucideIcons.folder,
+            AppLocalizations.of(context)!.foldersCount(folderCount),
+            const Color(0xFFF59E0B),
+          ),
+          const SizedBox(width: 7),
+          statChip(
+            LucideIcons.file,
+            AppLocalizations.of(context)!.filesCount(fileCount),
+            const Color(0xFF38BDF8),
+          ),
+          const Spacer(),
+          statChip(
+            LucideIcons.hard_drive,
+            sizeStr,
+            const Color(0xFFA78BFA),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildSearchBar() {
-    return GlassContainer(
-      opacity: 0.05,
-      borderRadius: BorderRadius.circular(8),
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      height: 40,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.55),
+          width: 0.8,
+        ),
+      ),
+      alignment: Alignment.center,
       child: TextField(
         controller: _searchController,
         onChanged: (v) => setState(() => _searchQuery = v),
-        style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 12.5),
+        style: TextStyle(color: scheme.onSurface, fontSize: 13),
         decoration: InputDecoration(
           hintText: AppLocalizations.of(context)!.scrSearchInFolder463d56,
-          hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24)),
-          prefixIcon: Icon(LucideIcons.search, size: 14, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38)),
-          suffixIcon: _searchQuery.isNotEmpty ? IconButton(
-            icon: Icon(LucideIcons.x, size: 12, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38)),
-            onPressed: () {
-              _searchController.clear();
-              setState(() => _searchQuery = '');
-            },
-          ) : null,
+          hintStyle: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.6)),
+          prefixIcon: Icon(LucideIcons.search, size: 15, color: scheme.onSurfaceVariant),
+          suffixIcon: _searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: Icon(LucideIcons.x, size: 14, color: scheme.onSurfaceVariant),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() => _searchQuery = '');
+                  },
+                )
+              : null,
+          filled: false,
           border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 10),
         ),
       ),
     );
@@ -847,9 +861,6 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
     if (has(status.untrackedFiles)) return (color: Colors.orangeAccent, letter: 'U');
     return null;
   }
-
-  Color _getGitStatusColor(WidgetRef ref, String nodePath, bool isDirectory) =>
-      _gitStatusInfo(ref, nodePath, isDirectory, watch: true)?.color ?? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7);
 
   Widget _buildGitBadge(Color color, WidgetRef ref, String nodePath, bool isDirectory) {
     final letter = _gitStatusInfo(ref, nodePath, isDirectory, watch: false)?.letter;
@@ -882,10 +893,13 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
     FileNode node, {
     Color? accentColor,
   }) {
+    final scheme = Theme.of(context).colorScheme;
+    final effectiveAccent = accentColor ?? scheme.primary;
     final iconInfo = FileIconHelper.getIconInfo(node.name, node.isDirectory);
     final isSelected = _selectedPaths.contains(node.path);
     final isPreviewActive = _selectedPreviewPath == node.path;
-    final gitColor = _getGitStatusColor(ref, node.path, node.isDirectory);
+    final gitInfo = _gitStatusInfo(ref, node.path, node.isDirectory, watch: true);
+    final gitColor = gitInfo?.color;
 
     return GestureDetector(
       onSecondaryTap: () {
@@ -894,97 +908,120 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
         }
       },
       child: Container(
-        margin: const EdgeInsets.only(bottom: 6),
+        margin: const EdgeInsets.only(bottom: 7),
         decoration: BoxDecoration(
-          color: isSelected 
-              ? Colors.cyanAccent.withValues(alpha: 0.08) 
+          color: isSelected
+              ? effectiveAccent.withValues(alpha: 0.14)
               : (isPreviewActive
-                  ? const Color(0xFF00D4FF).withValues(alpha: 0.12)
-                  : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.02)),
-          borderRadius: BorderRadius.circular(8),
+                    ? effectiveAccent.withValues(alpha: 0.11)
+                    : scheme.surfaceContainerHigh.withValues(alpha: 0.42)),
+          borderRadius: BorderRadius.circular(13),
           border: Border.all(
-            color: isSelected 
-                ? Colors.cyanAccent.withValues(alpha: 0.3) 
+            color: isSelected
+                ? effectiveAccent.withValues(alpha: 0.45)
                 : (isPreviewActive
-                    ? const Color(0xFF00D4FF).withValues(alpha: 0.4)
-                    : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.05)),
+                      ? effectiveAccent.withValues(alpha: 0.38)
+                      : scheme.outlineVariant.withValues(alpha: 0.45)),
+            width: isSelected || isPreviewActive ? 1.0 : 0.7,
           ),
         ),
         child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-        leading: Container(
-          padding: const EdgeInsets.all(5),
-          decoration: BoxDecoration(
-            color: iconInfo.color.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Icon(
-            iconInfo.icon,
-            size: 16,
-            color: iconInfo.color,
-          ),
-        ),
-        title: Row(
-          children: [
-            Expanded(
-              child: Text(
-                node.name,
-                style: GoogleFonts.inter(
-                  color: gitColor == Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7) ? Colors.white : gitColor,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
-                ),
-                overflow: TextOverflow.ellipsis,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 11, vertical: 3),
+          leading: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: iconInfo.color.withValues(alpha: 0.13),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: iconInfo.color.withValues(alpha: 0.22),
+                width: 0.6,
               ),
             ),
-            if (gitColor != Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7) && gitColor != Colors.white)
-              _buildGitBadge(gitColor, ref, node.path, node.isDirectory),
-          ],
-        ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 2.0),
-          child: Row(
+            alignment: Alignment.center,
+            child: Icon(
+              iconInfo.icon,
+              size: 17,
+              color: iconInfo.color,
+            ),
+          ),
+          title: Row(
             children: [
-              Text(
-                node.isDirectory ? 'Folder' : _getFileTypeLabel(node.name),
-                style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38), fontSize: 9.5),
-              ),
-              if (!node.isDirectory) ...[
-                const SizedBox(width: 4),
-                Text('•', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24), fontSize: 9.5)),
-                const SizedBox(width: 4),
-                Text(
-                  _formatSize(node.size),
-                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38), fontSize: 9.5),
+              Expanded(
+                child: Text(
+                  node.name,
+                  style: GoogleFonts.inter(
+                    color: gitColor ?? scheme.onSurface,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.1,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
-              ],
-              const SizedBox(width: 4),
-              Text('•', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24), fontSize: 9.5)),
-              const SizedBox(width: 4),
-              Text(
-                _formatDateTime(node.modified),
-                style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38), fontSize: 9.5),
               ),
+              if (gitColor != null)
+                _buildGitBadge(gitColor, ref, node.path, node.isDirectory),
             ],
           ),
-        ),
-        trailing: _isSelectMode
-            ? Container(
-                width: 18,
-                height: 18,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isSelected ? Colors.cyanAccent : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
-                    width: 1.5,
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 3.0),
+            child: Row(
+              children: [
+                Text(
+                  node.isDirectory ? 'Папка' : _getFileTypeLabel(node.name),
+                  style: TextStyle(
+                    color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
                   ),
-                  color: isSelected ? Colors.cyanAccent : Colors.transparent,
                 ),
-                child: isSelected
-                    ? const Icon(LucideIcons.check, size: 12, color: Colors.black)
-                    : null,
-              )
-            : _buildItemActions(context, ref, node),
+                if (!node.isDirectory) ...[
+                  const SizedBox(width: 5),
+                  Text('·', style: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.45), fontSize: 10.5)),
+                  const SizedBox(width: 5),
+                  Text(
+                    _formatSize(node.size),
+                    style: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.7), fontSize: 10.5),
+                  ),
+                ],
+                const SizedBox(width: 5),
+                Text('·', style: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.45), fontSize: 10.5)),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    _formatDateTime(node.modified),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.62), fontSize: 10.5),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          trailing: _isSelectMode
+              ? Container(
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: isSelected ? effectiveAccent : scheme.onSurface.withValues(alpha: 0.3),
+                      width: 1.5,
+                    ),
+                    color: isSelected ? effectiveAccent : Colors.transparent,
+                  ),
+                  child: isSelected
+                      ? Icon(
+                          LucideIcons.check,
+                          size: 12,
+                          color: ThemeData.estimateBrightnessForColor(effectiveAccent) == Brightness.dark
+                              ? Colors.white
+                              : const Color(0xFF0F172A),
+                        )
+                      : null,
+                )
+              : _buildItemActions(context, ref, node),
         onTap: () async {
           if (_isSelectMode) {
             setState(() {
@@ -1667,46 +1704,56 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
       }
     });
 
+    final scheme = Theme.of(context).colorScheme;
+    final effectiveAccent = accentColor ?? scheme.primary;
     return Container(
-      height: 32,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      height: 36,
+      margin: EdgeInsets.symmetric(
+        horizontal: horizontalPadding > 0 ? horizontalPadding : 12,
+        vertical: 4,
+      ),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.03),
-        borderRadius: BorderRadius.circular(8),
+        color: scheme.surfaceContainerHigh.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(11),
         border: Border.all(
-          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.05),
-          width: 0.5,
+          color: borderColor ?? scheme.outlineVariant.withValues(alpha: 0.5),
+          width: 0.7,
         ),
       ),
       child: ListView.builder(
         controller: _breadcrumbScrollController,
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         itemCount: crumbs.length,
         itemBuilder: (context, index) {
           final crumb = crumbs[index];
           final isLast = index == crumbs.length - 1;
-          
+
           return Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              GestureDetector(
+              InkWell(
+                borderRadius: BorderRadius.circular(7),
                 onTap: isLast
                     ? null
                     : () => ref.read(fileExplorerProvider.notifier).navigateTo(crumb.path),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 150),
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(4),
+                    color: isLast
+                        ? effectiveAccent.withValues(alpha: 0.14)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(7),
                   ),
                   child: Text(
                     crumb.name,
                     style: GoogleFonts.inter(
                       fontSize: 11.5,
-                      fontWeight: isLast ? FontWeight.w600 : FontWeight.w400,
-                      color: isLast ? const Color(0xFF00D4FF) : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                      fontWeight: isLast ? FontWeight.w600 : FontWeight.w500,
+                      color: isLast
+                          ? effectiveAccent
+                          : scheme.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -1716,8 +1763,8 @@ class _FileExplorerPageState extends ConsumerState<FileExplorerPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 2),
                   child: Icon(
                     LucideIcons.chevron_right,
-                    size: 11,
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
+                    size: 11.5,
+                    color: scheme.onSurfaceVariant.withValues(alpha: 0.45),
                   ),
                 ),
             ],

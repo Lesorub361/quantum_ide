@@ -3225,10 +3225,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     );
   }
 
-  /// Sleek 2-in-1 top strip inside the composer card:
-  /// 1) Razor-thin 2.5px context usage progress bar along the top edge
-  /// 2) One compact row with [Mode] [Expanded Model Selector] [Compact Context Pill]
-  /// Tap on the context pill opens the full usage telemetry sheet.
+  /// Rich Context / Token gauge bar (loved full telemetry header) stacked
+  /// cleanly above a dedicated [Mode] + [Expanded Model] strip so the model
+  /// selector NEVER overlaps the send button on narrow mobile viewports.
   Widget _buildComposerTopStrip({
     required BuildContext context,
     required RoxumChatState chatState,
@@ -3251,6 +3250,12 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
       }
     }
     final session = chatState.sessionUsage;
+    final completion = session.completionTokens > 0
+        ? session.completionTokens
+        : (last?.usage.completionTokens ?? 0);
+    final cached = session.cachedTokens > 0
+        ? session.cachedTokens
+        : (last?.usage.cachedTokens ?? 0);
     final prompt = session.promptTokens > 0
         ? session.promptTokens
         : (last?.usage.promptTokens ?? 0);
@@ -3271,33 +3276,202 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         contextEstimated = true;
       }
     }
+    var reasoning = session.reasoningTokens > 0
+        ? session.reasoningTokens
+        : (last?.usage.reasoningTokens ?? 0);
+    var reasoningEstimated = false;
+    if (reasoning == 0 && (last?.reasoningText.isNotEmpty ?? false)) {
+      reasoning = last!.reasoningText.length ~/ 4;
+      reasoningEstimated = true;
+    }
     final window = selectedModel?.contextWindowTokens ?? 0;
     final pct = window > 0 ? (currentContext / window).clamp(0.0, 1.0) : 0.0;
+    final cachePct = prompt > 0 && cached > 0
+        ? ((cached / prompt) * 100).round().clamp(0, 100)
+        : 0;
+    final showSessionSpend =
+        session.totalTokens > currentContext && currentContext > 0;
     String fmt(int v) => RoxumModelOption.formatTokenCount(v);
+
+    Widget seg(IconData icon, String label, Color color) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 11, color: color),
+        const SizedBox(width: 3),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: textColor.withValues(alpha: 0.82),
+          ),
+        ),
+      ],
+    );
 
     final barColor = pct > 0.9
         ? Colors.redAccent
         : (pct > 0.7 ? const Color(0xFFF59E0B) : accentColor);
-    final hasUsage = currentContext > 0;
+    final hasUsage =
+        currentContext > 0 || completion > 0 || reasoning > 0 || prompt > 0;
+    final subtitleParts = <String>[
+      if (hasUsage)
+        '${contextEstimated ? '~' : ''}${fmt(currentContext)} / ${fmt(window)} · ${(pct * 100).round()}% окна'
+      else
+        'окно ${fmt(window)} · ещё нет запросов',
+      if (hasUsage && showSessionSpend) 'сессия: ${fmt(session.totalTokens)}',
+      if (hasUsage && cachePct > 0) 'кэш $cachePct%',
+    ];
     final canCompact = turns.length >= 2 && !chatState.isGenerating;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (selectedModel != null)
-          LinearProgressIndicator(
-            value: hasUsage ? pct.clamp(0.02, 1.0) : 0.0,
-            minHeight: 2.5,
-            backgroundColor: textColor.withValues(alpha: 0.06),
-            valueColor: AlwaysStoppedAnimation(barColor),
-          ),
-        Container(
-          padding: const EdgeInsets.fromLTRB(8, 7, 8, 5),
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(color: textColor.withValues(alpha: 0.06)),
+          InkWell(
+            onTap: () => _showUsageTelemetrySheet(
+              context: context,
+              hasOpenRouterKey: hasOpenRouterKey,
+              accentColor: accentColor,
+              selectedModel: selectedModel,
+              currentContextTokens: currentContext,
+            ),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 7),
+              decoration: BoxDecoration(
+                color: textColor.withValues(alpha: isDark ? 0.025 : 0.02),
+                border: Border(
+                  bottom: BorderSide(color: textColor.withValues(alpha: 0.07)),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(LucideIcons.gauge, size: 12.5, color: barColor),
+                      const SizedBox(width: 5),
+                      Text(
+                        'Контекст',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: mutedColor,
+                        ),
+                      ),
+                      const Spacer(),
+                      if (hasUsage) ...[
+                        seg(
+                          LucideIcons.arrow_down,
+                          '${contextEstimated ? '~' : ''}${fmt(currentContext)}',
+                          const Color(0xFF38BDF8),
+                        ),
+                        if (cached > 0) ...[
+                          const SizedBox(width: 9),
+                          seg(
+                            LucideIcons.zap,
+                            fmt(cached),
+                            const Color(0xFF10B981),
+                          ),
+                        ],
+                        const SizedBox(width: 9),
+                        seg(
+                          LucideIcons.arrow_up,
+                          fmt(completion),
+                          const Color(0xFF22C55E),
+                        ),
+                        if (reasoning > 0) ...[
+                          const SizedBox(width: 9),
+                          seg(
+                            LucideIcons.brain,
+                            '${reasoningEstimated ? '~' : ''}${fmt(reasoning)}',
+                            const Color(0xFFA78BFA),
+                          ),
+                        ],
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: hasUsage ? pct.clamp(0.015, 1.0) : 0.0,
+                      minHeight: 3.5,
+                      backgroundColor: textColor.withValues(alpha: 0.10),
+                      valueColor: AlwaysStoppedAnimation(barColor),
+                    ),
+                  ),
+                  const SizedBox(height: 4.5),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          subtitleParts.join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 10.5, color: mutedColor),
+                        ),
+                      ),
+                      if (canCompact) ...[
+                        const SizedBox(width: 8),
+                        Tooltip(
+                          message: 'Сжать тяжёлые выводы и историю (/compact)',
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(7),
+                            onTap: () {
+                              final n = ref
+                                  .read(roxumChatProvider.notifier)
+                                  .compactSession();
+                              _showCompactToast(
+                                n > 0
+                                    ? 'Сжато старых шагов: $n'
+                                    : 'Контекст уже компактный',
+                              );
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: accentColor.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(7),
+                                border: Border.all(
+                                  color: accentColor.withValues(alpha: 0.28),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    LucideIcons.minimize_2,
+                                    size: 10.5,
+                                    color: accentColor,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    'Сжать',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: accentColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
+        // Dedicated Mode + Model strip (always full-width, zero collision with Send button)
+        Container(
+          padding: const EdgeInsets.fromLTRB(9, 6, 9, 4),
           child: Row(
             children: [
               _buildCompactModePill(
@@ -3322,98 +3496,6 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   l10n: l10n,
                 ),
               ),
-              if (selectedModel != null) ...[
-                const SizedBox(width: 6),
-                Tooltip(
-                  message: hasUsage
-                      ? 'Контекст: ${contextEstimated ? '~' : ''}${fmt(currentContext)} / ${fmt(window)} (${(pct * 100).round()}%) — нажмите для деталей'
-                      : 'Окно контекста: ${fmt(window)} — нажмите для телеметрии',
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () => _showUsageTelemetrySheet(
-                      context: context,
-                      hasOpenRouterKey: hasOpenRouterKey,
-                      accentColor: accentColor,
-                      selectedModel: selectedModel,
-                      currentContextTokens: currentContext,
-                    ),
-                    child: Container(
-                      height: 28,
-                      padding: const EdgeInsets.symmetric(horizontal: 7),
-                      decoration: BoxDecoration(
-                        color: hasUsage
-                            ? barColor.withValues(alpha: 0.11)
-                            : textColor.withValues(alpha: 0.045),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: hasUsage
-                              ? barColor.withValues(alpha: 0.28)
-                              : textColor.withValues(alpha: 0.09),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            LucideIcons.gauge,
-                            size: 11.5,
-                            color: hasUsage ? barColor : mutedColor,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            hasUsage
-                                ? '${(pct * 100).round()}%'
-                                : fmt(window),
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: hasUsage
-                                  ? barColor
-                                  : mutedColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                if (canCompact) ...[
-                  const SizedBox(width: 4),
-                  Tooltip(
-                    message: 'Сжать историю и тяжёлые выводы (/compact)',
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () {
-                        final n = ref
-                            .read(roxumChatProvider.notifier)
-                            .compactSession();
-                        _showCompactToast(
-                          n > 0
-                              ? 'Сжато старых шагов: $n'
-                              : 'Контекст уже компактный',
-                        );
-                      },
-                      child: Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: accentColor.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: accentColor.withValues(alpha: 0.22),
-                          ),
-                        ),
-                        alignment: Alignment.center,
-                        child: Icon(
-                          LucideIcons.minimize_2,
-                          size: 12.5,
-                          color: accentColor,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
             ],
           ),
         ),

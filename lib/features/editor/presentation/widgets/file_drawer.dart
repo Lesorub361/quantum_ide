@@ -82,30 +82,32 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
   }) {
     return InkWell(
       onTap: () => ref.read(fileSearchQueryProvider.notifier).state = query,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(999),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         padding: isTouchLayout
-            ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
-            : const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            ? const EdgeInsets.symmetric(horizontal: 11, vertical: 5.5)
+            : const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
         decoration: BoxDecoration(
           color: isSelected
-              ? accentColor.withValues(alpha: 0.18)
-              : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.04),
-          borderRadius: BorderRadius.circular(6),
+              ? accentColor.withValues(alpha: 0.16)
+              : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.045),
+          borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: isSelected
-                ? accentColor.withValues(alpha: 0.6)
-                : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06),
-            width: 0.6,
+                ? accentColor.withValues(alpha: 0.50)
+                : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.07),
+            width: 0.7,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
             fontSize: isTouchLayout ? 11.5 : 10.5,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-            color: isSelected ? accentColor : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+            color: isSelected
+                ? accentColor
+                : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.68),
           ),
         ),
       ),
@@ -131,7 +133,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
         color: Colors.transparent,
         child: InkWell(
           onTap: onPressed,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(8),
           hoverColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
           splashColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.12),
           child: Container(
@@ -141,10 +143,10 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
             alignment: Alignment.center,
             decoration: isActive
                 ? BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(6),
+                    color: accentColor.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: accentColor.withValues(alpha: 0.4),
+                      color: accentColor.withValues(alpha: 0.36),
                       width: 0.8,
                     ),
                   )
@@ -983,18 +985,132 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
         break;
       case 0:
       default:
+        final currentBranch = ref.watch(
+          gitProvider.select((s) => s.status?.currentBranch),
+        );
         activePanel = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Sleek Workspace Identity Banner with branch pill & quick actions
+            if (workspacePath.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHigh.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(
+                    color: scheme.outlineVariant.withValues(alpha: 0.55),
+                    width: 0.7,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        LucideIcons.folder_code,
+                        size: 14,
+                        color: accentColor,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            p.basename(workspacePath),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurface,
+                              letterSpacing: -0.15,
+                            ),
+                          ),
+                          if (currentBranch != null && currentBranch.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1.5),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    LucideIcons.git_branch,
+                                    size: 10,
+                                    color: accentColor.withValues(alpha: 0.85),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Flexible(
+                                    child: Text(
+                                      currentBranch,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w500,
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Tooltip(
+                      message: l10n.newFolder,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(7),
+                        onTap: () => showCreateDialog(context, ref, workspacePath, true),
+                        child: Padding(
+                          padding: const EdgeInsets.all(5),
+                          child: Icon(
+                            LucideIcons.folder_plus,
+                            size: 14.5,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Tooltip(
+                      message: l10n.collapseAll,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(7),
+                        onTap: () => ref
+                            .read(expandedFoldersProvider.notifier)
+                            .setExpanded({}),
+                        child: Padding(
+                          padding: const EdgeInsets.all(5),
+                          child: Icon(
+                            LucideIcons.minimize_2,
+                            size: 14,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             // Compact Filter & Quick Chips dropdown (only when filter is toggled or active)
             if (workspacePath.isNotEmpty && (_isSearchVisible || currentQuery.isNotEmpty)) ...[
               Padding(
-                padding: EdgeInsets.fromLTRB(8, isTouchLayout ? 8 : 6, 8, isTouchLayout ? 8 : 4),
+                padding: EdgeInsets.fromLTRB(8, isTouchLayout ? 6 : 5, 8, isTouchLayout ? 8 : 5),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     SizedBox(
-                      height: isTouchLayout ? 36.0 : 28.0,
+                      height: isTouchLayout ? 36.0 : 30.0,
                       child: TextField(
                         onChanged: (value) => ref.read(fileSearchQueryProvider.notifier).state = value,
                         controller: () {
@@ -1010,16 +1126,16 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                           hintText: l10n.searchFiles,
                           hintStyle: TextStyle(
                             fontSize: isTouchLayout ? 12.5 : 11.5,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
+                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.35),
                           ),
                           prefixIcon: Icon(
-                            LucideIcons.list_filter,
+                            LucideIcons.search,
                             size: isTouchLayout ? 15 : 13,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
+                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45),
                           ),
                           prefixIconConstraints: BoxConstraints(
-                            minWidth: isTouchLayout ? 32 : 26,
-                            minHeight: isTouchLayout ? 32 : 26,
+                            minWidth: isTouchLayout ? 34 : 28,
+                            minHeight: isTouchLayout ? 34 : 28,
                           ),
                           suffixIcon: currentQuery.isNotEmpty
                               ? IconButton(
@@ -1041,22 +1157,22 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                               : null,
                           isDense: true,
                           contentPadding: EdgeInsets.symmetric(
-                            vertical: isTouchLayout ? 8 : 4,
-                            horizontal: 8,
+                            vertical: isTouchLayout ? 8 : 5,
+                            horizontal: 10,
                           ),
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(6),
-                            borderSide: BorderSide(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1), width: 0.5),
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1), width: 0.6),
                           ),
                           enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(6),
-                            borderSide: BorderSide(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08), width: 0.5),
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08), width: 0.6),
                           ),
                           focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(6),
-                            borderSide: BorderSide(color: accentColor, width: 1.0),
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(color: accentColor, width: 1.1),
                           ),
-                          fillColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.04),
+                          fillColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.045),
                           filled: true,
                         ),
                         style: TextStyle(
@@ -1065,7 +1181,7 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                         ),
                       ),
                     ),
-                    SizedBox(height: isTouchLayout ? 8 : 4),
+                    SizedBox(height: isTouchLayout ? 8 : 5),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       physics: const BouncingScrollPhysics(),
@@ -1091,6 +1207,33 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                           const SizedBox(width: 6),
                           _buildFilterChip(
                             ref,
+                            'Web',
+                            '.html',
+                            currentQuery == '.html',
+                            accentColor: accentColor,
+                            isTouchLayout: isTouchLayout,
+                          ),
+                          const SizedBox(width: 6),
+                          _buildFilterChip(
+                            ref,
+                            'JS/TS',
+                            '.js',
+                            currentQuery == '.js',
+                            accentColor: accentColor,
+                            isTouchLayout: isTouchLayout,
+                          ),
+                          const SizedBox(width: 6),
+                          _buildFilterChip(
+                            ref,
+                            'Kotlin',
+                            '.kt',
+                            currentQuery == '.kt',
+                            accentColor: accentColor,
+                            isTouchLayout: isTouchLayout,
+                          ),
+                          const SizedBox(width: 6),
+                          _buildFilterChip(
+                            ref,
                             'YAML',
                             '.yaml',
                             currentQuery == '.yaml',
@@ -1106,22 +1249,13 @@ class FileDrawerState extends ConsumerState<FileDrawer> {
                             accentColor: accentColor,
                             isTouchLayout: isTouchLayout,
                           ),
-                          const SizedBox(width: 6),
-                          _buildFilterChip(
-                            ref,
-                            'Web',
-                            '.html',
-                            currentQuery == '.html',
-                            accentColor: accentColor,
-                            isTouchLayout: isTouchLayout,
-                          ),
                         ],
                       ),
                     ),
                   ],
                 ),
               ),
-              Divider(height: 1, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)),
+              Divider(height: 1, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08)),
             ],
             if (workspacePath.isNotEmpty)
               Expanded(

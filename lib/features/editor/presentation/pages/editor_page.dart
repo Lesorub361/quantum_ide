@@ -224,7 +224,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
             children: [
               if (!_isZenMode)
                 Container(
-                  height: 30,
+                  height: 28,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   decoration: BoxDecoration(
                     color: _palette?.panel ?? Theme.of(context).colorScheme.surfaceContainerLow,
@@ -233,7 +233,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                         color:
                             _palette?.border ??
                             Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06),
-                        width: 0.8,
+                        width: 0.7,
                       ),
                     ),
                   ),
@@ -243,64 +243,61 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                         child: Breadcrumbs(
                           path: activeFile.path,
                           workspacePath: workspacePath,
-                          backgroundColor:
-                              _palette?.panel ?? Theme.of(context).colorScheme.surfaceContainerLow,
+                          backgroundColor: Colors.transparent,
                           borderColor: Colors.transparent,
                           accentColor: _palette?.accent,
                           textColor: _palette?.foreground,
                         ),
                       ),
-                      IconButton(
-                        icon: const Icon(
-                          LucideIcons.command,
-                          size: 13.5,
-                          color: Color(0xFF94A3B8),
+                      ...[
+                        (
+                          icon: LucideIcons.command,
+                          tooltip: AppLocalizations.of(context)!.commandPalette,
+                          onTap: () => QuickSwitcherDialog.show(
+                            context,
+                            initialMode: SwitcherMode.commands,
+                          ),
                         ),
-                        padding: const EdgeInsets.symmetric(horizontal: 5),
-                        constraints: const BoxConstraints(),
-                        onPressed: () => QuickSwitcherDialog.show(
-                          context,
-                          initialMode: SwitcherMode.commands,
+                        (
+                          icon: LucideIcons.wand_sparkles,
+                          tooltip: AppLocalizations.of(context)!.formatCode,
+                          onTap: () => ref
+                              .read(editorProvider.notifier)
+                              .formatActiveFile(),
                         ),
-                        tooltip: AppLocalizations.of(context)!.commandPalette,
-                      ),
-                      IconButton(
-                        icon: const Icon(
-                          LucideIcons.wand_sparkles,
-                          size: 13.5,
-                          color: Color(0xFF94A3B8),
+                        (
+                          icon: LucideIcons.search,
+                          tooltip: AppLocalizations.of(context)!.quickSearch,
+                          onTap: () => QuickSwitcherDialog.show(
+                            context,
+                            initialMode: SwitcherMode.files,
+                          ),
                         ),
-                        padding: const EdgeInsets.symmetric(horizontal: 5),
-                        constraints: const BoxConstraints(),
-                        onPressed: () => ref
-                            .read(editorProvider.notifier)
-                            .formatActiveFile(),
-                        tooltip: AppLocalizations.of(context)!.formatCode,
-                      ),
-                      IconButton(
-                        icon: const Icon(
-                          LucideIcons.search,
-                          size: 13.5,
-                          color: Color(0xFF94A3B8),
+                        (
+                          icon: LucideIcons.maximize_2,
+                          tooltip: AppLocalizations.of(context)!.zenMode,
+                          onTap: () => _toggleZenMode(ref),
                         ),
-                        padding: const EdgeInsets.symmetric(horizontal: 5),
-                        constraints: const BoxConstraints(),
-                        onPressed: () => QuickSwitcherDialog.show(
-                          context,
-                          initialMode: SwitcherMode.files,
+                      ].map(
+                        (a) => Tooltip(
+                          message: a.tooltip,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(6),
+                            onTap: a.onTap,
+                            child: SizedBox(
+                              width: 26,
+                              height: 24,
+                              child: Icon(
+                                a.icon,
+                                size: 13.5,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant
+                                    .withValues(alpha: 0.8),
+                              ),
+                            ),
+                          ),
                         ),
-                        tooltip: AppLocalizations.of(context)!.quickSearch,
-                      ),
-                      IconButton(
-                        icon: const Icon(
-                          LucideIcons.maximize_2,
-                          size: 13.5,
-                          color: Color(0xFF94A3B8),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 5),
-                        constraints: const BoxConstraints(),
-                        onPressed: () => _toggleZenMode(ref),
-                        tooltip: AppLocalizations.of(context)!.zenMode,
                       ),
                     ],
                   ),
@@ -1138,16 +1135,21 @@ class _EditorPageState extends ConsumerState<EditorPage> {
         ),
       ],
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        width: 32,
+        height: 32,
+        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.04),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08)),
+          color: Theme.of(context).colorScheme.surfaceContainerHigh.withValues(alpha: 0.62),
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.55),
+            width: 0.8,
+          ),
         ),
-        child: const Icon(
+        child: Icon(
           LucideIcons.ellipsis,
           size: 15,
-          color: Color(0xFF94A3B8),
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
       ),
     );

@@ -1737,10 +1737,10 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
     final scheme = Theme.of(context).colorScheme;
     final accentColor = scheme.primary;
 
-    final verticalPad = isTouchLayout ? 6.5 : 4.5;
+    final verticalPad = isTouchLayout ? 7.0 : 4.5;
     final iconSize = isTouchLayout ? 16.0 : 15.0;
     final chevronSize = isTouchLayout ? 13.5 : 12.5;
-    final indentWidth = isTouchLayout ? 12.0 : 13.0;
+    final indentWidth = isTouchLayout ? 12.5 : 13.0;
 
     final indentGuides = <Widget>[];
     if (widget.depth > 0) {
@@ -1750,7 +1750,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
         indentGuides.add(
           _GuideSegment(
             width: indentWidth,
-            lineColor: scheme.onSurface.withValues(alpha: 0.11),
+            lineColor: scheme.onSurface.withValues(alpha: 0.09),
             showVertical: showLine,
             isNodeConnector: isNodeConnector,
             isLast: widget.isLast,
@@ -1762,7 +1762,7 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
     final rowBgColor = isSelected
         ? accentColor.withValues(alpha: 0.18)
         : isActiveFile
-            ? accentColor.withValues(alpha: 0.12)
+            ? accentColor.withValues(alpha: 0.13)
             : _isHovered
                 ? scheme.onSurface.withValues(alpha: 0.045)
                 : Colors.transparent;
@@ -1771,9 +1771,9 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
       onEnter: (_) => setState(() => _isHovered = true),
       onExit: (_) => setState(() => _isHovered = false),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 0.5),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.0),
         child: InkWell(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(10),
           onTap: () async {
           if (HardwareKeyboard.instance.isControlPressed || HardwareKeyboard.instance.isMetaPressed) {
             final selected = {...ref.read(selectedPathsProvider)};
@@ -1811,9 +1811,18 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
         onLongPress: () => _showBottomSheetMenu(context, ref),
         onSecondaryTapUp: (details) => _showDesktopContextMenu(context, ref, details.globalPosition),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(10),
           child: Container(
-            color: rowBgColor,
+            decoration: BoxDecoration(
+              color: rowBgColor,
+              borderRadius: BorderRadius.circular(10),
+              border: isActiveFile
+                  ? Border.all(
+                      color: accentColor.withValues(alpha: 0.24),
+                      width: 0.7,
+                    )
+                  : null,
+            ),
             padding: EdgeInsets.only(right: isTouchLayout ? 2.0 : 4.0),
             child: IntrinsicHeight(
               child: Row(
@@ -1821,16 +1830,16 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                 children: [
                   if (isActiveFile)
                     Container(
-                      width: 2.5,
-                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      width: 3.0,
+                      margin: const EdgeInsets.symmetric(vertical: 5),
                       decoration: BoxDecoration(
                         color: accentColor,
                         borderRadius: BorderRadius.circular(999),
                       ),
                     )
                   else
-                    const SizedBox(width: 2.5),
-                  SizedBox(width: isTouchLayout ? 3.5 : 2.5),
+                    const SizedBox(width: 3.0),
+                  SizedBox(width: isTouchLayout ? 4.0 : 3.0),
                   if (widget.depth > 0)
                     Row(
                       mainAxisSize: MainAxisSize.min,
@@ -1857,10 +1866,22 @@ class _FileTreeNodeState extends ConsumerState<FileTreeNode> {
                               widget.isDirectory,
                               isExpanded,
                             );
-                            return Icon(
-                              iconInfo.icon,
-                              size: iconSize,
-                              color: iconInfo.color,
+                            final tintedBadge = isActiveFile || (widget.isDirectory && isExpanded);
+                            return Container(
+                              width: isTouchLayout ? 22 : 20,
+                              height: isTouchLayout ? 22 : 20,
+                              decoration: tintedBadge
+                                  ? BoxDecoration(
+                                      color: iconInfo.color.withValues(alpha: 0.13),
+                                      borderRadius: BorderRadius.circular(6),
+                                    )
+                                  : null,
+                              alignment: Alignment.center,
+                              child: Icon(
+                                iconInfo.icon,
+                                size: iconSize,
+                                color: iconInfo.color,
+                              ),
                             );
                           }(),
                           SizedBox(width: isTouchLayout ? 7 : 6),

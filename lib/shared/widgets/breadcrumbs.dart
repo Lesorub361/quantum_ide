@@ -39,11 +39,12 @@ class Breadcrumbs extends StatelessWidget {
       }
     }
 
-    final parts = relativePath.split(p.separator);
+    final parts = relativePath.split(p.separator).where((s) => s.isNotEmpty).toList();
+    if (parts.isEmpty) return const SizedBox.shrink();
 
     return Container(
-      height: 30,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      height: 26,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(
         color: effectiveBg,
         border: Border(
@@ -58,11 +59,11 @@ class Breadcrumbs extends StatelessWidget {
         physics: const BouncingScrollPhysics(),
         itemCount: parts.length,
         separatorBuilder: (context, index) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 2),
           child: Icon(
             LucideIcons.chevron_right,
             size: 11,
-            color: effectiveAccent.withValues(alpha: 0.45),
+            color: effectiveFg.withValues(alpha: 0.35),
           ),
         ),
         itemBuilder: (context, index) {
@@ -70,37 +71,24 @@ class Breadcrumbs extends StatelessWidget {
           final name = parts[index];
           final iconInfo = isLast
               ? FileIconHelper.getIconInfo(name, false)
-              : const FileIconInfo(LucideIcons.folder, Color(0xFFFFB800));
+              : const FileIconInfo(LucideIcons.folder, Color(0xFFF59E0B));
 
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: isLast
-                    ? effectiveAccent.withValues(alpha: 0.10)
-                    : effectiveFg.withValues(alpha: 0.03),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                  color: isLast
-                      ? effectiveAccent.withValues(alpha: 0.28)
-                      : Colors.transparent,
-                  width: 0.6,
-                ),
-              ),
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox(
-                    width: 17,
-                    height: 17,
+                    width: 15,
+                    height: 15,
                     child: Center(
                       child: Icon(
                         iconInfo.icon,
-                        size: iconInfo.displaySize(12.5),
+                        size: iconInfo.displaySize(12),
                         color: isLast
                             ? iconInfo.color
-                            : const Color(0xFFFFB800).withValues(alpha: 0.75),
+                            : effectiveFg.withValues(alpha: 0.55),
                       ),
                     ),
                   ),
@@ -110,8 +98,8 @@ class Breadcrumbs extends StatelessWidget {
                     style: GoogleFonts.jetBrainsMono(
                       fontSize: 11,
                       color: isLast
-                          ? effectiveFg
-                          : effectiveFg.withValues(alpha: 0.65),
+                          ? effectiveFg.withValues(alpha: 0.92)
+                          : effectiveFg.withValues(alpha: 0.55),
                       fontWeight: isLast ? FontWeight.w600 : FontWeight.w400,
                       letterSpacing: -0.2,
                     ),

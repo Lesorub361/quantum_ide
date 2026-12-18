@@ -4,6 +4,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
+import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/core/utils/file_icon_helper.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/inline_ai_edit_sheet.dart';
@@ -26,80 +27,75 @@ class EditorAppBarTitle extends ConsumerWidget {
       return s.openFiles[idx];
     }));
 
-    if (activeFile == null) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
-            decoration: BoxDecoration(
-              color: scheme.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: scheme.primary.withValues(alpha: 0.25)),
+    final workspacePath = ref.watch(
+      workspaceProvider.select((s) => s.currentPath),
+    );
+    final projectName = (workspacePath != null && workspacePath.isNotEmpty)
+        ? p.basename(workspacePath)
+        : 'QuantumIDE';
+
+    return Tooltip(
+      message: 'Быстрый переход к файлу (Ctrl+P)',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => QuickSwitcherDialog.show(
+          context,
+          initialMode: SwitcherMode.files,
+        ),
+        child: Container(
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh.withValues(alpha: 0.58),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: 0.55),
+              width: 0.8,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(LucideIcons.sparkles, size: 12, color: scheme.primary),
-                const SizedBox(width: 6),
-                Text(
-                  'QuantumIDE',
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                activeFile == null ? LucideIcons.sparkles : LucideIcons.folder_code,
+                size: 13.5,
+                color: scheme.primary,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  projectName,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
                   style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface,
+                    letterSpacing: -0.15,
+                  ),
+                ),
+              ),
+              if (activeFile?.isModified ?? false) ...[
+                const SizedBox(width: 6),
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
                     color: scheme.primary,
-                    letterSpacing: -0.2,
+                    shape: BoxShape.circle,
                   ),
                 ),
               ],
-            ),
-          ),
-        ],
-      );
-    }
-
-    final iconInfo = FileIconHelper.getIconInfo(activeFile.name, false);
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(
-          width: 20,
-          height: 20,
-          child: Center(
-            child: Icon(
-              iconInfo.icon,
-              size: iconInfo.displaySize(14),
-              color: iconInfo.color,
-            ),
+              const SizedBox(width: 6),
+              Icon(
+                LucideIcons.search,
+                size: 12,
+                color: scheme.onSurfaceVariant.withValues(alpha: 0.65),
+              ),
+            ],
           ),
         ),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            activeFile.name,
-            overflow: TextOverflow.ellipsis,
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: scheme.onSurface,
-              letterSpacing: -0.15,
-            ),
-          ),
-        ),
-        if (activeFile.isModified) ...[
-          const SizedBox(width: 6),
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              color: scheme.primary,
-              shape: BoxShape.circle,
-            ),
-          ),
-        ],
-      ],
+      ),
     );
   }
 }
@@ -251,12 +247,12 @@ class _EditorTabBarState extends ConsumerState<EditorTabBar> {
     _ensureActiveTabVisible(openFiles[safeActiveIdx].path, openFiles.length);
 
     return Container(
-      height: 38,
+      height: 36,
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
         border: Border(
-          top: BorderSide(color: scheme.outlineVariant, width: 0.7),
-          bottom: BorderSide(color: scheme.outlineVariant, width: 0.8),
+          top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.55), width: 0.7),
+          bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.65), width: 0.8),
         ),
       ),
       child: Row(
@@ -266,8 +262,9 @@ class _EditorTabBarState extends ConsumerState<EditorTabBar> {
               controller: _scrollController,
               scrollDirection: Axis.horizontal,
               physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (int index = 0; index < openFiles.length; index++)
                     _buildTabItem(
@@ -284,9 +281,9 @@ class _EditorTabBarState extends ConsumerState<EditorTabBar> {
           ),
           Container(
             width: 1,
-            height: 20,
+            height: 18,
             margin: const EdgeInsets.only(right: 6),
-            color: scheme.outlineVariant.withValues(alpha: 0.65),
+            color: scheme.outlineVariant.withValues(alpha: 0.55),
           ),
           Padding(
             padding: const EdgeInsets.only(right: 4),
@@ -297,15 +294,13 @@ class _EditorTabBarState extends ConsumerState<EditorTabBar> {
                 onTap: () =>
                     InlineAiEditSheet.show(context, openFiles[safeActiveIdx]),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4.5,
-                  ),
+                  height: 25,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                   decoration: BoxDecoration(
-                    color: scheme.primary.withValues(alpha: 0.14),
+                    color: scheme.primary.withValues(alpha: 0.13),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: scheme.primary.withValues(alpha: 0.35),
+                      color: scheme.primary.withValues(alpha: 0.30),
                       width: 0.8,
                     ),
                   ),
@@ -314,7 +309,7 @@ class _EditorTabBarState extends ConsumerState<EditorTabBar> {
                     children: [
                       Icon(
                         LucideIcons.sparkles,
-                        size: 12,
+                        size: 11.5,
                         color: scheme.primary,
                       ),
                       const SizedBox(width: 4),
@@ -341,12 +336,17 @@ class _EditorTabBarState extends ConsumerState<EditorTabBar> {
                 initialMode: SwitcherMode.files,
               ),
               child: Container(
-                padding: const EdgeInsets.all(5.5),
+                width: 25,
+                height: 25,
                 decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh.withValues(alpha: 0.7),
+                  color: scheme.surfaceContainerHigh.withValues(alpha: 0.65),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: scheme.outlineVariant, width: 0.7),
+                  border: Border.all(
+                    color: scheme.outlineVariant.withValues(alpha: 0.55),
+                    width: 0.7,
+                  ),
                 ),
+                alignment: Alignment.center,
                 child: Icon(LucideIcons.plus, size: 13, color: scheme.primary),
               ),
             ),
@@ -380,39 +380,48 @@ class _EditorTabBarState extends ConsumerState<EditorTabBar> {
         onLongPressStart: (details) =>
             _showTabContextMenu(context, ref, index, details.globalPosition),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
+          duration: const Duration(milliseconds: 140),
           curve: Curves.easeOutCubic,
-          margin: const EdgeInsets.only(right: 4),
-          padding: const EdgeInsets.symmetric(horizontal: 9),
+          margin: const EdgeInsets.fromLTRB(0, 3, 4, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
-            color: isActive ? scheme.surfaceContainerHigh : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: isActive
-                  ? scheme.primary.withValues(alpha: 0.5)
-                  : Colors.transparent,
-              width: isActive ? 1.0 : 0.8,
-            ),
+            color: isActive
+                ? scheme.surfaceContainerHigh.withValues(alpha: 0.92)
+                : Colors.transparent,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(9)),
+            border: isActive
+                ? Border(
+                    top: BorderSide(color: scheme.primary, width: 2.0),
+                    left: BorderSide(
+                      color: scheme.outlineVariant.withValues(alpha: 0.45),
+                      width: 0.7,
+                    ),
+                    right: BorderSide(
+                      color: scheme.outlineVariant.withValues(alpha: 0.45),
+                      width: 0.7,
+                    ),
+                  )
+                : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
-                width: 19,
-                height: 19,
+                width: 18,
+                height: 18,
                 child: Center(
                   child: Icon(
                     iconInfo.icon,
                     size: iconInfo.displaySize(13.5),
                     color: isActive
                         ? iconInfo.color
-                        : iconInfo.color.withValues(alpha: 0.85),
+                        : iconInfo.color.withValues(alpha: 0.75),
                   ),
                 ),
               ),
-              const SizedBox(width: 5),
+              const SizedBox(width: 5.5),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 185),
+                constraints: const BoxConstraints(maxWidth: 165),
                 child: Text(
                   file.name,
                   maxLines: 1,
@@ -423,7 +432,7 @@ class _EditorTabBarState extends ConsumerState<EditorTabBar> {
                     fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
                     color: isActive
                         ? scheme.onSurface
-                        : scheme.onSurfaceVariant,
+                        : scheme.onSurfaceVariant.withValues(alpha: 0.78),
                     letterSpacing: -0.2,
                   ),
                 ),
@@ -446,10 +455,10 @@ class _EditorTabBarState extends ConsumerState<EditorTabBar> {
                   padding: const EdgeInsets.all(3),
                   child: Icon(
                     LucideIcons.x,
-                    size: 12,
+                    size: 11.5,
                     color: isActive
                         ? scheme.onSurfaceVariant
-                        : scheme.onSurfaceVariant.withValues(alpha: 0.55),
+                        : scheme.onSurfaceVariant.withValues(alpha: 0.48),
                   ),
                 ),
               ),
