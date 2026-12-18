@@ -415,4 +415,197 @@ class QuantumCoreBridge {
       calloc.free(ptr);
     }
   }
+
+  Future<QcSemanticSearchResult?> semanticSearch({
+    required String workspace,
+    required String query,
+    int maxResults = 10,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'workspace': workspace,
+      'query': query,
+      'max_results': maxResults,
+    });
+    final libPath = _overrideLibraryPath;
+    final raw = await Isolate.run(
+      () => _callOneArg(
+        libPath,
+        payload,
+        (b, p) => b.qc_semantic_search_json(p),
+      ),
+    );
+    if (raw == null) return null;
+    return QcSemanticSearchResult.fromJson(
+      jsonDecode(raw) as Map<String, dynamic>,
+    );
+  }
+
+  Future<QcRepoMapResult?> repoMap({
+    required String workspace,
+    String focus = '',
+    int maxFiles = 30,
+    int maxChars = 4000,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'workspace': workspace,
+      'focus': focus,
+      'max_files': maxFiles,
+      'max_chars': maxChars,
+    });
+    final libPath = _overrideLibraryPath;
+    final raw = await Isolate.run(
+      () => _callOneArg(libPath, payload, (b, p) => b.qc_repo_map_json(p)),
+    );
+    if (raw == null) return null;
+    return QcRepoMapResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+  }
+
+  Future<QcReplaceSymbolResult?> replaceSymbol({
+    required String filePath,
+    required String symbolName,
+    required String replacement,
+    bool dryRun = false,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'file_path': filePath,
+      'symbol_name': symbolName,
+      'replacement': replacement,
+      'dry_run': dryRun,
+    });
+    final libPath = _overrideLibraryPath;
+    final raw = await Isolate.run(
+      () => _callOneArg(
+        libPath,
+        payload,
+        (b, p) => b.qc_replace_symbol_json(p),
+      ),
+    );
+    if (raw == null) return null;
+    return QcReplaceSymbolResult.fromJson(
+      jsonDecode(raw) as Map<String, dynamic>,
+    );
+  }
+
+  Future<QcSecurityAuditResult?> securityAudit(String workspacePath) async {
+    if (!isAvailable) return null;
+    final libPath = _overrideLibraryPath;
+    final raw = await Isolate.run(
+      () => _callOneArg(
+        libPath,
+        workspacePath,
+        (b, p) => b.qc_security_audit_json(p),
+      ),
+    );
+    if (raw == null) return null;
+    return QcSecurityAuditResult.fromJson(
+      jsonDecode(raw) as Map<String, dynamic>,
+    );
+  }
+
+  Future<QcCrashReport?> crashAnalyze({
+    required String logText,
+    String? packageName,
+    int maxFindings = 6,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'log_text': logText,
+      if (packageName != null && packageName.isNotEmpty)
+        'package_name': packageName,
+      'max_findings': maxFindings,
+    });
+    final libPath = _overrideLibraryPath;
+    final raw = await Isolate.run(
+      () =>
+          _callOneArg(libPath, payload, (b, p) => b.qc_crash_analyze_json(p)),
+    );
+    if (raw == null) return null;
+    return QcCrashReport.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+  }
+
+  QcAxmlManifest? parseAxmlSync(Uint8List bytes) {
+    final b = _ensureBindings();
+    if (b == null || bytes.isEmpty) return null;
+    final ptr = calloc<ffi.Uint8>(bytes.length);
+    try {
+      ptr.asTypedList(bytes.length).setAll(0, bytes);
+      final outPtr = b.qc_axml_parse_json(ptr, bytes.length);
+      if (outPtr == ffi.nullptr) return null;
+      final raw = outPtr.cast<Utf8>().toDartString();
+      b.qc_free_string(outPtr);
+      return QcAxmlManifest.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } finally {
+      calloc.free(ptr);
+    }
+  }
+
+  Future<({QcPixelDiffStats stats, Uint8List? diffRgba})?> pixelDiffRgba({
+    required Uint8List beforeRgba,
+    required Uint8List afterRgba,
+    required int width,
+    required int height,
+    int threshold = 24,
+    bool buildDiffRgba = true,
+  }) async {
+    if (!isAvailable) return null;
+    final expected = width * height * 4;
+    if (expected <= 0 ||
+        beforeRgba.length != expected ||
+        afterRgba.length != expected) {
+      return null;
+    }
+    final libPath = _overrideLibraryPath;
+    return Isolate.run(() {
+      final lib = _openLibrary(overridePath: libPath);
+      if (lib == null) return null;
+      final b = QuantumCoreBindings(lib);
+      final bPtr = calloc<ffi.Uint8>(expected);
+      final aPtr = calloc<ffi.Uint8>(expected);
+      final outPtr = buildDiffRgba ? calloc<ffi.Uint8>(expected) : ffi.nullptr;
+      try {
+        bPtr.asTypedList(expected).setAll(0, beforeRgba);
+        aPtr.asTypedList(expected).setAll(0, afterRgba);
+        final jsonPtr = b.qc_pixel_diff_rgba_json(
+          bPtr,
+          aPtr,
+          width,
+          height,
+          threshold.clamp(0, 255),
+          outPtr,
+        );
+        if (jsonPtr == ffi.nullptr) return null;
+        final raw = jsonPtr.cast<Utf8>().toDartString();
+        b.qc_free_string(jsonPtr);
+        final stats = QcPixelDiffStats.fromJson(
+          jsonDecode(raw) as Map<String, dynamic>,
+        );
+        Uint8List? diffBytes;
+        if (buildDiffRgba && outPtr != ffi.nullptr) {
+          diffBytes = Uint8List.fromList(outPtr.asTypedList(expected));
+        }
+        return (stats: stats, diffRgba: diffBytes);
+      } finally {
+        calloc.free(bPtr);
+        calloc.free(aPtr);
+        if (outPtr != ffi.nullptr) calloc.free(outPtr);
+      }
+    });
+  }
+
+  Future<QcGitFastInfo?> gitFastInfo(String workspacePath) async {
+    if (!isAvailable) return null;
+    final libPath = _overrideLibraryPath;
+    final raw = await Isolate.run(
+      () => _callOneArg(
+        libPath,
+        workspacePath,
+        (b, p) => b.qc_git_fast_info_json(p),
+      ),
+    );
+    if (raw == null) return null;
+    return QcGitFastInfo.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+  }
 }

@@ -7,14 +7,20 @@ import 'package:archive/archive.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:quantum_agent/quantum_agent.dart' as qa;
 import 'package:quantum_ide/core/models/chat_models.dart';
+import 'package:quantum_ide/features/agent/data/agent_engine.dart';
 import 'package:quantum_ide/core/services/runtime/resilient_http.dart';
 import 'package:quantum_ide/core/services/workspace_path_resolver.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_next_gen_tools.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/smart_model_router.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_genui_surface.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_modern_cards.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_pro_suite_tools.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_tool_catalog.dart';
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/features/providers/data/anthropic_provider.dart';
 import 'package:quantum_ide/features/providers/data/gemini_provider.dart';
 import 'package:quantum_ide/features/providers/data/openai_responses_provider.dart';
@@ -709,6 +715,220 @@ buildTypes {
         expect(isAgenticToolDeferredByDefault(name), isTrue, reason: '$name should be deferred');
       }
       expect(isUiPreviewToolName('webInteract'), isTrue);
+    });
+  });
+
+  group('Vision / safety screening fallback', () {
+    test('stripSyntheticVisualFollowUps strips only synthetic preview images and preserves user photos', () {
+      final userPhoto = ChatMessage(
+        id: 'u-photo',
+        role: MessageRole.user,
+        content: 'Проверь мой макет',
+        imageDataUrls: const ['data:image/png;base64,AAA='],
+        createdAt: DateTime(2026),
+      );
+      final syntheticPreview = ChatMessage(
+        id: 'syn-preview',
+        role: MessageRole.user,
+        content: '[Visual self-check — rendered UI preview]\nInspect carefully',
+        imageDataUrls: const ['data:image/png;base64,BBB='],
+        createdAt: DateTime(2026),
+      );
+      final messages = <qa.Message>[
+        qa.Message.user(userPhoto.content, meta: userPhoto),
+        qa.Message.user(syntheticPreview.content, meta: syntheticPreview),
+      ];
+
+      expect(AgentEngine.stripSyntheticVisualFollowUps(messages), isTrue);
+
+      final keptUser = messages[0].meta as ChatMessage;
+      expect(keptUser.imageDataUrls, ['data:image/png;base64,AAA=']);
+      expect(keptUser.content, 'Проверь мой макет');
+
+      final strippedPreview = messages[1].meta as ChatMessage;
+      expect(strippedPreview.imageDataUrls, isEmpty);
+      expect(messages[1].content, contains('[Visual self-check image omitted'));
+
+      // Second pass returns false because no synthetic images remain.
+      expect(AgentEngine.stripSyntheticVisualFollowUps(messages), isFalse);
+    });
+  });
+
+  group('v2.0 Next-Gen tools', () {
+    RoxumModelOption model(
+      String id,
+      String provider, {
+      bool free = false,
+      String key = 'k',
+      String url = 'https://api.example.com/v1',
+    }) => RoxumModelOption(
+      id: id,
+      name: id,
+      provider: provider,
+      url: url,
+      apiKey: key,
+      model: 'm-$id',
+      method: RoxumToolCallingMethod.openAiCompatible,
+      isFree: free,
+    );
+
+    test('FallbackChainBuilder is cost-safe and prefers other providers', () {
+      final primary = model('p', 'OpenRouter', free: true);
+      final chain = FallbackChainBuilder.build(
+        primary: primary,
+        available: [
+          primary,
+          model('paid', 'OpenAI'), // paid -> must never be picked for a free primary
+          model('groq', 'Groq', free: true),
+          model('or2', 'OpenRouter', free: true),
+          model('nokey', 'Mistral', free: true, key: ''),
+          model('local', 'Ollama', free: true, key: '', url: 'http://127.0.0.1:11434/v1'),
+        ],
+      );
+      expect(chain.map((m) => m.id), ['groq', 'or2']);
+    });
+
+    test('FallbackChainBuilder allows paid backups for a paid primary and caps length', () {
+      final primary = model('p', 'OpenAI');
+      final chain = FallbackChainBuilder.build(
+        primary: primary,
+        available: [
+          primary,
+          model('a', 'Anthropic'),
+          model('b', 'Groq', free: true),
+          model('c', 'Mistral'),
+        ],
+        maxFallbacks: 2,
+      );
+      expect(chain.length, 2);
+      expect(chain.map((m) => m.id), isNot(contains('p')));
+      expect(FallbackChainBuilder.build(primary: primary, available: [primary], maxFallbacks: 2), isEmpty);
+    });
+
+    test('next-gen tools are registered, deferred, and previewable', () {
+      for (final name in const ['repoMap', 'docsLookup', 'pixelDiff', 'crashAnalyze', 'mcpServe', 'stepCheckpoints', 'debugInspect', 'replaceSymbol']) {
+        expect(agenticToolSpecs.any((s) => s.name == name), isTrue, reason: name);
+        expect(isAgenticToolDeferredByDefault(name), isTrue, reason: name);
+      }
+      expect(isUiPreviewToolName('pixelDiff'), isTrue);
+      expect(isAgenticWriteTool('mcpServe'), isTrue);
+      expect(isAgenticWriteTool('stepCheckpoints'), isTrue);
+      expect(isAgenticWriteTool('replaceSymbol'), isTrue);
+      // Verify FFI bridge web-stub / model parsing contracts compile cleanly.
+      expect(QuantumCoreBridge.instance, isNotNull);
+      final axml = QcAxmlManifest.fromJson({
+        'ok': true,
+        'package': 'com.demo.app',
+        'version_code': 42,
+        'version_name': '2.0.0',
+        'min_sdk': 24,
+        'target_sdk': 36,
+        'permissions': ['android.permission.INTERNET'],
+      });
+      expect(axml.packageName, 'com.demo.app');
+      expect(axml.versionCode, 42);
+      final gfi = QcGitFastInfo.fromJson({
+        'ok': true,
+        'is_repo': true,
+        'branch': 'main',
+        'head_sha': 'abc1234567',
+        'short_sha': 'abc1234',
+        'branches': ['main', 'dev'],
+        'tracked_count': 12,
+      });
+      expect(gfi.branch, 'main');
+      expect(gfi.trackedCount, 12);
+    });
+
+    test('RoxumNextGen.stepCheckpoints lists, diffs, and rolls back steps', () async {
+      final tmp = await Directory.systemTemp.createTemp('quantum_ng_cp_');
+      try {
+        final f = File(p.join(tmp.path, 'main.dart'))..writeAsStringSync('step0\n');
+        final mgr = qa.StepCheckpointManager(tmp.path, 'turn_demo');
+        f.writeAsStringSync('step1\n');
+        mgr.recordEdit(
+          step: 1,
+          relPath: 'main.dart',
+          existedBefore: true,
+          beforeContent: 'step0\n',
+          afterContent: 'step1\n',
+        );
+        f.writeAsStringSync('step2\n');
+        mgr.recordEdit(
+          step: 2,
+          relPath: 'main.dart',
+          existedBefore: true,
+          beforeContent: 'step1\n',
+          afterContent: 'step2\n',
+        );
+
+        final listed = await RoxumNextGen.stepCheckpoints(tmp.path, action: 'list');
+        expect(listed, contains('Шаг 1'));
+        expect(listed, contains('Шаг 2'));
+
+        final diff = await RoxumNextGen.stepCheckpoints(tmp.path, action: 'diff', step: 2);
+        expect(diff, contains('+ step2'));
+
+        final rolled = await RoxumNextGen.stepCheckpoints(tmp.path, action: 'rollback', step: 1);
+        expect(rolled, contains('restored 1 file(s)'));
+        expect(f.readAsStringSync(), 'step1\n');
+      } finally {
+        await tmp.delete(recursive: true);
+      }
+    });
+
+    test('crashAnalyze reads a saved log file and stays inside the workspace', () async {
+      final tmp = await Directory.systemTemp.createTemp('quantum_crash_');
+      try {
+        await File(p.join(tmp.path, 'crash.log')).writeAsString(
+          'E AndroidRuntime: FATAL EXCEPTION: main\n'
+          'E AndroidRuntime: java.lang.IllegalStateException: boom\n'
+          'E AndroidRuntime: \tat com.example.app.Main.run(Main.kt:5)\n',
+        );
+        final ok = await RoxumNextGen.crashAnalyze(tmp.path, source: 'file', file: 'crash.log');
+        expect(ok, contains('IllegalStateException'));
+        expect(ok, contains('com.example.app.Main.run'));
+        final escape = await RoxumNextGen.crashAnalyze(tmp.path, source: 'file', file: '../../etc/passwd');
+        expect(escape, contains('outside the workspace'));
+      } finally {
+        await tmp.delete(recursive: true);
+      }
+    });
+
+    test('repoMap focus surfaces relevant files first', () async {
+      final tmp = await Directory.systemTemp.createTemp('quantum_repomap_');
+      try {
+        await Directory(p.join(tmp.path, 'lib')).create(recursive: true);
+        for (var i = 0; i < 6; i++) {
+          await File(p.join(tmp.path, 'lib', 'widget_$i.dart')).writeAsString('class Widget$i {}\n');
+        }
+        await File(p.join(tmp.path, 'lib', 'payment_gateway.dart'))
+            .writeAsString('class PaymentGateway { void charge() {} }\n');
+        final map = await RoxumNextGen.repoMap(tmp.path, focus: 'payment charge', maxFiles: 3);
+        expect(map, contains('payment_gateway.dart'));
+      } finally {
+        await tmp.delete(recursive: true);
+      }
+    });
+
+    test('hybrid semanticSearch still finds the RU/EN concept and stays deterministic', () async {
+      final tmp = await Directory.systemTemp.createTemp('quantum_hybrid_');
+      try {
+        await Directory(p.join(tmp.path, 'lib')).create(recursive: true);
+        await File(p.join(tmp.path, 'lib', 'auth_service.dart')).writeAsString(
+          'class AuthService {\n  Future<String?> refreshAccessToken() async => "t";\n}\n',
+        );
+        await File(p.join(tmp.path, 'lib', 'theme_helper.dart')).writeAsString(
+          'class ThemeHelper {\n  void applyDarkPalette() {}\n}\n',
+        );
+        final a = await RoxumProSuite.semanticSearchWorkspace(tmp.path, 'refresh access token');
+        final b = await RoxumProSuite.semanticSearchWorkspace(tmp.path, 'refresh access token');
+        expect(a, b);
+        expect(a.indexOf('lib/auth_service.dart'), lessThan(a.contains('theme_helper') ? a.indexOf('theme_helper') : 1 << 30));
+        expect(a, contains('hybrid BM25'));
+      } finally {
+        await tmp.delete(recursive: true);
+      }
     });
   });
 }

@@ -18,11 +18,13 @@ class VoiceInputService {
   static Future<String?> listenOnce({
     String locale = 'ru-RU',
     String prompt = 'Продиктуйте задачу для Roxum…',
+    bool preferOffline = false,
   }) async {
     if (!isSupported) return null;
     final result = await _channel.invokeMethod<String>('startVoiceInput', {
       'locale': locale,
       'prompt': prompt,
+      'preferOffline': preferOffline,
     });
     final trimmed = result?.trim();
     return (trimmed == null || trimmed.isEmpty) ? null : trimmed;

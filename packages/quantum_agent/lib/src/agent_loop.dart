@@ -10,6 +10,7 @@ import 'events.dart';
 import 'guardrails.dart';
 import 'hooks.dart';
 import 'messages.dart';
+import 'next/injection_guard.dart';
 import 'output_store.dart';
 import 'permissions.dart';
 import 'provider.dart';
@@ -46,6 +47,8 @@ class AgentLoop {
     this.confirm,
     this.hooks,
     this.followUpMessages,
+    this.stripVisualFollowUps,
+    this.guardUntrustedContent = true,
     this.beforeFinish,
     this.maxZeroErrorRetries = 2,
     this.reasoningEffort = 'medium',
@@ -74,6 +77,23 @@ class AgentLoop {
   /// UI preview screenshot for visual self-inspection).
   final List<Message> Function(ToolCall call, ToolOutcome outcome)?
   followUpMessages;
+
+  /// Optional callback invoked when a provider rejects an attached synthetic
+  /// visual preview (e.g. `503 content safety screening is temporarily
+  /// unavailable` or a vision-unsupported error). Should strip synthetic
+  /// visual image attachments from [messages] in place (preserving user-uploaded
+  /// images) and return `true` if at least one message was stripped.
+  final bool Function(List<Message> messages)? stripVisualFollowUps;
+
+  /// Scan outputs of untrusted-content tools (web, MCP, remote docs) for
+  /// prompt-injection payloads. A positive hit wraps the output in a data-only
+  /// envelope and "taints" the run: every later non-read tool call then
+  /// requires explicit confirmation, even in autonomous mode.
+  final bool guardUntrustedContent;
+  bool _tainted = false;
+
+  /// True once a tool returned suspicious third-party content in this run.
+  bool get tainted => _tainted;
 
   /// Optional programmatic Zero-Error Loop gate invoked right before the agent
   /// completes. Returning a non-empty issue report feeds those errors back into
@@ -145,6 +165,15 @@ class AgentLoop {
     r'\b(400|401|403|404|422)\b|invalid_api_key|authentication_error|permission_error|invalid_request_error',
     caseSensitive: false,
   );
+
+  static final _visionOrSafetyError = RegExp(
+    r'content safety screening|safety screening|'
+    r'does not support (?:image|images|vision|multimodal)|'
+    r'(?:image|vision|multimodal|input_image).{0,32}(?:unavailable|not supported|unsupported|rejected|disabled|invalid)',
+    caseSensitive: false,
+  );
+
+  static final _http503Re = RegExp(r'\b503\b');
 
   static final _retryAfterRe = RegExp(
     r'retry[- ]after[:\s=]+(\d+(?:\.\d+)?)',
@@ -236,6 +265,7 @@ class AgentLoop {
   /// Every message the loop adds is announced via [MessageAdded] so callers
   /// can persist it.
   Stream<AgentEvent> run(List<Message> history, {CancelToken? cancel}) async* {
+    _tainted = false;
     final messages = List<Message>.of(history);
     final guard = _guardrailsFactory();
     final watch = Stopwatch()..start();
@@ -306,6 +336,16 @@ class AgentLoop {
             level++;
             yield const StatusEvent(
               'Context window exceeded — compacting history and retrying…',
+            );
+            continue;
+          }
+          if (stripVisualFollowUps != null &&
+              (_visionOrSafetyError.hasMatch(error) ||
+                  (_http503Re.hasMatch(error) && transportRetries >= 1)) &&
+              stripVisualFollowUps!(messages)) {
+            transportRetries = 0;
+            yield const StatusEvent(
+              'Фильтр изображений провайдера недоступен — продолжаю по текстовому DOM-аудиту…',
             );
             continue;
           }
@@ -479,7 +519,26 @@ class AgentLoop {
               ? const ToolOutcome.error('Cancelled by the user.')
               : await _run(p.tool!, p.effectiveCall, cancel);
         }
-        final raw = p.immediate ?? p.ran!;
+        var raw = p.immediate ?? p.ran!;
+        if (guardUntrustedContent &&
+            p.immediate == null &&
+            !raw.isError &&
+            p.tool != null &&
+            (p.tool!.returnsUntrustedContent ||
+                UntrustedContentGuard.isUntrustedToolName(p.tool!.spec.name))) {
+          final scan = UntrustedContentGuard.scan(raw.output);
+          if (scan.suspicious) {
+            raw = ToolOutcome.ok(
+              UntrustedContentGuard.wrap(p.tool!.spec.name, raw.output, scan),
+            );
+            _tainted = true;
+            yield StatusEvent(
+              '⚠ Подозрительные инструкции во внешнем контенте '
+              '(${p.tool!.spec.name}: ${scan.findings.join(', ')}) — '
+              'дальнейшие действия потребуют подтверждения.',
+            );
+          }
+        }
         var content = _render(
           _cap(raw, toolName: p.tool?.spec.name ?? p.call.name),
         );
@@ -713,7 +772,12 @@ class AgentLoop {
         break;
     }
 
-    final check = permissions.check(tool, call.arguments);
+    var check = permissions.check(tool, call.arguments);
+    if (_tainted &&
+        check is PermissionAllowed &&
+        tool.risk != ToolRisk.read) {
+      check = const PermissionNeedsConfirmation();
+    }
     switch (check) {
       case PermissionDenied(:final reason):
         p.immediate = ToolOutcome.error(

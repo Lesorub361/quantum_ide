@@ -568,11 +568,19 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     _showCompactToast('Скилл @${picked.id} подключён к запросу');
   }
 
-  Future<void> _startVoiceDictation() async {
+  Future<void> _startVoiceDictation({bool preferOffline = false}) async {
     if (_isListeningVoice || !VoiceInputService.isSupported) return;
     setState(() => _isListeningVoice = true);
+    if (preferOffline) {
+      _showCompactToast('Офлайн-диктовка (on-device)…');
+    }
     try {
-      final spoken = await VoiceInputService.listenOnce();
+      final spoken = await VoiceInputService.listenOnce(
+        preferOffline: preferOffline,
+        prompt: preferOffline
+            ? 'Офлайн-диктовка для Roxum…'
+            : 'Продиктуйте задачу для Roxum…',
+      );
       if (!mounted) return;
       if (spoken != null && spoken.isNotEmpty) {
         final cur = _promptController.text;
@@ -2299,19 +2307,26 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                               ),
                               if (VoiceInputService.isSupported) ...[
                                 const SizedBox(width: 4),
-                                _composerIconBtn(
-                                  icon: LucideIcons.mic,
-                                  tooltip: _isListeningVoice
-                                      ? 'Слушаю речь…'
-                                      : 'Голосовой ввод (Android)',
-                                  color: _isListeningVoice
-                                      ? Colors.redAccent
-                                      : mutedColor,
-                                  active: _isListeningVoice,
-                                  accentColor: Colors.redAccent,
-                                  onTap: chatState.isGenerating
+                                GestureDetector(
+                                  onLongPress: chatState.isGenerating
                                       ? null
-                                      : _startVoiceDictation,
+                                      : () => _startVoiceDictation(
+                                            preferOffline: true,
+                                          ),
+                                  child: _composerIconBtn(
+                                    icon: LucideIcons.mic,
+                                    tooltip: _isListeningVoice
+                                        ? 'Слушаю речь…'
+                                        : 'Голосовой ввод (удерживайте для офлайн)',
+                                    color: _isListeningVoice
+                                        ? Colors.redAccent
+                                        : mutedColor,
+                                    active: _isListeningVoice,
+                                    accentColor: Colors.redAccent,
+                                    onTap: chatState.isGenerating
+                                        ? null
+                                        : () => _startVoiceDictation(),
+                                  ),
                                 ),
                               ],
                               const SizedBox(width: 4),

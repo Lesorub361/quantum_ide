@@ -16,6 +16,7 @@ Pure-Dart agent core for QuantumIDE: provider-agnostic and UI-agnostic. It has n
 | `src/tool.dart`, `src/output_store.dart` | `Tool` contract, `ToolOutcome` (with hints & empty-result detection), `InMemoryOutputStore` + head/tail truncation (`2000` head + `6000` tail) |
 | `src/provider.dart`, `src/events.dart`, `src/messages.dart` | `LlmProvider` interface, stream events (`TextReplace`, `ReasoningDelta`, `Usage` with `reasoningTokens`/`cachedTokens`/`costUsd`), loop events (`AgentFinished.messages` transcript snapshot), message types |
 | `src/tools/*` | Built-in tools: `readFile`, `writeFile`, `editFile`, `listDir`, `glob`, `grep`, `readOutput`, `shell`, `updatePlan`, `delegateSubagent`, `searchTools`; `Workspace` sandbox with rollback |
+| `src/next/*` | 2027 suite: `fallback_provider` + `error_classifier`, `injection_guard`, `step_checkpoints`, `docs_lookup`, `hashed_embedder` (offline sub-word embeddings + RRF), `pixel_diff`, `crash_analyzer`, `local_mcp_server`, `agent_eval` |
 | `lib/testing/fake_provider.dart` | Scripted `FakeProvider` for deterministic tests |
 
 ## App Integration

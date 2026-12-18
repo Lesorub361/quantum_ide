@@ -1,9 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
+import 'package:quantum_agent/quantum_agent.dart'
+    show HashedEmbedder, reciprocalRankFusion;
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 
 /// Pure-Dart engines for QuantumIDE v1.9.0 "2027 Pro Suite":
 /// - `parseAndroidUiTreeXml` (`androidUiTree`)
@@ -180,6 +184,7 @@ class RoxumProSuite {
     var wwwCount = 0;
     var certCount = 0;
     var hasDebugCert = false;
+    List<int>? manifestBytes;
     final largeEntries = <({String name, int size})>[];
 
     for (final entry in archive.files) {
@@ -189,7 +194,12 @@ class RoxumProSuite {
       final name = entry.name;
       largeEntries.add((name: name, size: size));
 
-      if (name == 'AndroidManifest.xml') hasManifest = true;
+      if (name == 'AndroidManifest.xml') {
+        hasManifest = true;
+        try {
+          manifestBytes = entry.content as List<int>;
+        } catch (_) {}
+      }
       if (name == 'resources.arsc') hasResources = true;
       if (name.startsWith('assets/www/')) wwwCount++;
       if (name.startsWith('lib/')) {
@@ -240,6 +250,42 @@ class RoxumProSuite {
       ..writeln('Signing: $signatureStatus');
     if (wwwCount > 0) {
       buf.writeln('WebView assets/www/: $wwwCount file(s)');
+    }
+
+    if (manifestBytes != null &&
+        manifestBytes.isNotEmpty &&
+        QuantumCoreBridge.instance.isAvailable) {
+      final axml = QuantumCoreBridge.instance.parseAxmlSync(
+        Uint8List.fromList(manifestBytes),
+      );
+      if (axml != null && axml.ok) {
+        buf.writeln('\n--- Native AXML AndroidManifest ---');
+        if (axml.packageName.isNotEmpty) {
+          buf.writeln(
+            'Package: ${axml.packageName} '
+            '(versionCode=${axml.versionCode ?? '?'}, versionName=${axml.versionName.isEmpty ? '?' : axml.versionName})',
+          );
+        }
+        buf.writeln(
+          'SDK: minSdk=${axml.minSdk ?? '?'}, targetSdk=${axml.targetSdk ?? '?'}',
+        );
+        if (axml.label.isNotEmpty) buf.writeln('Label: ${axml.label}');
+        buf.writeln(
+          'Flags: debuggable=${axml.debuggable ?? false}, '
+          'usesCleartextTraffic=${axml.usesCleartextTraffic ?? false}, '
+          'allowBackup=${axml.allowBackup ?? true}',
+        );
+        if (axml.permissions.isNotEmpty) {
+          buf.writeln(
+            'Permissions (${axml.permissions.length}): ${axml.permissions.take(12).join(', ')}',
+          );
+        }
+        if (axml.exportedComponents.isNotEmpty) {
+          buf.writeln(
+            'Exported components (${axml.exportedComponents.length}): ${axml.exportedComponents.take(8).join(', ')}',
+          );
+        }
+      }
     }
 
     if (aapt2Badging != null && aapt2Badging.trim().isNotEmpty) {
@@ -481,12 +527,45 @@ class RoxumProSuite {
     if (trimmed.isEmpty) {
       return 'Error: semanticSearch requires a non-empty query.';
     }
+
+    if (QuantumCoreBridge.instance.isAvailable) {
+      final native = await QuantumCoreBridge.instance.semanticSearch(
+        workspace: workspaceRoot,
+        query: trimmed,
+        maxResults: maxResults,
+      );
+      if (native != null && native.ok) {
+        if (native.hits.isEmpty) {
+          return 'semanticSearch: no semantic matches found for "$query".';
+        }
+        final buf = StringBuffer(
+          'Semantic search results for "$query" (${native.hits.length} matches across ${native.filesIndexed} files, '
+          'Rust hybrid BM25 + embeddings, cache hits: ${native.cacheHits}):\n\n',
+        );
+        for (var i = 0; i < native.hits.length; i++) {
+          final hit = native.hits[i];
+          buf.writeln(
+            '${i + 1}. ${hit.relPath}:${hit.bestLine} (score ${hit.score.toStringAsFixed(2)})',
+          );
+          buf.writeln(hit.snippet);
+        }
+        return buf.toString().trimRight();
+      }
+    }
+
     final terms = _expandQueryTerms(trimmed);
     if (terms.isEmpty) {
       return 'No searchable terms extracted from "$query".';
     }
 
-    final files = <({String rel, List<String> lines, List<String> tokens, Set<String> unique})>[];
+    final embedder = HashedEmbedder();
+    final files = <({
+      String rel,
+      List<String> lines,
+      List<String> tokens,
+      Set<String> unique,
+      Float32List vec,
+    })>[];
     Future<void> walk(Directory dir) async {
       if (files.length >= 500) return;
       List<FileSystemEntity> entities;
@@ -518,6 +597,9 @@ class RoxumProSuite {
               lines: lines,
               tokens: tokens,
               unique: tokens.toSet(),
+              vec: embedder.embed(
+                '$rel\n${text.length > 12000 ? text.substring(0, 12000) : text}',
+              ),
             ));
           } catch (_) {}
         }
@@ -603,14 +685,59 @@ class RoxumProSuite {
       ));
     }
 
-    if (scored.isEmpty) {
+    scored.sort((a, b) => b.score.compareTo(a.score));
+
+    // Hybrid ranking: fuse the lexical BM25 order with an offline embedding
+    // (hashed sub-word + n-gram) cosine order via reciprocal-rank fusion.
+    final qVec = embedder.embed(trimmed);
+    final cosByRel = <String, double>{
+      for (final f in files) f.rel: HashedEmbedder.cosine(qVec, f.vec),
+    };
+    final semRanked = cosByRel.entries.where((e) => e.value >= 0.18).toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final fused = reciprocalRankFusion([
+      [for (final s in scored.take(40)) s.rel],
+      [for (final e in semRanked.take(40)) e.key],
+    ]);
+    if (fused.isEmpty) {
       return 'semanticSearch: no semantic matches found for "$query".';
     }
-    scored.sort((a, b) => b.score.compareTo(a.score));
-    final top = scored.take(maxResults.clamp(1, 20)).toList();
+    final scoredByRel = {for (final s in scored) s.rel: s};
+    final top = <({String rel, double score, int bestLine, String snippet})>[];
+    for (final e in fused.take(maxResults.clamp(1, 20))) {
+      final existing = scoredByRel[e.key];
+      if (existing != null) {
+        top.add(existing);
+        continue;
+      }
+      // Semantic-only hit (no lexical overlap): pick the closest line.
+      final f = files.firstWhere((x) => x.rel == e.key);
+      var bestIdx = 0;
+      var bestCos = -2.0;
+      for (var i = 0; i < f.lines.length; i++) {
+        final line = f.lines[i].trim();
+        if (line.length < 8) continue;
+        final c = HashedEmbedder.cosine(qVec, embedder.embed(line));
+        if (c > bestCos) {
+          bestCos = c;
+          bestIdx = i;
+        }
+      }
+      final start = math.max(0, bestIdx - 1);
+      final end = math.min(f.lines.length - 1, bestIdx + 1);
+      top.add((
+        rel: f.rel,
+        score: cosByRel[f.rel] ?? 0.0,
+        bestLine: bestIdx + 1,
+        snippet: [
+          for (var i = start; i <= end; i++)
+            '  ${i + 1}: ${f.lines[i].trimRight().length > 140 ? '${f.lines[i].trimRight().substring(0, 140)}…' : f.lines[i].trimRight()}',
+        ].join('\n'),
+      ));
+    }
 
     final buf = StringBuffer(
-      'Semantic search results for "$query" (${top.length} matches across $nDocs files):\n\n',
+      'Semantic search results for "$query" (${top.length} matches across $nDocs files, hybrid BM25 + offline embeddings):\n\n',
     );
     for (var i = 0; i < top.length; i++) {
       final hit = top[i];
@@ -634,6 +761,40 @@ class RoxumProSuite {
 
   static Future<({int critical, int high, int medium, String report})>
   runSecurityAudit(String workspaceRoot) async {
+    if (QuantumCoreBridge.instance.isAvailable) {
+      final native = await QuantumCoreBridge.instance.securityAudit(
+        workspaceRoot,
+      );
+      if (native != null && native.ok) {
+        final buf = StringBuffer()
+          ..writeln('=== DevSecOps Security Audit (Rust Core) ===')
+          ..writeln(
+            'Scanned files: ${native.scannedFiles} | CRITICAL: ${native.critical} | HIGH: ${native.high} | MEDIUM: ${native.medium}',
+          );
+        if (native.findings.isEmpty) {
+          buf.writeln(
+            'No leaked secrets, insecure manifest flags, debug release signing, or dangerous sinks found.',
+          );
+        } else {
+          buf.writeln();
+          for (final f in native.findings.take(40)) {
+            buf.writeln('[${f.severity}] ${f.detail}');
+          }
+          if (native.findings.length > 40) {
+            buf.writeln(
+              '… and ${native.findings.length - 40} more finding(s).',
+            );
+          }
+        }
+        return (
+          critical: native.critical,
+          high: native.high,
+          medium: native.medium,
+          report: buf.toString().trimRight(),
+        );
+      }
+    }
+
     final findings = <({String severity, String detail})>[];
     var critical = 0;
     var high = 0;

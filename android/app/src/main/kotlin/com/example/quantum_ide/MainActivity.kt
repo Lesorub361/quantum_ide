@@ -401,6 +401,7 @@ class MainActivity : FlutterActivity() {
                 "startVoiceInput" -> {
                     val locale = call.argument<String>("locale") ?: "ru-RU"
                     val prompt = call.argument<String>("prompt") ?: "Говорите..."
+                    val preferOffline = call.argument<Boolean>("preferOffline") ?: false
                     pendingVoiceResult?.success(null)
                     pendingVoiceResult = null
                     try {
@@ -413,6 +414,11 @@ class MainActivity : FlutterActivity() {
                             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, locale)
                             putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
                             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                            if (preferOffline &&
+                                android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M
+                            ) {
+                                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                            }
                         }
                         pendingVoiceResult = result
                         @Suppress("DEPRECATION")

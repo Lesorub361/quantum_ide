@@ -201,4 +201,107 @@ void main() {
     expect(toolMsg.content, isNot(contains('full output saved as "out2"')));
     expect(store.length('out2'), isNull);
   });
+
+  test('AgentLoop strips synthetic visual follow-up and completes on 503 content safety screening error', () async {
+    final provider = _ScriptedProvider([
+      [
+        const ToolCallsEvent([
+          ToolCall(id: 'pv1', name: 'seqWrite', arguments: {'id': 'preview'}),
+        ]),
+        const StreamDone(),
+      ],
+      [
+        const StreamError(
+          '[503] Provider returned error ({"error":{"message":"content safety screening is temporarily unavailable"}})',
+        ),
+      ],
+      [
+        const TextDelta('Скриншот сохранён, DOM-аудит прошёл без ошибок.'),
+        const StreamDone(),
+      ],
+    ]);
+
+    var stripCalls = 0;
+    final loop = AgentLoop(
+      provider: provider,
+      model: 'openrouter:nvidia/nemotron-3.5-super-vl:free',
+      tools: [_SeqWriteTool(<String>[])],
+      permissions: PermissionPolicy(mode: PermissionMode.autonomous),
+      followUpMessages: (call, outcome) => [
+        const Message.user('[Visual self-check — rendered UI preview]'),
+      ],
+      stripVisualFollowUps: (messages) {
+        stripCalls++;
+        var changed = false;
+        for (var i = 0; i < messages.length; i++) {
+          if (messages[i].role == Role.user &&
+              messages[i].content.startsWith('[Visual self-check')) {
+            messages[i] = const Message.user('[Visual self-check image omitted]');
+            changed = true;
+          }
+        }
+        return changed;
+      },
+    );
+
+    final events = await loop.run([const Message.user('сделай скриншот')]).toList();
+    final finished = events.whereType<AgentFinished>().single;
+    expect(finished.reason, FinishReason.completed);
+    expect(stripCalls, 1);
+    expect(provider.requests.length, 3);
+    expect(
+      provider.requests.last.messages.any(
+        (m) => m.role == Role.user && m.content == '[Visual self-check image omitted]',
+      ),
+      isTrue,
+    );
+    expect(
+      events.whereType<StatusEvent>().any(
+        (e) => e.text.contains('DOM-аудиту'),
+      ),
+      isTrue,
+    );
+  });
+
+  test('AgentLoop does not spin infinitely when stripVisualFollowUps returns false', () async {
+    final provider = _ScriptedProvider([
+      [
+        const StreamError(
+          '[503] Provider returned error ({"error":{"message":"content safety screening is temporarily unavailable"}})',
+        ),
+      ],
+      [
+        const StreamError(
+          '[503] Provider returned error ({"error":{"message":"content safety screening is temporarily unavailable"}})',
+        ),
+      ],
+      [
+        const StreamError(
+          '[503] Provider returned error ({"error":{"message":"content safety screening is temporarily unavailable"}})',
+        ),
+      ],
+      [
+        const StreamError(
+          '[503] Provider returned error ({"error":{"message":"content safety screening is temporarily unavailable"}})',
+        ),
+      ],
+    ]);
+
+    var stripCalls = 0;
+    final loop = AgentLoop(
+      provider: provider,
+      model: 'test-vl',
+      tools: const [],
+      stripVisualFollowUps: (_) {
+        stripCalls++;
+        return false;
+      },
+    );
+
+    final events = await loop.run([const Message.user('hello')]).toList();
+    final finished = events.whereType<AgentFinished>().single;
+    expect(finished.reason, FinishReason.error);
+    expect(stripCalls, greaterThanOrEqualTo(1));
+    expect(provider.requests.length, 4); // 1 initial + 3 transport retries
+  });
 }

@@ -14,6 +14,20 @@ import '../domain/agent_event.dart';
 import '../domain/agent_tool.dart';
 import 'inline_tool_calls.dart';
 
+/// A backup model the engine may switch to when the primary is rate-limited,
+/// overloaded, filtered or otherwise unavailable (see [qa.FallbackLlmProvider]).
+class FallbackModel {
+  const FallbackModel({
+    required this.provider,
+    required this.model,
+    this.label,
+  });
+
+  final AIProvider provider;
+  final String model;
+  final String? label;
+}
+
 /// ReAct agent engine backed by the pure-Dart `quantum_agent` core.
 ///
 /// Provides stagnation-aware loop guards, repeated-error detection,
@@ -65,6 +79,8 @@ class AgentEngine {
     Set<String> sessionApproved = const {},
     Set<String> forceConfirm = const {},
     List<qa.Tool> extraCoreTools = const [],
+    List<FallbackModel> fallbackModels = const [],
+    void Function(String from, String to, String reason)? onModelSwitch,
     CancelToken? cancelToken,
   }) async* {
     final coreCancel = qa.CancelToken();
@@ -83,8 +99,28 @@ class AgentEngine {
 
     final hasAnyTools =
         tools.isNotEmpty || deferredTools.isNotEmpty || extraCoreTools.isNotEmpty;
+    final qa.LlmProvider coreProvider = fallbackModels.isEmpty
+        ? AppProviderAdapter(provider, params, cancelToken)
+        : qa.FallbackLlmProvider(
+            [
+              qa.FallbackTarget(
+                model: model,
+                provider: AppProviderAdapter(provider, params, cancelToken),
+              ),
+              for (final f in fallbackModels)
+                qa.FallbackTarget(
+                  model: f.model,
+                  label: f.label,
+                  provider: AppProviderAdapter(f.provider, params, cancelToken),
+                ),
+            ],
+            onSwitch: onModelSwitch == null
+                ? null
+                : (from, to, reason) =>
+                      onModelSwitch(from.displayName, to.displayName, reason),
+          );
     final loop = qa.AgentLoop(
-      provider: AppProviderAdapter(provider, params, cancelToken),
+      provider: coreProvider,
       model: model,
       tools: [
         for (final t in tools) AppToolAdapter(t),
@@ -108,6 +144,9 @@ class AgentEngine {
       hooks: hooks,
       followUpMessages: supportsVision
           ? (call, outcome) => _buildVisualFollowUps(call, outcome)
+          : null,
+      stripVisualFollowUps: supportsVision
+          ? stripSyntheticVisualFollowUps
           : null,
       beforeFinish: beforeFinish,
       reasoningEffort: params.reasoningEffort,
@@ -263,6 +302,37 @@ class AgentEngine {
     } catch (_) {
       return const [];
     }
+  }
+
+  /// Strips base64 image payloads from synthetic `[Visual self-check ...]`
+  /// follow-up messages while preserving genuine user-uploaded images.
+  /// Returns `true` if at least one synthetic visual message was downgraded
+  /// to text-only so the loop can retry without vision screening.
+  static bool stripSyntheticVisualFollowUps(List<qa.Message> messages) {
+    var stripped = false;
+    const fallbackText =
+        '[Visual self-check image omitted: provider vision/safety screening '
+        'is temporarily unavailable. The screenshot was still saved and shown '
+        'to the user — rely on the tool output and [DOM Layout Audit] above '
+        'to report results cleanly without failing.]';
+    for (var i = 0; i < messages.length; i++) {
+      final m = messages[i];
+      if (m.role != qa.Role.user) continue;
+      final meta = m.meta;
+      if (meta is ChatMessage &&
+          meta.imageDataUrls.isNotEmpty &&
+          meta.content.startsWith('[Visual self-check')) {
+        final textOnly = ChatMessage(
+          id: meta.id,
+          role: MessageRole.user,
+          content: fallbackText,
+          createdAt: meta.createdAt,
+        );
+        messages[i] = qa.Message.user(fallbackText, meta: textOnly);
+        stripped = true;
+      }
+    }
+    return stripped;
   }
 
   // ---- conversions ---------------------------------------------------

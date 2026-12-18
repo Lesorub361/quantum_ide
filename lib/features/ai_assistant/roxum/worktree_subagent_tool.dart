@@ -68,6 +68,12 @@ class WorktreeSubagentTool extends qa.Tool {
                   'If false (default), removes the temporary worktree directory after '
                   'committing the branch (branch stays in git for merging).',
             },
+            'autoMerge': {
+              'type': 'boolean',
+              'description':
+                  'If true, automatically merges the committed branch back into the '
+                  'main workspace (`git merge --no-ff`) and aborts cleanly if conflicts occur.',
+            },
           },
           'required': ['task'],
         },
@@ -126,6 +132,7 @@ class WorktreeSubagentTool extends qa.Tool {
       branchName,
     );
     final keepWorktree = args['keepWorktree'] == true;
+    final autoMerge = args['autoMerge'] == true;
 
     await Directory(p.dirname(wtHostPath)).create(recursive: true);
 
@@ -212,7 +219,9 @@ class WorktreeSubagentTool extends qa.Tool {
       );
       var commitSummary = '(no file changes)';
       var commitFailed = false;
+      var hasChanges = false;
       if (statusRes.output.trim().isNotEmpty) {
+        hasChanges = true;
         final safeMsg = 'agent($slug): automated worktree changes';
         final commitRes = await runShellInDir(
           wtHostPath,
@@ -240,6 +249,24 @@ class WorktreeSubagentTool extends qa.Tool {
         );
       }
 
+      var mergeSummary = '';
+      if (autoMerge && hasChanges && !commitFailed && err == null) {
+        final mergeRes = await runShellInDir(
+          workspaceHostPath,
+          'git merge --no-ff "$branchName" -m "Merge worktree agent $slug ($branchName)"',
+        );
+        if (mergeRes.exitCode == 0) {
+          mergeSummary = '\nAuto-merge into main workspace: OK (`$branchName`).';
+        } else {
+          await runShellInDir(
+            workspaceHostPath,
+            'git merge --abort 2>/dev/null || true',
+          );
+          mergeSummary =
+              '\nAuto-merge had conflicts and was aborted safely (`$branchName` kept intact):\n${mergeRes.output.trim()}';
+        }
+      }
+
       if (err != null && lastAnswer == null) {
         return qa.ToolOutcome.error(
           'Worktree agent "$slug" failed on branch `$branchName`: $err\n$commitSummary',
@@ -249,11 +276,10 @@ class WorktreeSubagentTool extends qa.Tool {
       final logTail = progressLog.toString().trim();
       return qa.ToolOutcome.ok(
         '[WorktreeAgent:$slug | branch: `$branchName`]\n'
-        'Changes:\n$commitSummary\n\n'
+        'Changes:\n$commitSummary$mergeSummary\n\n'
         'Report:\n${lastAnswer ?? "Completed."}\n'
         '${logTail.isEmpty ? '' : '\n--- Ход субагента ---\n$logTail\n'}'
-        '\nTo integrate these changes into the main workspace, run `git merge --no-ff $branchName` '
-        '(or inspect with `git diff HEAD..$branchName`).',
+        '${mergeSummary.contains(': OK') ? '' : '\nTo integrate these changes into the main workspace, run `git merge --no-ff $branchName` (or inspect with `git diff HEAD..$branchName`).'}',
       );
     } catch (e) {
       if (!keepWorktree) {

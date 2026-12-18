@@ -669,6 +669,78 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     defaultEnabled: true,
     deferredByDefault: true,
   ),
+  AgenticToolSpec(
+    name: 'repoMap',
+    label: 'Карта репозитория',
+    description:
+        'Ранжированная карта архитектуры: ключевые файлы и символы, с приоритетом по словам задачи (focus).',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'docsLookup',
+    label: 'Актуальные версии и документация',
+    description:
+        'Реальные версии пакетов и документация: pub.dev, npm, Maven Central, Google Maven, crates.io, PyPI и доки (developer.android.com, kotlinlang.org, dart.dev…).',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'pixelDiff',
+    label: 'Пиксельный diff скриншотов',
+    description:
+        'Сравнивает два скриншота (до/после), показывает % и область изменений и сохраняет diff-картинку.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'crashAnalyze',
+    label: 'Разбор крашей и logcat',
+    description:
+        'Находит FATAL EXCEPTION/ANR/native crash/Flutter/WebView ошибки в logcat или файле логов и указывает вероятную причину.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'mcpServe',
+    label: 'MCP-сервер QuantumIDE',
+    description:
+        'Запускает/останавливает локальный MCP-сервер (loopback + токен, только чтение), чтобы другие агенты могли пользоваться инструментами IDE.',
+    requiresWriteAccess: true,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'stepCheckpoints',
+    label: 'Пошаговые чекпоинты и откат',
+    description:
+        'Показывает чекпоинты и diff по каждому шагу агента и откатывает файлы к шагу N (или ко всему ходу при N=0).',
+    requiresWriteAccess: true,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'debugInspect',
+    label: 'Отладчик DAP (стеки и переменные)',
+    description:
+        'Управляет живым отладчиком DAP: статус, брейкпоинты, пошаговый проход, стек вызовов и значения переменных.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'replaceSymbol',
+    label: 'AST-замена символа по имени',
+    description:
+        'Структурно заменяет функцию, метод (`Class.method`) или класс целиком через Rust AST без подбора контекстных строк.',
+    requiresWriteAccess: true,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
 ];
 
 Map<String, bool> normalizeAgenticToolSelections(

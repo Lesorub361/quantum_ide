@@ -83,4 +83,46 @@ class QuantumCoreBridge {
   }) async => null;
 
   List<Map<String, dynamic>>? parseVtBatchSync(Uint8List bytes) => null;
+
+  Future<QcSemanticSearchResult?> semanticSearch({
+    required String workspace,
+    required String query,
+    int maxResults = 10,
+  }) async => null;
+
+  Future<QcRepoMapResult?> repoMap({
+    required String workspace,
+    String focus = '',
+    int maxFiles = 30,
+    int maxChars = 4000,
+  }) async => null;
+
+  Future<QcReplaceSymbolResult?> replaceSymbol({
+    required String filePath,
+    required String symbolName,
+    required String replacement,
+    bool dryRun = false,
+  }) async => null;
+
+  Future<QcSecurityAuditResult?> securityAudit(String workspacePath) async =>
+      null;
+
+  Future<QcCrashReport?> crashAnalyze({
+    required String logText,
+    String? packageName,
+    int maxFindings = 6,
+  }) async => null;
+
+  QcAxmlManifest? parseAxmlSync(Uint8List bytes) => null;
+
+  Future<({QcPixelDiffStats stats, Uint8List? diffRgba})?> pixelDiffRgba({
+    required Uint8List beforeRgba,
+    required Uint8List afterRgba,
+    required int width,
+    required int height,
+    int threshold = 24,
+    bool buildDiffRgba = true,
+  }) async => null;
+
+  Future<QcGitFastInfo?> gitFastInfo(String workspacePath) async => null;
 }

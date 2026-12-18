@@ -91,6 +91,56 @@ char* qc_diff_json(const char* request_json);
  */
 char* qc_vt_parse_batch_json(const uint8_t* data, size_t len);
 
+/**
+ * Multi-threaded hybrid BM25 + 384-d hashed-embedding search with mtime cache.
+ * Request JSON: { workspace, query, max_results? }
+ */
+char* qc_semantic_search_json(const char* request_json);
+
+/**
+ * Multi-threaded AST + import graph PageRank repo map.
+ * Request JSON: { workspace, focus?, max_files?, max_chars? }
+ */
+char* qc_repo_map_json(const char* request_json);
+
+/**
+ * Structural AST symbol body replacement by name.
+ * Request JSON: { file_path, symbol_name, replacement, dry_run? }
+ */
+char* qc_replace_symbol_json(const char* request_json);
+
+/**
+ * Multi-threaded DevSecOps scanner (secrets + Shannon entropy + manifest/gradle/WebView).
+ */
+char* qc_security_audit_json(const char* workspace_path);
+
+/**
+ * Native logcat/ANR/SIGSEGV/Flutter/WebView crash analyzer.
+ * Request JSON: { log_text, package_name?, max_findings? }
+ */
+char* qc_crash_analyze_json(const char* request_json);
+
+/**
+ * Native binary AndroidManifest.xml (AXML) parser from APK bytes.
+ */
+char* qc_axml_parse_json(const uint8_t* data, size_t len);
+
+/**
+ * Parallel RGBA pixel diff + optional RGBA red-highlight output buffer.
+ */
+char* qc_pixel_diff_rgba_json(
+    const uint8_t* before_rgba,
+    const uint8_t* after_rgba,
+    uint32_t width,
+    uint32_t height,
+    uint8_t threshold,
+    uint8_t* diff_rgba_out);
+
+/**
+ * Fast zero-subprocess `.git` metadata reader (HEAD, branch, branches, remote, index count).
+ */
+char* qc_git_fast_info_json(const char* workspace_path);
+
 #ifdef __cplusplus
 }
 #endif

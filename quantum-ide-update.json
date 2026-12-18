@@ -1,31 +1,31 @@
 {
-  "versionCode": 8700,
-  "versionName": "1.9.0",
-  "notes": "## 1.9.0 — 2027 Pro Suite (все 5 блоков)\n- **1. Интерактивный Web QA (`webInteract`)**: многошаговая автоматизация сайтов в headless WebView (`click`, `type`, `scroll`, `scrollTo`, `wait`, `evalJs`, режимы `mobile`/`desktop`), перехват ошибок JS-консоли и `HTTP 4xx/5xx`, DOM/Layout-рентген и карточка `WEB QA` прямо в чате.\n- **2. Android UI & APK (`androidUiTree`, `apkInspect`, `syncWebToAndroid`)**: разбор UIAutomator-дерева с точными центрами `(cx, cy)` для `deviceTap` (ADB + Shizuku), инспектор `.apk` (размеры, ABI, DEX, проверка подписи debug vs release, `aapt2 badging`, топ тяжёлых файлов) и автосинхронизация веб-ассетов в `assets/www/`.\n- **3. Семантический поиск и Call Hierarchy (`semanticSearch`, `lspCallHierarchy`)**: локальный BM25-поиск с camelCase/snake_case и RU↔EN словарём синонимов (0 облачных токенов) + LSP `callHierarchy` (incoming/outgoing) с grep-фолбэком.\n- **4. DevSecOps и вес сборки (`securityAudit`, `dependencyAudit`, `sizeDiff`)**: поиск утекших ключей/токенов (с маскировкой), флагов `AndroidManifest`/WebView и debug-подписи release, аудит устаревших пакетов и SDK/Gradle, профилировщик веса с поиском неиспользуемых картинок и сравнением с baseline.\n- **5. GitHub CI/CD, фоновые пуши и умный QA-роутинг (`githubCi`, `delegateSubagent`)**: чтение workflow runs, логов упавших шагов, релизов, issues и PR в GitHub, мгновенные пуш-уведомления при завершении задач в фоне, а также роли `qa` и `audit` в `SmartModelRouter` (все 10 инструментов отложены по умолчанию без раздувания промпта).",
+  "versionCode": 8800,
+  "versionName": "2.0.0",
+  "notes": "## 2.0.0 — Agent 2027 Suite + 8 Rust Core Engines\n- **8 нативных движков на Rust (`libquantum_core`, x10–x40 быстрее)**: многопоточный гибридный `qc_semantic_search_json` (BM25 + 384-d эмбеддинги + RRF + mtime-кэш), графовый PageRank `qc_repo_map_json`, структурная AST-замена символов `qc_replace_symbol_json` (`replaceSymbol`), DevSecOps с детектором энтропии секретов `qc_security_audit_json`, нативный парсер `AndroidManifest.xml` (AXML) `qc_axml_parse_json`, параллельный пиксельный diff `qc_pixel_diff_rgba_json`, разбор крашей `qc_crash_analyze_json` и мгновенное чтение `.git` `qc_git_fast_info_json` без `proot`.\n- **Надёжность агента**: автоматическая цепочка запасных моделей (`FallbackChainBuilder` + `FallbackLlmProvider`) и текстовый фоллбэк при `503 content safety screening` без потери хода.\n- **Чекпоинты каждого шага и откат**: дедуплицированные снимки в `.quantum/checkpoints/<turn>/steps/`, инструмент `stepCheckpoints`, команды `/checkpoints`, `/undo <N>` и `/undo diff <N>`.\n- **Безопасность и DevTools**: защита от prompt-injection (`<untrusted_content>` + обязательное подтверждение после чтения внешних данных), реальный поиск док/версий (`docsLookup` для pub/npm/maven/gmaven/crates/pypi/url), живой отладчик DAP (`debugInspect`), автослияние `delegateWorktreeAgent` (`autoMerge`), локальный MCP-сервер (`mcpServe`, `/mcp serve`), `/eval` (10 задач и рейтинг моделей) и офлайн-диктовка на Android (`EXTRA_PREFER_OFFLINE` по удержанию микрофона).",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.9.0/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.0.0/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.9.0/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.0.0/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.9.0/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.0.0/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v1.9.0/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.0.0/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "1.9.0",
-  "buildNumber": 8700,
-  "tag_name": "v1.9.0",
-  "releaseNotes": "Релиз v1.9.0 (2027 Pro Suite): webInteract QA, androidUiTree + apkInspect + syncWebToAndroid, offline semanticSearch + lspCallHierarchy, securityAudit + dependencyAudit + sizeDiff, githubCi + умный QA/Audit роутинг."
+  "version": "2.0.0",
+  "buildNumber": 8800,
+  "tag_name": "v2.0.0",
+  "releaseNotes": "Релиз v2.0.0: 8 нативных Rust-движков (semanticSearch, repoMap PageRank, replaceSymbol, securityAudit с энтропией, AXML-парсер, pixelDiff RGBA, crashAnalyze, gitFastInfo), fallback-цепочка моделей, защита от prompt-injection, пошаговые чекпоинты (/checkpoints, /undo N), docsLookup, debugInspect, mcpServe и /eval."
 }

@@ -1,6 +1,9 @@
 pub mod ast;
+pub mod audit;
+pub mod binary;
 pub mod diff;
 pub mod fuzzy;
+pub mod intel;
 pub mod search;
 pub mod vt_batch;
 
@@ -239,6 +242,125 @@ pub unsafe extern "C" fn qc_vt_parse_batch_json(data: *const u8, len: usize) -> 
     })
 }
 
+#[no_mangle]
+pub unsafe extern "C" fn qc_semantic_search_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<intel::SemanticSearchRequest>(raw) {
+            Ok(req) => json_ok(&intel::run_semantic_search(req)),
+            Err(e) => json_err(&format!("Invalid semantic search request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_repo_map_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<intel::RepoMapRequest>(raw) {
+            Ok(req) => json_ok(&intel::run_repo_map(req)),
+            Err(e) => json_err(&format!("Invalid repo map request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_replace_symbol_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<intel::ReplaceSymbolRequest>(raw) {
+            Ok(req) => json_ok(&intel::run_replace_symbol(req)),
+            Err(e) => json_err(&format!("Invalid replace symbol request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_security_audit_json(workspace_path: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(path) = cstr_to_str(workspace_path) else {
+            return json_err("workspace_path is null or invalid UTF-8");
+        };
+        json_ok(&audit::run_security_audit(path))
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_crash_analyze_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<audit::CrashAnalyzeRequest>(raw) {
+            Ok(req) => json_ok(&audit::run_crash_analyze(req)),
+            Err(e) => json_err(&format!("Invalid crash analyze request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_axml_parse_json(data: *const u8, len: usize) -> *mut c_char {
+    ffi_guard(|| {
+        if data.is_null() || len == 0 {
+            return json_err("AXML buffer is empty");
+        }
+        let bytes = slice::from_raw_parts(data, len);
+        json_ok(&binary::parse_android_axml(bytes))
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_pixel_diff_rgba_json(
+    before_rgba: *const u8,
+    after_rgba: *const u8,
+    width: u32,
+    height: u32,
+    threshold: u8,
+    diff_rgba_out: *mut u8,
+) -> *mut c_char {
+    ffi_guard(|| {
+        let expected = (width as usize)
+            .saturating_mul(height as usize)
+            .saturating_mul(4);
+        if before_rgba.is_null() || after_rgba.is_null() || expected == 0 {
+            return json_err("Invalid RGBA pointer or zero image dimensions");
+        }
+        let before = slice::from_raw_parts(before_rgba, expected);
+        let after = slice::from_raw_parts(after_rgba, expected);
+        if diff_rgba_out.is_null() {
+            json_ok(&binary::run_pixel_diff_rgba(
+                before, after, width, height, threshold, None,
+            ))
+        } else {
+            let out = slice::from_raw_parts_mut(diff_rgba_out, expected);
+            json_ok(&binary::run_pixel_diff_rgba(
+                before,
+                after,
+                width,
+                height,
+                threshold,
+                Some(out),
+            ))
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_git_fast_info_json(workspace_path: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(path) = cstr_to_str(workspace_path) else {
+            return json_err("workspace_path is null or invalid UTF-8");
+        };
+        json_ok(&audit::run_git_fast_info(path))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -410,5 +532,212 @@ final myServiceProvider = Provider((ref) => MyService());
             assert!(g.ok);
             assert!(syms.ok);
         }
+    }
+
+    #[test]
+    fn test_intel_semantic_search_repo_map_and_replace_symbol() {
+        let dir = make_temp_dir("intel");
+        fs::create_dir_all(dir.join("lib")).unwrap();
+        let auth = dir.join("lib").join("auth_service.dart");
+        fs::write(
+            &auth,
+            "class AuthService {\n  Future<String> refreshAccessToken() async {\n    return 'old';\n  }\n}\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.join("lib").join("main.dart"),
+            "import 'auth_service.dart';\nvoid main() {\n  AuthService().refreshAccessToken();\n}\n",
+        )
+        .unwrap();
+
+        let ws = dir.to_string_lossy().to_string();
+        let s1 = intel::run_semantic_search(intel::SemanticSearchRequest {
+            workspace: ws.clone(),
+            query: "обновление токена авторизации".into(),
+            max_results: 5,
+        });
+        assert!(s1.ok);
+        assert!(!s1.hits.is_empty());
+        assert_eq!(s1.hits[0].rel_path, "lib/auth_service.dart");
+
+        let s2 = intel::run_semantic_search(intel::SemanticSearchRequest {
+            workspace: ws.clone(),
+            query: "refreshAccessToken".into(),
+            max_results: 5,
+        });
+        assert!(s2.ok);
+        assert_eq!(s2.cache_hits, 2);
+
+        let rm = intel::run_repo_map(intel::RepoMapRequest {
+            workspace: ws,
+            focus: "auth token".into(),
+            max_files: 10,
+            max_chars: 2000,
+        });
+        assert!(rm.ok);
+        assert!(rm.map_text.contains("lib/auth_service.dart"));
+        assert!(rm.map_text.contains("AuthService"));
+
+        let rep = intel::run_replace_symbol(intel::ReplaceSymbolRequest {
+            file_path: auth.to_string_lossy().to_string(),
+            symbol_name: "AuthService.refreshAccessToken".into(),
+            replacement: "  Future<String> refreshAccessToken() async {\n    return 'new_v2';\n  }".into(),
+            dry_run: false,
+        });
+        assert!(rep.ok, "replace_symbol failed: {:?}", rep.error);
+        let updated = fs::read_to_string(&auth).unwrap();
+        assert!(updated.contains("new_v2"));
+        assert!(!updated.contains("'old'"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_audit_security_crash_and_git_fast_info() {
+        let dir = make_temp_dir("audit");
+        let fake_ghp = format!("{}{}", "ghp_", "1234567890abcdefghijklmnop");
+        let fake_entropy = format!("{}{}", "aB9kL2pQ7mX4zR8vT1wN", "6yC3jF5hD0sG");
+        fs::write(
+            dir.join("secrets.dart"),
+            format!("const a = '{fake_ghp}';\nconst api_secret = '{fake_entropy}';\n"),
+        )
+        .unwrap();
+        fs::write(
+            dir.join("AndroidManifest.xml"),
+            "<application android:usesCleartextTraffic=\"true\"/>",
+        )
+        .unwrap();
+
+        let sec = audit::run_security_audit(dir.to_str().unwrap());
+        assert!(sec.ok);
+        assert_eq!(sec.critical, 1);
+        assert!(sec.high >= 2);
+        assert!(!sec.findings.iter().any(|f| f.detail.contains(&fake_ghp)));
+
+        let crash = audit::run_crash_analyze(audit::CrashAnalyzeRequest {
+            log_text: "E AndroidRuntime: FATAL EXCEPTION: main\nE AndroidRuntime: Caused by: java.lang.NullPointerException: missing\nE AndroidRuntime: \tat com.example.app.Main.onCreate(Main.kt:12)\n".into(),
+            package_name: Some("com.example.app".into()),
+            max_findings: 5,
+        });
+        assert!(crash.ok);
+        assert_eq!(crash.findings.len(), 1);
+        assert_eq!(crash.findings[0].kind, "java");
+        assert!(crash.findings[0].frames[0].contains("com.example.app.Main.onCreate"));
+
+        // Minimal synthetic .git directory
+        fs::create_dir_all(dir.join(".git/refs/heads")).unwrap();
+        fs::write(dir.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+        fs::write(
+            dir.join(".git/refs/heads/main"),
+            "0123456789abcdef0123456789abcdef01234567\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.join(".git/config"),
+            "[remote \"origin\"]\n\turl = https://github.com/Lesorub361/quantum_ide.git\n[user]\n\tname = Tester\n\temail = t@example.com\n",
+        )
+        .unwrap();
+        let mut idx = b"DIRC".to_vec();
+        idx.extend_from_slice(&2u32.to_be_bytes());
+        idx.extend_from_slice(&42u32.to_be_bytes());
+        fs::write(dir.join(".git/index"), idx).unwrap();
+
+        let gi = audit::run_git_fast_info(dir.to_str().unwrap());
+        assert!(gi.ok && gi.is_repo);
+        assert_eq!(gi.branch, "main");
+        assert_eq!(gi.short_sha, "0123456");
+        assert_eq!(gi.tracked_count, 42);
+        assert_eq!(gi.user_name.as_deref(), Some("Tester"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_binary_axml_and_pixel_diff_rgba() {
+        // Pixel diff 4x4 RGBA
+        let mut before = vec![0u8; 4 * 4 * 4];
+        for px in before.chunks_exact_mut(4) {
+            px[0] = 100;
+            px[1] = 100;
+            px[2] = 100;
+            px[3] = 255;
+        }
+        let mut after = before.clone();
+        // Change pixel (0, 0) and (1, 0)
+        after[0] = 250;
+        after[4] = 250;
+        let mut out_rgba = vec![0u8; 4 * 4 * 4];
+        let diff = binary::run_pixel_diff_rgba(&before, &after, 4, 4, 24, Some(&mut out_rgba));
+        assert!(diff.ok);
+        assert_eq!(diff.changed_pixels, 2);
+        assert_eq!(diff.bbox, Some([0, 0, 1, 0]));
+        assert_eq!(&out_rgba[0..4], &[255, 40, 40, 255]);
+
+        // Synthetic UTF-8 AXML buffer with <manifest package="com.test.app" versionCode="7">
+        let strs = ["manifest", "package", "versionCode", "com.test.app"];
+        let mut str_data = Vec::new();
+        let mut offsets = Vec::new();
+        for s in strs {
+            offsets.push(str_data.len() as u32);
+            str_data.push(s.len() as u8);
+            str_data.push(s.len() as u8);
+            str_data.extend_from_slice(s.as_bytes());
+            str_data.push(0);
+        }
+        while str_data.len() % 4 != 0 {
+            str_data.push(0);
+        }
+        let pool_hdr_size = 28u32 + (strs.len() as u32) * 4;
+        let pool_size = pool_hdr_size + (str_data.len() as u32);
+        let mut pool = Vec::new();
+        pool.extend_from_slice(&0x0001u16.to_le_bytes());
+        pool.extend_from_slice(&28u16.to_le_bytes());
+        pool.extend_from_slice(&pool_size.to_le_bytes());
+        pool.extend_from_slice(&(strs.len() as u32).to_le_bytes());
+        pool.extend_from_slice(&0u32.to_le_bytes());
+        pool.extend_from_slice(&0x0100u32.to_le_bytes()); // UTF-8 flag
+        pool.extend_from_slice(&pool_hdr_size.to_le_bytes());
+        pool.extend_from_slice(&0u32.to_le_bytes());
+        for o in offsets {
+            pool.extend_from_slice(&o.to_le_bytes());
+        }
+        pool.extend_from_slice(&str_data);
+
+        // Start element chunk: header(16) + ext(20) + 2 attrs(40) = 76 bytes
+        let mut elem = Vec::new();
+        elem.extend_from_slice(&0x0102u16.to_le_bytes());
+        elem.extend_from_slice(&16u16.to_le_bytes());
+        elem.extend_from_slice(&76u32.to_le_bytes());
+        elem.extend_from_slice(&1u32.to_le_bytes()); // line
+        elem.extend_from_slice(&0xFFFF_FFFFu32.to_le_bytes()); // comment
+        elem.extend_from_slice(&0xFFFF_FFFFu32.to_le_bytes()); // ns
+        elem.extend_from_slice(&0u32.to_le_bytes()); // name = "manifest" (0)
+        elem.extend_from_slice(&20u16.to_le_bytes()); // attrStart
+        elem.extend_from_slice(&20u16.to_le_bytes()); // attrSize
+        elem.extend_from_slice(&2u16.to_le_bytes()); // attrCount
+        elem.extend_from_slice(&[0u8; 6]); // id/class/style
+        // attr 0: package = "com.test.app" (string=0x03, idx 3)
+        elem.extend_from_slice(&0xFFFF_FFFFu32.to_le_bytes());
+        elem.extend_from_slice(&1u32.to_le_bytes()); // "package"
+        elem.extend_from_slice(&3u32.to_le_bytes()); // raw
+        elem.extend_from_slice(&[8, 0, 0, 0x03]);
+        elem.extend_from_slice(&3u32.to_le_bytes());
+        // attr 1: versionCode = 7 (int=0x10)
+        elem.extend_from_slice(&0xFFFF_FFFFu32.to_le_bytes());
+        elem.extend_from_slice(&2u32.to_le_bytes()); // "versionCode"
+        elem.extend_from_slice(&0xFFFF_FFFFu32.to_le_bytes());
+        elem.extend_from_slice(&[8, 0, 0, 0x10]);
+        elem.extend_from_slice(&7u32.to_le_bytes());
+
+        let total = 8 + pool.len() + elem.len();
+        let mut axml = Vec::new();
+        axml.extend_from_slice(&0x0003u16.to_le_bytes());
+        axml.extend_from_slice(&8u16.to_le_bytes());
+        axml.extend_from_slice(&(total as u32).to_le_bytes());
+        axml.extend_from_slice(&pool);
+        axml.extend_from_slice(&elem);
+
+        let parsed = binary::parse_android_axml(&axml);
+        assert!(parsed.ok, "axml failed: {:?}", parsed.error);
+        assert_eq!(parsed.package, "com.test.app");
+        assert_eq!(parsed.version_code, Some(7));
     }
 }

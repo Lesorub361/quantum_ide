@@ -262,14 +262,18 @@ class OpenAiCompatibleProvider implements AIProvider {
           }
           continue;
         }
+        final isSafetyScreening =
+            lower.contains('safety screening') ||
+            lower.contains('content safety');
         final isRetryable =
-            status == 429 ||
-            status == 502 ||
-            status == 503 ||
-            status == 504 ||
-            e.type == DioExceptionType.connectionTimeout ||
-            e.type == DioExceptionType.receiveTimeout ||
-            e.type == DioExceptionType.connectionError;
+            !isSafetyScreening &&
+            (status == 429 ||
+                status == 502 ||
+                status == 503 ||
+                status == 504 ||
+                e.type == DioExceptionType.connectionTimeout ||
+                e.type == DioExceptionType.receiveTimeout ||
+                e.type == DioExceptionType.connectionError);
         if (isRetryable && attempt + 1 < maxAttempts) {
           final retryAfter = int.tryParse(
             e.response?.headers.value('retry-after') ?? '',

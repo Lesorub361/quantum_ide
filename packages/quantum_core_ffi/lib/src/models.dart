@@ -371,3 +371,388 @@ class QcDiffResult {
     unified: j['unified']?.toString(),
   );
 }
+
+class QcSemanticHit {
+  const QcSemanticHit({
+    required this.relPath,
+    required this.bestLine,
+    required this.score,
+    required this.snippet,
+  });
+
+  final String relPath;
+  final int bestLine;
+  final double score;
+  final String snippet;
+
+  factory QcSemanticHit.fromJson(Map<String, dynamic> j) => QcSemanticHit(
+    relPath: j['rel_path']?.toString() ?? '',
+    bestLine: (j['best_line'] as num?)?.toInt() ?? 1,
+    score: (j['score'] as num?)?.toDouble() ?? 0.0,
+    snippet: j['snippet']?.toString() ?? '',
+  );
+}
+
+class QcSemanticSearchResult {
+  const QcSemanticSearchResult({
+    required this.ok,
+    required this.filesIndexed,
+    required this.cacheHits,
+    required this.hits,
+    this.error,
+  });
+
+  final bool ok;
+  final String? error;
+  final int filesIndexed;
+  final int cacheHits;
+  final List<QcSemanticHit> hits;
+
+  factory QcSemanticSearchResult.fromJson(Map<String, dynamic> j) =>
+      QcSemanticSearchResult(
+        ok: j['ok'] == true,
+        error: j['error']?.toString(),
+        filesIndexed: (j['files_indexed'] as num?)?.toInt() ?? 0,
+        cacheHits: (j['cache_hits'] as num?)?.toInt() ?? 0,
+        hits: [
+          for (final h in (j['hits'] as List? ?? const []))
+            if (h is Map) QcSemanticHit.fromJson(Map<String, dynamic>.from(h)),
+        ],
+      );
+}
+
+class QcRepoMapNode {
+  const QcRepoMapNode({
+    required this.relPath,
+    required this.score,
+    required this.symbols,
+  });
+
+  final String relPath;
+  final double score;
+  final List<String> symbols;
+
+  factory QcRepoMapNode.fromJson(Map<String, dynamic> j) => QcRepoMapNode(
+    relPath: j['rel_path']?.toString() ?? '',
+    score: (j['score'] as num?)?.toDouble() ?? 0.0,
+    symbols: [
+      for (final s in (j['symbols'] as List? ?? const [])) s.toString(),
+    ],
+  );
+}
+
+class QcRepoMapResult {
+  const QcRepoMapResult({
+    required this.ok,
+    required this.totalFiles,
+    required this.mapText,
+    required this.nodes,
+    this.error,
+  });
+
+  final bool ok;
+  final String? error;
+  final int totalFiles;
+  final String mapText;
+  final List<QcRepoMapNode> nodes;
+
+  factory QcRepoMapResult.fromJson(Map<String, dynamic> j) => QcRepoMapResult(
+    ok: j['ok'] == true,
+    error: j['error']?.toString(),
+    totalFiles: (j['total_files'] as num?)?.toInt() ?? 0,
+    mapText: j['map_text']?.toString() ?? '',
+    nodes: [
+      for (final n in (j['nodes'] as List? ?? const []))
+        if (n is Map) QcRepoMapNode.fromJson(Map<String, dynamic>.from(n)),
+    ],
+  );
+}
+
+class QcReplaceSymbolResult {
+  const QcReplaceSymbolResult({
+    required this.ok,
+    required this.startLine,
+    required this.endLine,
+    required this.oldLines,
+    required this.newLines,
+    this.error,
+    this.updatedContent,
+  });
+
+  final bool ok;
+  final String? error;
+  final int startLine;
+  final int endLine;
+  final int oldLines;
+  final int newLines;
+  final String? updatedContent;
+
+  factory QcReplaceSymbolResult.fromJson(Map<String, dynamic> j) =>
+      QcReplaceSymbolResult(
+        ok: j['ok'] == true,
+        error: j['error']?.toString(),
+        startLine: (j['start_line'] as num?)?.toInt() ?? 0,
+        endLine: (j['end_line'] as num?)?.toInt() ?? 0,
+        oldLines: (j['old_lines'] as num?)?.toInt() ?? 0,
+        newLines: (j['new_lines'] as num?)?.toInt() ?? 0,
+        updatedContent: j['updated_content']?.toString(),
+      );
+}
+
+class QcSecurityFinding {
+  const QcSecurityFinding({
+    required this.severity,
+    required this.relPath,
+    required this.line,
+    required this.rule,
+    required this.detail,
+  });
+
+  final String severity;
+  final String relPath;
+  final int line;
+  final String rule;
+  final String detail;
+
+  factory QcSecurityFinding.fromJson(Map<String, dynamic> j) =>
+      QcSecurityFinding(
+        severity: j['severity']?.toString() ?? 'MEDIUM',
+        relPath: j['rel_path']?.toString() ?? '',
+        line: (j['line'] as num?)?.toInt() ?? 0,
+        rule: j['rule']?.toString() ?? '',
+        detail: j['detail']?.toString() ?? '',
+      );
+}
+
+class QcSecurityAuditResult {
+  const QcSecurityAuditResult({
+    required this.ok,
+    required this.scannedFiles,
+    required this.critical,
+    required this.high,
+    required this.medium,
+    required this.findings,
+    this.error,
+  });
+
+  final bool ok;
+  final String? error;
+  final int scannedFiles;
+  final int critical;
+  final int high;
+  final int medium;
+  final List<QcSecurityFinding> findings;
+
+  factory QcSecurityAuditResult.fromJson(Map<String, dynamic> j) =>
+      QcSecurityAuditResult(
+        ok: j['ok'] == true,
+        error: j['error']?.toString(),
+        scannedFiles: (j['scanned_files'] as num?)?.toInt() ?? 0,
+        critical: (j['critical'] as num?)?.toInt() ?? 0,
+        high: (j['high'] as num?)?.toInt() ?? 0,
+        medium: (j['medium'] as num?)?.toInt() ?? 0,
+        findings: [
+          for (final f in (j['findings'] as List? ?? const []))
+            if (f is Map)
+              QcSecurityFinding.fromJson(Map<String, dynamic>.from(f)),
+        ],
+      );
+}
+
+class QcCrashFinding {
+  const QcCrashFinding({
+    required this.kind,
+    required this.title,
+    required this.message,
+    required this.frames,
+    required this.hints,
+  });
+
+  final String kind;
+  final String title;
+  final String message;
+  final List<String> frames;
+  final List<String> hints;
+
+  factory QcCrashFinding.fromJson(Map<String, dynamic> j) => QcCrashFinding(
+    kind: j['kind']?.toString() ?? 'java',
+    title: j['title']?.toString() ?? '',
+    message: j['message']?.toString() ?? '',
+    frames: [for (final f in (j['frames'] as List? ?? const [])) f.toString()],
+    hints: [for (final h in (j['hints'] as List? ?? const [])) h.toString()],
+  );
+}
+
+class QcCrashReport {
+  const QcCrashReport({
+    required this.ok,
+    required this.totalLines,
+    required this.errorLines,
+    required this.findings,
+    this.error,
+  });
+
+  final bool ok;
+  final String? error;
+  final int totalLines;
+  final int errorLines;
+  final List<QcCrashFinding> findings;
+
+  factory QcCrashReport.fromJson(Map<String, dynamic> j) => QcCrashReport(
+    ok: j['ok'] == true,
+    error: j['error']?.toString(),
+    totalLines: (j['total_lines'] as num?)?.toInt() ?? 0,
+    errorLines: (j['error_lines'] as num?)?.toInt() ?? 0,
+    findings: [
+      for (final f in (j['findings'] as List? ?? const []))
+        if (f is Map) QcCrashFinding.fromJson(Map<String, dynamic>.from(f)),
+    ],
+  );
+}
+
+class QcAxmlManifest {
+  const QcAxmlManifest({
+    required this.ok,
+    required this.packageName,
+    required this.versionName,
+    required this.label,
+    required this.permissions,
+    required this.exportedComponents,
+    this.versionCode,
+    this.minSdk,
+    this.targetSdk,
+    this.debuggable,
+    this.usesCleartextTraffic,
+    this.allowBackup,
+    this.error,
+  });
+
+  final bool ok;
+  final String? error;
+  final String packageName;
+  final int? versionCode;
+  final String versionName;
+  final int? minSdk;
+  final int? targetSdk;
+  final String label;
+  final bool? debuggable;
+  final bool? usesCleartextTraffic;
+  final bool? allowBackup;
+  final List<String> permissions;
+  final List<String> exportedComponents;
+
+  factory QcAxmlManifest.fromJson(Map<String, dynamic> j) => QcAxmlManifest(
+    ok: j['ok'] == true,
+    error: j['error']?.toString(),
+    packageName: j['package']?.toString() ?? '',
+    versionCode: (j['version_code'] as num?)?.toInt(),
+    versionName: j['version_name']?.toString() ?? '',
+    minSdk: (j['min_sdk'] as num?)?.toInt(),
+    targetSdk: (j['target_sdk'] as num?)?.toInt(),
+    label: j['label']?.toString() ?? '',
+    debuggable: j['debuggable'] as bool?,
+    usesCleartextTraffic: j['uses_cleartext_traffic'] as bool?,
+    allowBackup: j['allow_backup'] as bool?,
+    permissions: [
+      for (final p in (j['permissions'] as List? ?? const [])) p.toString(),
+    ],
+    exportedComponents: [
+      for (final c in (j['exported_components'] as List? ?? const []))
+        c.toString(),
+    ],
+  );
+}
+
+class QcPixelDiffStats {
+  const QcPixelDiffStats({
+    required this.ok,
+    required this.width,
+    required this.height,
+    required this.changedPixels,
+    required this.changedPercent,
+    required this.identical,
+    required this.gridPercent,
+    this.bbox,
+    this.error,
+  });
+
+  final bool ok;
+  final String? error;
+  final int width;
+  final int height;
+  final int changedPixels;
+  final double changedPercent;
+  final bool identical;
+  final List<int>? bbox;
+  final List<double> gridPercent;
+
+  factory QcPixelDiffStats.fromJson(Map<String, dynamic> j) => QcPixelDiffStats(
+    ok: j['ok'] == true,
+    error: j['error']?.toString(),
+    width: (j['width'] as num?)?.toInt() ?? 0,
+    height: (j['height'] as num?)?.toInt() ?? 0,
+    changedPixels: (j['changed_pixels'] as num?)?.toInt() ?? 0,
+    changedPercent: (j['changed_percent'] as num?)?.toDouble() ?? 0.0,
+    identical: j['identical'] == true,
+    bbox: j['bbox'] is List
+        ? [for (final v in (j['bbox'] as List)) (v as num).toInt()]
+        : null,
+    gridPercent: [
+      for (final v in (j['grid_percent'] as List? ?? const []))
+        (v as num).toDouble(),
+    ],
+  );
+}
+
+class QcGitFastInfo {
+  const QcGitFastInfo({
+    required this.ok,
+    required this.isRepo,
+    required this.branch,
+    required this.headSha,
+    required this.shortSha,
+    required this.detached,
+    required this.merging,
+    required this.rebasing,
+    required this.branches,
+    required this.trackedCount,
+    this.remoteUrl,
+    this.userName,
+    this.userEmail,
+    this.error,
+  });
+
+  final bool ok;
+  final bool isRepo;
+  final String branch;
+  final String headSha;
+  final String shortSha;
+  final bool detached;
+  final bool merging;
+  final bool rebasing;
+  final List<String> branches;
+  final int trackedCount;
+  final String? remoteUrl;
+  final String? userName;
+  final String? userEmail;
+  final String? error;
+
+  factory QcGitFastInfo.fromJson(Map<String, dynamic> j) => QcGitFastInfo(
+    ok: j['ok'] == true,
+    isRepo: j['is_repo'] == true,
+    branch: j['branch']?.toString() ?? '',
+    headSha: j['head_sha']?.toString() ?? '',
+    shortSha: j['short_sha']?.toString() ?? '',
+    detached: j['detached'] == true,
+    merging: j['merging'] == true,
+    rebasing: j['rebasing'] == true,
+    branches: [
+      for (final b in (j['branches'] as List? ?? const [])) b.toString(),
+    ],
+    trackedCount: (j['tracked_count'] as num?)?.toInt() ?? 0,
+    remoteUrl: j['remote_url']?.toString(),
+    userName: j['user_name']?.toString(),
+    userEmail: j['user_email']?.toString(),
+    error: j['error']?.toString(),
+  );
+}

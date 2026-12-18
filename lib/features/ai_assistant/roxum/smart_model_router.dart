@@ -95,3 +95,63 @@ class SmartModelRouter {
     return best ?? primary;
   }
 }
+
+/// Builds the automatic fallback chain used when the selected model is
+/// rate-limited, overloaded, safety-filtered or otherwise unavailable.
+///
+/// Rules (cost-safe by design):
+///  * the primary model is never repeated;
+///  * only tool-capable, text-generating models with a usable key (or a local
+///    runtime when the primary is local) qualify;
+///  * a free primary only falls back to free/local models — never silently to
+///    a paid one;
+///  * a different provider is preferred (outages and quotas are mostly
+///    per-provider), then coding ability, context size and vision parity.
+class FallbackChainBuilder {
+  const FallbackChainBuilder._();
+
+  static List<RoxumModelOption> build({
+    required RoxumModelOption primary,
+    required List<RoxumModelOption> available,
+    int maxFallbacks = 2,
+  }) {
+    if (maxFallbacks <= 0) return const [];
+    final scored = <({RoxumModelOption model, int score})>[];
+    final seenModels = <String>{primary.model.toLowerCase()};
+
+    for (final c in available) {
+      if (c.id == primary.id) continue;
+      if (c.model.toLowerCase() == primary.model.toLowerCase()) continue;
+      if (!c.supportsTools) continue;
+      if (c.supportsImageGen || c.supportsVideoGen) continue;
+      if (c.isLocalModel && !primary.isLocalModel) continue;
+      if (!c.isLocalModel && c.apiKey.trim().isEmpty) continue;
+      if (primary.effectiveIsFree && !(c.effectiveIsFree || c.isLocalModel)) {
+        continue;
+      }
+      if (c.contextWindowTokens < 32000) continue;
+
+      var score = 0;
+      if (c.provider != primary.provider) score += 30;
+      if (c.supportsCoding) score += 20;
+      if (c.effectiveIsFree == primary.effectiveIsFree) score += 15;
+      if (c.contextWindowTokens >= primary.contextWindowTokens * 0.5) score += 10;
+      if (c.supportsVision == primary.supportsVision) score += 8;
+      if (c.supportsReasoning == primary.supportsReasoning) score += 4;
+      scored.add((model: c, score: score));
+    }
+
+    scored.sort((a, b) {
+      final cmp = b.score.compareTo(a.score);
+      return cmp != 0 ? cmp : a.model.model.compareTo(b.model.model);
+    });
+
+    final out = <RoxumModelOption>[];
+    for (final s in scored) {
+      if (!seenModels.add(s.model.model.toLowerCase())) continue;
+      out.add(s.model);
+      if (out.length >= maxFallbacks) break;
+    }
+    return out;
+  }
+}

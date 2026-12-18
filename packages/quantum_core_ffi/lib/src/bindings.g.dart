@@ -208,4 +208,108 @@ class QuantumCoreBindings {
   >('qc_vt_parse_batch_json');
   late final _qc_vt_parse_batch_json = _qc_vt_parse_batch_jsonPtr
       .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Uint8>, int)>();
+
+  ffi.Pointer<ffi.Char> qc_semantic_search_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_semantic_search_json(request_json);
+  late final _qc_semantic_search_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_semantic_search_json');
+  late final _qc_semantic_search_json = _qc_semantic_search_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_repo_map_json(ffi.Pointer<ffi.Char> request_json) =>
+      _qc_repo_map_json(request_json);
+  late final _qc_repo_map_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_repo_map_json');
+  late final _qc_repo_map_json = _qc_repo_map_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_replace_symbol_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_replace_symbol_json(request_json);
+  late final _qc_replace_symbol_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_replace_symbol_json');
+  late final _qc_replace_symbol_json = _qc_replace_symbol_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_security_audit_json(
+    ffi.Pointer<ffi.Char> workspace_path,
+  ) => _qc_security_audit_json(workspace_path);
+  late final _qc_security_audit_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_security_audit_json');
+  late final _qc_security_audit_json = _qc_security_audit_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_crash_analyze_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_crash_analyze_json(request_json);
+  late final _qc_crash_analyze_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_crash_analyze_json');
+  late final _qc_crash_analyze_json = _qc_crash_analyze_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_axml_parse_json(
+    ffi.Pointer<ffi.Uint8> data,
+    int len,
+  ) => _qc_axml_parse_json(data, len);
+  late final _qc_axml_parse_jsonPtr = _lookup<
+    ffi.NativeFunction<
+      ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Uint8>, ffi.Size)
+    >
+  >('qc_axml_parse_json');
+  late final _qc_axml_parse_json = _qc_axml_parse_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Uint8>, int)>();
+
+  ffi.Pointer<ffi.Char> qc_pixel_diff_rgba_json(
+    ffi.Pointer<ffi.Uint8> before_rgba,
+    ffi.Pointer<ffi.Uint8> after_rgba,
+    int width,
+    int height,
+    int threshold,
+    ffi.Pointer<ffi.Uint8> diff_rgba_out,
+  ) => _qc_pixel_diff_rgba_json(
+    before_rgba,
+    after_rgba,
+    width,
+    height,
+    threshold,
+    diff_rgba_out,
+  );
+  late final _qc_pixel_diff_rgba_jsonPtr = _lookup<
+    ffi.NativeFunction<
+      ffi.Pointer<ffi.Char> Function(
+        ffi.Pointer<ffi.Uint8>,
+        ffi.Pointer<ffi.Uint8>,
+        ffi.Uint32,
+        ffi.Uint32,
+        ffi.Uint8,
+        ffi.Pointer<ffi.Uint8>,
+      )
+    >
+  >('qc_pixel_diff_rgba_json');
+  late final _qc_pixel_diff_rgba_json = _qc_pixel_diff_rgba_jsonPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(
+          ffi.Pointer<ffi.Uint8>,
+          ffi.Pointer<ffi.Uint8>,
+          int,
+          int,
+          int,
+          ffi.Pointer<ffi.Uint8>,
+        )
+      >();
+
+  ffi.Pointer<ffi.Char> qc_git_fast_info_json(
+    ffi.Pointer<ffi.Char> workspace_path,
+  ) => _qc_git_fast_info_json(workspace_path);
+  late final _qc_git_fast_info_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_git_fast_info_json');
+  late final _qc_git_fast_info_json = _qc_git_fast_info_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
 }

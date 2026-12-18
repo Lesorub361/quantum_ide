@@ -2939,6 +2939,7 @@ bool isUiPreviewToolName(String toolName) =>
     toolName == 'captureWebPreview' ||
     toolName == 'webInteract' ||
     toolName == 'captureDeviceScreen' ||
+    toolName == 'pixelDiff' ||
     toolName == 'inspectImage';
 
 /// Extracts the rendered PNG path from `[UI_PREVIEW_FILE:<path>]`.

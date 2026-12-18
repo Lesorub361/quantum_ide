@@ -518,8 +518,20 @@ class CodeSymbolIndex {
     String workspace, {
     int maxFiles = 26,
     int maxChars = 3400,
+    String focus = '',
   }) async {
     if (workspace.trim().isEmpty) return '';
+    if (QuantumCoreBridge.instance.isAvailable) {
+      final native = await QuantumCoreBridge.instance.repoMap(
+        workspace: workspace,
+        focus: focus,
+        maxFiles: maxFiles,
+        maxChars: maxChars,
+      );
+      if (native != null && native.ok && native.mapText.isNotEmpty) {
+        return native.mapText;
+      }
+    }
     final files = await _listSourceFiles(workspace);
     if (files.isEmpty) return '';
 
@@ -563,11 +575,14 @@ class CodeSymbolIndex {
       inboundScore[rel] = baseScore + primaryCount.clamp(0, 6);
     }
 
-    // Lightweight import graph fan-in pass (reads header imports only).
+    // Lightweight import graph edges (reads header imports only).
     final basenameIndex = <String, List<String>>{};
     for (final rel in relToFile.keys) {
       basenameIndex.putIfAbsent(p.basename(rel), () => []).add(rel);
     }
+    final outbound = <String, Set<String>>{
+      for (final rel in relToFile.keys) rel: <String>{},
+    };
     final importRe = RegExp(
       r'''(?:import|export|part|from)\s+['"]([^'"]+)['"]''',
     );
@@ -587,16 +602,78 @@ class CodeSymbolIndex {
             if (target.endsWith(cand) ||
                 cand.endsWith(target.replaceFirst(RegExp(r'^package:[^/]+/'), '')) ||
                 matches.length == 1) {
-              inboundScore[cand] = (inboundScore[cand] ?? 0) + 3;
+              outbound[entry.key]!.add(cand);
             }
           }
         }
       } catch (_) {}
     }
 
+    // Personalised ranking: boost files whose path or declarations match the
+    // task keywords so the map surfaces what is relevant right now.
+    final focusTerms = focus
+        .toLowerCase()
+        .split(RegExp(r'[^a-z0-9\u0400-\u04ff]+'))
+        .where((t) => t.length >= 3)
+        .toSet();
+    if (focusTerms.isNotEmpty) {
+      for (final rel in relToFile.keys) {
+        final lowerRel = rel.toLowerCase();
+        var boost = 0;
+        for (final t in focusTerms) {
+          if (lowerRel.contains(t)) boost += 14;
+        }
+        for (final sym in relToSymbols[rel] ?? const <CodeSymbolEntry>[]) {
+          final n = sym.name.toLowerCase();
+          for (final t in focusTerms) {
+            if (n.contains(t)) boost += 5;
+          }
+        }
+        if (boost > 0) {
+          inboundScore[rel] = (inboundScore[rel] ?? 0) + boost.clamp(0, 60);
+        }
+      }
+    }
+
+    // Iterative personalised PageRank across the import dependency graph.
+    const damping = 0.85;
+    final totalSeed = inboundScore.values.fold<double>(
+      0.0,
+      (s, v) => s + (v > 0 ? v.toDouble() : 0.5),
+    );
+    final seed = <String, double>{
+      for (final rel in relToFile.keys)
+        rel: (inboundScore[rel]! > 0 ? inboundScore[rel]!.toDouble() : 0.5) /
+            (totalSeed > 0 ? totalSeed : 1.0),
+    };
+    var pageRank = Map<String, double>.from(seed);
+    for (var iter = 0; iter < 4; iter++) {
+      final next = <String, double>{
+        for (final rel in relToFile.keys) rel: (1.0 - damping) * seed[rel]!,
+      };
+      var dangling = 0.0;
+      for (final src in relToFile.keys) {
+        final edges = outbound[src]!;
+        if (edges.isEmpty) {
+          dangling += pageRank[src]!;
+        } else {
+          final share = damping * pageRank[src]! / edges.length;
+          for (final dst in edges) {
+            next[dst] = next[dst]! + share;
+          }
+        }
+      }
+      if (dangling > 0) {
+        for (final rel in relToFile.keys) {
+          next[rel] = next[rel]! + damping * dangling * seed[rel]!;
+        }
+      }
+      pageRank = next;
+    }
+
     final ranked = relToFile.keys.toList()
       ..sort((a, b) {
-        final cmp = (inboundScore[b] ?? 0).compareTo(inboundScore[a] ?? 0);
+        final cmp = (pageRank[b] ?? 0.0).compareTo(pageRank[a] ?? 0.0);
         return cmp != 0 ? cmp : a.compareTo(b);
       });
 

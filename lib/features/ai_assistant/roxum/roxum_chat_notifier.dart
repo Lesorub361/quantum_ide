@@ -36,6 +36,7 @@ import 'package:quantum_ide/features/ai_assistant/roxum/diff_hunk_service.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_learned_rules.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_next_gen_tools.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_project_hooks.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_provider_factory.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_skill_loader.dart';
@@ -1701,6 +1702,14 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         return true;
 
       case '/mcp':
+        final workspaceMcp = ref.read(workspaceProvider).currentPath ?? '';
+        if (arg.toLowerCase().startsWith('serve')) {
+          final sub = arg.substring('serve'.length).trim().toLowerCase();
+          final action = sub.isEmpty ? 'start' : sub;
+          final out = await RoxumNextGen.mcpServe(workspaceMcp, action: action);
+          _appendInfoTurn(trimmed, out);
+          return true;
+        }
         final servers =
             ref.read(mcpServersProvider).value ??
             await ref.read(appDatabaseProvider).mcpServersDao.getEnabled();
@@ -1708,7 +1717,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         if (servers.isEmpty) {
           _appendInfoTurn(
             trimmed,
-            'MCP-серверы не настроены. Откройте «MCP» в верхней панели, чтобы подключить сервер.',
+            'MCP-серверы не настроены. Откройте «MCP» в верхней панели, чтобы подключить сервер.\n\n'
+            'Совет: используйте `/mcp serve start` (или `stop` / `status`), чтобы раздать инструменты QuantumIDE другим агентам на устройстве.',
           );
           return true;
         }
@@ -1723,7 +1733,18 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             '${err != null && err.isNotEmpty ? ' · ошибка: $err' : ''}',
           );
         }
+        b.writeln('\nСовет: `/mcp serve start|stop|status` — локальный MCP-сервер IDE.');
         _appendInfoTurn(trimmed, b.toString().trimRight());
+        return true;
+
+      case '/checkpoints':
+        final cpWs = ref.read(workspaceProvider).currentPath ?? '';
+        final out = await RoxumNextGen.stepCheckpoints(cpWs, action: 'list');
+        _appendInfoTurn(trimmed, out);
+        return true;
+
+      case '/eval':
+        await _runEvalSlashCommand(trimmed, arg);
         return true;
 
       case '/compact':
@@ -1737,6 +1758,25 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         return true;
 
       case '/undo':
+        final undoWs = ref.read(workspaceProvider).currentPath ?? '';
+        final undoArg = arg.trim();
+        if (undoArg.toLowerCase().startsWith('diff')) {
+          final stepStr = undoArg.substring(4).trim();
+          final stepNum = int.tryParse(stepStr);
+          final out = await RoxumNextGen.stepCheckpoints(
+            undoWs,
+            action: 'diff',
+            step: stepNum,
+          );
+          _appendInfoTurn(trimmed, out);
+          return true;
+        }
+        final targetStep = int.tryParse(undoArg);
+        if (targetStep != null && targetStep >= 0) {
+          final msg = await _rollbackLatestStep(undoWs, targetStep);
+          _appendInfoTurn(trimmed, msg);
+          return true;
+        }
         final turns = state.currentSession.turns;
         RoxumConversationTurn? lastEditable;
         for (var i = turns.length - 1; i >= 0; i--) {
@@ -1807,6 +1847,189 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
 
       default:
         return false;
+    }
+  }
+
+  Future<String> _rollbackLatestStep(String workspace, int targetStep) async {
+    if (workspace.trim().isEmpty) {
+      return 'Откройте проект, чтобы откатить чекпоинт шага.';
+    }
+    final latestTurn = qa.StepCheckpointManager.latestTurnId(workspace);
+    if (latestTurn == null || latestTurn.isEmpty) {
+      return 'Пошаговые чекпоинты пока не найдены.';
+    }
+    final mgr = qa.StepCheckpointManager(workspace, latestTurn);
+    final res = mgr.rollbackToStep(targetStep);
+    for (final path in res.paths) {
+      await ref.read(editorProvider.notifier).reloadFileFromDisk(path);
+    }
+    for (final open in ref.read(editorProvider).openFiles) {
+      await ref.read(editorProvider.notifier).reloadFileFromDisk(open.path);
+    }
+    return 'Откат хода `$latestTurn` к шагу $targetStep: '
+        'восстановлено файлов: ${res.restoredFiles}, удалено созданных: ${res.deletedFiles}.';
+  }
+
+  String _evalScoresPath() {
+    final ws = ref.read(workspaceProvider).currentPath ?? '';
+    if (ws.isNotEmpty) return p.join(ws, '.quantum', 'eval_scores.json');
+    final home = Platform.environment['HOME'] ?? '/tmp';
+    return p.join(home, '.quantum', 'eval_scores.json');
+  }
+
+  Future<void> _runEvalSlashCommand(String rawCommand, String arg) async {
+    final sub = arg.trim().toLowerCase();
+    final scoresFile = File(_evalScoresPath());
+
+    if (sub == 'scores' || sub == 'list') {
+      if (!await scoresFile.exists()) {
+        _appendInfoTurn(
+          rawCommand,
+          'Сохранённых результатов eval пока нет. Запустите `/eval` (быстрые 3 задачи) или `/eval full` (все ${qa.builtInEvalTasks.length} задач).',
+        );
+        return;
+      }
+      try {
+        final decoded = jsonDecode(await scoresFile.readAsString());
+        if (decoded is! Map || decoded.isEmpty) {
+          _appendInfoTurn(rawCommand, 'Файл результатов eval пуст.');
+          return;
+        }
+        final rows = decoded.entries.where((e) => e.value is Map).map((e) {
+          final v = Map<String, dynamic>.from(e.value as Map);
+          return (
+            model: e.key.toString(),
+            passRate: (v['passRate'] as num?)?.toDouble() ?? 0.0,
+            passed: (v['passed'] as num?)?.toInt() ?? 0,
+            total: (v['total'] as num?)?.toInt() ?? 0,
+            tokens: (v['tokens'] as num?)?.toInt() ?? 0,
+          );
+        }).toList()
+          ..sort((a, b) => b.passRate.compareTo(a.passRate));
+        final b = StringBuffer('**Рейтинг моделей (Agent Eval)**\n\n')
+          ..writeln('| Модель | Pass rate | Токены |')
+          ..writeln('|---|---|---|');
+        for (final r in rows) {
+          b.writeln(
+            '| `${r.model}` | ${r.passRate.toStringAsFixed(0)}% (${r.passed}/${r.total}) | ${r.tokens} |',
+          );
+        }
+        _appendInfoTurn(rawCommand, b.toString().trimRight());
+      } catch (e) {
+        _appendInfoTurn(rawCommand, 'Не удалось прочитать eval_scores.json: $e');
+      }
+      return;
+    }
+
+    final models = availableModels(ref.read(settingsProvider));
+    if (models.isEmpty) {
+      _appendInfoTurn(
+        rawCommand,
+        'Нет настроенной модели для `/eval`. Нажмите «Подключить API» и добавьте модель.',
+      );
+      return;
+    }
+    final model = models.firstWhere(
+      (m) => m.id == state.selectedModelId,
+      orElse: () => models.first,
+    );
+    final isFull = sub == 'full' || sub == 'all';
+    final tasks = isFull
+        ? qa.builtInEvalTasks
+        : qa.builtInEvalTasks.take(3).toList();
+
+    final turnId = const Uuid().v4();
+    final turn = RoxumConversationTurn(
+      id: turnId,
+      userRequest: rawCommand,
+      aiResponse:
+          'Запускаю **Agent Eval** (${tasks.length} задач, модель `${model.name}`)…',
+      modelName: model.name,
+      timestamp: DateTime.now(),
+    );
+    _updateCurrentSession(turns: [...state.currentSession.turns, turn]);
+    _cancelled = false;
+    final runToken = ++_activeRunToken;
+    final cancelToken = CancelToken();
+    _activeCancelToken = cancelToken;
+    state = state.copyWith(isGenerating: true);
+
+    try {
+      final harness = qa.AgentEvalHarness(
+        loopFor: (ws, tools) => qa.AgentLoop(
+          provider: AppProviderAdapter(
+            buildProviderForModel(model),
+            GenerationParams(
+              temperature: 0.1,
+              maxTokens: 4096,
+              reasoningEffort: effortForModel(model),
+            ),
+            cancelToken,
+          ),
+          model: model.model,
+          tools: tools,
+          permissions: qa.PermissionPolicy(mode: qa.PermissionMode.autonomous),
+          budget: const qa.Budget(maxSteps: 12),
+          reasoningEffort: effortForModel(model),
+        ),
+      );
+
+      final done = <qa.EvalResult>[];
+      final report = await harness.run(
+        tasks,
+        label: model.name,
+        onResult: (r) {
+          done.add(r);
+          if (_cancelled) return;
+          final live = StringBuffer(
+            'Выполняю **Agent Eval** (`${model.name}`): ${done.length}/${tasks.length}\n',
+          );
+          for (final item in done) {
+            live.writeln(
+              '- ${item.passed ? '✅' : '❌'} ${item.task.title} '
+              '(${item.steps} шагов, ${item.tokens} ток.)',
+            );
+          }
+          _updateTurn(turnId, (t) => t.copyWith(aiResponse: live.toString().trimRight()));
+        },
+      );
+
+      // Persist latest benchmark score per model.
+      try {
+        await scoresFile.parent.create(recursive: true);
+        final existing = await scoresFile.exists()
+            ? Map<String, dynamic>.from(
+                jsonDecode(await scoresFile.readAsString()) as Map,
+              )
+            : <String, dynamic>{};
+        existing[model.name] = {
+          'modelId': model.id,
+          'passRate': report.passRate,
+          'passed': report.passedCount,
+          'total': report.results.length,
+          'steps': report.totalSteps,
+          'tokens': report.totalTokens,
+          'mode': isFull ? 'full' : 'quick',
+          'updatedAt': DateTime.now().toIso8601String(),
+        };
+        await scoresFile.writeAsString(
+          const JsonEncoder.withIndent('  ').convert(existing),
+        );
+      } catch (_) {}
+
+      final md = '${report.toMarkdown()}\n\nСохранено в `.quantum/eval_scores.json` · сравнить модели: `/eval scores`';
+      _updateTurn(turnId, (t) => t.copyWith(aiResponse: md));
+    } catch (e) {
+      _updateTurn(
+        turnId,
+        (t) => t.copyWith(aiResponse: 'Ошибка `/eval`: $e', isError: true),
+      );
+    } finally {
+      if (_activeRunToken == runToken) {
+        _activeCancelToken = null;
+        state = state.copyWith(isGenerating: false);
+      }
+      _persistSessions();
     }
   }
 
@@ -2243,6 +2466,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     final stepReasonings = <int, String>{};
     final stepReasoningDurations = <int, int>{};
     final turnEditedPaths = <String>{};
+    final stepCheckpoints = workspace.isNotEmpty
+        ? qa.StepCheckpointManager(workspace, turnId)
+        : null;
     final pendingCopy = Map<String, RoxumPendingEdit>.from(state.pendingEdits);
     final lastSeenContent = <String, String>{
       for (final e in pendingCopy.entries) e.key: e.value.updatedContent,
@@ -2270,6 +2496,15 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         final nextContent = edit.updatedContent;
         final prevContent = lastSeenContent[k];
         if (prevContent != nextContent || !turnEditedPaths.contains(k)) {
+          try {
+            stepCheckpoints?.recordEdit(
+              step: currentStep > 0 ? currentStep : 1,
+              relPath: edit.filePath,
+              existedBefore: prevContent != null || edit.existedBefore,
+              beforeContent: prevContent ?? edit.originalContent,
+              afterContent: nextContent,
+            );
+          } catch (_) {}
           lastSeenContent[k] = nextContent;
           if (turnEditedPaths.add(k)) {
             // Save pre-turn baseline to disk checkpoint so turn undo works
@@ -2512,7 +2747,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           '[DEFERRED BUILT-IN IDE TOOLS (${deferredBuiltInTools.length} tools loaded on demand — '
           'call `searchTools` with a keyword or invoke directly by exact name)]:\n'
           '- Visual previews, Web QA & Android device: captureWebPreview (local HTML `filePath`!), webInteract (click/type/scroll/evalJs/console+404 check), captureUiPreview, androidUiTree (UIAutomator tree + tap coords), captureDeviceScreen, apkInspect, syncWebToAndroid, inspectImage, screenshotDiff, inspectAppLogs, hotReloadApp, deviceTap, deviceSwipe, deviceText, deviceKeyEvent\n'
-          '- Semantic Search, Call Hierarchy & GitHub CI: semanticSearch (offline BM25 + RU/EN synonyms), lspCallHierarchy (incoming/outgoing), githubCi (runs, failedLogs, releases, issues, prs), backgroundProcess, httpRequest, inspectSqlite, inspectPackage, installPackages, checkEnvironment, registerProject\n'
+          '- Semantic Search, Call Hierarchy & GitHub CI: semanticSearch (offline hybrid BM25 + embeddings, RU/EN), lspCallHierarchy (incoming/outgoing), githubCi (runs, failedLogs, releases, issues, prs), backgroundProcess, httpRequest, inspectSqlite, inspectPackage, installPackages, checkEnvironment, registerProject\n'
+          '- Repo intelligence, docs, QA & crash triage: repoMap (ranked architecture map, pass `focus`), docsLookup (REAL versions/docs: pub, npm, maven, gmaven, crates, pypi, url — use before adding or bumping any dependency), pixelDiff (before/after screenshot diff), crashAnalyze (logcat/ANR/native/Flutter/WebView root cause), mcpServe (local read-only MCP server), stepCheckpoints (list/diff/rollback to step N), debugInspect (DAP debugger: breakpoints, step, stackTrace, variables), replaceSymbol (Rust AST structural replacement by symbol name)\n'
           '- DevSecOps, Refactoring, Git & Memory: securityAudit, dependencyAudit, sizeDiff, formatCode, lspCodeActions, lspRenameSymbol, createCheckpoint, gitRestoreCheckpoint, gitCommit, gitBranch, gitBlame, deleteFile, renamePath, saveMemory, recallMemory\n'
           '- IDE plugins & GenUI: listPlugins, getPluginSchema, upsertPlugin, togglePlugin, deletePlugin, renderInteractiveUi',
         );
@@ -2723,6 +2959,20 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final provider = _buildPocketStrikeProvider(model);
       final cancelToken = CancelToken();
       _activeCancelToken = cancelToken;
+
+      // Automatic model fallback chain (rate-limit / overload / safety 503):
+      // switches to a backup model mid-run instead of aborting the turn.
+      final fallbackModels = <FallbackModel>[
+        for (final m in FallbackChainBuilder.build(
+          primary: model,
+          available: availableModels(ref.read(settingsProvider)),
+        ))
+          FallbackModel(
+            provider: buildProviderForModel(m),
+            model: m.model,
+            label: m.name,
+          ),
+      ];
 
       // Verified facts for the programmatic final summary.
       final editedPaths = <String>{};
@@ -3004,14 +3254,16 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             supportsVision: model.supportsVision,
             beforeFinish: isAgentMode ? runZeroErrorGate : null,
             extraCoreTools: extraCoreTools,
+            fallbackModels: fallbackModels,
+            onModelSwitch: (from, to, reason) =>
+                setStatus('↪ $from недоступна — переключил на $to'),
             policy: ps.ConfirmationPolicy.autonomous,
             sessionApproved: _sessionApprovedTools,
             forceConfirm: forceConfirmTools,
             cancelToken: cancelToken,
             requestConfirmation: (tool, call) async {
-              if (!confirmDestructive) return ConfirmResult.allow;
               final handler = confirmHandler;
-              if (handler == null) return ConfirmResult.allow;
+              if (handler == null) return ConfirmResult.deny;
               final result = await handler(tool, call);
               if (result == ConfirmResult.allowAlways) {
                 _sessionApprovedTools.add(tool.name);
@@ -3587,6 +3839,13 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         lower.contains('no such model')) {
       return '$message\n\nСервер не нашёл выбранную модель. Проверьте имя '
           'модели или выберите другую в шапке чата.';
+    }
+    if (lower.contains('safety screening') ||
+        lower.contains('content safety')) {
+      return '$message\n\nСервис проверки изображений/контента у провайдера '
+          'временно недоступен (503). Скриншот уже сохранён в чате; для '
+          'визуального анализа попробуйте повторить чуть позже или выбрать '
+          'другую модель.';
     }
     if (lower.contains('429') ||
         lower.contains('rate limit') ||

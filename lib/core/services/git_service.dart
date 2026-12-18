@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/models/git_status.dart';
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/services/secure_storage_service.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
@@ -92,6 +93,14 @@ class GitService {
     return null;
   }
 
+  Future<QcGitFastInfo?> getFastGitInfo() async {
+    final hostPath = _resolveRepoHostPath();
+    if (hostPath == null || !QuantumCoreBridge.instance.isAvailable) {
+      return null;
+    }
+    return QuantumCoreBridge.instance.gitFastInfo(hostPath);
+  }
+
   Future<GitStatus?> getStatus({bool forceRefresh = false}) async {
     final hostPath = _resolveRepoHostPath();
     if (hostPath == null) return null;
@@ -158,6 +167,27 @@ class GitService {
 
       final rawOut = await runtime.runCommand(batchCmd);
       if (rawOut.contains('__NOT_GIT_REPO__') || !rawOut.contains('__SECTION_BRANCH__')) {
+        final fast = await QuantumCoreBridge.instance.gitFastInfo(hostPath);
+        if (fast != null && fast.ok && fast.isRepo) {
+          _repoCache['$hostPath|$guestPath'] = true;
+          final projectVersion = await _detectProjectVersion(hostPath);
+          final fastStatus = GitStatus(
+            modifiedFiles: const [],
+            stagedFiles: const [],
+            untrackedFiles: const [],
+            conflictedFiles: const [],
+            currentBranch: fast.branch.isNotEmpty ? fast.branch : 'main',
+            branches: fast.branches,
+            projectVersion: projectVersion,
+            remoteUrl: fast.remoteUrl,
+            userName: fast.userName,
+            userEmail: fast.userEmail,
+          );
+          _cachedStatus = fastStatus;
+          _cachedPath = hostPath;
+          _lastStatusTime = DateTime.now();
+          return fastStatus;
+        }
         _repoCache['$hostPath|$guestPath'] = false;
         return null;
       }

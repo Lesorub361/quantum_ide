@@ -80,6 +80,10 @@ abstract class Tool {
   /// as `delegateWorktreeAgent` can override this to `true`.
   bool get supportsParallelExecution => risk == ToolRisk.read;
 
+  /// True when the output may contain third-party text (web pages, MCP
+  /// servers, remote docs). Such output is scanned for prompt injection.
+  bool get returnsUntrustedContent => false;
+
   /// Exploration tools (grep/find/ls/read) feed the stagnation detector.
   /// May depend on the arguments (e.g. a shell `grep` vs `flutter build`).
   bool isExploratory(Map<String, Object?> args) => risk == ToolRisk.read;
