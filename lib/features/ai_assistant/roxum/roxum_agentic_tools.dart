@@ -3047,9 +3047,9 @@ class RoxumAgenticTools {
       if (rust != null && rust.ok) {
         return RoxumToolExecutionResult(
           success: true,
-          output: rust.files.isEmpty
+          output: rust.paths.isEmpty
               ? 'No matching files.'
-              : rust.files.join('\n'),
+              : rust.paths.join('\n'),
         );
       }
     }

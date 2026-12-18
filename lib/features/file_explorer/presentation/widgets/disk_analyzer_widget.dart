@@ -188,10 +188,11 @@ class _DiskAnalyzerWidgetState extends ConsumerState<DiskAnalyzerWidget> {
         }
       }
 
-      result ??= await Isolate.run(() => _scanDiskInIsolate(workspacePath));
+      final resolved =
+          result ?? await Isolate.run(() => _scanDiskInIsolate(workspacePath));
       if (!mounted || gen != _scanGeneration) return;
 
-      if (!result.exists) {
+      if (!resolved.exists) {
         setState(() {
           _errorKey = 'projectFolderNotFound';
           _errorDetail = '';
@@ -203,7 +204,7 @@ class _DiskAnalyzerWidgetState extends ConsumerState<DiskAnalyzerWidget> {
       // Convert folder sizes
       final List<_FolderSizeInfo> foldersList = [];
       int colorIndex = 0;
-      result.folderSizes.forEach((subdirName, size) {
+      resolved.folderSizes.forEach((subdirName, size) {
         foldersList.add(_FolderSizeInfo(
           name: subdirName,
           path: p.join(workspacePath, subdirName),
@@ -213,18 +214,18 @@ class _DiskAnalyzerWidgetState extends ConsumerState<DiskAnalyzerWidget> {
         colorIndex++;
       });
 
-      if (result.rootFilesSize > 0) {
+      if (resolved.rootFilesSize > 0) {
         foldersList.add(_FolderSizeInfo(
           name: '[root]',
           path: workspacePath,
-          sizeInBytes: result.rootFilesSize,
+          sizeInBytes: resolved.rootFilesSize,
           color: Colors.grey,
         ));
       }
 
       foldersList.sort((a, b) => b.sizeInBytes.compareTo(a.sizeInBytes));
       final topFiles = [
-        for (final f in result.topFiles)
+        for (final f in resolved.topFiles)
           _FileSizeInfo(name: f.name, path: f.path, sizeInBytes: f.size),
       ];
 
@@ -232,7 +233,7 @@ class _DiskAnalyzerWidgetState extends ConsumerState<DiskAnalyzerWidget> {
         setState(() {
           _folderSizes = foldersList;
           _largestFiles = topFiles;
-          _totalSize = result.totalSize;
+          _totalSize = resolved.totalSize;
           _scanning = false;
         });
       }

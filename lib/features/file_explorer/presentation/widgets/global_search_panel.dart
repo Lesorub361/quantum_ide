@@ -228,24 +228,26 @@ class _GlobalSearchPanelState extends ConsumerState<GlobalSearchPanel> {
         }
       }
 
-      searchResults ??= await Isolate.run(
-        () => _runSearchInIsolate(
-          workspacePath: workspacePath,
-          pattern: effectivePattern,
-          caseSensitive: caseSensitive,
-        ),
-      );
+      final List<_FileSearchGroup> resolvedResults =
+          searchResults ??
+          await Isolate.run(
+            () => _runSearchInIsolate(
+              workspacePath: workspacePath,
+              pattern: effectivePattern,
+              caseSensitive: caseSensitive,
+            ),
+          );
       if (!mounted || gen != _searchGeneration) return;
 
-      final int totalMatches = searchResults.fold(
+      final int totalMatches = resolvedResults.fold(
         0,
         (sum, group) => sum + group.matches.length,
       );
 
       setState(() {
-        _results = searchResults;
+        _results = resolvedResults;
         _searching = false;
-        if (searchResults.isEmpty) {
+        if (resolvedResults.isEmpty) {
           _statusKey = 'searchNoMatches';
           _statusArgs = null;
         } else {

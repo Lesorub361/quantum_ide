@@ -138,7 +138,7 @@ jobs:
           workspaces: rust/quantum_core
 
       - name: Install cargo-ndk
-        uses: taiki-e/install-action@cargo-ndk
+        run: cargo install --locked cargo-ndk
 
       - name: Test and build Rust quantum_core for Android ABIs
         env:
