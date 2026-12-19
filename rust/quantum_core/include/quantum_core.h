@@ -162,6 +162,21 @@ uint8_t* qc_adb_screencap_png(
  */
 void qc_free_bytes(uint8_t* ptr, size_t len);
 
+/**
+ * Zero-regex single-line Rust syntax tokenizer returning packed u32 triplets
+ * `[utf16_start, utf16_end, kind]`. Sets `*out_len = SIZE_MAX` if language is unsupported,
+ * `0` if supported with no tokens, or `3 * N` with heap buffer (free via `qc_free_u32`).
+ */
+uint32_t* qc_highlight_line_packed(
+    const char* lang,
+    const char* line,
+    size_t* out_len);
+
+/**
+ * Frees any uint32_t buffer allocated by `qc_highlight_line_packed`. Safe to pass NULL.
+ */
+void qc_free_u32(uint32_t* ptr, size_t len);
+
 #ifdef __cplusplus
 }
 #endif

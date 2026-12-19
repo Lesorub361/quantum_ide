@@ -20,6 +20,8 @@ dependencies:
   http: ^1.6.0
   material_ui: ^1.11.0
   markdown_widget: ^2.3.2+8
+  quantum_core_ffi:
+    path: ../quantum_core_ffi
   re_highlight: ^0.0.3
   universal_io: ^2.3.1
   vector_math: ^2.2.0

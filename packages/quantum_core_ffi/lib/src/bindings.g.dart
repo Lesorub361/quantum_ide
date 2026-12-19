@@ -362,4 +362,35 @@ class QuantumCoreBindings {
   >('qc_free_bytes');
   late final _qc_free_bytes = _qc_free_bytesPtr
       .asFunction<void Function(ffi.Pointer<ffi.Uint8>, int)>();
+
+  ffi.Pointer<ffi.Uint32> qc_highlight_line_packed(
+    ffi.Pointer<ffi.Char> lang,
+    ffi.Pointer<ffi.Char> line,
+    ffi.Pointer<ffi.Size> out_len,
+  ) => _qc_highlight_line_packed(lang, line, out_len);
+  late final _qc_highlight_line_packedPtr = _lookup<
+    ffi.NativeFunction<
+      ffi.Pointer<ffi.Uint32> Function(
+        ffi.Pointer<ffi.Char>,
+        ffi.Pointer<ffi.Char>,
+        ffi.Pointer<ffi.Size>,
+      )
+    >
+  >('qc_highlight_line_packed');
+  late final _qc_highlight_line_packed = _qc_highlight_line_packedPtr
+      .asFunction<
+        ffi.Pointer<ffi.Uint32> Function(
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Size>,
+        )
+      >();
+
+  void qc_free_u32(ffi.Pointer<ffi.Uint32> ptr, int len) =>
+      _qc_free_u32(ptr, len);
+  late final _qc_free_u32Ptr = _lookup<
+    ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Uint32>, ffi.Size)>
+  >('qc_free_u32');
+  late final _qc_free_u32 = _qc_free_u32Ptr
+      .asFunction<void Function(ffi.Pointer<ffi.Uint32>, int)>();
 }

@@ -177,4 +177,6 @@ class QuantumCoreBridge {
     int port = 5037,
     int timeoutMs = 5000,
   }) async => null;
+
+  Uint32List? highlightLinePackedSync(String langId, String line) => null;
 }

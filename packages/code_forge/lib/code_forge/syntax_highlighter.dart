@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:re_highlight/re_highlight.dart';
 
 import '../LSP/lsp.dart';
@@ -50,6 +51,7 @@ class SyntaxHighlighter {
   late final String _langId;
   late final Highlight _highlight;
   late final Map<String, TextStyle> _resolvedTheme;
+  late final List<TextStyle?> _rustTokenStyles;
   late final List<Mode> _registeredExtraLanguages;
   late final List<Mode> _blockCommentModes;
   late final List<({RegExp begin, RegExp end})> _blockCommentPatterns;
@@ -73,6 +75,7 @@ class SyntaxHighlighter {
   }) {
     _langId = language.hashCode.toString();
     _resolvedTheme = _buildResolvedTheme(editorTheme);
+    _rustTokenStyles = _buildRustTokenStyles(_resolvedTheme, baseTextStyle);
     _highlight = Highlight();
     _highlight.registerLanguage(_langId, language);
 
@@ -675,14 +678,91 @@ class SyntaxHighlighter {
     return null;
   }
 
+  static List<TextStyle?> _buildRustTokenStyles(
+    Map<String, TextStyle> theme,
+    TextStyle? base,
+  ) {
+    TextStyle? resolve(List<String> keys) {
+      for (final k in keys) {
+        final s = theme[k];
+        if (s != null) return base != null ? base.merge(s) : s;
+      }
+      return base;
+    }
+
+    return <TextStyle?>[
+      base, // 0: plain
+      resolve(const ['comment']), // 1: TOK_COMMENT
+      resolve(const ['string']), // 2: TOK_STRING
+      resolve(const ['number']), // 3: TOK_NUMBER
+      resolve(const ['keyword']), // 4: TOK_KEYWORD
+      resolve(const ['type', 'title.class', 'class', 'built_in']), // 5: TOK_TYPE
+      resolve(const ['title.function', 'title', 'section']), // 6: TOK_FUNCTION
+      resolve(const ['meta', 'symbol', 'decorator']), // 7: TOK_META
+      resolve(const ['literal', 'keyword']), // 8: TOK_LITERAL
+      resolve(const ['built_in', 'type', 'keyword']), // 9: TOK_BUILTIN
+      resolve(const ['attr', 'attribute', 'property', 'variable']), // 10: TOK_ATTR
+    ];
+  }
+
+  TextSpan? _highlightLineWithRust(String lineText) {
+    final lang = (languageId != null && languageId!.isNotEmpty)
+        ? languageId!
+        : (language.name ?? '');
+    if (lang.isEmpty || !QuantumCoreBridge.instance.isAvailable) {
+      return null;
+    }
+    final packed = QuantumCoreBridge.instance.highlightLinePackedSync(
+      lang,
+      lineText,
+    );
+    if (packed == null) return null;
+    if (packed.isEmpty) {
+      return TextSpan(text: lineText, style: baseTextStyle);
+    }
+
+    final len = lineText.length;
+    final children = <InlineSpan>[];
+    int cursor = 0;
+    for (int i = 0; i + 2 < packed.length; i += 3) {
+      final start = packed[i];
+      final end = packed[i + 1];
+      final kind = packed[i + 2];
+      if (start < cursor || start >= len || end <= start || end > len) {
+        continue;
+      }
+      if (start > cursor) {
+        children.add(
+          TextSpan(text: lineText.substring(cursor, start), style: baseTextStyle),
+        );
+      }
+      final tokStyle = kind < _rustTokenStyles.length
+          ? _rustTokenStyles[kind]
+          : baseTextStyle;
+      children.add(
+        TextSpan(text: lineText.substring(start, end), style: tokStyle),
+      );
+      cursor = end;
+    }
+    if (cursor < len) {
+      children.add(
+        TextSpan(text: lineText.substring(cursor), style: baseTextStyle),
+      );
+    }
+    return TextSpan(style: baseTextStyle, children: children);
+  }
+
   TextSpan? _highlightLine(int lineIndex, String lineText) {
     if (lineText.isEmpty) return null;
 
     try {
-      final result = _highlight.highlight(code: lineText, language: _langId);
-      final renderer = TextSpanRenderer(baseTextStyle, _resolvedTheme);
-      result.render(renderer);
-      var span = renderer.span;
+      var span = _highlightLineWithRust(lineText);
+      if (span == null) {
+        final result = _highlight.highlight(code: lineText, language: _langId);
+        final renderer = TextSpanRenderer(baseTextStyle, _resolvedTheme);
+        result.render(renderer);
+        span = renderer.span;
+      }
       if (_isTsxOrJsx && _looksLikeJsxTagLine(lineText)) {
         span = _applyJsxTagFallback(lineText, span);
       }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' as ffi;
 import 'dart:io';
@@ -57,6 +58,311 @@ ffi.DynamicLibrary? _openLibrary({String? overridePath}) {
   return null;
 }
 
+/// Persistent hot background Isolate that keeps `libquantum_core` and its FFI
+/// symbol table open once in memory instead of spawning a cold `Isolate.run` +
+/// `dlopen`/`dlsym` on every call.
+class _PersistentRustWorker {
+  final String? _overridePath;
+  Isolate? _isolate;
+  SendPort? _sendPort;
+  ReceivePort? _receivePort;
+  Future<SendPort>? _starting;
+  int _nextId = 1;
+  final Map<int, Completer<Object?>> _pending = {};
+
+  _PersistentRustWorker(this._overridePath);
+
+  Future<SendPort> _ensurePort() {
+    final existing = _sendPort;
+    if (existing != null) return Future.value(existing);
+    return _starting ??= _spawn();
+  }
+
+  Future<SendPort> _spawn() async {
+    final ready = Completer<SendPort>();
+    final rp = ReceivePort();
+    _receivePort = rp;
+    rp.listen((msg) {
+      if (msg is SendPort) {
+        _sendPort = msg;
+        if (!ready.isCompleted) ready.complete(msg);
+      } else if (msg is List && msg.length >= 2) {
+        final id = msg[0] as int;
+        final c = _pending.remove(id);
+        if (c != null && !c.isCompleted) {
+          c.complete(msg[1]);
+        }
+      }
+    });
+    _isolate = await Isolate.spawn(_workerMain, [rp.sendPort, _overridePath]);
+    return ready.future;
+  }
+
+  Future<T?> request<T>(String op, List<Object?> args) async {
+    final port = await _ensurePort();
+    final id = _nextId++;
+    final c = Completer<Object?>();
+    _pending[id] = c;
+    port.send([id, op, args]);
+    final res = await c.future;
+    return res as T?;
+  }
+
+  void dispose() {
+    for (final c in _pending.values) {
+      if (!c.isCompleted) c.complete(null);
+    }
+    _pending.clear();
+    _receivePort?.close();
+    _isolate?.kill(priority: Isolate.immediate);
+    _receivePort = null;
+    _isolate = null;
+    _sendPort = null;
+    _starting = null;
+  }
+
+  static void _workerMain(List<Object?> init) {
+    final mainPort = init[0] as SendPort;
+    final overridePath = init[1] as String?;
+    final lib = _openLibrary(overridePath: overridePath);
+    final bindings = lib != null ? QuantumCoreBindings(lib) : null;
+
+    final workerRp = ReceivePort();
+    mainPort.send(workerRp.sendPort);
+
+    workerRp.listen((msg) {
+      if (msg is! List || msg.length < 3) return;
+      final id = msg[0] as int;
+      final op = msg[1] as String;
+      final args = msg[2] as List<Object?>;
+      if (bindings == null) {
+        mainPort.send([id, null]);
+        return;
+      }
+      try {
+        final result = _dispatch(bindings, op, args);
+        mainPort.send([id, result]);
+      } catch (_) {
+        mainPort.send([id, null]);
+      }
+    });
+  }
+
+  static String? _callOneArgWith(
+    QuantumCoreBindings b,
+    String arg,
+    ffi.Pointer<ffi.Char> Function(QuantumCoreBindings, ffi.Pointer<ffi.Char>) fn,
+  ) {
+    final argPtr = arg.toNativeUtf8().cast<ffi.Char>();
+    try {
+      final outPtr = fn(b, argPtr);
+      if (outPtr == ffi.nullptr) return null;
+      try {
+        return outPtr.cast<Utf8>().toDartString();
+      } finally {
+        b.qc_free_string(outPtr);
+      }
+    } finally {
+      calloc.free(argPtr);
+    }
+  }
+
+  static Object? _dispatch(
+    QuantumCoreBindings b,
+    String op,
+    List<Object?> args,
+  ) {
+    switch (op) {
+      case 'grep':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_grep_json(p, args[1] as int),
+        );
+      case 'glob':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_glob_json(p, args[1] as int),
+        );
+      case 'diskUsage':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_disk_usage_json(p, args[1] as int),
+        );
+      case 'scanTodos':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_todo_scan_json(p),
+        );
+      case 'fuzzyMatch':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_fuzzy_match_json(p),
+        );
+      case 'outline':
+        final filePath = args[0] as String;
+        final content = args[1] as String?;
+        final pathPtr = filePath.toNativeUtf8().cast<ffi.Char>();
+        final contentPtr = content == null
+            ? ffi.nullptr
+            : content.toNativeUtf8().cast<ffi.Char>();
+        try {
+          final outPtr = b.qc_outline_json(pathPtr, contentPtr);
+          if (outPtr == ffi.nullptr) return null;
+          try {
+            return outPtr.cast<Utf8>().toDartString();
+          } finally {
+            b.qc_free_string(outPtr);
+          }
+        } finally {
+          calloc.free(pathPtr);
+          if (contentPtr != ffi.nullptr) calloc.free(contentPtr);
+        }
+      case 'readSymbol':
+        final filePath = args[0] as String;
+        final symbolName = args[1] as String;
+        final maxLines = args[2] as int;
+        final pathPtr = filePath.toNativeUtf8().cast<ffi.Char>();
+        final symPtr = symbolName.toNativeUtf8().cast<ffi.Char>();
+        try {
+          final outPtr = b.qc_read_symbol_json(pathPtr, symPtr, maxLines);
+          if (outPtr == ffi.nullptr) return null;
+          try {
+            return outPtr.cast<Utf8>().toDartString();
+          } finally {
+            b.qc_free_string(outPtr);
+          }
+        } finally {
+          calloc.free(pathPtr);
+          calloc.free(symPtr);
+        }
+      case 'indexWorkspaceSymbols':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_index_workspace_symbols_json(p),
+        );
+      case 'diff':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_diff_json(p),
+        );
+      case 'semanticSearch':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_semantic_search_json(p),
+        );
+      case 'repoMap':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_repo_map_json(p),
+        );
+      case 'replaceSymbol':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_replace_symbol_json(p),
+        );
+      case 'securityAudit':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_security_audit_json(p),
+        );
+      case 'crashAnalyze':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_crash_analyze_json(p),
+        );
+      case 'gitFastInfo':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_git_fast_info_json(p),
+        );
+      case 'adbCommand':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_adb_command_json(p),
+        );
+      case 'adbScreencapPng':
+        final serial = args[0] as String;
+        final host = args[1] as String;
+        final port = args[2] as int;
+        final timeoutMs = args[3] as int;
+        final serialPtr = serial.toNativeUtf8().cast<ffi.Char>();
+        final hostPtr = host.toNativeUtf8().cast<ffi.Char>();
+        final lenPtr = calloc<ffi.Size>();
+        ffi.Pointer<ffi.Uint8> outPtr = ffi.nullptr;
+        try {
+          outPtr = b.qc_adb_screencap_png(
+            serialPtr,
+            hostPtr,
+            port,
+            timeoutMs,
+            lenPtr,
+          );
+          final len = lenPtr.value;
+          if (outPtr == ffi.nullptr || len <= 0) return null;
+          return Uint8List.fromList(outPtr.asTypedList(len));
+        } finally {
+          if (outPtr != ffi.nullptr) {
+            b.qc_free_bytes(outPtr, lenPtr.value);
+          }
+          calloc.free(serialPtr);
+          calloc.free(hostPtr);
+          calloc.free(lenPtr);
+        }
+      case 'pixelDiffRgba':
+        final beforeRgba = args[0] as Uint8List;
+        final afterRgba = args[1] as Uint8List;
+        final width = args[2] as int;
+        final height = args[3] as int;
+        final threshold = args[4] as int;
+        final buildDiffRgba = args[5] as bool;
+        final expected = width * height * 4;
+        final bPtr = calloc<ffi.Uint8>(expected);
+        final aPtr = calloc<ffi.Uint8>(expected);
+        final outPtr = buildDiffRgba ? calloc<ffi.Uint8>(expected) : ffi.nullptr;
+        try {
+          bPtr.asTypedList(expected).setAll(0, beforeRgba);
+          aPtr.asTypedList(expected).setAll(0, afterRgba);
+          final jsonPtr = b.qc_pixel_diff_rgba_json(
+            bPtr,
+            aPtr,
+            width,
+            height,
+            threshold.clamp(0, 255),
+            outPtr,
+          );
+          if (jsonPtr == ffi.nullptr) return null;
+          final raw = jsonPtr.cast<Utf8>().toDartString();
+          b.qc_free_string(jsonPtr);
+          Uint8List? diffBytes;
+          if (buildDiffRgba && outPtr != ffi.nullptr) {
+            diffBytes = Uint8List.fromList(outPtr.asTypedList(expected));
+          }
+          return [raw, diffBytes];
+        } finally {
+          calloc.free(bPtr);
+          calloc.free(aPtr);
+          if (outPtr != ffi.nullptr) calloc.free(outPtr);
+        }
+      default:
+        return null;
+    }
+  }
+}
+
 class QuantumCoreBridge {
   QuantumCoreBridge._();
 
@@ -65,12 +371,27 @@ class QuantumCoreBridge {
   String? _overrideLibraryPath;
   QuantumCoreBindings? _bindings;
   bool _probed = false;
+  bool _highlightSymbolMissing = false;
+
+  _PersistentRustWorker? _computeWorker;
+  _PersistentRustWorker? _adbWorker;
+
+  _PersistentRustWorker _getComputeWorker() =>
+      _computeWorker ??= _PersistentRustWorker(_overrideLibraryPath);
+
+  _PersistentRustWorker _getAdbWorker() =>
+      _adbWorker ??= _PersistentRustWorker(_overrideLibraryPath);
 
   /// Optional explicit `.so` / `.dylib` / `.dll` path (useful in tests/dev).
   void configureLibraryPath(String? path) {
     _overrideLibraryPath = path;
     _bindings = null;
     _probed = false;
+    _highlightSymbolMissing = false;
+    _computeWorker?.dispose();
+    _adbWorker?.dispose();
+    _computeWorker = null;
+    _adbWorker = null;
   }
 
   QuantumCoreBindings? _ensureBindings() {
@@ -108,14 +429,12 @@ class QuantumCoreBridge {
     if (id != 0) _ensureBindings()?.qc_cancel_token_free(id);
   }
 
-  static String? _callOneArg(
-    String? overridePath,
+  String? _callOneArgSync(
     String arg,
     ffi.Pointer<ffi.Char> Function(QuantumCoreBindings, ffi.Pointer<ffi.Char>) fn,
   ) {
-    final lib = _openLibrary(overridePath: overridePath);
-    if (lib == null) return null;
-    final b = QuantumCoreBindings(lib);
+    final b = _ensureBindings();
+    if (b == null) return null;
     final argPtr = arg.toNativeUtf8().cast<ffi.Char>();
     try {
       final outPtr = fn(b, argPtr);
@@ -127,6 +446,41 @@ class QuantumCoreBridge {
       }
     } finally {
       calloc.free(argPtr);
+    }
+  }
+
+  /// Zero-regex native Rust syntax tokenizer for a single source line.
+  /// Returns packed `Uint32List` of `[utf16_start, utf16_end, kind]` triplets,
+  /// empty `Uint32List(0)` if the language is supported with no tokens, or `null`
+  /// if unsupported/unavailable (caller falls back to `re_highlight`).
+  Uint32List? highlightLinePackedSync(String langId, String line) {
+    if (_highlightSymbolMissing) return null;
+    final b = _ensureBindings();
+    if (b == null) return null;
+    final langPtr = langId.toNativeUtf8().cast<ffi.Char>();
+    final linePtr = line.toNativeUtf8().cast<ffi.Char>();
+    final lenPtr = calloc<ffi.Size>();
+    ffi.Pointer<ffi.Uint32> outPtr = ffi.nullptr;
+    try {
+      outPtr = b.qc_highlight_line_packed(langPtr, linePtr, lenPtr);
+      final len = lenPtr.value;
+      if (outPtr == ffi.nullptr) {
+        return len == 0 ? Uint32List(0) : null;
+      }
+      if (len <= 0) return Uint32List(0);
+      return Uint32List.fromList(outPtr.asTypedList(len));
+    } on ArgumentError {
+      _highlightSymbolMissing = true;
+      return null;
+    } catch (_) {
+      return null;
+    } finally {
+      if (outPtr != ffi.nullptr) {
+        b.qc_free_u32(outPtr, lenPtr.value);
+      }
+      calloc.free(langPtr);
+      calloc.free(linePtr);
+      calloc.free(lenPtr);
     }
   }
 
@@ -154,13 +508,9 @@ class QuantumCoreBridge {
       'max_matches': maxMatches,
       'max_files': maxFiles,
     });
-    final libPath = _overrideLibraryPath;
-    final raw = await Isolate.run(
-      () => _callOneArg(
-        libPath,
-        payload,
-        (b, p) => b.qc_grep_json(p, cancelTokenId),
-      ),
+    final raw = await _getComputeWorker().request<String>(
+      'grep',
+      [payload, cancelTokenId],
     );
     if (raw == null) return null;
     return QcGrepResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
@@ -180,13 +530,9 @@ class QuantumCoreBridge {
       if (directory != null) 'directory': directory,
       'max_results': maxResults,
     });
-    final libPath = _overrideLibraryPath;
-    final raw = await Isolate.run(
-      () => _callOneArg(
-        libPath,
-        payload,
-        (b, p) => b.qc_glob_json(p, cancelTokenId),
-      ),
+    final raw = await _getComputeWorker().request<String>(
+      'glob',
+      [payload, cancelTokenId],
     );
     if (raw == null) return null;
     return QcGlobResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
@@ -197,13 +543,9 @@ class QuantumCoreBridge {
     int topFilesLimit = 10,
   }) async {
     if (!isAvailable) return null;
-    final libPath = _overrideLibraryPath;
-    final raw = await Isolate.run(
-      () => _callOneArg(
-        libPath,
-        workspacePath,
-        (b, p) => b.qc_disk_usage_json(p, topFilesLimit),
-      ),
+    final raw = await _getComputeWorker().request<String>(
+      'diskUsage',
+      [workspacePath, topFilesLimit],
     );
     if (raw == null) return null;
     return QcDiskUsage.fromJson(jsonDecode(raw) as Map<String, dynamic>);
@@ -211,9 +553,9 @@ class QuantumCoreBridge {
 
   Future<List<QcTodoItem>?> scanTodos(String workspacePath) async {
     if (!isAvailable) return null;
-    final libPath = _overrideLibraryPath;
-    final raw = await Isolate.run(
-      () => _callOneArg(libPath, workspacePath, (b, p) => b.qc_todo_scan_json(p)),
+    final raw = await _getComputeWorker().request<String>(
+      'scanTodos',
+      [workspacePath],
     );
     if (raw == null) return null;
     final j = jsonDecode(raw) as Map<String, dynamic>;
@@ -237,16 +579,9 @@ class QuantumCoreBridge {
       'limit': limit,
       'case_sensitive': caseSensitive,
     });
-    final libPath = _overrideLibraryPath;
     final raw = items.length > 500
-        ? await Isolate.run(
-            () => _callOneArg(
-              libPath,
-              payload,
-              (b, p) => b.qc_fuzzy_match_json(p),
-            ),
-          )
-        : _callOneArg(libPath, payload, (b, p) => b.qc_fuzzy_match_json(p));
+        ? await _getComputeWorker().request<String>('fuzzyMatch', [payload])
+        : _callOneArgSync(payload, (b, p) => b.qc_fuzzy_match_json(p));
     if (raw == null) return null;
     final j = jsonDecode(raw) as Map<String, dynamic>;
     if (j['ok'] != true) return null;
@@ -258,28 +593,10 @@ class QuantumCoreBridge {
 
   Future<QcOutlineResult?> outline(String filePath, {String? content}) async {
     if (!isAvailable) return null;
-    final libPath = _overrideLibraryPath;
-    final raw = await Isolate.run(() {
-      final lib = _openLibrary(overridePath: libPath);
-      if (lib == null) return null;
-      final b = QuantumCoreBindings(lib);
-      final pathPtr = filePath.toNativeUtf8().cast<ffi.Char>();
-      final contentPtr = content == null
-          ? ffi.nullptr
-          : content.toNativeUtf8().cast<ffi.Char>();
-      try {
-        final outPtr = b.qc_outline_json(pathPtr, contentPtr);
-        if (outPtr == ffi.nullptr) return null;
-        try {
-          return outPtr.cast<Utf8>().toDartString();
-        } finally {
-          b.qc_free_string(outPtr);
-        }
-      } finally {
-        calloc.free(pathPtr);
-        if (contentPtr != ffi.nullptr) calloc.free(contentPtr);
-      }
-    });
+    final raw = await _getComputeWorker().request<String>(
+      'outline',
+      [filePath, content],
+    );
     if (raw == null) return null;
     return QcOutlineResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   }
@@ -290,26 +607,10 @@ class QuantumCoreBridge {
     int maxLines = 250,
   }) async {
     if (!isAvailable) return null;
-    final libPath = _overrideLibraryPath;
-    final raw = await Isolate.run(() {
-      final lib = _openLibrary(overridePath: libPath);
-      if (lib == null) return null;
-      final b = QuantumCoreBindings(lib);
-      final pathPtr = filePath.toNativeUtf8().cast<ffi.Char>();
-      final symPtr = symbolName.toNativeUtf8().cast<ffi.Char>();
-      try {
-        final outPtr = b.qc_read_symbol_json(pathPtr, symPtr, maxLines);
-        if (outPtr == ffi.nullptr) return null;
-        try {
-          return outPtr.cast<Utf8>().toDartString();
-        } finally {
-          b.qc_free_string(outPtr);
-        }
-      } finally {
-        calloc.free(pathPtr);
-        calloc.free(symPtr);
-      }
-    });
+    final raw = await _getComputeWorker().request<String>(
+      'readSymbol',
+      [filePath, symbolName, maxLines],
+    );
     if (raw == null) return null;
     final j = jsonDecode(raw) as Map<String, dynamic>;
     if (j['ok'] != true) return null;
@@ -332,13 +633,9 @@ class QuantumCoreBridge {
       if (kind != null) 'kind': kind,
       'limit': limit,
     });
-    final libPath = _overrideLibraryPath;
-    final raw = await Isolate.run(
-      () => _callOneArg(
-        libPath,
-        payload,
-        (b, p) => b.qc_index_workspace_symbols_json(p),
-      ),
+    final raw = await _getComputeWorker().request<String>(
+      'indexWorkspaceSymbols',
+      [payload],
     );
     if (raw == null) return null;
     final j = jsonDecode(raw) as Map<String, dynamic>;
@@ -385,12 +682,9 @@ class QuantumCoreBridge {
       'include_unified': includeUnified,
       'context_lines': contextLines,
     });
-    final libPath = _overrideLibraryPath;
     final raw = (original.length + current.length) > 16000
-        ? await Isolate.run(
-            () => _callOneArg(libPath, payload, (b, p) => b.qc_diff_json(p)),
-          )
-        : _callOneArg(libPath, payload, (b, p) => b.qc_diff_json(p));
+        ? await _getComputeWorker().request<String>('diff', [payload])
+        : _callOneArgSync(payload, (b, p) => b.qc_diff_json(p));
     if (raw == null) return null;
     return QcDiffResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   }
@@ -427,13 +721,9 @@ class QuantumCoreBridge {
       'query': query,
       'max_results': maxResults,
     });
-    final libPath = _overrideLibraryPath;
-    final raw = await Isolate.run(
-      () => _callOneArg(
-        libPath,
-        payload,
-        (b, p) => b.qc_semantic_search_json(p),
-      ),
+    final raw = await _getComputeWorker().request<String>(
+      'semanticSearch',
+      [payload],
     );
     if (raw == null) return null;
     return QcSemanticSearchResult.fromJson(
@@ -454,10 +744,7 @@ class QuantumCoreBridge {
       'max_files': maxFiles,
       'max_chars': maxChars,
     });
-    final libPath = _overrideLibraryPath;
-    final raw = await Isolate.run(
-      () => _callOneArg(libPath, payload, (b, p) => b.qc_repo_map_json(p)),
-    );
+    final raw = await _getComputeWorker().request<String>('repoMap', [payload]);
     if (raw == null) return null;
     return QcRepoMapResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   }
@@ -475,13 +762,9 @@ class QuantumCoreBridge {
       'replacement': replacement,
       'dry_run': dryRun,
     });
-    final libPath = _overrideLibraryPath;
-    final raw = await Isolate.run(
-      () => _callOneArg(
-        libPath,
-        payload,
-        (b, p) => b.qc_replace_symbol_json(p),
-      ),
+    final raw = await _getComputeWorker().request<String>(
+      'replaceSymbol',
+      [payload],
     );
     if (raw == null) return null;
     return QcReplaceSymbolResult.fromJson(
@@ -491,13 +774,9 @@ class QuantumCoreBridge {
 
   Future<QcSecurityAuditResult?> securityAudit(String workspacePath) async {
     if (!isAvailable) return null;
-    final libPath = _overrideLibraryPath;
-    final raw = await Isolate.run(
-      () => _callOneArg(
-        libPath,
-        workspacePath,
-        (b, p) => b.qc_security_audit_json(p),
-      ),
+    final raw = await _getComputeWorker().request<String>(
+      'securityAudit',
+      [workspacePath],
     );
     if (raw == null) return null;
     return QcSecurityAuditResult.fromJson(
@@ -517,10 +796,9 @@ class QuantumCoreBridge {
         'package_name': packageName,
       'max_findings': maxFindings,
     });
-    final libPath = _overrideLibraryPath;
-    final raw = await Isolate.run(
-      () =>
-          _callOneArg(libPath, payload, (b, p) => b.qc_crash_analyze_json(p)),
+    final raw = await _getComputeWorker().request<String>(
+      'crashAnalyze',
+      [payload],
     );
     if (raw == null) return null;
     return QcCrashReport.fromJson(jsonDecode(raw) as Map<String, dynamic>);
@@ -557,53 +835,22 @@ class QuantumCoreBridge {
         afterRgba.length != expected) {
       return null;
     }
-    final libPath = _overrideLibraryPath;
-    return Isolate.run(() {
-      final lib = _openLibrary(overridePath: libPath);
-      if (lib == null) return null;
-      final b = QuantumCoreBindings(lib);
-      final bPtr = calloc<ffi.Uint8>(expected);
-      final aPtr = calloc<ffi.Uint8>(expected);
-      final outPtr = buildDiffRgba ? calloc<ffi.Uint8>(expected) : ffi.nullptr;
-      try {
-        bPtr.asTypedList(expected).setAll(0, beforeRgba);
-        aPtr.asTypedList(expected).setAll(0, afterRgba);
-        final jsonPtr = b.qc_pixel_diff_rgba_json(
-          bPtr,
-          aPtr,
-          width,
-          height,
-          threshold.clamp(0, 255),
-          outPtr,
-        );
-        if (jsonPtr == ffi.nullptr) return null;
-        final raw = jsonPtr.cast<Utf8>().toDartString();
-        b.qc_free_string(jsonPtr);
-        final stats = QcPixelDiffStats.fromJson(
-          jsonDecode(raw) as Map<String, dynamic>,
-        );
-        Uint8List? diffBytes;
-        if (buildDiffRgba && outPtr != ffi.nullptr) {
-          diffBytes = Uint8List.fromList(outPtr.asTypedList(expected));
-        }
-        return (stats: stats, diffRgba: diffBytes);
-      } finally {
-        calloc.free(bPtr);
-        calloc.free(aPtr);
-        if (outPtr != ffi.nullptr) calloc.free(outPtr);
-      }
-    });
+    final res = await _getComputeWorker().request<List<Object?>>(
+      'pixelDiffRgba',
+      [beforeRgba, afterRgba, width, height, threshold, buildDiffRgba],
+    );
+    if (res == null || res.isEmpty || res[0] == null) return null;
+    final stats = QcPixelDiffStats.fromJson(
+      jsonDecode(res[0] as String) as Map<String, dynamic>,
+    );
+    return (stats: stats, diffRgba: res[1] as Uint8List?);
   }
 
   Future<QcGitFastInfo?> gitFastInfo(String workspacePath) async {
     if (!isAvailable) return null;
-    final libPath = _overrideLibraryPath;
-    final raw = await Isolate.run(
-      () => _callOneArg(
-        libPath,
-        workspacePath,
-        (b, p) => b.qc_git_fast_info_json(p),
-      ),
+    final raw = await _getComputeWorker().request<String>(
+      'gitFastInfo',
+      [workspacePath],
     );
     if (raw == null) return null;
     return QcGitFastInfo.fromJson(jsonDecode(raw) as Map<String, dynamic>);
@@ -611,10 +858,10 @@ class QuantumCoreBridge {
 
   Future<QcAdbCommandResult?> _adbCommand(Map<String, dynamic> payload) async {
     if (!isAvailable) return null;
-    final libPath = _overrideLibraryPath;
     final reqJson = jsonEncode(payload);
-    final raw = await Isolate.run(
-      () => _callOneArg(libPath, reqJson, (b, p) => b.qc_adb_command_json(p)),
+    final raw = await _getAdbWorker().request<String>(
+      'adbCommand',
+      [reqJson],
     );
     if (raw == null) return null;
     return QcAdbCommandResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
@@ -715,28 +962,9 @@ class QuantumCoreBridge {
     int timeoutMs = 5000,
   }) async {
     if (!isAvailable) return null;
-    final libPath = _overrideLibraryPath;
-    return Isolate.run(() {
-      final lib = _openLibrary(overridePath: libPath);
-      if (lib == null) return null;
-      final b = QuantumCoreBindings(lib);
-      final serialPtr = serial.toNativeUtf8().cast<ffi.Char>();
-      final hostPtr = host.toNativeUtf8().cast<ffi.Char>();
-      final lenPtr = calloc<ffi.Size>();
-      ffi.Pointer<ffi.Uint8> outPtr = ffi.nullptr;
-      try {
-        outPtr = b.qc_adb_screencap_png(serialPtr, hostPtr, port, timeoutMs, lenPtr);
-        final len = lenPtr.value;
-        if (outPtr == ffi.nullptr || len <= 0) return null;
-        return Uint8List.fromList(outPtr.asTypedList(len));
-      } finally {
-        if (outPtr != ffi.nullptr) {
-          b.qc_free_bytes(outPtr, lenPtr.value);
-        }
-        calloc.free(serialPtr);
-        calloc.free(hostPtr);
-        calloc.free(lenPtr);
-      }
-    });
+    return _getAdbWorker().request<Uint8List>(
+      'adbScreencapPng',
+      [serial, host, port, timeoutMs],
+    );
   }
 }

@@ -4,6 +4,7 @@ pub mod audit;
 pub mod binary;
 pub mod diff;
 pub mod fuzzy;
+pub mod highlight;
 pub mod intel;
 pub mod search;
 pub mod vt_batch;
@@ -410,6 +411,54 @@ pub unsafe extern "C" fn qc_adb_screencap_png(
                 *out_len = len;
             }
             Box::into_raw(boxed) as *mut u8
+        }
+        _ => std::ptr::null_mut(),
+    }
+}
+
+/// Frees a `u32` buffer returned by `qc_highlight_line_packed`.
+#[no_mangle]
+pub unsafe extern "C" fn qc_free_u32(ptr: *mut u32, len: usize) {
+    if !ptr.is_null() && len > 0 {
+        let slice_ptr = std::ptr::slice_from_raw_parts_mut(ptr, len);
+        drop(Box::from_raw(slice_ptr));
+    }
+}
+
+/// Zero-regex native Rust syntax highlighter for a single line.
+/// Returns a heap-allocated `u32` array of `[utf16_start, utf16_end, kind]` triplets
+/// (free with `qc_free_u32(ptr, out_len)`), or NULL if language is unsupported.
+/// If language is supported and line has 0 tokens, sets `*out_len = 0` and returns a non-null sentinel?
+/// Better: returns NULL only if unsupported/error; for supported empty lines allocates a 0-token marker?
+/// Wait: we pass `*out_supported` or let `*out_len` be `usize::MAX` on unsupported and `0` on empty!
+#[no_mangle]
+pub unsafe extern "C" fn qc_highlight_line_packed(
+    lang: *const c_char,
+    line: *const c_char,
+    out_len: *mut usize,
+) -> *mut u32 {
+    if !out_len.is_null() {
+        *out_len = usize::MAX;
+    }
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        let lang_s = cstr_to_str(lang)?;
+        let line_s = cstr_to_str(line)?;
+        highlight::highlight_line_packed(lang_s, line_s)
+    }));
+    match res {
+        Ok(Some(tokens)) => {
+            if tokens.is_empty() {
+                if !out_len.is_null() {
+                    *out_len = 0;
+                }
+                return std::ptr::null_mut();
+            }
+            let boxed = tokens.into_boxed_slice();
+            let len = boxed.len();
+            if !out_len.is_null() {
+                *out_len = len;
+            }
+            Box::into_raw(boxed) as *mut u32
         }
         _ => std::ptr::null_mut(),
     }

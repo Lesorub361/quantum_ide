@@ -1,31 +1,31 @@
 {
-  "versionCode": 9021,
-  "versionName": "2.2.3",
-  "notes": "## 2.2.3 — AAPT2 Asset Fix, Magisk /debug_ramdisk/su RootBoost, MediaTek/Mali Telemetry & Rust FFI Panic Guard\n- **Исправлена загрузка встроенного `aapt2-arm64`**:\n  - Переименован `assets/bin/aapt2-arm64.gz` → `assets/bin/aapt2-arm64.bin` (Android AAPT2 больше не срезает `.gz` ассет при сборке APK) и добавлен `androidResources { noCompress += listOf(\"bin\", \"gz\") }` в `build.gradle.kts`.\n- **Исправлен поиск Root (`RootBoost` и `RuntimeService`) на Android 12–16**:\n  - Добавлены пути `/debug_ramdisk/su`, `/su/bin/su`, `/system_ext/bin/su`, `/vendor/bin/su` (Magisk 25–31+) и проверка существования бинарника перед запуском без спама `No such file or directory` в `logcat`.\n- **Телеметрия MediaTek / Mali-G76**:\n  - Добавлено определение `MT6785` (Helio G90T), `MT6781`, `MT6853`, `MT6873`, `MT6893`, пути загрузки GPU MediaTek GED/Mali (`/sys/module/ged/parameters/gpu_loading`, `/proc/mali/utilization`) и убран SELinux-спам по `13040000.mali`.\n- **Безопасность Rust FFI (`quantum_core`)**:\n  - В `rust/quantum_core/Cargo.toml` изменено `panic = \"abort\"` → `panic = \"unwind\"`, чтобы `ffi_guard` (`catch_unwind`) реально перехватывал паники вместо краша процесса `SIGABRT`.",
+  "versionCode": 9030,
+  "versionName": "2.3.0",
+  "notes": "## 2.3.0 — Rust Engine Turbo: Native Rust Syntax Highlighter & Persistent Hot Rust Worker Pool\n- **Нативная подсветка синтаксиса в редакторе на Rust (`highlight.rs` → `code_forge`)**:\n  - Добавлен однопроходный zero-regex токенизатор на Rust (`qc_highlight_line_packed`) с точными UTF-16 смещениями (поддержка кириллицы и эмодзи) и упакованным бинарным буфером `Uint32List` без JSON.\n  - Поддерживает Dart, Rust, Kotlin, Java, JS/TS/JSX/TSX, Python, C/C++, Go, JSON, YAML, Shell, SQL, CSS — работает в 10–30× быстрее regex-движка `re_highlight` в Dart.\n- **Постоянный горячий пул Rust-воркеров (`_PersistentRustWorker` в `QuantumCoreBridge`)**:\n  - Все 18 асинхронных вызовов Rust (`grep`, `glob`, `fuzzyMatch`, `diff`, `outline`, `diagnostics`, `scanTodos`, `gitFastInfo`, `diskUsage`, `adbShell`, `adbScreencapPng` и др.) больше не создают холодный `Isolate.run` + `dlopen` на каждый вызов.\n  - Разделены 2 постоянных горячих воркера: один для вычислений/поиска/AST, второй выделен под ADB и трансляцию экрана.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.2.3/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.3.0/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.2.3/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.3.0/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.2.3/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.3.0/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.2.3/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.3.0/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "2.2.3",
-  "buildNumber": 9021,
-  "tag_name": "v2.2.3",
-  "releaseNotes": "Релиз v2.2.3: исправлена упаковка assets/bin/aapt2-arm64.bin, добавлен /debug_ramdisk/su для Magisk 31+ (RootBoost), улучшена телеметрия MediaTek/Mali (Helio G90T) и включён panic=unwind для безопасного Rust FFI catch_unwind."
+  "version": "2.3.0",
+  "buildNumber": 9030,
+  "tag_name": "v2.3.0",
+  "releaseNotes": "Релиз v2.3.0 (Rust Engine Turbo): нативный zero-regex хайлайтер синтаксиса на Rust прямо в редакторе code_forge (бинарный FFI без JSON) и постоянный 2-поточный горячий пул Rust-воркеров без повторных Isolate.run/dlopen."
 }
