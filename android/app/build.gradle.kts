@@ -50,6 +50,10 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    androidResources {
+        noCompress += listOf("bin", "gz")
+    }
+
     packaging {
         jniLibs {
             useLegacyPackaging = true

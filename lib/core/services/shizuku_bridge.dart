@@ -11,6 +11,20 @@ class ShizukuBridge {
 
   static const _channel = MethodChannel(NativeChannels.native);
 
+  static const List<String> suCandidates = [
+    '/debug_ramdisk/su',
+    'su',
+    '/system/bin/su',
+    '/system/xbin/su',
+    '/sbin/su',
+    '/su/bin/su',
+    '/system_ext/bin/su',
+    '/vendor/bin/su',
+    '/data/adb/magisk/su',
+    '/data/adb/ksu/bin/su',
+    '/data/adb/ap/bin/su',
+  ];
+
   final ValueNotifier<int> statusVersion = ValueNotifier<int>(0);
 
   bool _handlerBound = false;
@@ -155,16 +169,9 @@ class ShizukuBridge {
 
     // Shizuku is not available on many rooted devices (Magisk/KernelSU/APatch).
     // Fall back to plain `su` so the Phantom Process Killer is still disabled.
-    for (final suBin in const [
-      'su',
-      '/system/bin/su',
-      '/system/xbin/su',
-      '/sbin/su',
-      '/data/adb/magisk/su',
-      '/data/adb/ksu/bin/su',
-      '/data/adb/ap/bin/su',
-    ]) {
+    for (final suBin in suCandidates) {
       try {
+        if (suBin.startsWith('/') && !File(suBin).existsSync()) continue;
         final probe = await Process.run(suBin, ['-c', 'id'])
             .timeout(const Duration(seconds: 4));
         if (probe.exitCode != 0 ||
@@ -201,16 +208,9 @@ class ShizukuBridge {
         debugPrint('Shizuku privileged script error: $e');
       }
     }
-    for (final suBin in const [
-      'su',
-      '/system/bin/su',
-      '/system/xbin/su',
-      '/sbin/su',
-      '/data/adb/magisk/su',
-      '/data/adb/ksu/bin/su',
-      '/data/adb/ap/bin/su',
-    ]) {
+    for (final suBin in suCandidates) {
       try {
+        if (suBin.startsWith('/') && !File(suBin).existsSync()) continue;
         final probe = await Process.run(suBin, ['-c', 'id'])
             .timeout(const Duration(seconds: 4));
         if (probe.exitCode != 0 || !'${probe.stdout}'.contains('uid=0')) {

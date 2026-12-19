@@ -1058,8 +1058,13 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
     if (s.contains('MT6985')) return 'Dimensity 9200 · $cores ядер';
     if (s.contains('MT6983')) return 'Dimensity 9000 · $cores ядер';
     if (s.contains('MT6895')) return 'Dimensity 8100 · $cores ядер';
+    if (s.contains('MT6893')) return 'Dimensity 1200 · $cores ядер';
     if (s.contains('MT6877')) return 'Dimensity 1080 · $cores ядер';
+    if (s.contains('MT6873')) return 'Dimensity 800 · $cores ядер';
+    if (s.contains('MT6853')) return 'Dimensity 720 · $cores ядер';
     if (s.contains('MT6789')) return 'Helio G99 · $cores ядер';
+    if (s.contains('MT6785')) return 'Helio G90T · $cores ядер';
+    if (s.contains('MT6781')) return 'Helio G96 · $cores ядер';
     if (s.contains('MT6769') || s.contains('MT6768')) return 'Helio G85 · $cores ядер';
 
     // Google Tensor
@@ -1235,16 +1240,19 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
           }
         }
 
-        // 3. ARM Mali utilization (0..100 or 0..255)
-        for (final path in [
+        // 3. ARM Mali / MediaTek GED utilization (0..100 or 0..255)
+        for (final path in const [
+          '/sys/module/ged/parameters/gpu_loading',
+          '/sys/kernel/ged/hal/gpu_utilization',
+          '/proc/mali/utilization',
           '/sys/class/misc/mali0/device/utilization',
-          '/sys/devices/platform/13040000.mali/utilization',
           '/sys/devices/platform/gpu/utilization',
         ]) {
           final maliFile = File(path);
           if (await maliFile.exists()) {
             final content = (await maliFile.readAsString()).trim();
-            final val = double.tryParse(content);
+            final numMatch = RegExp(r'\d+(?:\.\d+)?').firstMatch(content);
+            final val = numMatch != null ? double.tryParse(numMatch.group(0)!) : null;
             if (val != null) {
               final ratio = val > 100 ? (val / 255.0) : (val / 100.0);
               return ratio.clamp(0.0, 1.0);
@@ -1286,7 +1294,9 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
         '-c',
         'head -n 1 /proc/stat 2>/dev/null; echo "---"; '
         'cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null; echo "---"; '
-        'cat /sys/class/kgsl/kgsl-3d0/gpuclk 2>/dev/null',
+        'cat /sys/class/kgsl/kgsl-3d0/gpuclk 2>/dev/null || '
+        'grep -m1 "cur_freq" /proc/gpufreq/gpufreq_var_dump 2>/dev/null || '
+        'cat /proc/mali/frequency 2>/dev/null',
       ]);
       if (res.exitCode != 0) return;
       final sections = res.stdout.toString().split('---');
@@ -1304,10 +1314,11 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
         }
       }
       if (sections.length > 2) {
-        final gpuClk = int.tryParse(sections[2].trim());
+        final gpuMatch = RegExp(r'\d+').firstMatch(sections[2].trim());
+        final gpuClk = gpuMatch != null ? int.tryParse(gpuMatch.group(0)!) : null;
         if (gpuClk != null) {
           _cachedShizukuGpuFreqMhz =
-              gpuClk > 1000000 ? (gpuClk / 1000000).round() : (gpuClk / 1000).round();
+              gpuClk > 1000000 ? (gpuClk / 1000000).round() : (gpuClk > 10000 ? (gpuClk / 1000).round() : gpuClk);
         }
       }
     } catch (_) {}

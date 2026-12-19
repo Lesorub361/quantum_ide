@@ -101,16 +101,20 @@ class RuntimeService extends ChangeNotifier {
       return _hasRootAccessCache!;
     }
     for (final suBin in const [
+      '/debug_ramdisk/su',
       'su',
       '/system/bin/su',
       '/system/xbin/su',
       '/sbin/su',
       '/su/bin/su',
+      '/system_ext/bin/su',
+      '/vendor/bin/su',
       '/data/adb/magisk/su',
       '/data/adb/ksu/bin/su',
       '/data/adb/ap/bin/su',
     ]) {
       try {
+        if (suBin.startsWith('/') && !File(suBin).existsSync()) continue;
         final res = await Process.run(
           suBin,
           ['-c', 'id'],
@@ -2510,12 +2514,15 @@ fi
       }
 
       debugPrint('[AAPT2] Extracting bundled modern ARM64 aapt2 from assets...');
-      final byteData = await rootBundle.load('assets/bin/aapt2-arm64.gz');
-      final compressedBytes = byteData.buffer.asUint8List(
+      final byteData = await rootBundle.load('assets/bin/aapt2-arm64.bin');
+      final rawBytes = byteData.buffer.asUint8List(
         byteData.offsetInBytes,
         byteData.lengthInBytes,
       );
-      final decompressedBytes = gzip.decode(compressedBytes);
+      final decompressedBytes =
+          rawBytes.length > 2 && rawBytes[0] == 0x1f && rawBytes[1] == 0x8b
+              ? gzip.decode(rawBytes)
+              : rawBytes;
       if (decompressedBytes.length >= 4 &&
           decompressedBytes[0] == 0x7f &&
           decompressedBytes[1] == 0x45 &&
