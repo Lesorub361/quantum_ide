@@ -73,6 +73,8 @@ class UsbAdbBridge(
     private val pendingPermissions = ConcurrentHashMap.newKeySet<String>()
     private val running = AtomicBoolean(false)
     private var controlServer: ServerSocket? = null
+    private val adbDaemonLock = Any()
+    private var adbDaemonProcess: Process? = null
 
     private val usbReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
@@ -167,6 +169,152 @@ class UsbAdbBridge(
         for (key in activeBridges.keys().toList()) {
             stopBridgeForDevice(key)
         }
+        synchronized(adbDaemonLock) {
+            try { adbDaemonProcess?.destroyForcibly() } catch (_: Exception) {}
+            adbDaemonProcess = null
+        }
+    }
+
+    fun isAdbServerListening(timeoutMs: Int = 250): Boolean {
+        return try {
+            Socket().use { sock ->
+                sock.connect(InetSocketAddress("127.0.0.1", 5037), timeoutMs)
+                true
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Ensures a persistent `adb -P 5037 nodaemon server` is running so that
+     * `proot --kill-on-exit` never kills ADB between USB-OTG connect, RSA OK,
+     * Mirroring, Logcat, and AI agent calls.
+     */
+    fun ensurePersistentAdbServer(): Boolean {
+        if (isAdbServerListening()) return true
+        synchronized(adbDaemonLock) {
+            if (isAdbServerListening()) return true
+            try {
+                adbDaemonProcess?.let {
+                    if (it.isAlive) {
+                        // Give an already-starting daemon a brief chance to bind
+                        val deadline = System.currentTimeMillis() + 1500
+                        while (System.currentTimeMillis() < deadline) {
+                            if (isAdbServerListening()) return true
+                            try { Thread.sleep(100) } catch (_: InterruptedException) { break }
+                        }
+                    }
+                    it.destroyForcibly()
+                }
+            } catch (_: Exception) {}
+            adbDaemonProcess = null
+
+            return try {
+                val proc = processManager.startPersistentAdbServerProcess()
+                adbDaemonProcess = proc
+                Thread({
+                    try {
+                        BufferedReader(InputStreamReader(proc.inputStream)).use { reader ->
+                            var line: String?
+                            while (reader.readLine().also { line = it } != null) {
+                                Log.d(TAG, "[adb-server] $line")
+                            }
+                        }
+                    } catch (_: Exception) {}
+                }, "AdbDaemonDrain").apply {
+                    isDaemon = true
+                    start()
+                }
+
+                val deadline = System.currentTimeMillis() + 4500
+                while (System.currentTimeMillis() < deadline) {
+                    if (isAdbServerListening()) {
+                        Log.i(TAG, "Persistent ADB server listening on 127.0.0.1:5037")
+                        return true
+                    }
+                    if (!proc.isAlive) {
+                        Log.w(TAG, "Persistent ADB server exited early with code=${proc.exitValue()}")
+                        return false
+                    }
+                    try { Thread.sleep(100) } catch (_: InterruptedException) { break }
+                }
+                isAdbServerListening()
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to start persistent ADB server: ${e.message}")
+                false
+            }
+        }
+    }
+
+    /**
+     * Direct smart-socket RPC to `127.0.0.1:5037` without spawning PRoot.
+     */
+    fun sendAdbServerCommand(cmd: String, timeoutMs: Int = 5000): String {
+        return try {
+            Socket().use { sock ->
+                sock.connect(InetSocketAddress("127.0.0.1", 5037), 1500)
+                sock.soTimeout = timeoutMs
+                sock.tcpNoDelay = true
+                val out = sock.getOutputStream()
+                val bytes = cmd.toByteArray(Charsets.UTF_8)
+                val header = String.format("%04x", bytes.size).toByteArray(Charsets.US_ASCII)
+                out.write(header)
+                out.write(bytes)
+                out.flush()
+
+                val inp = sock.getInputStream()
+                val statusBuf = ByteArray(4)
+                var read = 0
+                while (read < 4) {
+                    val r = inp.read(statusBuf, read, 4 - read)
+                    if (r < 0) return "EOF"
+                    read += r
+                }
+                val status = String(statusBuf, Charsets.US_ASCII)
+                val lenBuf = ByteArray(4)
+                read = 0
+                while (read < 4) {
+                    val r = inp.read(lenBuf, read, 4 - read)
+                    if (r < 0) return status
+                    read += r
+                }
+                val payloadLen = String(lenBuf, Charsets.US_ASCII).toIntOrNull(16) ?: 0
+                if (payloadLen <= 0 || payloadLen > 65536) return status
+                val payload = ByteArray(payloadLen)
+                read = 0
+                while (read < payloadLen) {
+                    val r = inp.read(payload, read, payloadLen - read)
+                    if (r < 0) break
+                    read += r
+                }
+                "$status: ${String(payload, 0, read, Charsets.UTF_8)}"
+            }
+        } catch (e: Exception) {
+            "ERR: ${e.message}"
+        }
+    }
+
+    fun restartPersistentAdbServer(): Boolean {
+        try {
+            if (isAdbServerListening()) {
+                sendAdbServerCommand("host:kill", timeoutMs = 1500)
+            }
+        } catch (_: Exception) {}
+        synchronized(adbDaemonLock) {
+            try { adbDaemonProcess?.destroyForcibly() } catch (_: Exception) {}
+            adbDaemonProcess = null
+        }
+        try { Thread.sleep(250) } catch (_: InterruptedException) {}
+        val ok = ensurePersistentAdbServer()
+        if (ok) {
+            for (session in activeBridges.values) {
+                if (session.isRunning()) {
+                    sendAdbServerCommand("host:connect:127.0.0.1:${session.port}", timeoutMs = 8000)
+                }
+            }
+        }
+        return ok
     }
 
     fun isUsbHostSupported(): Boolean {
@@ -379,14 +527,17 @@ class UsbAdbBridge(
                 Log.i(TAG, "Started USB-ADB bridge for ${device.deviceName} on 127.0.0.1:$candidatePort")
                 syncStatusFile()
 
-                // Auto-connect PRoot ADB server to the newly opened USB bridge
+                // Auto-connect persistent ADB server to the newly opened USB bridge
                 Thread {
                     try {
-                        Thread.sleep(250)
-                        processManager.runInProotSync(
-                            "adb start-server >/dev/null 2>&1 || true; adb connect 127.0.0.1:$candidatePort >/dev/null 2>&1 || true",
-                            timeoutSeconds = 15
-                        )
+                        Thread.sleep(200)
+                        if (ensurePersistentAdbServer()) {
+                            val resp = sendAdbServerCommand(
+                                "host:connect:127.0.0.1:$candidatePort",
+                                timeoutMs = 8000
+                            )
+                            Log.i(TAG, "Persistent ADB connect 127.0.0.1:$candidatePort -> $resp")
+                        }
                     } catch (e: Exception) {
                         Log.w(TAG, "Auto adb connect warning: ${e.message}")
                     }
@@ -410,7 +561,9 @@ class UsbAdbBridge(
         session.stop()
         Thread {
             try {
-                processManager.runInProotSync("adb disconnect 127.0.0.1:$port >/dev/null 2>&1 || true", timeoutSeconds = 10)
+                if (isAdbServerListening()) {
+                    sendAdbServerCommand("host:disconnect:127.0.0.1:$port", timeoutMs = 3000)
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "adb disconnect warning for port $port: ${e.message}")
             }
@@ -603,6 +756,19 @@ class UsbAdbBridge(
                     currentTcpToUsb?.join(300)
                 } catch (_: Exception) {}
 
+                // Drain any stale Bulk IN packets left from the previous TCP session
+                // so they cannot corrupt the next CNXN/AUTH handshake.
+                try {
+                    val conn = usbConnection
+                    if (conn != null) {
+                        val drainBuf = ByteArray(inEndpoint.maxPacketSize.coerceAtLeast(512))
+                        repeat(4) {
+                            val r = conn.bulkTransfer(inEndpoint, drainBuf, drainBuf.size, 25)
+                            if (r <= 0) return@repeat
+                        }
+                    }
+                } catch (_: Exception) {}
+
                 currentClient = client
 
                 try {
@@ -771,6 +937,14 @@ class UsbAdbBridge(
                     return false
                 }
                 offset += sent
+            }
+            // Send USB Zero-Length Packet (ZLP) when transfer size is an exact multiple
+            // of wMaxPacketSize so target adbd knows the transfer terminated cleanly.
+            val maxPacket = ep.maxPacketSize
+            if (length > 0 && maxPacket > 0 && (length % maxPacket) == 0) {
+                try {
+                    conn.bulkTransfer(ep, ByteArray(0), 0, 1000)
+                } catch (_: Exception) {}
             }
             return true
         }

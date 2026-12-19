@@ -10,6 +10,7 @@ import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:quantum_agent/quantum_agent.dart' as qa;
 import 'package:quantum_ide/core/models/chat_models.dart';
+import 'package:quantum_ide/core/services/adb_device_service.dart';
 import 'package:quantum_ide/core/services/asset_studio_service.dart';
 import 'package:quantum_ide/core/services/workspace_backup_service.dart';
 import 'package:quantum_ide/features/agent/data/agent_engine.dart';
@@ -1117,6 +1118,73 @@ buildTypes {
       final byName = {for (final s in agenticToolSpecs) s.name: s};
       expect(byName['generateAppIcons']?.deferredByDefault, isTrue);
       expect(byName['backupWorkspace']?.deferredByDefault, isTrue);
+    });
+  });
+
+  group('v2.2.0 Rust ADB FFI models & APK discovery', () {
+    test('scanApkFilesInDirectories finds root and .quantum_android_apk APKs newest first', () async {
+      final tmp = await Directory.systemTemp.createTemp('quantum_apk_scan_');
+      try {
+        final rootApk = File(p.join(tmp.path, 'fff.apk'));
+        await rootApk.writeAsBytes([1, 2, 3, 4]);
+        final nestedDir = Directory(
+          p.join(tmp.path, '.quantum_android_apk', 'app', 'build', 'outputs', 'apk', 'debug'),
+        );
+        await nestedDir.create(recursive: true);
+        final nestedApk = File(p.join(nestedDir.path, 'app-debug.apk'));
+        await nestedApk.writeAsBytes([5, 6, 7, 8, 9]);
+        final emptyApk = File(p.join(tmp.path, 'empty.apk'));
+        await emptyApk.writeAsBytes(const []);
+
+        // Ensure deterministic mtime ordering (rootApk newer than nestedApk)
+        await nestedApk.setLastModified(DateTime.utc(2026, 12, 18, 10));
+        await rootApk.setLastModified(DateTime.utc(2026, 12, 19, 10));
+
+        final results = AdbDeviceService.scanApkFilesInDirectories([tmp.path]);
+        expect(results.length, 2);
+        expect(results[0], p.normalize(rootApk.path));
+        expect(results[1], p.normalize(nestedApk.path));
+      } finally {
+        await tmp.delete(recursive: true);
+      }
+    });
+
+    test('QcAdbDevice and QcAdbCommandResult parse JSON cleanly', () {
+      final dev = QcAdbDevice.fromJson({
+        'id': '127.0.0.1:5556',
+        'status': 'device',
+        'model': 'Redmi_Note_12',
+        'product': 'tapas',
+        'device': 'tapas',
+        'transport_id': '3',
+        'usb': true,
+      });
+      expect(dev.id, '127.0.0.1:5556');
+      expect(dev.status, 'device');
+      expect(dev.model, 'Redmi_Note_12');
+      expect(dev.transportId, '3');
+      expect(dev.usb, isTrue);
+
+      final res = QcAdbCommandResult.fromJson({
+        'ok': true,
+        'output': 'List of devices attached',
+        'duration_ms': 14,
+        'devices': [
+          {
+            'id': '127.0.0.1:5556',
+            'status': 'device',
+            'model': 'Redmi_Note_12',
+            'product': 'tapas',
+            'device': 'tapas',
+            'usb': true,
+          },
+        ],
+      });
+      expect(res.ok, isTrue);
+      expect(res.durationMs, 14);
+      expect(res.devices.length, 1);
+      expect(res.devices.single.model, 'Redmi_Note_12');
+      expect(res.error, isNull);
     });
   });
 }

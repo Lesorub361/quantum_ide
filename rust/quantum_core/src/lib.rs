@@ -1,3 +1,4 @@
+pub mod adb;
 pub mod ast;
 pub mod audit;
 pub mod binary;
@@ -359,6 +360,59 @@ pub unsafe extern "C" fn qc_git_fast_info_json(workspace_path: *const c_char) ->
         };
         json_ok(&audit::run_git_fast_info(path))
     })
+}
+
+/// Frees a byte buffer returned by `qc_adb_screencap_png`.
+#[no_mangle]
+pub unsafe extern "C" fn qc_free_bytes(ptr: *mut u8, len: usize) {
+    if !ptr.is_null() && len > 0 {
+        let slice_ptr = std::ptr::slice_from_raw_parts_mut(ptr, len);
+        drop(Box::from_raw(slice_ptr));
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_adb_command_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<adb::AdbCommandRequest>(raw) {
+            Ok(req) => json_ok(&adb::run_adb_command(req)),
+            Err(e) => json_err(&format!("Invalid ADB request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_adb_screencap_png(
+    serial: *const c_char,
+    host: *const c_char,
+    port: u16,
+    timeout_ms: u32,
+    out_len: *mut usize,
+) -> *mut u8 {
+    if !out_len.is_null() {
+        *out_len = 0;
+    }
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        let serial_s = cstr_to_str(serial).unwrap_or("");
+        let host_s = cstr_to_str(host).unwrap_or("127.0.0.1");
+        let safe_port = if port == 0 { 5037 } else { port };
+        let safe_timeout = if timeout_ms == 0 { 5000 } else { timeout_ms as u64 };
+        adb::run_adb_screencap_png(host_s, safe_port, serial_s, safe_timeout)
+    }));
+    match res {
+        Ok(Ok(bytes)) if !bytes.is_empty() => {
+            let boxed = bytes.into_boxed_slice();
+            let len = boxed.len();
+            if !out_len.is_null() {
+                *out_len = len;
+            }
+            Box::into_raw(boxed) as *mut u8
+        }
+        _ => std::ptr::null_mut(),
+    }
 }
 
 #[cfg(test)]

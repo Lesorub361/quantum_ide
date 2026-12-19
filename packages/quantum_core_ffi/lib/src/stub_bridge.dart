@@ -125,4 +125,56 @@ class QuantumCoreBridge {
   }) async => null;
 
   Future<QcGitFastInfo?> gitFastInfo(String workspacePath) async => null;
+
+  Future<List<QcAdbDevice>?> adbDevices({
+    String host = '127.0.0.1',
+    int port = 5037,
+    int timeoutMs = 3000,
+  }) async => null;
+
+  Future<QcAdbCommandResult?> adbConnect(
+    String target, {
+    String host = '127.0.0.1',
+    int port = 5037,
+    int timeoutMs = 8000,
+  }) async => null;
+
+  Future<QcAdbCommandResult?> adbDisconnect(
+    String target, {
+    String host = '127.0.0.1',
+    int port = 5037,
+    int timeoutMs = 3000,
+  }) async => null;
+
+  Future<QcAdbCommandResult?> adbShell({
+    required String serial,
+    required String command,
+    String host = '127.0.0.1',
+    int port = 5037,
+    int timeoutMs = 8000,
+    int maxBytes = 1048576,
+  }) async => null;
+
+  Future<QcAdbCommandResult?> adbLogcat({
+    required String serial,
+    int lines = 120,
+    String filter = '',
+    String host = '127.0.0.1',
+    int port = 5037,
+    int timeoutMs = 6000,
+  }) async => null;
+
+  Future<QcAdbCommandResult?> adbUiDump({
+    required String serial,
+    String host = '127.0.0.1',
+    int port = 5037,
+    int timeoutMs = 12000,
+  }) async => null;
+
+  Future<Uint8List?> adbScreencapPng({
+    required String serial,
+    String host = '127.0.0.1',
+    int port = 5037,
+    int timeoutMs = 5000,
+  }) async => null;
 }

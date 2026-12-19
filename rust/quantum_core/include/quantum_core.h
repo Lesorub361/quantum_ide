@@ -141,6 +141,27 @@ char* qc_pixel_diff_rgba_json(
  */
 char* qc_git_fast_info_json(const char* workspace_path);
 
+/**
+ * Direct TCP smart-socket ADB client (devices, connect, disconnect, kill, shell, logcat, ui_dump, device_info).
+ */
+char* qc_adb_command_json(const char* request_json);
+
+/**
+ * Direct binary PNG screencap over ADB smart-socket (`exec:screencap -p`).
+ * Returns heap-allocated PNG bytes (free with `qc_free_bytes(ptr, out_len)`), or NULL on failure.
+ */
+uint8_t* qc_adb_screencap_png(
+    const char* serial,
+    const char* host,
+    uint16_t port,
+    uint32_t timeout_ms,
+    size_t* out_len);
+
+/**
+ * Frees any byte buffer allocated by `qc_adb_screencap_png`. Safe to pass NULL.
+ */
+void qc_free_bytes(uint8_t* ptr, size_t len);
+
 #ifdef __cplusplus
 }
 #endif

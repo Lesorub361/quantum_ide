@@ -756,3 +756,61 @@ class QcGitFastInfo {
     error: j['error']?.toString(),
   );
 }
+
+class QcAdbDevice {
+  const QcAdbDevice({
+    required this.id,
+    required this.status,
+    required this.model,
+    required this.product,
+    required this.device,
+    this.transportId,
+    required this.usb,
+  });
+
+  final String id;
+  final String status;
+  final String model;
+  final String product;
+  final String device;
+  final String? transportId;
+  final bool usb;
+
+  factory QcAdbDevice.fromJson(Map<String, dynamic> j) => QcAdbDevice(
+    id: j['id']?.toString() ?? '',
+    status: j['status']?.toString() ?? 'unknown',
+    model: j['model']?.toString() ?? '',
+    product: j['product']?.toString() ?? '',
+    device: j['device']?.toString() ?? '',
+    transportId: j['transport_id']?.toString(),
+    usb: j['usb'] == true,
+  );
+}
+
+class QcAdbCommandResult {
+  const QcAdbCommandResult({
+    required this.ok,
+    required this.output,
+    required this.devices,
+    required this.durationMs,
+    this.error,
+  });
+
+  final bool ok;
+  final String output;
+  final List<QcAdbDevice> devices;
+  final int durationMs;
+  final String? error;
+
+  factory QcAdbCommandResult.fromJson(Map<String, dynamic> j) =>
+      QcAdbCommandResult(
+        ok: j['ok'] == true,
+        output: j['output']?.toString() ?? '',
+        devices: [
+          for (final d in (j['devices'] as List? ?? const []))
+            if (d is Map) QcAdbDevice.fromJson(Map<String, dynamic>.from(d)),
+        ],
+        durationMs: (j['duration_ms'] as num?)?.toInt() ?? 0,
+        error: j['error']?.toString(),
+      );
+}

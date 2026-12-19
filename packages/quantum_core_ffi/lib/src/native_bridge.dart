@@ -608,4 +608,135 @@ class QuantumCoreBridge {
     if (raw == null) return null;
     return QcGitFastInfo.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   }
+
+  Future<QcAdbCommandResult?> _adbCommand(Map<String, dynamic> payload) async {
+    if (!isAvailable) return null;
+    final libPath = _overrideLibraryPath;
+    final reqJson = jsonEncode(payload);
+    final raw = await Isolate.run(
+      () => _callOneArg(libPath, reqJson, (b, p) => b.qc_adb_command_json(p)),
+    );
+    if (raw == null) return null;
+    return QcAdbCommandResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+  }
+
+  Future<List<QcAdbDevice>?> adbDevices({
+    String host = '127.0.0.1',
+    int port = 5037,
+    int timeoutMs = 3000,
+  }) async {
+    final res = await _adbCommand({
+      'action': 'devices',
+      'host': host,
+      'port': port,
+      'timeout_ms': timeoutMs,
+    });
+    if (res == null || !res.ok) return null;
+    return res.devices;
+  }
+
+  Future<QcAdbCommandResult?> adbConnect(
+    String target, {
+    String host = '127.0.0.1',
+    int port = 5037,
+    int timeoutMs = 8000,
+  }) => _adbCommand({
+    'action': 'connect',
+    'host': host,
+    'port': port,
+    'target': target,
+    'timeout_ms': timeoutMs,
+  });
+
+  Future<QcAdbCommandResult?> adbDisconnect(
+    String target, {
+    String host = '127.0.0.1',
+    int port = 5037,
+    int timeoutMs = 3000,
+  }) => _adbCommand({
+    'action': 'disconnect',
+    'host': host,
+    'port': port,
+    'target': target,
+    'timeout_ms': timeoutMs,
+  });
+
+  Future<QcAdbCommandResult?> adbShell({
+    required String serial,
+    required String command,
+    String host = '127.0.0.1',
+    int port = 5037,
+    int timeoutMs = 8000,
+    int maxBytes = 1048576,
+  }) => _adbCommand({
+    'action': 'shell',
+    'host': host,
+    'port': port,
+    'serial': serial,
+    'command': command,
+    'timeout_ms': timeoutMs,
+    'max_bytes': maxBytes,
+  });
+
+  Future<QcAdbCommandResult?> adbLogcat({
+    required String serial,
+    int lines = 120,
+    String filter = '',
+    String host = '127.0.0.1',
+    int port = 5037,
+    int timeoutMs = 6000,
+  }) => _adbCommand({
+    'action': 'logcat',
+    'host': host,
+    'port': port,
+    'serial': serial,
+    'lines': lines,
+    'filter': filter,
+    'timeout_ms': timeoutMs,
+  });
+
+  Future<QcAdbCommandResult?> adbUiDump({
+    required String serial,
+    String host = '127.0.0.1',
+    int port = 5037,
+    int timeoutMs = 12000,
+  }) => _adbCommand({
+    'action': 'ui_dump',
+    'host': host,
+    'port': port,
+    'serial': serial,
+    'timeout_ms': timeoutMs,
+  });
+
+  Future<Uint8List?> adbScreencapPng({
+    required String serial,
+    String host = '127.0.0.1',
+    int port = 5037,
+    int timeoutMs = 5000,
+  }) async {
+    if (!isAvailable) return null;
+    final libPath = _overrideLibraryPath;
+    return Isolate.run(() {
+      final lib = _openLibrary(overridePath: libPath);
+      if (lib == null) return null;
+      final b = QuantumCoreBindings(lib);
+      final serialPtr = serial.toNativeUtf8().cast<ffi.Char>();
+      final hostPtr = host.toNativeUtf8().cast<ffi.Char>();
+      final lenPtr = calloc<ffi.Size>();
+      ffi.Pointer<ffi.Uint8> outPtr = ffi.nullptr;
+      try {
+        outPtr = b.qc_adb_screencap_png(serialPtr, hostPtr, port, timeoutMs, lenPtr);
+        final len = lenPtr.value;
+        if (outPtr == ffi.nullptr || len <= 0) return null;
+        return Uint8List.fromList(outPtr.asTypedList(len));
+      } finally {
+        if (outPtr != ffi.nullptr) {
+          b.qc_free_bytes(outPtr, lenPtr.value);
+        }
+        calloc.free(serialPtr);
+        calloc.free(hostPtr);
+        calloc.free(lenPtr);
+      }
+    });
+  }
 }

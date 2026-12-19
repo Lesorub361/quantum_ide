@@ -295,12 +295,33 @@ class MainActivity : FlutterActivity() {
                 "connectUsbOtg" -> {
                     ioExecutor.execute {
                         try {
+                            usbAdbBridge?.ensurePersistentAdbServer()
                             val list = usbAdbBridge?.scanAndConnectUsbDevices(autoRequestPermission = true)
                                 ?: emptyList()
                             runOnUiThread { result.success(list) }
                         } catch (e: Exception) {
                             runOnUiThread { result.error("USB_OTG_ERROR", e.message, null) }
                         }
+                    }
+                }
+                "ensureAdbDaemon" -> {
+                    ioExecutor.execute {
+                        val ok = try {
+                            usbAdbBridge?.ensurePersistentAdbServer() ?: false
+                        } catch (_: Exception) {
+                            false
+                        }
+                        runOnUiThread { result.success(ok) }
+                    }
+                }
+                "restartAdbDaemon" -> {
+                    ioExecutor.execute {
+                        val ok = try {
+                            usbAdbBridge?.restartPersistentAdbServer() ?: false
+                        } catch (_: Exception) {
+                            false
+                        }
+                        runOnUiThread { result.success(ok) }
                     }
                 }
                 "shizukuStatus" -> {

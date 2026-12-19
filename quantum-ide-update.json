@@ -1,31 +1,31 @@
 {
-  "versionCode": 8900,
-  "versionName": "2.1.0",
-  "notes": "## 2.1.0 — Laptop Killer Workstation + Gemini HTTP 400 Fix & Quota Monitor\n- **Исправление Google Gemini HTTP 400 + Живой мониторинг лимитов**: `GeminiProvider` теперь читает реальный текст ошибки из SSE `ResponseBody` (включая массив ошибок Google и `retryDelay`), автоматически очищает JSON Schema инструментов (убирает пустые `parameters`, `$schema`, `additionalProperties`, `default`), не шлёт `thinkingBudget: 0` в `gemini-2.5-pro`/`2.0-flash`/`gemma`, сворачивает `systemInstruction` для Gemma и делает авто-повтор при HTTP 400. Добавлено окно **«Лимиты и доступность Gemini»** с RPM/RPD/TPM-шкалой, живым Ping всех моделей на вашем ключе и переключением в 1 тап.\n- **Remote SSH + SFTP Workspace + HTTPS-туннель**: сохранённые профили серверов (пароль / PEM-ключ), редактирование удалённых файлов прямо в IDE с кнопкой Push обратно на сервер, SSH-консоль, проброс портов `-L` и публичный HTTPS-туннель (`cloudflared` / `localhost.run`).\n- **Встроенный Chrome DevTools (F12)** в Web-превью: 4 вкладки (`Console + JS REPL`, `Elements / DOM-инспектор + живой CSS`, `Network + Copy as cURL`, `Storage`) и тумблер `Auto`-перезагрузки.\n- **Release Studio & Deploy**: Keystore Vault (`.jks`, `android/key.properties`, `KEYSTORE_BASE64`), нативный Rust APK-инспектор, деплой в 1 клик (Cloudflare Pages / Vercel / GitHub Pages / Git Tag) и панель GitHub Actions (Re-run & Releases).\n- **Split Editor (DeX/телефон) + Touch Trackpad + горячие клавиши**: адаптивный Split (рядом на широком экране / сверху-снизу на телефоне) с выбором файла и обменом панелей, `Ctrl+/`, `Alt+Up/Down` и трекпад курсора `←•→` на панели клавиатуры.\n- **Workstation Hub (Порты, `.env` Сейф, Remote DB, Система & Бэкапы)**: сканер портов `/proc/net/tcp`, профили `.env` (`dev`/`staging`/`prod`) с защитой `.gitignore`, консоль **Supabase REST / PostgreSQL / MySQL / Redis**, 1-тап отключение **Android Phantom Process Killer** (Shizuku/Root), бэкапы `.zip` и 4 production-шаблона.\n- **GitHub Pull Requests, Diffs & AI Review**: вкладка PR/Issues с цветным diff, комментариями, Merge (Squash) и кнопкой **«ИИ-ревью PR»** прямо в чат Roxum.\n- **Asset & Icon Studio**: офлайн-генератор Android mipmap/Play Store 512/favicon/OG 1200×630, пакетный оптимизатор изображений, экстрактор палитры (HEX/CSS/Flutter) и SVG-превью.\n- **Новые отложенные инструменты агента**: `generateAppIcons` и `backupWorkspace`.",
+  "versionCode": 9000,
+  "versionName": "2.2.0",
+  "notes": "## 2.2.0 — Rust Fast ADB Engine + Persistent ADB Daemon & USB-OTG Mirror\n- **Нативный Rust ADB smart-socket движок (`rust/quantum_core/src/adb.rs`)**: прямой TCP smart-socket v1 клиент (`127.0.0.1:5037`) без запуска PRoot/CLI и без новых зависимостей Cargo. Быстрые операции `devices`, `connect`, `disconnect`, `shell`, `logcat`, `ui_dump`, `device_info` и бинарный `exec:screencap -p` с CRLF-нормализацией, проверкой PNG-сигнатуры и безопасным освобождением памяти `qc_free_bytes`. Работает в отдельном `Isolate.run`.\n- **Постоянный фоновый ADB-демон (исправлен обрыв RSA-подтверждения USB-OTG)**: `ProcessManager.kt` и `UsbAdbBridge.kt` теперь держат живой `adb -P 5037 nodaemon server` (с `ADB_MDNS=0`), поэтому `proot --kill-on-exit` больше не убивает ADB между подключением кабеля, нажатием «OK» на RSA-ключе и сессией зеркалирования. Добавлены прямые TCP smart-socket вызовы, USB Bulk OUT ZLP и очистка устаревших Bulk IN пакетов.\n- **Зеркалирование экрана уровня ПК (`DeviceMirrorPanel`)**: быстрый стрим до 10 FPS (`Ultra`), живой индикатор задержки (`Rust <ms>ms` / `ADB <ms>ms`), отображение версии Android и заряда батареи, прямой `Logcat` через Rust ADB, сохранение скриншотов в `.quantum/previews/` и кнопка **«Спросить ИИ про этот экран»** прямо на панели управления.\n- **Поиск скомпилированных APK**: `AdbDeviceService.findCompiledApks()` теперь сканирует корень проекта (`*.apk`), `.quantum_android_apk/app/build/outputs/apk/`, `android/app/build/outputs/apk/`, `build/app/outputs/flutter-apk/` и папку проектов хоста (`${appDirectory}/projects`), а установка APK корректно маппит пути через `runtime.toProotPath`.\n- **Приоритет USB-OTG телефона для ИИ-агента**: инструменты `captureDeviceScreen`, `androidUiTree`, `inspectAppLogs` и действия ввода (`deviceTap`/`deviceSwipe`/`deviceText`/`deviceKeyEvent`) автоматически обновляют список ADB и отдают приоритет подключённому по USB-OTG / Wi-Fi телефону перед локальным Shizuku, явно подписывая источник.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.1.0/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.2.0/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.1.0/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.2.0/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.1.0/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.2.0/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.1.0/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.2.0/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "2.1.0",
-  "buildNumber": 8900,
-  "tag_name": "v2.1.0",
-  "releaseNotes": "Релиз v2.1.0: исправление Google Gemini HTTP 400 + мониторинг лимитов и Ping доступных моделей, Remote SSH/SFTP + HTTPS-туннель, встроенный DevTools F12, Release Studio & Deploy, адаптивный Split Editor + трекпад курсора, Workstation Hub (порты, .env сейф, Supabase/PG/MySQL/Redis, Phantom Process Killer, бэкапы .zip, шаблоны), GitHub PR + ИИ-ревью, Asset & Icon Studio."
+  "version": "2.2.0",
+  "buildNumber": 9000,
+  "tag_name": "v2.2.0",
+  "releaseNotes": "Релиз v2.2.0: нативный Rust ADB smart-socket движок, постоянный фоновый ADB-демон (исправление USB-OTG RSA), ZLP и сброс устаревших Bulk IN пакетов, зеркалирование до 10 FPS с бейджем задержки и кнопкой «Спросить ИИ про этот экран», исправлен поиск APK (корень, .quantum_android_apk и projects) и приоритет USB-OTG телефона для ИИ-агента."
 }

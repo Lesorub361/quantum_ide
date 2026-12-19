@@ -2607,17 +2607,22 @@ class RoxumAgenticTools {
       );
     }
     final adb = _ref.read(adbDeviceServiceProvider.notifier);
-    if (!_ref.read(adbDeviceServiceProvider.notifier).canAcceptInput) {
+    if (!adb.canAcceptInput) {
+      await adb.refreshDevices(silent: true);
+    }
+    if (!adb.canAcceptInput) {
       return const RoxumToolExecutionResult(
         success: false,
         output:
             'No connected Android device (ADB/Shizuku). Connect a device first, then retry.',
       );
     }
+    final target = _ref.read(adbDeviceServiceProvider).selectedDevice;
     await adb.sendTap(x, y);
     return RoxumToolExecutionResult(
       success: true,
-      output: 'Tap sent at ($x, $y). Verify with captureDeviceScreen.',
+      output:
+          'Tap sent at ($x, $y) on ${target != null && target.isOnline ? "ADB ${target.displayTitle} (${target.id})" : "local Shizuku device"}. Verify with captureDeviceScreen.',
     );
   }
 
@@ -2635,13 +2640,17 @@ class RoxumAgenticTools {
       );
     }
     final adb = _ref.read(adbDeviceServiceProvider.notifier);
-    if (!_ref.read(adbDeviceServiceProvider.notifier).canAcceptInput) {
+    if (!adb.canAcceptInput) {
+      await adb.refreshDevices(silent: true);
+    }
+    if (!adb.canAcceptInput) {
       return const RoxumToolExecutionResult(
         success: false,
         output:
             'No connected Android device (ADB/Shizuku). Connect a device first, then retry.',
       );
     }
+    final target = _ref.read(adbDeviceServiceProvider).selectedDevice;
     await adb.sendSwipe(
       x1,
       y1,
@@ -2651,7 +2660,8 @@ class RoxumAgenticTools {
     );
     return RoxumToolExecutionResult(
       success: true,
-      output: 'Swipe sent ($x1,$y1)->($x2,$y2). Verify with captureDeviceScreen.',
+      output:
+          'Swipe sent ($x1,$y1)->($x2,$y2) on ${target != null && target.isOnline ? "ADB ${target.displayTitle} (${target.id})" : "local Shizuku device"}. Verify with captureDeviceScreen.',
     );
   }
 
@@ -2666,7 +2676,10 @@ class RoxumAgenticTools {
       );
     }
     final adb = _ref.read(adbDeviceServiceProvider.notifier);
-    if (!_ref.read(adbDeviceServiceProvider.notifier).canAcceptInput) {
+    if (!adb.canAcceptInput) {
+      await adb.refreshDevices(silent: true);
+    }
+    if (!adb.canAcceptInput) {
       return const RoxumToolExecutionResult(
         success: false,
         output:
@@ -2708,7 +2721,10 @@ class RoxumAgenticTools {
       );
     }
     final adb = _ref.read(adbDeviceServiceProvider.notifier);
-    if (!_ref.read(adbDeviceServiceProvider.notifier).canAcceptInput) {
+    if (!adb.canAcceptInput) {
+      await adb.refreshDevices(silent: true);
+    }
+    if (!adb.canAcceptInput) {
       return const RoxumToolExecutionResult(
         success: false,
         output:
@@ -5772,10 +5788,31 @@ void main() {
       sections.add('=== App Logs Panel ===\n$appLogsTail');
     }
 
-    // 2. Android Logcat via Shizuku (local device uid=2000).
+    // 2. Prefer connected external USB-OTG / Wi-Fi ADB phone logcat first (fast Rust path).
     String logcatText = '';
     String logSource = '';
-    if (Platform.isAndroid) {
+    try {
+      final adbNotifier = _ref.read(adbDeviceServiceProvider.notifier);
+      if (!_ref.read(adbDeviceServiceProvider).hasConnectedDevice) {
+        await adbNotifier.refreshDevices(silent: true);
+      }
+      final adbState = _ref.read(adbDeviceServiceProvider);
+      if (adbState.hasConnectedDevice) {
+        final dev = adbState.selectedDevice!;
+        final out = await adbNotifier.getLogcatLines(
+          lines: maxLines,
+          filter: '*:$minLevel',
+          deviceId: dev.id,
+        );
+        if (out.trim().isNotEmpty) {
+          logcatText = out.trim();
+          logSource = 'ADB ${dev.displayTitle} (${dev.id}, >=$minLevel)';
+        }
+      }
+    } catch (_) {}
+
+    // 3. Fallback: Android Logcat via Shizuku (local host device uid=2000).
+    if (logcatText.isEmpty && Platform.isAndroid) {
       try {
         final shizuku = ShizukuBridge.instance;
         if (!shizuku.isAvailable) {
@@ -5800,24 +5837,8 @@ void main() {
           if (out.isNotEmpty) {
             logcatText = out;
             logSource = pid.isNotEmpty
-                ? 'Shizuku logcat (pkg=$pkg, pid=$pid, >=$minLevel)'
-                : 'Shizuku logcat (>=$minLevel)';
-          }
-        }
-      } catch (_) {}
-    }
-
-    // 3. Fallback: ADB connected device.
-    if (logcatText.isEmpty) {
-      try {
-        final adbState = _ref.read(adbDeviceServiceProvider);
-        if (adbState.hasConnectedDevice) {
-          final out = await _ref
-              .read(adbDeviceServiceProvider.notifier)
-              .getLogcatErrors(lines: maxLines);
-          if (out.trim().isNotEmpty) {
-            logcatText = out.trim();
-            logSource = 'ADB (${adbState.selectedDevice!.id})';
+                ? 'Shizuku local logcat (pkg=$pkg, pid=$pid, >=$minLevel)'
+                : 'Shizuku local logcat (>=$minLevel)';
           }
         }
       } catch (_) {}
@@ -5866,8 +5887,26 @@ void main() {
     List<int>? pngBytes;
     String source = '';
 
-    // 1. Android local capture via Shizuku (uid=2000 screencap).
-    if (Platform.isAndroid) {
+    // 1. Prefer connected external USB-OTG / Wi-Fi ADB phone first (Rust fast path).
+    try {
+      final adbNotifier = _ref.read(adbDeviceServiceProvider.notifier);
+      if (!_ref.read(adbDeviceServiceProvider).hasConnectedDevice) {
+        await adbNotifier.refreshDevices(silent: true);
+      }
+      final adbState = _ref.read(adbDeviceServiceProvider);
+      if (adbState.hasConnectedDevice) {
+        final dev = adbState.selectedDevice!;
+        final frame = await adbNotifier.captureScreenFrame(deviceId: dev.id);
+        if (frame != null && frame.length > 200) {
+          pngBytes = frame;
+          final connLabel = dev.isUsbBridged ? 'USB-OTG' : (dev.isUsb ? 'USB' : 'Wi-Fi');
+          source = 'ADB $connLabel (${dev.displayTitle} · ${dev.id})';
+        }
+      }
+    } catch (_) {}
+
+    // 2. Fallback: Android local host capture via Shizuku (uid=2000 screencap).
+    if (pngBytes == null && Platform.isAndroid) {
       try {
         final shizuku = ShizukuBridge.instance;
         if (!shizuku.isAvailable) {
@@ -5891,24 +5930,8 @@ void main() {
                 decoded[2] == 0x4E &&
                 decoded[3] == 0x47) {
               pngBytes = decoded;
-              source = 'Shizuku screencap';
+              source = 'Local host device via Shizuku (no external USB/Wi-Fi ADB phone connected)';
             }
-          }
-        }
-      } catch (_) {}
-    }
-
-    // 2. Fallback: ADB device screen frame.
-    if (pngBytes == null) {
-      try {
-        final adbState = _ref.read(adbDeviceServiceProvider);
-        if (adbState.hasConnectedDevice) {
-          final frame = await _ref
-              .read(adbDeviceServiceProvider.notifier)
-              .captureScreenFrame();
-          if (frame != null && frame.length > 200) {
-            pngBytes = frame;
-            source = 'ADB (${adbState.selectedDevice!.id})';
           }
         }
       } catch (_) {}
@@ -8030,8 +8053,11 @@ void main() {
     int maxNodes = 60,
   }) async {
     String? xml;
-    final adbState = _ref.read(adbDeviceServiceProvider);
     final adbNotifier = _ref.read(adbDeviceServiceProvider.notifier);
+    if (!_ref.read(adbDeviceServiceProvider).hasConnectedDevice) {
+      await adbNotifier.refreshDevices(silent: true);
+    }
+    final adbState = _ref.read(adbDeviceServiceProvider);
 
     if (adbState.hasConnectedDevice) {
       try {

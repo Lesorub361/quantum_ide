@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:path/path.dart' as p;
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/constants/native_channels.dart';
 import 'package:quantum_ide/core/providers/locale_provider.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
@@ -62,9 +64,12 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
   final Ref _ref;
   static const MethodChannel _nativeChannel = MethodChannel(NativeChannels.native);
   Timer? _pollingTimer;
+  Timer? _fastBurstTimer;
   bool _isRefreshing = false;
   bool _hasInitialServerStarted = false;
   bool _adbPrepared = false;
+
+  bool get isRustAdbActive => !kIsWeb && QuantumCoreBridge.instance.isAvailable;
 
   // Lazy: do not spawn PRoot/adb start-server until devices panel or run flow requests it.
   AdbDeviceService(this._ref) : super(const AdbDeviceState());
@@ -109,6 +114,45 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
   void stopPolling() {
     _pollingTimer?.cancel();
     _pollingTimer = null;
+    _fastBurstTimer?.cancel();
+    _fastBurstTimer = null;
+  }
+
+  /// Starts a temporary 2s polling burst right after USB-OTG attach so the
+  /// device appears instantaneously once the user taps OK on the RSA popup.
+  void startFastConnectBurst({int checks = 15}) {
+    _fastBurstTimer?.cancel();
+    var remaining = checks;
+    _fastBurstTimer = Timer.periodic(const Duration(seconds: 2), (timer) async {
+      remaining--;
+      if (!mounted || remaining < 0) {
+        timer.cancel();
+        _fastBurstTimer = null;
+        return;
+      }
+      await refreshDevices(silent: true);
+      if (state.devices.any((d) => d.isUsbBridged && d.isOnline)) {
+        timer.cancel();
+        _fastBurstTimer = null;
+      }
+    });
+  }
+
+  /// Ensures a persistent `adb -P 5037 nodaemon server` is running on Android
+  /// so `proot --kill-on-exit` cannot terminate ADB between commands.
+  Future<bool> ensureAdbDaemonRunning() async {
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        final ok = await _nativeChannel.invokeMethod<bool>('ensureAdbDaemon');
+        if (ok == true) {
+          _hasInitialServerStarted = true;
+          return true;
+        }
+      } catch (e) {
+        debugPrint('[AdbDeviceService] ensureAdbDaemon error: $e');
+      }
+    }
+    return false;
   }
 
   @override
@@ -143,16 +187,19 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
 
   /// Explicitly requests USB OTG permission and starts the native USB-to-ADB bridge
   Future<String> connectUsbOtg() async {
-    if (!Platform.isAndroid) {
+    if (kIsWeb || !Platform.isAndroid) {
       await refreshDevices();
       return _l10n.adbUsbCheckDone;
     }
     try {
+      await ensureAdbDaemonRunning();
       final parsedList = _parseUsbList(
         await _nativeChannel.invokeMethod<List<dynamic>>('connectUsbOtg'),
       );
       state = state.copyWith(rawUsbDevices: parsedList);
+      await Future.delayed(const Duration(milliseconds: 350));
       await refreshDevices();
+      startFastConnectBurst();
 
       if (parsedList.isEmpty) return _l10n.adbNoUsbDevices;
       final adbCapable = parsedList.where((d) => d['hasAdbInterface'] == true);
@@ -166,7 +213,7 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
     }
   }
 
-  /// Refreshes ADB device list (`adb devices -l`)
+  /// Refreshes ADB device list via Rust smart-socket client (CLI fallback).
   Future<void> refreshDevices({bool silent = false}) async {
     if (_isRefreshing) return;
     _isRefreshing = true;
@@ -177,16 +224,52 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
 
     final runtime = _ref.read(runtimeServiceProvider);
     try {
-      await _ensureAdbPrepared();
+      if (!kIsWeb && Platform.isAndroid) {
+        await ensureAdbDaemonRunning();
+      }
       await checkUsbHostSupport(autoRequestPermission: !silent);
 
-      // Start ADB server once on initial run or manual explicit refresh
-      if (!_hasInitialServerStarted || !silent) {
-        _hasInitialServerStarted = true;
-        await runtime.runCommand('timeout 4 adb start-server 2>/dev/null || true');
+      List<AdbDevice> parsed = [];
+      String rawOutput = '';
+      bool usedRust = false;
+
+      if (isRustAdbActive) {
+        final rustDevices = await QuantumCoreBridge.instance.adbDevices();
+        if (rustDevices != null) {
+          usedRust = true;
+          parsed = rustDevices
+              .map(
+                (d) => AdbDevice(
+                  id: d.id,
+                  status: AdbDeviceStatus.fromString(d.status),
+                  model: d.model,
+                  product: d.product,
+                  device: d.device,
+                  transportId: d.transportId,
+                  connectionType: (d.id.startsWith('127.0.0.1:') ||
+                          d.id.startsWith('localhost:') ||
+                          d.usb)
+                      ? AdbConnectionType.usb
+                      : (d.id.startsWith('emulator-')
+                            ? AdbConnectionType.emulator
+                            : AdbConnectionType.wifi),
+                ),
+              )
+              .toList();
+          rawOutput = parsed.map((d) => '${d.id}\t${d.status.name}').join('\n');
+        }
       }
 
-      var output = await runtime.runCommand('timeout 4 adb devices -l 2>/dev/null || true').catchError((e) => '');
+      if (!usedRust) {
+        await _ensureAdbPrepared();
+        if (!_hasInitialServerStarted || !silent) {
+          _hasInitialServerStarted = true;
+          await runtime.runCommand('timeout 4 adb start-server 2>/dev/null || true');
+        }
+        rawOutput = await runtime
+            .runCommand('timeout 4 adb devices -l 2>/dev/null || true')
+            .catchError((_) => '');
+      }
 
       // Connect USB-OTG bridges that are missing or stuck in offline state
       bool connectedNewBridge = false;
@@ -194,70 +277,138 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
         final bridgeActive = usbDev['bridgeActive'] == true;
         final bridgeAddr = (usbDev['bridgeAddress'] ?? '').toString().trim();
         if (!bridgeActive || bridgeAddr.isEmpty) continue;
-        final isMissing = !output.contains(bridgeAddr);
-        final isStuckOffline = RegExp('(^|\\n)${RegExp.escape(bridgeAddr)}\\s+offline').hasMatch(output);
+        final existing = parsed.where((d) => d.id == bridgeAddr).toList();
+        final isMissing = existing.isEmpty && !rawOutput.contains(bridgeAddr);
+        final isStuckOffline =
+            existing.any((d) => d.isOffline) ||
+            RegExp('(^|\\n)${RegExp.escape(bridgeAddr)}\\s+offline').hasMatch(rawOutput);
         if (isMissing) {
-          await runtime.runCommand('timeout 3 adb connect $bridgeAddr 2>/dev/null || true');
+          if (isRustAdbActive) {
+            await QuantumCoreBridge.instance.adbConnect(bridgeAddr);
+          } else {
+            await runtime.runCommand('timeout 3 adb connect $bridgeAddr 2>/dev/null || true');
+          }
           connectedNewBridge = true;
         } else if (isStuckOffline) {
-          await runtime.runCommand(
-            'adb disconnect $bridgeAddr 2>/dev/null; sleep 0.2; timeout 3 adb connect $bridgeAddr 2>/dev/null || true',
-          );
+          if (isRustAdbActive) {
+            await QuantumCoreBridge.instance.adbDisconnect(bridgeAddr);
+            await Future.delayed(const Duration(milliseconds: 200));
+            await QuantumCoreBridge.instance.adbConnect(bridgeAddr);
+          } else {
+            await runtime.runCommand(
+              'adb disconnect $bridgeAddr 2>/dev/null; sleep 0.2; timeout 3 adb connect $bridgeAddr 2>/dev/null || true',
+            );
+          }
           connectedNewBridge = true;
         }
       }
+
       if (connectedNewBridge) {
-        output = await runtime.runCommand('timeout 4 adb devices -l 2>/dev/null || true').catchError((e) => '');
+        if (isRustAdbActive) {
+          final refreshed = await QuantumCoreBridge.instance.adbDevices();
+          if (refreshed != null) {
+            parsed = refreshed
+                .map(
+                  (d) => AdbDevice(
+                    id: d.id,
+                    status: AdbDeviceStatus.fromString(d.status),
+                    model: d.model,
+                    product: d.product,
+                    device: d.device,
+                    transportId: d.transportId,
+                    connectionType: (d.id.startsWith('127.0.0.1:') ||
+                            d.id.startsWith('localhost:') ||
+                            d.usb)
+                        ? AdbConnectionType.usb
+                        : (d.id.startsWith('emulator-')
+                              ? AdbConnectionType.emulator
+                              : AdbConnectionType.wifi),
+                  ),
+                )
+                .toList();
+          }
+        } else {
+          rawOutput = await runtime
+              .runCommand('timeout 4 adb devices -l 2>/dev/null || true')
+              .catchError((_) => '');
+          parsed = [];
+        }
       }
 
-      // If silent background poll timed out while an active USB bridge exists, preserve current devices
-      if (silent && output.trim().isEmpty && state.devices.isNotEmpty && state.rawUsbDevices.any((u) => u['bridgeActive'] == true)) {
+      if (!usedRust && parsed.isEmpty && rawOutput.trim().isNotEmpty) {
+        for (final line in rawOutput.split('\n')) {
+          final trimmed = line.trim();
+          if (trimmed.isEmpty ||
+              trimmed.startsWith('List of devices') ||
+              trimmed.startsWith('* daemon')) {
+            continue;
+          }
+          final device = AdbDevice.fromAdbLine(trimmed);
+          if (device.id.isNotEmpty) parsed.add(device);
+        }
+      }
+
+      // Enrich USB-bridged device names from UsbManager metadata
+      parsed = [
+        for (var device in parsed)
+          () {
+            if (device.model.isEmpty) {
+              final matchingUsb = state.rawUsbDevices
+                  .where((u) => u['bridgeAddress'] == device.id)
+                  .toList();
+              if (matchingUsb.isNotEmpty) {
+                final mfg = (matchingUsb.first['manufacturer'] ?? '').toString().trim();
+                final prod = (matchingUsb.first['product'] ?? '').toString().trim();
+                final combined = '$mfg $prod'.trim();
+                if (combined.isNotEmpty) {
+                  device = device.copyWith(model: combined);
+                }
+              }
+            }
+            return device;
+          }(),
+      ];
+
+      if (silent &&
+          parsed.isEmpty &&
+          state.devices.isNotEmpty &&
+          state.rawUsbDevices.any((u) => u['bridgeActive'] == true)) {
         _isRefreshing = false;
         return;
       }
 
-      final List<AdbDevice> parsed = [];
-
-      for (final line in output.split('\n')) {
-        final trimmed = line.trim();
-        if (trimmed.isEmpty ||
-            trimmed.startsWith('List of devices') ||
-            trimmed.startsWith('* daemon')) {
-          continue;
-        }
-
-        var device = AdbDevice.fromAdbLine(trimmed);
-        if (device.id.isNotEmpty) {
-          // Enrich USB-bridged device name from UsbManager metadata if model is not yet reported
-          if (device.model.isEmpty) {
-            final matchingUsb = state.rawUsbDevices.where((u) => u['bridgeAddress'] == device.id).toList();
-            if (matchingUsb.isNotEmpty) {
-              final mfg = (matchingUsb.first['manufacturer'] ?? '').toString().trim();
-              final prod = (matchingUsb.first['product'] ?? '').toString().trim();
-              final combined = '$mfg $prod'.trim();
-              if (combined.isNotEmpty) {
-                device = device.copyWith(model: combined);
-              }
-            }
-          }
-          parsed.add(device);
-        }
-      }
-
-      // Check battery & android version for online devices in background
+      // Enrich online devices (Android version, model, battery) in ONE fast call
       final enriched = <AdbDevice>[];
       for (final dev in parsed) {
         if (dev.isOnline) {
           try {
-            final versionOut = await runtime.runCommand('timeout 2 adb -s ${dev.id} shell getprop ro.build.version.release 2>/dev/null || true');
-            final cleanVersion = versionOut.trim();
-            final modelOut = dev.model.isEmpty
-                ? (await runtime.runCommand('timeout 2 adb -s ${dev.id} shell getprop ro.product.model 2>/dev/null || true')).trim()
-                : dev.model;
-            enriched.add(dev.copyWith(
-              model: modelOut.isNotEmpty ? modelOut : dev.model,
-              androidVersion: cleanVersion.isNotEmpty ? 'Android $cleanVersion' : null,
-            ));
+            const infoCmd =
+                'echo "V=\$(getprop ro.build.version.release 2>/dev/null)"; '
+                'echo "M=\$(getprop ro.product.model 2>/dev/null)"; '
+                'echo "B=\$(dumpsys battery 2>/dev/null | awk \'/level:/{print \$2; exit}\')"';
+            String? out;
+            if (isRustAdbActive) {
+              final r = await QuantumCoreBridge.instance.adbShell(
+                serial: dev.id,
+                command: infoCmd,
+                timeoutMs: 2500,
+              );
+              if (r != null && r.ok) out = r.output;
+            }
+            out ??= await runtime.runCommand(
+              'timeout 2 adb -s ${dev.id} shell \'$infoCmd\' 2>/dev/null || true',
+            );
+            final ver = RegExp(r'^V=(.*)$', multiLine: true).firstMatch(out)?.group(1)?.trim() ?? '';
+            final mod = RegExp(r'^M=(.*)$', multiLine: true).firstMatch(out)?.group(1)?.trim() ?? '';
+            final batRaw = RegExp(r'^B=(\d+)$', multiLine: true).firstMatch(out)?.group(1)?.trim() ?? '';
+            final bat = int.tryParse(batRaw);
+            enriched.add(
+              dev.copyWith(
+                model: (dev.model.isEmpty && mod.isNotEmpty) ? mod : dev.model,
+                androidVersion: ver.isNotEmpty ? 'Android $ver' : null,
+                batteryLevel: bat,
+              ),
+            );
           } catch (_) {
             enriched.add(dev);
           }
@@ -486,8 +637,17 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
     }
   }
 
-  /// Restarts ADB server
+  /// Restarts ADB server (persistent native daemon on Android)
   Future<String> restartServer() async {
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        final ok = await _nativeChannel.invokeMethod<bool>('restartAdbDaemon') ?? false;
+        await refreshDevices();
+        return ok ? _l10n.adbServerRestarted : 'Failed to restart ADB daemon';
+      } catch (e) {
+        return e.toString();
+      }
+    }
     final runtime = _ref.read(runtimeServiceProvider);
     try {
       final res = await runtime.runCommand('adb kill-server 2>/dev/null; sleep 0.5; adb start-server 2>&1 || true');
@@ -513,7 +673,11 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
         : await detectPackageNameForApk(apkPath);
 
     final runtime = _ref.read(runtimeServiceProvider);
-    final cmd = StringBuffer('adb -s $targetId install -r "$apkPath"');
+    if (!kIsWeb && Platform.isAndroid) {
+      await ensureAdbDaemonRunning();
+    }
+    final guestApkPath = runtime.toProotPath(apkPath);
+    final cmd = StringBuffer('adb -s $targetId install -r "$guestApkPath"');
     if (resolvedPkg != null && resolvedPkg.isNotEmpty) {
       if (activityName != null && activityName.isNotEmpty) {
         cmd.write(' && adb -s $targetId shell am start -n "$resolvedPkg/$activityName"');
@@ -563,61 +727,92 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
     }
   }
 
-  /// Finds all compiled .apk files in the current workspace and across `/root/projects/`
-  Future<List<String>> findCompiledApks({String? workspacePath}) async {
-    final results = <String>[];
+  /// Pure static scanner reusable from unit tests (scans root `*.apk`,
+  /// `.quantum_android_apk/`, `android/app/build/outputs/apk/`, Flutter APK outputs).
+  static List<String> scanApkFilesInDirectories(List<String> projectDirs) {
+    final found = <({String path, DateTime modified})>[];
     final seen = <String>{};
 
     void addIfExists(String path) {
-      if (seen.contains(path)) return;
-      final f = File(path);
-      if (f.existsSync() && f.lengthSync() > 0) {
-        seen.add(path);
-        results.add(path);
-      }
-    }
-
-    void scanProjectDir(String projectDir) {
-      addIfExists('$projectDir/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk');
-      addIfExists('$projectDir/build/app/outputs/flutter-apk/app-release.apk');
-      addIfExists('$projectDir/build/app/outputs/flutter-apk/app-debug.apk');
-      final flutterApkDir = Directory('$projectDir/build/app/outputs/flutter-apk');
-      if (flutterApkDir.existsSync()) {
-        try {
-          for (final entity in flutterApkDir.listSync()) {
-            if (entity is File && entity.path.endsWith('.apk')) {
-              addIfExists(entity.path);
-            }
-          }
-        } catch (_) {}
-      }
-      final gradleApkDir = Directory('$projectDir/app/build/outputs/apk');
-      if (gradleApkDir.existsSync()) {
-        try {
-          for (final entity in gradleApkDir.listSync(recursive: true)) {
-            if (entity is File && entity.path.endsWith('.apk')) {
-              addIfExists(entity.path);
-            }
-          }
-        } catch (_) {}
-      }
-    }
-
-    if (workspacePath != null && workspacePath.isNotEmpty) {
-      scanProjectDir(workspacePath);
-    }
-
-    final projectsRoot = Directory('/root/projects');
-    if (projectsRoot.existsSync()) {
+      final normalized = p.normalize(path);
+      if (seen.contains(normalized)) return;
+      final f = File(normalized);
+      if (!f.existsSync()) return;
       try {
-        for (final dir in projectsRoot.listSync()) {
-          if (dir is Directory && !dir.path.endsWith('/external')) {
-            scanProjectDir(dir.path);
+        final st = f.statSync();
+        if (st.size > 0) {
+          seen.add(normalized);
+          found.add((path: normalized, modified: st.modified));
+        }
+      } catch (_) {}
+    }
+
+    void scanDirRecursive(String dirPath) {
+      final d = Directory(dirPath);
+      if (!d.existsSync()) return;
+      try {
+        for (final entity in d.listSync(recursive: true, followLinks: false)) {
+          if (entity is File && entity.path.toLowerCase().endsWith('.apk')) {
+            addIfExists(entity.path);
           }
         }
       } catch (_) {}
     }
-    return results;
+
+    for (final projectDir in projectDirs) {
+      if (projectDir.isEmpty) continue;
+      final rootDir = Directory(projectDir);
+      if (!rootDir.existsSync()) continue;
+      // 1. Root-level APKs (e.g. fff.apk, app-debug.apk, app-release.apk)
+      try {
+        for (final entity in rootDir.listSync(followLinks: false)) {
+          if (entity is File && entity.path.toLowerCase().endsWith('.apk')) {
+            addIfExists(entity.path);
+          }
+        }
+      } catch (_) {}
+      // 2. Standard Flutter & Gradle & Quantum WebView APK output dirs
+      for (final sub in const [
+        'build/app/outputs/flutter-apk',
+        'app/build/outputs/apk',
+        'android/app/build/outputs/apk',
+        '.quantum_android_apk/app/build/outputs/apk',
+      ]) {
+        scanDirRecursive(p.join(projectDir, sub));
+      }
+    }
+
+    found.sort((a, b) => b.modified.compareTo(a.modified));
+    return found.map((e) => e.path).toList();
+  }
+
+  /// Finds all compiled .apk files in the current workspace and host projects folder
+  Future<List<String>> findCompiledApks({String? workspacePath}) async {
+    final dirs = <String>[
+      if (workspacePath != null && workspacePath.isNotEmpty) workspacePath,
+    ];
+    try {
+      final runtime = _ref.read(runtimeServiceProvider);
+      final hostProjects = Directory(p.join(runtime.appDirectory, 'projects'));
+      if (hostProjects.existsSync()) {
+        for (final entity in hostProjects.listSync(followLinks: false)) {
+          if (entity is Directory && !entity.path.endsWith('/external')) {
+            dirs.add(entity.path);
+          }
+        }
+      }
+    } catch (_) {}
+    final legacyProjects = Directory('/root/projects');
+    if (legacyProjects.existsSync()) {
+      try {
+        for (final entity in legacyProjects.listSync(followLinks: false)) {
+          if (entity is Directory && !entity.path.endsWith('/external')) {
+            dirs.add(entity.path);
+          }
+        }
+      } catch (_) {}
+    }
+    return scanApkFilesInDirectories(dirs);
   }
 
   /// Automatically detects Android package name (applicationId) from a project or APK path
@@ -668,17 +863,24 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
     return null;
   }
 
-  /// Takes screenshot from target device and copies it to local workspace
+  /// Takes screenshot from target device and saves it to local workspace
   Future<String> takeScreenshot({String? localDestPath, String? deviceId}) async {
     final targetId = deviceId ?? state.selectedDevice?.id;
     if (targetId == null) throw Exception(_l10n.adbNoTargetDevice);
 
     final runtime = _ref.read(runtimeServiceProvider);
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final dest = localDestPath ?? '/root/projects/quantum_ide/scratch/screenshot_$timestamp.png';
+    final dest = localDestPath ?? p.join(runtime.filesDir, 'tmp', 'screenshot_$timestamp.png');
     await File(dest).parent.create(recursive: true);
 
-    final cmd = 'adb -s $targetId shell screencap -p /sdcard/quantum_screen.png && adb -s $targetId pull /sdcard/quantum_screen.png "$dest" && adb -s $targetId shell rm -f /sdcard/quantum_screen.png';
+    final fastFrame = await captureScreenFrame(deviceId: targetId);
+    if (fastFrame != null && fastFrame.isNotEmpty) {
+      await File(dest).writeAsBytes(fastFrame, flush: true);
+      return dest;
+    }
+
+    final guestDest = runtime.toProotPath(dest);
+    final cmd = 'adb -s $targetId shell screencap -p /data/local/tmp/quantum_screen.png && adb -s $targetId pull /data/local/tmp/quantum_screen.png "$guestDest" && adb -s $targetId shell rm -f /data/local/tmp/quantum_screen.png';
     await runtime.runCommand(cmd);
 
     if (!await File(dest).exists()) {
@@ -687,18 +889,31 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
     return dest;
   }
 
-  /// Dumps UIAutomator XML from target device
+  /// Dumps UIAutomator XML from target device (Rust fast path + CLI fallback)
   Future<String> dumpUiHierarchy({String? deviceId}) async {
     final targetId = deviceId ?? state.selectedDevice?.id;
     if (targetId == null) throw Exception(_l10n.adbNoTargetDevice);
 
-    final runtime = _ref.read(runtimeServiceProvider);
-    final localPath = '/tmp/quantum_window_dump_${DateTime.now().millisecondsSinceEpoch}.xml';
+    if (isRustAdbActive) {
+      final res = await QuantumCoreBridge.instance.adbUiDump(serial: targetId);
+      if (res != null && res.ok && res.output.contains('<hierarchy')) {
+        return res.output;
+      }
+    }
 
-    final cmd = 'adb -s $targetId shell uiautomator dump /sdcard/quantum_ui.xml && adb -s $targetId pull /sdcard/quantum_ui.xml "$localPath" && adb -s $targetId shell rm -f /sdcard/quantum_ui.xml';
+    final runtime = _ref.read(runtimeServiceProvider);
+    final hostPath = p.join(
+      runtime.filesDir,
+      'tmp',
+      'quantum_window_dump_${DateTime.now().millisecondsSinceEpoch}.xml',
+    );
+    await File(hostPath).parent.create(recursive: true);
+    final guestPath = runtime.toProotPath(hostPath);
+
+    final cmd = 'adb -s $targetId shell uiautomator dump /data/local/tmp/quantum_ui.xml && adb -s $targetId pull /data/local/tmp/quantum_ui.xml "$guestPath" && adb -s $targetId shell rm -f /data/local/tmp/quantum_ui.xml';
     await runtime.runCommand(cmd);
 
-    final f = File(localPath);
+    final f = File(hostPath);
     if (await f.exists()) {
       final content = await f.readAsString();
       await f.delete().catchError((_) => f);
@@ -715,6 +930,14 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
   Future<void> _runInputCommand(String? deviceId, String inputArgs, {int timeout = 4}) async {
     final targetId = deviceId ?? state.selectedDevice?.id;
     if (targetId != null) {
+      if (isRustAdbActive) {
+        final res = await QuantumCoreBridge.instance.adbShell(
+          serial: targetId,
+          command: 'input $inputArgs',
+          timeoutMs: timeout * 1000,
+        );
+        if (res != null && res.ok) return;
+      }
       try {
         await _ref.read(runtimeServiceProvider).runCommand(
           'timeout $timeout adb -s $targetId shell input $inputArgs 2>/dev/null || true',
@@ -763,14 +986,27 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
   Future<void> sendKeyEvent(int keyCode, {String? deviceId}) =>
       _runInputCommand(deviceId, 'keyevent $keyCode');
 
-  /// Fetches recent error/crash logcat entries
-  Future<String> getLogcatErrors({int lines = 80, String? deviceId}) async {
+  /// Fetches recent logcat entries via Rust smart-socket client (CLI fallback).
+  Future<String> getLogcatLines({
+    int lines = 150,
+    String filter = '',
+    String? deviceId,
+  }) async {
     final targetId = deviceId ?? state.selectedDevice?.id;
     if (targetId == null) return _l10n.adbNoTargetDevice;
+    if (isRustAdbActive) {
+      final res = await QuantumCoreBridge.instance.adbLogcat(
+        serial: targetId,
+        lines: lines,
+        filter: filter,
+      );
+      if (res != null && res.ok) return res.output.trim();
+    }
     final runtime = _ref.read(runtimeServiceProvider);
     try {
+      final levelArg = (filter.isEmpty || filter == 'ALL') ? '' : filter;
       final out = await runtime.runCommand(
-        'timeout 6 adb -s $targetId logcat -d -t $lines *:E 2>&1 || true',
+        'timeout 6 adb -s $targetId logcat -d -t $lines $levelArg 2>&1 || true',
       );
       return out.trim();
     } catch (e) {
@@ -778,8 +1014,35 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
     }
   }
 
-  /// Automatically heals ADB by ensuring the native ARM64 binary is installed and linked
+  Future<void> clearLogcat({String? deviceId}) async {
+    final targetId = deviceId ?? state.selectedDevice?.id;
+    if (targetId == null) return;
+    if (isRustAdbActive) {
+      final res = await QuantumCoreBridge.instance.adbShell(
+        serial: targetId,
+        command: 'logcat -c',
+      );
+      if (res != null && res.ok) return;
+    }
+    await _ref.read(runtimeServiceProvider).runCommand(
+      'adb -s $targetId logcat -c 2>/dev/null || true',
+    );
+  }
+
+  /// Fetches recent error/crash logcat entries
+  Future<String> getLogcatErrors({int lines = 80, String? deviceId}) =>
+      getLogcatLines(lines: lines, filter: '*:E', deviceId: deviceId);
+
+  /// Automatically heals ADB by ensuring the persistent daemon is active
   Future<String> fixAdbEnvironment() async {
+    if (!kIsWeb && Platform.isAndroid) {
+      final ok = await ensureAdbDaemonRunning();
+      await refreshDevices();
+      if (ok) {
+        final devCount = state.devices.length;
+        return '✅ Постоянный ADB-демон работает (127.0.0.1:5037) · Rust: ${isRustAdbActive ? "ON" : "OFF"} · Устройств: $devCount';
+      }
+    }
     final runtime = _ref.read(runtimeServiceProvider);
     try {
       final aptGuard = Platform.isAndroid ? aptProotGuardShell : '';
@@ -791,10 +1054,9 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
         'if [ -f /usr/bin/adb ]; then '
         'cp -f /usr/bin/adb /root/android-sdk/platform-tools/adb && '
         'chmod +x /root/android-sdk/platform-tools/adb; '
-        'fi && '
-        'adb kill-server 2>/dev/null; sleep 0.5; adb start-server 2>&1 || true'
+        'fi'
       );
-      await refreshDevices();
+      await restartServer();
       final ver = await runtime.runCommand('/root/android-sdk/platform-tools/adb version 2>&1 || true');
       return _l10n.adbEnvChecked(ver.trim());
     } catch (e) {
@@ -802,10 +1064,25 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
     }
   }
 
-  /// Captures current frame from target device screen as raw PNG bytes
+  /// Captures current frame from target device screen as raw PNG bytes.
+  /// Primary path: Rust zero-subprocess TCP smart-socket `exec:screencap -p`.
   Future<Uint8List?> captureScreenFrame({String? deviceId}) async {
     final targetId = deviceId ?? state.selectedDevice?.id;
     if (targetId == null) return null;
+
+    // Method 0 (Fastest): Direct Rust TCP smart-socket PNG stream
+    if (isRustAdbActive) {
+      try {
+        final bytes = await QuantumCoreBridge.instance.adbScreencapPng(
+          serial: targetId,
+          timeoutMs: 4500,
+        );
+        if (bytes != null && bytes.length > 500) {
+          return bytes;
+        }
+      } catch (_) {}
+    }
+
     final runtime = _ref.read(runtimeServiceProvider);
 
     // Method 1: Pull directly from device RAM tmpfs (/data/local/tmp) to shared tmp
@@ -846,16 +1123,27 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
   Future<Size> getDeviceDisplaySize({String? deviceId}) async {
     final targetId = deviceId ?? state.selectedDevice?.id;
     if (targetId == null) return const Size(1080, 2400);
-    final runtime = _ref.read(runtimeServiceProvider);
-    try {
-      final out = await runtime.runCommand('adb -s $targetId shell wm size 2>/dev/null || true');
-      final match = RegExp(r'(\d+)\s*x\s*(\d+)').firstMatch(out);
-      if (match != null) {
-        final w = double.tryParse(match.group(1)!) ?? 1080;
-        final h = double.tryParse(match.group(2)!) ?? 2400;
-        return Size(w, h);
-      }
-    } catch (_) {}
+    String out = '';
+    if (isRustAdbActive) {
+      final res = await QuantumCoreBridge.instance.adbShell(
+        serial: targetId,
+        command: 'wm size',
+        timeoutMs: 2500,
+      );
+      if (res != null && res.ok) out = res.output;
+    }
+    if (out.isEmpty) {
+      final runtime = _ref.read(runtimeServiceProvider);
+      try {
+        out = await runtime.runCommand('adb -s $targetId shell wm size 2>/dev/null || true');
+      } catch (_) {}
+    }
+    final match = RegExp(r'(\d+)\s*x\s*(\d+)').firstMatch(out);
+    if (match != null) {
+      final w = double.tryParse(match.group(1)!) ?? 1080;
+      final h = double.tryParse(match.group(2)!) ?? 2400;
+      return Size(w, h);
+    }
     return const Size(1080, 2400);
   }
 }

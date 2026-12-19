@@ -221,4 +221,30 @@ class ProcessManager(
 
         return pb.start()
     }
+
+    /**
+     * Spawns a persistent foreground `adb -P 5037 nodaemon server` inside PRoot.
+     * Because this Process stays alive for the lifetime of UsbAdbBridge,
+     * `proot --kill-on-exit` does NOT tear down the ADB daemon after each CLI call,
+     * keeping USB-OTG RSA authorization popups and active phone sessions alive.
+     */
+    fun startPersistentAdbServerProcess(): Process {
+        val script =
+            "export ADB_MDNS=0\n" +
+                "ADB_BIN=\"\"\n" +
+                "for p in /usr/bin/adb /root/android-sdk/platform-tools/adb /usr/local/bin/adb; do\n" +
+                "  if [ -x \"\$p\" ]; then ADB_BIN=\"\$p\"; break; fi\n" +
+                "done\n" +
+                "[ -z \"\$ADB_BIN\" ] && ADB_BIN=\"adb\"\n" +
+                "exec \"\$ADB_BIN\" -P 5037 nodaemon server\n"
+        val cmd = buildInstallCommand(script)
+        val env = prootEnv()
+
+        val pb = ProcessBuilder(cmd)
+        pb.environment().clear()
+        pb.environment().putAll(env)
+        pb.redirectErrorStream(true)
+
+        return pb.start()
+    }
 }

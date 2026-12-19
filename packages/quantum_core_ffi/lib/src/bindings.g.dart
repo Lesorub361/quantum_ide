@@ -308,8 +308,58 @@ class QuantumCoreBindings {
     ffi.Pointer<ffi.Char> workspace_path,
   ) => _qc_git_fast_info_json(workspace_path);
   late final _qc_git_fast_info_jsonPtr = _lookup<
-    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+    ffi.NativeFunction<
+      ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)
+    >
   >('qc_git_fast_info_json');
   late final _qc_git_fast_info_json = _qc_git_fast_info_jsonPtr
       .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_adb_command_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_adb_command_json(request_json);
+  late final _qc_adb_command_jsonPtr = _lookup<
+    ffi.NativeFunction<
+      ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)
+    >
+  >('qc_adb_command_json');
+  late final _qc_adb_command_json = _qc_adb_command_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Uint8> qc_adb_screencap_png(
+    ffi.Pointer<ffi.Char> serial,
+    ffi.Pointer<ffi.Char> host,
+    int port,
+    int timeout_ms,
+    ffi.Pointer<ffi.Size> out_len,
+  ) => _qc_adb_screencap_png(serial, host, port, timeout_ms, out_len);
+  late final _qc_adb_screencap_pngPtr = _lookup<
+    ffi.NativeFunction<
+      ffi.Pointer<ffi.Uint8> Function(
+        ffi.Pointer<ffi.Char>,
+        ffi.Pointer<ffi.Char>,
+        ffi.Uint16,
+        ffi.Uint32,
+        ffi.Pointer<ffi.Size>,
+      )
+    >
+  >('qc_adb_screencap_png');
+  late final _qc_adb_screencap_png = _qc_adb_screencap_pngPtr
+      .asFunction<
+        ffi.Pointer<ffi.Uint8> Function(
+          ffi.Pointer<ffi.Char>,
+          ffi.Pointer<ffi.Char>,
+          int,
+          int,
+          ffi.Pointer<ffi.Size>,
+        )
+      >();
+
+  void qc_free_bytes(ffi.Pointer<ffi.Uint8> ptr, int len) =>
+      _qc_free_bytes(ptr, len);
+  late final _qc_free_bytesPtr = _lookup<
+    ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Uint8>, ffi.Size)>
+  >('qc_free_bytes');
+  late final _qc_free_bytes = _qc_free_bytesPtr
+      .asFunction<void Function(ffi.Pointer<ffi.Uint8>, int)>();
 }

@@ -4,11 +4,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/services/adb_device_service.dart';
-import 'package:quantum_ide/core/services/runtime_service.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
 import 'package:quantum_ide/models/adb_device.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
+import 'package:quantum_ide/shared/providers/panel_provider.dart';
 
 enum _DevicePanelSubTab {
   screen,
@@ -32,7 +34,8 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
   Size _deviceDisplaySize = const Size(1080, 2400);
   bool _isLoadingFrame = false;
   Timer? _streamTimer;
-  int _fpsIntervalMs = 500; // default 2 FPS for stability over local bridge
+  int _fpsIntervalMs = 150; // Fast direct Rust ADB stream (~6-10 FPS)
+  int _lastFrameMs = 0;
 
   // Pan gesture tracking for swipe
   Offset? _panStartPosition;
@@ -144,8 +147,10 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
     if (selected == null || !selected.isOnline) return;
 
     _isLoadingFrame = true;
+    final sw = Stopwatch()..start();
     try {
       final frame = await ref.read(adbDeviceServiceProvider.notifier).captureScreenFrame(deviceId: selected.id);
+      sw.stop();
       if (!mounted) return;
       final currentSelected = ref.read(adbDeviceServiceProvider).selectedDevice;
       if (mounted &&
@@ -155,6 +160,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
           currentSelected?.isOnline == true) {
         setState(() {
           _currentFrame = frame;
+          _lastFrameMs = sw.elapsedMilliseconds;
         });
       }
     } catch (_) {
@@ -471,11 +477,13 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
     final selected = ref.read(adbDeviceServiceProvider).selectedDevice;
     if (selected == null || !selected.isOnline) return;
 
-    final runtime = ref.read(runtimeServiceProvider);
     try {
       final levelFilter = _selectedLogLevel == 'ALL' ? '' : '*:$_selectedLogLevel';
-      final cmd = 'timeout 6 adb -s ${selected.id} logcat -d -t 120 $levelFilter 2>&1 || true';
-      final output = await runtime.runCommand(cmd);
+      final output = await ref.read(adbDeviceServiceProvider.notifier).getLogcatLines(
+            lines: 150,
+            filter: levelFilter,
+            deviceId: selected.id,
+          );
       if (mounted) {
         final l10n = AppLocalizations.of(context)!;
         final trimmed = output.trim();
@@ -503,7 +511,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
     if (!mounted) return;
     final selected = ref.read(adbDeviceServiceProvider).selectedDevice;
     if (selected != null) {
-      await ref.read(runtimeServiceProvider).runCommand('adb -s ${selected.id} logcat -c 2>/dev/null || true');
+      await ref.read(adbDeviceServiceProvider.notifier).clearLogcat(deviceId: selected.id);
       if (!mounted) return;
       setState(() {
         _logLines = [];
@@ -910,10 +918,14 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
           dropdownColor: const Color(0xFF161924),
           icon: const Icon(LucideIcons.chevron_down, size: 14, color: Colors.white54),
           selectedItemBuilder: (context) => adbState.devices.map((device) {
+            final extras = <String>[
+              if (device.androidVersion != null) device.androidVersion!,
+              if (device.batteryLevel != null) '${device.batteryLevel}%',
+            ].join(' · ');
             return Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                device.displayTitle,
+                extras.isEmpty ? device.displayTitle : '${device.displayTitle} ($extras)',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.firaCode(fontSize: 11, color: Colors.white),
@@ -1271,6 +1283,20 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                             },
                           ),
                           const SizedBox(width: 8),
+                          if (_lastFrameMs > 0) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.greenAccent.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                '${ref.read(adbDeviceServiceProvider.notifier).isRustAdbActive ? "Rust" : "ADB"} ${_lastFrameMs}ms',
+                                style: GoogleFonts.firaCode(fontSize: 9.5, color: Colors.greenAccent),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
                           IconButton(
                             iconSize: 16,
                             padding: EdgeInsets.zero,
@@ -1279,7 +1305,19 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                             tooltip: l10n.takeScreenshotTooltip,
                             onPressed: () async {
                               try {
-                                final path = await ref.read(adbDeviceServiceProvider.notifier).takeScreenshot(deviceId: device.id);
+                                final ws = ref.read(workspaceProvider).currentPath;
+                                String? dest;
+                                if (ws != null && ws.isNotEmpty) {
+                                  dest = p.join(
+                                    ws,
+                                    '.quantum',
+                                    'previews',
+                                    'device_${DateTime.now().millisecondsSinceEpoch % 100000}.png',
+                                  );
+                                }
+                                final path = await ref
+                                    .read(adbDeviceServiceProvider.notifier)
+                                    .takeScreenshot(localDestPath: dest, deviceId: device.id);
                                 if (mounted && context.mounted) {
                                   ScaffoldMessenger.maybeOf(context)?.showSnackBar(
                                     SnackBar(backgroundColor: const Color(0xFF1E2230), content: Text(l10n.screenshotSaved(path), style: GoogleFonts.firaCode())),
@@ -1290,6 +1328,31 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                                   ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(l10n.screenshotError('$e'))));
                                 }
                               }
+                            },
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            iconSize: 16,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            icon: const Icon(LucideIcons.sparkles, color: Color(0xFFA78BFA)),
+                            tooltip: 'Спросить ИИ про этот экран',
+                            onPressed: () async {
+                              final ws = ref.read(workspaceProvider).currentPath;
+                              final dest = (ws != null && ws.isNotEmpty)
+                                  ? p.join(ws, '.quantum', 'previews', 'ai_phone_check.png')
+                                  : null;
+                              String saved = '';
+                              try {
+                                saved = await ref
+                                    .read(adbDeviceServiceProvider.notifier)
+                                    .takeScreenshot(localDestPath: dest, deviceId: device.id);
+                              } catch (_) {}
+                              ref.read(rightAiPanelOpenProvider.notifier).state = true;
+                              ref.read(roxumChatProvider.notifier).sendPrompt(
+                                'Посмотри на экран подключённого телефона ${device.displayTitle} (${device.id})'
+                                '${saved.isNotEmpty ? " (файл $saved)" : ""} и проверь свежие логи logcat — что сейчас на экране и есть ли ошибки?',
+                              );
                             },
                           ),
                           const SizedBox(width: 8),
@@ -1305,7 +1368,8 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel> {
                               ],
                             ),
                             itemBuilder: (c) => [
-                              PopupMenuItem(value: 200, child: Text(l10n.fpsFast)),
+                              PopupMenuItem(value: 100, child: Text('Ultra (10 FPS)')),
+                              PopupMenuItem(value: 250, child: Text(l10n.fpsFast)),
                               PopupMenuItem(value: 500, child: Text(l10n.fpsStandard)),
                               PopupMenuItem(value: 1000, child: Text(l10n.fpsEco)),
                             ],
