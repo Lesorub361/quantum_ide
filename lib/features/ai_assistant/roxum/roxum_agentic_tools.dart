@@ -14,6 +14,8 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:image/image.dart' as img;
 import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/services/adb_device_service.dart';
+import 'package:quantum_ide/core/services/asset_studio_service.dart';
+import 'package:quantum_ide/core/services/workspace_backup_service.dart';
 import 'package:quantum_ide/core/services/background_process_service.dart';
 import 'package:quantum_ide/core/services/dap_service.dart';
 import 'package:quantum_ide/core/services/fast_syntax_engine.dart';
@@ -1206,6 +1208,23 @@ class RoxumAgenticTools {
         },
         required: ['filePath', 'symbolName', 'replacement'],
       ),
+      _toolDef(
+        'generateAppIcons',
+        'Offline generator for Android mipmap launcher icons (mdpi..xxxhdpi + foreground + Play Store 512) and Web favicons + OG image (1200x630).',
+        {
+          'sourceImage': {'type': 'string', 'description': 'Workspace-relative path to source PNG/JPG image.'},
+          'androidMipmaps': {'type': 'boolean', 'description': 'Generate Android mipmap icons (default true).'},
+          'webFavicons': {'type': 'boolean', 'description': 'Generate Web favicons & OG image (default true).'},
+        },
+        required: ['sourceImage'],
+      ),
+      _toolDef(
+        'backupWorkspace',
+        'Creates a clean ZIP backup of the workspace inside `.quantum/backups/` excluding build artifacts and node_modules.',
+        {
+          'outputDir': {'type': 'string', 'description': 'Optional custom output directory.'},
+        },
+      ),
     ];
 
     return filterAgenticToolsBySelection(all, selections);
@@ -1896,6 +1915,10 @@ class RoxumAgenticTools {
           return await _debugInspect(args);
         case 'replaceSymbol':
           return await _replaceSymbol(args);
+        case 'generateAppIcons':
+          return await _generateAppIcons(args);
+        case 'backupWorkspace':
+          return await _backupWorkspace(args);
         case 'githubCi':
           return await _githubCi(args);
         default:
@@ -8491,6 +8514,46 @@ void main() {
       );
     }
     return RoxumToolExecutionResult(success: res.ok, output: res.message);
+  }
+
+  Future<RoxumToolExecutionResult> _generateAppIcons(
+    Map<String, dynamic> args,
+  ) async {
+    final source = (args['sourceImage'] ?? args['filePath'] ?? '').toString().trim();
+    if (source.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'generateAppIcons requires `sourceImage`.',
+      );
+    }
+    final res = await AssetStudioService.generateAppIcons(
+      sourceImagePath: _resolvePath(source),
+      workspacePath: workspacePath,
+      androidMipmaps: _parseBool(args['androidMipmaps'], defaultValue: true),
+      webFavicons: _parseBool(args['webFavicons'], defaultValue: true),
+    );
+    final lines = res.generated
+        .map((e) => '- ${e.relativePath} (${e.width}x${e.height}, ${(e.bytes / 1024).toStringAsFixed(1)} KB)')
+        .join('\n');
+    return RoxumToolExecutionResult(
+      success: true,
+      output: '${res.summary}\n$lines',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _backupWorkspace(
+    Map<String, dynamic> args,
+  ) async {
+    final outDir = args['outputDir']?.toString().trim();
+    final res = await WorkspaceBackupService.createBackupZip(
+      workspacePath: workspacePath,
+      outputDir: (outDir != null && outDir.isNotEmpty) ? _resolvePath(outDir) : null,
+    );
+    return RoxumToolExecutionResult(
+      success: true,
+      output: 'Backup created: ${res.zipPath} '
+          '(${res.fileCount} files, ${(res.zipBytes / 1024).toStringAsFixed(1)} KB zip from ${(res.sourceBytes / 1024).toStringAsFixed(1)} KB source)',
+    );
   }
 
   Future<RoxumToolExecutionResult> _githubCi(Map<String, dynamic> args) async {

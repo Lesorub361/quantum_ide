@@ -9,6 +9,7 @@ import 'package:quantum_ide/core/services/project_service.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/core/utils/path_mapper.dart';
+import 'package:quantum_ide/features/github/presentation/widgets/github_pr_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
@@ -424,17 +425,39 @@ class _GitHubPageState extends ConsumerState<GitHubPage> {
                                     height: 20,
                                     child: CircularProgressIndicator(strokeWidth: 2, color: Colors.cyanAccent),
                                   )
-                                : ElevatedButton.icon(
-                                    onPressed: _cloningRepoName != null ? null : () => _cloneAndOpenRepo(repo),
-                                    icon: const Icon(LucideIcons.download, size: 13),
-                                    label: Text(l10n.cloneAndOpen, style: const TextStyle(fontSize: 11.5)),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF238636),
-                                      foregroundColor: Colors.white,
-                                      elevation: 0,
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                                    ),
+                                : Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (fullName.toString().contains('/'))
+                                        IconButton(
+                                          tooltip: 'Pull Requests & ИИ-ревью',
+                                          icon: const Icon(
+                                            LucideIcons.git_pull_request,
+                                            size: 16,
+                                            color: Color(0xFF34D399),
+                                          ),
+                                          onPressed: () {
+                                            final parts = fullName.toString().split('/');
+                                            showRepoPullRequestsSheet(
+                                              context,
+                                              owner: parts[0],
+                                              repo: parts[1],
+                                            );
+                                          },
+                                        ),
+                                      ElevatedButton.icon(
+                                        onPressed: _cloningRepoName != null ? null : () => _cloneAndOpenRepo(repo),
+                                        icon: const Icon(LucideIcons.download, size: 13),
+                                        label: Text(l10n.cloneAndOpen, style: const TextStyle(fontSize: 11.5)),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: const Color(0xFF238636),
+                                          foregroundColor: Colors.white,
+                                          elevation: 0,
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                           );
                         },

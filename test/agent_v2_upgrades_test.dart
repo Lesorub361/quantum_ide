@@ -6,9 +6,12 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:quantum_agent/quantum_agent.dart' as qa;
 import 'package:quantum_ide/core/models/chat_models.dart';
+import 'package:quantum_ide/core/services/asset_studio_service.dart';
+import 'package:quantum_ide/core/services/workspace_backup_service.dart';
 import 'package:quantum_ide/features/agent/data/agent_engine.dart';
 import 'package:quantum_ide/core/services/runtime/resilient_http.dart';
 import 'package:quantum_ide/core/services/workspace_path_resolver.dart';
@@ -23,6 +26,8 @@ import 'package:quantum_ide/features/ai_assistant/roxum/roxum_tool_catalog.dart'
 import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/features/providers/data/anthropic_provider.dart';
 import 'package:quantum_ide/features/providers/data/gemini_provider.dart';
+import 'package:quantum_ide/features/providers/data/gemini_quota_service.dart';
+import 'package:quantum_ide/features/providers/data/sse_parser.dart';
 import 'package:quantum_ide/features/providers/data/openai_responses_provider.dart';
 import 'package:quantum_ide/features/providers/domain/ai_provider.dart';
 
@@ -929,6 +934,189 @@ buildTypes {
       } finally {
         await tmp.delete(recursive: true);
       }
+    });
+  });
+
+  group('Gemini HTTP 400 fixes & quota tracker (v2.1.0)', () {
+    test('convertTools strips forbidden JSON Schema fields and omits empty parameters', () {
+      final converted = GeminiProvider.convertTools([
+        const ProviderToolSpec(
+          name: 'noArgs',
+          description: 'Zero-arg tool',
+          parameters: {'type': 'object', 'properties': {}, 'additionalProperties': false},
+        ),
+        const ProviderToolSpec(
+          name: 'withArgs',
+          description: 'Typed tool',
+          parameters: {
+            r'$schema': 'https://json-schema.org/draft/2020-12/schema',
+            'type': 'object',
+            'additionalProperties': false,
+            'properties': {
+              'path': {'type': ['string', 'null'], 'default': 'a.dart'},
+              'items': {'type': 'array'},
+            },
+            'required': ['path', 'missing'],
+          },
+        ),
+      ]);
+      expect(converted[0].containsKey('parameters'), isFalse);
+      final params = converted[1]['parameters'] as Map<String, dynamic>;
+      expect(params.containsKey(r'$schema'), isFalse);
+      expect(params.containsKey('additionalProperties'), isFalse);
+      expect(params['required'], ['path']);
+      final props = params['properties'] as Map<String, dynamic>;
+      expect((props['path'] as Map)['type'], 'string');
+      expect((props['path'] as Map)['nullable'], isTrue);
+      expect((props['items'] as Map)['items'], {'type': 'string'});
+    });
+
+    test('thinkingConfigFor avoids budget 0 on pro/v3 and disables on 2.0/gemma', () {
+      expect(GeminiProvider.thinkingConfigFor('gemini-2.5-pro', 'off'), isNull);
+      expect(GeminiProvider.thinkingConfigFor('gemini-2.0-flash', 'high'), isNull);
+      expect(GeminiProvider.thinkingConfigFor('gemma-3-27b-it', 'low'), isNull);
+      expect(
+        GeminiProvider.thinkingConfigFor('gemini-2.5-flash', 'off'),
+        {'thinkingBudget': 0},
+      );
+      expect(
+        GeminiProvider.thinkingConfigFor('gemini-2.5-pro', 'low'),
+        {'thinkingBudget': 1024},
+      );
+    });
+
+    test('readDioErrorMessage unwraps array-based Gemini SSE error bodies', () async {
+      final body = ResponseBody.fromString(
+        jsonEncode([
+          {
+            'error': {
+              'code': 429,
+              'status': 'RESOURCE_EXHAUSTED',
+              'message': 'Quota exceeded for quota metric',
+              'details': [
+                {'retryDelay': '42s'},
+              ],
+            },
+          },
+        ]),
+        429,
+      );
+      final err = DioException(
+        requestOptions: RequestOptions(path: '/v1beta/models/gemini-2.5-flash:streamGenerateContent'),
+        response: Response(
+          requestOptions: RequestOptions(path: '/'),
+          statusCode: 429,
+          data: body,
+        ),
+        type: DioExceptionType.badResponse,
+      );
+      final msg = await readDioErrorMessage(err);
+      expect(msg, contains('RESOURCE_EXHAUSTED'));
+      expect(msg, contains('retry in 42s'));
+      expect(GeminiQuotaTracker.parseRetryDelaySeconds(msg), 42);
+    });
+
+    test('GeminiQuotaTracker tracks RPM/RPD and cooldown', () {
+      final tracker = GeminiQuotaTracker.instance..resetAllForTesting();
+      tracker.recordRequest('models/gemini-2.5-flash');
+      tracker.recordUsage('gemini-2.5-flash', 500);
+      tracker.recordRateLimit('gemini-2.5-flash', retryAfterSeconds: 30);
+      final snap = tracker.snapshotFor('gemini-2.5-flash');
+      expect(snap.rpmUsed, 1);
+      expect(snap.rpdUsed, 1);
+      expect(snap.tpmUsed, 500);
+      expect(snap.isRateLimited, isTrue);
+    });
+  });
+
+  group('Workstation v2.1.0 services', () {
+    test('AssetStudioService generates icons, palette, and optimizes oversized images', () async {
+      final tmp = await Directory.systemTemp.createTemp('quantum_asset_studio_');
+      try {
+        final src = img.Image(width: 256, height: 256);
+        img.fill(src, color: img.ColorRgba8(16, 185, 129, 255));
+        final iconPath = p.join(tmp.path, 'icon.png');
+        await File(iconPath).writeAsBytes(img.encodePng(src));
+
+        final res = await AssetStudioService.generateAppIcons(
+          sourceImagePath: iconPath,
+          workspacePath: tmp.path,
+        );
+        expect(res.generated.length, greaterThanOrEqualTo(10));
+        expect(
+          File(p.join(tmp.path, 'assets/generated_icons/playstore-512.png')).existsSync(),
+          isTrue,
+        );
+        final ogBytes = await File(p.join(tmp.path, 'assets/generated_icons/web/og-image.png')).readAsBytes();
+        final ogDecoded = img.decodeImage(ogBytes)!;
+        expect(ogDecoded.width, 1200);
+        expect(ogDecoded.height, 630);
+
+        final palette = await AssetStudioService.extractColorPalette(imagePath: iconPath);
+        expect(palette, isNotEmpty);
+        expect(palette.first.hex, '#10B880');
+
+        final big = img.Image(width: 1200, height: 1200);
+        img.fill(big, color: img.ColorRgba8(249, 115, 22, 255));
+        await File(p.join(tmp.path, 'huge.jpg')).writeAsBytes(img.encodeJpg(big, quality: 98));
+        final opt = await AssetStudioService.optimizeWorkspaceImages(
+          workspacePath: tmp.path,
+          jpegQuality: 70,
+          maxDimension: 512,
+        );
+        expect(opt.items.any((i) => i.relativePath == 'huge.jpg' && i.resized), isTrue);
+      } finally {
+        await tmp.delete(recursive: true);
+      }
+    });
+
+    test('WorkspaceBackupService zips cleanly, restores safely, and scaffolds templates', () async {
+      final tmp = await Directory.systemTemp.createTemp('quantum_backup_');
+      final restoreDir = await Directory.systemTemp.createTemp('quantum_restore_');
+      try {
+        await Directory(p.join(tmp.path, 'src')).create(recursive: true);
+        await Directory(p.join(tmp.path, 'build')).create(recursive: true);
+        await Directory(p.join(tmp.path, 'node_modules/pkg')).create(recursive: true);
+        await File(p.join(tmp.path, 'src/main.dart')).writeAsString('void main() {}\n');
+        await File(p.join(tmp.path, 'build/junk.bin')).writeAsString('skip me');
+        await File(p.join(tmp.path, 'node_modules/pkg/a.js')).writeAsString('skip me');
+
+        final backup = await WorkspaceBackupService.createBackupZip(workspacePath: tmp.path);
+        expect(backup.fileCount, 1);
+        final restoredCount = await WorkspaceBackupService.restoreBackupZip(
+          zipPath: backup.zipPath,
+          targetDir: restoreDir.path,
+        );
+        expect(restoredCount, 1);
+        expect(
+          await File(p.join(restoreDir.path, 'src/main.dart')).readAsString(),
+          'void main() {}\n',
+        );
+        expect(File(p.join(restoreDir.path, 'build/junk.bin')).existsSync(), isFalse);
+
+        final tplDir = await WorkspaceBackupService.scaffoldProductionTemplate(
+          templateId: 'webview_apk',
+          projectName: 'demo_app',
+          parentDir: restoreDir.path,
+        );
+        expect(File(p.join(tplDir, 'index.html')).existsSync(), isTrue);
+        expect(File(p.join(tplDir, 'sync_www.sh')).existsSync(), isTrue);
+
+        final parsed = EnvVaultHelper.parseEnv('# comment\nAPI_KEY="abc 123"\nPORT=8080\n');
+        expect(parsed['API_KEY'], 'abc 123');
+        expect(parsed['PORT'], '8080');
+        await EnvVaultHelper.ensureGitignoreProtectsEnv(tmp.path);
+        expect(await File(p.join(tmp.path, '.gitignore')).readAsString(), contains('.env'));
+      } finally {
+        await tmp.delete(recursive: true);
+        await restoreDir.delete(recursive: true);
+      }
+    });
+
+    test('v2.1.0 deferred tools are registered in catalog', () {
+      final byName = {for (final s in agenticToolSpecs) s.name: s};
+      expect(byName['generateAppIcons']?.deferredByDefault, isTrue);
+      expect(byName['backupWorkspace']?.deferredByDefault, isTrue);
     });
   });
 }

@@ -23,6 +23,8 @@ import 'package:quantum_ide/core/theme/conduit_palette.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_brand_icon.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connections_sheet.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/gemini_status_sheet.dart';
+import 'package:quantum_ide/features/providers/data/gemini_quota_service.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/diff_hunk_service.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart';
@@ -3374,6 +3376,63 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                           color: mutedColor,
                         ),
                       ),
+                      if (selectedModel.method ==
+                              RoxumToolCallingMethod.geminiFunctionCalling ||
+                          selectedModel.provider.toLowerCase().contains(
+                            'gemini',
+                          )) ...[
+                        const SizedBox(width: 7),
+                        Consumer(
+                          builder: (context, ref, _) {
+                            final tracker = ref.watch(
+                              geminiQuotaTrackerProvider,
+                            );
+                            final snap = tracker.snapshotFor(
+                              selectedModel.model,
+                            );
+                            final retrySecs = snap.retrySecondsRemaining;
+                            final chipColor = retrySecs > 0
+                                ? Colors.amberAccent
+                                : (snap.lastStatusCode == 400 ||
+                                          snap.lastStatusCode == 403
+                                      ? Colors.redAccent
+                                      : const Color(0xFF38BDF8));
+                            final label = retrySecs > 0
+                                ? '429 · $retrySecsс'
+                                : 'RPM ${snap.rpmUsed}/${snap.tierLimit.rpm}';
+                            return Tooltip(
+                              message:
+                                  'Лимиты Gemini и проверка доступных моделей',
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(6),
+                                onTap: () => showGeminiQuotaSheet(context, ref),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 1.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: chipColor.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: chipColor.withValues(alpha: 0.35),
+                                      width: 0.7,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    label,
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: chipColor,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
                       const Spacer(),
                       if (hasUsage) ...[
                         seg(

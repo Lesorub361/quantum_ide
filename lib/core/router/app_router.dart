@@ -18,6 +18,9 @@ import '../../features/git/presentation/pages/git_graph_page.dart';
 import '../../features/home/presentation/pages/database_viewer_page.dart';
 import '../../features/home/presentation/pages/devtools_page.dart';
 import '../../features/home/presentation/pages/sftp_explorer_page.dart';
+import '../../features/workstation/asset_studio_page.dart';
+import '../../features/workstation/release_studio_page.dart';
+import '../../features/workstation/services_env_hub_page.dart';
 import '../../features/pocketstrike/pocketstrike_host_bridge.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import '../services/talker_service.dart';
@@ -87,6 +90,14 @@ final appRouter = GoRouter(
         _route('/database-viewer', const DatabaseViewerPage()),
         _route('/devtools', const DevToolsPage()),
         _route('/sftp-explorer', const SftpExplorerPage()),
+        _route('/release-studio', const ReleaseStudioPage()),
+        GoRoute(
+          path: '/services-hub',
+          builder: (_, state) => ServicesEnvHubPage(
+            initialTab: state.uri.queryParameters['tab'],
+          ),
+        ),
+        _route('/asset-studio', const AssetStudioPage()),
       ],
     ),
   ],

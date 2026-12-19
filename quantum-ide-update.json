@@ -1,31 +1,31 @@
 {
-  "versionCode": 8800,
-  "versionName": "2.0.0",
-  "notes": "## 2.0.0 — Agent 2027 Suite + 8 Rust Core Engines\n- **8 нативных движков на Rust (`libquantum_core`, x10–x40 быстрее)**: многопоточный гибридный `qc_semantic_search_json` (BM25 + 384-d эмбеддинги + RRF + mtime-кэш), графовый PageRank `qc_repo_map_json`, структурная AST-замена символов `qc_replace_symbol_json` (`replaceSymbol`), DevSecOps с детектором энтропии секретов `qc_security_audit_json`, нативный парсер `AndroidManifest.xml` (AXML) `qc_axml_parse_json`, параллельный пиксельный diff `qc_pixel_diff_rgba_json`, разбор крашей `qc_crash_analyze_json` и мгновенное чтение `.git` `qc_git_fast_info_json` без `proot`.\n- **Надёжность агента**: автоматическая цепочка запасных моделей (`FallbackChainBuilder` + `FallbackLlmProvider`) и текстовый фоллбэк при `503 content safety screening` без потери хода.\n- **Чекпоинты каждого шага и откат**: дедуплицированные снимки в `.quantum/checkpoints/<turn>/steps/`, инструмент `stepCheckpoints`, команды `/checkpoints`, `/undo <N>` и `/undo diff <N>`.\n- **Безопасность и DevTools**: защита от prompt-injection (`<untrusted_content>` + обязательное подтверждение после чтения внешних данных), реальный поиск док/версий (`docsLookup` для pub/npm/maven/gmaven/crates/pypi/url), живой отладчик DAP (`debugInspect`), автослияние `delegateWorktreeAgent` (`autoMerge`), локальный MCP-сервер (`mcpServe`, `/mcp serve`), `/eval` (10 задач и рейтинг моделей) и офлайн-диктовка на Android (`EXTRA_PREFER_OFFLINE` по удержанию микрофона).",
+  "versionCode": 8900,
+  "versionName": "2.1.0",
+  "notes": "## 2.1.0 — Laptop Killer Workstation + Gemini HTTP 400 Fix & Quota Monitor\n- **Исправление Google Gemini HTTP 400 + Живой мониторинг лимитов**: `GeminiProvider` теперь читает реальный текст ошибки из SSE `ResponseBody` (включая массив ошибок Google и `retryDelay`), автоматически очищает JSON Schema инструментов (убирает пустые `parameters`, `$schema`, `additionalProperties`, `default`), не шлёт `thinkingBudget: 0` в `gemini-2.5-pro`/`2.0-flash`/`gemma`, сворачивает `systemInstruction` для Gemma и делает авто-повтор при HTTP 400. Добавлено окно **«Лимиты и доступность Gemini»** с RPM/RPD/TPM-шкалой, живым Ping всех моделей на вашем ключе и переключением в 1 тап.\n- **Remote SSH + SFTP Workspace + HTTPS-туннель**: сохранённые профили серверов (пароль / PEM-ключ), редактирование удалённых файлов прямо в IDE с кнопкой Push обратно на сервер, SSH-консоль, проброс портов `-L` и публичный HTTPS-туннель (`cloudflared` / `localhost.run`).\n- **Встроенный Chrome DevTools (F12)** в Web-превью: 4 вкладки (`Console + JS REPL`, `Elements / DOM-инспектор + живой CSS`, `Network + Copy as cURL`, `Storage`) и тумблер `Auto`-перезагрузки.\n- **Release Studio & Deploy**: Keystore Vault (`.jks`, `android/key.properties`, `KEYSTORE_BASE64`), нативный Rust APK-инспектор, деплой в 1 клик (Cloudflare Pages / Vercel / GitHub Pages / Git Tag) и панель GitHub Actions (Re-run & Releases).\n- **Split Editor (DeX/телефон) + Touch Trackpad + горячие клавиши**: адаптивный Split (рядом на широком экране / сверху-снизу на телефоне) с выбором файла и обменом панелей, `Ctrl+/`, `Alt+Up/Down` и трекпад курсора `←•→` на панели клавиатуры.\n- **Workstation Hub (Порты, `.env` Сейф, Remote DB, Система & Бэкапы)**: сканер портов `/proc/net/tcp`, профили `.env` (`dev`/`staging`/`prod`) с защитой `.gitignore`, консоль **Supabase REST / PostgreSQL / MySQL / Redis**, 1-тап отключение **Android Phantom Process Killer** (Shizuku/Root), бэкапы `.zip` и 4 production-шаблона.\n- **GitHub Pull Requests, Diffs & AI Review**: вкладка PR/Issues с цветным diff, комментариями, Merge (Squash) и кнопкой **«ИИ-ревью PR»** прямо в чат Roxum.\n- **Asset & Icon Studio**: офлайн-генератор Android mipmap/Play Store 512/favicon/OG 1200×630, пакетный оптимизатор изображений, экстрактор палитры (HEX/CSS/Flutter) и SVG-превью.\n- **Новые отложенные инструменты агента**: `generateAppIcons` и `backupWorkspace`.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.0.0/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.1.0/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.0.0/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.1.0/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.0.0/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.1.0/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.0.0/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.1.0/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "2.0.0",
-  "buildNumber": 8800,
-  "tag_name": "v2.0.0",
-  "releaseNotes": "Релиз v2.0.0: 8 нативных Rust-движков (semanticSearch, repoMap PageRank, replaceSymbol, securityAudit с энтропией, AXML-парсер, pixelDiff RGBA, crashAnalyze, gitFastInfo), fallback-цепочка моделей, защита от prompt-injection, пошаговые чекпоинты (/checkpoints, /undo N), docsLookup, debugInspect, mcpServe и /eval."
+  "version": "2.1.0",
+  "buildNumber": 8900,
+  "tag_name": "v2.1.0",
+  "releaseNotes": "Релиз v2.1.0: исправление Google Gemini HTTP 400 + мониторинг лимитов и Ping доступных моделей, Remote SSH/SFTP + HTTPS-туннель, встроенный DevTools F12, Release Studio & Deploy, адаптивный Split Editor + трекпад курсора, Workstation Hub (порты, .env сейф, Supabase/PG/MySQL/Redis, Phantom Process Killer, бэкапы .zip, шаблоны), GitHub PR + ИИ-ревью, Asset & Icon Studio."
 }

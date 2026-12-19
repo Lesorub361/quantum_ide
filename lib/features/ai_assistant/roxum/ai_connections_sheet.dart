@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_brand_icon.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/gemini_status_sheet.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
 
@@ -867,6 +868,21 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
                 icon: const Icon(LucideIcons.pencil, size: 15),
                 onPressed: () => _startEdit(item),
               ),
+              if (item.kind == 'gemini' ||
+                  item.baseUrl.toLowerCase().contains(
+                    'generativelanguage.googleapis.com',
+                  ))
+                IconButton(
+                  tooltip: 'Лимиты и доступные модели Gemini',
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    LucideIcons.gauge,
+                    size: 16,
+                    color: scheme.primary,
+                  ),
+                  onPressed: () =>
+                      showGeminiQuotaSheet(context, ref, connection: item),
+                ),
               IconButton(
                 tooltip: 'Удалить',
                 visualDensity: VisualDensity.compact,

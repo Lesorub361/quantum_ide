@@ -2747,7 +2747,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           'call `searchTools` with a keyword or invoke directly by exact name)]:\n'
           '- Visual previews, Web QA & Android device: captureWebPreview (local HTML `filePath`!), webInteract (click/type/scroll/evalJs/console+404 check), captureUiPreview, androidUiTree (UIAutomator tree + tap coords), captureDeviceScreen, apkInspect, syncWebToAndroid, inspectImage, screenshotDiff, inspectAppLogs, hotReloadApp, deviceTap, deviceSwipe, deviceText, deviceKeyEvent\n'
           '- Semantic Search, Call Hierarchy & GitHub CI: semanticSearch (offline hybrid BM25 + embeddings, RU/EN), lspCallHierarchy (incoming/outgoing), githubCi (runs, failedLogs, releases, issues, prs), backgroundProcess, httpRequest, inspectSqlite, inspectPackage, installPackages, checkEnvironment, registerProject\n'
-          '- Repo intelligence, docs, QA & crash triage: repoMap (ranked architecture map, pass `focus`), docsLookup (REAL versions/docs: pub, npm, maven, gmaven, crates, pypi, url — use before adding or bumping any dependency), pixelDiff (before/after screenshot diff), crashAnalyze (logcat/ANR/native/Flutter/WebView root cause), mcpServe (local read-only MCP server), stepCheckpoints (list/diff/rollback to step N), debugInspect (DAP debugger: breakpoints, step, stackTrace, variables), replaceSymbol (Rust AST structural replacement by symbol name)\n'
+          '- Repo intelligence, docs, QA & crash triage: repoMap (ranked architecture map, pass `focus`), docsLookup (REAL versions/docs: pub, npm, maven, gmaven, crates, pypi, url — use before adding or bumping any dependency), pixelDiff (before/after screenshot diff), crashAnalyze (logcat/ANR/native/Flutter/WebView root cause), mcpServe (local read-only MCP server), stepCheckpoints (list/diff/rollback to step N), debugInspect (DAP debugger: breakpoints, step, stackTrace, variables), replaceSymbol (Rust AST structural replacement by symbol name), generateAppIcons (offline Android mipmap + Web favicon/OG generator), backupWorkspace (clean ZIP workspace backup)\n'
           '- DevSecOps, Refactoring, Git & Memory: securityAudit, dependencyAudit, sizeDiff, formatCode, lspCodeActions, lspRenameSymbol, createCheckpoint, gitRestoreCheckpoint, gitCommit, gitBranch, gitBlame, deleteFile, renamePath, saveMemory, recallMemory\n'
           '- IDE plugins & GenUI: listPlugins, getPluginSchema, upsertPlugin, togglePlugin, deletePlugin, renderInteractiveUi',
         );
@@ -3751,6 +3751,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       'webInteract' => 'Провожу интерактивный Web QA…',
       'androidUiTree' => 'Читаю дерево Android UI…',
       'apkInspect' => 'Анализирую APK-сборку…',
+      'generateAppIcons' => 'Генерирую иконки приложения…',
+      'backupWorkspace' => 'Создаю ZIP-бэкап проекта…',
       'syncWebToAndroid' => 'Синхронизирую Web -> Android…',
       'semanticSearch' => 'Семантический поиск по коду…',
       'lspCallHierarchy' => 'Строю иерархию вызовов (LSP)…',
@@ -3845,6 +3847,28 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           'временно недоступен (503). Скриншот уже сохранён в чате; для '
           'визуального анализа попробуйте повторить чуть позже или выбрать '
           'другую модель.';
+    }
+    if (lower.contains('api_key_invalid') ||
+        lower.contains('api key not valid')) {
+      return '$message\n\nНеверный API-ключ Google Gemini. Проверьте ключ в '
+          '«Провайдеры» (AI Studio → Get API key) без лишних пробелов.';
+    }
+    if (lower.contains('user location is not supported') ||
+        lower.contains('failed_precondition')) {
+      return '$message\n\nGoogle Gemini ограничил доступ для текущего региона/IP. '
+          'Включите VPN на поддерживаемый регион (ЕС/США) или выберите модель '
+          'через OpenRouter.';
+    }
+    if (lower.contains('invalid_argument')) {
+      return '$message\n\nGemini отклонил параметры запроса (HTTP 400). '
+          'Повторите запрос (агент автоматически сбрасывает несовместимые поля) '
+          'или проверьте доступность модели в окне «Лимиты Gemini».';
+    }
+    if (lower.contains('resource_exhausted') ||
+        lower.contains('quota exceeded')) {
+      return '$message\n\nИсчерпана квота Gemini (429 RESOURCE_EXHAUSTED). '
+          'Нажмите на чип «RPM» / «429» в панели контекста, чтобы увидеть '
+          'таймер сброса и переключиться на другую доступную модель.';
     }
     if (lower.contains('429') ||
         lower.contains('rate limit') ||

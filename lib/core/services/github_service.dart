@@ -681,4 +681,162 @@ jobs:
       return false;
     }
   }
+
+  Future<List<Map<String, dynamic>>> listPullRequests(
+    String owner,
+    String repo, {
+    String state = 'open',
+    int perPage = 30,
+  }) async {
+    try {
+      final resp = await _dio.get(
+        '/repos/$owner/$repo/pulls',
+        queryParameters: {'state': state, 'per_page': perPage},
+      );
+      if (resp.data is List) {
+        return (resp.data as List).whereType<Map<String, dynamic>>().toList();
+      }
+      return [];
+    } catch (e) {
+      _lastError = e.toString();
+      return [];
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getPullRequestFiles(
+    String owner,
+    String repo,
+    int prNumber,
+  ) async {
+    try {
+      final resp = await _dio.get(
+        '/repos/$owner/$repo/pulls/$prNumber/files',
+        queryParameters: {'per_page': 50},
+      );
+      if (resp.data is List) {
+        return (resp.data as List).whereType<Map<String, dynamic>>().toList();
+      }
+      return [];
+    } catch (e) {
+      _lastError = e.toString();
+      return [];
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> listIssues(
+    String owner,
+    String repo, {
+    String state = 'open',
+    int perPage = 30,
+  }) async {
+    try {
+      final resp = await _dio.get(
+        '/repos/$owner/$repo/issues',
+        queryParameters: {'state': state, 'per_page': perPage},
+      );
+      if (resp.data is List) {
+        return (resp.data as List)
+            .whereType<Map<String, dynamic>>()
+            .where((item) => !item.containsKey('pull_request'))
+            .toList();
+      }
+      return [];
+    } catch (e) {
+      _lastError = e.toString();
+      return [];
+    }
+  }
+
+  Future<({bool ok, String message})> mergePullRequest(
+    String owner,
+    String repo,
+    int prNumber, {
+    String mergeMethod = 'squash',
+  }) async {
+    try {
+      final resp = await _dio.put(
+        '/repos/$owner/$repo/pulls/$prNumber/merge',
+        data: {'merge_method': mergeMethod},
+      );
+      final merged = resp.data is Map && resp.data['merged'] == true;
+      final msg = resp.data is Map
+          ? (resp.data['message']?.toString() ?? 'Merged')
+          : 'Merged';
+      return (ok: merged, message: msg);
+    } catch (e) {
+      _lastError = e.toString();
+      return (ok: false, message: '$e');
+    }
+  }
+
+  Future<bool> commentOnIssueOrPr(
+    String owner,
+    String repo,
+    int number,
+    String body,
+  ) async {
+    try {
+      final resp = await _dio.post(
+        '/repos/$owner/$repo/issues/$number/comments',
+        data: {'body': body},
+      );
+      return (resp.statusCode ?? 0) >= 200 && (resp.statusCode ?? 0) < 300;
+    } catch (e) {
+      _lastError = e.toString();
+      return false;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> listWorkflowRuns(
+    String owner,
+    String repo, {
+    int perPage = 15,
+  }) async {
+    try {
+      final resp = await _dio.get(
+        '/repos/$owner/$repo/actions/runs',
+        queryParameters: {'per_page': perPage},
+      );
+      final runs = resp.data is Map ? resp.data['workflow_runs'] : null;
+      if (runs is List) {
+        return runs.whereType<Map<String, dynamic>>().toList();
+      }
+      return [];
+    } catch (e) {
+      _lastError = e.toString();
+      return [];
+    }
+  }
+
+  Future<bool> rerunWorkflowRun(String owner, String repo, int runId) async {
+    try {
+      final resp = await _dio.post(
+        '/repos/$owner/$repo/actions/runs/$runId/rerun',
+      );
+      return (resp.statusCode ?? 0) >= 200 && (resp.statusCode ?? 0) < 300;
+    } catch (e) {
+      _lastError = e.toString();
+      return false;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> listReleases(
+    String owner,
+    String repo, {
+    int perPage = 10,
+  }) async {
+    try {
+      final resp = await _dio.get(
+        '/repos/$owner/$repo/releases',
+        queryParameters: {'per_page': perPage},
+      );
+      if (resp.data is List) {
+        return (resp.data as List).whereType<Map<String, dynamic>>().toList();
+      }
+      return [];
+    } catch (e) {
+      _lastError = e.toString();
+      return [];
+    }
+  }
 }

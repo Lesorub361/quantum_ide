@@ -440,6 +440,12 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                           control: !isMeta,
                           meta: isMeta,
                         ): () => _toggleSplitMode(ref),
+                        // Toggle line comment (Ctrl+/ / Cmd+/)
+                        SingleActivator(
+                          LogicalKeyboardKey.slash,
+                          control: !isMeta,
+                          meta: isMeta,
+                        ): () => _toggleLineComment(ref),
                         // Problems tab
                         SingleActivator(
                           LogicalKeyboardKey.bracketLeft,
@@ -448,6 +454,15 @@ class _EditorPageState extends ConsumerState<EditorPage> {
                           shift: true,
                         ): () => panelNotifier.selectTab(PanelTab.problems),
                       },
+                      // Move line up/down (Alt+Up / Alt+Down)
+                      const SingleActivator(
+                        LogicalKeyboardKey.arrowUp,
+                        alt: true,
+                      ): () => _moveCurrentLine(ref, -1),
+                      const SingleActivator(
+                        LogicalKeyboardKey.arrowDown,
+                        alt: true,
+                      ): () => _moveCurrentLine(ref, 1),
                       // Run project (F5)
                       const SingleActivator(LogicalKeyboardKey.f5): () {
                         if (currentProject != null) {
@@ -2499,22 +2514,172 @@ class _EditorPageState extends ConsumerState<EditorPage> {
     return editorWidget;
   }
 
+  void _toggleLineComment(WidgetRef ref) {
+    final editorState = ref.read(editorProvider);
+    if (editorState.openFiles.isEmpty ||
+        editorState.activeTabIndex >= editorState.openFiles.length) {
+      return;
+    }
+    final file = editorState.openFiles[editorState.activeTabIndex];
+    final ext = p.extension(file.path).toLowerCase();
+    final prefix = switch (ext) {
+      '.py' || '.sh' || '.yml' || '.yaml' || '.toml' || '.env' || '.rb' => '# ',
+      _ => '// ',
+    };
+    final ctrl = file.controller;
+    final line = ctrl.cursorLine;
+    final text = ctrl.lineTextAt(line);
+    final start = ctrl.getLineStartOffset(line);
+    final trimmed = text.trimLeft();
+    final leadLen = text.length - trimmed.length;
+    final prefixTrim = prefix.trimRight();
+    if (trimmed.startsWith(prefix)) {
+      ctrl.replaceRange(start + leadLen, start + leadLen + prefix.length, '');
+    } else if (trimmed.startsWith(prefixTrim)) {
+      ctrl.replaceRange(
+        start + leadLen,
+        start + leadLen + prefixTrim.length,
+        '',
+      );
+    } else {
+      ctrl.replaceRange(start + leadLen, start + leadLen, prefix);
+    }
+  }
+
+  void _moveCurrentLine(WidgetRef ref, int delta) {
+    final editorState = ref.read(editorProvider);
+    if (editorState.openFiles.isEmpty ||
+        editorState.activeTabIndex >= editorState.openFiles.length) {
+      return;
+    }
+    final ctrl = editorState.openFiles[editorState.activeTabIndex].controller;
+    final pos = ctrl.cursorPosition;
+    final line = pos.line;
+    final targetLine = line + delta;
+    if (targetLine < 0 || targetLine >= ctrl.lineCount) return;
+
+    final firstIdx = delta < 0 ? targetLine : line;
+    final secondIdx = delta < 0 ? line : targetLine;
+    final firstText = ctrl.lineTextAt(firstIdx);
+    final secondText = ctrl.lineTextAt(secondIdx);
+    final startOffset = ctrl.getLineStartOffset(firstIdx);
+    final endOffset = ctrl.getLineStartOffset(secondIdx) + secondText.length;
+    ctrl.replaceRange(startOffset, endOffset, '$secondText\n$firstText');
+    ctrl.moveCursorTo(targetLine, pos.column);
+  }
+
   Widget _buildSplitEditor(
     WidgetRef ref,
     SettingsState settings,
     EditorFile activeFile,
   ) {
     final editorState = ref.read(editorProvider);
-    final splitFile =
-        _splitTabIndex >= 0 && _splitTabIndex < editorState.openFiles.length
-        ? editorState.openFiles[_splitTabIndex]
-        : activeFile;
+    final openFiles = editorState.openFiles;
+    final safeSplitIdx =
+        _splitTabIndex >= 0 && _splitTabIndex < openFiles.length
+        ? _splitTabIndex
+        : 0;
+    final splitFile = openFiles.isNotEmpty ? openFiles[safeSplitIdx] : activeFile;
+    final isWide = MediaQuery.sizeOf(context).width >= 720;
+    final scheme = Theme.of(context).colorScheme;
 
-    return Row(
+    final splitHeader = Container(
+      height: 30,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        border: Border(
+          bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.45)),
+        ),
+      ),
+      child: Row(
+        children: [
+          PopupMenuButton<int>(
+            tooltip: 'Выбрать файл для второй панели',
+            onSelected: (idx) => setState(() => _splitTabIndex = idx),
+            itemBuilder: (ctx) => [
+              for (var i = 0; i < openFiles.length; i++)
+                PopupMenuItem<int>(
+                  value: i,
+                  height: 32,
+                  child: Text(
+                    openFiles[i].name,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+            ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(LucideIcons.columns_2, size: 12.5, color: scheme.primary),
+                const SizedBox(width: 5),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 160),
+                  child: Text(
+                    splitFile.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(LucideIcons.chevron_down, size: 12, color: scheme.onSurfaceVariant),
+              ],
+            ),
+          ),
+          const Spacer(),
+          IconButton(
+            tooltip: 'Поменять панели местами',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 24, height: 24),
+            icon: Icon(LucideIcons.refresh_cw, size: 12.5, color: scheme.onSurfaceVariant),
+            onPressed: () {
+              final curActive = editorState.activeTabIndex;
+              ref.read(editorProvider.notifier).setActiveTab(safeSplitIdx);
+              setState(() => _splitTabIndex = curActive);
+            },
+          ),
+          IconButton(
+            tooltip: 'Закрыть Split',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(width: 24, height: 24),
+            icon: Icon(LucideIcons.x, size: 13, color: scheme.onSurfaceVariant),
+            onPressed: () => setState(() => _isSplitMode = false),
+          ),
+        ],
+      ),
+    );
+
+    final secondaryPane = Column(
+      children: [
+        splitHeader,
+        Expanded(child: _buildSingleEditor(ref, settings, splitFile)),
+      ],
+    );
+
+    if (isWide) {
+      return Row(
+        children: [
+          Expanded(child: _buildSingleEditor(ref, settings, activeFile)),
+          Container(
+            width: 2,
+            color: scheme.outlineVariant.withValues(alpha: 0.5),
+          ),
+          Expanded(child: secondaryPane),
+        ],
+      );
+    }
+    return Column(
       children: [
         Expanded(child: _buildSingleEditor(ref, settings, activeFile)),
-        Container(width: 2, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)),
-        Expanded(child: _buildSingleEditor(ref, settings, splitFile)),
+        Container(
+          height: 2,
+          color: scheme.outlineVariant.withValues(alpha: 0.5),
+        ),
+        Expanded(child: secondaryPane),
       ],
     );
   }

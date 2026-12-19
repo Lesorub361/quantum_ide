@@ -505,7 +505,17 @@ class KeyboardAccessoryBar extends ConsumerWidget {
               children: [
                 Row(
                   mainAxisSize: MainAxisSize.min,
-                  children: commonButtons,
+                  children: [
+                    ...commonButtons,
+                    const SizedBox(width: 3),
+                    _CursorTrackpadPill(
+                      controller: controller,
+                      accentColor: accentColor,
+                      bgColor: elevatedBg,
+                      borderColor: hairlineColor,
+                      onTick: () => _triggerHaptic(ref),
+                    ),
+                  ],
                 ),
                 Row(
                   mainAxisSize: MainAxisSize.min,
@@ -580,6 +590,13 @@ class KeyboardAccessoryBar extends ConsumerWidget {
           child: Row(
             children: [
               ...commonButtons,
+              _CursorTrackpadPill(
+                controller: controller,
+                accentColor: accentColor,
+                bgColor: elevatedBg,
+                borderColor: hairlineColor,
+                onTick: () => _triggerHaptic(ref),
+              ),
               buildBtn(
                 icon: LucideIcons.palette,
                 tooltip: l10n.colorPickerTooltip,
@@ -713,6 +730,94 @@ class KeyboardAccessoryBar extends ConsumerWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _CursorTrackpadPill extends StatefulWidget {
+  const _CursorTrackpadPill({
+    required this.controller,
+    required this.accentColor,
+    required this.bgColor,
+    required this.borderColor,
+    required this.onTick,
+  });
+
+  final CodeForgeController controller;
+  final Color accentColor;
+  final Color bgColor;
+  final Color borderColor;
+  final VoidCallback onTick;
+
+  @override
+  State<_CursorTrackpadPill> createState() => _CursorTrackpadPillState();
+}
+
+class _CursorTrackpadPillState extends State<_CursorTrackpadPill> {
+  double _dx = 0;
+  double _dy = 0;
+  bool _dragging = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Трекпад курсора — потяните влево/вправо/вверх/вниз',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onPanStart: (_) {
+          setState(() => _dragging = true);
+          _dx = 0;
+          _dy = 0;
+        },
+        onPanUpdate: (details) {
+          _dx += details.delta.dx;
+          _dy += details.delta.dy;
+          const stepX = 10.0;
+          const stepY = 18.0;
+          if (_dx.abs() >= stepX) {
+            final steps = (_dx / stepX).truncate();
+            _dx -= steps * stepX;
+            widget.controller.moveCursorBy(steps);
+            widget.onTick();
+          }
+          if (_dy.abs() >= stepY) {
+            final lineSteps = (_dy / stepY).truncate();
+            _dy -= lineSteps * stepY;
+            final pos = widget.controller.cursorPosition;
+            widget.controller.moveCursorTo(pos.line + lineSteps, pos.column);
+            widget.onTick();
+          }
+        },
+        onPanEnd: (_) => setState(() => _dragging = false),
+        onPanCancel: () => setState(() => _dragging = false),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          width: 44,
+          height: 24,
+          margin: const EdgeInsets.symmetric(horizontal: 2),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: _dragging
+                ? widget.accentColor.withValues(alpha: 0.22)
+                : widget.bgColor,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: _dragging ? widget.accentColor : widget.borderColor,
+              width: _dragging ? 1.1 : 0.7,
+            ),
+          ),
+          child: Text(
+            '←•→',
+            style: GoogleFonts.jetBrainsMono(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w700,
+              color: _dragging
+                  ? widget.accentColor
+                  : widget.accentColor.withValues(alpha: 0.75),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

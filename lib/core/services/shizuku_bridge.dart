@@ -181,4 +181,151 @@ class ShizukuBridge {
       }
     }
   }
+
+  Future<({bool success, String method, String stdout, String stderr})>
+      _runPrivilegedScript(String script) async {
+    if (kIsWeb || !Platform.isAndroid) {
+      return (success: false, method: 'unsupported', stdout: '', stderr: '');
+    }
+    if (!isAvailable) await initialize();
+    if (isAvailable) {
+      try {
+        final res = await execute('sh', ['-c', script]);
+        return (
+          success: res.exitCode == 0,
+          method: 'Shizuku',
+          stdout: '${res.stdout}',
+          stderr: '${res.stderr}',
+        );
+      } catch (e) {
+        debugPrint('Shizuku privileged script error: $e');
+      }
+    }
+    for (final suBin in const [
+      'su',
+      '/system/bin/su',
+      '/system/xbin/su',
+      '/sbin/su',
+      '/data/adb/magisk/su',
+      '/data/adb/ksu/bin/su',
+      '/data/adb/ap/bin/su',
+    ]) {
+      try {
+        final probe = await Process.run(suBin, ['-c', 'id'])
+            .timeout(const Duration(seconds: 4));
+        if (probe.exitCode != 0 || !'${probe.stdout}'.contains('uid=0')) {
+          continue;
+        }
+        final res = await Process.run(suBin, ['-c', script])
+            .timeout(const Duration(seconds: 8));
+        return (
+          success: res.exitCode == 0,
+          method: 'Root (su)',
+          stdout: '${res.stdout}',
+          stderr: '${res.stderr}',
+        );
+      } catch (_) {}
+    }
+    return (success: false, method: 'unavailable', stdout: '', stderr: '');
+  }
+
+  Future<PhantomProcessStatus> getPhantomProcessKillerStatus() async {
+    if (kIsWeb || !Platform.isAndroid) {
+      return const PhantomProcessStatus(
+        supported: false,
+        disabled: true,
+        maxProcesses: 'N/A',
+        monitorEnabled: 'false',
+        source: 'desktop',
+        note: 'Доступно только на Android 12+',
+      );
+    }
+    final res = await _runPrivilegedScript(
+      'echo "MAX=\$(device_config get activity_manager max_phantom_processes 2>/dev/null)"; '
+      'echo "MON=\$(settings get global settings_enable_monitor_phantom_procs 2>/dev/null)"',
+    );
+    if (res.method == 'unavailable') {
+      return const PhantomProcessStatus(
+        supported: true,
+        disabled: false,
+        maxProcesses: '?',
+        monitorEnabled: '?',
+        source: 'Нет Shizuku/Root',
+        note: 'Подключите Shizuku или Root, чтобы проверить и отключить лимит 32 процессов.',
+      );
+    }
+    final maxMatch = RegExp(r'MAX=(.*)').firstMatch(res.stdout);
+    final monMatch = RegExp(r'MON=(.*)').firstMatch(res.stdout);
+    final maxVal = (maxMatch?.group(1) ?? '').trim();
+    final monVal = (monMatch?.group(1) ?? '').trim();
+    final parsedMax = int.tryParse(maxVal) ?? 32;
+    final disabled = parsedMax >= 1000000 || monVal == 'false';
+    return PhantomProcessStatus(
+      supported: true,
+      disabled: disabled,
+      maxProcesses: maxVal.isEmpty ? 'default (32)' : maxVal,
+      monitorEnabled: monVal.isEmpty ? 'default (true)' : monVal,
+      source: res.method,
+    );
+  }
+
+  Future<({bool success, String method, String detail})>
+      setPhantomProcessKillerDisabled(bool disabled) async {
+    if (kIsWeb || !Platform.isAndroid) {
+      return (
+        success: false,
+        method: 'unsupported',
+        detail: 'Требуется Android 12+',
+      );
+    }
+    if (disabled) {
+      final res = await _runPrivilegedScript(
+        'device_config set_sync_disabled_for_tests persistent 2>/dev/null || true; '
+        'device_config put activity_manager max_phantom_processes 2147483647; '
+        'settings put global settings_enable_monitor_phantom_procs false; '
+        'dumpsys deviceidle whitelist +com.example.quantum_ide >/dev/null 2>&1 || true; '
+        'cmd appops set com.example.quantum_ide RUN_IN_BACKGROUND allow >/dev/null 2>&1 || true; '
+        'cmd appops set com.example.quantum_ide RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1 || true',
+      );
+      return (
+        success: res.success,
+        method: res.method,
+        detail: res.success
+            ? 'Лимит 32 процессов отключён через ${res.method}.'
+            : (res.method == 'unavailable'
+                ? 'Не найден активный Shizuku или Root.'
+                : res.stderr.trim()),
+      );
+    } else {
+      final res = await _runPrivilegedScript(
+        'device_config put activity_manager max_phantom_processes 32; '
+        'settings put global settings_enable_monitor_phantom_procs true',
+      );
+      return (
+        success: res.success,
+        method: res.method,
+        detail: res.success
+            ? 'Восстановлен стандартный лимит Android через ${res.method}.'
+            : res.stderr.trim(),
+      );
+    }
+  }
+}
+
+class PhantomProcessStatus {
+  const PhantomProcessStatus({
+    required this.supported,
+    required this.disabled,
+    required this.maxProcesses,
+    required this.monitorEnabled,
+    required this.source,
+    this.note,
+  });
+
+  final bool supported;
+  final bool disabled;
+  final String maxProcesses;
+  final String monitorEnabled;
+  final String source;
+  final String? note;
 }

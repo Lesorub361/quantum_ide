@@ -79,6 +79,15 @@ Future<String> readDioErrorMessage(DioException e) async {
       return _formatProviderErrorMap(error, res.statusCode);
     }
     if (data['message'] != null) return data['message'].toString();
+  } else if (data is List && data.isNotEmpty) {
+    final first = data.first;
+    if (first is Map) {
+      final error = first['error'];
+      if (error is Map && error['message'] != null) {
+        return _formatProviderErrorMap(error, res.statusCode);
+      }
+      if (first['message'] != null) return first['message'].toString();
+    }
   }
 
   if (rawText != null && rawText.isNotEmpty) {
@@ -90,6 +99,15 @@ Future<String> readDioErrorMessage(DioException e) async {
           return _formatProviderErrorMap(error, res.statusCode);
         }
         if (decoded['message'] != null) return decoded['message'].toString();
+      } else if (decoded is List && decoded.isNotEmpty) {
+        final first = decoded.first;
+        if (first is Map) {
+          final error = first['error'];
+          if (error is Map && error['message'] != null) {
+            return _formatProviderErrorMap(error, res.statusCode);
+          }
+          if (first['message'] != null) return first['message'].toString();
+        }
       }
     } catch (_) {}
     if (rawText.length < 300) return rawText;
@@ -103,13 +121,46 @@ Future<String> readDioErrorMessage(DioException e) async {
 String _formatProviderErrorMap(Map error, int? statusCode) {
   final msg = error['message']?.toString() ?? 'Provider error';
   final param = error['param']?.toString();
+  final status = error['status']?.toString();
   final code = error['code'] ?? statusCode;
   final meta = error['metadata'];
   final raw = meta is Map ? meta['raw']?.toString() : null;
+  final extraParts = <String>[];
+  if (status != null && status.isNotEmpty && status != code?.toString()) {
+    extraParts.add(status);
+  }
+  final details = error['details'];
+  if (details is List) {
+    for (final d in details) {
+      if (d is! Map) continue;
+      final retryDelay = d['retryDelay']?.toString();
+      if (retryDelay != null && retryDelay.isNotEmpty) {
+        extraParts.add('retry in $retryDelay');
+      }
+      final violations = d['violations'];
+      if (violations is List && violations.isNotEmpty) {
+        final v = violations.first;
+        if (v is Map) {
+          final quotaMetric = v['quotaMetric']?.toString() ?? '';
+          final quotaId = v['quotaId']?.toString() ?? '';
+          final qLabel = quotaId.isNotEmpty ? quotaId : quotaMetric;
+          if (qLabel.isNotEmpty) extraParts.add('quota: $qLabel');
+        }
+      }
+      final reason = d['reason']?.toString();
+      if (reason != null && reason.isNotEmpty) {
+        extraParts.add(reason);
+      }
+    }
+  }
   final prefix = code != null ? '[$code] ' : '';
   final detail = (param != null && param.isNotEmpty && param != msg)
       ? '$msg — $param'
       : msg;
+  if (extraParts.isNotEmpty) {
+    final suffix = extraParts.take(3).join(' · ');
+    return '$prefix$detail ($suffix)';
+  }
   if (raw != null && raw.isNotEmpty && raw != msg) {
     final shortRaw = raw.length > 180 ? '${raw.substring(0, 180)}...' : raw;
     return '$prefix$detail ($shortRaw)';

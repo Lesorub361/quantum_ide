@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:go_router/go_router.dart';
 import 'dart:io';
 import 'package:quantum_ide/core/services/database_viewer_service.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
@@ -161,6 +162,12 @@ class _DatabaseViewerPageState extends ConsumerState<DatabaseViewerPage> {
               '${dbState.lastResult!.rows.length} rows · ${dbState.lastResult!.duration.inMilliseconds}ms',
               style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant),
             ),
+          const SizedBox(width: 8),
+          OutlinedButton.icon(
+            onPressed: () => context.push('/services-hub?tab=db'),
+            icon: const Icon(LucideIcons.globe, size: 13),
+            label: const Text('Remote DB', style: TextStyle(fontSize: 11)),
+          ),
         ],
       ),
     );

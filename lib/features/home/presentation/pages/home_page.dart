@@ -1928,6 +1928,42 @@ class _HomePageState extends ConsumerState<HomePage> {
           context.push('/pocketstrike');
         },
       ),
+      (
+        icon: LucideIcons.rocket,
+        title: 'Release Studio & Deploy',
+        subtitle: lang == 'ru'
+            ? 'Keystore Vault, APK-инспектор, деплой и Actions'
+            : 'Keystore vault, APK inspector, deploy & Actions',
+        color: const Color(0xFFF97316),
+        onTap: () {
+          Navigator.pop(context);
+          context.push('/release-studio');
+        },
+      ),
+      (
+        icon: LucideIcons.layers,
+        title: lang == 'ru' ? 'Порты, .env & Remote DB' : 'Ports, .env & Remote DB',
+        subtitle: lang == 'ru'
+            ? 'Сервисы, сейф секретов, Postgres/Supabase и бэкапы'
+            : 'Services, env vault, Postgres/Supabase & backups',
+        color: const Color(0xFF38BDF8),
+        onTap: () {
+          Navigator.pop(context);
+          context.push('/services-hub');
+        },
+      ),
+      (
+        icon: LucideIcons.palette,
+        title: 'Asset & Icon Studio',
+        subtitle: lang == 'ru'
+            ? 'Иконки mipmap/OG, оптимизатор, палитра и SVG'
+            : 'Mipmap/OG icons, optimizer, palette & SVG',
+        color: const Color(0xFFC084FC),
+        onTap: () {
+          Navigator.pop(context);
+          context.push('/asset-studio');
+        },
+      ),
     ];
 
     String sectionLabel(String id) => switch (id) {
@@ -1937,9 +1973,9 @@ class _HomePageState extends ConsumerState<HomePage> {
         };
     const groupOrder = ['packages', 'network', 'data'];
     final grouped = <String, List<int>>{
-      'packages': [0, 4, 8],
-      'network': [1, 3, 5, 6],
-      'data': [2, 7],
+      'packages': [0, 4, 8, 9],
+      'network': [1, 3, 5, 6, 10],
+      'data': [2, 7, 11],
     };
 
     showModalBottomSheet(

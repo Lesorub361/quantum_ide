@@ -741,6 +741,24 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     defaultEnabled: true,
     deferredByDefault: true,
   ),
+  AgenticToolSpec(
+    name: 'generateAppIcons',
+    label: 'Генератор иконок приложения',
+    description:
+        'Офлайн-генерация Android mipmap (mdpi..xxxhdpi), Play Store 512px, Web favicon и OG-изображения 1200x630.',
+    requiresWriteAccess: true,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'backupWorkspace',
+    label: 'Бэкап проекта в ZIP',
+    description:
+        'Создаёт чистый ZIP-бэкап проекта в .quantum/backups/ (без build/, .gradle/, node_modules/, .dart_tool/).',
+    requiresWriteAccess: true,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
 ];
 
 Map<String, bool> normalizeAgenticToolSelections(

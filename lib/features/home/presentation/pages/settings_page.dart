@@ -756,6 +756,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           _tile(
             context,
+            icon: LucideIcons.shield_check,
+            title: isRu
+                ? 'Unkillable Mode (Phantom Process Killer)'
+                : 'Unkillable Mode (Phantom Process Killer)',
+            subtitle: isRu
+                ? 'Отключение лимита 32 процессов Android 12+, бэкапы .zip и шаблоны'
+                : 'Disable Android 12+ 32-process cap, .zip backups & templates',
+            onTap: () => context.push('/services-hub?tab=system'),
+          ),
+          _tile(
+            context,
             icon: LucideIcons.activity,
             title: l10n.systemLogsTitle,
             subtitle: l10n.systemLogsSubtitle,

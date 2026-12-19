@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -30,7 +31,17 @@ class FloatingWebPreviewOverlay extends ConsumerStatefulWidget {
 class _FloatingWebPreviewOverlayState
     extends ConsumerState<FloatingWebPreviewOverlay> {
   final TextEditingController _urlController = TextEditingController();
+  final TextEditingController _replController = TextEditingController();
+  final TextEditingController _cssPropController = TextEditingController();
+  final TextEditingController _cssValController = TextEditingController();
   final List<String> _consoleErrors = [];
+  final List<({String level, String text, String time})> _consoleLogs = [];
+  final List<Map<String, dynamic>> _networkLogs = [];
+  Map<String, dynamic>? _inspectedElement;
+  Map<String, dynamic> _storageSnapshot = const {};
+  int _devToolsTab = 0;
+  bool _inspectorActive = false;
+  bool _autoReloadOnSave = true;
 
   InAppWebViewController? _webViewController;
   Offset? _windowOffset;
@@ -44,6 +55,221 @@ class _FloatingWebPreviewOverlayState
   double _loadProgress = 0;
   _PreviewDeviceMode _deviceMode = _PreviewDeviceMode.desktop;
 
+  static const _devToolsBootstrapJs = r'''
+(function() {
+  if (window.__qDevToolsInstalled) return;
+  window.__qDevToolsInstalled = true;
+  window.__qNetLogs = [];
+  window.__qLastInspected = null;
+  window.__qInspectorOn = false;
+  var highlightEl = null;
+
+  function ensureBox() {
+    if (highlightEl && document.body && document.body.contains(highlightEl)) return highlightEl;
+    highlightEl = document.createElement('div');
+    highlightEl.id = '__q_inspector_box';
+    highlightEl.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #00E5FF;background:rgba(0,229,255,0.14);display:none;box-sizing:border-box;';
+    if (document.body) document.body.appendChild(highlightEl);
+    return highlightEl;
+  }
+
+  function pushNet(entry) {
+    window.__qNetLogs.unshift(entry);
+    if (window.__qNetLogs.length > 80) window.__qNetLogs.length = 80;
+  }
+
+  if (window.fetch) {
+    var origFetch = window.fetch;
+    window.fetch = function(input, init) {
+      var method = (init && init.method) || (input && input.method) || 'GET';
+      var url = typeof input === 'string' ? input : (input && input.url) || String(input);
+      var t0 = Date.now();
+      return origFetch.apply(this, arguments).then(function(res) {
+        pushNet({method: String(method).toUpperCase(), url: url, status: res.status, ms: Date.now() - t0, kind: 'fetch'});
+        return res;
+      }).catch(function(err) {
+        pushNet({method: String(method).toUpperCase(), url: url, status: 0, ms: Date.now() - t0, kind: 'fetch', err: String(err)});
+        throw err;
+      });
+    };
+  }
+
+  var origOpen = XMLHttpRequest.prototype.open;
+  var origSend = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.open = function(method, url) {
+    this.__qMeta = {method: String(method || 'GET').toUpperCase(), url: String(url || '')};
+    return origOpen.apply(this, arguments);
+  };
+  XMLHttpRequest.prototype.send = function() {
+    var xhr = this;
+    var meta = xhr.__qMeta || {method: 'GET', url: ''};
+    var t0 = Date.now();
+    xhr.addEventListener('loadend', function() {
+      pushNet({method: meta.method, url: meta.url, status: xhr.status, ms: Date.now() - t0, kind: 'xhr'});
+    });
+    return origSend.apply(this, arguments);
+  };
+
+  function cssSelector(el) {
+    if (!el || el.nodeType !== 1) return '';
+    if (el.id) return '#' + el.id;
+    var parts = [];
+    var cur = el;
+    for (var i = 0; i < 4 && cur && cur.nodeType === 1 && cur !== document.body; i++) {
+      var seg = cur.tagName.toLowerCase();
+      if (cur.className && typeof cur.className === 'string') {
+        var cls = cur.className.trim().split(/\s+/).filter(Boolean).slice(0, 2);
+        if (cls.length) seg += '.' + cls.join('.');
+      }
+      parts.unshift(seg);
+      cur = cur.parentElement;
+    }
+    return parts.join(' > ') || el.tagName.toLowerCase();
+  }
+
+  document.addEventListener('click', function(e) {
+    if (!window.__qInspectorOn) return;
+    var el = e.target;
+    if (!el || el.id === '__q_inspector_box') return;
+    e.preventDefault();
+    e.stopPropagation();
+    var rect = el.getBoundingClientRect();
+    var box = ensureBox();
+    box.style.left = rect.left + 'px';
+    box.style.top = rect.top + 'px';
+    box.style.width = rect.width + 'px';
+    box.style.height = rect.height + 'px';
+    box.style.display = 'block';
+    var cs = window.getComputedStyle(el);
+    window.__qLastInspected = {
+      tag: el.tagName.toLowerCase(),
+      id: el.id || '',
+      className: typeof el.className === 'string' ? el.className : '',
+      selector: cssSelector(el),
+      text: (el.innerText || '').trim().slice(0, 80),
+      rect: {w: Math.round(rect.width), h: Math.round(rect.height)},
+      styles: {
+        color: cs.color,
+        backgroundColor: cs.backgroundColor,
+        fontSize: cs.fontSize,
+        display: cs.display,
+        padding: cs.padding,
+        margin: cs.margin
+      }
+    };
+  }, true);
+
+  window.__qToggleInspector = function(enable) {
+    window.__qInspectorOn = !!enable;
+    var box = ensureBox();
+    if (!enable && box) box.style.display = 'none';
+    return window.__qInspectorOn;
+  };
+
+  window.__qReadState = function() {
+    var ls = {};
+    var ss = {};
+    try {
+      for (var i = 0; i < Math.min(localStorage.length, 40); i++) {
+        var k = localStorage.key(i);
+        ls[k] = String(localStorage.getItem(k)).slice(0, 200);
+      }
+    } catch (_) {}
+    try {
+      for (var j = 0; j < Math.min(sessionStorage.length, 40); j++) {
+        var sk = sessionStorage.key(j);
+        ss[sk] = String(sessionStorage.getItem(sk)).slice(0, 200);
+      }
+    } catch (_) {}
+    return JSON.stringify({
+      net: window.__qNetLogs || [],
+      inspected: window.__qLastInspected,
+      ls: ls,
+      ss: ss,
+      cookie: document.cookie || ''
+    });
+  };
+})();
+''';
+
+  Future<void> _injectDevToolsBootstrap() async {
+    try {
+      await _webViewController?.evaluateJavascript(source: _devToolsBootstrapJs);
+    } catch (_) {}
+  }
+
+  Future<void> _pollDevToolsState() async {
+    if (_webViewController == null || !mounted) return;
+    try {
+      final raw = await _webViewController!.evaluateJavascript(
+        source: 'window.__qReadState ? window.__qReadState() : null',
+      );
+      if (raw == null) return;
+      final str = raw is String ? raw : raw.toString();
+      if (str.isEmpty || str == 'null') return;
+      final decoded = jsonDecode(str);
+      if (decoded is Map && mounted) {
+        setState(() {
+          final net = decoded['net'];
+          if (net is List) {
+            _networkLogs
+              ..clear()
+              ..addAll(net.whereType<Map>().map((m) => Map<String, dynamic>.from(m)));
+          }
+          final ins = decoded['inspected'];
+          _inspectedElement =
+              ins is Map ? Map<String, dynamic>.from(ins) : _inspectedElement;
+          _storageSnapshot = {
+            'ls': decoded['ls'] is Map ? Map<String, dynamic>.from(decoded['ls'] as Map) : <String, dynamic>{},
+            'ss': decoded['ss'] is Map ? Map<String, dynamic>.from(decoded['ss'] as Map) : <String, dynamic>{},
+            'cookie': decoded['cookie']?.toString() ?? '',
+          };
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _evalRepl(String expr) async {
+    final code = expr.trim();
+    if (code.isEmpty || _webViewController == null) return;
+    _replController.clear();
+    final now = TimeOfDay.now().format(context);
+    setState(() => _consoleLogs.add((level: 'cmd', text: '> $code', time: now)));
+    try {
+      final res = await _webViewController!.evaluateJavascript(source: code);
+      if (mounted) {
+        setState(() => _consoleLogs.add((level: 'log', text: '=> ${res ?? "undefined"}', time: now)));
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _consoleLogs.add((level: 'err', text: 'ERR: $e', time: now)));
+      }
+    }
+  }
+
+  Future<void> _toggleDomInspector() async {
+    final next = !_inspectorActive;
+    setState(() => _inspectorActive = next);
+    try {
+      await _webViewController?.evaluateJavascript(
+        source: 'window.__qToggleInspector && window.__qToggleInspector($next)',
+      );
+      if (!next) await _pollDevToolsState();
+    } catch (_) {}
+  }
+
+  Future<void> _applyInlineStyle() async {
+    final sel = _inspectedElement?['selector']?.toString() ?? '';
+    final prop = _cssPropController.text.trim();
+    final val = _cssValController.text.trim();
+    if (sel.isEmpty || prop.isEmpty || _webViewController == null) return;
+    final js =
+        'var el = document.querySelector(${jsonEncode(sel)});'
+        'if (el) { el.style[${jsonEncode(prop)}] = ${jsonEncode(val)}; "ok"; } else { "not found"; }';
+    await _webViewController!.evaluateJavascript(source: js);
+    await _pollDevToolsState();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -55,6 +281,9 @@ class _FloatingWebPreviewOverlayState
   @override
   void dispose() {
     _urlController.dispose();
+    _replController.dispose();
+    _cssPropController.dispose();
+    _cssValController.dispose();
     super.dispose();
   }
 
@@ -125,7 +354,7 @@ class _FloatingWebPreviewOverlayState
     });
 
     ref.listen<int>(floatingPreviewReloadTokenProvider, (prev, next) {
-      if (next != prev) {
+      if (next != prev && _autoReloadOnSave) {
         _hardReload(clearCache: true);
       }
     });
@@ -628,6 +857,26 @@ class _FloatingWebPreviewOverlayState
                 onTap: () => setState(() => _isLandscape = !_isLandscape),
               ),
             ],
+            _buildChip(
+              icon: _inspectorActive
+                  ? LucideIcons.mouse_pointer_click
+                  : LucideIcons.bug,
+              label: 'F12',
+              isActive: _showConsole,
+              activeColor: Colors.cyanAccent,
+              onTap: () {
+                setState(() => _showConsole = !_showConsole);
+                if (_showConsole) _pollDevToolsState();
+              },
+            ),
+            const SizedBox(width: 4),
+            _buildChip(
+              icon: LucideIcons.refresh_cw,
+              label: 'Auto',
+              isActive: _autoReloadOnSave,
+              activeColor: const Color(0xFF34D399),
+              onTap: () => setState(() => _autoReloadOnSave = !_autoReloadOnSave),
+            ),
             if (isRunActive) ...[
               Container(
                 width: 1,
@@ -775,9 +1024,11 @@ class _FloatingWebPreviewOverlayState
               if (!mounted) return;
               setState(() => _loadProgress = progress / 100.0);
             },
-            onLoadStop: (controller, url) {
+            onLoadStop: (controller, url) async {
               if (!mounted) return;
               setState(() => _isLoading = false);
+              await _injectDevToolsBootstrap();
+              if (_showConsole) await _pollDevToolsState();
             },
             onReceivedError: (controller, request, error) {
               if (!mounted) return;
@@ -814,9 +1065,17 @@ class _FloatingWebPreviewOverlayState
                       msg.contains('Error:') ||
                       msg.contains('Uncaught') ||
                       msg.contains('TypeError:');
-              if (isError && !_consoleErrors.contains(msg)) {
-                setState(() => _consoleErrors.add(msg));
-              }
+              final isWarn =
+                  consoleMessage.messageLevel == ConsoleMessageLevel.WARNING;
+              final level = isError ? 'err' : (isWarn ? 'warn' : 'log');
+              final now = TimeOfDay.now().format(context);
+              setState(() {
+                _consoleLogs.add((level: level, text: msg, time: now));
+                if (_consoleLogs.length > 200) _consoleLogs.removeAt(0);
+                if (isError && !_consoleErrors.contains(msg)) {
+                  _consoleErrors.add(msg);
+                }
+              });
             },
           )
         : Center(
@@ -910,74 +1169,410 @@ class _FloatingWebPreviewOverlayState
   }
 
   Widget _buildConsoleDrawer() {
+    Widget tabChip(int idx, String label, Color color) {
+      final active = _devToolsTab == idx;
+      return InkWell(
+        onTap: () {
+          setState(() => _devToolsTab = idx);
+          if (idx != 0) _pollDevToolsState();
+        },
+        borderRadius: BorderRadius.circular(5),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          decoration: BoxDecoration(
+            color: active ? color.withValues(alpha: 0.18) : Colors.transparent,
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(
+              color: active ? color.withValues(alpha: 0.5) : Colors.transparent,
+              width: 0.7,
+            ),
+          ),
+          child: Text(
+            label,
+            style: GoogleFonts.inter(
+              color: active ? color : Colors.white54,
+              fontSize: 10.5,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+        ),
+      );
+    }
+
     return Container(
-      height: 120,
+      height: 220,
       decoration: BoxDecoration(
-        color: const Color(0xFF140D12),
+        color: const Color(0xFF0D111A),
         border: Border(
-          top: BorderSide(color: Colors.redAccent.withValues(alpha: 0.3)),
+          top: BorderSide(color: Colors.cyanAccent.withValues(alpha: 0.3)),
         ),
       ),
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFF131926),
+              border: Border(
+                bottom: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
+              ),
+            ),
             child: Row(
               children: [
-                const Icon(LucideIcons.terminal, size: 12, color: Colors.redAccent),
-                const SizedBox(width: 6),
-                Text(
-                  'Console (${_consoleErrors.length})',
-                  style: GoogleFonts.inter(
-                    color: Colors.white70,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                tabChip(0, 'Console (${_consoleErrors.length})', Colors.cyanAccent),
+                const SizedBox(width: 4),
+                tabChip(1, 'Elements', const Color(0xFFA78BFA)),
+                const SizedBox(width: 4),
+                tabChip(2, 'Net (${_networkLogs.length})', const Color(0xFF34D399)),
+                const SizedBox(width: 4),
+                tabChip(3, 'Storage', Colors.amberAccent),
                 const Spacer(),
                 InkWell(
-                  onTap: () => setState(() => _consoleErrors.clear()),
-                  child: Text(
-                    'Clear',
-                    style: GoogleFonts.inter(color: Colors.white54, fontSize: 10.5),
+                  onTap: _pollDevToolsState,
+                  child: const Padding(
+                    padding: EdgeInsets.all(3),
+                    child: Icon(LucideIcons.refresh_cw, size: 12, color: Colors.white54),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                InkWell(
+                  onTap: () => setState(() {
+                    if (_devToolsTab == 0) {
+                      _consoleLogs.clear();
+                      _consoleErrors.clear();
+                    } else if (_devToolsTab == 2) {
+                      _networkLogs.clear();
+                    }
+                  }),
+                  child: const Padding(
+                    padding: EdgeInsets.all(3),
+                    child: Icon(LucideIcons.trash_2, size: 12, color: Colors.white54),
                   ),
                 ),
               ],
             ),
           ),
           Expanded(
-            child: _consoleErrors.isEmpty
-                ? Center(
-                    child: Text(
-                      'No console errors',
-                      style: GoogleFonts.inter(color: Colors.white30, fontSize: 11),
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                    itemCount: _consoleErrors.length,
-                    itemBuilder: (ctx, i) {
-                      final err = _consoleErrors[i];
-                      return InkWell(
-                        onTap: () {
-                          Clipboard.setData(ClipboardData(text: err));
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: Text(
-                            err,
-                            style: GoogleFonts.jetBrainsMono(
-                              color: Colors.redAccent.shade100,
-                              fontSize: 10.5,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+            child: switch (_devToolsTab) {
+              0 => _buildDevToolsConsoleTab(),
+              1 => _buildDevToolsElementsTab(),
+              2 => _buildDevToolsNetworkTab(),
+              _ => _buildDevToolsStorageTab(),
+            },
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildDevToolsConsoleTab() {
+    return Column(
+      children: [
+        Expanded(
+          child: _consoleLogs.isEmpty
+              ? Center(
+                  child: Text(
+                    'Нет логов — выполните JS ниже',
+                    style: GoogleFonts.inter(color: Colors.white30, fontSize: 11),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  itemCount: _consoleLogs.length,
+                  itemBuilder: (ctx, i) {
+                    final log = _consoleLogs[i];
+                    final color = switch (log.level) {
+                      'err' => Colors.redAccent.shade100,
+                      'warn' => Colors.amberAccent.shade100,
+                      'cmd' => Colors.cyanAccent,
+                      _ => Colors.white70,
+                    };
+                    return InkWell(
+                      onTap: () => Clipboard.setData(ClipboardData(text: log.text)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Text(
+                          log.text,
+                          style: GoogleFonts.jetBrainsMono(color: color, fontSize: 10.2),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+        Container(
+          height: 30,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: const BoxDecoration(
+            color: Color(0xFF0A0E16),
+            border: Border(top: BorderSide(color: Colors.white10)),
+          ),
+          child: Row(
+            children: [
+              Text('>', style: GoogleFonts.jetBrainsMono(color: Colors.cyanAccent, fontSize: 12)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: TextField(
+                  controller: _replController,
+                  style: GoogleFonts.jetBrainsMono(color: Colors.white, fontSize: 11),
+                  decoration: const InputDecoration(
+                    hintText: 'document.title',
+                    hintStyle: TextStyle(color: Colors.white24, fontSize: 10.5),
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  onSubmitted: _evalRepl,
+                ),
+              ),
+              InkWell(
+                onTap: () => _evalRepl(_replController.text),
+                child: const Icon(LucideIcons.play, size: 13, color: Colors.cyanAccent),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDevToolsElementsTab() {
+    final el = _inspectedElement;
+    final styles = el?['styles'] is Map
+        ? Map<String, dynamic>.from(el!['styles'] as Map)
+        : const <String, dynamic>{};
+    final rect = el?['rect'] is Map
+        ? Map<String, dynamic>.from(el!['rect'] as Map)
+        : const <String, dynamic>{};
+    return ListView(
+      padding: const EdgeInsets.all(8),
+      children: [
+        Row(
+          children: [
+            FilledButton.icon(
+              onPressed: _toggleDomInspector,
+              icon: Icon(
+                LucideIcons.mouse_pointer_click,
+                size: 13,
+                color: _inspectorActive ? Colors.black : Colors.white,
+              ),
+              label: Text(
+                _inspectorActive ? 'Инспектор ВКЛ (тап по элементу)' : 'Включить инспектор DOM',
+                style: const TextStyle(fontSize: 10.5),
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: _inspectorActive ? Colors.cyanAccent : const Color(0xFF24304A),
+                foregroundColor: _inspectorActive ? Colors.black : Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                minimumSize: Size.zero,
+              ),
+            ),
+            const SizedBox(width: 6),
+            OutlinedButton(
+              onPressed: _pollDevToolsState,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white70,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                minimumSize: Size.zero,
+              ),
+              child: const Text('Считать', style: TextStyle(fontSize: 10.5)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (el == null)
+          Text(
+            'Включите инспектор, нажмите на элемент на странице и нажмите «Считать».',
+            style: GoogleFonts.inter(color: Colors.white38, fontSize: 11),
+          )
+        else ...[
+          SelectableText(
+            '${el['selector']}  (${rect['w'] ?? 0}×${rect['h'] ?? 0}px)',
+            style: GoogleFonts.jetBrainsMono(
+              color: const Color(0xFFA78BFA),
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          for (final entry in styles.entries)
+            Text(
+              '${entry.key}: ${entry.value}',
+              style: GoogleFonts.jetBrainsMono(color: Colors.white70, fontSize: 10),
+            ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _cssPropController,
+                  style: GoogleFonts.jetBrainsMono(color: Colors.white, fontSize: 10.5),
+                  decoration: const InputDecoration(
+                    hintText: 'color / fontSize',
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: TextField(
+                  controller: _cssValController,
+                  style: GoogleFonts.jetBrainsMono(color: Colors.white, fontSize: 10.5),
+                  decoration: const InputDecoration(
+                    hintText: '#ff6600 / 18px',
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              FilledButton(
+                onPressed: _applyInlineStyle,
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                  minimumSize: Size.zero,
+                ),
+                child: const Text('OK', style: TextStyle(fontSize: 10.5)),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildDevToolsNetworkTab() {
+    if (_networkLogs.isEmpty) {
+      return Center(
+        child: Text(
+          'Перехваченных fetch/XHR запросов пока нет',
+          style: GoogleFonts.inter(color: Colors.white30, fontSize: 11),
+        ),
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.all(6),
+      itemCount: _networkLogs.length,
+      separatorBuilder: (_, __) => const Divider(color: Colors.white10, height: 1),
+      itemBuilder: (ctx, i) {
+        final req = _networkLogs[i];
+        final method = req['method']?.toString() ?? 'GET';
+        final url = req['url']?.toString() ?? '';
+        final status = (req['status'] as num?)?.toInt() ?? 0;
+        final ms = (req['ms'] as num?)?.toInt() ?? 0;
+        final statusColor = status >= 200 && status < 300
+            ? const Color(0xFF34D399)
+            : (status >= 400 || status == 0 ? Colors.redAccent : Colors.amberAccent);
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+          child: Row(
+            children: [
+              Text(
+                '$status',
+                style: GoogleFonts.jetBrainsMono(
+                  color: statusColor,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                method,
+                style: GoogleFonts.jetBrainsMono(color: Colors.cyanAccent, fontSize: 10),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  url,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.jetBrainsMono(color: Colors.white70, fontSize: 10),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '${ms}ms',
+                style: GoogleFonts.jetBrainsMono(color: Colors.white38, fontSize: 9.5),
+              ),
+              const SizedBox(width: 6),
+              InkWell(
+                onTap: () {
+                  final curl = "curl -X $method '$url'";
+                  Clipboard.setData(ClipboardData(text: curl));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('cURL скопирован')),
+                  );
+                },
+                child: const Text(
+                  'cURL',
+                  style: TextStyle(color: Colors.cyanAccent, fontSize: 9.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildDevToolsStorageTab() {
+    final ls = _storageSnapshot['ls'] is Map
+        ? Map<String, dynamic>.from(_storageSnapshot['ls'] as Map)
+        : const <String, dynamic>{};
+    final ss = _storageSnapshot['ss'] is Map
+        ? Map<String, dynamic>.from(_storageSnapshot['ss'] as Map)
+        : const <String, dynamic>{};
+    final cookie = _storageSnapshot['cookie']?.toString() ?? '';
+    return ListView(
+      padding: const EdgeInsets.all(8),
+      children: [
+        Row(
+          children: [
+            Text(
+              'localStorage (${ls.length})',
+              style: GoogleFonts.inter(color: Colors.amberAccent, fontSize: 10.5, fontWeight: FontWeight.w700),
+            ),
+            const Spacer(),
+            InkWell(
+              onTap: () async {
+                await _webViewController?.evaluateJavascript(source: 'localStorage.clear();');
+                await _pollDevToolsState();
+              },
+              child: const Text('Очистить LS', style: TextStyle(color: Colors.redAccent, fontSize: 10)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 3),
+        if (ls.isEmpty)
+          Text('(пусто)', style: GoogleFonts.jetBrainsMono(color: Colors.white30, fontSize: 10))
+        else
+          for (final e in ls.entries)
+            Text('${e.key} = ${e.value}', style: GoogleFonts.jetBrainsMono(color: Colors.white70, fontSize: 10)),
+        const SizedBox(height: 8),
+        Text(
+          'sessionStorage (${ss.length})',
+          style: GoogleFonts.inter(color: Colors.cyanAccent, fontSize: 10.5, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 3),
+        if (ss.isEmpty)
+          Text('(пусто)', style: GoogleFonts.jetBrainsMono(color: Colors.white30, fontSize: 10))
+        else
+          for (final e in ss.entries)
+            Text('${e.key} = ${e.value}', style: GoogleFonts.jetBrainsMono(color: Colors.white70, fontSize: 10)),
+        const SizedBox(height: 8),
+        Text(
+          'Cookies',
+          style: GoogleFonts.inter(color: const Color(0xFF34D399), fontSize: 10.5, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 3),
+        SelectableText(
+          cookie.isEmpty ? '(пусто)' : cookie,
+          style: GoogleFonts.jetBrainsMono(color: Colors.white70, fontSize: 10),
+        ),
+      ],
     );
   }
 
