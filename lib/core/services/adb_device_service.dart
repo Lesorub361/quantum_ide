@@ -164,6 +164,51 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
     return false;
   }
 
+  /// Starts hardware-accelerated H.264 live screen mirroring backed by a Flutter GPU Texture.
+  /// Returns `{textureId, width, height}` on Android, or `null` if unavailable.
+  Future<Map<String, dynamic>?> startLiveVideoStream({
+    required String deviceId,
+    required int width,
+    required int height,
+    int bitRate = 4000000,
+  }) async {
+    if (kIsWeb || !Platform.isAndroid) return null;
+    try {
+      await ensureAdbDaemonRunning();
+      final res = await _nativeChannel.invokeMapMethod<String, dynamic>(
+        'startAdbVideoStream',
+        {
+          'serial': deviceId,
+          'width': width,
+          'height': height,
+          'bitRate': bitRate,
+        },
+      );
+      return res;
+    } catch (e) {
+      debugPrint('[AdbDeviceService] startLiveVideoStream error: $e');
+      return null;
+    }
+  }
+
+  /// Stops the active H.264 live video stream and releases its GPU texture.
+  Future<void> stopLiveVideoStream() async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await _nativeChannel.invokeMethod<bool>('stopAdbVideoStream');
+    } catch (_) {}
+  }
+
+  /// Polls live H.264 stream statistics (`active`, `firstFrame`, `fps`, `fallback`, `width`, `height`).
+  Future<Map<String, dynamic>?> getLiveVideoStats() async {
+    if (kIsWeb || !Platform.isAndroid) return null;
+    try {
+      return await _nativeChannel.invokeMapMethod<String, dynamic>('getAdbVideoStats');
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   void dispose() {
     stopPolling();

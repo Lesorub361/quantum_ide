@@ -51,6 +51,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var bootstrapManager: BootstrapManager
     private lateinit var processManager: ProcessManager
     private var usbAdbBridge: UsbAdbBridge? = null
+    private var adbVideoPlayer: AdbVideoStreamPlayer? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private val downloadIds = mutableMapOf<String, Long>()
     private var shizukuListenersRegistered = false
@@ -129,6 +130,12 @@ class MainActivity : FlutterActivity() {
         usbAdbBridge = UsbAdbBridge(applicationContext, filesDir, processManager).also {
             it.start()
         }
+        adbVideoPlayer?.stop()
+        adbVideoPlayer = AdbVideoStreamPlayer(
+            textureRegistry = flutterEngine.renderer,
+            ensureAdbDaemon = { usbAdbBridge?.ensurePersistentAdbServer() ?: false },
+        )
+        handleUsbAttachedIntent(intent)
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         nativeChannel = channel
         agentEventsChannel = MethodChannel(
@@ -323,6 +330,31 @@ class MainActivity : FlutterActivity() {
                         }
                         runOnUiThread { result.success(ok) }
                     }
+                }
+                "startAdbVideoStream" -> {
+                    val serial = call.argument<String>("serial") ?: ""
+                    val width = call.argument<Int>("width") ?: 1080
+                    val height = call.argument<Int>("height") ?: 2400
+                    val bitRate = call.argument<Int>("bitRate") ?: 4_000_000
+                    val player = adbVideoPlayer
+                    if (player == null) {
+                        result.error("VIDEO_UNAVAILABLE", "AdbVideoStreamPlayer not initialized", null)
+                    } else {
+                        try {
+                            // createSurfaceProducer() must run on the main/UI thread.
+                            val info = player.start(serial, width, height, bitRate)
+                            result.success(info)
+                        } catch (e: Exception) {
+                            result.error("VIDEO_START_ERROR", e.message ?: e.toString(), null)
+                        }
+                    }
+                }
+                "stopAdbVideoStream" -> {
+                    adbVideoPlayer?.stop()
+                    result.success(true)
+                }
+                "getAdbVideoStats" -> {
+                    result.success(adbVideoPlayer?.getStats() ?: mapOf("active" to false))
                 }
                 "shizukuStatus" -> {
                     ioExecutor.execute {
@@ -789,9 +821,27 @@ class MainActivity : FlutterActivity() {
         startActivity(intent)
     }
 
+    private fun handleUsbAttachedIntent(intent: Intent?) {
+        if (intent?.action != android.hardware.usb.UsbManager.ACTION_USB_DEVICE_ATTACHED) return
+        val device: android.hardware.usb.UsbDevice? =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra(
+                    android.hardware.usb.UsbManager.EXTRA_DEVICE,
+                    android.hardware.usb.UsbDevice::class.java,
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra(android.hardware.usb.UsbManager.EXTRA_DEVICE)
+            }
+        if (device != null) {
+            usbAdbBridge?.onUsbDeviceIntent(device)
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleInstallIntent(intent)
+        handleUsbAttachedIntent(intent)
         if (intent.getBooleanExtra(IdeSessionService.EXTRA_OPEN_DIFF, false)) {
             mainHandler.post {
                 agentEventsChannel?.invokeMethod("onOpenAgentDiff", null)
@@ -910,6 +960,8 @@ class MainActivity : FlutterActivity() {
         }
         nativeChannel = null
         agentEventsChannel = null
+        adbVideoPlayer?.stop()
+        adbVideoPlayer = null
         usbAdbBridge?.stop()
         ioExecutor.shutdownNow()
         super.onDestroy()

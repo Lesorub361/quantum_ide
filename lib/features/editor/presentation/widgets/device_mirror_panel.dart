@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,8 +38,16 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel>
   Size _deviceDisplaySize = const Size(1080, 2400);
   bool _isLoadingFrame = false;
   Timer? _streamTimer;
-  int _fpsIntervalMs = 150; // Fast direct Rust ADB stream (~6-10 FPS)
+  int _fpsIntervalMs = 150; // Fallback Rust ADB PNG stream (~6-10 FPS)
   int _lastFrameMs = 0;
+
+  // Real-time H.264 hardware video mirroring state (Android GPU Texture)
+  bool _preferLiveVideo = true;
+  int? _videoTextureId;
+  bool _videoFirstFrame = false;
+  int _videoFps = 0;
+  Timer? _videoStatsTimer;
+  bool _isAndroidNative = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   // Pan gesture tracking for swipe + visual touch feedback (normalized 0..1)
   Offset? _panStartPosition;
@@ -91,9 +100,15 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel>
     } else if (!widget.isActive && oldWidget.isActive) {
       try {
         ref.read(adbDeviceServiceProvider.notifier).stopPolling();
+        unawaited(ref.read(adbDeviceServiceProvider.notifier).stopLiveVideoStream());
       } catch (_) {}
       _streamTimer?.cancel();
+      _videoStatsTimer?.cancel();
       _logcatTimer?.cancel();
+      _videoTextureId = null;
+      _videoFirstFrame = false;
+      _videoFps = 0;
+      _isStreaming = false;
     }
   }
 
@@ -102,8 +117,10 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel>
     WidgetsBinding.instance.removeObserver(this);
     try {
       _adbService?.stopPolling();
+      unawaited(_adbService?.stopLiveVideoStream());
     } catch (_) {}
     _streamTimer?.cancel();
+    _videoStatsTimer?.cancel();
     _logcatTimer?.cancel();
     _tapIndicatorTimer?.cancel();
     _logSearchController.dispose();
@@ -136,13 +153,9 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel>
     }
   }
 
-  void _startStream() {
-    if (_isStreaming || !mounted) return;
-    setState(() {
-      _isStreaming = true;
-    });
-    _fetchNextFrame();
+  void _startPngFallbackLoop() {
     _streamTimer?.cancel();
+    _fetchNextFrame();
     _streamTimer = Timer.periodic(Duration(milliseconds: _fpsIntervalMs), (_) {
       if (_isStreaming && mounted && _currentSubTab == _DevicePanelSubTab.screen) {
         _fetchNextFrame();
@@ -150,12 +163,96 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel>
     });
   }
 
+  Future<void> _startLiveVideoFor(AdbDevice device) async {
+    final adb = ref.read(adbDeviceServiceProvider.notifier);
+    final res = await adb.startLiveVideoStream(
+      deviceId: device.id,
+      width: _deviceDisplaySize.width.round(),
+      height: _deviceDisplaySize.height.round(),
+    );
+    if (!mounted || !_isStreaming || _currentSubTab != _DevicePanelSubTab.screen) {
+      unawaited(adb.stopLiveVideoStream());
+      return;
+    }
+    final texId = (res?['textureId'] as num?)?.toInt();
+    if (texId == null || texId < 0) {
+      _startPngFallbackLoop();
+      return;
+    }
+    setState(() {
+      _videoTextureId = texId;
+      _videoFirstFrame = false;
+      _videoFps = 0;
+    });
+    _videoStatsTimer?.cancel();
+    _videoStatsTimer = Timer.periodic(const Duration(milliseconds: 600), (timer) async {
+      if (!mounted || !_isStreaming || _videoTextureId != texId) {
+        timer.cancel();
+        return;
+      }
+      final stats = await adb.getLiveVideoStats();
+      if (!mounted || !_isStreaming || _videoTextureId != texId) return;
+      if (stats == null) return;
+      final firstFrame = stats['firstFrame'] == true;
+      final fps = (stats['fps'] as num?)?.toInt() ?? 0;
+      final fallback = stats['fallback'] == true;
+      if (fallback) {
+        timer.cancel();
+        _videoStatsTimer = null;
+        unawaited(adb.stopLiveVideoStream());
+        if (mounted) {
+          setState(() {
+            _videoTextureId = null;
+            _videoFirstFrame = false;
+            _videoFps = 0;
+          });
+          _startPngFallbackLoop();
+        }
+        return;
+      }
+      if (firstFrame) {
+        // Stop PNG polling once GPU H.264 stream is actively rendering frames.
+        _streamTimer?.cancel();
+        _streamTimer = null;
+      }
+      if (_videoFirstFrame != firstFrame || _videoFps != fps) {
+        setState(() {
+          _videoFirstFrame = firstFrame;
+          _videoFps = fps;
+        });
+      }
+    });
+  }
+
+  void _startStream() {
+    if (_isStreaming || !mounted) return;
+    setState(() {
+      _isStreaming = true;
+    });
+    final selected = ref.read(adbDeviceServiceProvider).selectedDevice;
+    if (_isAndroidNative && _preferLiveVideo && selected != null && selected.isOnline) {
+      // Grab one instant PNG frame so the screen appears at t=0 before the first IDR keyframe.
+      _fetchNextFrame();
+      unawaited(_startLiveVideoFor(selected));
+    } else {
+      _startPngFallbackLoop();
+    }
+  }
+
   void _stopStream() {
     _streamTimer?.cancel();
     _streamTimer = null;
+    _videoStatsTimer?.cancel();
+    _videoStatsTimer = null;
+    if (_videoTextureId != null) {
+      unawaited(ref.read(adbDeviceServiceProvider.notifier).stopLiveVideoStream());
+    }
     if (mounted) {
       setState(() {
         _isStreaming = false;
+        _videoTextureId = null;
+        _videoFirstFrame = false;
+        _videoFps = 0;
       });
     }
   }
@@ -189,8 +286,9 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel>
   }
 
   void _triggerImmediateRefresh() {
+    if (_videoTextureId != null && _videoFirstFrame) return;
     Future.delayed(const Duration(milliseconds: 120), () {
-      if (mounted && _isStreaming) {
+      if (mounted && _isStreaming && !(_videoTextureId != null && _videoFirstFrame)) {
         _fetchNextFrame();
       }
     });
@@ -413,14 +511,19 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel>
     );
   }
 
-  void _openFullscreenMirror(AdbDevice initialDevice) {
-    showDialog<void>(
+  Future<void> _openFullscreenMirror(AdbDevice initialDevice) async {
+    final wasStreaming = _isStreaming;
+    if (wasStreaming) {
+      _stopStream();
+    }
+    await showDialog<void>(
       context: context,
       useSafeArea: true,
       barrierColor: Colors.black.withValues(alpha: 0.9),
       builder: (ctx) => _FullscreenDeviceMirrorDialog(
         initialDevice: initialDevice,
         fpsIntervalMs: _fpsIntervalMs,
+        preferLiveVideo: _preferLiveVideo,
         onSaveScreenshot: _saveScreenshot,
         onAskAi: (d) {
           Navigator.of(ctx).pop();
@@ -431,14 +534,16 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel>
         onFpsChanged: (val) {
           if (mounted) {
             setState(() => _fpsIntervalMs = val);
-            if (_isStreaming) {
-              _stopStream();
-              _startStream();
-            }
           }
         },
       ),
     );
+    if (mounted && wasStreaming && _currentSubTab == _DevicePanelSubTab.screen) {
+      final sel = ref.read(adbDeviceServiceProvider).selectedDevice;
+      if (sel != null && sel.isOnline) {
+        _startStream();
+      }
+    }
   }
 
   // Key navigation
@@ -1013,6 +1118,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel>
                   icon: LucideIcons.terminal,
                   isSelected: !isScreen,
                   onTap: () {
+                    if (_isStreaming) _stopStream();
                     setState(() => _currentSubTab = _DevicePanelSubTab.logcat);
                     if (!_isStreamingLogcat && isOnline) {
                       _startLogcatStream();
@@ -1091,6 +1197,13 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel>
                     await _saveScreenshot(selectedDevice);
                   }
                   break;
+                case 'toggle_video_mode':
+                  setState(() => _preferLiveVideo = !_preferLiveVideo);
+                  if (_isStreaming) {
+                    _stopStream();
+                    _startStream();
+                  }
+                  break;
                 case 'fps_100':
                 case 'fps_250':
                 case 'fps_500':
@@ -1147,6 +1260,21 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel>
                       const Icon(LucideIcons.camera, size: 15, color: Colors.cyanAccent),
                       const SizedBox(width: 10),
                       Text(l10n.takeScreenshotTooltip, style: const TextStyle(fontSize: 12)),
+                    ],
+                  ),
+                ),
+              if (_isAndroidNative)
+                PopupMenuItem(
+                  value: 'toggle_video_mode',
+                  child: Row(
+                    children: [
+                      Icon(
+                        _preferLiveVideo ? LucideIcons.check : LucideIcons.circle,
+                        size: 13,
+                        color: _preferLiveVideo ? Colors.greenAccent : Colors.white24,
+                      ),
+                      const SizedBox(width: 10),
+                      const Text('Видеопоток H.264 (30–60 FPS)', style: TextStyle(fontSize: 12)),
                     ],
                   ),
                 ),
@@ -1253,7 +1381,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel>
           icon: const Icon(LucideIcons.chevron_down, size: 13, color: Colors.white54),
           selectedItemBuilder: (context) => adbState.devices.map((device) {
             final isUsb = device.isUsbBridged || device.isUsb;
-            final tag = isUsb ? 'USB' : (device.isEmulator ? 'EMU' : 'Wi-Fi');
+            final tag = isUsb ? 'USB' : (device.connectionType == AdbConnectionType.emulator ? 'EMU' : 'Wi-Fi');
             final tagColor = isUsb ? Colors.greenAccent : Colors.cyanAccent;
             final extras = <String>[
               if (device.androidVersion != null) device.androidVersion!,
@@ -1313,7 +1441,7 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel>
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    isUsb ? 'USB' : (device.isEmulator ? 'EMU' : 'Wi-Fi'),
+                    isUsb ? 'USB' : (device.connectionType == AdbConnectionType.emulator ? 'EMU' : 'Wi-Fi'),
                     style: GoogleFonts.firaCode(
                       fontSize: 9.5,
                       color: isUsb ? Colors.greenAccent : Colors.cyanAccent,
@@ -1680,7 +1808,8 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel>
       );
     }
 
-    if (_currentFrame == null) {
+    final hasLiveVideo = _videoTextureId != null && _videoFirstFrame;
+    if (_currentFrame == null && !hasLiveVideo) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1728,11 +1857,17 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel>
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Image.memory(
-                          _currentFrame!,
-                          gaplessPlayback: true,
-                          fit: BoxFit.fill,
-                        ),
+                        if (hasLiveVideo)
+                          Texture(
+                            textureId: _videoTextureId!,
+                            filterQuality: FilterQuality.medium,
+                          )
+                        else if (_currentFrame != null)
+                          Image.memory(
+                            _currentFrame!,
+                            gaplessPlayback: true,
+                            fit: BoxFit.fill,
+                          ),
                         if (_lastTapIndicator != null ||
                             (_dragStartNorm != null && _dragCurrentNorm != null))
                           IgnorePointer(
@@ -1758,10 +1893,15 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel>
 
   Widget _buildLatencyChip({required bool compact}) {
     final isRust = ref.read(adbDeviceServiceProvider.notifier).isRustAdbActive;
+    final hasLiveVideo = _videoTextureId != null && _videoFirstFrame;
     final fps = (1000 / _fpsIntervalMs).round();
-    final label = _lastFrameMs > 0
-        ? (compact ? '${_lastFrameMs}ms' : '${isRust ? "Rust" : "ADB"} ${_lastFrameMs}ms')
-        : '$fps FPS';
+    final label = hasLiveVideo
+        ? (compact
+            ? 'LIVE'
+            : 'LIVE ${_videoFps > 0 ? "${_videoFps}fps" : "H264"}')
+        : (_lastFrameMs > 0
+            ? (compact ? '${_lastFrameMs}ms' : '${isRust ? "Rust" : "ADB"} ${_lastFrameMs}ms')
+            : '$fps FPS');
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
       decoration: BoxDecoration(
@@ -2124,6 +2264,7 @@ class _TouchFeedbackPainter extends CustomPainter {
 class _FullscreenDeviceMirrorDialog extends ConsumerStatefulWidget {
   final AdbDevice initialDevice;
   final int fpsIntervalMs;
+  final bool preferLiveVideo;
   final Future<void> Function(AdbDevice device) onSaveScreenshot;
   final void Function(AdbDevice device) onAskAi;
   final Future<void> Function() onInstallApk;
@@ -2133,6 +2274,7 @@ class _FullscreenDeviceMirrorDialog extends ConsumerStatefulWidget {
   const _FullscreenDeviceMirrorDialog({
     required this.initialDevice,
     required this.fpsIntervalMs,
+    required this.preferLiveVideo,
     required this.onSaveScreenshot,
     required this.onAskAi,
     required this.onInstallApk,
@@ -2154,6 +2296,11 @@ class _FullscreenDeviceMirrorDialogState
   bool _loading = false;
   bool _streaming = true;
   Timer? _timer;
+  int? _videoTextureId;
+  bool _videoFirstFrame = false;
+  int _videoFps = 0;
+  Timer? _videoStatsTimer;
+  final bool _isAndroidNative = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
   Offset? _tapNorm;
   Timer? _tapTimer;
   Offset? _dragStartLocal;
@@ -2165,14 +2312,23 @@ class _FullscreenDeviceMirrorDialogState
   void initState() {
     super.initState();
     _intervalMs = widget.fpsIntervalMs;
-    _loadSize();
-    _startTimer();
+    _initMirror();
+  }
+
+  Future<void> _initMirror() async {
+    await _loadSize();
+    if (!mounted) return;
+    _startMirror();
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _videoStatsTimer?.cancel();
     _tapTimer?.cancel();
+    if (_videoTextureId != null) {
+      unawaited(ref.read(adbDeviceServiceProvider.notifier).stopLiveVideoStream());
+    }
     super.dispose();
   }
 
@@ -2189,6 +2345,93 @@ class _FullscreenDeviceMirrorDialogState
     _timer = Timer.periodic(Duration(milliseconds: _intervalMs), (_) {
       if (_streaming && mounted) _fetchFrame();
     });
+  }
+
+  void _startMirror() {
+    if (!_streaming || !mounted) return;
+    final dev = ref.read(adbDeviceServiceProvider).selectedDevice ?? widget.initialDevice;
+    if (_isAndroidNative && widget.preferLiveVideo && dev.isOnline) {
+      _fetchFrame();
+      unawaited(_startLiveVideo(dev));
+    } else {
+      _startTimer();
+    }
+  }
+
+  Future<void> _startLiveVideo(AdbDevice dev) async {
+    final adb = ref.read(adbDeviceServiceProvider.notifier);
+    final res = await adb.startLiveVideoStream(
+      deviceId: dev.id,
+      width: _displaySize.width.round(),
+      height: _displaySize.height.round(),
+    );
+    if (!mounted || !_streaming) {
+      unawaited(adb.stopLiveVideoStream());
+      return;
+    }
+    final texId = (res?['textureId'] as num?)?.toInt();
+    if (texId == null || texId < 0) {
+      _startTimer();
+      return;
+    }
+    setState(() {
+      _videoTextureId = texId;
+      _videoFirstFrame = false;
+      _videoFps = 0;
+    });
+    _videoStatsTimer?.cancel();
+    _videoStatsTimer = Timer.periodic(const Duration(milliseconds: 600), (timer) async {
+      if (!mounted || !_streaming || _videoTextureId != texId) {
+        timer.cancel();
+        return;
+      }
+      final stats = await adb.getLiveVideoStats();
+      if (!mounted || !_streaming || _videoTextureId != texId || stats == null) return;
+      final firstFrame = stats['firstFrame'] == true;
+      final fps = (stats['fps'] as num?)?.toInt() ?? 0;
+      final fallback = stats['fallback'] == true;
+      if (fallback) {
+        timer.cancel();
+        _videoStatsTimer = null;
+        unawaited(adb.stopLiveVideoStream());
+        if (mounted) {
+          setState(() {
+            _videoTextureId = null;
+            _videoFirstFrame = false;
+            _videoFps = 0;
+          });
+          _startTimer();
+        }
+        return;
+      }
+      if (firstFrame) {
+        _timer?.cancel();
+        _timer = null;
+      }
+      if (_videoFirstFrame != firstFrame || _videoFps != fps) {
+        setState(() {
+          _videoFirstFrame = firstFrame;
+          _videoFps = fps;
+        });
+      }
+    });
+  }
+
+  void _stopMirror() {
+    _timer?.cancel();
+    _timer = null;
+    _videoStatsTimer?.cancel();
+    _videoStatsTimer = null;
+    if (_videoTextureId != null) {
+      unawaited(ref.read(adbDeviceServiceProvider.notifier).stopLiveVideoStream());
+    }
+    if (mounted) {
+      setState(() {
+        _videoTextureId = null;
+        _videoFirstFrame = false;
+        _videoFps = 0;
+      });
+    }
   }
 
   Future<void> _fetchFrame() async {
@@ -2287,7 +2530,13 @@ class _FullscreenDeviceMirrorDialogState
                     ),
                   ),
                 ),
-                if (_lastFrameMs > 0) ...[
+                if (_videoTextureId != null && _videoFirstFrame) ...[
+                  const SizedBox(width: 8),
+                  Text(
+                    'LIVE ${_videoFps > 0 ? "${_videoFps}fps" : "H264"}',
+                    style: GoogleFonts.firaCode(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.greenAccent),
+                  ),
+                ] else if (_lastFrameMs > 0) ...[
                   const SizedBox(width: 8),
                   Text(
                     '${isRust ? "Rust" : "ADB"} ${_lastFrameMs}ms',
@@ -2323,7 +2572,11 @@ class _FullscreenDeviceMirrorDialogState
                   icon: Icon(_streaming ? LucideIcons.pause : LucideIcons.play, color: _streaming ? Colors.greenAccent : Colors.white60),
                   onPressed: () {
                     setState(() => _streaming = !_streaming);
-                    if (_streaming) _startTimer();
+                    if (_streaming) {
+                      _startMirror();
+                    } else {
+                      _stopMirror();
+                    }
                   },
                 ),
                 IconButton(
@@ -2369,7 +2622,7 @@ class _FullscreenDeviceMirrorDialogState
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(18.5),
-                          child: _frame == null
+                          child: (_frame == null && !(_videoTextureId != null && _videoFirstFrame))
                               ? const Center(child: CircularProgressIndicator(color: Colors.cyanAccent, strokeWidth: 2))
                               : LayoutBuilder(
                                   builder: (ctx, c) => GestureDetector(
@@ -2439,7 +2692,13 @@ class _FullscreenDeviceMirrorDialogState
                                     child: Stack(
                                       fit: StackFit.expand,
                                       children: [
-                                        Image.memory(_frame!, gaplessPlayback: true, fit: BoxFit.fill),
+                                        if (_videoTextureId != null && _videoFirstFrame)
+                                          Texture(
+                                            textureId: _videoTextureId!,
+                                            filterQuality: FilterQuality.medium,
+                                          )
+                                        else if (_frame != null)
+                                          Image.memory(_frame!, gaplessPlayback: true, fit: BoxFit.fill),
                                         if (_tapNorm != null || (_dragStartNorm != null && _dragCurNorm != null))
                                           IgnorePointer(
                                             child: CustomPaint(

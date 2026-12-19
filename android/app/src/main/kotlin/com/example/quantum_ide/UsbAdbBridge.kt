@@ -108,9 +108,32 @@ class UsbAdbBridge(
                     }
                     Log.i(TAG, "USB device attached: ${device?.deviceName}")
                     if (device != null) {
-                        handleAttachedDevice(device, autoRequestPermission = true)
+                        Thread({
+                            try {
+                                Thread.sleep(600)
+                                val hasPerm = try {
+                                    usbManager?.hasPermission(device) == true
+                                } catch (_: Exception) {
+                                    false
+                                }
+                                if (hasPerm) {
+                                    pendingPermissions.remove(device.deviceName)
+                                    if (findAdbInterface(device) != null) {
+                                        ensurePersistentAdbServer()
+                                        startBridgeForDevice(device)
+                                    }
+                                } else {
+                                    handleAttachedDevice(device, autoRequestPermission = true)
+                                }
+                                syncStatusFile()
+                            } catch (e: Exception) {
+                                Log.w(TAG, "USB attached handler error: ${e.message}")
+                            }
+                        }, "UsbAttachHandler").apply {
+                            isDaemon = true
+                            start()
+                        }
                     }
-                    syncStatusFile()
                 }
                 UsbManager.ACTION_USB_DEVICE_DETACHED -> {
                     val device: UsbDevice? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -150,14 +173,36 @@ class UsbAdbBridge(
 
         startControlServer()
 
-        // Initial scan for already attached OTG devices
+        // Initial scan without firing a duplicate USB permission popup on top of Android's chooser
         Thread {
             try {
-                scanAndConnectUsbDevices(autoRequestPermission = true)
+                scanAndConnectUsbDevices(autoRequestPermission = false)
             } catch (e: Exception) {
                 Log.e(TAG, "Initial USB scan error: ${e.message}")
             }
         }.start()
+    }
+
+    /**
+     * Handles an Activity `ACTION_USB_DEVICE_ATTACHED` intent (permission is already
+     * granted by the system USB chooser or "Always open" preference).
+     */
+    fun onUsbDeviceIntent(device: UsbDevice) {
+        pendingPermissions.remove(device.deviceName)
+        Thread({
+            try {
+                if (findAdbInterface(device) != null) {
+                    ensurePersistentAdbServer()
+                    startBridgeForDevice(device)
+                }
+                syncStatusFile()
+            } catch (e: Exception) {
+                Log.w(TAG, "onUsbDeviceIntent error: ${e.message}")
+            }
+        }, "UsbIntentBridge").apply {
+            isDaemon = true
+            start()
+        }
     }
 
     fun stop() {
