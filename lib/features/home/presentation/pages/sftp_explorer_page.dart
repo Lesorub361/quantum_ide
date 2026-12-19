@@ -569,8 +569,28 @@ class _SftpExplorerPageState extends ConsumerState<SftpExplorerPage>
       server.listen((localSocket) async {
         try {
           final remoteChannel = await _client!.forwardLocal(remoteHost, remotePort);
-          unawaited(remoteChannel.stream.cast<List<int>>().pipe(localSocket));
-          unawaited(localSocket.pipe(remoteChannel.sink));
+          remoteChannel.stream.listen(
+            localSocket.add,
+            onDone: () {
+              try {
+                localSocket.close();
+              } catch (_) {}
+            },
+            onError: (_) => localSocket.destroy(),
+          );
+          localSocket.listen(
+            remoteChannel.sink.add,
+            onDone: () {
+              try {
+                remoteChannel.sink.close();
+              } catch (_) {}
+            },
+            onError: (_) {
+              try {
+                remoteChannel.close();
+              } catch (_) {}
+            },
+          );
         } catch (_) {
           localSocket.destroy();
         }
