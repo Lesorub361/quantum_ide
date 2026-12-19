@@ -8,6 +8,7 @@ import 'package:dio/dio.dart';
 import 'package:diff_match_patch/diff_match_patch.dart';
 import 'package:quantum_ide/features/editor/utils/forge_controller_ext.dart';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -5111,12 +5112,53 @@ fi
     );
   }
 
+  /// Returns true if a shell command would kill the persistent ADB daemon or
+  /// wipe RSA authorization keys (`~/.android/adbkey`).
+  static bool isDestructiveAdbShellCommand(String command) {
+    final lower = command.toLowerCase();
+    if (RegExp(r'\badb\s+(?:-[a-z]\s+\S+\s+)*kill-server\b').hasMatch(lower)) {
+      return true;
+    }
+    if (RegExp(r'\brm\b[^;\n|&]*\badbkey(\.pub)?\b').hasMatch(lower)) {
+      return true;
+    }
+    return false;
+  }
+
   Future<RoxumToolExecutionResult> _runShell(String command) async {
     if (command.trim().isEmpty) {
       return const RoxumToolExecutionResult(
         success: false,
         output: 'Command must not be empty.',
       );
+    }
+    if (!kIsWeb && Platform.isAndroid && RegExp(r'\badb\b').hasMatch(command)) {
+      final lowerCmd = command.toLowerCase();
+      if (isDestructiveAdbShellCommand(command)) {
+        if (RegExp(r'\brm\b[^;\n|&]*\badbkey(\.pub)?\b').hasMatch(lowerCmd)) {
+          return const RoxumToolExecutionResult(
+            success: false,
+            output:
+                'Blocked: do NOT delete ~/.android/adbkey — that wipes RSA authorization for the connected phone. '
+                'Note: 127.0.0.1:15555 (ports 15555–15575) IS QuantumIDE\'s physical USB-OTG phone bridge (UsbAdbBridge), not Wi-Fi or an emulator.',
+          );
+        }
+        final adbNotifier = _ref.read(adbDeviceServiceProvider.notifier);
+        final restartMsg = await adbNotifier.restartServer();
+        final devs = _ref.read(adbDeviceServiceProvider).devices;
+        final devSummary = devs.isEmpty
+            ? 'No ADB devices attached.'
+            : devs.map((d) => '${d.id}\t${d.status.name}\t${d.displayTitle}').join('\n');
+        return RoxumToolExecutionResult(
+          success: true,
+          output:
+              'Redirected `adb kill-server` to QuantumIDE persistent native ADB daemon restart '
+              '(so PRoot --kill-on-exit cannot kill ADB or break USB-OTG RSA authorization).\n'
+              'Status: $restartMsg\n'
+              'Devices:\n$devSummary',
+        );
+      }
+      await _ref.read(adbDeviceServiceProvider.notifier).ensureAdbDaemonRunning();
     }
     final runtime = _ref.read(runtimeServiceProvider);
     // Builds routinely take longer than the default cap (a release APK build
@@ -5886,6 +5928,8 @@ void main() {
 
     List<int>? pngBytes;
     String source = '';
+    String foregroundFocus = '';
+    bool usedAdb = false;
 
     // 1. Prefer connected external USB-OTG / Wi-Fi ADB phone first (Rust fast path).
     try {
@@ -5899,8 +5943,21 @@ void main() {
         final frame = await adbNotifier.captureScreenFrame(deviceId: dev.id);
         if (frame != null && frame.length > 200) {
           pngBytes = frame;
+          usedAdb = true;
           final connLabel = dev.isUsbBridged ? 'USB-OTG' : (dev.isUsb ? 'USB' : 'Wi-Fi');
           source = 'ADB $connLabel (${dev.displayTitle} · ${dev.id})';
+          if (QuantumCoreBridge.instance.isAvailable) {
+            try {
+              final focusRes = await QuantumCoreBridge.instance.adbShell(
+                serial: dev.id,
+                command: 'dumpsys window 2>/dev/null | grep -E "mCurrentFocus|mFocusedApp" | head -n 3',
+                timeoutMs: 1500,
+              );
+              if (focusRes != null && focusRes.ok && focusRes.output.isNotEmpty) {
+                foregroundFocus = AdbDeviceService.extractForegroundFocus(focusRes.output) ?? '';
+              }
+            } catch (_) {}
+          }
         }
       }
     } catch (_) {}
@@ -5947,11 +6004,18 @@ void main() {
 
     await File(outPath).writeAsBytes(pngBytes, flush: true);
     final sizeKb = (pngBytes.length / 1024).toStringAsFixed(1);
+    final extraLines = <String>[
+      if (foregroundFocus.isNotEmpty) 'Foreground: $foregroundFocus',
+      if (usedAdb)
+        'Note: 127.0.0.1:15555 (ports 15555–15575) is QuantumIDE\'s physical USB-OTG phone bridge. '
+            'If your model cannot view images directly, call `androidUiTree` to inspect exact on-screen text and widget bounds.',
+    ];
     return RoxumToolExecutionResult(
       success: true,
       output:
           '[UI_PREVIEW_FILE:$outPath]\n'
-          'Captured live device screen ($sizeKb KB via $source) to .quantum/previews/$slug.png.',
+          'Captured live device screen ($sizeKb KB via $source) to .quantum/previews/$slug.png.'
+          '${extraLines.isNotEmpty ? "\n${extraLines.join("\n")}" : ""}',
     );
   }
 

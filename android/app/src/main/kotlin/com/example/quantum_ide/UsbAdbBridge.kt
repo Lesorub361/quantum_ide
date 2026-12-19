@@ -75,6 +75,8 @@ class UsbAdbBridge(
     private var controlServer: ServerSocket? = null
     private val adbDaemonLock = Any()
     private var adbDaemonProcess: Process? = null
+    @Volatile
+    private var intentionalDaemonStop = false
 
     private val usbReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context?, intent: Intent?) {
@@ -169,6 +171,7 @@ class UsbAdbBridge(
         for (key in activeBridges.keys().toList()) {
             stopBridgeForDevice(key)
         }
+        intentionalDaemonStop = true
         synchronized(adbDaemonLock) {
             try { adbDaemonProcess?.destroyForcibly() } catch (_: Exception) {}
             adbDaemonProcess = null
@@ -211,6 +214,7 @@ class UsbAdbBridge(
             adbDaemonProcess = null
 
             return try {
+                intentionalDaemonStop = false
                 val proc = processManager.startPersistentAdbServerProcess()
                 adbDaemonProcess = proc
                 Thread({
@@ -221,7 +225,28 @@ class UsbAdbBridge(
                                 Log.d(TAG, "[adb-server] $line")
                             }
                         }
-                    } catch (_: Exception) {}
+                    } catch (_: Exception) {
+                    } finally {
+                        if (running.get() && !intentionalDaemonStop && activeBridges.isNotEmpty()) {
+                            Thread({
+                                try {
+                                    Thread.sleep(400)
+                                    if (running.get() && !intentionalDaemonStop && ensurePersistentAdbServer()) {
+                                        for (session in activeBridges.values) {
+                                            if (session.isRunning()) {
+                                                connectBridgeIfNeeded(session.port)
+                                            }
+                                        }
+                                    }
+                                } catch (e: Exception) {
+                                    Log.w(TAG, "ADB daemon auto-recovery error: ${e.message}")
+                                }
+                            }, "AdbDaemonRecover").apply {
+                                isDaemon = true
+                                start()
+                            }
+                        }
+                    }
                 }, "AdbDaemonDrain").apply {
                     isDaemon = true
                     start()
@@ -295,7 +320,38 @@ class UsbAdbBridge(
         }
     }
 
+    /**
+     * Connects the persistent ADB server to a local USB-OTG bridge only if needed,
+     * avoiding duplicate `host:connect` calls that would abort an active RSA popup.
+     */
+    private fun connectBridgeIfNeeded(port: Int) {
+        val addr = "127.0.0.1:$port"
+        val devicesResp = sendAdbServerCommand("host:devices-l", timeoutMs = 2000)
+        val matchingLine = devicesResp
+            .removePrefix("OKAY: ")
+            .lineSequence()
+            .map { it.trim() }
+            .firstOrNull { it.startsWith(addr) }
+        if (matchingLine != null) {
+            val status = matchingLine.split(Regex("\\s+")).getOrNull(1) ?: ""
+            when (status) {
+                "device", "authorizing", "unauthorized" -> {
+                    Log.d(TAG, "Bridge $addr already in state=$status; skipping duplicate host:connect")
+                    return
+                }
+                "offline" -> {
+                    Log.i(TAG, "Bridge $addr is offline; reconnecting...")
+                    sendAdbServerCommand("host:disconnect:$addr", timeoutMs = 3000)
+                    try { Thread.sleep(200) } catch (_: InterruptedException) {}
+                }
+            }
+        }
+        val resp = sendAdbServerCommand("host:connect:$addr", timeoutMs = 8000)
+        Log.i(TAG, "Persistent ADB connect $addr -> $resp")
+    }
+
     fun restartPersistentAdbServer(): Boolean {
+        intentionalDaemonStop = true
         try {
             if (isAdbServerListening()) {
                 sendAdbServerCommand("host:kill", timeoutMs = 1500)
@@ -306,11 +362,12 @@ class UsbAdbBridge(
             adbDaemonProcess = null
         }
         try { Thread.sleep(250) } catch (_: InterruptedException) {}
+        intentionalDaemonStop = false
         val ok = ensurePersistentAdbServer()
         if (ok) {
             for (session in activeBridges.values) {
                 if (session.isRunning()) {
-                    sendAdbServerCommand("host:connect:127.0.0.1:${session.port}", timeoutMs = 8000)
+                    connectBridgeIfNeeded(session.port)
                 }
             }
         }
@@ -532,11 +589,7 @@ class UsbAdbBridge(
                     try {
                         Thread.sleep(200)
                         if (ensurePersistentAdbServer()) {
-                            val resp = sendAdbServerCommand(
-                                "host:connect:127.0.0.1:$candidatePort",
-                                timeoutMs = 8000
-                            )
-                            Log.i(TAG, "Persistent ADB connect 127.0.0.1:$candidatePort -> $resp")
+                            connectBridgeIfNeeded(candidatePort)
                         }
                     } catch (e: Exception) {
                         Log.w(TAG, "Auto adb connect warning: ${e.message}")
@@ -762,9 +815,9 @@ class UsbAdbBridge(
                     val conn = usbConnection
                     if (conn != null) {
                         val drainBuf = ByteArray(inEndpoint.maxPacketSize.coerceAtLeast(512))
-                        repeat(4) {
+                        for (i in 0 until 4) {
                             val r = conn.bulkTransfer(inEndpoint, drainBuf, drainBuf.size, 25)
-                            if (r <= 0) return@repeat
+                            if (r <= 0) break
                         }
                     }
                 } catch (_: Exception) {}

@@ -1186,5 +1186,40 @@ buildTypes {
       expect(res.devices.single.model, 'Redmi_Note_12');
       expect(res.error, isNull);
     });
+
+    test('v2.2.1 extractForegroundFocus and isDestructiveAdbShellCommand work cleanly', () {
+      const sampleFocus = '''
+  mCurrentFocus=Window{a1b2c3 u0 com.example.fff/com.example.fff.MainActivity}
+  mFocusedApp=ActivityRecord{d4e5f6 u0 com.example.fff/.MainActivity t42}
+''';
+      expect(
+        AdbDeviceService.extractForegroundFocus(sampleFocus),
+        'com.example.fff/com.example.fff.MainActivity',
+      );
+      const fallbackApp = '''
+  mCurrentFocus=null
+  mFocusedApp=ActivityRecord{d4e5f6 u0 com.wood.calc/.HomeActivity t19}
+''';
+      expect(
+        AdbDeviceService.extractForegroundFocus(fallbackApp),
+        'com.wood.calc/.HomeActivity',
+      );
+      expect(AdbDeviceService.extractForegroundFocus('nothing here'), isNull);
+
+      expect(RoxumAgenticTools.isDestructiveAdbShellCommand('adb kill-server'), isTrue);
+      expect(
+        RoxumAgenticTools.isDestructiveAdbShellCommand('adb -P 5037 kill-server && adb start-server'),
+        isTrue,
+      );
+      expect(
+        RoxumAgenticTools.isDestructiveAdbShellCommand('rm -f ~/.android/adbkey ~/.android/adbkey.pub'),
+        isTrue,
+      );
+      expect(RoxumAgenticTools.isDestructiveAdbShellCommand('adb devices -l'), isFalse);
+      expect(
+        RoxumAgenticTools.isDestructiveAdbShellCommand('adb -s 127.0.0.1:15555 logcat -d -t 50'),
+        isFalse,
+      );
+    });
   });
 }

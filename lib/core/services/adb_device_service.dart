@@ -81,9 +81,15 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
     return [for (final item in raw) if (item is Map) Map<String, dynamic>.from(item)];
   }
 
-  Future<String> _restartAdbDaemon(RuntimeService runtime) => runtime.runCommand(
-    'adb kill-server 2>/dev/null; sleep 0.5; timeout 5 adb start-server 2>/dev/null || true',
-  );
+  Future<String> _restartAdbDaemon(RuntimeService runtime) async {
+    if (!kIsWeb && Platform.isAndroid) {
+      final res = await restartServer();
+      return res;
+    }
+    return runtime.runCommand(
+      'adb kill-server 2>/dev/null; sleep 0.5; timeout 5 adb start-server 2>/dev/null || true',
+    );
+  }
 
   Future<void> init() async {
     await _ensureAdbPrepared();
@@ -120,7 +126,7 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
 
   /// Starts a temporary 2s polling burst right after USB-OTG attach so the
   /// device appears instantaneously once the user taps OK on the RSA popup.
-  void startFastConnectBurst({int checks = 15}) {
+  void startFastConnectBurst({int checks = 20}) {
     _fastBurstTimer?.cancel();
     var remaining = checks;
     _fastBurstTimer = Timer.periodic(const Duration(seconds: 2), (timer) async {
@@ -131,7 +137,10 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
         return;
       }
       await refreshDevices(silent: true);
-      if (state.devices.any((d) => d.isUsbBridged && d.isOnline)) {
+      final hasPendingUsb = state.devices.any(
+        (d) => d.isUsbBridged && (d.isUnauthorized || d.isOffline),
+      );
+      if (state.devices.any((d) => d.isUsbBridged && d.isOnline) && !hasPendingUsb) {
         timer.cancel();
         _fastBurstTimer = null;
       }
@@ -278,10 +287,15 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
         final bridgeAddr = (usbDev['bridgeAddress'] ?? '').toString().trim();
         if (!bridgeActive || bridgeAddr.isEmpty) continue;
         final existing = parsed.where((d) => d.id == bridgeAddr).toList();
+        final isUnauthorized = existing.any((d) => d.isUnauthorized);
         final isMissing = existing.isEmpty && !rawOutput.contains(bridgeAddr);
         final isStuckOffline =
             existing.any((d) => d.isOffline) ||
             RegExp('(^|\\n)${RegExp.escape(bridgeAddr)}\\s+offline').hasMatch(rawOutput);
+        if (isUnauthorized) {
+          // Do NOT disconnect/reconnect while RSA popup is pending on the phone.
+          continue;
+        }
         if (isMissing) {
           if (isRustAdbActive) {
             await QuantumCoreBridge.instance.adbConnect(bridgeAddr);
@@ -446,6 +460,11 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
         clearSelectedDevice: enriched.isEmpty,
         lastChecked: DateTime.now(),
       );
+
+      if (enriched.any((d) => d.isUsbBridged && d.isUnauthorized) &&
+          _fastBurstTimer == null) {
+        startFastConnectBurst(checks: 20);
+      }
     } catch (e) {
       state = state.copyWith(
         isChecking: false,
@@ -514,13 +533,31 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
 
     final runtime = _ref.read(runtimeServiceProvider);
     try {
-      await runtime.runCommand('timeout 5 adb start-server >/dev/null 2>&1 || true');
-      var res = await runtime.runCommand('timeout 10 adb connect $clean 2>&1 || true');
-      if (res.contains('command not found') || res.contains('adb: not found')) {
-        await fixAdbEnvironment();
-        res = await runtime.runCommand('timeout 10 adb connect $clean 2>&1 || true');
+      if (!kIsWeb && Platform.isAndroid) {
+        await ensureAdbDaemonRunning();
       }
-      final cleanRes = _stripAdbDaemonLines(res);
+      String cleanRes = '';
+      if (isRustAdbActive) {
+        final rustConn = await QuantumCoreBridge.instance.adbConnect(clean);
+        if (rustConn != null && rustConn.ok) {
+          cleanRes = _stripAdbDaemonLines(rustConn.output);
+          if (cleanRes.contains('connected to') || cleanRes.contains('already connected')) {
+            await refreshDevices();
+            return '✅ $cleanRes';
+          }
+        }
+      }
+      if (cleanRes.isEmpty) {
+        if (kIsWeb || !Platform.isAndroid) {
+          await runtime.runCommand('timeout 5 adb start-server >/dev/null 2>&1 || true');
+        }
+        var res = await runtime.runCommand('timeout 10 adb connect $clean 2>&1 || true');
+        if (res.contains('command not found') || res.contains('adb: not found')) {
+          await fixAdbEnvironment();
+          res = await runtime.runCommand('timeout 10 adb connect $clean 2>&1 || true');
+        }
+        cleanRes = _stripAdbDaemonLines(res);
+      }
       if (cleanRes.contains('connected to') || cleanRes.contains('already connected')) {
         await refreshDevices();
         return '✅ $cleanRes';
@@ -532,9 +569,18 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
           cleanRes.contains('failed') ||
           cleanRes.isEmpty) {
         await _restartAdbDaemon(runtime);
-        final retry = _stripAdbDaemonLines(
-          await runtime.runCommand('timeout 10 adb connect $clean 2>&1 || true'),
-        );
+        String retry = '';
+        if (isRustAdbActive) {
+          final rustRetry = await QuantumCoreBridge.instance.adbConnect(clean);
+          if (rustRetry != null && rustRetry.ok) {
+            retry = _stripAdbDaemonLines(rustRetry.output);
+          }
+        }
+        if (retry.isEmpty) {
+          retry = _stripAdbDaemonLines(
+            await runtime.runCommand('timeout 10 adb connect $clean 2>&1 || true'),
+          );
+        }
         await refreshDevices();
         if (retry.contains('connected to') || retry.contains('already connected')) {
           return '✅ $retry';
@@ -617,7 +663,19 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
   Future<String> disconnectWifi(String target) async {
     final runtime = _ref.read(runtimeServiceProvider);
     try {
-      final res = await runtime.runCommand('adb disconnect $target 2>&1 || true');
+      if (!kIsWeb && Platform.isAndroid) {
+        await ensureAdbDaemonRunning();
+      }
+      String res = '';
+      if (isRustAdbActive) {
+        final r = await QuantumCoreBridge.instance.adbDisconnect(target);
+        if (r != null && r.ok) {
+          res = r.output;
+        }
+      }
+      if (res.isEmpty) {
+        res = await runtime.runCommand('adb disconnect $target 2>&1 || true');
+      }
       await refreshDevices();
       return res.trim();
     } catch (e) {
@@ -629,12 +687,46 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
   Future<String> reconnectDevice(String deviceId) async {
     final runtime = _ref.read(runtimeServiceProvider);
     try {
-      await runtime.runCommand('adb reconnect offline 2>/dev/null; adb disconnect $deviceId 2>/dev/null; sleep 0.4; adb connect $deviceId 2>&1 || true');
+      if (!kIsWeb && Platform.isAndroid) {
+        await ensureAdbDaemonRunning();
+      }
+      if (isRustAdbActive) {
+        await QuantumCoreBridge.instance.adbDisconnect(deviceId);
+        await Future.delayed(const Duration(milliseconds: 250));
+        await QuantumCoreBridge.instance.adbConnect(deviceId);
+      } else {
+        await runtime.runCommand(
+          'adb reconnect offline 2>/dev/null; adb disconnect $deviceId 2>/dev/null; sleep 0.3; adb connect $deviceId 2>&1 || true',
+        );
+      }
       await refreshDevices();
+      startFastConnectBurst();
       return _l10n.adbReconnectDone(deviceId);
     } catch (e) {
       return e.toString();
     }
+  }
+
+  /// Extracts foreground app component from `dumpsys window` output.
+  static String? extractForegroundFocus(String rawDumpsys) {
+    final currentMatch = RegExp(
+      r'mCurrentFocus=Window\{[^\s}]+\s+[^\s}]+\s+([^}\s]+)\}',
+    ).firstMatch(rawDumpsys);
+    final current = currentMatch?.group(1)?.trim();
+    if (current != null &&
+        current.isNotEmpty &&
+        current != 'null' &&
+        !current.contains('PopupWindow:')) {
+      return current;
+    }
+    final appMatch = RegExp(
+      r'mFocusedApp=ActivityRecord\{[^\s}]+\s+[^\s}]+\s+([^\s}]+)',
+    ).firstMatch(rawDumpsys);
+    final app = appMatch?.group(1)?.trim();
+    if (app != null && app.isNotEmpty && app != 'null') {
+      return app;
+    }
+    return null;
   }
 
   /// Restarts ADB server (persistent native daemon on Android)
