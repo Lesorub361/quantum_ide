@@ -1221,5 +1221,27 @@ buildTypes {
         isFalse,
       );
     });
+
+    test('v2.2.2 resolveProjectRootForApk and isAsciiInputText work cleanly', () {
+      expect(
+        AdbDeviceService.resolveProjectRootForApk('/root/projects/fff/fff.apk'),
+        '/root/projects/fff',
+      );
+      expect(
+        AdbDeviceService.resolveProjectRootForApk(
+          '/root/projects/fff/.quantum_android_apk/app/build/outputs/apk/debug/app-debug.apk',
+        ),
+        '/root/projects/fff',
+      );
+      expect(
+        AdbDeviceService.resolveProjectRootForApk(
+          '/root/projects/app/build/app/outputs/flutter-apk/app-release.apk',
+        ),
+        '/root/projects/app',
+      );
+      expect(AdbDeviceService.isAsciiInputText('hello 123 !?'), isTrue);
+      expect(AdbDeviceService.isAsciiInputText('лесоруб'), isFalse);
+      expect(AdbDeviceService.isAsciiInputText('hello лесоруб'), isFalse);
+    });
   });
 }

@@ -586,12 +586,20 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel>
               fillColor: Colors.white.withValues(alpha: 0.05),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
             ),
-            onSubmitted: (val) {
+            onSubmitted: (val) async {
               Navigator.pop(ctx);
               if (val.isNotEmpty) {
                 final selected = ref.read(adbDeviceServiceProvider).selectedDevice;
                 if (selected != null) {
-                  ref.read(adbDeviceServiceProvider.notifier).sendText(val, deviceId: selected.id);
+                  final err = await ref.read(adbDeviceServiceProvider.notifier).sendText(val, deviceId: selected.id);
+                  if (err != null && mounted) {
+                    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                      SnackBar(
+                        backgroundColor: const Color(0xFF332612),
+                        content: Text(err, style: GoogleFonts.firaCode(fontSize: 11, color: Colors.orangeAccent)),
+                      ),
+                    );
+                  }
                   _triggerImmediateRefresh();
                 }
               }
@@ -604,13 +612,21 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel>
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: Colors.cyanAccent),
-              onPressed: () {
+              onPressed: () async {
                 Navigator.pop(ctx);
                 final val = textController.text;
                 if (val.isNotEmpty) {
                   final selected = ref.read(adbDeviceServiceProvider).selectedDevice;
                   if (selected != null) {
-                    ref.read(adbDeviceServiceProvider.notifier).sendText(val, deviceId: selected.id);
+                    final err = await ref.read(adbDeviceServiceProvider.notifier).sendText(val, deviceId: selected.id);
+                    if (err != null && mounted) {
+                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                        SnackBar(
+                          backgroundColor: const Color(0xFF332612),
+                          content: Text(err, style: GoogleFonts.firaCode(fontSize: 11, color: Colors.orangeAccent)),
+                        ),
+                      );
+                    }
                     _triggerImmediateRefresh();
                   }
                 }
@@ -716,16 +732,26 @@ class _DeviceMirrorPanelState extends ConsumerState<DeviceMirrorPanel>
       ),
     );
 
-    final res = await ref.read(adbDeviceServiceProvider.notifier).installAndRun(apkPath: apkPath, deviceId: selected.id);
+    final wasStreaming = _isStreaming;
+    if (wasStreaming) {
+      // Free full USB bandwidth while pushing & installing APK.
+      _stopStream();
+    }
+    try {
+      final res = await ref.read(adbDeviceServiceProvider.notifier).installAndRun(apkPath: apkPath, deviceId: selected.id);
 
-    if (mounted) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
-          backgroundColor: res.contains('Success') ? const Color(0xFF14301E) : const Color(0xFF381616),
-          content: Text(res, style: GoogleFonts.firaCode(color: res.contains('Success') ? Colors.greenAccent : Colors.redAccent, fontSize: 12)),
-        ),
-      );
-      _triggerImmediateRefresh();
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            backgroundColor: res.contains('Success') ? const Color(0xFF14301E) : const Color(0xFF381616),
+            content: Text(res, style: GoogleFonts.firaCode(color: res.contains('Success') ? Colors.greenAccent : Colors.redAccent, fontSize: 12)),
+          ),
+        );
+      }
+    } finally {
+      if (mounted && wasStreaming && _currentSubTab == _DevicePanelSubTab.screen) {
+        _startStream();
+      }
     }
   }
 

@@ -2687,7 +2687,10 @@ class RoxumAgenticTools {
             'No connected Android device (ADB/Shizuku). Connect a device first, then retry.',
       );
     }
-    await adb.sendText(text);
+    final err = await adb.sendText(text);
+    if (err != null) {
+      return RoxumToolExecutionResult(success: false, output: err);
+    }
     return RoxumToolExecutionResult(
       success: true,
       output: 'Text sent to device (${text.length} chars).',
@@ -2700,6 +2703,7 @@ class RoxumAgenticTools {
     const named = {
       'back': 4,
       'home': 3,
+      'recents': 187,
       'enter': 66,
       'tab': 61,
       'esc': 111,
@@ -2711,8 +2715,16 @@ class RoxumAgenticTools {
       'down': 20,
       'left': 21,
       'right': 22,
+      'power': 26,
+      'volume_up': 24,
+      'volume_down': 25,
+      'search': 84,
     };
-    final raw = args['key']?.toString().trim().toLowerCase() ?? '';
+    final raw = (args['key'] ?? args['keycode'] ?? args['keyCode'])
+            ?.toString()
+            .trim()
+            .toLowerCase() ??
+        '';
     final code = named[raw] ?? int.tryParse(raw);
     if (code == null) {
       return RoxumToolExecutionResult(

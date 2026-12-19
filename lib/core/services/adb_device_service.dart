@@ -795,7 +795,7 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
     }
   }
 
-  /// Installs APK to selected device and optionally starts the main activity
+  /// Installs APK to selected device and reliably launches the main activity.
   Future<String> installAndRun({
     required String apkPath,
     String? packageName,
@@ -814,27 +814,73 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
       await ensureAdbDaemonRunning();
     }
     final guestApkPath = runtime.toProotPath(apkPath);
-    final cmd = StringBuffer('adb -s $targetId install -r "$guestApkPath"');
-    if (resolvedPkg != null && resolvedPkg.isNotEmpty) {
-      if (activityName != null && activityName.isNotEmpty) {
-        cmd.write(' && adb -s $targetId shell am start -n "$resolvedPkg/$activityName"');
-      } else {
-        cmd.write(' && adb -s $targetId shell monkey -p "$resolvedPkg" -c android.intent.category.LAUNCHER 1');
+
+    String installOutput;
+    try {
+      installOutput = (await runtime.runCommand(
+        'adb -s $targetId install -r -t "$guestApkPath" 2>&1',
+      )).trim();
+    } catch (e) {
+      final err = e.toString();
+      if (err.contains('INSTALL_FAILED_USER_RESTRICTED')) {
+        return _l10n.adbXiaomiRestricted;
+      }
+      return err;
+    }
+
+    if (installOutput.contains('INSTALL_FAILED_USER_RESTRICTED')) {
+      return _l10n.adbXiaomiRestricted;
+    }
+    if (!installOutput.contains('Success')) {
+      return installOutput;
+    }
+
+    if (resolvedPkg == null || resolvedPkg.isEmpty) {
+      return 'Success (установлено, но имя пакета не определено — откройте приложение на экране телефона)';
+    }
+
+    Future<String> runTargetShell(String shellCmd, {int timeoutMs = 6000}) async {
+      if (isRustAdbActive) {
+        final r = await QuantumCoreBridge.instance.adbShell(
+          serial: targetId,
+          command: shellCmd,
+          timeoutMs: timeoutMs,
+        );
+        if (r != null && r.ok) return r.output;
+      }
+      try {
+        return await runtime.runCommand(
+          'timeout ${(timeoutMs / 1000).ceil()} adb -s $targetId shell \'$shellCmd\' 2>&1 || true',
+        );
+      } catch (e) {
+        return e.toString();
       }
     }
 
-    try {
-      final output = await runtime.runCommand(cmd.toString());
-      if (output.contains('INSTALL_FAILED_USER_RESTRICTED')) {
-        return _l10n.adbXiaomiRestricted;
+    var launchOut = '';
+    if (activityName != null && activityName.isNotEmpty) {
+      launchOut = await runTargetShell('am start -n "$resolvedPkg/$activityName"');
+    } else {
+      launchOut = await runTargetShell(
+        'monkey -p "$resolvedPkg" -c android.intent.category.LAUNCHER 1',
+      );
+      if (launchOut.contains('No activities found') ||
+          launchOut.contains('Error') ||
+          launchOut.contains('aborted') ||
+          !launchOut.contains('Events injected')) {
+        final resolvedComp = (await runTargetShell(
+          'cmd package resolve-activity --brief "$resolvedPkg" 2>/dev/null | tail -n 1',
+        )).trim();
+        if (resolvedComp.contains('/') && !resolvedComp.contains('No activity')) {
+          launchOut = await runTargetShell('am start -n "$resolvedComp"');
+        }
       }
-      return output.trim();
-    } catch (e) {
-      if (e.toString().contains('INSTALL_FAILED_USER_RESTRICTED')) {
-        return _l10n.adbXiaomiRestricted;
-      }
-      return e.toString();
     }
+
+    if (launchOut.contains('Error') && !launchOut.contains('Starting:')) {
+      return 'Success (установлено $resolvedPkg, но запуск не удался: ${launchOut.trim()})';
+    }
+    return 'Success — запущено $resolvedPkg';
   }
 
   /// Installs any compiled APK directly onto this phone (host device) via Android PackageInstaller
@@ -952,24 +998,51 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
     return scanApkFilesInDirectories(dirs);
   }
 
-  /// Automatically detects Android package name (applicationId) from a project or APK path
+  /// Resolves the project root directory from an APK or project path.
+  static String resolveProjectRootForApk(String apkOrProjectPath) {
+    final normalized = p.normalize(apkOrProjectPath).replaceAll('\\', '/');
+    for (final marker in const [
+      '/.quantum_android_apk/',
+      '/android/app/build/',
+      '/app/build/',
+      '/build/',
+    ]) {
+      final idx = normalized.indexOf(marker);
+      if (idx > 0) return normalized.substring(0, idx);
+    }
+    if (normalized.toLowerCase().endsWith('.apk')) {
+      return p.dirname(normalized).replaceAll('\\', '/');
+    }
+    return normalized;
+  }
+
+  /// Automatically detects Android package name (applicationId) from a project or APK path.
   Future<String?> detectPackageNameForApk(String apkOrProjectPath) async {
-    String projectDir = apkOrProjectPath;
-    final buildIdx = apkOrProjectPath.indexOf('/build/');
-    if (buildIdx > 0) {
-      projectDir = apkOrProjectPath.substring(0, buildIdx);
-    } else {
-      final appBuildIdx = apkOrProjectPath.indexOf('/app/build/');
-      if (appBuildIdx > 0) {
-        projectDir = apkOrProjectPath.substring(0, appBuildIdx);
-      }
+    // 1. Native Android PackageManager archive inspection (fast & works for ANY APK!)
+    if (!kIsWeb &&
+        Platform.isAndroid &&
+        apkOrProjectPath.toLowerCase().endsWith('.apk') &&
+        File(apkOrProjectPath).existsSync()) {
+      try {
+        final nativePkg = await _nativeChannel.invokeMethod<String>(
+          'getApkPackageName',
+          {'apkPath': apkOrProjectPath},
+        );
+        if (nativePkg != null && nativePkg.trim().isNotEmpty) {
+          return nativePkg.trim();
+        }
+      } catch (_) {}
     }
 
+    // 2. Fallback: scan Gradle / Manifest files (including .quantum_android_apk/)
+    final projectDir = resolveProjectRootForApk(apkOrProjectPath);
     final candidates = [
       '$projectDir/android/app/build.gradle.kts',
       '$projectDir/android/app/build.gradle',
       '$projectDir/app/build.gradle.kts',
       '$projectDir/app/build.gradle',
+      '$projectDir/.quantum_android_apk/app/build.gradle.kts',
+      '$projectDir/.quantum_android_apk/app/build.gradle',
     ];
 
     for (final path in candidates) {
@@ -986,6 +1059,7 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
     final manifests = [
       '$projectDir/android/app/src/main/AndroidManifest.xml',
       '$projectDir/app/src/main/AndroidManifest.xml',
+      '$projectDir/.quantum_android_apk/app/src/main/AndroidManifest.xml',
     ];
     for (final path in manifests) {
       final f = File(path);
@@ -1097,9 +1171,57 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
   Future<void> sendTap(int x, int y, {String? deviceId}) =>
       _runInputCommand(deviceId, 'tap $x $y');
 
-  /// Sends text to target device
-  Future<void> sendText(String text, {String? deviceId}) async {
-    if (text.isEmpty) return;
+  /// Returns true when [text] contains only printable ASCII characters supported
+  /// natively by Android's `input text` shell command.
+  static bool isAsciiInputText(String text) =>
+      !RegExp(r'[^\x20-\x7E]').hasMatch(text);
+
+  /// Sends text to target device. Returns `null` on success or an error message
+  /// explaining why the text could not be typed (e.g. non-ASCII/Cyrillic without ADBKeyboard).
+  Future<String?> sendText(String text, {String? deviceId}) async {
+    if (text.isEmpty) return null;
+    final targetId = deviceId ?? state.selectedDevice?.id;
+
+    if (!isAsciiInputText(text)) {
+      if (targetId != null) {
+        try {
+          String ime = '';
+          if (isRustAdbActive) {
+            final r = await QuantumCoreBridge.instance.adbShell(
+              serial: targetId,
+              command: 'settings get secure default_input_method',
+              timeoutMs: 2500,
+            );
+            if (r != null && r.ok) ime = r.output.toLowerCase();
+          } else {
+            ime = (await _ref.read(runtimeServiceProvider).runCommand(
+              'timeout 3 adb -s $targetId shell settings get secure default_input_method 2>/dev/null || true',
+            )).toLowerCase();
+          }
+          if (ime.contains('adbkeyboard')) {
+            final b64 = base64Encode(utf8.encode(text));
+            final cmd = 'am broadcast -a ADB_INPUT_B64 --es msg "$b64"';
+            if (isRustAdbActive) {
+              final r = await QuantumCoreBridge.instance.adbShell(
+                serial: targetId,
+                command: cmd,
+                timeoutMs: 3000,
+              );
+              if (r != null && r.ok) return null;
+            } else {
+              await _ref.read(runtimeServiceProvider).runCommand(
+                'timeout 4 adb -s $targetId shell $cmd 2>/dev/null || true',
+              );
+              return null;
+            }
+          }
+        } catch (_) {}
+      }
+      return "Android 'input text' only supports ASCII and fails on non-ASCII/Cyrillic text ('$text'). "
+          "Use a URL-encoded Intent (e.g. am start -a android.intent.action.VIEW -d 'https://...?q=<percent-encoded>'), "
+          'ASCII text, or tap on-screen keyboard keys via androidUiTree.';
+    }
+
     final escaped = text
         .replaceAll('\\', '\\\\')
         .replaceAll(' ', '%s')
@@ -1112,7 +1234,38 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
         .replaceAll('<', '\\<')
         .replaceAll('>', '\\>');
     final bashSafe = escaped.replaceAll("'", "'\"'\"'");
+
+    if (targetId != null) {
+      if (isRustAdbActive) {
+        final res = await QuantumCoreBridge.instance.adbShell(
+          serial: targetId,
+          command: "input text '$bashSafe'",
+          timeoutMs: 5000,
+        );
+        if (res != null && res.ok) {
+          if (res.output.contains('NullPointerException') ||
+              res.output.contains('Exception occurred')) {
+            return res.output.trim();
+          }
+          return null;
+        }
+      }
+      try {
+        final out = await _ref.read(runtimeServiceProvider).runCommand(
+          "timeout 5 adb -s $targetId shell input text '$bashSafe' 2>&1 || true",
+        );
+        if (out.contains('NullPointerException') ||
+            out.contains('Exception occurred')) {
+          return out.trim();
+        }
+        return null;
+      } catch (e) {
+        return e.toString();
+      }
+    }
+
     await _runInputCommand(deviceId, "text '$bashSafe'", timeout: 5);
+    return null;
   }
 
   /// Sends swipe gesture

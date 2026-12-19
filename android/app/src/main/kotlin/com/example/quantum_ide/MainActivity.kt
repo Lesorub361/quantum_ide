@@ -266,6 +266,30 @@ class MainActivity : FlutterActivity() {
                         result.error("INVALID_ARGS", "apkPath is required", null)
                     }
                 }
+                "getApkPackageName" -> {
+                    val apkPath = call.argument<String>("apkPath") ?: ""
+                    if (apkPath.isEmpty()) {
+                        result.success(null)
+                    } else {
+                        ioExecutor.execute {
+                            val pkg = try {
+                                val info: PackageInfo? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    packageManager.getPackageArchiveInfo(
+                                        apkPath,
+                                        PackageManager.PackageInfoFlags.of(0),
+                                    )
+                                } else {
+                                    @Suppress("DEPRECATION")
+                                    packageManager.getPackageArchiveInfo(apkPath, 0)
+                                }
+                                info?.packageName
+                            } catch (_: Exception) {
+                                null
+                            }
+                            runOnUiThread { result.success(pkg) }
+                        }
+                    }
+                }
                 "launchApp" -> {
                     val packageName = call.argument<String>("packageName")
                     if (packageName != null) {

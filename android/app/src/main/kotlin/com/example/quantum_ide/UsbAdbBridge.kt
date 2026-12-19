@@ -997,16 +997,22 @@ class UsbAdbBridge(
                     }
 
                     val chunkBuf = ByteArray(MAX_BULK_CHUNK)
+                    var readTimeouts = 0
                     while (remaining > 0 && active.get() && sessionActive.get()) {
                         val aligned = ((remaining + maxPacket - 1) / maxPacket) * maxPacket
                         val reqLen = aligned.coerceAtMost(MAX_BULK_CHUNK)
                         val r = conn.bulkTransfer(inEndpoint, chunkBuf, reqLen, 5000)
                         if (r < 0) {
+                            if (usbManager.deviceList?.containsKey(device.deviceName) == true && readTimeouts < 2) {
+                                readTimeouts++
+                                continue
+                            }
                             throw EOFException("USB bulk read failed while reading ADB payload (remaining=$remaining)")
                         }
                         if (r == 0) {
                             continue
                         }
+                        readTimeouts = 0
                         val toWrite = r.coerceAtMost(remaining)
                         output.write(chunkBuf, 0, toWrite)
                         remaining -= toWrite
@@ -1035,14 +1041,6 @@ class UsbAdbBridge(
                     return false
                 }
                 offset += sent
-            }
-            // Send USB Zero-Length Packet (ZLP) when transfer size is an exact multiple
-            // of wMaxPacketSize so target adbd knows the transfer terminated cleanly.
-            val maxPacket = ep.maxPacketSize
-            if (length > 0 && maxPacket > 0 && (length % maxPacket) == 0) {
-                try {
-                    conn.bulkTransfer(ep, ByteArray(0), 0, 1000)
-                } catch (_: Exception) {}
             }
             return true
         }

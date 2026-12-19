@@ -1,31 +1,31 @@
 {
-  "versionCode": 9010,
-  "versionName": "2.2.1",
-  "notes": "## 2.2.1 — Live H.264 60 FPS Video Mirror + Clean DeviceMirrorPanel UI & Single USB-OTG Dialog\n- **Живая трансляция «секунда в секунду» (30–60 FPS, аппаратный H.264)**:\n  - Новый нативный модуль **`AdbVideoStreamPlayer.kt`**: потоковый `exec:screenrecord --output-format=h264 -` прямо через TCP smart-socket (`127.0.0.1:5037`) → парсер Annex-B → аппаратный декодер **`MediaCodec` (`KEY_LOW_LATENCY`)** → прямой GPU-рендер во Flutter **`Texture`**. Бесшовный перезапуск при достижении 180-секундного лимита Android без чёрного экрана.\n  - Мгновенный первый PNG-кадр при открытии + живой бейдж **`LIVE <fps>fps`**, переключатель режима **«Видеопоток H.264 (30–60 FPS)»** в меню `⋯` и автоматический fallback на быстрый Rust ADB PNG-режим, если `screenrecord` недоступен.\n- **Убраны двойные системные окна USB при подключении кабеля**:\n  - Из `usb_device_filter.xml` убран широкий фильтр `class=0/subclass=0/protocol=0` (теперь Android предлагает QuantumIDE только для ADB/Fastboot).\n  - `MainActivity.kt` и `UsbAdbBridge.kt` обрабатывают `ACTION_USB_DEVICE_ATTACHED` напрямую (без повторного `requestPermission`), а холодный старт больше не спавнит дублирующий запрос поверх выбора приложения.\n- **Полный редизайн панели «Экран» (`DeviceMirrorPanel`) без наложений**:\n  - Убрана плавающая панель поверх экрана телефона — 100% площади доступно для касаний.\n  - Компактная **однострочная шапка 40px**: `[Экран | Logcat]`, выбор устройства (`USB`/`Wi-Fi` + Android + %), `Play/Pause`, `APK`, `Спросить ИИ`, `На весь экран` и меню `⋯`.\n  - **Рамка телефона + подсветка тапов/свайпов** с точным 1:1 маппингом координат, **правый пульт `48px`** (или тонкая нижняя панель `40px` на узких экранах) и **полноэкранный режим с H.264 `Texture`**.\n- **Устойчивость USB-OTG и защита ИИ-агента**:\n  - Авто-перезапуск постоянного ADB-демона при падении, защита активного окна RSA от дублирующего `host:connect`, авто-опрос `unauthorized` каждые 2 с + кнопка **«Я нажал OK — подключить»**.\n  - Кнопка **«Спросить ИИ»** прикрепляет реальный PNG-скриншот (`RoxumAttachment`), в `runCommand` заблокировано удаление `~/.android/adbkey`, `adb kill-server` перенаправляется в безопасный перезапуск демона, а `captureDeviceScreen` показывает `Foreground: <activity>`.",
+  "versionCode": 9020,
+  "versionName": "2.2.2",
+  "notes": "## 2.2.2 — USB-OTG Stability Fix, Instant APK Install & Launch, Cyrillic Input Diagnostics\n- **Исправлены отключения USB-OTG и зависание `adb install` (90с timeout)**:\n  - Из `UsbAdbBridge.kt` удалён лишний USB Bulk OUT Zero-Length Packet (ZLP) — именно он заставлял `adbd` (`FunctionFS`) сбрасывать соединение при передаче 512-байтовых чанков APK и других пакетов.\n  - Добавлен повтор чтения при кратковременном USB-таймауте в `pumpUsbToTcp`.\n  - На время установки APK трансляция экрана автоматически ставится на паузу, отдавая 100% скорости кабеля передаче файла, и возобновляется сразу после.\n- **Автозапуск установленного приложения (нативное определение пакета)**:\n  - В `MainActivity.kt` добавлен метод `getApkPackageName` (`PackageManager.getPackageArchiveInfo`), мгновенно достающий реальный `packageName` из любого `.apk`.\n  - `AdbDeviceService.detectPackageNameForApk` также умеет искать `applicationId` внутри `.quantum_android_apk/app/build.gradle(.kts)` и `AndroidManifest.xml`.\n  - `installAndRun` использует `adb install -r -t`, отдельно проверяет результат установки и запускает приложение через `monkey` с fallback на `cmd package resolve-activity --brief` + `am start -n`.\n- **Исправление ввода кириллицы (`deviceText`) и кнопок (`deviceKeyEvent`)**:\n  - `AdbDeviceService.sendText` больше не делает вид, что кириллица ввелась через ASCII-only `input text`: при активном `ADBKeyboard` отправляет UTF-8 через `ADB_INPUT_B64`, иначе возвращает понятную ошибку с подсказкой использовать URL-encoded `Intent`.\n  - В `deviceKeyEvent` добавлена поддержка `keycode`/`keyCode` и именованных клавиш `recents`, `power`, `volume_up`, `volume_down`, `search`.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.2.1/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.2.2/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.2.1/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.2.2/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.2.1/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.2.2/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.2.1/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.2.2/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "2.2.1",
-  "buildNumber": 9010,
-  "tag_name": "v2.2.1",
-  "releaseNotes": "Релиз v2.2.1: живая трансляция экрана H.264 30–60 FPS через MediaCodec + Flutter GPU Texture (с fallback на Rust PNG), убраны двойные окна USB при подключении кабеля, полный редизайн панели «Экран» без наложений с полноэкранным режимом, защита RSA и ~/.android/adbkey."
+  "version": "2.2.2",
+  "buildNumber": 9020,
+  "tag_name": "v2.2.2",
+  "releaseNotes": "Релиз v2.2.2: удалён лишний USB ZLP (устранены обрывы USB-OTG и 90с таймаут adb install), нативное определение packageName из APK и надёжный автозапуск приложения, пауза видеопотока на время установки APK, честная диагностика кириллицы в deviceText + поддержка ADBKeyboard и alias keycode в deviceKeyEvent."
 }
