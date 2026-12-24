@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:quantum_ide/core/services/notification_service.dart';
@@ -146,10 +147,129 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           quantization: 'Q4_K_M',
           isLoadedInRam: false,
           ramUsageMb: 2450,
-          contextSize: 2048,
+          contextSize: 4096,
           threads: 4,
           gpuLayers: 0,
           description: '💻 Qwen2.5-Coder 3B (1.96 GB) — strong offline coding model for refactoring, debugging, and architecture (6+ GB RAM).',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
+        // ==================== 🌐 BIG CODING & VISION (LINUX / MULTI-PHONE CLUSTER) ====================
+        LocalModelInfo(
+          id: 'preset_qwen25_coder_7b',
+          name: 'qwen2.5-coder-7b-instruct-q4_k_m.gguf',
+          filePath: '/storage/emulated/0/Download/qwen2.5-coder-7b-instruct-q4_k_m.gguf',
+          downloadUrl: 'https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/resolve/main/qwen2.5-coder-7b-instruct-q4_k_m.gguf',
+          fileSizeBytes: 4683073536, // ~4.36 GB
+          type: LocalModelType.chatGguf,
+          quantization: 'Q4_K_M',
+          isClusterModel: true,
+          isLoadedInRam: false,
+          ramUsageMb: 5400,
+          contextSize: 8192,
+          threads: 6,
+          gpuLayers: 99,
+          description: '🚀 Qwen2.5-Coder 7B (4.36 GB) — pro-grade coding model for Linux PC, 8+ GB phones, or 2-phone RPC cluster.',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
+        LocalModelInfo(
+          id: 'preset_qwen25_coder_14b',
+          name: 'qwen2.5-coder-14b-instruct-q4_k_m.gguf',
+          filePath: '/storage/emulated/0/Download/qwen2.5-coder-14b-instruct-q4_k_m.gguf',
+          downloadUrl: 'https://huggingface.co/Qwen/Qwen2.5-Coder-14B-Instruct-GGUF/resolve/main/qwen2.5-coder-14b-instruct-q4_k_m.gguf',
+          fileSizeBytes: 8988110272, // ~8.37 GB
+          type: LocalModelType.chatGguf,
+          quantization: 'Q4_K_M',
+          isClusterModel: true,
+          isLoadedInRam: false,
+          ramUsageMb: 10200,
+          contextSize: 8192,
+          threads: 6,
+          gpuLayers: 99,
+          description: '🌐 Qwen2.5-Coder 14B (8.37 GB) — heavy architecture & debugging model. Splits weights across 2–3 phones via llama.cpp RPC or runs on 16 GB Linux.',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
+        LocalModelInfo(
+          id: 'preset_deepseek_r1_14b',
+          name: 'DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf',
+          filePath: '/storage/emulated/0/Download/DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf',
+          downloadUrl: 'https://huggingface.co/bartowski/DeepSeek-R1-Distill-Qwen-14B-GGUF/resolve/main/DeepSeek-R1-Distill-Qwen-14B-Q4_K_M.gguf',
+          fileSizeBytes: 8988110240, // ~8.37 GB
+          type: LocalModelType.chatGguf,
+          quantization: 'Q4_K_M',
+          isClusterModel: true,
+          isLoadedInRam: false,
+          ramUsageMb: 10200,
+          contextSize: 8192,
+          threads: 6,
+          gpuLayers: 99,
+          description: '🧠 DeepSeek-R1 14B (8.37 GB) — deep step-by-step reasoning + coding across 2–3 clustered phones or Linux.',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
+        LocalModelInfo(
+          id: 'preset_qwen25_coder_32b',
+          name: 'qwen2.5-coder-32b-instruct-q4_k_m.gguf',
+          filePath: '/storage/emulated/0/Download/qwen2.5-coder-32b-instruct-q4_k_m.gguf',
+          downloadUrl: 'https://huggingface.co/Qwen/Qwen2.5-Coder-32B-Instruct-GGUF/resolve/main/qwen2.5-coder-32b-instruct-q4_k_m.gguf',
+          fileSizeBytes: 19851335872, // ~18.49 GB
+          type: LocalModelType.chatGguf,
+          quantization: 'Q4_K_M',
+          isClusterModel: true,
+          isLoadedInRam: false,
+          ramUsageMb: 21500,
+          contextSize: 8192,
+          threads: 6,
+          gpuLayers: 99,
+          description: '🏆 Qwen2.5-Coder 32B (18.5 GB) — flagship GPT-4o-class coding model! Distributes weights across 4–6 phones over LAN RPC cluster or 24+ GB Linux.',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
+        LocalModelInfo(
+          id: 'preset_qwen25_vl_3b',
+          name: 'Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf',
+          filePath: '/storage/emulated/0/Download/Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf',
+          downloadUrl: 'https://huggingface.co/ggml-org/Qwen2.5-VL-3B-Instruct-GGUF/resolve/main/Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf',
+          mmprojUrl: 'https://huggingface.co/ggml-org/Qwen2.5-VL-3B-Instruct-GGUF/resolve/main/mmproj-Qwen2.5-VL-3B-Instruct-f16.gguf',
+          mmprojFileName: 'mmproj-Qwen2.5-VL-3B-Instruct-f16.gguf',
+          fileSizeBytes: 1929901056, // ~1.80 GB (+ 1.25 GB mmproj)
+          type: LocalModelType.visionGguf,
+          quantization: 'Q4_K_M',
+          isClusterModel: true,
+          isLoadedInRam: false,
+          ramUsageMb: 3600,
+          contextSize: 4096,
+          threads: 4,
+          gpuLayers: 99,
+          description: '👁️ Qwen2.5-VL 3B + Vision Projector — sees UI screenshots, diagrams, and writes code offline (auto-downloads mmproj).',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
+        LocalModelInfo(
+          id: 'preset_qwen25_vl_7b',
+          name: 'Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf',
+          filePath: '/storage/emulated/0/Download/Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf',
+          downloadUrl: 'https://huggingface.co/ggml-org/Qwen2.5-VL-7B-Instruct-GGUF/resolve/main/Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf',
+          mmprojUrl: 'https://huggingface.co/ggml-org/Qwen2.5-VL-7B-Instruct-GGUF/resolve/main/mmproj-Qwen2.5-VL-7B-Instruct-f16.gguf',
+          mmprojFileName: 'mmproj-Qwen2.5-VL-7B-Instruct-f16.gguf',
+          fileSizeBytes: 4683072032, // ~4.36 GB (+ 1.26 GB mmproj)
+          type: LocalModelType.visionGguf,
+          quantization: 'Q4_K_M',
+          isClusterModel: true,
+          isLoadedInRam: false,
+          ramUsageMb: 6800,
+          contextSize: 4096,
+          threads: 6,
+          gpuLayers: 99,
+          description: '👁️ Qwen2.5-VL 7B + Vision Projector — high-accuracy multimodal Vision + Coding for 2-phone RPC cluster or Linux.',
           isDefault: false,
           importedAt: DateTime.now(),
         ),
@@ -327,6 +447,9 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
         return m.copyWith(
           name: preset.name,
           downloadUrl: preset.downloadUrl,
+          mmprojUrl: preset.mmprojUrl,
+          mmprojFileName: preset.mmprojFileName,
+          isClusterModel: preset.isClusterModel,
           fileSizeBytes: preset.fileSizeBytes,
           quantization: preset.quantization,
           description: preset.description,
@@ -466,27 +589,36 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
     final notifService = ref.read(notificationServiceProvider);
     final notifId = model.name.hashCode.abs() % 100000;
 
-    // Target storage directory (Android Downloads or App documents)
-    String targetPath = '/storage/emulated/0/Download/${model.name}';
-    bool canWriteExternal = false;
+    // Target storage directory (Android Downloads or ~/QuantumModels on Linux/Desktop)
+    String targetDirPath = LocalModelInfo.defaultModelsDirectory();
+    if (kIsWeb || targetDirPath.isEmpty) {
+      state = state.copyWith(
+        clearDownloadingId: true,
+        errorMessage: 'Direct GGUF downloads are only supported on Android and Desktop.',
+      );
+      return;
+    }
+    bool canWriteTarget = false;
     try {
-      final downloadDir = Directory('/storage/emulated/0/Download');
-      if (!downloadDir.existsSync()) {
-        downloadDir.createSync(recursive: true);
+      final dir = Directory(targetDirPath);
+      if (!dir.existsSync()) {
+        dir.createSync(recursive: true);
       }
       final probe = File(
-          '/storage/emulated/0/Download/.probe_${DateTime.now().millisecondsSinceEpoch}');
+        '$targetDirPath${Platform.pathSeparator}.probe_${DateTime.now().millisecondsSinceEpoch}',
+      );
       probe.writeAsStringSync('test');
       probe.deleteSync();
-      canWriteExternal = true;
+      canWriteTarget = true;
     } catch (_) {
-      canWriteExternal = false;
+      canWriteTarget = false;
     }
 
-    if (!canWriteExternal) {
+    if (!canWriteTarget) {
       final docDir = await getApplicationDocumentsDirectory();
-      targetPath = '${docDir.path}/${model.name}';
+      targetDirPath = docDir.path;
     }
+    final targetPath = '$targetDirPath${Platform.pathSeparator}${model.name}';
 
     final tempPath = '$targetPath.part';
 
@@ -542,12 +674,54 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
         },
       );
 
-      // Finalize file
+      // Finalize main model file
       final tempFile = File(tempPath);
       if (tempFile.existsSync()) {
         final finalFile = File(targetPath);
         if (finalFile.existsSync()) finalFile.deleteSync();
         tempFile.renameSync(targetPath);
+      }
+
+      // If this is a multimodal Vision model, also download its paired mmproj GGUF
+      if (model.mmprojUrl != null &&
+          model.mmprojUrl!.isNotEmpty &&
+          model.mmprojFileName != null &&
+          model.mmprojFileName!.isNotEmpty) {
+        final mmprojPath =
+            '$targetDirPath${Platform.pathSeparator}${model.mmprojFileName}';
+        final mmprojFile = File(mmprojPath);
+        if (!mmprojFile.existsSync() || mmprojFile.lengthSync() == 0) {
+          final mmTempPath = '$mmprojPath.part';
+          state = state.copyWith(
+            downloadStatus: {
+              ...state.downloadStatus,
+              model.id: 'Downloading Vision mmproj…',
+            },
+          );
+          await dio.download(
+            model.mmprojUrl!,
+            mmTempPath,
+            cancelToken: cancelToken,
+            onReceiveProgress: (received, total) {
+              final denom = total > 0 ? total : 1350 * 1024 * 1024;
+              final p = (received / denom).clamp(0.0, 1.0);
+              final recMb = (received / (1024 * 1024)).toStringAsFixed(0);
+              final totMb = (denom / (1024 * 1024)).toStringAsFixed(0);
+              state = state.copyWith(
+                downloadProgress: {...state.downloadProgress, model.id: p},
+                downloadStatus: {
+                  ...state.downloadStatus,
+                  model.id: 'Vision mmproj ${(p * 100).toStringAsFixed(0)}% • $recMb/$totMb MB',
+                },
+              );
+            },
+          );
+          final mmTmp = File(mmTempPath);
+          if (mmTmp.existsSync()) {
+            if (mmprojFile.existsSync()) mmprojFile.deleteSync();
+            mmTmp.renameSync(mmprojPath);
+          }
+        }
       }
 
       // Success notification
@@ -642,6 +816,7 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
 
       if (!isImageFile &&
           (targetModel.type == LocalModelType.chatGguf ||
+              targetModel.type == LocalModelType.visionGguf ||
               targetModel.type == LocalModelType.uncensoredGguf)) {
         final file = File(effectivePath);
         if (!file.existsSync()) {

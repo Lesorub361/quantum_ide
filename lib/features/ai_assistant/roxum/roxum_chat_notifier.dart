@@ -22,6 +22,7 @@ import 'package:quantum_ide/core/utils/shell_utils.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/core/services/talker_service.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
+import 'package:quantum_ide/core/storage/prefs_provider.dart';
 import 'package:quantum_ide/features/agent/data/agent_engine.dart';
 import 'package:quantum_ide/features/agent/data/cron_task_store.dart';
 import 'package:quantum_ide/features/agent/data/hermes_memory_store.dart';
@@ -44,6 +45,7 @@ import 'package:quantum_ide/features/ai_assistant/roxum/roxum_tool_catalog.dart'
 import 'package:quantum_ide/features/ai_assistant/roxum/smart_model_router.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/worktree_subagent_tool.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
+import 'package:quantum_ide/features/local_models/data/local_cluster_service.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_store.dart';
 import 'package:quantum_ide/features/mcp/application/mcp_controller.dart';
@@ -598,6 +600,21 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       turns: const [],
       updatedAt: DateTime.now(),
     );
+    String? restoredModelId;
+    RoxumChatMode restoredChatMode = RoxumChatMode.agent;
+    try {
+      final syncPrefs = ref.read(sharedPreferencesProvider);
+      final savedModel = syncPrefs.getString(_selectedModelPrefsKey)?.trim();
+      if (savedModel != null && savedModel.isNotEmpty) {
+        restoredModelId = savedModel;
+      }
+      final savedMode = syncPrefs.getString(_chatModePrefsKey)?.trim();
+      restoredChatMode = switch (savedMode) {
+        'ask' => RoxumChatMode.ask,
+        'plan' => RoxumChatMode.plan,
+        _ => RoxumChatMode.agent,
+      };
+    } catch (_) {}
     _restoreSessions(prefsKey);
     Future.microtask(_restoreToolSelections);
     Future.microtask(_restoreThinkingEffort);
@@ -608,6 +625,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     return RoxumChatState(
       sessions: [initialSession],
       currentSessionId: initialId,
+      chatMode: restoredChatMode,
+      selectedModelId: restoredModelId,
       toolSelections: normalizeAgenticToolSelections(null),
     );
   }
@@ -616,6 +635,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   static const String _thinkingPrefsKey = 'roxum_thinking_effort';
   static const String _cliAgentPrefsKey = 'roxum_cli_agent';
   static const String _subagentModelPrefsKey = 'roxum_subagent_model_id';
+  static const String _selectedModelPrefsKey = 'roxum_selected_model_id';
+  static const String _chatModePrefsKey = 'roxum_chat_mode';
 
   Future<void> _restoreSubagentModel() async {
     try {
@@ -1002,10 +1023,16 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
 
   void setChatMode(RoxumChatMode mode) {
     state = state.copyWith(chatMode: mode);
+    try {
+      ref.read(sharedPreferencesProvider).setString(_chatModePrefsKey, mode.name);
+    } catch (_) {}
   }
 
   void selectModel(String modelId) {
     state = state.copyWith(selectedModelId: modelId);
+    try {
+      ref.read(sharedPreferencesProvider).setString(_selectedModelPrefsKey, modelId);
+    } catch (_) {}
   }
 
   void toggleTool(String toolName, bool enabled) {
@@ -2060,6 +2087,43 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       }
     }
     try {
+      final cluster = ref.read(localClusterProvider);
+      final clusterUrl = cluster.activeClusterBaseUrl;
+      if (clusterUrl != null && clusterUrl.isNotEmpty) {
+        const clusterOptId = 'local-cluster:active';
+        if (seen.add(clusterOptId)) {
+          final modelLabel = cluster.masterModelName?.isNotEmpty == true
+              ? cluster.masterModelName!
+              : 'llama-server';
+          final peersCount = cluster.activeRpcPeers.length;
+          out.add(
+            RoxumModelOption(
+              id: clusterOptId,
+              name: peersCount > 0
+                  ? '$modelLabel (Кластер ${1 + peersCount} устр.)'
+                  : '$modelLabel (Local Server)',
+              provider: 'AI Cluster (LAN)',
+              url: clusterUrl,
+              apiKey: '',
+              model: modelLabel,
+              method: RoxumToolCallingMethod.openAiCompatible,
+              isFree: true,
+              metadata: RoxumModelMetadata(
+                contextLength: cluster.contextSize,
+                supportsTools: true,
+                supportsVision: cluster.masterHasVision,
+                supportsCoding: true,
+                isFree: true,
+                displayName: peersCount > 0
+                    ? '$modelLabel (Кластер ${1 + peersCount} устр.)'
+                    : '$modelLabel (Local Server)',
+              ),
+            ),
+          );
+        }
+      }
+    } catch (_) {}
+    try {
       final localModels = ref.read(localModelStoreProvider).models;
       for (final lm in localModels) {
         if (lm.type == LocalModelType.imageModel || !lm.isDownloaded) continue;
@@ -2078,7 +2142,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             metadata: RoxumModelMetadata(
               contextLength: lm.contextSize,
               supportsTools: false,
-              supportsVision: false,
+              supportsVision: lm.isVision,
               supportsCoding: lm.name.toLowerCase().contains('coder') ||
                   lm.name.toLowerCase().contains('deepseek') ||
                   lm.name.toLowerCase().contains('qwen'),
@@ -2099,18 +2163,27 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final discovered = await RoxumAiClient.fetchAllProviderModels(settings);
       final latestSettings = ref.read(settingsProvider);
       final base = RoxumModelOption.fromSettings(latestSettings);
+      final currentId = state.selectedModelId;
+      final isLocalOrCluster = currentId != null &&
+          (currentId.startsWith('local-gguf:') ||
+              currentId.startsWith('local-cluster:'));
+      final allLocal = availableModels(latestSettings);
       final currentValid =
-          state.selectedModelId != null &&
-          (discovered.any((m) => m.id == state.selectedModelId) ||
-              base.any((m) => m.id == state.selectedModelId));
+          currentId != null &&
+          (isLocalOrCluster ||
+              discovered.any((m) => m.id == currentId) ||
+              base.any((m) => m.id == currentId) ||
+              allLocal.any((m) => m.id == currentId));
       state = state.copyWith(
         discoveredCustomModels: discovered,
         isRefreshingModels: false,
         selectedModelId: currentValid
-            ? state.selectedModelId
+            ? currentId
             : (discovered.isNotEmpty
                   ? discovered.first.id
-                  : (base.isNotEmpty ? base.first.id : null)),
+                  : (base.isNotEmpty
+                        ? base.first.id
+                        : (allLocal.isNotEmpty ? allLocal.first.id : null))),
       );
     } catch (e) {
       TalkerService.warning('[RoxumChat] Failed to fetch provider models: $e');

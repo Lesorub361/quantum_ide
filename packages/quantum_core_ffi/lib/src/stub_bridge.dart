@@ -179,4 +179,15 @@ class QuantumCoreBridge {
   }) async => null;
 
   Uint32List? highlightLinePackedSync(String langId, String line) => null;
+
+  Future<QcSysmonSnapshot?> sysmonSnapshot({bool includeAll = false}) async =>
+      null;
+
+  Future<QcClusterScanResult?> clusterScanLan({
+    String subnetPrefix = '',
+    int rpcPort = 50052,
+    int llamaPort = 8080,
+    int timeoutMs = 200,
+    List<String> extraHosts = const [],
+  }) async => null;
 }

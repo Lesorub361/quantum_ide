@@ -2,11 +2,13 @@ pub mod adb;
 pub mod ast;
 pub mod audit;
 pub mod binary;
+pub mod cluster;
 pub mod diff;
 pub mod fuzzy;
 pub mod highlight;
 pub mod intel;
 pub mod search;
+pub mod sysmon;
 pub mod vt_batch;
 
 use std::ffi::{CStr, CString};
@@ -462,6 +464,26 @@ pub unsafe extern "C" fn qc_highlight_line_packed(
         }
         _ => std::ptr::null_mut(),
     }
+}
+
+/// Native Linux/Android `/proc` + `/sys` system & process telemetry snapshot.
+#[no_mangle]
+pub unsafe extern "C" fn qc_sysmon_snapshot_json(include_all: u8) -> *mut c_char {
+    ffi_guard(|| json_ok(&sysmon::run_sysmon_snapshot(include_all != 0)))
+}
+
+/// Parallel Rayon LAN scanner for distributed multi-device `llama.cpp` RPC clusters.
+#[no_mangle]
+pub unsafe extern "C" fn qc_cluster_scan_lan_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<cluster::ClusterScanRequest>(raw) {
+            Ok(req) => json_ok(&cluster::run_cluster_scan(req)),
+            Err(e) => json_err(&format!("Invalid cluster scan request JSON: {e}")),
+        }
+    })
 }
 
 #[cfg(test)]

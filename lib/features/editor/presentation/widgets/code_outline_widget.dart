@@ -4,6 +4,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:path/path.dart' as p;
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 
@@ -66,7 +67,31 @@ class _CodeOutlineWidgetState extends ConsumerState<CodeOutlineWidget> {
       final file = File(activeFile);
       if (await file.exists()) {
         final content = await file.readAsString();
-        final items = _parseContent(content, p.extension(activeFile));
+        List<OutlineItem> items = const [];
+        // Prefer native Rust polyglot AST outline (15+ languages, zero Dart regex).
+        final rustOutline = await QuantumCoreBridge.instance.outline(
+          activeFile,
+          content: content,
+        );
+        if (rustOutline != null && rustOutline.ok && rustOutline.symbols.isNotEmpty) {
+          items = [
+            for (final sym in rustOutline.symbols)
+              OutlineItem(
+                name: sym.parent != null && sym.parent!.isNotEmpty
+                    ? '${sym.parent}.${sym.name}'
+                    : sym.name,
+                type: switch (sym.kind) {
+                  'class' || 'struct' || 'enum' || 'mixin' || 'interface' || 'trait' =>
+                    'class',
+                  'method' || 'function' || 'constructor' => 'method',
+                  _ => 'field',
+                },
+                lineNumber: (sym.startLine - 1).clamp(0, 1000000),
+              ),
+          ];
+        } else {
+          items = _parseContent(content, p.extension(activeFile));
+        }
         if (mounted) {
           setState(() {
             _outlineItems = items;

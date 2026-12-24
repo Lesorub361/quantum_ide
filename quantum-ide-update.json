@@ -1,31 +1,31 @@
 {
-  "versionCode": 9031,
-  "versionName": "2.3.1",
-  "notes": "## 2.3.1 — 1-Click Installer, In-Editor Quick Fix, Offline Coding AI (Qwen2.5-Coder) & Full QA Fixes\n- **Установка пакетов в 1 клик**:\n  - Добавлена кнопка «Установить всё в 1 клик» в стартовый диалог, баннер на главном экране и раздел «Сборка APK» в менеджере пакетов.\n  - `PackageInstallDialog` получил `autoClose: true` для автоматического перехода к следующему пакету без ручного закрытия и без прерывания очереди при сбое одного пакета.\n  - Исправлено преждевременное кеширование `ProjectRequirementsService`, чтобы диалог недостающих пакетов не замолкал навсегда после отмены.\n- **Быстрые исправления ошибок прямо в редакторе (`Quick Fix` + `AI Fix`)**:\n  - При установке курсора на строку с ошибкой/предупреждением появляется компактная панель диагностики с кнопками `Fix` (LSP `textDocument/codeAction` + `applyWorkspaceEdit`), `AI Fix` (отправляет контекст ошибки в Roxum Agent) и `pub get` (для ошибок `Target of URI doesn't exist`).\n  - В контекстное меню редактора добавлен пункт `Quick Fix (LSP / AI)`.\n  - В нижней панели «Проблемы» клик по ошибке теперь переходит на точную строку и столбец (а не в начало файла), и добавлен баннер `flutter pub get` в 1 клик.\n- **Локальное ИИ для кодинга прямо на телефоне (`llama.cpp` + Roxum IDE)**:\n  - Добавлены проверенные пресеты `Qwen2.5-Coder` (`0.5B`, `1.5B`, `3B` Q4_K_M GGUF) с рабочими ссылками HuggingFace.\n  - Скачанные локальные `.gguf` модели теперь напрямую доступны внутри Roxum AI (ассистента редактора кода) без API-ключей, а в окне «Провайдеры AI» появилась быстрая кнопка перехода к локальным GGUF моделям.\n  - Исправлен баг в `LocalAIProvider`, когда промпты для кода вида `create ...` / `generate ...` перехватывались генератором картинок вместо локальной LLM.\n  - В `LocalModelsScreen` теперь отображаются ошибки скачивания/загрузки, сброшено ложное состояние `isLoadedInRam` после перезапуска, а карточки без URL больше не «молчат» при нажатии.\n- **Исправления навигации и стабильности**:\n  - Возвращён недостижимый раздел «Сборка APK» (`apk_build`) в хабе менеджера пакетов и чип `APK Build` в терминальной панели пакетов.\n  - Исправлены индексы вкладок для кнопок плагинов (`liveShare: 10`, `appLogs: 13`) в `editor_page.dart`.\n  - Убрана ошибка `flutter_background_service_android` («only main isolate») при старте: сервис теперь инициализируется лениво только при реально включённом Telegram Relay с `autoStartOnBoot: false`.",
+  "versionCode": 9040,
+  "versionName": "2.4.0",
+  "notes": "## 2.4.0 — Native Rust Live Task Manager, Distributed Multi-Phone AI Cluster (llama.cpp RPC), Root AI Agent & Chat Fixes\n- **Живой Диспетчер задач на Rust (`sysmon.rs` → `status_bar.dart`)**:\n  - Новый нативный Rust-сканер `/proc` и `/sys` (`qc_sysmon_snapshot_json`) без запуска `ps` (~1–2 мс): живой авто-опрос каждые 1.5с (`RUST LIVE`), поиск, сортировка (CPU/RAM/Имя/PID), переключение «IDE / Все ОС», детальная карточка процесса с командой и `Root Kill`.\n  - Новые живые градиентные графики (sparklines) нагрузки CPU, RAM и GPU + температура SoC, потоки, swap и аптайм.\n- **Распределённый AI-Кластер (объединение телефонов + Linux/Android локальное ИИ)**:\n  - Новый параллельный Rust LAN-сканер (`cluster.rs` → `qc_cluster_scan_lan_json`) на Rayon: находит все телефоны с `rpc-server` (`:50052`) и `llama-server` (`:8080`) в Wi-Fi подсети `/24` за ~300 мс.\n  - Новый экран **AI-Кластер** (`ai_cluster_screen.dart`) и сервис (`local_cluster_service.dart`): 1 клик запускает режим **Донора (RPC Worker)** на дополнительных телефонах и **Главный узел (`llama-server --rpc ...`)** на основном телефоне или ПК Linux — веса больших моделей делятся между CPU, GPU (Vulkan) и RAM всех устройств!\n  - Добавлен пакет в 1 клик `llama-cpp-cluster` (собирает `llama-server` + `rpc-server` с `-DGGML_RPC=ON` и авто-Vulkan) и проверенные модели **Qwen2.5-Coder (7B / 14B / 32B)**, **DeepSeek-R1 14B** и **Qwen2.5-VL (3B / 7B + Vision mmproj)**.\n  - Локальные GGUF-модели теперь полноценно работают и на Linux/Desktop (через `llama-server`), и на Android, а запущенный кластер автоматически появляется в чате **Roxum AI** с поддержкой Tools & Vision.\n- **Чат AI: выбор провайдера, сохранение модели, единые режимы и Root-права агента**:\n  - В окне выбора модели добавлена панель фильтров по провайдерам (1 тап — только модели нужного провайдера, больше не нужно листать сотни чужих моделей).\n  - Исправлено сохранение выбранной модели и режима (`selectedModelId`, `chatMode`) между перезапусками приложения.\n  - Полностью синхронизированы режимы агента между Настройками и Чатом (`Agent`, `Plan`, `Ask` + `Claude Code`, `Antigravity CLI`, `DeepSeek Harness`).\n  - Добавлены опциональные **Root-права для AI-агента** (`runRootCommand` / `asRoot: true` через Magisk `su` / Shizuku на Android и `sudo` на Linux) с переключателем в Настройках и Чате.\n- **Ускорение на Rust + все скрытые инструменты в Command Palette**:\n  - Панель структуры файла (`CodeOutlineWidget`) переведена на нативный полиглотный Rust AST (`qc_outline_json`).\n  - Все скрытые ранее экраны (`REST Client`, `SQLite Viewer`, `SFTP`, `DevTools`, `Network Inspector`, `Release Studio`, `Asset Studio`, `Services Hub`, `Servers`, `PocketStrike`, `AI-Кластер`) выведены в Command Palette прямо внутри редактора.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.3.1/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.0/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.3.1/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.0/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.3.1/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.0/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.3.1/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.0/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "2.3.1",
-  "buildNumber": 9031,
-  "tag_name": "v2.3.1",
-  "releaseNotes": "Релиз v2.3.1: установка пакетов в 1 клик, Quick Fix / AI Fix по нажатию на ошибку в коде, оффлайн-ИИ для кодинга (Qwen2.5-Coder 0.5B/1.5B/3B) подключённый прямо в Roxum AI, исправление перехода по ошибкам и бага background-сервиса."
+  "version": "2.4.0",
+  "buildNumber": 9040,
+  "tag_name": "v2.4.0",
+  "releaseNotes": "Релиз v2.4.0: живой Диспетчер задач на Rust с графиками, распределённый AI-кластер на несколько телефонов/Linux (llama.cpp RPC + Qwen2.5-Coder 7B–32B + Qwen2.5-VL Vision), выбор провайдера и сохранение модели в чате, единые режимы агента + Root-права агента, Rust AST Outline и все скрытые инструменты в Command Palette."
 }

@@ -9,8 +9,10 @@ import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/gemini_status_sheet.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
+import 'package:quantum_ide/features/local_models/data/local_cluster_service.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_store.dart';
+import 'package:quantum_ide/features/local_models/ui/ai_cluster_screen.dart';
 import 'package:quantum_ide/features/settings/ui/local_models_screen.dart';
 
 Future<void> showAiConnectionsSheet(BuildContext context, WidgetRef ref) {
@@ -379,6 +381,7 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
                   Builder(
                     builder: (context) {
                       final localState = ref.watch(localModelStoreProvider);
+                      final cluster = ref.watch(localClusterProvider);
                       final downloadedCount = localState.models
                           .where(
                             (m) =>
@@ -400,50 +403,91 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
                             ),
                           ),
                         ),
-                        child: Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(
-                              LucideIcons.cpu,
-                              size: 18,
-                              color: theme.colorScheme.primary,
+                            Row(
+                              children: [
+                                Icon(
+                                  LucideIcons.cpu,
+                                  size: 18,
+                                  color: theme.colorScheme.primary,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'Локальные GGUF & AI-Кластер',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      Text(
+                                        cluster.masterServerRunning
+                                            ? 'Кластер активен (${cluster.masterModelName ?? 'llama-server'}) · узлов: ${1 + cluster.activeRpcPeers.length}'
+                                            : (downloadedCount > 0
+                                                ? 'Скачано: $downloadedCount • Qwen2.5-Coder (до 32B) & Vision'
+                                                : 'Qwen2.5-Coder 0.5B–32B, Qwen2.5-VL (Vision), кластер телефонов по Wi-Fi'),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: theme
+                                              .colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Text(
-                                    'Локальные GGUF модели (Offline)',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: FilledButton.tonalIcon(
+                                    onPressed: () {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) =>
+                                              const LocalModelsScreen(),
+                                        ),
+                                      );
+                                    },
+                                    icon: const Icon(
+                                      LucideIcons.download,
+                                      size: 14,
+                                    ),
+                                    label: const Text(
+                                      'Модели',
+                                      style: TextStyle(fontSize: 12),
                                     ),
                                   ),
-                                  Text(
-                                    downloadedCount > 0
-                                        ? 'Скачано: $downloadedCount • Qwen2.5-Coder, DeepSeek, Llama'
-                                        : 'Qwen2.5-Coder (0.5B / 1.5B / 3B) прямо на телефоне без API ключа',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: FilledButton.icon(
+                                    onPressed: () {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) =>
+                                              const AiClusterScreen(),
+                                        ),
+                                      );
+                                    },
+                                    icon: const Icon(
+                                      LucideIcons.network,
+                                      size: 14,
+                                    ),
+                                    label: const Text(
+                                      'AI-Кластер',
+                                      style: TextStyle(fontSize: 12),
                                     ),
                                   ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            FilledButton.tonal(
-                              onPressed: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => const LocalModelsScreen(),
-                                  ),
-                                );
-                              },
-                              child: const Text(
-                                'Модели',
-                                style: TextStyle(fontSize: 12),
-                              ),
+                                ),
+                              ],
                             ),
                           ],
                         ),

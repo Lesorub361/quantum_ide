@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:code_forge/code_forge.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/cursor_position_builder.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -429,17 +431,230 @@ class _SystemSheet extends ConsumerStatefulWidget {
 }
 
 class _SystemSheetState extends ConsumerState<_SystemSheet> {
-  int _selectedTab = 0; // 0: Процессы и пакеты, 1: Производительность
+  int _selectedTab = 0; // 0: Процессы, 1: Нагрузка (графики)
   String _selectedCategory = 'Все';
+  String _sortBy = 'cpu'; // 'cpu' | 'ram' | 'name' | 'pid'
+  bool _showAllProcesses = false;
+  bool _liveAutoRefresh = true;
+  String _searchQuery = '';
+  Timer? _liveTimer;
+  final TextEditingController _searchCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        ref.read(systemStatsProvider.notifier).refreshProcesses();
-      }
+      if (!mounted) return;
+      _pollNow();
+      _liveTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) {
+        if (mounted && _liveAutoRefresh) {
+          _pollNow();
+        }
+      });
     });
+  }
+
+  @override
+  void dispose() {
+    _liveTimer?.cancel();
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  void _pollNow() {
+    ref
+        .read(systemStatsProvider.notifier)
+        .refreshProcesses(includeAll: _showAllProcesses);
+  }
+
+  String _formatUptime(int secs) {
+    if (secs <= 0) return '—';
+    final d = secs ~/ 86400;
+    final h = (secs % 86400) ~/ 3600;
+    final m = (secs % 3600) ~/ 60;
+    if (d > 0) return '${d}д ${h}ч ${m}м';
+    if (h > 0) return '${h}ч ${m}м';
+    return '${m}м ${secs % 60}с';
+  }
+
+  void _showProcessDetails(BuildContext context, SystemProcessItem proc) {
+    final isSelf = proc.pid == pid;
+    final cs = Theme.of(context).colorScheme;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: cs.surfaceContainerHigh,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    _getCategoryIcon(proc.category),
+                    size: 18,
+                    color: _getCategoryColor(proc.category),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      proc.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cs.primary.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      'PID ${proc.pid}',
+                      style: GoogleFonts.jetBrainsMono(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: cs.primary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  _metaBadge(ctx, 'CPU ${proc.cpuPercent.toStringAsFixed(1)}%'),
+                  _metaBadge(ctx, 'RAM ${proc.ramFormatted}'),
+                  _metaBadge(ctx, 'Потоков: ${proc.threads}'),
+                  if (proc.ppid > 0) _metaBadge(ctx, 'PPID ${proc.ppid}'),
+                  if (proc.procState.isNotEmpty)
+                    _metaBadge(ctx, 'State: ${proc.procState}'),
+                  _metaBadge(ctx, proc.category),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHighest.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: SelectableText(
+                  proc.command,
+                  style: GoogleFonts.jetBrainsMono(
+                    fontSize: 11,
+                    color: cs.onSurface.withValues(alpha: 0.85),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: proc.command));
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Команда процесса скопирована'),
+                          duration: Duration(seconds: 1),
+                        ),
+                      );
+                    },
+                    icon: const Icon(LucideIcons.copy, size: 14),
+                    label: const Text('Копировать'),
+                  ),
+                  const Spacer(),
+                  if (!isSelf) ...[
+                    FilledButton.tonalIcon(
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        await ref
+                            .read(systemStatsProvider.notifier)
+                            .killProcess(proc.pid);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Процесс ${proc.name} (PID ${proc.pid}) остановлен',
+                              ),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        }
+                      },
+                      icon: const Icon(LucideIcons.x, size: 14),
+                      label: const Text('Снять'),
+                    ),
+                    if (Platform.isAndroid) ...[
+                      const SizedBox(width: 6),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.redAccent,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () async {
+                          Navigator.pop(ctx);
+                          await ref
+                              .read(systemStatsProvider.notifier)
+                              .killProcess(proc.pid, forceRoot: true);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'SIGKILL (Root/Shizuku) отправлен PID ${proc.pid}',
+                                ),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(LucideIcons.shield_alert, size: 14),
+                        label: const Text('Root Kill'),
+                      ),
+                    ],
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _metaBadge(BuildContext context, String text) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: cs.onSurface.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        text,
+        style: GoogleFonts.jetBrainsMono(
+          fontSize: 10.5,
+          color: cs.onSurface.withValues(alpha: 0.8),
+        ),
+      ),
+    );
   }
 
   IconData _getCategoryIcon(String category) {
@@ -495,7 +710,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
   Widget _row(String label, String value, double usage, IconData icon) {
     final color = _SystemStatsChip.loadColor(usage);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 7),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -503,17 +718,14 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
             children: [
               Icon(icon, size: 15, color: color),
               const SizedBox(width: 8),
-              // Expanded label + ellipsized value: long label/value pairs
-              // ("Память устройства (Свободно / Всего)" + "Свободно 1.5 / 3.6 GB")
-              // used to overflow past the right edge and collide.
               Expanded(
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
-                    fontSize: 13,
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+                    fontSize: 12.5,
+                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.75),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -526,7 +738,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.end,
                   style: GoogleFonts.jetBrainsMono(
-                    fontSize: 12.5,
+                    fontSize: 12,
                     color: color,
                     fontWeight: FontWeight.bold,
                   ),
@@ -534,7 +746,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
@@ -549,236 +761,601 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final stats = ref.watch(systemStatsProvider);
-    final high = stats.cpuUsage > 0.85 || stats.ramUsage > 0.85;
-
-    // Filter processes by category
-    final processes = stats.processes.where((p) {
-      if (_selectedCategory == 'Все') return true;
-      return p.category == _selectedCategory;
-    }).toList();
-
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+  Widget _metricPill(
+    BuildContext context, {
+    required String title,
+    required String value,
+    required Color color,
+    required IconData icon,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color.withValues(alpha: 0.25)),
+        ),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // ── Header (Windows Task Manager style) ──
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: Colors.cyanAccent.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(
-                    LucideIcons.activity,
-                    size: 18,
-                    color: Colors.cyanAccent,
-                  ),
-                ),
-                const SizedBox(width: 10),
+                Icon(icon, size: 11, color: color),
+                const SizedBox(width: 4),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Диспетчер задач',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          fontSize: 15,
-                          color: Theme.of(context).colorScheme.onSurface,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        'Процессы и пакеты',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          fontSize: 10.5,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  tooltip: AppLocalizations.of(context)!.scrAuto198429,
-                  onPressed: () =>
-                      ref.read(systemStatsProvider.notifier).refreshProcesses(),
-                  icon: Icon(
-                    LucideIcons.refresh_cw,
-                    size: 15,
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Очистить ОЗУ',
-                  onPressed: () async {
-                    await ref
-                        .read(systemStatsProvider.notifier)
-                        .freeBackgroundMemory(force: true);
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Фоновые демоны сборки (Gradle/Kotlin/Dart) остановлены, ОЗУ очищено',
-                          ),
-                          duration: Duration(seconds: 2),
-                        ),
-                      );
-                    }
-                  },
-                  icon: const Icon(
-                    LucideIcons.sparkles,
-                    size: 16,
-                    color: Colors.cyanAccent,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSurface.withValues(alpha: 0.6),
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-
-            // ── Navigation Tabs: Процессы и пакеты | Производительность ──
-            Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.04),
-                borderRadius: BorderRadius.circular(10),
+            const SizedBox(height: 3),
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.jetBrainsMono(
+                fontSize: 12.5,
+                fontWeight: FontWeight.bold,
+                color: color,
               ),
-              padding: const EdgeInsets.all(3),
-              child: Row(
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sparklineCard(
+    BuildContext context, {
+    required String title,
+    required String value,
+    required String subtitle,
+    required List<double> samples,
+    required Color color,
+    required IconData icon,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: cs.onSurface.withValues(alpha: 0.035),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.22)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 14, color: color),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: cs.onSurface,
+                  ),
+                ),
+              ),
+              Text(
+                value,
+                style: GoogleFonts.jetBrainsMono(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+              fontSize: 10.5,
+              color: cs.onSurface.withValues(alpha: 0.52),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 46,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: _LiveSparklinePainter(samples: samples, color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stats = ref.watch(systemStatsProvider);
+    final cs = Theme.of(context).colorScheme;
+    final high = stats.cpuUsage > 0.85 || stats.ramUsage > 0.85;
+    final q = _searchQuery.trim().toLowerCase();
+
+    final processes = stats.processes.where((p) {
+      if (_selectedCategory != 'Все' && p.category != _selectedCategory) {
+        return false;
+      }
+      if (q.isNotEmpty) {
+        final match = p.name.toLowerCase().contains(q) ||
+            p.command.toLowerCase().contains(q) ||
+            p.category.toLowerCase().contains(q) ||
+            '${p.pid}'.contains(q);
+        if (!match) return false;
+      }
+      return true;
+    }).toList();
+
+    processes.sort((a, b) => switch (_sortBy) {
+      'ram' => b.rssBytes.compareTo(a.rssBytes),
+      'name' => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      'pid' => a.pid.compareTo(b.pid),
+      _ => b.cpuPercent.compareTo(a.cpuPercent) != 0
+          ? b.cpuPercent.compareTo(a.cpuPercent)
+          : b.rssBytes.compareTo(a.rssBytes),
+    });
+
+    return SafeArea(
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.82,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: cs.onSurface.withValues(alpha: 0.24),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              // ── Header (Native Rust Live Task Manager) ──
+              Row(
                 children: [
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () => setState(() => _selectedTab = 0),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        decoration: BoxDecoration(
-                          color: _selectedTab == 0
-                              ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              LucideIcons.list,
-                              size: 14,
-                              color: _selectedTab == 0
-                                  ? Colors.cyanAccent
-                                  : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                'Процессы (${stats.processes.length})',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(
-                                  fontSize: 12,
-                                  fontWeight: _selectedTab == 0
-                                      ? FontWeight.bold
-                                      : FontWeight.w500,
-                                  color: _selectedTab == 0
-                                      ? Colors.white
-                                      : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                  Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.cyanAccent.withValues(alpha: 0.22),
+                          const Color(0xFF6366F1).withValues(alpha: 0.22),
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: Colors.cyanAccent.withValues(alpha: 0.35),
                       ),
                     ),
+                    child: const Icon(
+                      LucideIcons.activity,
+                      size: 18,
+                      color: Colors.cyanAccent,
+                    ),
                   ),
+                  const SizedBox(width: 10),
                   Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: () => setState(() => _selectedTab = 1),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        decoration: BoxDecoration(
-                          color: _selectedTab == 1
-                              ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           children: [
-                            Icon(
-                              LucideIcons.gauge,
-                              size: 14,
-                              color: _selectedTab == 1
-                                  ? Colors.cyanAccent
-                                  : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-                            ),
-                            const SizedBox(width: 4),
                             Flexible(
                               child: Text(
-                                'Нагрузка',
+                                'Диспетчер задач',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.inter(
-                                  fontSize: 12,
-                                  fontWeight: _selectedTab == 1
-                                      ? FontWeight.bold
-                                      : FontWeight.w500,
-                                  color: _selectedTab == 1
-                                      ? Colors.white
-                                      : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                                  fontSize: 15.5,
+                                  color: cs.onSurface,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: (_liveAutoRefresh
+                                        ? Colors.greenAccent
+                                        : Colors.amberAccent)
+                                    .withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: (_liveAutoRefresh
+                                          ? Colors.greenAccent
+                                          : Colors.amberAccent)
+                                      .withValues(alpha: 0.45),
+                                ),
+                              ),
+                              child: Text(
+                                stats.usingRustSysmon
+                                    ? (_liveAutoRefresh ? 'RUST LIVE' : 'RUST PAUSE')
+                                    : (_liveAutoRefresh ? 'LIVE' : 'PAUSE'),
+                                style: GoogleFonts.jetBrainsMono(
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: _liveAutoRefresh
+                                      ? Colors.greenAccent
+                                      : Colors.amberAccent,
                                 ),
                               ),
                             ),
                           ],
                         ),
-                      ),
+                        Text(
+                          '${stats.totalProcesses > 0 ? stats.totalProcesses : stats.processes.length} процессов'
+                          '${stats.totalThreads > 0 ? ' · ${stats.totalThreads} потоков' : ''}'
+                          '${stats.tempCelsius > 0 ? ' · ${stats.tempCelsius.toStringAsFixed(0)}°C' : ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 10.5,
+                            color: cs.onSurface.withValues(alpha: 0.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: _liveAutoRefresh ? 'Пауза автообновления' : 'Возобновить Live',
+                    onPressed: () =>
+                        setState(() => _liveAutoRefresh = !_liveAutoRefresh),
+                    icon: Icon(
+                      _liveAutoRefresh ? LucideIcons.pause : LucideIcons.play,
+                      size: 15,
+                      color: _liveAutoRefresh
+                          ? Colors.greenAccent
+                          : Colors.amberAccent,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Очистить ОЗУ (убить фоновые демоны сборки)',
+                    onPressed: () async {
+                      await ref
+                          .read(systemStatsProvider.notifier)
+                          .freeBackgroundMemory(force: true);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Фоновые демоны сборки (Gradle/Kotlin/Dart) остановлены, ОЗУ очищено',
+                            ),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      }
+                    },
+                    icon: const Icon(
+                      LucideIcons.sparkles,
+                      size: 16,
+                      color: Colors.cyanAccent,
                     ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 10),
+              const SizedBox(height: 10),
 
-            // ── Content View ──
-            if (_selectedTab == 0) ...[
-              // Quick category chips
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+              // ── Live Summary Strip (CPU / RAM / GPU / Temp) ──
+              Row(
+                children: [
+                  _metricPill(
+                    context,
+                    title: 'CPU',
+                    value: '${(stats.cpuUsage * 100).toStringAsFixed(0)}%',
+                    color: _SystemStatsChip.loadColor(stats.cpuUsage),
+                    icon: LucideIcons.cpu,
+                  ),
+                  const SizedBox(width: 6),
+                  _metricPill(
+                    context,
+                    title: 'RAM',
+                    value: '${stats.deviceRamUsedGB.toStringAsFixed(1)}/${stats.ramTotalGB.toStringAsFixed(0)}G',
+                    color: _SystemStatsChip.loadColor(stats.deviceRamUsage),
+                    icon: LucideIcons.memory_stick,
+                  ),
+                  const SizedBox(width: 6),
+                  _metricPill(
+                    context,
+                    title: 'GPU',
+                    value: '${(stats.gpuUsage * 100).toStringAsFixed(0)}%',
+                    color: _SystemStatsChip.loadColor(stats.gpuUsage),
+                    icon: LucideIcons.zap,
+                  ),
+                  const SizedBox(width: 6),
+                  _metricPill(
+                    context,
+                    title: 'IDE',
+                    value: stats.appRamFormatted,
+                    color: Colors.cyanAccent,
+                    icon: LucideIcons.code,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+
+              // ── Navigation Tabs: Процессы | Производительность ──
+              Container(
+                decoration: BoxDecoration(
+                  color: cs.onSurface.withValues(alpha: 0.04),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                padding: const EdgeInsets.all(3),
                 child: Row(
-                  children:
-                      [
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => setState(() => _selectedTab = 0),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            color: _selectedTab == 0
+                                ? cs.onSurface.withValues(alpha: 0.1)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                LucideIcons.list,
+                                size: 14,
+                                color: _selectedTab == 0
+                                    ? Colors.cyanAccent
+                                    : cs.onSurface.withValues(alpha: 0.6),
+                              ),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  'Процессы (${processes.length})',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    fontWeight: _selectedTab == 0
+                                        ? FontWeight.bold
+                                        : FontWeight.w500,
+                                    color: _selectedTab == 0
+                                        ? cs.onSurface
+                                        : cs.onSurface.withValues(alpha: 0.6),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => setState(() => _selectedTab = 1),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            color: _selectedTab == 1
+                                ? cs.onSurface.withValues(alpha: 0.1)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                LucideIcons.gauge,
+                                size: 14,
+                                color: _selectedTab == 1
+                                    ? Colors.cyanAccent
+                                    : cs.onSurface.withValues(alpha: 0.6),
+                              ),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  'Графики и железо',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    fontWeight: _selectedTab == 1
+                                        ? FontWeight.bold
+                                        : FontWeight.w500,
+                                    color: _selectedTab == 1
+                                        ? cs.onSurface
+                                        : cs.onSurface.withValues(alpha: 0.6),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              if (_selectedTab == 0) ...[
+                // Search + All/IDE scope switch
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 34,
+                        child: TextField(
+                          controller: _searchCtrl,
+                          onChanged: (v) => setState(() => _searchQuery = v),
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            color: cs.onSurface,
+                          ),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: 'Поиск процесса, PID, команды...',
+                            hintStyle: GoogleFonts.inter(
+                              fontSize: 11.5,
+                              color: cs.onSurface.withValues(alpha: 0.4),
+                            ),
+                            prefixIcon: Icon(
+                              LucideIcons.search,
+                              size: 14,
+                              color: cs.onSurface.withValues(alpha: 0.45),
+                            ),
+                            suffixIcon: _searchQuery.isNotEmpty
+                                ? IconButton(
+                                    padding: EdgeInsets.zero,
+                                    icon: const Icon(LucideIcons.x, size: 13),
+                                    onPressed: () {
+                                      _searchCtrl.clear();
+                                      setState(() => _searchQuery = '');
+                                    },
+                                  )
+                                : null,
+                            filled: true,
+                            fillColor: cs.onSurface.withValues(alpha: 0.045),
+                            contentPadding:
+                                const EdgeInsets.symmetric(vertical: 8),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () {
+                        setState(() => _showAllProcesses = !_showAllProcesses);
+                        _pollNow();
+                      },
+                      child: Container(
+                        height: 34,
+                        padding: const EdgeInsets.symmetric(horizontal: 9),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: _showAllProcesses
+                              ? Colors.cyanAccent.withValues(alpha: 0.18)
+                              : cs.onSurface.withValues(alpha: 0.05),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: _showAllProcesses
+                                ? Colors.cyanAccent.withValues(alpha: 0.5)
+                                : cs.onSurface.withValues(alpha: 0.08),
+                          ),
+                        ),
+                        child: Text(
+                          _showAllProcesses ? 'Все ОС' : 'IDE',
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: _showAllProcesses
+                                ? Colors.cyanAccent
+                                : cs.onSurface.withValues(alpha: 0.7),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 7),
+
+                // Category chips + sort bar
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final s in const [
+                        ('cpu', 'CPU ↓'),
+                        ('ram', 'RAM ↓'),
+                        ('name', 'A-Z'),
+                        ('pid', 'PID'),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 5),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(6),
+                            onTap: () => setState(() => _sortBy = s.$1),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _sortBy == s.$1
+                                    ? const Color(0xFF6366F1)
+                                        .withValues(alpha: 0.24)
+                                    : cs.onSurface.withValues(alpha: 0.04),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: _sortBy == s.$1
+                                      ? const Color(0xFF818CF8)
+                                          .withValues(alpha: 0.6)
+                                      : Colors.transparent,
+                                ),
+                              ),
+                              child: Text(
+                                s.$2,
+                                style: GoogleFonts.jetBrainsMono(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: _sortBy == s.$1
+                                      ? const Color(0xFFC7D2FE)
+                                      : cs.onSurface.withValues(alpha: 0.55),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      Container(
+                        width: 1,
+                        height: 16,
+                        margin: const EdgeInsets.symmetric(horizontal: 5),
+                        color: cs.onSurface.withValues(alpha: 0.12),
+                      ),
+                      for (final cat in const [
                         'Все',
+                        'IDE',
                         'Сборка',
                         'Компилятор',
                         'Языковой сервер',
+                        'ИИ / Нейросеть',
                         'ИИ / Агент',
                         'Песочница',
                         'Терминал',
-                      ].map((cat) {
-                        final isSel = _selectedCategory == cat;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 6),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 5),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(6),
                             onTap: () =>
@@ -789,12 +1366,12 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: isSel
+                                color: _selectedCategory == cat
                                     ? Colors.cyanAccent.withValues(alpha: 0.18)
-                                    : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.05),
+                                    : cs.onSurface.withValues(alpha: 0.05),
                                 borderRadius: BorderRadius.circular(6),
                                 border: Border.all(
-                                  color: isSel
+                                  color: _selectedCategory == cat
                                       ? Colors.cyanAccent.withValues(alpha: 0.5)
                                       : Colors.transparent,
                                 ),
@@ -803,457 +1380,536 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                                 cat,
                                 style: GoogleFonts.inter(
                                   fontSize: 10.5,
-                                  color: isSel
+                                  color: _selectedCategory == cat
                                       ? Colors.cyanAccent
-                                      : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-                                  fontWeight: isSel
+                                      : cs.onSurface.withValues(alpha: 0.6),
+                                  fontWeight: _selectedCategory == cat
                                       ? FontWeight.bold
                                       : FontWeight.normal,
                                 ),
                               ),
                             ),
                           ),
-                        );
-                      }).toList(),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
+                const SizedBox(height: 8),
 
-              // Table header (Windows Task Manager style)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.03),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 5,
-                      child: Text(
-                        'ИМЯ ПРОЦЕССА / ПАКЕТА',
-                        style: GoogleFonts.inter(
-                          fontSize: 9.5,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
-                          fontWeight: FontWeight.bold,
+                // Table header
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: cs.onSurface.withValues(alpha: 0.03),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 5,
+                        child: Text(
+                          'ПРОЦЕСС / PID',
+                          style: GoogleFonts.inter(
+                            fontSize: 9.5,
+                            color: cs.onSurface.withValues(alpha: 0.42),
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        'ЦП (CPU)',
-                        textAlign: TextAlign.right,
-                        style: GoogleFonts.inter(
-                          fontSize: 9.5,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
-                          fontWeight: FontWeight.bold,
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          'CPU',
+                          textAlign: TextAlign.right,
+                          style: GoogleFonts.inter(
+                            fontSize: 9.5,
+                            color: cs.onSurface.withValues(alpha: 0.42),
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
-                    ),
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        'ПАМЯТЬ',
-                        textAlign: TextAlign.right,
-                        style: GoogleFonts.inter(
-                          fontSize: 9.5,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
-                          fontWeight: FontWeight.bold,
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          'ОЗУ',
+                          textAlign: TextAlign.right,
+                          style: GoogleFonts.inter(
+                            fontSize: 9.5,
+                            color: cs.onSurface.withValues(alpha: 0.42),
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    const SizedBox(width: 24), // Space for action button
-                  ],
+                      const SizedBox(width: 30),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
+                const SizedBox(height: 4),
 
-              // Processes List
-              Flexible(
-                child: processes.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 24),
+                // Live Processes List
+                Expanded(
+                  child: processes.isEmpty
+                      ? Center(
                           child: Text(
-                            'Нет активных процессов в данной категории',
+                            'Нет активных процессов по фильтру',
                             style: GoogleFonts.inter(
-                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
+                              color: cs.onSurface.withValues(alpha: 0.42),
                               fontSize: 12,
                             ),
                           ),
-                        ),
-                      )
-                    : ListView.separated(
-                        shrinkWrap: true,
-                        itemCount: processes.length,
-                        separatorBuilder: (_, _) => Divider(
-                          height: 1,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.04),
-                        ),
-                        itemBuilder: (context, idx) {
-                          final proc = processes[idx];
-                          final isSelf = proc.pid == pid;
-                          final catColor = _getCategoryColor(proc.category);
-                          final catIcon = _getCategoryIcon(proc.category);
-                          final cpuColor = _SystemStatsChip.loadColor(
-                            proc.cpuPercent / 100.0,
-                          );
+                        )
+                      : ListView.separated(
+                          itemCount: processes.length,
+                          separatorBuilder: (_, _) => Divider(
+                            height: 1,
+                            color: cs.onSurface.withValues(alpha: 0.045),
+                          ),
+                          itemBuilder: (context, idx) {
+                            final proc = processes[idx];
+                            final isSelf = proc.pid == pid;
+                            final catColor = _getCategoryColor(proc.category);
+                            final catIcon = _getCategoryIcon(proc.category);
+                            final cpuColor = _SystemStatsChip.loadColor(
+                              (proc.cpuPercent / 100.0).clamp(0.0, 1.0),
+                            );
 
-                          return Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 6,
-                              horizontal: 4,
-                            ),
-                            child: Row(
-                              children: [
-                                // Process Icon
-                                Container(
-                                  width: 28,
-                                  height: 28,
-                                  decoration: BoxDecoration(
-                                    color: catColor.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Icon(
-                                    catIcon,
-                                    size: 14,
-                                    color: catColor,
-                                  ),
+                            return InkWell(
+                              borderRadius: BorderRadius.circular(8),
+                              onTap: () => _showProcessDetails(context, proc),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 7,
+                                  horizontal: 4,
                                 ),
-                                const SizedBox(width: 10),
-
-                                // Process Name & Description
-                                Expanded(
-                                  flex: 5,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 28,
+                                      height: 28,
+                                      decoration: BoxDecoration(
+                                        color: catColor.withValues(alpha: 0.13),
+                                        borderRadius: BorderRadius.circular(7),
+                                      ),
+                                      child: Icon(
+                                        catIcon,
+                                        size: 14,
+                                        color: catColor,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 9),
+                                    Expanded(
+                                      flex: 5,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
-                                          Flexible(
-                                            child: Text(
-                                              proc.name,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: GoogleFonts.inter(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w600,
-                                                color: Theme.of(context).colorScheme.onSurface,
+                                          Row(
+                                            children: [
+                                              Flexible(
+                                                child: Text(
+                                                  proc.name,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: GoogleFonts.inter(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: cs.onSurface,
+                                                  ),
+                                                ),
                                               ),
-                                            ),
-                                          ),
-                                          if (isSelf) ...[
-                                            const SizedBox(width: 4),
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
+                                              if (isSelf) ...[
+                                                const SizedBox(width: 4),
+                                                Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
                                                     horizontal: 4,
                                                     vertical: 1,
                                                   ),
-                                              decoration: BoxDecoration(
-                                                color: Colors.cyanAccent
-                                                    .withValues(alpha: 0.15),
-                                                borderRadius:
-                                                    BorderRadius.circular(3),
-                                              ),
-                                              child: Text(
-                                                'Это приложение',
-                                                style: GoogleFonts.inter(
-                                                  fontSize: 8,
-                                                  color: Colors.cyanAccent,
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.cyanAccent
+                                                        .withValues(alpha: 0.16),
+                                                    borderRadius:
+                                                        BorderRadius.circular(3),
+                                                  ),
+                                                  child: Text(
+                                                    'IDE',
+                                                    style: GoogleFonts.inter(
+                                                      fontSize: 8.5,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      color: Colors.cyanAccent,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                          const SizedBox(height: 1),
+                                          Text(
+                                            'PID ${proc.pid} · ${proc.threads}T · ${proc.description}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.inter(
+                                              fontSize: 9.5,
+                                              color: cs.onSurface
+                                                  .withValues(alpha: 0.42),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Expanded(
+                                      flex: 2,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        children: [
+                                          Text(
+                                            '${proc.cpuPercent.toStringAsFixed(1)}%',
+                                            style: GoogleFonts.jetBrainsMono(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.bold,
+                                              color: cpuColor,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          SizedBox(
+                                            width: 42,
+                                            height: 3,
+                                            child: ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(2),
+                                              child: LinearProgressIndicator(
+                                                value: (proc.cpuPercent / 100.0)
+                                                    .clamp(0.0, 1.0),
+                                                backgroundColor: cs.onSurface
+                                                    .withValues(alpha: 0.08),
+                                                valueColor:
+                                                    AlwaysStoppedAnimation(
+                                                  cpuColor,
                                                 ),
                                               ),
                                             ),
-                                          ],
+                                          ),
                                         ],
                                       ),
-                                      const SizedBox(height: 1),
-                                      Text(
-                                        proc.description,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.inter(
-                                          fontSize: 9.5,
-                                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38),
+                                    ),
+                                    Expanded(
+                                      flex: 2,
+                                      child: Text(
+                                        proc.ramFormatted,
+                                        textAlign: TextAlign.right,
+                                        style: GoogleFonts.jetBrainsMono(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: cs.onSurface
+                                              .withValues(alpha: 0.78),
                                         ),
                                       ),
-                                    ],
-                                  ),
-                                ),
-
-                                // CPU Column
-                                Expanded(
-                                  flex: 2,
-                                  child: Text(
-                                    '${proc.cpuPercent.toStringAsFixed(1)}%',
-                                    textAlign: TextAlign.right,
-                                    style: GoogleFonts.jetBrainsMono(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: cpuColor,
                                     ),
-                                  ),
-                                ),
-
-                                // RAM Column
-                                Expanded(
-                                  flex: 2,
-                                  child: Text(
-                                    proc.ramFormatted,
-                                    textAlign: TextAlign.right,
-                                    style: GoogleFonts.jetBrainsMono(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w500,
-                                      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-
-                                // End Task Action Button
-                                if (!isSelf)
-                                  InkWell(
-                                    borderRadius: BorderRadius.circular(6),
-                                    onTap: () async {
-                                      await ref
-                                          .read(systemStatsProvider.notifier)
-                                          .killProcess(proc.pid);
-                                      if (context.mounted) {
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              'Процесс ${proc.name} (PID: ${proc.pid}) завершен',
-                                            ),
-                                            duration: const Duration(
-                                              seconds: 1,
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.all(5),
-                                      decoration: BoxDecoration(
-                                        color: Colors.redAccent.withValues(
-                                          alpha: 0.12,
-                                        ),
+                                    const SizedBox(width: 7),
+                                    if (!isSelf)
+                                      InkWell(
                                         borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: const Icon(
-                                        LucideIcons.x,
-                                        size: 13,
-                                        color: Colors.redAccent,
-                                      ),
-                                    ),
-                                  )
-                                else
-                                  const SizedBox(width: 23),
+                                        onTap: () async {
+                                          await ref
+                                              .read(systemStatsProvider.notifier)
+                                              .killProcess(proc.pid);
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  'Процесс ${proc.name} (PID: ${proc.pid}) завершён',
+                                                ),
+                                                duration: const Duration(
+                                                  seconds: 1,
+                                                ),
+                                              ),
+                                            );
+                                          }
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.all(5),
+                                          decoration: BoxDecoration(
+                                            color: Colors.redAccent
+                                                .withValues(alpha: 0.12),
+                                            borderRadius:
+                                                BorderRadius.circular(6),
+                                          ),
+                                          child: const Icon(
+                                            LucideIcons.x,
+                                            size: 13,
+                                            color: Colors.redAccent,
+                                          ),
+                                        ),
+                                      )
+                                    else
+                                      const SizedBox(width: 23),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ] else ...[
+                // Tab 1: Live Sparkline Performance Charts + Hardware Specs
+                Expanded(
+                  child: ListView(
+                    children: [
+                      _sparklineCard(
+                        context,
+                        title: 'Процессор (${stats.socName})',
+                        value: '${(stats.cpuUsage * 100).toStringAsFixed(0)}%',
+                        subtitle:
+                            '${stats.cpuCores} ядер${stats.cpuFreqMhz > 0 ? ' · ${stats.cpuFreqFormatted}' : ''}${stats.tempCelsius > 0 ? ' · ${stats.tempCelsius.toStringAsFixed(1)}°C' : ''}',
+                        samples: stats.cpuHistory,
+                        color: _SystemStatsChip.loadColor(stats.cpuUsage),
+                        icon: LucideIcons.cpu,
+                      ),
+                      _sparklineCard(
+                        context,
+                        title: 'Оперативная память (RAM)',
+                        value:
+                            '${stats.deviceRamUsedGB.toStringAsFixed(2)} / ${stats.ramTotalGB.toStringAsFixed(1)} GB',
+                        subtitle:
+                            'Свободно: ${stats.deviceRamAvailableGB.toStringAsFixed(2)} GB · IDE: ${stats.appRamFormatted}${stats.swapTotalMB > 0 ? ' · Swap ${stats.swapUsedMB}/${stats.swapTotalMB} MB' : ''}',
+                        samples: stats.ramHistory,
+                        color: _SystemStatsChip.loadColor(stats.deviceRamUsage),
+                        icon: LucideIcons.memory_stick,
+                      ),
+                      _sparklineCard(
+                        context,
+                        title: 'Видеоускоритель (${stats.gpuName})',
+                        value:
+                            '${stats.isGpuEstimated ? '~' : ''}${(stats.gpuUsage * 100).toStringAsFixed(0)}%',
+                        subtitle: stats.gpuFreqMhz > 0
+                            ? 'Частота: ${stats.gpuFreqMhz} МГц'
+                            : (stats.isGpuEstimated
+                                ? 'Оценка (SELinux закрыл sysfs GPU)'
+                                : 'Аппаратный датчик GPU'),
+                        samples: stats.gpuHistory,
+                        color: const Color(0xFF8B5CF6),
+                        icon: LucideIcons.zap,
+                      ),
+                      if (stats.builderRamMB > 30)
+                        _row(
+                          'Память сборщика (Gradle, AAPT2, PRoot)',
+                          '${stats.builderRamFormatted} (${((stats.builderRamMB / (stats.ramTotalGB * 1024.0)) * 100).toStringAsFixed(1)}% ОЗУ)',
+                          (stats.builderRamMB / (stats.ramTotalGB * 1024.0))
+                              .clamp(0.0, 1.0),
+                          LucideIcons.package,
+                        ),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: cs.onSurface.withValues(alpha: 0.04),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: cs.onSurface.withValues(alpha: 0.08),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(
+                                  LucideIcons.microchip,
+                                  size: 14,
+                                  color: Colors.cyanAccent,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Аппаратная сводка',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.cyanAccent,
+                                  ),
+                                ),
                               ],
                             ),
-                          );
-                        },
-                      ),
-              ),
-            ] else ...[
-              // Tab 1: Производительность (Hardware gauges)
-
-              _row(
-                'Процессор (${stats.socName})',
-                stats.cpuSummary,
-                stats.cpuUsage,
-                LucideIcons.cpu,
-              ),
-              _row(
-                'Видеоускоритель (${stats.gpuName})',
-                '${stats.isGpuEstimated ? '~${(stats.gpuUsage * 100).toStringAsFixed(0)}% (оценка)' : '${(stats.gpuUsage * 100).toStringAsFixed(0)}%'}${stats.gpuFreqMhz > 0 ? ' · ${stats.gpuFreqMhz} МГц' : ''}',
-                stats.gpuUsage,
-                LucideIcons.zap,
-              ),
-              _row(
-                'Память Quantum IDE (Интерфейс)',
-                '${stats.appRamFormatted} (${(stats.ramUsage * 100).toStringAsFixed(1)}% ОЗУ)',
-                stats.ramUsage,
-                LucideIcons.memory_stick,
-              ),
-              if (stats.builderRamMB > 30)
-                _row(
-                  'Память сборщика (Gradle, AAPT2, PRoot)',
-                  '${stats.builderRamFormatted} (${((stats.builderRamMB / (stats.ramTotalGB * 1024.0)) * 100).toStringAsFixed(1)}% ОЗУ)',
-                  (stats.builderRamMB / (stats.ramTotalGB * 1024.0)).clamp(
-                    0.0,
-                    1.0,
-                  ),
-                  LucideIcons.package,
-                ),
-              _row(
-                'Память устройства (Свободно / Всего)',
-                'Свободно ${stats.deviceRamAvailableGB.toStringAsFixed(1)} / ${stats.ramTotalGB.toStringAsFixed(1)} GB',
-                stats.deviceRamUsage,
-                LucideIcons.hard_drive,
-              ),
-              const SizedBox(height: 8),
-
-              // Карточка аппаратных характеристик устройства
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.04),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.07),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          LucideIcons.microchip,
-                          size: 13,
-                          color: Colors.cyanAccent,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Аппаратная конфигурация устройства',
-                          style: GoogleFonts.inter(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.cyanAccent,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'SoC / Процессор:',
-                          style: GoogleFonts.inter(
-                            fontSize: 10,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54),
-                          ),
-                        ),
-                        Text(
-                          stats.socName,
-                          style: GoogleFonts.inter(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: Theme.of(context).colorScheme.onSurface,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Графика (GPU):',
-                          style: GoogleFonts.inter(
-                            fontSize: 10,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54),
-                          ),
-                        ),
-                        Text(
-                          stats.gpuName,
-                          style: GoogleFonts.inter(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: Theme.of(context).colorScheme.onSurface,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Оперативная память (RAM):',
-                          style: GoogleFonts.inter(
-                            fontSize: 10,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54),
-                          ),
-                        ),
-                        Text(
-                          '${stats.ramTotalGB.toStringAsFixed(1)} GB (Доступно: ${stats.deviceRamAvailableGB.toStringAsFixed(1)} GB)',
-                          style: GoogleFonts.inter(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: Theme.of(context).colorScheme.onSurface,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color:
-                      (high
-                              ? const Color(0xFFFF6B6B)
-                              : (stats.builderRamMB > 250
-                                    ? Colors.amberAccent
-                                    : Colors.greenAccent))
-                          .withValues(alpha: 0.07),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      high
-                          ? LucideIcons.triangle_alert
-                          : (stats.builderRamMB > 250
-                                ? LucideIcons.info
-                                : LucideIcons.circle_check),
-                      size: 14,
-                      color: high
-                          ? const Color(0xFFFF6B6B)
-                          : (stats.builderRamMB > 250
-                                ? Colors.amberAccent
-                                : Colors.greenAccent),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        high
-                            ? 'Высокая нагрузка на процессор или память. Перейдите во вкладку «Процессы и пакеты» выше, чтобы увидеть или завершить нагружающий процесс.'
-                            : (stats.builderRamMB > 250
-                                  ? 'Фоновые демоны сборки (Gradle/AAPT2) удерживают ${stats.builderRamFormatted} ОЗУ. Нажмите «Очистить ОЗУ» вверху справа, чтобы мгновенно освободить память.'
-                                  : 'Система работает стабильно. Quantum IDE потребляет всего ${stats.appRamFormatted}. Остальная память распределена между ОС Android и приложениями.'),
-                        style: GoogleFonts.inter(
-                          fontSize: 11.5,
-                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                          height: 1.35,
+                            const SizedBox(height: 8),
+                            _specLine(context, 'SoC / CPU', stats.socName),
+                            _specLine(context, 'Графика (GPU)', stats.gpuName),
+                            _specLine(
+                              context,
+                              'Процессы / Потоки',
+                              '${stats.totalProcesses} / ${stats.totalThreads}',
+                            ),
+                            _specLine(
+                              context,
+                              'Аптайм системы',
+                              _formatUptime(stats.uptimeSecs),
+                            ),
+                            _specLine(
+                              context,
+                              'Движок мониторинга',
+                              stats.usingRustSysmon
+                                  ? 'Rust Native (/proc zero-spawn)'
+                                  : 'Dart Fallback',
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: (high
+                                  ? const Color(0xFFFF6B6B)
+                                  : (stats.builderRamMB > 250
+                                      ? Colors.amberAccent
+                                      : Colors.greenAccent))
+                              .withValues(alpha: 0.07),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              high
+                                  ? LucideIcons.triangle_alert
+                                  : (stats.builderRamMB > 250
+                                      ? LucideIcons.info
+                                      : LucideIcons.circle_check),
+                              size: 14,
+                              color: high
+                                  ? const Color(0xFFFF6B6B)
+                                  : (stats.builderRamMB > 250
+                                      ? Colors.amberAccent
+                                      : Colors.greenAccent),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                high
+                                    ? 'Высокая нагрузка на CPU или RAM. Проверьте вкладку «Процессы» — можно снять лишний процесс.'
+                                    : (stats.builderRamMB > 250
+                                        ? 'Фоновые демоны сборки удерживают ${stats.builderRamFormatted}. Нажмите ✨ вверху справа для мгновенной очистки ОЗУ.'
+                                        : 'Система работает плавно. Quantum IDE занимает ${stats.appRamFormatted}.'),
+                                style: GoogleFonts.inter(
+                                  fontSize: 11.5,
+                                  color: cs.onSurface.withValues(alpha: 0.72),
+                                  height: 1.35,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
   }
+
+  Widget _specLine(BuildContext context, String label, String value) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2.5),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              color: cs.onSurface.withValues(alpha: 0.55),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: GoogleFonts.jetBrainsMono(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: cs.onSurface,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LiveSparklinePainter extends CustomPainter {
+  final List<double> samples;
+  final Color color;
+
+  const _LiveSparklinePainter({required this.samples, required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Subtle horizontal grid lines (25%, 50%, 75%)
+    final gridPaint = Paint()
+      ..color = color.withValues(alpha: 0.1)
+      ..strokeWidth = 0.7;
+    for (final frac in const [0.25, 0.5, 0.75]) {
+      final y = size.height * frac;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+
+    if (samples.isEmpty) return;
+    final pts = samples.length == 1 ? [samples.first, samples.first] : samples;
+    final stepX = size.width / (pts.length - 1);
+
+    final linePath = Path();
+    final fillPath = Path();
+    for (int i = 0; i < pts.length; i++) {
+      final x = i * stepX;
+      final v = pts[i].clamp(0.02, 1.0);
+      final y = size.height - (v * (size.height - 4)) - 2;
+      if (i == 0) {
+        linePath.moveTo(x, y);
+        fillPath.moveTo(x, size.height);
+        fillPath.lineTo(x, y);
+      } else {
+        linePath.lineTo(x, y);
+        fillPath.lineTo(x, y);
+      }
+    }
+    fillPath.lineTo(size.width, size.height);
+    fillPath.close();
+
+    final fillPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          color.withValues(alpha: 0.34),
+          color.withValues(alpha: 0.02),
+        ],
+      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+    canvas.drawPath(fillPath, fillPaint);
+
+    final strokePaint = Paint()
+      ..color = color
+      ..strokeWidth = 1.8
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPath(linePath, strokePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _LiveSparklinePainter oldDelegate) =>
+      oldDelegate.samples != samples || oldDelegate.color != color;
 }
 
 class _StatusBarPill extends StatelessWidget {

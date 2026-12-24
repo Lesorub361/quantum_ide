@@ -357,6 +357,21 @@ class _PersistentRustWorker {
           calloc.free(aPtr);
           if (outPtr != ffi.nullptr) calloc.free(outPtr);
         }
+      case 'sysmonSnapshot':
+        final includeAll = (args[0] as bool) ? 1 : 0;
+        final outPtr = b.qc_sysmon_snapshot_json(includeAll);
+        if (outPtr == ffi.nullptr) return null;
+        try {
+          return outPtr.cast<Utf8>().toDartString();
+        } finally {
+          b.qc_free_string(outPtr);
+        }
+      case 'clusterScanLan':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_cluster_scan_lan_json(p),
+        );
       default:
         return null;
     }
@@ -966,5 +981,50 @@ class QuantumCoreBridge {
       'adbScreencapPng',
       [serial, host, port, timeoutMs],
     );
+  }
+
+  /// Native Rust `/proc` + `/sys` system telemetry & process list snapshot.
+  Future<QcSysmonSnapshot?> sysmonSnapshot({bool includeAll = false}) async {
+    if (!isAvailable) return null;
+    final raw = await _getComputeWorker().request<String>(
+      'sysmonSnapshot',
+      [includeAll],
+    );
+    if (raw == null) return null;
+    try {
+      return QcSysmonSnapshot.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Parallel Rayon LAN scan for distributed `llama.cpp` RPC & server nodes.
+  Future<QcClusterScanResult?> clusterScanLan({
+    String subnetPrefix = '',
+    int rpcPort = 50052,
+    int llamaPort = 8080,
+    int timeoutMs = 200,
+    List<String> extraHosts = const [],
+  }) async {
+    if (!isAvailable) return null;
+    final reqJson = jsonEncode({
+      'subnet_prefix': subnetPrefix,
+      'rpc_port': rpcPort,
+      'llama_port': llamaPort,
+      'timeout_ms': timeoutMs,
+      'extra_hosts': extraHosts,
+    });
+    final raw = await _getAdbWorker().request<String>(
+      'clusterScanLan',
+      [reqJson],
+    );
+    if (raw == null) return null;
+    try {
+      return QcClusterScanResult.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
   }
 }

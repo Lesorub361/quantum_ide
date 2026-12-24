@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/app/theme/glass_tokens.dart';
+import 'package:quantum_ide/features/local_models/data/local_cluster_service.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_store.dart';
+import 'package:quantum_ide/features/local_models/ui/ai_cluster_screen.dart';
 import 'package:quantum_ide/shared/widgets/app_icons.dart';
 import 'package:quantum_ide/shared/widgets/glass_card.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
@@ -29,17 +31,24 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
     final allocatedRamGb = state.totalAllocatedRamMb / 1024.0;
     final ramUsagePercent = (allocatedRamGb / totalRamGb).clamp(0.0, 1.0);
 
-    final uncensoredModels =
-        state.models.where((m) => m.isUncensored).toList();
+    final clusterAndVisionModels = state.models
+        .where((m) =>
+            m.type == LocalModelType.visionGguf ||
+            (m.isClusterModel && m.type != LocalModelType.imageModel))
+        .toList();
+    final uncensoredModels = state.models
+        .where((m) => m.isUncensored && !m.isClusterModel)
+        .toList();
     final standardChatModels = state.models
         .where((m) =>
-            (m.type == LocalModelType.chatGguf ||
-                m.type == LocalModelType.uncensoredGguf) &&
-            !m.isUncensored)
+            m.type == LocalModelType.chatGguf &&
+            !m.isUncensored &&
+            !m.isClusterModel)
         .toList();
     final imageModels = state.models
         .where((m) => m.type == LocalModelType.imageModel)
         .toList();
+    final clusterState = ref.watch(localClusterProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -163,7 +172,93 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
           ),
           const SizedBox(height: 14),
 
-          // 2. Import Button
+          // 2. Multi-Phone AI Cluster & Linux Server Card
+          GlassCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(AppIcons.globe, size: 17, color: tokens.accent),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '🌐 AI-КЛАСТЕР (МУЛЬТИ-ТЕЛЕФОН / LINUX)',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.7,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: (clusterState.masterServerRunning ||
+                                clusterState.rpcWorkerRunning)
+                            ? Colors.greenAccent.withValues(alpha: 0.18)
+                            : tokens.glassBorder,
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Text(
+                        clusterState.masterServerRunning
+                            ? 'ONLINE'
+                            : (clusterState.rpcWorkerRunning
+                                ? 'RPC WORKER'
+                                : 'RPC'),
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.bold,
+                          color: (clusterState.masterServerRunning ||
+                                  clusterState.rpcWorkerRunning)
+                              ? Colors.greenAccent
+                              : tokens.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Запускай тяжёлые 7B / 14B / 32B и Vision-модели на Linux или распредели их веса по Wi-Fi между всеми своими телефонами (llama.cpp RPC).',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.35,
+                    color: tokens.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.tonalIcon(
+                    icon: const Icon(AppIcons.cpu, size: 15),
+                    label: const Text(
+                      'Открыть AI-Кластер и Локальный сервер',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AiClusterScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // 3. Import Button
           OutlinedButton.icon(
             icon: Icon(AppIcons.upload, size: 16, color: tokens.accent),
             label: const Text(
@@ -216,16 +311,23 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                   ),
                   const SizedBox(width: 4),
                   _buildFilterTab(
-                    index: 1,
-                    label: '🔥 Uncensored (${uncensoredModels.length})',
-                    icon: AppIcons.zap,
+                    index: 4,
+                    label: '🌐 Vision & Big (${clusterAndVisionModels.length})',
+                    icon: AppIcons.globe,
                     tokens: tokens,
                   ),
                   const SizedBox(width: 4),
                   _buildFilterTab(
                     index: 2,
-                    label: '💬 Standard (${standardChatModels.length})',
-                    icon: AppIcons.messageSquare,
+                    label: '💻 Coding (${standardChatModels.length})',
+                    icon: AppIcons.code,
+                    tokens: tokens,
+                  ),
+                  const SizedBox(width: 4),
+                  _buildFilterTab(
+                    index: 1,
+                    label: '🔥 Uncensored (${uncensoredModels.length})',
+                    icon: AppIcons.zap,
                     tokens: tokens,
                   ),
                   const SizedBox(width: 4),
@@ -241,7 +343,21 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
           ),
           const SizedBox(height: 14),
 
-          // 4. 🔥 Uncensored Models Section
+          // 4A. 🌐 Vision & Big Cluster Models Section (7B–32B / VL)
+          if (_selectedFilterIndex == 0 || _selectedFilterIndex == 4) ...[
+            _buildSectionHeader(
+              title: '🌐 BIG CODING, VISION & CLUSTER (${clusterAndVisionModels.length})',
+              subtitle: '7B / 14B / 32B coding & Qwen2.5-VL Vision models for Linux or multi-phone RPC cluster.',
+              icon: AppIcons.globe,
+              color: const Color(0xFF38BDF8),
+              tokens: tokens,
+            ),
+            ...clusterAndVisionModels
+                .map((m) => _buildModelCard(m, tokens, state, notifier)),
+            const SizedBox(height: 14),
+          ],
+
+          // 4B. 🔥 Uncensored Models Section
           if (_selectedFilterIndex == 0 || _selectedFilterIndex == 1) ...[
             _buildSectionHeader(
               title: '🔥 UNCENSORED & ABLITERATED SLMS (${uncensoredModels.length})',
@@ -956,18 +1072,22 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                     segments: const [
                       ButtonSegment(
                         value: LocalModelType.chatGguf,
-                        label: Text('Chat', style: TextStyle(fontSize: 10)),
-                        icon: Icon(AppIcons.messageSquare, size: 11),
+                        label: Text('Code', style: TextStyle(fontSize: 9.5)),
+                        icon: Icon(AppIcons.code, size: 11),
+                      ),
+                      ButtonSegment(
+                        value: LocalModelType.visionGguf,
+                        label: Text('Vision', style: TextStyle(fontSize: 9.5)),
+                        icon: Icon(AppIcons.globe, size: 11),
                       ),
                       ButtonSegment(
                         value: LocalModelType.uncensoredGguf,
-                        label:
-                            Text('Uncensored', style: TextStyle(fontSize: 10)),
+                        label: Text('Raw', style: TextStyle(fontSize: 9.5)),
                         icon: Icon(AppIcons.zap, size: 11),
                       ),
                       ButtonSegment(
                         value: LocalModelType.imageModel,
-                        label: Text('Image', style: TextStyle(fontSize: 10)),
+                        label: Text('Img', style: TextStyle(fontSize: 9.5)),
                         icon: Icon(AppIcons.image, size: 11),
                       ),
                     ],
@@ -984,6 +1104,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
 
               // Chat Specific Settings
               if (model.type == LocalModelType.chatGguf ||
+                  model.type == LocalModelType.visionGguf ||
                   model.type == LocalModelType.uncensoredGguf) ...[
                 Row(
                   children: [

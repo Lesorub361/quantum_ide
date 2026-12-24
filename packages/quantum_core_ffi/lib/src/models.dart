@@ -814,3 +814,180 @@ class QcAdbCommandResult {
         error: j['error']?.toString(),
       );
 }
+
+class QcSysProcessInfo {
+  const QcSysProcessInfo({
+    required this.pid,
+    required this.ppid,
+    required this.name,
+    required this.description,
+    required this.category,
+    required this.cpuPercent,
+    required this.rssBytes,
+    required this.threads,
+    required this.state,
+    required this.command,
+    required this.isSelf,
+  });
+
+  final int pid;
+  final int ppid;
+  final String name;
+  final String description;
+  final String category;
+  final double cpuPercent;
+  final int rssBytes;
+  final int threads;
+  final String state;
+  final String command;
+  final bool isSelf;
+
+  factory QcSysProcessInfo.fromJson(Map<String, dynamic> j) => QcSysProcessInfo(
+    pid: (j['pid'] as num?)?.toInt() ?? 0,
+    ppid: (j['ppid'] as num?)?.toInt() ?? 0,
+    name: j['name']?.toString() ?? '',
+    description: j['description']?.toString() ?? '',
+    category: j['category']?.toString() ?? 'Процесс',
+    cpuPercent: (j['cpu_percent'] as num?)?.toDouble() ?? 0.0,
+    rssBytes: (j['rss_bytes'] as num?)?.toInt() ?? 0,
+    threads: (j['threads'] as num?)?.toInt() ?? 1,
+    state: j['state']?.toString() ?? '',
+    command: j['command']?.toString() ?? '',
+    isSelf: j['is_self'] == true,
+  );
+}
+
+class QcSysmonSnapshot {
+  const QcSysmonSnapshot({
+    required this.ok,
+    required this.supported,
+    required this.selfPid,
+    required this.cpuPercent,
+    required this.cpuCores,
+    required this.cpuFreqMhz,
+    required this.tempCelsius,
+    required this.memTotalKb,
+    required this.memAvailableKb,
+    required this.memUsedKb,
+    required this.swapTotalKb,
+    required this.swapUsedKb,
+    required this.uptimeSecs,
+    required this.selfRssBytes,
+    required this.selfCpuPercent,
+    required this.builderRssBytes,
+    required this.builderCpuPercent,
+    required this.totalProcesses,
+    required this.totalThreads,
+    required this.processes,
+  });
+
+  final bool ok;
+  final bool supported;
+  final int selfPid;
+  final double cpuPercent;
+  final int cpuCores;
+  final int cpuFreqMhz;
+  final double tempCelsius;
+  final int memTotalKb;
+  final int memAvailableKb;
+  final int memUsedKb;
+  final int swapTotalKb;
+  final int swapUsedKb;
+  final int uptimeSecs;
+  final int selfRssBytes;
+  final double selfCpuPercent;
+  final int builderRssBytes;
+  final double builderCpuPercent;
+  final int totalProcesses;
+  final int totalThreads;
+  final List<QcSysProcessInfo> processes;
+
+  factory QcSysmonSnapshot.fromJson(Map<String, dynamic> j) => QcSysmonSnapshot(
+    ok: j['ok'] == true,
+    supported: j['supported'] == true,
+    selfPid: (j['self_pid'] as num?)?.toInt() ?? 0,
+    cpuPercent: (j['cpu_percent'] as num?)?.toDouble() ?? 0.0,
+    cpuCores: (j['cpu_cores'] as num?)?.toInt() ?? 4,
+    cpuFreqMhz: (j['cpu_freq_mhz'] as num?)?.toInt() ?? 0,
+    tempCelsius: (j['temp_celsius'] as num?)?.toDouble() ?? 0.0,
+    memTotalKb: (j['mem_total_kb'] as num?)?.toInt() ?? 0,
+    memAvailableKb: (j['mem_available_kb'] as num?)?.toInt() ?? 0,
+    memUsedKb: (j['mem_used_kb'] as num?)?.toInt() ?? 0,
+    swapTotalKb: (j['swap_total_kb'] as num?)?.toInt() ?? 0,
+    swapUsedKb: (j['swap_used_kb'] as num?)?.toInt() ?? 0,
+    uptimeSecs: (j['uptime_secs'] as num?)?.toInt() ?? 0,
+    selfRssBytes: (j['self_rss_bytes'] as num?)?.toInt() ?? 0,
+    selfCpuPercent: (j['self_cpu_percent'] as num?)?.toDouble() ?? 0.0,
+    builderRssBytes: (j['builder_rss_bytes'] as num?)?.toInt() ?? 0,
+    builderCpuPercent: (j['builder_cpu_percent'] as num?)?.toDouble() ?? 0.0,
+    totalProcesses: (j['total_processes'] as num?)?.toInt() ?? 0,
+    totalThreads: (j['total_threads'] as num?)?.toInt() ?? 0,
+    processes: [
+      for (final p in (j['processes'] as List? ?? const []))
+        if (p is Map) QcSysProcessInfo.fromJson(Map<String, dynamic>.from(p)),
+    ],
+  );
+}
+
+class QcClusterNodeInfo {
+  const QcClusterNodeInfo({
+    required this.ip,
+    required this.rpcPort,
+    required this.rpcOpen,
+    required this.llamaPort,
+    required this.llamaOpen,
+    required this.llamaHealthy,
+    required this.latencyMs,
+    required this.isSelf,
+  });
+
+  final String ip;
+  final int rpcPort;
+  final bool rpcOpen;
+  final int llamaPort;
+  final bool llamaOpen;
+  final bool llamaHealthy;
+  final int latencyMs;
+  final bool isSelf;
+
+  factory QcClusterNodeInfo.fromJson(Map<String, dynamic> j) =>
+      QcClusterNodeInfo(
+        ip: j['ip']?.toString() ?? '',
+        rpcPort: (j['rpc_port'] as num?)?.toInt() ?? 50052,
+        rpcOpen: j['rpc_open'] == true,
+        llamaPort: (j['llama_port'] as num?)?.toInt() ?? 8080,
+        llamaOpen: j['llama_open'] == true,
+        llamaHealthy: j['llama_healthy'] == true,
+        latencyMs: (j['latency_ms'] as num?)?.toInt() ?? 0,
+        isSelf: j['is_self'] == true,
+      );
+}
+
+class QcClusterScanResult {
+  const QcClusterScanResult({
+    required this.ok,
+    required this.localIp,
+    required this.subnetPrefix,
+    required this.elapsedMs,
+    required this.nodes,
+  });
+
+  final bool ok;
+  final String localIp;
+  final String subnetPrefix;
+  final int elapsedMs;
+  final List<QcClusterNodeInfo> nodes;
+
+  factory QcClusterScanResult.fromJson(Map<String, dynamic> j) =>
+      QcClusterScanResult(
+        ok: j['ok'] == true,
+        localIp: j['local_ip']?.toString() ?? '',
+        subnetPrefix: j['subnet_prefix']?.toString() ?? '',
+        elapsedMs: (j['elapsed_ms'] as num?)?.toInt() ?? 0,
+        nodes: [
+          for (final n in (j['nodes'] as List? ?? const []))
+            if (n is Map)
+              QcClusterNodeInfo.fromJson(Map<String, dynamic>.from(n)),
+        ],
+      );
+}

@@ -393,4 +393,21 @@ class QuantumCoreBindings {
   >('qc_free_u32');
   late final _qc_free_u32 = _qc_free_u32Ptr
       .asFunction<void Function(ffi.Pointer<ffi.Uint32>, int)>();
+
+  ffi.Pointer<ffi.Char> qc_sysmon_snapshot_json(int include_all) =>
+      _qc_sysmon_snapshot_json(include_all);
+  late final _qc_sysmon_snapshot_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Uint8)>
+  >('qc_sysmon_snapshot_json');
+  late final _qc_sysmon_snapshot_json = _qc_sysmon_snapshot_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(int)>();
+
+  ffi.Pointer<ffi.Char> qc_cluster_scan_lan_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_cluster_scan_lan_json(request_json);
+  late final _qc_cluster_scan_lan_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_cluster_scan_lan_json');
+  late final _qc_cluster_scan_lan_json = _qc_cluster_scan_lan_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
 }

@@ -42,6 +42,9 @@ class SettingsState {
   /// (writes, shell, installs, git commits, device input) instead of the
   /// default fully-autonomous allow-all.
   final bool agentConfirmDestructive;
+  /// When true, Roxum AI Agent may run privileged root/Shizuku shell commands
+  /// (`runRootCommand` or `runCommand(asRoot: true)`) on rooted devices.
+  final bool agentAllowRoot;
   final String deepseekApiKey;
   final String openrouterApiKey;
   final String openaiApiKey;
@@ -83,6 +86,7 @@ class SettingsState {
     this.hardwareKeyboardMode = false,
     this.syncAppWithTerminalPalette = true,
     this.agentConfirmDestructive = false,
+    this.agentAllowRoot = false,
     this.deepseekApiKey = '',
     this.openrouterApiKey = '',
     this.openaiApiKey = '',
@@ -126,6 +130,7 @@ class SettingsState {
     bool? hardwareKeyboardMode,
     bool? syncAppWithTerminalPalette,
     bool? agentConfirmDestructive,
+    bool? agentAllowRoot,
     String? deepseekApiKey,
     String? openrouterApiKey,
     String? openaiApiKey,
@@ -172,6 +177,7 @@ class SettingsState {
           syncAppWithTerminalPalette ?? this.syncAppWithTerminalPalette,
       agentConfirmDestructive:
           agentConfirmDestructive ?? this.agentConfirmDestructive,
+      agentAllowRoot: agentAllowRoot ?? this.agentAllowRoot,
       deepseekApiKey: deepseekApiKey ?? this.deepseekApiKey,
       openrouterApiKey: openrouterApiKey ?? this.openrouterApiKey,
       openaiApiKey: openaiApiKey ?? this.openaiApiKey,
@@ -227,6 +233,7 @@ class SettingsService extends StateNotifier<SettingsState> {
   static const _keySyncPalette = 'settings_sync_app_with_terminal_palette';
   static const _keyAgentConfirmDestructive =
       'settings_agent_confirm_destructive';
+  static const _keyAgentAllowRoot = 'settings_agent_allow_root';
   static const _keyDeepseekApiKey = 'settings_deepseek_api_key';
   static const _keyOpenrouterApiKey = 'settings_openrouter_api_key';
   static const _keyOpenaiApiKey = 'settings_openai_api_key';
@@ -298,6 +305,7 @@ class SettingsService extends StateNotifier<SettingsState> {
       syncAppWithTerminalPalette: prefs.getBool(_keySyncPalette) ?? true,
       agentConfirmDestructive:
           prefs.getBool(_keyAgentConfirmDestructive) ?? false,
+      agentAllowRoot: prefs.getBool(_keyAgentAllowRoot) ?? false,
       customApiBaseUrl:
           prefs.getString(_keyCustomApiBaseUrl) ?? 'http://127.0.0.1:11434/v1',
       customApiModel: prefs.getString(_keyCustomApiModel) ?? 'qwen2.5-coder:7b',
@@ -427,6 +435,11 @@ class SettingsService extends StateNotifier<SettingsState> {
   Future<void> setAgentConfirmDestructive(bool v) => _update(
     state.copyWith(agentConfirmDestructive: v),
     () => _prefs.setBool(_keyAgentConfirmDestructive, v),
+  );
+
+  Future<void> setAgentAllowRoot(bool v) => _update(
+    state.copyWith(agentAllowRoot: v),
+    () => _prefs.setBool(_keyAgentAllowRoot, v),
   );
 
   Future<void> setWordWrap(bool v) =>

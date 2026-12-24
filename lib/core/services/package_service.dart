@@ -549,6 +549,7 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
               exists = await hasCmd('pyright') || await hasCmd('pyright-langserver');
               break;
             case 'local-ai-qwen':
+            case 'llama-cpp-cluster':
               exists = await hasCmd('llama-server') || await hasCmd('llama-cli');
               break;
             case 'uv':
@@ -775,6 +776,7 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
               exists = await hasRootfsBin('pyright-langserver') || await hasRootfsBin('pyright');
               break;
             case 'local-ai-qwen':
+            case 'llama-cpp-cluster':
               exists = await hasRootfsBin('llama-server') || await hasRootfsBin('llama-cli');
               break;
             case 'uv':

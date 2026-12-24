@@ -189,15 +189,40 @@ class ShizukuBridge {
     }
   }
 
+  /// Runs a shell script with elevated privileges via Shizuku or Root (`su`).
+  /// Used by Phantom Process Killer controls, Task Manager force-kill, and
+  /// opt-in Root AI Agent mode.
   Future<({bool success, String method, String stdout, String stderr})>
-      _runPrivilegedScript(String script) async {
+      runPrivileged(
+    String script, {
+    Duration timeout = const Duration(seconds: 30),
+  }) =>
+          _runPrivilegedScript(script, timeout: timeout);
+
+  /// Probes whether elevated execution (Shizuku or Root `su`) is available.
+  Future<({bool available, String method})> probePrivilegedAccess() async {
+    final res = await _runPrivilegedScript(
+      'id -u',
+      timeout: const Duration(seconds: 4),
+    );
+    if (res.success || res.method == 'Shizuku' || res.method == 'Root (su)') {
+      return (available: true, method: res.method);
+    }
+    return (available: false, method: 'unavailable');
+  }
+
+  Future<({bool success, String method, String stdout, String stderr})>
+      _runPrivilegedScript(
+    String script, {
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
     if (kIsWeb || !Platform.isAndroid) {
       return (success: false, method: 'unsupported', stdout: '', stderr: '');
     }
     if (!isAvailable) await initialize();
     if (isAvailable) {
       try {
-        final res = await execute('sh', ['-c', script]);
+        final res = await execute('sh', ['-c', script]).timeout(timeout);
         return (
           success: res.exitCode == 0,
           method: 'Shizuku',
@@ -216,8 +241,7 @@ class ShizukuBridge {
         if (probe.exitCode != 0 || !'${probe.stdout}'.contains('uid=0')) {
           continue;
         }
-        final res = await Process.run(suBin, ['-c', script])
-            .timeout(const Duration(seconds: 8));
+        final res = await Process.run(suBin, ['-c', script]).timeout(timeout);
         return (
           success: res.exitCode == 0,
           method: 'Root (su)',

@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/services/cli_installer_service.dart';
+import 'package:quantum_ide/core/services/package_service.dart';
 import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
@@ -2689,9 +2690,20 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
   Future<void> _openAgentMenu(BuildContext pillContext, Color accent) async {
     final scheme = Theme.of(pillContext).colorScheme;
     final currentMode = ref.read(roxumChatProvider).chatMode;
+    final currentCliId = ref.read(roxumChatProvider).cliAgentId;
+    final currentKind = AgentKind.fromStored(currentCliId);
+    final packages = ref.read(packageServiceProvider);
+    final versions = ref.read(cliInstallerProvider).installedVersions;
+    bool cliReady(String packageId, AgentKind kind) {
+      if (kind == AgentKind.native) return true;
+      if (versions[kind]?.isNotEmpty == true) return true;
+      return packages.any((p) => p.id == packageId && p.isInstalled);
+    }
+
     const planAmber = Color(0xFFF59E0B);
     final choice = await showModalBottomSheet<String>(
       context: pillContext,
+      isScrollControlled: true,
       backgroundColor: scheme.surfaceContainerHigh,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -2704,67 +2716,71 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
           required String title,
           required String subtitle,
           required bool selected,
+          bool enabled = true,
         }) {
           return Padding(
             padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
             child: InkWell(
               borderRadius: BorderRadius.circular(14),
-              onTap: () => Navigator.pop(ctx, value),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 11,
-                ),
-                decoration: BoxDecoration(
-                  color: selected
-                      ? color.withValues(alpha: 0.14)
-                      : scheme.onSurface.withValues(alpha: 0.04),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: selected
-                        ? color.withValues(alpha: 0.45)
-                        : scheme.onSurface.withValues(alpha: 0.1),
+              onTap: enabled ? () => Navigator.pop(ctx, value) : null,
+              child: Opacity(
+                opacity: enabled ? 1.0 : 0.5,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
                   ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      alignment: Alignment.center,
-                      child: Icon(icon, size: 17, color: color),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? color.withValues(alpha: 0.14)
+                        : scheme.onSurface.withValues(alpha: 0.04),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: selected
+                          ? color.withValues(alpha: 0.45)
+                          : scheme.onSurface.withValues(alpha: 0.1),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              color: scheme.onSurface,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: scheme.onSurface.withValues(alpha: 0.65),
-                            ),
-                          ),
-                        ],
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(icon, size: 17, color: color),
                       ),
-                    ),
-                    if (selected)
-                      Icon(LucideIcons.circle_check, size: 18, color: color),
-                  ],
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: scheme.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitle,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: scheme.onSurface.withValues(alpha: 0.65),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (selected)
+                        Icon(LucideIcons.circle_check, size: 18, color: color),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -2772,29 +2788,45 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         }
 
         return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: 12),
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 10),
-                Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: scheme.onSurface.withValues(alpha: 0.25),
-                    borderRadius: BorderRadius.circular(4),
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: scheme.onSurface.withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                  child: Text(
+                    'РЕЖИМ РАБОТЫ',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.7,
+                      color: scheme.onSurface.withValues(alpha: 0.5),
+                    ),
+                  ),
+                ),
                 modeCard(
                   value: 'native',
                   icon: LucideIcons.bot,
                   color: accent,
-                  title: 'Agent · Автономный режим',
+                  title: 'Agent · Автономный режим (Roxum)',
                   subtitle:
                       'Правки кода, команды, установка пакетов, UI-превью и проверки',
-                  selected: currentMode == RoxumChatMode.agent,
+                  selected: currentMode == RoxumChatMode.agent &&
+                      currentKind == AgentKind.native,
                 ),
                 modeCard(
                   value: 'plan',
@@ -2814,11 +2846,135 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   selected: currentMode == RoxumChatMode.ask,
                 ),
                 Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+                  child: Text(
+                    'ВНЕШНИЕ CLI-АГЕНТЫ',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.7,
+                      color: scheme.onSurface.withValues(alpha: 0.5),
+                    ),
+                  ),
+                ),
+                for (final item in const [
+                  (
+                    'claude-code',
+                    AgentKind.claudeCode,
+                    'Claude Code CLI',
+                    'Автономный агент Anthropic Claude Code в терминале',
+                    Color(0xFFF97316),
+                  ),
+                  (
+                    'antigravity-cli',
+                    AgentKind.antigravity,
+                    'Antigravity CLI (agy)',
+                    'Автономный агент Google Antigravity CLI',
+                    Color(0xFF38BDF8),
+                  ),
+                  (
+                    'deepseek-harness',
+                    AgentKind.deepseekHarness,
+                    'DeepSeek Harness (dsh)',
+                    'Автономный CLI-агент DeepSeek Harness',
+                    Color(0xFF6366F1),
+                  ),
+                ])
+                  modeCard(
+                    value: item.$2.stableId,
+                    icon: item.$2.icon,
+                    color: item.$5,
+                    title: item.$3,
+                    subtitle: cliReady(item.$1, item.$2)
+                        ? item.$4
+                        : 'Не установлен — установите в Пакеты → CLI-агенты',
+                    selected: currentMode == RoxumChatMode.agent &&
+                        currentKind == item.$2,
+                    enabled: cliReady(item.$1, item.$2),
+                  ),
+                Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   child: Divider(
                     height: 1,
                     color: scheme.onSurface.withValues(alpha: 0.1),
                   ),
+                ),
+                Consumer(
+                  builder: (context, innerRef, _) {
+                    final allowRoot = innerRef.watch(
+                      settingsProvider.select((s) => s.agentAllowRoot),
+                    );
+                    const rootColor = Color(0xFFEF4444);
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: (allowRoot ? rootColor : scheme.onSurface)
+                              .withValues(alpha: allowRoot ? 0.12 : 0.04),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: (allowRoot ? rootColor : scheme.onSurface)
+                                .withValues(alpha: allowRoot ? 0.45 : 0.1),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: rootColor.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              alignment: Alignment.center,
+                              child: const Icon(
+                                LucideIcons.shield_alert,
+                                size: 17,
+                                color: rootColor,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Root-права агента (su / Shizuku)',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: scheme.onSurface,
+                                    ),
+                                  ),
+                                  Text(
+                                    allowRoot
+                                        ? 'Включено: агент может выполнять runRootCommand'
+                                        : 'Отключено: только обычные команды проекта',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: scheme.onSurface
+                                          .withValues(alpha: 0.65),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Switch(
+                              value: allowRoot,
+                              activeThumbColor: rootColor,
+                              onChanged: (v) => innerRef
+                                  .read(settingsProvider.notifier)
+                                  .setAgentAllowRoot(v),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 ),
                 Builder(
                   builder: (_) {
@@ -5795,6 +5951,8 @@ class _ComposerMenuCardState extends ConsumerState<_ComposerMenuCard> {
   /// 0 — модель и мышление, 1 — список моделей, 2 — мышление.
   int _page = 0;
   String _query = '';
+  /// Selected provider filter on page 1 (`null` = show all providers).
+  String? _selectedProvider;
 
   static const _efforts = ['auto', 'off', 'low', 'medium', 'high'];
 
@@ -5876,12 +6034,31 @@ class _ComposerMenuCardState extends ConsumerState<_ComposerMenuCard> {
         ],
         Divider(height: 16, color: line),
         _navRow(
+          label: 'Провайдер',
+          value: selected?.provider ?? 'Все',
+          leading: selected == null
+              ? null
+              : AiProviderIcon(
+                  provider: selected.provider,
+                  url: selected.url,
+                  size: 18,
+                ),
+          onTap: () => setState(() {
+            _selectedProvider = null;
+            _page = 1;
+          }),
+        ),
+        Divider(height: 1, color: line),
+        _navRow(
           label: 'Модель',
           value: selected?.name ?? '—',
           leading: selected == null
               ? null
               : AiModelIcon(model: selected, size: 20),
-          onTap: () => setState(() => _page = 1),
+          onTap: () => setState(() {
+            _selectedProvider = selected?.provider;
+            _page = 1;
+          }),
         ),
         Divider(height: 1, color: line),
         _navRow(
@@ -5982,10 +6159,24 @@ class _ComposerMenuCardState extends ConsumerState<_ComposerMenuCard> {
     Color line,
     bool isRefreshing,
   ) {
+    final providerCounts = <String, int>{};
+    final providerSampleUrl = <String, String>{};
+    for (final m in models) {
+      providerCounts[m.provider] = (providerCounts[m.provider] ?? 0) + 1;
+      providerSampleUrl.putIfAbsent(m.provider, () => m.url);
+    }
+    final activeProvider =
+        (_selectedProvider != null && providerCounts.containsKey(_selectedProvider))
+            ? _selectedProvider
+            : null;
+
     final q = _query.trim().toLowerCase();
-    final filtered = q.isEmpty
+    final byProvider = activeProvider == null
         ? models
-        : models
+        : models.where((m) => m.provider == activeProvider).toList();
+    final filtered = q.isEmpty
+        ? byProvider
+        : byProvider
               .where(
                 (m) =>
                     m.name.toLowerCase().contains(q) ||
@@ -6002,7 +6193,9 @@ class _ComposerMenuCardState extends ConsumerState<_ComposerMenuCard> {
       mainAxisSize: MainAxisSize.min,
       children: [
         _backHeader(
-          'Модели (${filtered.length})',
+          activeProvider == null
+              ? 'Модели (${filtered.length})'
+              : '$activeProvider (${filtered.length})',
           trailing: IconButton(
             visualDensity: VisualDensity.compact,
             tooltip: 'Обновить список и метаданные моделей',
@@ -6022,6 +6215,52 @@ class _ComposerMenuCardState extends ConsumerState<_ComposerMenuCard> {
                   ),
           ),
         ),
+        if (providerCounts.length > 1)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: SizedBox(
+              height: 32,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text(
+                        'Все (${models.length})',
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      selected: activeProvider == null,
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) =>
+                          setState(() => _selectedProvider = null),
+                    ),
+                  ),
+                  for (final entry in providerCounts.entries)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        avatar: AiProviderIcon(
+                          provider: entry.key,
+                          url: providerSampleUrl[entry.key] ?? '',
+                          size: 14,
+                        ),
+                        label: Text(
+                          '${entry.key} (${entry.value})',
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                        selected: activeProvider == entry.key,
+                        visualDensity: VisualDensity.compact,
+                        onSelected: (_) => setState(
+                          () => _selectedProvider =
+                              activeProvider == entry.key ? null : entry.key,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
           child: TextField(

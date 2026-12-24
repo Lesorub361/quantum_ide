@@ -733,6 +733,29 @@ final defaultPackages = [
     category: 'Tools',
   ),
   OptionalPackage(
+    id: 'llama-cpp-cluster',
+    name: 'llama.cpp Server + RPC Cluster',
+    version: 'latest (RPC + Vulkan)',
+    description:
+        'Builds llama-server and rpc-server with GGML_RPC=ON for Linux & Android local coding/vision AI and distributed multi-phone clusters',
+    command:
+        'which llama-server >/dev/null 2>&1 && which rpc-server >/dev/null 2>&1 && echo "llama-server + rpc-server already installed" || ('
+        '${_aptPrefix}apt-get install -y --no-install-recommends git cmake ninja-build clang g++ pkg-config libcurl4-openssl-dev && '
+        'rm -rf /tmp/llama.cpp && git clone --depth 1 https://github.com/ggml-org/llama.cpp.git /tmp/llama.cpp && '
+        'cd /tmp/llama.cpp && '
+        'VULKAN_FLAG=""; if pkg-config --exists vulkan 2>/dev/null || [ -f /usr/include/vulkan/vulkan.h ]; then VULKAN_FLAG="-DGGML_VULKAN=ON"; fi; '
+        'cmake -B build -GNinja -DCMAKE_BUILD_TYPE=Release -DGGML_RPC=ON -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=ON \$VULKAN_FLAG && '
+        'cmake --build build --target llama-server rpc-server -j\$(nproc 2>/dev/null || echo 4) && '
+        'mkdir -p /usr/local/bin /usr/local/lib && '
+        'cp build/bin/llama-server build/bin/rpc-server /usr/local/bin/ && '
+        'find build -name "lib*.so*" -exec cp -a {} /usr/local/lib/ \\; 2>/dev/null || true && '
+        'ldconfig 2>/dev/null || true && '
+        'rm -rf /tmp/llama.cpp && echo "llama-server & rpc-server ready!"'
+        ')',
+    icon: LucideIcons.cpu,
+    category: 'AI Tools',
+  ),
+  OptionalPackage(
     id: 'box64-emulator',
     name: 'Box64 (x86_64 Emulator)',
     version: '0.4.5',

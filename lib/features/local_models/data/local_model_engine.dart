@@ -8,7 +8,9 @@ import 'package:llama_flutter_android/llama_flutter_android.dart' as llama;
 import 'package:path_provider/path_provider.dart';
 import 'package:quantum_ide/core/models/chat_models.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
+import 'package:quantum_ide/features/providers/data/openai_compatible_provider.dart';
 import 'package:quantum_ide/features/providers/domain/ai_provider.dart';
+import 'package:quantum_ide/features/providers/domain/provider_types.dart';
 
 /// Formatter for prompt formatting across popular local LLM architectures.
 class LocalPromptFormatter {
@@ -441,7 +443,40 @@ class LocalAIProvider implements AIProvider {
       return;
     }
 
-    // Ensure model is loaded in memory
+    // On Linux/Desktop OR for large/Vision cluster GGUF models, route directly
+    // to a local/cluster `llama-server` OpenAI-compatible endpoint if running.
+    final needsLlamaServer = kIsWeb ||
+        !Platform.isAndroid ||
+        model.isClusterModel ||
+        model.isVision ||
+        model.fileSizeBytes > 3200 * 1024 * 1024;
+    if (needsLlamaServer) {
+      final serverUrl = await _probeLocalLlamaServer();
+      if (serverUrl != null) {
+        final proxy = OpenAiCompatibleProvider(
+          configId: 'local_llama_server',
+          type: ProviderType.ollama,
+          baseUrl: serverUrl,
+          apiKey: '',
+        );
+        yield* proxy.streamMessage(request);
+        return;
+      }
+      if (kIsWeb || !Platform.isAndroid) {
+        yield TextDeltaEvent(
+          '⚠️ **Локальный сервер `llama-server` не запущен (${Platform.operatingSystem})**\n\n'
+          'Модель **${model.name}** готова на диске (`$effectivePath`).\n\n'
+          '### 🚀 Как запустить локально (Linux / Кластер):\n'
+          '1. Откройте **Настройки → AI → AI-Кластер и Локальный сервер** (или кнопку **«Кластер»** в провайдерах AI).\n'
+          '2. Если `llama-server` ещё не установлен — нажмите **«Установить llama.cpp + RPC (1 клик)»**.\n'
+          '3. Выберите **${model.name}** и нажмите **«Запустить локальный llama-server»**!',
+        );
+        yield const StreamDoneEvent();
+        return;
+      }
+    }
+
+    // Ensure model is loaded in memory (Android native llama.cpp in-process)
     final isLoaded = LocalLlamaNativeService.instance.loadedModelPath == effectivePath;
     if (!isLoaded) {
       final success = await LocalLlamaNativeService.instance.loadModel(
@@ -555,6 +590,20 @@ class LocalAIProvider implements AIProvider {
       completionTokens: tokenCount,
     ));
     yield const StreamDoneEvent();
+  }
+
+  static Future<String?> _probeLocalLlamaServer() async {
+    try {
+      final dio = Dio(BaseOptions(
+        connectTimeout: const Duration(milliseconds: 900),
+        receiveTimeout: const Duration(milliseconds: 900),
+      ));
+      final res = await dio.get<dynamic>('http://127.0.0.1:8080/health');
+      if (res.statusCode == 200) {
+        return 'http://127.0.0.1:8080/v1';
+      }
+    } catch (_) {}
+    return null;
   }
 
   Stream<ChatStreamEvent> _streamLocalImageGeneration(

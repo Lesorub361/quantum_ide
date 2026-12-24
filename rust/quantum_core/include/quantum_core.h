@@ -177,6 +177,18 @@ uint32_t* qc_highlight_line_packed(
  */
 void qc_free_u32(uint32_t* ptr, size_t len);
 
+/**
+ * Native Linux/Android `/proc` + `/sys` system & process telemetry snapshot.
+ * If `include_all != 0`, returns all visible userland processes (up to 140).
+ */
+char* qc_sysmon_snapshot_json(uint8_t include_all);
+
+/**
+ * Parallel Rayon LAN scanner for distributed `llama.cpp` RPC clusters.
+ * Request JSON: { subnet_prefix?, rpc_port?, llama_port?, timeout_ms?, extra_hosts? }
+ */
+char* qc_cluster_scan_lan_json(const char* request_json);
+
 #ifdef __cplusplus
 }
 #endif

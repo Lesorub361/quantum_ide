@@ -618,9 +618,25 @@ class RoxumAgenticTools {
       ),
       _toolDef(
         'runCommand',
-        'Runs a shell command in the project workspace with full system PATH and SDK discovery.',
+        'Runs a shell command in the project workspace with full system PATH and SDK discovery. Set asRoot=true only when the user enabled Root Agent Access and privileged system actions are required.',
         {
           'command': {'type': 'string', 'description': 'Shell command to run.'},
+          'asRoot': {
+            'type': 'boolean',
+            'description':
+                'If true, runs with elevated Root/Shizuku privileges when enabled in IDE settings.',
+          },
+        },
+        required: ['command'],
+      ),
+      _toolDef(
+        'runRootCommand',
+        'Runs a privileged Root (su / Magisk / Shizuku on Android, sudo on Linux) shell command. Requires "Root-права для AI-агента" to be enabled in Settings.',
+        {
+          'command': {
+            'type': 'string',
+            'description': 'Privileged shell command to execute as root.',
+          },
         },
         required: ['command'],
       ),
@@ -1698,7 +1714,13 @@ class RoxumAgenticTools {
         case 'runCommand':
         case 'bash':
         case 'run_command':
+          if (_parseBool(args['asRoot'], defaultValue: false)) {
+            return await _runRootShell(args['command']?.toString() ?? '');
+          }
           return await _runShell(args['command']?.toString() ?? '');
+        case 'runRootCommand':
+        case 'run_root_command':
+          return await _runRootShell(args['command']?.toString() ?? '');
         case 'registerProject':
           return await _registerProject(args['path']?.toString() ?? '');
         case 'gitCommit':
@@ -5312,6 +5334,80 @@ fi
           : (failed && isBuild
                 ? '$header[FAILURE]\n$combined'
                 : '$header$combined'),
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _runRootShell(String command) async {
+    final trimmed = command.trim();
+    if (trimmed.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'runRootCommand requires a non-empty `command`.',
+      );
+    }
+    final allowRoot = _ref.read(settingsProvider).agentAllowRoot;
+    if (!allowRoot) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output:
+            'Root-права для AI-агента отключены. Пользователь может включить переключатель '
+            '«Root-права для AI-агента (su / Shizuku)» в меню режима агента в чате или в Настройках -> AI.',
+      );
+    }
+
+    if (Platform.isAndroid) {
+      final res = await ShizukuBridge.instance.runPrivileged(
+        trimmed,
+        timeout: const Duration(seconds: 90),
+      );
+      if (res.method == 'unavailable') {
+        return const RoxumToolExecutionResult(
+          success: false,
+          output:
+              'На устройстве не найден активный Root (Magisk/KernelSU/APatch su) или Shizuku. '
+              'Предоставьте Quantum IDE права суперпользователя в Magisk или запустите Shizuku.',
+        );
+      }
+      var combined = [
+        if (res.stdout.trim().isNotEmpty) res.stdout.trim(),
+        if (res.stderr.trim().isNotEmpty) '[stderr]\n${res.stderr.trim()}',
+      ].join('\n');
+      if (combined.length > 32000) {
+        combined = '${combined.substring(0, 32000)}\n... [truncated]';
+      }
+      return RoxumToolExecutionResult(
+        success: res.success,
+        output:
+            '[Privileged via ${res.method}]\n${combined.isEmpty ? '(no output)' : combined}',
+      );
+    }
+
+    if (Platform.isLinux || Platform.isMacOS) {
+      try {
+        final res = await Process.run('sudo', ['-n', 'sh', '-c', trimmed])
+            .timeout(const Duration(seconds: 90));
+        final out = '${res.stdout}'.trim();
+        final err = '${res.stderr}'.trim();
+        final combined = [
+          if (out.isNotEmpty) out,
+          if (err.isNotEmpty) '[stderr]\n$err',
+        ].join('\n');
+        return RoxumToolExecutionResult(
+          success: res.exitCode == 0,
+          output:
+              '[Privileged via sudo, exit=${res.exitCode}]\n${combined.isEmpty ? '(no output)' : combined}',
+        );
+      } catch (e) {
+        return RoxumToolExecutionResult(
+          success: false,
+          output: 'sudo execution failed: $e',
+        );
+      }
+    }
+
+    return const RoxumToolExecutionResult(
+      success: false,
+      output: 'Root command execution is supported on Android and Linux/macOS.',
     );
   }
 

@@ -4,26 +4,33 @@ import 'package:flutter/painting.dart';
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/services/build_progress_tracker.dart';
 import 'package:quantum_ide/core/services/live_telemetry_service.dart';
 import 'package:quantum_ide/core/services/shizuku_bridge.dart';
 
 class SystemProcessItem {
   final int pid;
+  final int ppid;
   final String name;
   final String description;
   final String category;
   final double cpuPercent;
   final int rssBytes;
+  final int threads;
+  final String procState;
   final String command;
 
   const SystemProcessItem({
     required this.pid,
+    this.ppid = 0,
     required this.name,
     required this.description,
     required this.category,
     required this.cpuPercent,
     required this.rssBytes,
+    this.threads = 1,
+    this.procState = '',
     required this.command,
   });
 
@@ -77,6 +84,22 @@ class SystemStats {
   final bool isBuilding;
   /// Список активных процессов и пакетов (как в Диспетчере задач Windows)
   final List<SystemProcessItem> processes;
+  /// Температура SoC/CPU (°C) из нативного Rust sysmon
+  final double tempCelsius;
+  /// Всего системных процессов и потоков
+  final int totalProcesses;
+  final int totalThreads;
+  /// Аптайм системы в секундах
+  final int uptimeSecs;
+  /// Использование swap (МБ)
+  final int swapUsedMB;
+  final int swapTotalMB;
+  /// Используется ли нативный Rust-сканер `/proc`
+  final bool usingRustSysmon;
+  /// История последних 30 замеров для живых графиков (0.0 .. 1.0)
+  final List<double> cpuHistory;
+  final List<double> ramHistory;
+  final List<double> gpuHistory;
 
   SystemStats({
     this.cpuUsage = 0.0,
@@ -100,6 +123,16 @@ class SystemStats {
     this.gpuFreqMhz = 0,
     this.isBuilding = false,
     this.processes = const [],
+    this.tempCelsius = 0.0,
+    this.totalProcesses = 0,
+    this.totalThreads = 0,
+    this.uptimeSecs = 0,
+    this.swapUsedMB = 0,
+    this.swapTotalMB = 0,
+    this.usingRustSysmon = false,
+    this.cpuHistory = const [],
+    this.ramHistory = const [],
+    this.gpuHistory = const [],
   });
 
   /// Нагрузка прочих процессов (всё, что не IDE и не сборщик), 0..100
@@ -162,6 +195,16 @@ class SystemStats {
     int? gpuFreqMhz,
     bool? isBuilding,
     List<SystemProcessItem>? processes,
+    double? tempCelsius,
+    int? totalProcesses,
+    int? totalThreads,
+    int? uptimeSecs,
+    int? swapUsedMB,
+    int? swapTotalMB,
+    bool? usingRustSysmon,
+    List<double>? cpuHistory,
+    List<double>? ramHistory,
+    List<double>? gpuHistory,
   }) {
     return SystemStats(
       cpuUsage: cpuUsage ?? this.cpuUsage,
@@ -185,6 +228,16 @@ class SystemStats {
       gpuFreqMhz: gpuFreqMhz ?? this.gpuFreqMhz,
       isBuilding: isBuilding ?? this.isBuilding,
       processes: processes ?? this.processes,
+      tempCelsius: tempCelsius ?? this.tempCelsius,
+      totalProcesses: totalProcesses ?? this.totalProcesses,
+      totalThreads: totalThreads ?? this.totalThreads,
+      uptimeSecs: uptimeSecs ?? this.uptimeSecs,
+      swapUsedMB: swapUsedMB ?? this.swapUsedMB,
+      swapTotalMB: swapTotalMB ?? this.swapTotalMB,
+      usingRustSysmon: usingRustSysmon ?? this.usingRustSysmon,
+      cpuHistory: cpuHistory ?? this.cpuHistory,
+      ramHistory: ramHistory ?? this.ramHistory,
+      gpuHistory: gpuHistory ?? this.gpuHistory,
     );
   }
 }
@@ -193,6 +246,10 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
   Timer? _timer;
   int _lastCpuTotal = 0;
   int _lastCpuIdle = 0;
+  final List<double> _cpuHistory = [];
+  final List<double> _ramHistory = [];
+  final List<double> _gpuHistory = [];
+  static const int _historyCap = 36;
 
   bool _procStatBlocked = Platform.isAndroid;
   bool _sysfsCpuBlocked = false;
@@ -269,8 +326,9 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
 
   Future<void> refreshNow({bool fetchProcesses = true}) => _updateStats(fetchProcesses: fetchProcesses);
 
-  /// Обновляет полный список процессов (вызывается при открытии Диспетчера задач)
-  Future<void> refreshProcesses() => _updateStats(fetchProcesses: true);
+  /// Обновляет полный список процессов (вызывается при открытии и живом обновлении Диспетчера задач)
+  Future<void> refreshProcesses({bool includeAll = false}) =>
+      _updateStats(fetchProcesses: true, includeAll: includeAll);
 
   /// Останавливает зависшие фоновые демоны сборки (AAPT2, Gradle, Kotlin, Java, Dart),
   /// которые могут держать гигабайты ОЗУ и грузить CPU в фоне после сборки APK.
@@ -302,85 +360,149 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
     await _updateStats(fetchProcesses: true);
   }
 
-  /// Завершает выбранный процесс (по аналогии с Диспетчером задач Windows)
-  Future<void> killProcess(int targetPid) async {
+  /// Завершает выбранный процесс (обычный kill с автоматическим fallback через Shizuku / Root)
+  Future<bool> killProcess(int targetPid, {bool forceRoot = false}) async {
+    bool killed = false;
     try {
       if (!Platform.isWindows) {
-        await Process.run('kill', ['-15', '$targetPid']).timeout(const Duration(seconds: 2));
-        await Future.delayed(const Duration(milliseconds: 200));
-        await Process.run('kill', ['-9', '$targetPid']).timeout(const Duration(seconds: 2));
+        if (!forceRoot) {
+          final r1 = await Process.run('kill', ['-15', '$targetPid'])
+              .timeout(const Duration(seconds: 2));
+          if (r1.exitCode == 0) killed = true;
+          await Future.delayed(const Duration(milliseconds: 150));
+          final r2 = await Process.run('kill', ['-9', '$targetPid'])
+              .timeout(const Duration(seconds: 2));
+          if (r2.exitCode == 0) killed = true;
+        }
+        if ((!killed || forceRoot) && Platform.isAndroid) {
+          final priv = await ShizukuBridge.instance.runPrivileged(
+            'kill -9 $targetPid 2>/dev/null || true',
+            timeout: const Duration(seconds: 4),
+          );
+          if (priv.success) killed = true;
+        }
       } else {
-        await Process.run('taskkill', ['/F', '/PID', '$targetPid']).timeout(const Duration(seconds: 2));
+        final r = await Process.run('taskkill', ['/F', '/PID', '$targetPid'])
+            .timeout(const Duration(seconds: 2));
+        killed = r.exitCode == 0;
       }
     } catch (_) {}
-    await Future.delayed(const Duration(milliseconds: 300));
+    await Future.delayed(const Duration(milliseconds: 220));
     await refreshProcesses();
+    return killed;
   }
 
-  Future<void> _updateStats({bool fetchProcesses = false}) async {
+  Future<void> _updateStats({
+    bool fetchProcesses = false,
+    bool includeAll = false,
+  }) async {
     if (_busy) return;
     _busy = true;
     try {
-      await _updateStatsImpl(fetchProcesses: fetchProcesses);
+      await _updateStatsImpl(
+        fetchProcesses: fetchProcesses,
+        includeAll: includeAll,
+      );
     } finally {
       _busy = false;
     }
   }
 
-  Future<void> _updateStatsImpl({bool fetchProcesses = false}) async {
+  void _pushHistory(double cpu, double ram, double gpu) {
+    _cpuHistory.add(cpu.clamp(0.0, 1.0));
+    _ramHistory.add(ram.clamp(0.0, 1.0));
+    _gpuHistory.add(gpu.clamp(0.0, 1.0));
+    if (_cpuHistory.length > _historyCap) _cpuHistory.removeAt(0);
+    if (_ramHistory.length > _historyCap) _ramHistory.removeAt(0);
+    if (_gpuHistory.length > _historyCap) _gpuHistory.removeAt(0);
+  }
+
+  Future<void> _updateStatsImpl({
+    bool fetchProcesses = false,
+    bool includeAll = false,
+  }) async {
+    // Fast-path: Native Rust `/proc` + `/sys` telemetry & process scanner (~1-2 ms, zero subprocesses)
+    QcSysmonSnapshot? rustSnap;
+    if ((Platform.isAndroid || Platform.isLinux) &&
+        QuantumCoreBridge.instance.isAvailable) {
+      rustSnap = await QuantumCoreBridge.instance.sysmonSnapshot(
+        includeAll: includeAll,
+      );
+    }
+
     double cpu = 0.0;
     bool hasProcStatCpu = false;
     final appCpu = await _parseAppCpuUsage();
 
-    final cpuStats = await _parseCpuStats();
-    if (cpuStats != null) {
-      final user = cpuStats[0];
-      final nice = cpuStats[1];
-      final system = cpuStats[2];
-      final idle = cpuStats[3];
-      final iowait = cpuStats.length > 4 ? cpuStats[4] : 0;
-      final irq = cpuStats.length > 5 ? cpuStats[5] : 0;
-      final softirq = cpuStats.length > 6 ? cpuStats[6] : 0;
-      final steal = cpuStats.length > 7 ? cpuStats[7] : 0;
-
-      final total = user + nice + system + idle + iowait + irq + softirq + steal;
-      final idleTime = idle + iowait;
-
-      if (_lastCpuTotal > 0) {
-        final diffTotal = total - _lastCpuTotal;
-        final diffIdle = idleTime - _lastCpuIdle;
-        if (diffTotal > 0) {
-          cpu = (1.0 - (diffIdle / diffTotal)).clamp(0.01, 1.0);
-          hasProcStatCpu = true;
-        }
-      }
-      _lastCpuTotal = total;
-      _lastCpuIdle = idleTime;
-      if (!hasProcStatCpu && appCpu != null) {
-        cpu = appCpu.clamp(0.01, 1.0);
-      }
+    if (rustSnap != null && rustSnap.ok && rustSnap.supported && rustSnap.cpuPercent > 0.0) {
+      cpu = (rustSnap.cpuPercent / 100.0).clamp(0.01, 1.0);
+      hasProcStatCpu = true;
     } else {
-      // На Android 10+ /proc/stat закрыт SELinux: комбинируем точное время /proc/self/stat и частоты CPU sysfs
-      final sysfsCpu = await _parseCpuUsageFromSysfs();
-      final sysfsNormalized = sysfsCpu != null ? ((sysfsCpu - 0.35) / 0.65).clamp(0.02, 0.85) : 0.0;
-      final baseApp = appCpu ?? _lastAppCpuFraction;
-      cpu = (baseApp > sysfsNormalized * 0.5 ? baseApp : (baseApp + sysfsNormalized * 0.35)).clamp(0.02, 1.0);
+      final cpuStats = await _parseCpuStats();
+      if (cpuStats != null) {
+        final user = cpuStats[0];
+        final nice = cpuStats[1];
+        final system = cpuStats[2];
+        final idle = cpuStats[3];
+        final iowait = cpuStats.length > 4 ? cpuStats[4] : 0;
+        final irq = cpuStats.length > 5 ? cpuStats[5] : 0;
+        final softirq = cpuStats.length > 6 ? cpuStats[6] : 0;
+        final steal = cpuStats.length > 7 ? cpuStats[7] : 0;
+
+        final total = user + nice + system + idle + iowait + irq + softirq + steal;
+        final idleTime = idle + iowait;
+
+        if (_lastCpuTotal > 0) {
+          final diffTotal = total - _lastCpuTotal;
+          final diffIdle = idleTime - _lastCpuIdle;
+          if (diffTotal > 0) {
+            cpu = (1.0 - (diffIdle / diffTotal)).clamp(0.01, 1.0);
+            hasProcStatCpu = true;
+          }
+        }
+        _lastCpuTotal = total;
+        _lastCpuIdle = idleTime;
+        if (!hasProcStatCpu && appCpu != null) {
+          cpu = appCpu.clamp(0.01, 1.0);
+        }
+      } else {
+        // На Android 10+ /proc/stat закрыт SELinux: комбинируем точное время /proc/self/stat и частоты CPU sysfs
+        final sysfsCpu = await _parseCpuUsageFromSysfs();
+        final sysfsNormalized = sysfsCpu != null ? ((sysfsCpu - 0.35) / 0.65).clamp(0.02, 0.85) : 0.0;
+        final baseApp = appCpu ?? _lastAppCpuFraction;
+        cpu = (baseApp > sysfsNormalized * 0.5 ? baseApp : (baseApp + sysfsNormalized * 0.35)).clamp(0.02, 1.0);
+      }
     }
 
     // 1. Измеряем реальную память самого приложения Quantum IDE (RSS процесса в байтах)
-    int appRssBytes = 0;
-    try {
-      appRssBytes = ProcessInfo.currentRss;
-    } catch (_) {}
+    int appRssBytes = rustSnap != null && rustSnap.selfRssBytes > 0
+        ? rustSnap.selfRssBytes
+        : 0;
+    if (appRssBytes == 0) {
+      try {
+        appRssBytes = ProcessInfo.currentRss;
+      } catch (_) {}
+    }
     final appRamMB = (appRssBytes > 0 ? (appRssBytes / (1024 * 1024)).round() : 160).clamp(32, 65536);
     final appRamGB = appRamMB / 1024.0;
 
-    // 2. Измеряем общую и свободную память устройства из /proc/meminfo
-    final ramStats = await _parseRamStats();
-    final double deviceTotalGB = ramStats?.ramTotalGB ?? 8.0;
-    final double deviceAvailableGB = ramStats?.ramAvailableGB ?? (deviceTotalGB - appRamGB).clamp(1.0, deviceTotalGB);
-    final double deviceUsedGB = ramStats?.ramUsedGB ?? (deviceTotalGB - deviceAvailableGB);
-    final double deviceUsage = ramStats?.ramUsage ?? (deviceUsedGB / deviceTotalGB).clamp(0.0, 1.0);
+    // 2. Измеряем общую и свободную память устройства из Rust sysmon или /proc/meminfo
+    double deviceTotalGB;
+    double deviceAvailableGB;
+    double deviceUsedGB;
+    double deviceUsage;
+    if (rustSnap != null && rustSnap.ok && rustSnap.memTotalKb > 0) {
+      deviceTotalGB = rustSnap.memTotalKb / (1024.0 * 1024.0);
+      deviceAvailableGB = rustSnap.memAvailableKb / (1024.0 * 1024.0);
+      deviceUsedGB = rustSnap.memUsedKb / (1024.0 * 1024.0);
+      deviceUsage = (deviceUsedGB / deviceTotalGB).clamp(0.0, 1.0);
+    } else {
+      final ramStats = await _parseRamStats();
+      deviceTotalGB = ramStats?.ramTotalGB ?? 8.0;
+      deviceAvailableGB = ramStats?.ramAvailableGB ?? (deviceTotalGB - appRamGB).clamp(1.0, deviceTotalGB);
+      deviceUsedGB = ramStats?.ramUsedGB ?? (deviceTotalGB - deviceAvailableGB);
+      deviceUsage = ramStats?.ramUsage ?? (deviceUsedGB / deviceTotalGB).clamp(0.0, 1.0);
+    }
 
     // Доля ОЗУ, используемая самим приложением относительно общего объёма ОЗУ устройства
     final double appRamUsageRatio = (appRamGB / deviceTotalGB).clamp(0.01, 1.0);
@@ -389,15 +511,35 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
     final double gpu = await _parseGpuUsage(cpu);
     final String gpuName = await _detectGpuName();
     final String socName = await _detectSocName();
-    final int cpuFreqMhz = await _parsePeakCpuFreqMhz();
+    final int cpuFreqMhz = (rustSnap != null && rustSnap.cpuFreqMhz > 0)
+        ? rustSnap.cpuFreqMhz
+        : await _parsePeakCpuFreqMhz();
     final int gpuFreqMhz = await _parseGpuFreqMhz();
 
-    // 4. Список активных процессов: только по запросу (Диспетчер задач) или во время активной сборки
+    // 4. Список активных процессов: мгновенно из Rust /proc или fallback на Dart
     final isBuilding = LiveTelemetryService.instance.isBuilding ||
         BuildProgressTracker.instance.progress.value.active;
     List<SystemProcessItem> processes = _cachedProcesses;
     final now = DateTime.now();
-    if (fetchProcesses || (isBuilding && now.difference(_lastProcessFetch).inSeconds >= 6)) {
+    if (rustSnap != null && rustSnap.ok && rustSnap.supported && rustSnap.processes.isNotEmpty) {
+      processes = [
+        for (final rp in rustSnap.processes)
+          SystemProcessItem(
+            pid: rp.pid,
+            ppid: rp.ppid,
+            name: rp.name,
+            description: rp.description,
+            category: rp.category,
+            cpuPercent: rp.cpuPercent,
+            rssBytes: rp.rssBytes,
+            threads: rp.threads,
+            procState: rp.state,
+            command: rp.command,
+          ),
+      ];
+      _cachedProcesses = processes;
+      _lastProcessFetch = now;
+    } else if (fetchProcesses || (isBuilding && now.difference(_lastProcessFetch).inSeconds >= 6)) {
       _lastProcessFetch = now;
       processes = await _fetchProcessList(appRssBytes, cpu);
       _cachedProcesses = processes;
@@ -436,8 +578,6 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
       }
     }
 
-    // Единая шкала: если /proc/stat доступен (Linux / старые Android), доверяем точному замеру ядра.
-    // Иначе (Android 10+ SELinux) используем максимум из sysfs, IDE и дочерних процессов.
     final appCpuPercent =
         processes.where((p) => p.pid == pid).fold<double>(0, (a, p) => a + p.cpuPercent);
     final baseCpuPercent = cpu * 100.0;
@@ -453,7 +593,12 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
       cpu = (floorPercent / 100.0).clamp(0.01, 1.0);
     }
     builderCpuPercent = builderCpuPercent.clamp(0.0, 100.0);
-    final builderCores = builderCpuPercent / 100.0 * _cpuCores;
+    final effectiveCores = (rustSnap != null && rustSnap.cpuCores > 0)
+        ? rustSnap.cpuCores
+        : _cpuCores;
+    final builderCores = builderCpuPercent / 100.0 * effectiveCores;
+
+    _pushHistory(cpu, deviceUsage, gpu);
 
     if (mounted) {
       state = SystemStats(
@@ -473,11 +618,21 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
         builderCpuPercent: builderCpuPercent,
         appCpuPercent: appCpuPercent.clamp(0.5, 100.0),
         builderCores: builderCores,
-        cpuCores: _cpuCores,
+        cpuCores: effectiveCores,
         cpuFreqMhz: cpuFreqMhz,
         gpuFreqMhz: gpuFreqMhz,
         isBuilding: isBuilding,
         processes: processes,
+        tempCelsius: rustSnap?.tempCelsius ?? 0.0,
+        totalProcesses: rustSnap?.totalProcesses ?? processes.length,
+        totalThreads: rustSnap?.totalThreads ?? 0,
+        uptimeSecs: rustSnap?.uptimeSecs ?? 0,
+        swapUsedMB: rustSnap != null ? (rustSnap.swapUsedKb ~/ 1024) : 0,
+        swapTotalMB: rustSnap != null ? (rustSnap.swapTotalKb ~/ 1024) : 0,
+        usingRustSysmon: rustSnap != null && rustSnap.ok && rustSnap.supported,
+        cpuHistory: List<double>.unmodifiable(_cpuHistory),
+        ramHistory: List<double>.unmodifiable(_ramHistory),
+        gpuHistory: List<double>.unmodifiable(_gpuHistory),
       );
     }
 

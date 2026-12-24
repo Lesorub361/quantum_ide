@@ -16,6 +16,8 @@ import 'package:quantum_ide/core/services/package_service.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_brand_icon.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
+import 'package:quantum_ide/features/local_models/ui/ai_cluster_screen.dart';
+import 'package:quantum_ide/features/settings/ui/local_models_screen.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connections_sheet.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/ui_customizer_modal.dart';
 import 'package:quantum_ide/core/theme/bundled_fonts.dart';
@@ -584,9 +586,51 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           _tile(
             context,
             icon: LucideIcons.bot,
-            title: 'Агент в чате',
+            title: 'Агент и режим в чате',
             subtitle: _cliAgentLabel(ref),
             onTap: () => _pickCliAgent(context, ref),
+          ),
+          _tile(
+            context,
+            icon: LucideIcons.shield_alert,
+            title: 'Root-права для AI-агента (su / Shizuku)',
+            subtitle: s.agentAllowRoot
+                ? 'Разрешено: агент может запускать runRootCommand на устройствах с Root/Shizuku'
+                : 'Отключено: агент выполняет только обычные команды проекта',
+            trailing: Switch(
+              value: s.agentAllowRoot,
+              onChanged: (v) =>
+                  ref.read(settingsProvider.notifier).setAgentAllowRoot(v),
+              activeThumbColor: Colors.white,
+              activeTrackColor: Colors.redAccent,
+              inactiveThumbColor: theme.colorScheme.outline.withValues(alpha: 0.5),
+              inactiveTrackColor: theme.colorScheme.surfaceContainerHighest,
+            ),
+            onTap: () => ref
+                .read(settingsProvider.notifier)
+                .setAgentAllowRoot(!s.agentAllowRoot),
+          ),
+          _tile(
+            context,
+            icon: LucideIcons.cpu,
+            title: 'Локальные GGUF / Vision модели',
+            subtitle: 'Скачать Qwen2.5-Coder (0.5B–32B), DeepSeek-R1, Qwen2.5-VL (Android & Linux)',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const LocalModelsScreen(),
+              ),
+            ),
+          ),
+          _tile(
+            context,
+            icon: LucideIcons.network,
+            title: 'AI-Кластер (мульти-телефон RPC)',
+            subtitle: 'Объединить CPU/GPU/RAM нескольких телефонов и ПК Linux через llama.cpp RPC',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const AiClusterScreen(),
+              ),
+            ),
           ),
         ]),
         const SizedBox(height: 24),
@@ -1505,12 +1549,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   String _cliAgentLabel(WidgetRef ref) {
+    final mode = ref.watch(roxumChatProvider.select((s) => s.chatMode));
     final id = ref.watch(roxumChatProvider.select((s) => s.cliAgentId));
+    if (mode == RoxumChatMode.ask) return 'Ask · Быстрый вопрос (без правок)';
+    if (mode == RoxumChatMode.plan) return 'Plan · Архитектор (только чтение)';
     return switch (AgentKind.fromStored(id)) {
-      AgentKind.native => 'Встроенный агент',
-      AgentKind.claudeCode => 'Claude Code',
-      AgentKind.antigravity => 'Antigravity CLI',
-      AgentKind.deepseekHarness => 'DeepSeek Harness',
+      AgentKind.native => 'Agent · Встроенный агент (Roxum)',
+      AgentKind.claudeCode => 'Agent · Claude Code CLI',
+      AgentKind.antigravity => 'Agent · Antigravity CLI (agy)',
+      AgentKind.deepseekHarness => 'Agent · DeepSeek Harness (dsh)',
     };
   }
 
@@ -1523,32 +1570,57 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       return packages.any((p) => p.id == packageId && p.isInstalled);
     }
 
-    final current = ref.read(roxumChatProvider).cliAgentId;
+    final chatState = ref.read(roxumChatProvider);
+    final currentMode = chatState.chatMode;
+    final currentKind = AgentKind.fromStored(chatState.cliAgentId);
     final choice = await showDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('Агент в чате'),
+        title: const Text('Агент и режим в чате'),
         children: [
           SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, 'ask'),
-            child: const Text('Ask — только ответ, без правок'),
+            onPressed: () => Navigator.pop(ctx, 'native'),
+            child: Text(
+              currentMode == RoxumChatMode.agent &&
+                      currentKind == AgentKind.native
+                  ? 'Agent · Встроенный (Roxum) · выбран'
+                  : 'Agent · Встроенный (Roxum)',
+            ),
           ),
           SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, 'native'),
-            child: Text(current == 'native' ? 'Встроенный агент · выбран' : 'Встроенный агент'),
+            onPressed: () => Navigator.pop(ctx, 'plan'),
+            child: Text(
+              currentMode == RoxumChatMode.plan
+                  ? 'Plan · Архитектор (только чтение) · выбран'
+                  : 'Plan · Архитектор (только чтение)',
+            ),
           ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'ask'),
+            child: Text(
+              currentMode == RoxumChatMode.ask
+                  ? 'Ask · Быстрый вопрос (без правок) · выбран'
+                  : 'Ask · Быстрый вопрос (без правок)',
+            ),
+          ),
+          const Divider(height: 12),
           for (final item in const [
-            ('claude-code', AgentKind.claudeCode, 'Claude Code'),
-            ('antigravity-cli', AgentKind.antigravity, 'Antigravity CLI'),
-            ('deepseek-harness', AgentKind.deepseekHarness, 'DeepSeek Harness'),
+            ('claude-code', AgentKind.claudeCode, 'Claude Code CLI'),
+            ('antigravity-cli', AgentKind.antigravity, 'Antigravity CLI (agy)'),
+            ('deepseek-harness', AgentKind.deepseekHarness, 'DeepSeek Harness (dsh)'),
           ])
             SimpleDialogOption(
               onPressed: ready(item.$1, item.$2)
                   ? () => Navigator.pop(ctx, item.$2.stableId)
                   : null,
-              child: Text(ready(item.$1, item.$2)
-                  ? item.$3
-                  : '${item.$3} · сначала установите в Инструментах'),
+              child: Text(
+                ready(item.$1, item.$2)
+                    ? (currentMode == RoxumChatMode.agent &&
+                            currentKind == item.$2
+                        ? '${item.$3} · выбран'
+                        : item.$3)
+                    : '${item.$3} · сначала установите в Пакетах',
+              ),
             ),
         ],
       ),
@@ -1557,7 +1629,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final notifier = ref.read(roxumChatProvider.notifier);
     if (choice == 'ask') {
       notifier.setChatMode(RoxumChatMode.ask);
-      await notifier.setCliAgent('native');
+      await notifier.setCliAgent(AgentKind.native.stableId);
+      return;
+    }
+    if (choice == 'plan') {
+      notifier.setChatMode(RoxumChatMode.plan);
+      await notifier.setCliAgent(AgentKind.native.stableId);
       return;
     }
     notifier.setChatMode(RoxumChatMode.agent);

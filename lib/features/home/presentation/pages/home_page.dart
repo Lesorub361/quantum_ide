@@ -23,6 +23,8 @@ import 'package:quantum_ide/models/optional_package.dart';
 import 'package:quantum_ide/features/home/presentation/widgets/home_modern_widgets.dart';
 import 'package:quantum_ide/features/home/presentation/widgets/package_details_dialog.dart';
 import 'package:quantum_ide/features/home/presentation/widgets/package_install_dialog.dart';
+import 'package:quantum_ide/features/local_models/ui/ai_cluster_screen.dart';
+import 'package:quantum_ide/features/settings/ui/local_models_screen.dart';
 import 'package:quantum_ide/shared/providers/panel_provider.dart';
 
 class HomePage extends ConsumerStatefulWidget {
@@ -1918,6 +1920,30 @@ class _HomePageState extends ConsumerState<HomePage> {
         onTap: () {
           Navigator.pop(context);
           context.push('/packages');
+        },
+      ),
+      (
+        icon: LucideIcons.network,
+        title: 'AI-Кластер (мульти-телефон)',
+        subtitle: 'Объединить CPU/GPU/RAM телефонов и Linux для 14B–32B & Vision ИИ',
+        color: const Color(0xFF8B5CF6),
+        onTap: () {
+          Navigator.pop(context);
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const AiClusterScreen()),
+          );
+        },
+      ),
+      (
+        icon: LucideIcons.cpu,
+        title: 'Локальные GGUF модели',
+        subtitle: 'Qwen2.5-Coder (0.5B–32B), DeepSeek-R1, Qwen2.5-VL (Vision)',
+        color: Colors.cyanAccent,
+        onTap: () {
+          Navigator.pop(context);
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const LocalModelsScreen()),
+          );
         },
       ),
       (

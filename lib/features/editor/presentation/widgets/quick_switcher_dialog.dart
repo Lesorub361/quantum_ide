@@ -16,6 +16,8 @@ import 'package:quantum_ide/core/services/project_service.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
+import 'package:quantum_ide/features/local_models/ui/ai_cluster_screen.dart';
+import 'package:quantum_ide/features/settings/ui/local_models_screen.dart';
 import 'package:quantum_ide/features/terminal/presentation/notifiers/terminal_tabs_notifier.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/code_find_panel.dart';
 
@@ -411,6 +413,98 @@ class _QuickSwitcherDialogState extends ConsumerState<QuickSwitcherDialog> {
         action: () {
           panelNotifier.selectTab(PanelTab.problems);
         },
+      ),
+      IDECommand(
+        title: 'AI-Кластер (мульти-телефон RPC / Linux сервер)',
+        description: 'Объединить CPU/GPU/RAM нескольких телефонов для 14B–32B и Vision ИИ',
+        icon: LucideIcons.network,
+        iconColor: const Color(0xFF8B5CF6),
+        action: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const AiClusterScreen()),
+          );
+        },
+      ),
+      IDECommand(
+        title: 'Локальные GGUF / Vision модели (Offline AI)',
+        description: 'Скачать Qwen2.5-Coder (0.5B–32B), DeepSeek-R1, Qwen2.5-VL',
+        icon: LucideIcons.cpu,
+        iconColor: Colors.cyanAccent,
+        action: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const LocalModelsScreen()),
+          );
+        },
+      ),
+      IDECommand(
+        title: 'REST API Client',
+        description: 'Тестирование HTTP / REST / GraphQL запросов прямо в IDE',
+        icon: LucideIcons.send,
+        iconColor: Colors.orangeAccent,
+        action: () => context.push('/rest-client'),
+      ),
+      IDECommand(
+        title: 'SQLite Database Viewer',
+        description: 'Просмотр и SQL-запросы к локальным базам данных проекта',
+        icon: LucideIcons.database,
+        iconColor: const Color(0xFF10B981),
+        action: () => context.push('/database-viewer'),
+      ),
+      IDECommand(
+        title: 'SFTP / SSH Explorer',
+        description: 'Удалённые серверы и файловый менеджер SFTP',
+        icon: LucideIcons.globe,
+        iconColor: Colors.amberAccent,
+        action: () => context.push('/sftp-explorer'),
+      ),
+      IDECommand(
+        title: 'Servers & Local Services',
+        description: 'Управление локальными веб-серверами и туннелями',
+        icon: LucideIcons.server,
+        iconColor: Colors.redAccent,
+        action: () => context.push('/servers'),
+      ),
+      IDECommand(
+        title: 'DevTools & Utilities',
+        description: 'Инструменты разработчика: JSON, Base64, Regex, JWT, Цвета',
+        icon: LucideIcons.wrench,
+        iconColor: Colors.cyanAccent,
+        action: () => context.push('/devtools'),
+      ),
+      IDECommand(
+        title: 'Network Inspector',
+        description: 'Перехват и просмотр сетевых HTTP-запросов',
+        icon: LucideIcons.activity,
+        iconColor: Colors.lightBlueAccent,
+        action: () => context.push('/network-inspector'),
+      ),
+      IDECommand(
+        title: 'Release Studio',
+        description: 'Подпись APK/AAB, keystore, чеклист и выпуск релизов',
+        icon: LucideIcons.rocket,
+        iconColor: Colors.pinkAccent,
+        action: () => context.push('/release-studio'),
+      ),
+      IDECommand(
+        title: 'Asset Studio',
+        description: 'Генерация иконок приложения и ассетов проекта',
+        icon: LucideIcons.palette,
+        iconColor: Colors.tealAccent,
+        action: () => context.push('/asset-studio'),
+      ),
+      IDECommand(
+        title: 'Services & Env Hub',
+        description: 'Управление переменными окружения (.env) и сервисами',
+        icon: LucideIcons.layers,
+        iconColor: Colors.indigoAccent,
+        action: () => context.push('/services-hub'),
+      ),
+      IDECommand(
+        title: 'PocketStrike AI Workstation',
+        description: 'Автономный чат, галерея, память Hermes, Telegram-ретранслятор и cron',
+        icon: LucideIcons.sparkles,
+        iconColor: const Color(0xFFA78BFA),
+        action: () => context.push('/pocketstrike'),
       ),
       for (final btn in ref.read(quantumPluginServiceProvider).activeCustomButtons)
         IDECommand(

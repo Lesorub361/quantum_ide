@@ -110,6 +110,13 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     requiresWriteAccess: true,
   ),
   AgenticToolSpec(
+    name: 'runRootCommand',
+    label: 'Root-команда (su / Shizuku)',
+    description:
+        'Выполняет привилегированную команду с правами Root/Shizuku (требует включения в настройках AI).',
+    requiresWriteAccess: true,
+  ),
+  AgenticToolSpec(
     name: 'deleteFile',
     label: 'Удаление файла',
     description: 'Удаляет файл из проекта.',
