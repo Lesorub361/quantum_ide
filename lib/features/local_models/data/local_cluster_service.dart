@@ -321,7 +321,7 @@ class LocalClusterNotifier extends Notifier<LocalClusterState> {
           subnetPrefix: subnetPrefix,
           rpcPort: state.rpcPort,
           llamaPort: state.llamaPort,
-          timeoutMs: 220,
+          timeoutMs: 110,
           extraHosts: extraHosts,
         );
       }
@@ -567,10 +567,22 @@ class LocalClusterNotifier extends Notifier<LocalClusterState> {
       clearError: true,
     );
 
+    String toProotSafePath(String hostPath) {
+      if (!Platform.isAndroid) return hostPath;
+      if (hostPath.startsWith('/storage/emulated/0/')) {
+        return '/sdcard/${hostPath.substring('/storage/emulated/0/'.length)}';
+      }
+      if (hostPath == '/storage/emulated/0') return '/sdcard';
+      return hostPath;
+    }
+
+    final guestModelPath = toProotSafePath(modelPath);
+    final guestMmprojPath = mmprojPath != null ? toProotSafePath(mmprojPath) : null;
+
     final args = <String>[
       '-m',
-      modelPath,
-      if (mmprojPath != null) ...['--mmproj', mmprojPath],
+      guestModelPath,
+      if (guestMmprojPath != null) ...['--mmproj', guestMmprojPath],
       if (peers.isNotEmpty) ...['--rpc', peers.join(',')],
       '--host',
       '0.0.0.0',

@@ -1,31 +1,31 @@
 {
-  "versionCode": 9041,
-  "versionName": "2.4.1",
-  "notes": "## 2.4.1 — Roxum AI Deep Reliability Fix (Real Chat Audit) + Native Rust Task Manager & AI Cluster\n- **Аудит реальных историй чатов Roxum AI (`monitoring`, `quantum_ide`) и полное исправление зависаний бота**:\n  - **Устранены утечки процессов и OOM-обрывы (`runtime_service.dart`)**: `runCommandDetailed` переведён с `Process.run().timeout()` на `Process.start()` с гарантированным `SIGTERM`/`SIGKILL` по таймауту и буфером 1 МБ — зависшие `dart analyze`/`flutter test` больше никогда не остаются висеть в ОЗУ и не роняют IDE на полуслове.\n  - **Мгновенная диагностика при правках (`roxum_agentic_tools.dart` + `lsp_service.dart`)**: убран 30-секундный холодный `dart analyze` после каждого `writeFile`/`editFile`; реализован кэш живого LSP (`LspService.getDiagnostics`) + Rust `FastSyntaxEngine` (<5 мс, только реальные `error` без `info`-спама).\n  - **Полноценный Root (`su`) в `inspectAppLogs` и `captureDeviceScreen`**: оба инструмента теперь автоматически используют ADB, Shizuku, Magisk/KernelSU Root (`su`), прямой Android self-PID `/system/bin/logcat` (без `libc.so bad ELF magic`!) и встроенный `LogService`. В `checkEnvironment` и системном промпте агент больше не путает фейковый PRoot `uid=0` с настоящим Android Root.\n  - **Быстрый и надёжный `captureUiPreview`**: поддержка `filePath` с авто-поиском виджета, защита от двойного `MaterialApp`, флаг `--no-pub` (экономит 20–40 сек) и корректный `dispose` дерева виджетов для экранов с `Timer.periodic`.\n  - **Умный `editFile` и `grepInFiles`**: 4-й этап матчинга в `editFile` (устойчив к лишним/пропущенным пустым строкам и `///`), понятная разметка `(blank)` в подсказках, и авто-ретрай POSIX BRE `\\|` / regex в Rust `grep`.\n- **Включает все новинки v2.4.0**:\n  - Живой Диспетчер задач на Rust (`sysmon.rs`) с авто-опросом 1.5с, графиками CPU/RAM/GPU, поиском и `Root Kill`.\n  - Распределённый AI-Кластер (объединение телефонов + ПК Linux через `llama.cpp` RPC + параллельный Rust LAN-сканер `cluster.rs`) + большие модели Qwen2.5-Coder 7B–32B, DeepSeek-R1 14B, Qwen2.5-VL Vision.\n  - Выбор провайдера и сохранение выбранной модели в чате, единые режимы агента, опциональные Root-права агента (`runRootCommand`), Rust AST Outline и все скрытые инструменты в Command Palette.",
+  "versionCode": 9042,
+  "versionName": "2.4.2",
+  "notes": "## 2.4.2 — Local GGUF AI Crash Fix (R8 JNI Function1 + CPU gpuLayers=0) & Redmi 3-Project Agent Audit\n- **Полностью исправлен вылет локального ИИ (`SIGABRT / NoSuchMethodError`) на Android**:\n  - В `proguard-rules.pro` добавлены строгие keep-правила для `kotlin.jvm.functions.Function1.invoke(Object)` и JNI `native <methods>` — R8 больше не переименовывает коллбэки `libllama_jni.so`, из-за которых приложение вылетало при загрузке любой GGUF-модели.\n  - В `local_model_engine.dart` `gpuLayers` явно задан `0` вместо `null` (исключён краш авто-детекции Vulkan/Mali GPU) + добавлен вывод реальной ошибки загрузки в UI и `LogService`.\n  - В `local_model_store.dart` добавлена защита от OOM при нажатии «Load into RAM» для больших 7B–32B / Vision моделей (направляет в AI-Кластер / `llama-server`).\n  - В `local_cluster_service.dart` исправлена трансляция пути `/storage/emulated/0/...` → `/sdcard/...` для `llama-server` внутри PRoot на Android и в 2× ускорено Rust LAN-сканирование (`timeoutMs: 110`).\n- **Дополнительные исправления Roxum AI по аудиту 3 проектов на Redmi Note 8 Pro (`monitoring`, `webview_apk`, `vvv`)**:\n  - **Rust `cargo check` в `getLspDiagnostics` и Zero-Error Loop**: бот больше не может заявлять «компилируется без ошибок» при сломанном Rust-коде.\n  - **`captureUiPreview` для вложенных Flutter-проектов**: ищет ближайший `pubspec.yaml` вверх по дереву (например `webview_flutter/lib/main.dart`).\n  - **`verifyProject` больше не даёт ложную ошибку** на генерируемые Flutter web-файлы (`flutter_bootstrap.js`, `main.dart.js`).\n  - **Умная диагностика APK**: при жалобах на установку APK агент сначала проверяет подпись/ABI через `apkInspect`, а не пересобирает вслепую.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.1/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.2/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.1/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.2/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.1/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.2/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.1/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.2/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "2.4.1",
-  "buildNumber": 9041,
-  "tag_name": "v2.4.1",
-  "releaseNotes": "Релиз v2.4.1: исправлены все причины зависаний и тупежа Roxum AI (убиваются зависшие процессы PRoot без OOM, мгновенная LSP+Rust диагностика вместо 30с зависаний, Magisk Root su + self-PID logcat в inspectAppLogs и captureDeviceScreen, фикс captureUiPreview/editFile/grepInFiles), плюс живой Rust Диспетчер задач и распределённый AI-Кластер из v2.4.0."
+  "version": "2.4.2",
+  "buildNumber": 9042,
+  "tag_name": "v2.4.2",
+  "releaseNotes": "Релиз v2.4.2: исправлен краш локального GGUF ИИ (ProGuard JNI Function1 + gpuLayers=0 + защита от OOM + путь /sdcard для llama-server в PRoot) и добавлены фиксы агента (cargo check в Zero-Error Loop, вложенный captureUiPreview, фикс flutter_bootstrap.js в verifyProject)."
 }

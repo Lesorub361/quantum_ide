@@ -2034,6 +2034,29 @@ class RoxumAgenticTools {
         : '';
     final pubspec = File(p.join(workspacePath, 'pubspec.yaml'));
     final tsconfig = File(p.join(workspacePath, 'tsconfig.json'));
+    final cargoToml = File(p.join(workspacePath, 'Cargo.toml'));
+    final targetIsRust = target != null && target.toLowerCase().endsWith('.rs');
+    if (await cargoToml.exists() && (targetIsRust || !await pubspec.exists())) {
+      final res = await runtime.runCommandDetailed(
+        'cargo check --message-format=short 2>&1',
+        workingDirectory: workspacePath,
+        timeout: const Duration(seconds: 120),
+      );
+      final out = res.combined.trim();
+      final errCount = out
+          .split('\n')
+          .where((l) => RegExp(r'\berror(\[E\d+\])?:').hasMatch(l))
+          .length;
+      final clipped = out.length > 6000
+          ? '${out.substring(0, 6000)}\n… [truncated]'
+          : out;
+      return RoxumToolExecutionResult(
+        success: res.exitCode == 0 && errCount == 0,
+        output: res.exitCode == 0 && errCount == 0
+            ? 'Summary: 0 error(s). cargo check passed cleanly.'
+            : 'Summary: $errCount error(s).\n$clipped',
+      );
+    }
     if (await pubspec.exists()) {
       final res = await runtime.runCommandDetailed(
         'if command -v dart >/dev/null 2>&1; then '
@@ -4811,6 +4834,12 @@ fi
         final name = p.basename(e.path);
         if (e is Directory) {
           if (skipDirs.contains(name) || name.startsWith('.')) continue;
+          // Skip Flutter's `web/` folder (contains build-time templates referencing
+          // generated `flutter_bootstrap.js` / `main.dart.js`).
+          if (name == 'web' &&
+              await File(p.join(dir.path, 'pubspec.yaml')).exists()) {
+            continue;
+          }
           await walk(e, depth + 1);
         } else if (e is File) {
           final ext = p.extension(name).toLowerCase();
@@ -4838,6 +4867,15 @@ fi
                 }
                 final clean = raw.split('?').first.split('#').first;
                 if (clean.isEmpty) continue;
+                const flutterGeneratedWebAssets = {
+                  'flutter_bootstrap.js',
+                  'flutter.js',
+                  'main.dart.js',
+                  'flutter_service_worker.js',
+                };
+                if (flutterGeneratedWebAssets.contains(p.basename(clean))) {
+                  continue;
+                }
                 final targetPath = clean.startsWith('/')
                     ? p.normalize(p.join(workspaceRoot, clean.substring(1)))
                     : p.normalize(p.join(p.dirname(e.path), clean));
@@ -5630,7 +5668,27 @@ fi
             'captureUiPreview requires either `imagePath`, OR `widgetImport`/`filePath` (with optional `widgetExpression`, e.g. `MyApp()`).',
       );
     }
-    final pubspecFile = File(p.join(workspacePath, 'pubspec.yaml'));
+    // Resolve nearest Flutter project root containing pubspec.yaml (supports
+    // nested Flutter subprojects like `webview_flutter/lib/main.dart`).
+    String flutterRootPath = workspacePath;
+    File pubspecFile = File(p.join(flutterRootPath, 'pubspec.yaml'));
+    if (!await pubspecFile.exists() && !rawImport.startsWith('package:')) {
+      var probeDir = File(_resolvePath(rawImport)).parent;
+      final normWs = p.normalize(workspacePath);
+      for (var depth = 0; depth < 5; depth++) {
+        final candidate = File(p.join(probeDir.path, 'pubspec.yaml'));
+        if (await candidate.exists()) {
+          flutterRootPath = probeDir.path;
+          pubspecFile = candidate;
+          break;
+        }
+        final normProbe = p.normalize(probeDir.path);
+        if (normProbe == normWs || probeDir.parent.path == probeDir.path) {
+          break;
+        }
+        probeDir = probeDir.parent;
+      }
+    }
     if (!await pubspecFile.exists()) {
       return const RoxumToolExecutionResult(
         success: false,
@@ -5647,7 +5705,8 @@ fi
 
     String resolvedImport = rawImport;
     if (!resolvedImport.startsWith('package:')) {
-      var rel = resolvedImport.replaceAll('\\', '/');
+      final absImport = _resolvePath(resolvedImport);
+      var rel = p.relative(absImport, from: flutterRootPath).replaceAll('\\', '/');
       if (rel.startsWith('./')) rel = rel.substring(2);
       if (rel.startsWith('lib/')) rel = rel.substring(4);
       resolvedImport = 'package:$pkgName/$rel';
@@ -5663,15 +5722,15 @@ fi
     final height = ((args['height'] as num?)?.toInt() ?? 915).clamp(320, 2400);
 
     final previewsDir = Directory(
-      p.join(workspacePath, '.quantum', 'previews'),
+      p.join(flutterRootPath, '.quantum', 'previews'),
     );
     await previewsDir.create(recursive: true);
     final testFile = File(
-      p.join(workspacePath, '.quantum', '_preview_render_test.dart'),
+      p.join(flutterRootPath, '.quantum', '_preview_render_test.dart'),
     );
     final goldenRel = 'previews/$safeSlug.png';
     final outPngPath = p.join(
-      workspacePath,
+      flutterRootPath,
       '.quantum',
       'previews',
       '$safeSlug.png',
@@ -5842,12 +5901,12 @@ void main() {
     try {
       final runtime = _ref.read(runtimeServiceProvider);
       final hasPkgConfig = await File(
-        p.join(workspacePath, '.dart_tool', 'package_config.json'),
+        p.join(flutterRootPath, '.dart_tool', 'package_config.json'),
       ).exists();
       final noPubFlag = hasPkgConfig ? '--no-pub ' : '';
       final res = await runtime.runCommandDetailed(
         'flutter test $noPubFlag--update-goldens .quantum/_preview_render_test.dart 2>&1',
-        workingDirectory: workspacePath,
+        workingDirectory: flutterRootPath,
         timeout: const Duration(seconds: 150),
       );
       final pngFile = File(outPngPath);

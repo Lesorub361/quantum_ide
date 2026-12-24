@@ -3745,7 +3745,13 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             'real Android root tasks (when enabled in settings).',
       '- Diagnostics discipline: fix real `error` and `warning` issues first; '
           'do NOT burn tool calls chasing cosmetic `info` style lints '
-          '(such as `dangling_library_doc_comments`) unless explicitly asked.',
+          '(such as `dangling_library_doc_comments`) unless explicitly asked.\n'
+          '- APK install troubleshooting: if the user reports an APK fails to '
+          'install or asks to inspect an APK, ALWAYS call `apkInspect` FIRST '
+          '(verifies signature, ABI, minSdk, and icons) before rebuilding; '
+          'never blindly run `flutter build apk` without inspecting why '
+          'installation failed (unsigned release APKs require debug or release '
+          'signingConfig).',
     ].join('\n');
     String block(String text) =>
         text.trim().isEmpty ? '' : '\n${text.trim()}\n';

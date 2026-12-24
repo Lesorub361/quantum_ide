@@ -18,7 +18,26 @@
 
 # Keep plugins relying on JNI callbacks or background service reflection
 -keep class com.write4me.llama_flutter_android.** { *; }
+-keepclassmembers class com.write4me.llama_flutter_android.** { *; }
 -dontwarn com.write4me.llama_flutter_android.**
+-keep interface kotlin.jvm.functions.Function0 {
+    public java.lang.Object invoke();
+}
+-keep interface kotlin.jvm.functions.Function1 {
+    public java.lang.Object invoke(java.lang.Object);
+}
+-keep interface kotlin.jvm.functions.Function2 {
+    public java.lang.Object invoke(java.lang.Object, java.lang.Object);
+}
+-keep class * implements kotlin.jvm.functions.Function1 {
+    public java.lang.Object invoke(java.lang.Object);
+}
+-keepclassmembers class * implements kotlin.jvm.functions.Function1 {
+    public java.lang.Object invoke(java.lang.Object);
+}
+-keepclasseswithmembernames,includedescriptorclasses class * {
+    native <methods>;
+}
 -keep class id.flutter.flutter_background_service.** { *; }
 -dontwarn id.flutter.flutter_background_service.**
 

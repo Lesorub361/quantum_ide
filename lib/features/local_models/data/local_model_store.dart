@@ -829,15 +829,34 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           return;
         }
 
-        final success = await LocalLlamaNativeService.instance.loadModel(
-          targetModel.copyWith(filePath: effectivePath),
-        );
-        if (!success) {
+        final fileSizeNow = file.lengthSync();
+        if (!kIsWeb &&
+            Platform.isAndroid &&
+            (targetModel.isClusterModel ||
+                targetModel.type == LocalModelType.visionGguf ||
+                fileSizeNow > 3200 * 1024 * 1024)) {
           state = state.copyWith(
             isLoadingModel: false,
             clearLoadingModelId: true,
             errorMessage:
-                'Failed to initialize GGUF model weights into RAM. Ensure file is a valid .gguf format.',
+                'Модель "${targetModel.name}" (${(fileSizeNow / (1024 * 1024 * 1024)).toStringAsFixed(1)} ГБ) '
+                'предназначена для запуска через AI-Кластер / локальный llama-server (встроенный in-process движок вызовет OOM). '
+                'Откройте «AI-Кластер» и нажмите «Запустить на кластере».',
+          );
+          return;
+        }
+
+        final success = await LocalLlamaNativeService.instance.loadModel(
+          targetModel.copyWith(filePath: effectivePath),
+        );
+        if (!success) {
+          final reason = LocalLlamaNativeService.instance.lastLoadError;
+          state = state.copyWith(
+            isLoadingModel: false,
+            clearLoadingModelId: true,
+            errorMessage: reason != null && reason.isNotEmpty
+                ? 'Не удалось загрузить GGUF в RAM: $reason'
+                : 'Failed to initialize GGUF model weights into RAM. Ensure file is a valid .gguf format.',
           );
           return;
         }

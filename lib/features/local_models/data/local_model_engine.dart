@@ -7,6 +7,7 @@ import 'package:image/image.dart' as img;
 import 'package:llama_flutter_android/llama_flutter_android.dart' as llama;
 import 'package:path_provider/path_provider.dart';
 import 'package:quantum_ide/core/models/chat_models.dart';
+import 'package:quantum_ide/core/services/log_service.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
 import 'package:quantum_ide/features/providers/data/openai_compatible_provider.dart';
 import 'package:quantum_ide/features/providers/domain/ai_provider.dart';
@@ -200,6 +201,7 @@ class LocalLlamaNativeService {
   llama.LlamaController? _controller;
   String? _loadedModelId;
   String? _loadedModelPath;
+  String? _lastLoadError;
   bool _isInitializing = false;
 
   llama.LlamaController get controller {
@@ -210,17 +212,18 @@ class LocalLlamaNativeService {
   bool get isAndroid => Platform.isAndroid;
   String? get loadedModelId => _loadedModelId;
   String? get loadedModelPath => _loadedModelPath;
+  String? get lastLoadError => _lastLoadError;
 
   /// Loads a GGUF model into memory using native llama.cpp runtime.
   Future<bool> loadModel(LocalModelInfo model) async {
     if (!isAndroid) return true; // Graceful fallback for non-Android / tests
 
     final effectivePath = model.effectiveFilePath;
+    _lastLoadError = null;
     final file = File(effectivePath);
     if (!file.existsSync()) {
-      if (kDebugMode) {
-        debugPrint('[LocalLlama] File does not exist: $effectivePath');
-      }
+      _lastLoadError = 'Файл модели не найден: $effectivePath';
+      LogService.log('[LocalLlama] $_lastLoadError');
       return false;
     }
 
@@ -258,18 +261,17 @@ class LocalLlamaNativeService {
           modelPath: effectivePath,
           threads: safeThreads,
           contextSize: safeContext,
-          gpuLayers: null, // Pure CPU ARM NEON inference is 100% crash-proof
+          gpuLayers: 0, // Explicit 0 = pure CPU ARM NEON (never pass null, which triggers GPU auto-detect)
         );
       } catch (loadErr) {
-        if (kDebugMode) {
-          debugPrint(
-              '[LocalLlama] First attempt failed ($loadErr), retrying with minimal config');
-        }
+        LogService.log(
+          '[LocalLlama] First load attempt failed ($loadErr), retrying with minimal config',
+        );
         await newController.loadModel(
           modelPath: effectivePath,
           threads: 2,
           contextSize: 512,
-          gpuLayers: null,
+          gpuLayers: 0,
         );
       }
 
@@ -277,15 +279,11 @@ class LocalLlamaNativeService {
       _loadedModelPath = effectivePath;
       await clearContext();
 
-      if (kDebugMode) {
-        debugPrint(
-            '[LocalLlama] Successfully loaded GGUF model: $effectivePath');
-      }
+      LogService.log('[LocalLlama] Successfully loaded GGUF model: $effectivePath');
       return true;
     } catch (e) {
-      if (kDebugMode) {
-        debugPrint('[LocalLlama] Error loading model: $e');
-      }
+      _lastLoadError = '$e';
+      LogService.log('[LocalLlama] Error loading model: $e');
       return false;
     } finally {
       _isInitializing = false;
