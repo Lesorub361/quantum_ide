@@ -1,31 +1,31 @@
 {
-  "versionCode": 9030,
-  "versionName": "2.3.0",
-  "notes": "## 2.3.0 — Rust Engine Turbo: Native Rust Syntax Highlighter & Persistent Hot Rust Worker Pool\n- **Нативная подсветка синтаксиса в редакторе на Rust (`highlight.rs` → `code_forge`)**:\n  - Добавлен однопроходный zero-regex токенизатор на Rust (`qc_highlight_line_packed`) с точными UTF-16 смещениями (поддержка кириллицы и эмодзи) и упакованным бинарным буфером `Uint32List` без JSON.\n  - Поддерживает Dart, Rust, Kotlin, Java, JS/TS/JSX/TSX, Python, C/C++, Go, JSON, YAML, Shell, SQL, CSS — работает в 10–30× быстрее regex-движка `re_highlight` в Dart.\n- **Постоянный горячий пул Rust-воркеров (`_PersistentRustWorker` в `QuantumCoreBridge`)**:\n  - Все 18 асинхронных вызовов Rust (`grep`, `glob`, `fuzzyMatch`, `diff`, `outline`, `diagnostics`, `scanTodos`, `gitFastInfo`, `diskUsage`, `adbShell`, `adbScreencapPng` и др.) больше не создают холодный `Isolate.run` + `dlopen` на каждый вызов.\n  - Разделены 2 постоянных горячих воркера: один для вычислений/поиска/AST, второй выделен под ADB и трансляцию экрана.",
+  "versionCode": 9031,
+  "versionName": "2.3.1",
+  "notes": "## 2.3.1 — 1-Click Installer, In-Editor Quick Fix, Offline Coding AI (Qwen2.5-Coder) & Full QA Fixes\n- **Установка пакетов в 1 клик**:\n  - Добавлена кнопка «Установить всё в 1 клик» в стартовый диалог, баннер на главном экране и раздел «Сборка APK» в менеджере пакетов.\n  - `PackageInstallDialog` получил `autoClose: true` для автоматического перехода к следующему пакету без ручного закрытия и без прерывания очереди при сбое одного пакета.\n  - Исправлено преждевременное кеширование `ProjectRequirementsService`, чтобы диалог недостающих пакетов не замолкал навсегда после отмены.\n- **Быстрые исправления ошибок прямо в редакторе (`Quick Fix` + `AI Fix`)**:\n  - При установке курсора на строку с ошибкой/предупреждением появляется компактная панель диагностики с кнопками `Fix` (LSP `textDocument/codeAction` + `applyWorkspaceEdit`), `AI Fix` (отправляет контекст ошибки в Roxum Agent) и `pub get` (для ошибок `Target of URI doesn't exist`).\n  - В контекстное меню редактора добавлен пункт `Quick Fix (LSP / AI)`.\n  - В нижней панели «Проблемы» клик по ошибке теперь переходит на точную строку и столбец (а не в начало файла), и добавлен баннер `flutter pub get` в 1 клик.\n- **Локальное ИИ для кодинга прямо на телефоне (`llama.cpp` + Roxum IDE)**:\n  - Добавлены проверенные пресеты `Qwen2.5-Coder` (`0.5B`, `1.5B`, `3B` Q4_K_M GGUF) с рабочими ссылками HuggingFace.\n  - Скачанные локальные `.gguf` модели теперь напрямую доступны внутри Roxum AI (ассистента редактора кода) без API-ключей, а в окне «Провайдеры AI» появилась быстрая кнопка перехода к локальным GGUF моделям.\n  - Исправлен баг в `LocalAIProvider`, когда промпты для кода вида `create ...` / `generate ...` перехватывались генератором картинок вместо локальной LLM.\n  - В `LocalModelsScreen` теперь отображаются ошибки скачивания/загрузки, сброшено ложное состояние `isLoadedInRam` после перезапуска, а карточки без URL больше не «молчат» при нажатии.\n- **Исправления навигации и стабильности**:\n  - Возвращён недостижимый раздел «Сборка APK» (`apk_build`) в хабе менеджера пакетов и чип `APK Build` в терминальной панели пакетов.\n  - Исправлены индексы вкладок для кнопок плагинов (`liveShare: 10`, `appLogs: 13`) в `editor_page.dart`.\n  - Убрана ошибка `flutter_background_service_android` («only main isolate») при старте: сервис теперь инициализируется лениво только при реально включённом Telegram Relay с `autoStartOnBoot: false`.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.3.0/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.3.1/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.3.0/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.3.1/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.3.0/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.3.1/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.3.0/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.3.1/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "2.3.0",
-  "buildNumber": 9030,
-  "tag_name": "v2.3.0",
-  "releaseNotes": "Релиз v2.3.0 (Rust Engine Turbo): нативный zero-regex хайлайтер синтаксиса на Rust прямо в редакторе code_forge (бинарный FFI без JSON) и постоянный 2-поточный горячий пул Rust-воркеров без повторных Isolate.run/dlopen."
+  "version": "2.3.1",
+  "buildNumber": 9031,
+  "tag_name": "v2.3.1",
+  "releaseNotes": "Релиз v2.3.1: установка пакетов в 1 клик, Quick Fix / AI Fix по нажатию на ошибку в коде, оффлайн-ИИ для кодинга (Qwen2.5-Coder 0.5B/1.5B/3B) подключённый прямо в Roxum AI, исправление перехода по ошибкам и бага background-сервиса."
 }

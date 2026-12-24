@@ -15,17 +15,31 @@ class PackageInstallDialog extends ConsumerStatefulWidget {
   final OptionalPackage package;
   final bool isUpdate;
 
+  /// When true the dialog closes itself with `true` right after a verified
+  /// successful install (used by the 1-click "Install all" flows).
+  final bool autoClose;
+
   const PackageInstallDialog({
     super.key,
     required this.package,
     this.isUpdate = false,
+    this.autoClose = false,
   });
 
-  static Future<bool?> show(BuildContext context, OptionalPackage package, {bool isUpdate = false}) {
+  static Future<bool?> show(
+    BuildContext context,
+    OptionalPackage package, {
+    bool isUpdate = false,
+    bool autoClose = false,
+  }) {
     return showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => PackageInstallDialog(package: package, isUpdate: isUpdate),
+      builder: (ctx) => PackageInstallDialog(
+        package: package,
+        isUpdate: isUpdate,
+        autoClose: autoClose,
+      ),
     );
   }
 
@@ -175,6 +189,9 @@ class _PackageInstallDialogState extends ConsumerState<PackageInstallDialog> {
         _logs.add('⚠️ $_errorMessage');
       });
       _scrollToBottom();
+    } else if (widget.autoClose && _isSuccess) {
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      if (mounted) Navigator.of(context).pop(true);
     }
   }
 

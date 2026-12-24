@@ -71,6 +71,40 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         children: [
           // 1. Device RAM Memory Gauge
+          if (state.errorMessage != null && state.errorMessage!.isNotEmpty) ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.redAccent.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: Colors.redAccent.withValues(alpha: 0.45),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    AppIcons.alertCircle,
+                    size: 16,
+                    color: Colors.redAccent,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      state.errorMessage!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.redAccent,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           GlassCard(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -666,9 +700,17 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                 width: double.infinity,
                 height: 36,
                 child: OutlinedButton.icon(
-                  icon: Icon(AppIcons.download, size: 14, color: tokens.accent),
+                  icon: Icon(
+                    (model.downloadUrl == null || model.downloadUrl!.isEmpty)
+                        ? AppIcons.upload
+                        : AppIcons.download,
+                    size: 14,
+                    color: tokens.accent,
+                  ),
                   label: Text(
-                    '⬇ Download Model to Storage (${model.formattedSize})',
+                    (model.downloadUrl == null || model.downloadUrl!.isEmpty)
+                        ? 'Import local .GGUF / checkpoint from Storage'
+                        : '⬇ Download Model to Storage (${model.formattedSize})',
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.bold,
@@ -687,7 +729,33 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                   ),
                   onPressed: () async {
                     HapticFeedback.mediumImpact();
+                    if (model.downloadUrl == null ||
+                        model.downloadUrl!.isEmpty) {
+                      final imported = await notifier.importModelFromFile();
+                      if (imported != null && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Imported "${imported.name}" successfully!',
+                            ),
+                          ),
+                        );
+                      }
+                      return;
+                    }
                     await notifier.downloadModel(model);
+                    if (context.mounted) {
+                      final err = ref.read(localModelStoreProvider).errorMessage;
+                      if (err != null && err.isNotEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('⚠️ $err'),
+                            backgroundColor: Colors.redAccent.shade700,
+                            duration: const Duration(seconds: 4),
+                          ),
+                        );
+                      }
+                    }
                   },
                 ),
               ),

@@ -1004,11 +1004,10 @@ class _EditorPageState extends ConsumerState<EditorPage> {
         'disk': 3,
         'problems': 4,
         'git': 5,
-        'preview': 6,
         'packages': 7,
-        'liveShare': 8,
+        'liveShare': 10,
         'plugins': 11,
-        'appLogs': 12,
+        'appLogs': 13,
       };
       final tabIdx = sidebarMap[payload];
       if (tabIdx != null) {

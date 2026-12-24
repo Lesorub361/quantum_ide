@@ -379,21 +379,14 @@ class LocalAIProvider implements AIProvider {
         .trim() ??
         '';
 
-    // 1. Image Model or Image Generation Prompt
+    // 1. Image Model or explicit Image Generation Prompt
+    // NOTE: Never match generic coding verbs like "create ..." or "generate ..."
+    // on chat/coding GGUF models, otherwise prompts like "create a Flutter widget"
+    // get hijacked into image synthesis instead of local LLM inference.
     final lower = lastUserMsg.toLowerCase();
     final isImagePrompt = model?.type == LocalModelType.imageModel ||
         lower.startsWith('/image') ||
         lower.startsWith('/img') ||
-        lower.startsWith('image') ||
-        lower.startsWith('photo') ||
-        lower.startsWith('picture') ||
-        lower.startsWith('wallpaper') ||
-        lower.startsWith('generate') ||
-        lower.startsWith('create') ||
-        lower.startsWith('draw') ||
-        lower.startsWith('paint') ||
-        lower.startsWith('imagine') ||
-        lower.startsWith('render') ||
         lower.contains('generate an image') ||
         lower.contains('generate image') ||
         lower.contains('generate a picture') ||
@@ -404,12 +397,11 @@ class LocalAIProvider implements AIProvider {
         lower.contains('create a picture') ||
         lower.contains('make an image') ||
         lower.contains('make a picture') ||
-        lower.contains('image of') ||
-        lower.contains('picture of') ||
-        lower.contains('photo of') ||
-        lower.contains('draw ') ||
-        lower.contains('paint ') ||
-        lower.contains('artwork of');
+        lower.contains('image of ') ||
+        lower.contains('picture of ') ||
+        lower.contains('photo of ') ||
+        lower.contains('artwork of ') ||
+        lower.startsWith('нарисуй ');
 
     if (isImagePrompt) {
       yield* _streamLocalImageGeneration(lastUserMsg, request, model);

@@ -16,6 +16,7 @@ enum RoxumToolCallingMethod {
   openAiResponses,
   anthropicMessages,
   geminiFunctionCalling,
+  localGguf,
 }
 
 class RoxumModelOption {
@@ -101,6 +102,8 @@ class RoxumModelOption {
         };
       case RoxumToolCallingMethod.geminiFunctionCalling:
         return {'Content-Type': 'application/json'};
+      case RoxumToolCallingMethod.localGguf:
+        return const {};
       case RoxumToolCallingMethod.openAiCompatible:
       case RoxumToolCallingMethod.openAiResponses:
         final isOpenRouter = url.contains('openrouter.ai');

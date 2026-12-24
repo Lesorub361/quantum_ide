@@ -99,6 +99,61 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
   final Map<String, CancelToken> _cancelTokens = {};
 
   static List<LocalModelInfo> get defaultPresetModels => [
+        // ==================== 💻 CODING SLMS (OFFLINE IDE) ====================
+        LocalModelInfo(
+          id: 'preset_qwen25_coder_05b',
+          name: 'qwen2.5-coder-0.5b-instruct-q4_k_m.gguf',
+          filePath: '/storage/emulated/0/Download/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf',
+          downloadUrl: 'https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-0.5b-instruct-q4_k_m.gguf',
+          fileSizeBytes: 491400064, // ~468 MB
+          type: LocalModelType.chatGguf,
+          quantization: 'Q4_K_M',
+          isLoadedInRam: false,
+          ramUsageMb: 600,
+          contextSize: 2048,
+          threads: 4,
+          gpuLayers: 0,
+          description: '💻 Qwen2.5-Coder 0.5B (468 MB) — ultra-fast offline coding assistant for 4–6 GB RAM phones.',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
+        LocalModelInfo(
+          id: 'preset_qwen25_coder_15b',
+          name: 'qwen2.5-coder-1.5b-instruct-q4_k_m.gguf',
+          filePath: '/storage/emulated/0/Download/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf',
+          downloadUrl: 'https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf',
+          fileSizeBytes: 1117320768, // ~1.04 GB
+          type: LocalModelType.chatGguf,
+          quantization: 'Q4_K_M',
+          isLoadedInRam: false,
+          ramUsageMb: 1380,
+          contextSize: 2048,
+          threads: 4,
+          gpuLayers: 0,
+          description: '💻 Qwen2.5-Coder 1.5B (1.04 GB) — best balance of Dart/Flutter/Rust/Python code quality and speed on Android.',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
+        LocalModelInfo(
+          id: 'preset_qwen25_coder_3b',
+          name: 'qwen2.5-coder-3b-instruct-q4_k_m.gguf',
+          filePath: '/storage/emulated/0/Download/qwen2.5-coder-3b-instruct-q4_k_m.gguf',
+          downloadUrl: 'https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct-GGUF/resolve/main/qwen2.5-coder-3b-instruct-q4_k_m.gguf',
+          fileSizeBytes: 2104932800, // ~1.96 GB
+          type: LocalModelType.chatGguf,
+          quantization: 'Q4_K_M',
+          isLoadedInRam: false,
+          ramUsageMb: 2450,
+          contextSize: 2048,
+          threads: 4,
+          gpuLayers: 0,
+          description: '💻 Qwen2.5-Coder 3B (1.96 GB) — strong offline coding model for refactoring, debugging, and architecture (6+ GB RAM).',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
         // ==================== 🔥 UNCENSORED & ABLITERATED SLMS ====================
         LocalModelInfo(
           id: 'preset_smollm2_135m_uncensored',
@@ -262,9 +317,11 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
       } catch (_) {}
     }
 
-    // Auto-update presets with working download URLs
+    // Auto-update presets with working download URLs and reconcile live RAM state
+    final loadedId = LocalLlamaNativeService.instance.loadedModelId;
     final presetMap = {for (final p in defaultPresetModels) p.id: p};
     models = models.map((m) {
+      final isActuallyLoaded = loadedId != null && loadedId == m.id;
       if (presetMap.containsKey(m.id)) {
         final preset = presetMap[m.id]!;
         return m.copyWith(
@@ -274,9 +331,10 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           quantization: preset.quantization,
           description: preset.description,
           type: preset.type,
+          isLoadedInRam: isActuallyLoaded,
         );
       }
-      return m;
+      return m.copyWith(isLoadedInRam: isActuallyLoaded);
     }).toList();
 
     // Merge missing default presets

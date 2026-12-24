@@ -8,6 +8,7 @@ import 'package:quantum_ide/core/storage/secure_keys.dart';
 import 'package:quantum_ide/features/conversations/application/conversations_controller.dart';
 import 'package:quantum_ide/features/chat/application/chat_controller.dart';
 import 'package:quantum_ide/features/providers/application/providers_controller.dart';
+import 'package:quantum_ide/features/telegram/background_relay_bridge.dart';
 
 enum TelegramBridgeStatus { disabled, polling, error }
 
@@ -84,14 +85,15 @@ class TelegramServiceNotifier extends Notifier<TelegramServiceState> {
     await prefs.setBool('telegram_always_on', enabled);
 
     try {
-      final bgService = FlutterBackgroundService();
-      final isRunning = await bgService.isRunning();
       if (enabled && state.status == TelegramBridgeStatus.polling) {
-        if (!isRunning) {
+        await initializeBackgroundRelayService();
+        final bgService = FlutterBackgroundService();
+        if (!await bgService.isRunning()) {
           await bgService.startService();
         }
       } else {
-        if (isRunning) {
+        final bgService = FlutterBackgroundService();
+        if (await bgService.isRunning()) {
           bgService.invoke('stopService');
         }
       }
@@ -126,6 +128,7 @@ class TelegramServiceNotifier extends Notifier<TelegramServiceState> {
       // Start Android 24/7 background foreground service if alwaysOn is enabled
       if (state.alwaysOn) {
         try {
+          await initializeBackgroundRelayService();
           final bgService = FlutterBackgroundService();
           if (!await bgService.isRunning()) {
             await bgService.startService();

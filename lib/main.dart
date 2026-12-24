@@ -76,8 +76,14 @@ void main() {
 
       // Defer secondary services and Android permissions until after first frame renders
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        final enableTelegramRelay =
+            (prefs.getBool('telegram_bridge_enabled') ?? false) &&
+            (prefs.getBool('telegram_always_on') ?? true);
         unawaited(
-          _initializeSecondaryServices(prefs.getString('app_locale') ?? 'en'),
+          _initializeSecondaryServices(
+            prefs.getString('app_locale') ?? 'en',
+            enableTelegramRelay: enableTelegramRelay,
+          ),
         );
         if (isAndroid) {
           unawaited(_initializeAndroid());
@@ -132,7 +138,10 @@ void _initializeDesktop() {
 
 /// Initialize non-critical services after the first frame is rendered
 /// so app launch stays fast and responsive.
-Future<void> _initializeSecondaryServices(String languageCode) async {
+Future<void> _initializeSecondaryServices(
+  String languageCode, {
+  bool enableTelegramRelay = false,
+}) async {
   Future<void> safeInit(String name, FutureOr<void> Function() initFn) async {
     try {
       await initFn();
@@ -150,7 +159,7 @@ Future<void> _initializeSecondaryServices(String languageCode) async {
   await safeInit('LiveTelemetryService', LiveTelemetryService.instance.init);
 
   // Embedded PocketStrike 24/7 Telegram relay (Android only, opt-in start).
-  if (!kIsWeb && Platform.isAndroid) {
+  if (!kIsWeb && Platform.isAndroid && enableTelegramRelay) {
     await safeInit('PocketStrike relay', initializeBackgroundRelayService);
   }
 }

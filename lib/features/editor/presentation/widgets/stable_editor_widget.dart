@@ -27,7 +27,9 @@ import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifi
 import 'package:quantum_ide/features/editor/presentation/widgets/code_find_panel.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/image_viewer_panel.dart';
 import 'package:quantum_ide/features/editor/utils/forge_controller_ext.dart';
+import 'package:quantum_ide/features/terminal/presentation/notifiers/terminal_tabs_notifier.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
+import 'package:quantum_ide/shared/providers/panel_provider.dart';
 import 'package:re_highlight/languages/cpp.dart';
 import 'package:re_highlight/languages/dart.dart';
 import 'package:re_highlight/languages/java.dart';
@@ -85,6 +87,7 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
   int _seenLine = -1;
   String _seenComposing = '';
   int _aiVersion = -1;
+  List<CodeDiagnostic> _lineDiagnostics = const [];
 
   static final Map<String, Map<String, TextStyle>> _themeStyles = {
     'atom-one-dark': atomOneDarkTheme,
@@ -124,6 +127,7 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
     c.addListener(_onControllerChanged);
 
     _pushDiagnostics(widget.file.diagnostics);
+    _syncLineDiagnostics(notify: false);
     _pushDiffDecorations(widget.file.diffMarkers);
 
     _activeFindNotifier = ref.read(activeFindControllerProvider.notifier);
@@ -172,15 +176,22 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
           c.suggestionsNotifier.value != null) {
         _suggestions.dismiss();
       }
-      _seenLine = curLine;
+      if (curLine != _seenLine) {
+        _seenLine = curLine;
+        _syncLineDiagnostics();
+      }
       return;
     }
 
     final prevLength = _seenLength;
+    final lineChanged = curLine != _seenLine;
     _seenVersion = version;
     _seenLength = c.length;
     _seenComposing = composingText;
     _seenLine = curLine;
+    if (lineChanged) {
+      _syncLineDiagnostics();
+    }
 
     // CodeForge buffers normal single-line keystrokes in `_bufferLineText`
     // (`isBufferActive == true`) WITHOUT setting `dirtyRegion`, whereas full
@@ -264,6 +275,26 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
           message: d.message,
         ),
     ];
+    _syncLineDiagnostics();
+  }
+
+  void _syncLineDiagnostics({bool notify = true}) {
+    final curLine = _controller.cursorLine;
+    final next = widget.file.diagnostics
+        .where((d) => d.range.index == curLine)
+        .toList(growable: false);
+    final changed = next.length != _lineDiagnostics.length ||
+        [
+          for (int i = 0; i < next.length; i++)
+            next[i].message == _lineDiagnostics[i].message &&
+                next[i].severity == _lineDiagnostics[i].severity,
+        ].any((eq) => !eq);
+    if (!changed) return;
+    if (notify && mounted) {
+      setState(() => _lineDiagnostics = next);
+    } else {
+      _lineDiagnostics = next;
+    }
   }
 
   void _pushDiffDecorations(List<DiffMarker> markers) {
@@ -565,7 +596,15 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
           ref.read(settingsProvider.notifier).setFontSize(size);
         }
       },
-      child: RepaintBoundary(child: editor),
+      child: RepaintBoundary(
+        child: Column(
+          children: [
+            Expanded(child: editor),
+            if (_lineDiagnostics.isNotEmpty)
+              _buildInlineDiagnosticBar(context, _lineDiagnostics),
+          ],
+        ),
+      ),
     );
   }
 
@@ -601,6 +640,11 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
     final l10n = AppLocalizations.of(context)!;
     return [
       CustomContextMenu(
+        label: 'Quick Fix',
+        description: 'LSP / AI',
+        onPress: () => _showQuickFixSheet(context),
+      ),
+      CustomContextMenu(
         label: l10n.usages,
         description: '',
         onPress: () => _findUsages(context),
@@ -611,6 +655,357 @@ class StableEditorWidgetState extends ConsumerState<StableEditorWidget> {
         onPress: () => _renameSymbol(context),
       ),
     ];
+  }
+
+  Widget _buildInlineDiagnosticBar(
+    BuildContext context,
+    List<CodeDiagnostic> lineDiags,
+  ) {
+    final primary = lineDiags.first;
+    final cs = Theme.of(context).colorScheme;
+    final isError = primary.severity == CodeDiagnosticSeverity.error;
+    final isWarning = primary.severity == CodeDiagnosticSeverity.warning;
+    final color = isError
+        ? const Color(0xFFFF6B6B)
+        : (isWarning ? Colors.amberAccent : const Color(0xFF38BDF8));
+    final lowerMsg = primary.message.toLowerCase();
+    final isMissingUri = lowerMsg.contains("target of uri doesn't exist") ||
+        lowerMsg.contains('package:flutter/') ||
+        lowerMsg.contains('pub get');
+
+    return Material(
+      color: cs.surfaceContainerHigh,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(color: color.withValues(alpha: 0.45), width: 1),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              isError
+                  ? LucideIcons.circle_x
+                  : (isWarning ? LucideIcons.triangle_alert : LucideIcons.info),
+              size: 14,
+              color: color,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: GestureDetector(
+                onTap: () => _showQuickFixSheet(context, diagnostic: primary),
+                child: Text(
+                  lineDiags.length > 1
+                      ? '${primary.message} (+${lineDiags.length - 1})'
+                      : primary.message,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: cs.onSurface,
+                    height: 1.25,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            if (isMissingUri) ...[
+              InkWell(
+                onTap: () {
+                  ref
+                      .read(terminalTabsProvider.notifier)
+                      .sendCommand('flutter pub get\n');
+                  final panel = ref.read(panelProvider.notifier);
+                  panel.selectTab(PanelTab.terminal);
+                  panel.openPanel();
+                },
+                borderRadius: BorderRadius.circular(5),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.amberAccent.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(5),
+                    border: Border.all(
+                      color: Colors.amberAccent.withValues(alpha: 0.5),
+                      width: 0.7,
+                    ),
+                  ),
+                  child: const Text(
+                    'pub get',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.amberAccent,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 5),
+            ],
+            InkWell(
+              onTap: () => _showQuickFixSheet(context, diagnostic: primary),
+              borderRadius: BorderRadius.circular(5),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(
+                    color: color.withValues(alpha: 0.45),
+                    width: 0.7,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(LucideIcons.wrench, size: 11, color: color),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Fix',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: color,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 5),
+            InkWell(
+              onTap: () => _sendDiagnosticToAiFix(context, primary),
+              borderRadius: BorderRadius.circular(5),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF6366F1).withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(
+                    color: const Color(0xFF818CF8).withValues(alpha: 0.5),
+                    width: 0.7,
+                  ),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      LucideIcons.sparkles,
+                      size: 11,
+                      color: Color(0xFFA5B4FC),
+                    ),
+                    SizedBox(width: 4),
+                    Text(
+                      'AI Fix',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFE0E7FF),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _sendDiagnosticToAiFix(BuildContext context, CodeDiagnostic d) {
+    final path = widget.file.path;
+    final fileName = p.basename(path);
+    final lineNum = d.range.index + 1;
+    final scaffold = Scaffold.maybeOf(context);
+    if (MediaQuery.sizeOf(context).width < 768 &&
+        scaffold != null &&
+        scaffold.hasEndDrawer) {
+      scaffold.openEndDrawer();
+    } else {
+      ref.read(rightAiPanelOpenProvider.notifier).state = true;
+    }
+    final prompt =
+        'Пожалуйста, исправь следующую ошибку в файле $fileName на строке $lineNum:\n'
+        '```\n${d.message}\n```\n'
+        'Файл: $path\n'
+        'Изучи контекст и код вокруг строки $lineNum и примени исправление.';
+    ref.read(roxumChatProvider.notifier).setChatMode(RoxumChatMode.agent);
+    ref.read(roxumChatProvider.notifier).sendPrompt(prompt);
+  }
+
+  Future<void> _showQuickFixSheet(
+    BuildContext context, {
+    CodeDiagnostic? diagnostic,
+  }) async {
+    final curLine = diagnostic?.range.index ?? _controller.cursorLine;
+    final startCol = diagnostic?.range.start ?? 0;
+    final endCol = diagnostic?.range.end ?? 200;
+    final targetDiag = diagnostic ??
+        (_lineDiagnostics.isNotEmpty ? _lineDiagnostics.first : null);
+    final lsp = ref.read(lspServiceProvider);
+
+    List<CodeAction> actions = const [];
+    try {
+      await lsp.onFileChanged(widget.file.path, _controller.text);
+      actions = await lsp.getCodeActions(
+        widget.file.path,
+        curLine,
+        startCol,
+        curLine,
+        endCol,
+      );
+    } catch (_) {}
+
+    if (!context.mounted) return;
+    final cs = Theme.of(context).colorScheme;
+    final editableActions = actions.where((a) => a.edit != null).toList();
+    final lowerMsg = (targetDiag?.message ?? '').toLowerCase();
+    final isMissingUri = lowerMsg.contains("target of uri doesn't exist") ||
+        lowerMsg.contains('package:flutter/') ||
+        lowerMsg.contains('pub get');
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: cs.surfaceContainerHigh,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(LucideIcons.wrench, size: 16, color: cs.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Quick Fix · строка ${curLine + 1}',
+                      style: TextStyle(
+                        color: cs.onSurface,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (targetDiag != null) ...[
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainerHighest.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    targetDiag.message,
+                    style: TextStyle(
+                      color: cs.onSurfaceVariant,
+                      fontSize: 12,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              if (isMissingUri)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    LucideIcons.package_search,
+                    color: Colors.amberAccent,
+                    size: 18,
+                  ),
+                  title: Text(
+                    'Запустить flutter pub get',
+                    style: TextStyle(color: cs.onSurface, fontSize: 13.5),
+                  ),
+                  subtitle: Text(
+                    'Установит недостающие пакеты и уберёт ошибки импортов',
+                    style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11.5),
+                  ),
+                  onTap: () {
+                    Navigator.pop(sheetCtx);
+                    ref
+                        .read(terminalTabsProvider.notifier)
+                        .sendCommand('flutter pub get\n');
+                    final panel = ref.read(panelProvider.notifier);
+                    panel.selectTab(PanelTab.terminal);
+                    panel.openPanel();
+                  },
+                ),
+              for (final action in editableActions)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    LucideIcons.sparkles,
+                    color: cs.primary,
+                    size: 18,
+                  ),
+                  title: Text(
+                    action.title,
+                    style: TextStyle(color: cs.onSurface, fontSize: 13.5),
+                  ),
+                  subtitle: action.kind != null
+                      ? Text(
+                          action.kind!,
+                          style: TextStyle(
+                            color: cs.onSurfaceVariant,
+                            fontSize: 11,
+                          ),
+                        )
+                      : null,
+                  onTap: () async {
+                    Navigator.pop(sheetCtx);
+                    await lsp.applyWorkspaceEdit(action.edit!);
+                  },
+                ),
+              if (editableActions.isEmpty && !isMissingUri)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Text(
+                    'LSP не предложил автоисправление для этой строки — используйте AI Fix ниже.',
+                    style: TextStyle(
+                      color: cs.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              if (targetDiag != null)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    LucideIcons.bot,
+                    color: Color(0xFFA5B4FC),
+                    size: 18,
+                  ),
+                  title: Text(
+                    'Исправить с помощью AI Fix (Roxum Agent)',
+                    style: TextStyle(color: cs.onSurface, fontSize: 13.5),
+                  ),
+                  onTap: () {
+                    Navigator.pop(sheetCtx);
+                    _sendDiagnosticToAiFix(context, targetDiag);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   // ─── LSP-действия ────────────────────────────────────────────────────────

@@ -9,6 +9,9 @@ import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/gemini_status_sheet.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
+import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
+import 'package:quantum_ide/features/local_models/data/local_model_store.dart';
+import 'package:quantum_ide/features/settings/ui/local_models_screen.dart';
 
 Future<void> showAiConnectionsSheet(BuildContext context, WidgetRef ref) {
   return showModalBottomSheet<void>(
@@ -373,6 +376,80 @@ class _AiConnectionsSheetState extends ConsumerState<AiConnectionsSheet> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                 children: [
+                  Builder(
+                    builder: (context) {
+                      final localState = ref.watch(localModelStoreProvider);
+                      final downloadedCount = localState.models
+                          .where(
+                            (m) =>
+                                m.type != LocalModelType.imageModel &&
+                                m.isDownloaded,
+                          )
+                          .length;
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primaryContainer.withValues(
+                            alpha: 0.25,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: theme.colorScheme.primary.withValues(
+                              alpha: 0.35,
+                            ),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              LucideIcons.cpu,
+                              size: 18,
+                              color: theme.colorScheme.primary,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Локальные GGUF модели (Offline)',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    downloadedCount > 0
+                                        ? 'Скачано: $downloadedCount • Qwen2.5-Coder, DeepSeek, Llama'
+                                        : 'Qwen2.5-Coder (0.5B / 1.5B / 3B) прямо на телефоне без API ключа',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            FilledButton.tonal(
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const LocalModelsScreen(),
+                                  ),
+                                );
+                              },
+                              child: const Text(
+                                'Модели',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                   if (saved.isEmpty)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 8),

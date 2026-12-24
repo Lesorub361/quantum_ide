@@ -64,10 +64,7 @@ class ProjectRequirementsService {
     }
 
     bool hasAnyAndroidBuildTools() {
-      return (packageMap['build-tools-36.0.0']?.isInstalled ?? false) ||
-          (packageMap['build-tools-35.0.0']?.isInstalled ?? false) ||
-          (packageMap['build-tools-34.0.0']?.isInstalled ?? false) ||
-          (packageMap['android-sdk-tools-arm64']?.isInstalled ?? false);
+      return packageMap['android-sdk-tools-arm64']?.isInstalled ?? false;
     }
 
     final requiredPackageIds = <String>{};
@@ -101,7 +98,7 @@ class ProjectRequirementsService {
             try {
               final content = await pubspecFile.readAsString();
               if (content.contains('speech_to_text') || content.contains('ndkVersion') || content.contains('28.')) {
-                if (!(packageMap['ndk-r28b']?.isInstalled ?? false) && !(packageMap['ndk-r28']?.isInstalled ?? false)) {
+                if (!(packageMap['ndk-r28b']?.isInstalled ?? false)) {
                   requiredPackageIds.add('ndk-r28b');
                 }
               }
@@ -110,8 +107,7 @@ class ProjectRequirementsService {
 
           // Check if C++/CMake is used
           if (await _hasNativeCmake(projectPath)) {
-            if (!(packageMap['cmake-3.31']?.isInstalled ?? false) &&
-                !(packageMap['cmake-3.22']?.isInstalled ?? false)) {
+            if (!(packageMap['cmake-3.31']?.isInstalled ?? false)) {
               requiredPackageIds.add('cmake-3.31');
             }
           }
@@ -176,7 +172,12 @@ class ProjectRequirementsService {
     }
 
     _checkedPaths.add(projectPath);
-    await prefs.setStringList(_checkedPrefsKey, _checkedPaths.toList());
+    // Only persist as fully satisfied when no required packages are missing;
+    // otherwise re-check on next launch until the user installs them.
+    if (missing.isEmpty) {
+      final persistedNext = {...persistedPaths, projectPath};
+      await prefs.setStringList(_checkedPrefsKey, persistedNext.toList());
+    }
 
     return ProjectRequirementsResult(
       projectPath: projectPath,

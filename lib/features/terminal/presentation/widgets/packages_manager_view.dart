@@ -88,12 +88,18 @@ class _PackagesManagerViewState extends ConsumerState<PackagesManagerView> {
       'Tools',
       'SDK Platforms',
     ];
+    final hasApkBuildPackages =
+        packages.any((p) => apkBuildPackageIds.contains(p.id));
     final categories = [
       'All',
       'Installed',
+      if (hasApkBuildPackages) 'APK Build',
       ...orderedCategories.where(
         (c) =>
-            c != 'All' && c != 'Installed' && availableCategories.contains(c),
+            c != 'All' &&
+            c != 'Installed' &&
+            c != 'APK Build' &&
+            availableCategories.contains(c),
       ),
       ...availableCategories.where((c) => !orderedCategories.contains(c)),
     ];

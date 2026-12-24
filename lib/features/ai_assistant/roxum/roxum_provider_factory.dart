@@ -1,4 +1,6 @@
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
+import 'package:quantum_ide/features/local_models/data/local_model_engine.dart';
+import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
 import 'package:quantum_ide/features/providers/data/anthropic_provider.dart';
 import 'package:quantum_ide/features/providers/data/gemini_provider.dart';
 import 'package:quantum_ide/features/providers/data/openai_compatible_provider.dart';
@@ -39,6 +41,20 @@ AIProvider buildProviderForModel(RoxumModelOption model) {
         configId: model.id,
         baseUrl: base.isEmpty ? 'https://generativelanguage.googleapis.com' : base,
         apiKey: model.apiKey,
+      );
+    case RoxumToolCallingMethod.localGguf:
+      return LocalAIProvider(
+        activeModel: LocalModelInfo(
+          id: model.id,
+          name: model.model,
+          filePath: model.url,
+          fileSizeBytes: 0,
+          type: LocalModelType.chatGguf,
+          quantization: 'GGUF',
+          contextSize: model.metadata?.contextLength ?? 2048,
+          threads: 4,
+          importedAt: DateTime.now(),
+        ),
       );
     case RoxumToolCallingMethod.openAiCompatible:
       final p = model.provider.toLowerCase();

@@ -1,14 +1,15 @@
 import 'dart:async';
 import 'dart:ui';
-import 'package:flutter/material.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 const String kTelegramBackgroundChannelId = 'telegram_relay_channel';
 const int kTelegramNotificationId = 888;
+bool _relayServiceConfigured = false;
 
 /// Configures and registers the 24/7 background foreground service for Android.
 Future<void> initializeBackgroundRelayService() async {
+  if (_relayServiceConfigured) return;
   final service = FlutterBackgroundService();
 
   const AndroidNotificationChannel channel = AndroidNotificationChannel(
@@ -30,6 +31,7 @@ Future<void> initializeBackgroundRelayService() async {
     androidConfiguration: AndroidConfiguration(
       onStart: onBackgroundServiceStart,
       autoStart: false,
+      autoStartOnBoot: false,
       isForegroundMode: true,
       notificationChannelId: kTelegramBackgroundChannelId,
       initialNotificationTitle: '⚡ PocketStrike Agent Online',
@@ -45,12 +47,16 @@ Future<void> initializeBackgroundRelayService() async {
       onForeground: onBackgroundServiceStart,
     ),
   );
+  _relayServiceConfigured = true;
 }
 
 @pragma('vm:entry-point')
 void onBackgroundServiceStart(ServiceInstance service) async {
-  DartPluginRegistrant.ensureInitialized();
-  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    DartPluginRegistrant.ensureInitialized();
+  } catch (_) {
+    // Some plugins throw when auto-registered outside the main isolate.
+  }
 
   service.on('stopService').listen((event) {
     service.stopSelf();

@@ -22,6 +22,7 @@ import 'package:quantum_ide/core/services/package_service.dart';
 import 'package:quantum_ide/models/optional_package.dart';
 import 'package:quantum_ide/features/home/presentation/widgets/home_modern_widgets.dart';
 import 'package:quantum_ide/features/home/presentation/widgets/package_details_dialog.dart';
+import 'package:quantum_ide/features/home/presentation/widgets/package_install_dialog.dart';
 import 'package:quantum_ide/shared/providers/panel_provider.dart';
 
 class HomePage extends ConsumerStatefulWidget {
@@ -1334,6 +1335,35 @@ class _HomePageState extends ConsumerState<HomePage> {
               ),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF2563EB),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 10,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                icon: const Icon(LucideIcons.download, size: 16),
+                label: Text(
+                  AppLocalizations.of(context)!.installAllOneClick,
+                  style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+                ),
+                onPressed: () async {
+                  if (doNotShowAgain) {
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setBool(
+                      'essential_packages_prompt_dismissed',
+                      true,
+                    );
+                  }
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                  await _installAllRecommended(uninstalled);
+                },
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
                   backgroundColor: theme.colorScheme.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(
@@ -1365,6 +1395,28 @@ class _HomePageState extends ConsumerState<HomePage> {
           );
         },
       ),
+    );
+  }
+
+  /// 1-click installer for the startup recommendation (dialog + banner):
+  /// runs every missing package sequentially, auto-closing each install dialog
+  /// on success and continuing even if one package fails.
+  Future<void> _installAllRecommended(List<OptionalPackage> pkgs) async {
+    var ok = 0;
+    final queue = List<OptionalPackage>.of(pkgs);
+    for (final pkg in queue) {
+      if (!mounted) return;
+      final installed = await PackageInstallDialog.show(
+        context,
+        pkg,
+        autoClose: true,
+      );
+      if (installed == true) ok++;
+    }
+    if (!mounted) return;
+    setState(() => _dismissedPackagesBanner = ok == queue.length);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('✅ $ok / ${queue.length}')),
     );
   }
 
@@ -1522,6 +1574,28 @@ class _HomePageState extends ConsumerState<HomePage> {
                     fontSize: 13,
                   ),
                 ),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF2563EB),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 9,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                icon: const Icon(LucideIcons.download, size: 16),
+                label: Text(
+                  AppLocalizations.of(context)!.installAllOneClick,
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                onPressed: () => _installAllRecommended(uninstalled),
               ),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(

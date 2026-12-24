@@ -44,6 +44,8 @@ import 'package:quantum_ide/features/ai_assistant/roxum/roxum_tool_catalog.dart'
 import 'package:quantum_ide/features/ai_assistant/roxum/smart_model_router.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/worktree_subagent_tool.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
+import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
+import 'package:quantum_ide/features/local_models/data/local_model_store.dart';
 import 'package:quantum_ide/features/mcp/application/mcp_controller.dart';
 import 'package:quantum_ide/features/mcp/data/mcp_connection_manager.dart'
     show McpStatus;
@@ -2057,6 +2059,36 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         out.add(m);
       }
     }
+    try {
+      final localModels = ref.read(localModelStoreProvider).models;
+      for (final lm in localModels) {
+        if (lm.type == LocalModelType.imageModel || !lm.isDownloaded) continue;
+        final optId = 'local-gguf:${lm.id}';
+        if (!seen.add(optId)) continue;
+        out.add(
+          RoxumModelOption(
+            id: optId,
+            name: '${lm.name} (Offline)',
+            provider: 'Local GGUF',
+            url: lm.effectiveFilePath,
+            apiKey: '',
+            model: lm.name,
+            method: RoxumToolCallingMethod.localGguf,
+            isFree: true,
+            metadata: RoxumModelMetadata(
+              contextLength: lm.contextSize,
+              supportsTools: false,
+              supportsVision: false,
+              supportsCoding: lm.name.toLowerCase().contains('coder') ||
+                  lm.name.toLowerCase().contains('deepseek') ||
+                  lm.name.toLowerCase().contains('qwen'),
+              isFree: true,
+              displayName: '${lm.name} (Offline)',
+            ),
+          ),
+        );
+      }
+    } catch (_) {}
     return out;
   }
 

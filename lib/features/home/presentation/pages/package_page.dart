@@ -92,7 +92,7 @@ class _PackagePageState extends ConsumerState<PackagePage> {
         allPackages.any((p) => p.id == 'build-fix' && !p.isInstalled) &&
         _searchQuery.isEmpty;
     final showReleaseEngineHero = (tabType == 'all' || tabType == 'build_system') &&
-        allPackages.any((p) => (p.id == 'flutter-release-engine' || p.id == 'flutter-release-fix') && !p.isInstalled) &&
+        allPackages.any((p) => p.id == 'flutter-release-engine' && !p.isInstalled) &&
         _searchQuery.isEmpty;
 
     final List<Widget> headers = [];
@@ -124,7 +124,7 @@ class _PackagePageState extends ConsumerState<PackagePage> {
       if (showVulkanHero) 'vulkan-graphics',
       if (showSdkHero) 'android-sdk',
       if (showFixHero) 'build-fix',
-      if (showReleaseEngineHero) ...['flutter-release-engine', 'flutter-release-fix'],
+      if (showReleaseEngineHero) 'flutter-release-engine',
     };
     final visible = filtered.where((p) => !hiddenByHero.contains(p.id)).toList();
 
@@ -432,6 +432,7 @@ class _PackagePageState extends ConsumerState<PackagePage> {
   String? _sectionTitle(BuildContext context, String? id) {
     if (id == null) return null;
     final l10n = AppLocalizations.of(context)!;
+    if (id == 'apk_build') return l10n.apkBuildSetTitle;
     if (id == 'cli') return l10n.packageCliAgentsTitle;
     if (id == 'pub') return l10n.tabPubLibraries;
     return PackageDetailsDialog.getPackageCategory(id, l10n);
@@ -461,6 +462,7 @@ class _PackagePageState extends ConsumerState<PackagePage> {
       ...grouped.keys.where((c) => !order.contains(c)),
     ];
     final cli = all.where((p) => _cliIds.contains(p.id)).toList();
+    final apkTools = all.where((p) => apkBuildPackageIds.contains(p.id)).toList();
 
     return ListView(
       physics: const BouncingScrollPhysics(),
@@ -468,6 +470,16 @@ class _PackagePageState extends ConsumerState<PackagePage> {
       children: [
         _buildEnvironmentHeroCard(context, ref),
         _buildSystemCleanerCard(context, ref),
+        if (apkTools.isNotEmpty)
+          _categoryEntry(
+            context,
+            icon: LucideIcons.hammer,
+            title: l10n.apkBuildSetTitle,
+            subtitle: l10n.apkBuildSetSubtitle,
+            installed: apkTools.where((p) => p.isInstalled).length,
+            total: apkTools.length,
+            onTap: () => setState(() => _openSection = 'apk_build'),
+          ),
         if (cli.isNotEmpty)
           _categoryEntry(
             context,
@@ -649,6 +661,37 @@ class _PackagePageState extends ConsumerState<PackagePage> {
             ),
           ),
           const SizedBox(height: 12),
+          if (missing.isNotEmpty) ...[
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () async {
+                  for (final pkg in missing) {
+                    if (!context.mounted) break;
+                    await PackageInstallDialog.show(
+                      context,
+                      pkg,
+                      autoClose: true,
+                    );
+                  }
+                  if (context.mounted) {
+                    await ref
+                        .read(packageServiceProvider.notifier)
+                        .checkActualInstallation();
+                  }
+                },
+                icon: const Icon(LucideIcons.download, size: 16),
+                label: Text(l10n.installAllOneClick),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.cyanAccent,
+                  foregroundColor: const Color(0xFF0A0D14),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(

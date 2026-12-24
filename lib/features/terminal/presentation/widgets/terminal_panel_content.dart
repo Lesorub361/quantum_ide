@@ -2355,9 +2355,80 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
       );
     }
 
+    final hasMissingDepsError = flatEntries.any((entry) {
+      final msg = entry.value.message.toLowerCase();
+      return msg.contains("target of uri doesn't exist") ||
+          msg.contains('pub get') ||
+          msg.contains('package:flutter/');
+    });
+
     return Column(
       children: [
         headerWidget,
+        if (hasMissingDepsError)
+          Container(
+            margin: const EdgeInsets.fromLTRB(8, 6, 8, 2),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.amberAccent.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: Colors.amberAccent.withValues(alpha: 0.35),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  LucideIcons.package_search,
+                  size: 14,
+                  color: Colors.amberAccent,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Не установлены зависимости Flutter/Dart. Запустите pub get:',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      color: Colors.amberAccent,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: () {
+                    ref
+                        .read(terminalTabsProvider.notifier)
+                        .sendCommand('flutter pub get\n');
+                    ref
+                        .read(panelProvider.notifier)
+                        .selectTab(PanelTab.terminal);
+                  },
+                  borderRadius: BorderRadius.circular(5),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.amberAccent.withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Text(
+                      'flutter pub get',
+                      style: GoogleFonts.jetBrainsMono(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.amberAccent,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         Expanded(
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -2400,7 +2471,11 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
       borderRadius: BorderRadius.circular(6),
       child: InkWell(
         onTap: () async {
-          await ref.read(editorProvider.notifier).openFile(path);
+          await ref.read(editorProvider.notifier).openFile(
+                path,
+                line: d.range.index,
+                column: d.range.start,
+              );
         },
         borderRadius: BorderRadius.circular(6),
         child: Container(

@@ -223,13 +223,16 @@ class ProjectRequirementsDialog extends ConsumerWidget {
                     ),
                   ),
                   onPressed: () async {
-                    // Reuse the same streaming installer and verify every
-                    // package before moving to the next one.
+                    // 1-click: install every missing package one after another.
+                    // Each dialog auto-closes on success and a failed package
+                    // no longer aborts the rest of the queue.
                     for (final package in result.missingPackages) {
                       if (!context.mounted) return;
-                      final installed =
-                          await PackageInstallDialog.show(context, package);
-                      if (installed != true) return;
+                      await PackageInstallDialog.show(
+                        context,
+                        package,
+                        autoClose: true,
+                      );
                     }
                     if (context.mounted) Navigator.pop(context);
                   },
