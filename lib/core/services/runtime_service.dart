@@ -562,6 +562,121 @@ class RuntimeService extends ChangeNotifier {
         );
   }
 
+  /// Runs a process via [Process.start] and kills it cleanly on timeout so
+  /// timed-out PRoot / dart / flutter commands never leak zombie processes or
+  /// exhaust Android RAM.
+  Future<({int exitCode, String stdout, String stderr, String combined})>
+      _runProcessWithTimeout(
+    String executable,
+    List<String> args, {
+    String? workingDirectory,
+    Map<String, String>? environment,
+    required Duration timeout,
+    required String displayCommand,
+  }) async {
+    const maxBufferChars = 1024 * 1024; // 1 MB per stream safety cap
+    final stdoutBuf = StringBuffer();
+    final stderrBuf = StringBuffer();
+    var timedOut = false;
+
+    final proc = await Process.start(
+      executable,
+      args,
+      workingDirectory: workingDirectory,
+      environment: environment,
+    );
+
+    final outDone = Completer<void>();
+    final errDone = Completer<void>();
+
+    final outSub = proc.stdout
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .listen(
+          (chunk) {
+            if (stdoutBuf.length < maxBufferChars) {
+              stdoutBuf.write(chunk);
+            }
+          },
+          onDone: () {
+            if (!outDone.isCompleted) outDone.complete();
+          },
+          onError: (_) {
+            if (!outDone.isCompleted) outDone.complete();
+          },
+        );
+    final errSub = proc.stderr
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .listen(
+          (chunk) {
+            if (stderrBuf.length < maxBufferChars) {
+              stderrBuf.write(chunk);
+            }
+          },
+          onDone: () {
+            if (!errDone.isCompleted) errDone.complete();
+          },
+          onError: (_) {
+            if (!errDone.isCompleted) errDone.complete();
+          },
+        );
+
+    Timer? killer;
+    killer = Timer(timeout, () {
+      timedOut = true;
+      try {
+        proc.kill(ProcessSignal.sigterm);
+      } catch (_) {}
+      Future<void>.delayed(const Duration(milliseconds: 350), () {
+        try {
+          proc.kill(ProcessSignal.sigkill);
+        } catch (_) {}
+      });
+    });
+
+    int exitCode;
+    try {
+      exitCode = await proc.exitCode.timeout(
+        timeout + const Duration(seconds: 2),
+        onTimeout: () {
+          timedOut = true;
+          try {
+            proc.kill(ProcessSignal.sigkill);
+          } catch (_) {}
+          return 124;
+        },
+      );
+      await Future.wait([
+        outDone.future.timeout(
+          const Duration(milliseconds: 400),
+          onTimeout: () {},
+        ),
+        errDone.future.timeout(
+          const Duration(milliseconds: 400),
+          onTimeout: () {},
+        ),
+      ]);
+    } finally {
+      killer.cancel();
+      await outSub.cancel();
+      await errSub.cancel();
+    }
+
+    final outStr = stdoutBuf.toString();
+    var errStr = stderrBuf.toString();
+    if (timedOut) {
+      exitCode = 124;
+      final note =
+          'Command timed out after ${timeout.inSeconds}s (process terminated): $displayCommand';
+      errStr = errStr.isEmpty ? note : '$errStr\n$note';
+    }
+    return (
+      exitCode: exitCode,
+      stdout: outStr,
+      stderr: errStr,
+      combined: '$outStr$errStr',
+    );
+  }
+
   /// Runs a command and returns structured exit code + stdout/stderr without throwing.
   Future<({int exitCode, String stdout, String stderr, String combined})>
       runCommandDetailed(
@@ -581,7 +696,7 @@ class RuntimeService extends ChangeNotifier {
                     : PathMapper.mapToGuest(workingDirectory, _filesDir))
                 : (_useNativeRootMode ? _filesDir : '/root');
             final translatedCmd = translateCommandPaths(command);
-            final result = await Process.run(
+            return await _runProcessWithTimeout(
               'sh',
               [
                 initHost,
@@ -591,22 +706,8 @@ class RuntimeService extends ChangeNotifier {
                 '-c',
                 translatedCmd,
               ],
-            ).timeout(
-              timeout,
-              onTimeout: () => ProcessResult(
-                0,
-                124,
-                '',
-                'Command timed out after ${timeout.inSeconds}s: $translatedCmd',
-              ),
-            );
-            final outStr = result.stdout.toString();
-            final errStr = result.stderr.toString();
-            return (
-              exitCode: result.exitCode,
-              stdout: outStr,
-              stderr: errStr,
-              combined: '$outStr$errStr',
+              timeout: timeout,
+              displayCommand: translatedCmd,
             );
           }
         }
@@ -623,27 +724,13 @@ class RuntimeService extends ChangeNotifier {
               .replaceAll('cd "', 'cd /d "');
         }
         final envMap = desktopEnv;
-        final result = await Process.run(
+        return await _runProcessWithTimeout(
           Platform.isWindows ? 'cmd' : 'bash',
           Platform.isWindows ? ['/c', execCommand] : ['-c', execCommand],
           workingDirectory: workingDirectory,
           environment: envMap,
-        ).timeout(
-          timeout,
-          onTimeout: () => ProcessResult(
-            0,
-            124,
-            '',
-            'Command timed out after ${timeout.inSeconds}s: $command',
-          ),
-        );
-        final outStr = result.stdout.toString();
-        final errStr = result.stderr.toString();
-        return (
-          exitCode: result.exitCode,
-          stdout: outStr,
-          stderr: errStr,
-          combined: '$outStr$errStr',
+          timeout: timeout,
+          displayCommand: command,
         );
       }
     } finally {

@@ -14,6 +14,7 @@ import 'package:path/path.dart' as p;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:image/image.dart' as img;
 import 'package:quantum_core_ffi/quantum_core_ffi.dart';
+import 'package:quantum_ide/core/models/code_diagnostic.dart';
 import 'package:quantum_ide/core/services/adb_device_service.dart';
 import 'package:quantum_ide/core/services/asset_studio_service.dart';
 import 'package:quantum_ide/core/services/workspace_backup_service.dart';
@@ -23,10 +24,12 @@ import 'package:quantum_ide/core/services/fast_syntax_engine.dart';
 import 'package:quantum_ide/core/services/lsp_service.dart';
 import 'package:quantum_ide/core/services/project_service.dart';
 import 'package:quantum_ide/core/services/live_telemetry_service.dart';
+import 'package:quantum_ide/core/services/log_service.dart';
 import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
 import 'package:quantum_ide/core/services/runtime/resilient_http.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/services/secure_storage_service.dart';
+import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/core/services/shizuku_bridge.dart';
 import 'package:quantum_ide/core/services/sqlite/sqlite_facade.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
@@ -2304,7 +2307,9 @@ class RoxumAgenticTools {
       }
     } catch (_) {}
 
-    // OpenCode-style inline diagnostics right inside writeFile / editFile / multiEditFile
+    // Instant inline diagnostics right inside writeFile / editFile / multiEditFile
+    // without spawning a cold 30s `dart analyze` subprocess on every single edit
+    // (which previously leaked concurrent PRoot processes and stalled multi-file edits).
     if (runAutoDiagnostics && _isInsideWorkspace(path)) {
       final ext = p.extension(path).toLowerCase();
       if (ext == '.kt') {
@@ -2316,29 +2321,48 @@ class RoxumAgenticTools {
           );
         }
       } else if (ext == '.dart') {
-        final pubspec = File(p.join(workspacePath, 'pubspec.yaml'));
-        if (await pubspec.exists()) {
-          try {
-            final rel = _relativePath(path);
-            if (!rel.contains(';') &&
-                !rel.contains('`') &&
-                !rel.contains(r'$')) {
-              final runtime = _ref.read(runtimeServiceProvider);
-              final res = await runtime.runCommandDetailed(
-                'if command -v dart >/dev/null 2>&1; then '
-                '  dart analyze "$rel" 2>&1; '
-                'elif [ -x "\$HOME/flutter/bin/dart" ]; then '
-                '  "\$HOME/flutter/bin/dart" analyze "$rel" 2>&1; '
-                'fi',
-                workingDirectory: workspacePath,
-                timeout: const Duration(seconds: 30),
-              );
-              if (res.combined.trim().isNotEmpty) {
-                notes.write('\n\n[Diagnostics for $rel]\n${res.combined}');
+        try {
+          final lsp = _ref.read(lspServiceProvider);
+          final rel = _relativePath(path);
+          final normPath = p.normalize(path);
+          List<CodeDiagnostic> lspDiags = const [];
+
+          if (lsp.isServerRunningForFile(path)) {
+            final freshFuture = lsp.diagnosticsStream
+                .firstWhere((fd) => p.normalize(fd.path) == normPath)
+                .then((fd) => fd.diagnostics)
+                .timeout(
+                  const Duration(milliseconds: 650),
+                  onTimeout: () => lsp.getCachedDiagnostics(path),
+                );
+            await lsp.onFileOpened(path, newContent);
+            lspDiags = await freshFuture;
+          } else {
+            lspDiags = lsp.getCachedDiagnostics(path);
+          }
+
+          if (lspDiags.isEmpty) {
+            final editor = _ref.read(editorProvider);
+            for (final f in editor.openFiles) {
+              if (p.normalize(f.path) == normPath && f.diagnostics.isNotEmpty) {
+                lspDiags = f.diagnostics;
+                break;
               }
             }
-          } catch (_) {}
-        }
+          }
+
+          // Report errors only inline so minor info lints never derail edits.
+          final errors = lspDiags
+              .where((d) => d.severity == CodeDiagnosticSeverity.error)
+              .take(8)
+              .toList();
+          if (errors.isNotEmpty) {
+            final formatted = errors
+                .map((d) => '  error - $rel:${d.range.index + 1}:${d.range.start + 1} - ${d.message}')
+                .join('\n');
+            notes.write('\n\n[LSP Errors for $rel]\n$formatted');
+          }
+        } catch (_) {}
       }
     }
     return notes.toString();
@@ -3637,6 +3661,49 @@ class RoxumAgenticTools {
             'Ambiguous oldText: matched ${matchIndices.length} times (lines $linesDesc). Include 2-3 surrounding lines for a unique match.',
       );
     }
+
+    // 4) Blank-line tolerant contiguous block match (handles off-by-one empty
+    //    lines or bare `///` spacer lines when >=3 non-empty anchor lines match uniquely).
+    final nonEmptyOld = oldLines
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+    if (nonEmptyOld.length >= 3) {
+      final spanMatches = <(int start, int end)>[];
+      for (var i = 0; i < srcLines.length; i++) {
+        if (srcLines[i].trim() != nonEmptyOld.first) continue;
+        var si = i;
+        var oi = 0;
+        var skippedBlanks = 0;
+        while (si < srcLines.length && oi < nonEmptyOld.length) {
+          final st = srcLines[si].trim();
+          if (st == nonEmptyOld[oi]) {
+            si++;
+            oi++;
+          } else if (st.isEmpty || st == '///') {
+            skippedBlanks++;
+            if (skippedBlanks > 4) break;
+            si++;
+          } else {
+            break;
+          }
+        }
+        if (oi == nonEmptyOld.length) {
+          spanMatches.add((i, si));
+          if (spanMatches.length > 1) break;
+        }
+      }
+      if (spanMatches.length == 1) {
+        final (startIdx, endIdx) = spanMatches.first;
+        final newLines = normNew.split('\n');
+        final rebuilt = <String>[
+          ...srcLines.sublist(0, startIdx),
+          ...newLines,
+          ...srcLines.sublist(endIdx),
+        ];
+        return (updated: rebuilt.join('\n'), error: null);
+      }
+    }
     return (updated: null, error: null);
   }
 
@@ -3957,7 +4024,8 @@ class RoxumAgenticTools {
     final winEnd = (bestLine + 9).clamp(winStart, lines.length);
     final snippet = StringBuffer();
     for (var ln = winStart; ln <= winEnd; ln++) {
-      snippet.writeln('$ln: ${lines[ln - 1]}');
+      final lineText = lines[ln - 1];
+      snippet.writeln('$ln: ${lineText.isEmpty ? '(blank)' : lineText}');
     }
     return '\nClosest match near line $bestLine (#L$winStart-$winEnd — copy exact lines from here):\n${snippet.toString().trimRight()}';
   }
@@ -4315,24 +4383,30 @@ class RoxumAgenticTools {
         maxMatches: 120,
         maxFiles: 100,
       );
-      // Models frequently double-escape backslashes (`\\.logo`) in JSON args;
-      // retry once with single backslash if the first Rust pass matched nothing.
-      if (rust != null &&
-          rust.ok &&
-          rust.groups.isEmpty &&
-          isRegex &&
-          unescaped != query) {
-        final retry = await QuantumCoreBridge.instance.grep(
-          workspace: workspacePath,
-          query: unescaped,
-          isRegex: true,
-          caseSensitive: caseSensitive,
-          directory: base,
-          maxMatches: 120,
-          maxFiles: 100,
-        );
-        if (retry != null && retry.ok && retry.groups.isNotEmpty) {
-          rust = retry;
+      // Models frequently double-escape backslashes (`\\.logo`), write POSIX BRE
+      // pipes (`foo\\|bar`), or pass `isRegex: false` alongside `a|b` alternation.
+      // Retry smartly when the first Rust pass matched nothing.
+      if (rust != null && rust.ok && rust.groups.isEmpty) {
+        final retryCandidates = <(String q, bool rx)>[
+          if (isRegex && unescaped != query) (unescaped, true),
+          if (isRegex && query.contains(r'\|'))
+            (query.replaceAll(r'\|', '|'), true),
+          if (!isRegex && query.contains('|')) (query, true),
+        ];
+        for (final cand in retryCandidates) {
+          final retry = await QuantumCoreBridge.instance.grep(
+            workspace: workspacePath,
+            query: cand.$1,
+            isRegex: cand.$2,
+            caseSensitive: caseSensitive,
+            directory: base,
+            maxMatches: 120,
+            maxFiles: 100,
+          );
+          if (retry != null && retry.ok && retry.groups.isNotEmpty) {
+            rust = retry;
+            break;
+          }
         }
       }
       if (rust != null && rust.ok) {
@@ -4609,7 +4683,28 @@ fi
       workingDirectory: workspacePath,
       timeout: const Duration(seconds: 45),
     );
-    return RoxumToolExecutionResult(success: true, output: res.combined.trim());
+    final extra = StringBuffer(res.combined.trim());
+    if (!kIsWeb && Platform.isAndroid) {
+      extra.writeln();
+      extra.writeln('=== Android Host Privilege & Sandbox Status ===');
+      extra.writeln(
+        'PRoot note: `whoami` inside `runCommand` reports uid=0 (fake PRoot container user), NOT real Android system root.',
+      );
+      try {
+        final allowRoot = _ref.read(settingsProvider).agentAllowRoot;
+        final priv = await ShizukuBridge.instance.probePrivilegedAccess();
+        final adbCount = _ref.read(adbDeviceServiceProvider).devices.length;
+        extra.writeln(
+          'Real Android elevated access: ${priv.available ? 'AVAILABLE via ${priv.method}' : 'unavailable'} | '
+          'Root AI Agent setting (agentAllowRoot): ${allowRoot ? 'ENABLED (use runRootCommand)' : 'disabled (user can enable in Chat Mode menu or Settings -> AI)'} | '
+          'ADB devices: $adbCount',
+        );
+        extra.writeln(
+          'Use `inspectAppLogs` for IDE/Android logcat and `captureDeviceScreen` for real Android screenshots (both automatically use ADB, Shizuku, Root su, or self-PID logcat).',
+        );
+      } catch (_) {}
+    }
+    return RoxumToolExecutionResult(success: true, output: extra.toString().trim());
   }
 
   Future<RoxumToolExecutionResult> _installPackages(
@@ -5505,13 +5600,34 @@ fi
       );
     }
 
-    final rawImport = args['widgetImport']?.toString().trim() ?? '';
-    final widgetExpr = args['widgetExpression']?.toString().trim() ?? '';
+    final rawImport =
+        (args['widgetImport'] ?? args['filePath'] ?? args['path'])
+            ?.toString()
+            .trim() ??
+        '';
+    var widgetExpr = args['widgetExpression']?.toString().trim() ?? '';
+    String importedSource = '';
+    if (rawImport.isNotEmpty && !rawImport.startsWith('package:')) {
+      final candidateFile = File(_resolvePath(rawImport));
+      if (await candidateFile.exists()) {
+        try {
+          importedSource = await candidateFile.readAsString();
+        } catch (_) {}
+      }
+    }
+    if (rawImport.isNotEmpty && widgetExpr.isEmpty && importedSource.isNotEmpty) {
+      final clsMatch = RegExp(
+        r'class\s+([A-Z][A-Za-z0-9_]*)\s+extends\s+(?:StatelessWidget|StatefulWidget|ConsumerWidget|ConsumerStatefulWidget|HookConsumerWidget)',
+      ).firstMatch(importedSource);
+      if (clsMatch != null) {
+        widgetExpr = '${clsMatch.group(1)}()';
+      }
+    }
     if (rawImport.isEmpty || widgetExpr.isEmpty) {
       return const RoxumToolExecutionResult(
         success: false,
         output:
-            'captureUiPreview requires either `imagePath` OR both `widgetImport` and `widgetExpression`.',
+            'captureUiPreview requires either `imagePath`, OR `widgetImport`/`filePath` (with optional `widgetExpression`, e.g. `MyApp()`).',
       );
     }
     final pubspecFile = File(p.join(workspacePath, 'pubspec.yaml'));
@@ -5560,8 +5676,15 @@ fi
       'previews',
       '$safeSlug.png',
     );
-    final needsMaterialWrap =
-        !widgetExpr.contains('MaterialApp') && !widgetExpr.contains('MyApp');
+    final looksLikeRootApp =
+        widgetExpr.contains('MaterialApp') ||
+        widgetExpr.contains('CupertinoApp') ||
+        widgetExpr.contains('WidgetsApp') ||
+        RegExp(r'\b[A-Za-z0-9_]*App\s*\(').hasMatch(widgetExpr) ||
+        importedSource.contains('return MaterialApp(') ||
+        importedSource.contains('return const MaterialApp(') ||
+        importedSource.contains('return MaterialApp.router(');
+    final needsMaterialWrap = !looksLikeRootApp;
     final materialPkg = pubspecText.contains('material_ui:')
         ? "import 'package:material_ui/material_ui.dart';"
         : "import 'package:flutter/material.dart';";
@@ -5708,6 +5831,9 @@ void main() {
       find.byType(RepaintBoundary).first,
       matchesGoldenFile('$goldenRel'),
     );
+    // Cleanly tear down widget tree so widgets with Timer.periodic dispose cleanly.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 }
 ''';
@@ -5715,10 +5841,14 @@ void main() {
     await testFile.writeAsString(harness);
     try {
       final runtime = _ref.read(runtimeServiceProvider);
+      final hasPkgConfig = await File(
+        p.join(workspacePath, '.dart_tool', 'package_config.json'),
+      ).exists();
+      final noPubFlag = hasPkgConfig ? '--no-pub ' : '';
       final res = await runtime.runCommandDetailed(
-        'flutter test --update-goldens .quantum/_preview_render_test.dart 2>&1',
+        'flutter test $noPubFlag--update-goldens .quantum/_preview_render_test.dart 2>&1',
         workingDirectory: workspacePath,
-        timeout: const Duration(seconds: 120),
+        timeout: const Duration(seconds: 150),
       );
       final pngFile = File(outPngPath);
       if (res.exitCode == 0 && await pngFile.exists()) {
@@ -5961,35 +6091,47 @@ void main() {
       }
     } catch (_) {}
 
-    // 3. Fallback: Android Logcat via Shizuku (local host device uid=2000).
-    if (logcatText.isEmpty && Platform.isAndroid) {
+    // 3. Fallback: Android Logcat via Shizuku OR Magisk/KernelSU Root (`su`).
+    if (logcatText.isEmpty && !kIsWeb && Platform.isAndroid) {
       try {
         final shizuku = ShizukuBridge.instance;
-        if (!shizuku.isAvailable) {
-          await shizuku.initialize();
+        final safePkg = (pkg.isNotEmpty && RegExp(r'^[a-zA-Z0-9._]+$').hasMatch(pkg))
+            ? pkg
+            : '';
+        final privCmd = safePkg.isNotEmpty
+            ? 'PID=\$(pidof -s $safePkg 2>/dev/null || true); '
+              'if [ -n "\$PID" ]; then '
+              '  /system/bin/logcat -d -v time --pid="\$PID" -t $maxLines *:$minLevel 2>&1; '
+              'else '
+              '  /system/bin/logcat -d -v time -t $maxLines flutter:V AndroidRuntime:E ActivityManager:W *:$minLevel 2>&1; '
+              'fi'
+            : '/system/bin/logcat -d -v time -t $maxLines flutter:V AndroidRuntime:E ActivityManager:W *:$minLevel 2>&1';
+        final privRes = await shizuku.runPrivileged(
+          privCmd,
+          timeout: const Duration(seconds: 10),
+        );
+        final out = privRes.stdout.trim();
+        if (out.isNotEmpty && privRes.method != 'unavailable') {
+          logcatText = out;
+          logSource = safePkg.isNotEmpty
+              ? '${privRes.method} local logcat (pkg=$safePkg, >=$minLevel)'
+              : '${privRes.method} local logcat (>=$minLevel)';
         }
-        if (shizuku.isAvailable) {
-          String pid = '';
-          if (pkg.isNotEmpty && RegExp(r'^[a-zA-Z0-9._]+$').hasMatch(pkg)) {
-            final pidRes = await shizuku
-                .execute('sh', ['-c', 'pidof -s $pkg 2>/dev/null || true'])
-                .timeout(const Duration(seconds: 4));
-            pid = '${pidRes.stdout}'.trim().split(RegExp(r'\s+')).first;
-            if (!RegExp(r'^\d+$').hasMatch(pid)) pid = '';
-          }
-          final cmd = pid.isNotEmpty
-              ? 'logcat -d -v time --pid=$pid -t $maxLines *:$minLevel 2>&1'
-              : 'logcat -d -v time -t $maxLines flutter:V AndroidRuntime:E ActivityManager:W *:$minLevel 2>&1';
-          final res = await shizuku
-              .execute('sh', ['-c', cmd])
-              .timeout(const Duration(seconds: 8));
-          final out = '${res.stdout}'.trim();
-          if (out.isNotEmpty) {
-            logcatText = out;
-            logSource = pid.isNotEmpty
-                ? 'Shizuku local logcat (pkg=$pkg, pid=$pid, >=$minLevel)'
-                : 'Shizuku local logcat (>=$minLevel)';
-          }
+      } catch (_) {}
+    }
+
+    // 4. Fallback: direct Android self-PID `/system/bin/logcat` (works WITHOUT
+    //    Root or Shizuku for QuantumIDE's own process using Android's native linker).
+    if (logcatText.isEmpty && !kIsWeb && Platform.isAndroid) {
+      try {
+        final selfRes = await Process.run(
+          '/system/bin/logcat',
+          ['-d', '-v', 'time', '--pid=$pid', '-t', '$maxLines', '*:$minLevel'],
+        ).timeout(const Duration(seconds: 8));
+        final out = '${selfRes.stdout}'.trim();
+        if (out.isNotEmpty) {
+          logcatText = out;
+          logSource = 'Android self-process logcat (pid=$pid, >=$minLevel)';
         }
       } catch (_) {}
     }
@@ -5998,11 +6140,24 @@ void main() {
       sections.add('=== $logSource ===\n$logcatText');
     }
 
+    // 5. Always include in-memory IDE LogService history when inspecting QuantumIDE
+    //    or when external logcat sources are empty.
+    if (sections.isEmpty || pkg == 'com.example.quantum_ide' || pkg.isEmpty) {
+      final memLogs = LogService.logs;
+      if (memLogs.isNotEmpty) {
+        final start = memLogs.length > maxLines ? memLogs.length - maxLines : 0;
+        sections.add(
+          '=== QuantumIDE In-App LogService (last ${memLogs.length - start} lines) ===\n'
+          '${memLogs.sublist(start).join('\n')}',
+        );
+      }
+    }
+
     if (sections.isEmpty) {
       return const RoxumToolExecutionResult(
         success: false,
         output:
-            'No live logs available yet: Shizuku is not active, no ADB device is selected, and Flutter Run terminal has no output. Enable Shizuku or connect a device via ADB.',
+            'No live logs available yet: neither ADB, Shizuku, Root (su), self-PID logcat, nor Flutter Run terminal returned output.',
       );
     }
 
@@ -6070,33 +6225,26 @@ void main() {
       }
     } catch (_) {}
 
-    // 2. Fallback: Android local host capture via Shizuku (uid=2000 screencap).
-    if (pngBytes == null && Platform.isAndroid) {
+    // 2. Fallback: Android local host capture via Shizuku OR Magisk/KernelSU Root (`su`).
+    if (pngBytes == null && !kIsWeb && Platform.isAndroid) {
       try {
-        final shizuku = ShizukuBridge.instance;
-        if (!shizuku.isAvailable) {
-          await shizuku.initialize();
-        }
-        if (shizuku.isAvailable) {
-          final res = await shizuku
-              .execute('sh', [
-                '-c',
-                'screencap -p /data/local/tmp/qide_cap.png && '
-                    '(base64 -w 0 /data/local/tmp/qide_cap.png 2>/dev/null || base64 /data/local/tmp/qide_cap.png) && '
-                    'rm -f /data/local/tmp/qide_cap.png',
-              ])
-              .timeout(const Duration(seconds: 12));
-          final cleanB64 = '${res.stdout}'.replaceAll(RegExp(r'\s+'), '');
-          if (cleanB64.length > 200) {
-            final decoded = base64Decode(cleanB64);
-            if (decoded.length > 8 &&
-                decoded[0] == 0x89 &&
-                decoded[1] == 0x50 &&
-                decoded[2] == 0x4E &&
-                decoded[3] == 0x47) {
-              pngBytes = decoded;
-              source = 'Local host device via Shizuku (no external USB/Wi-Fi ADB phone connected)';
-            }
+        final privRes = await ShizukuBridge.instance.runPrivileged(
+          '/system/bin/screencap -p /data/local/tmp/qide_cap.png && '
+          '(base64 -w 0 /data/local/tmp/qide_cap.png 2>/dev/null || base64 /data/local/tmp/qide_cap.png) && '
+          'rm -f /data/local/tmp/qide_cap.png',
+          timeout: const Duration(seconds: 14),
+        );
+        final cleanB64 = privRes.stdout.replaceAll(RegExp(r'\s+'), '');
+        if (cleanB64.length > 200) {
+          final decoded = base64Decode(cleanB64);
+          if (decoded.length > 8 &&
+              decoded[0] == 0x89 &&
+              decoded[1] == 0x50 &&
+              decoded[2] == 0x4E &&
+              decoded[3] == 0x47) {
+            pngBytes = decoded;
+            source =
+                'Local host device via ${privRes.method} (no external USB/Wi-Fi ADB phone connected)';
           }
         }
       } catch (_) {}
@@ -6106,7 +6254,7 @@ void main() {
       return const RoxumToolExecutionResult(
         success: false,
         output:
-            'Could not capture live device screen: neither Shizuku nor an online ADB device is available. Start Shizuku or connect an ADB device (or use captureUiPreview for offline widget golden preview).',
+            'Could not capture live device screen: neither ADB, Shizuku, nor Root (su) is available. Grant Root (Magisk/KernelSU) or start Shizuku / connect ADB (or use captureUiPreview for offline widget preview).',
       );
     }
 

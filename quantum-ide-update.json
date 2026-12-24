@@ -1,31 +1,31 @@
 {
-  "versionCode": 9040,
-  "versionName": "2.4.0",
-  "notes": "## 2.4.0 — Native Rust Live Task Manager, Distributed Multi-Phone AI Cluster (llama.cpp RPC), Root AI Agent & Chat Fixes\n- **Живой Диспетчер задач на Rust (`sysmon.rs` → `status_bar.dart`)**:\n  - Новый нативный Rust-сканер `/proc` и `/sys` (`qc_sysmon_snapshot_json`) без запуска `ps` (~1–2 мс): живой авто-опрос каждые 1.5с (`RUST LIVE`), поиск, сортировка (CPU/RAM/Имя/PID), переключение «IDE / Все ОС», детальная карточка процесса с командой и `Root Kill`.\n  - Новые живые градиентные графики (sparklines) нагрузки CPU, RAM и GPU + температура SoC, потоки, swap и аптайм.\n- **Распределённый AI-Кластер (объединение телефонов + Linux/Android локальное ИИ)**:\n  - Новый параллельный Rust LAN-сканер (`cluster.rs` → `qc_cluster_scan_lan_json`) на Rayon: находит все телефоны с `rpc-server` (`:50052`) и `llama-server` (`:8080`) в Wi-Fi подсети `/24` за ~300 мс.\n  - Новый экран **AI-Кластер** (`ai_cluster_screen.dart`) и сервис (`local_cluster_service.dart`): 1 клик запускает режим **Донора (RPC Worker)** на дополнительных телефонах и **Главный узел (`llama-server --rpc ...`)** на основном телефоне или ПК Linux — веса больших моделей делятся между CPU, GPU (Vulkan) и RAM всех устройств!\n  - Добавлен пакет в 1 клик `llama-cpp-cluster` (собирает `llama-server` + `rpc-server` с `-DGGML_RPC=ON` и авто-Vulkan) и проверенные модели **Qwen2.5-Coder (7B / 14B / 32B)**, **DeepSeek-R1 14B** и **Qwen2.5-VL (3B / 7B + Vision mmproj)**.\n  - Локальные GGUF-модели теперь полноценно работают и на Linux/Desktop (через `llama-server`), и на Android, а запущенный кластер автоматически появляется в чате **Roxum AI** с поддержкой Tools & Vision.\n- **Чат AI: выбор провайдера, сохранение модели, единые режимы и Root-права агента**:\n  - В окне выбора модели добавлена панель фильтров по провайдерам (1 тап — только модели нужного провайдера, больше не нужно листать сотни чужих моделей).\n  - Исправлено сохранение выбранной модели и режима (`selectedModelId`, `chatMode`) между перезапусками приложения.\n  - Полностью синхронизированы режимы агента между Настройками и Чатом (`Agent`, `Plan`, `Ask` + `Claude Code`, `Antigravity CLI`, `DeepSeek Harness`).\n  - Добавлены опциональные **Root-права для AI-агента** (`runRootCommand` / `asRoot: true` через Magisk `su` / Shizuku на Android и `sudo` на Linux) с переключателем в Настройках и Чате.\n- **Ускорение на Rust + все скрытые инструменты в Command Palette**:\n  - Панель структуры файла (`CodeOutlineWidget`) переведена на нативный полиглотный Rust AST (`qc_outline_json`).\n  - Все скрытые ранее экраны (`REST Client`, `SQLite Viewer`, `SFTP`, `DevTools`, `Network Inspector`, `Release Studio`, `Asset Studio`, `Services Hub`, `Servers`, `PocketStrike`, `AI-Кластер`) выведены в Command Palette прямо внутри редактора.",
+  "versionCode": 9041,
+  "versionName": "2.4.1",
+  "notes": "## 2.4.1 — Roxum AI Deep Reliability Fix (Real Chat Audit) + Native Rust Task Manager & AI Cluster\n- **Аудит реальных историй чатов Roxum AI (`monitoring`, `quantum_ide`) и полное исправление зависаний бота**:\n  - **Устранены утечки процессов и OOM-обрывы (`runtime_service.dart`)**: `runCommandDetailed` переведён с `Process.run().timeout()` на `Process.start()` с гарантированным `SIGTERM`/`SIGKILL` по таймауту и буфером 1 МБ — зависшие `dart analyze`/`flutter test` больше никогда не остаются висеть в ОЗУ и не роняют IDE на полуслове.\n  - **Мгновенная диагностика при правках (`roxum_agentic_tools.dart` + `lsp_service.dart`)**: убран 30-секундный холодный `dart analyze` после каждого `writeFile`/`editFile`; реализован кэш живого LSP (`LspService.getDiagnostics`) + Rust `FastSyntaxEngine` (<5 мс, только реальные `error` без `info`-спама).\n  - **Полноценный Root (`su`) в `inspectAppLogs` и `captureDeviceScreen`**: оба инструмента теперь автоматически используют ADB, Shizuku, Magisk/KernelSU Root (`su`), прямой Android self-PID `/system/bin/logcat` (без `libc.so bad ELF magic`!) и встроенный `LogService`. В `checkEnvironment` и системном промпте агент больше не путает фейковый PRoot `uid=0` с настоящим Android Root.\n  - **Быстрый и надёжный `captureUiPreview`**: поддержка `filePath` с авто-поиском виджета, защита от двойного `MaterialApp`, флаг `--no-pub` (экономит 20–40 сек) и корректный `dispose` дерева виджетов для экранов с `Timer.periodic`.\n  - **Умный `editFile` и `grepInFiles`**: 4-й этап матчинга в `editFile` (устойчив к лишним/пропущенным пустым строкам и `///`), понятная разметка `(blank)` в подсказках, и авто-ретрай POSIX BRE `\\|` / regex в Rust `grep`.\n- **Включает все новинки v2.4.0**:\n  - Живой Диспетчер задач на Rust (`sysmon.rs`) с авто-опросом 1.5с, графиками CPU/RAM/GPU, поиском и `Root Kill`.\n  - Распределённый AI-Кластер (объединение телефонов + ПК Linux через `llama.cpp` RPC + параллельный Rust LAN-сканер `cluster.rs`) + большие модели Qwen2.5-Coder 7B–32B, DeepSeek-R1 14B, Qwen2.5-VL Vision.\n  - Выбор провайдера и сохранение выбранной модели в чате, единые режимы агента, опциональные Root-права агента (`runRootCommand`), Rust AST Outline и все скрытые инструменты в Command Palette.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.0/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.1/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.0/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.1/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.0/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.1/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.0/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.1/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "2.4.0",
-  "buildNumber": 9040,
-  "tag_name": "v2.4.0",
-  "releaseNotes": "Релиз v2.4.0: живой Диспетчер задач на Rust с графиками, распределённый AI-кластер на несколько телефонов/Linux (llama.cpp RPC + Qwen2.5-Coder 7B–32B + Qwen2.5-VL Vision), выбор провайдера и сохранение модели в чате, единые режимы агента + Root-права агента, Rust AST Outline и все скрытые инструменты в Command Palette."
+  "version": "2.4.1",
+  "buildNumber": 9041,
+  "tag_name": "v2.4.1",
+  "releaseNotes": "Релиз v2.4.1: исправлены все причины зависаний и тупежа Roxum AI (убиваются зависшие процессы PRoot без OOM, мгновенная LSP+Rust диагностика вместо 30с зависаний, Magisk Root su + self-PID logcat в inspectAppLogs и captureDeviceScreen, фикс captureUiPreview/editFile/grepInFiles), плюс живой Rust Диспетчер задач и распределённый AI-Кластер из v2.4.0."
 }

@@ -3734,6 +3734,18 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             'recursively across `/root/flutter`; inspect toolchains with '
             '`checkEnvironment` and use `--target-platform android-arm64` if '
             '32-bit `android-arm` AOT fails.',
+      if (env.os == 'android')
+        '- Android sandbox & root note: `runCommand` runs inside a PRoot Linux '
+            'sandbox where `whoami`/`id` shows fake `uid=0` (NOT real Android '
+            'system root). NEVER run PRoot `adb` or raw `/system/bin/logcat` '
+            'via `runCommand` to inspect logs or screenshots — ALWAYS call '
+            '`inspectAppLogs` (auto-uses ADB, Shizuku, Magisk Root su, '
+            'self-PID logcat, and LogService), `captureDeviceScreen` '
+            '(auto-uses ADB, Shizuku, or Root su), or `runRootCommand` for '
+            'real Android root tasks (when enabled in settings).',
+      '- Diagnostics discipline: fix real `error` and `warning` issues first; '
+          'do NOT burn tool calls chasing cosmetic `info` style lints '
+          '(such as `dangling_library_doc_comments`) unless explicitly asked.',
     ].join('\n');
     String block(String text) =>
         text.trim().isEmpty ? '' : '\n${text.trim()}\n';

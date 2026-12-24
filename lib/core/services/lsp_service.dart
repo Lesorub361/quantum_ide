@@ -51,6 +51,7 @@ class LspService {
   final Set<String> _openedDocs = {};
   final Map<String, Timer> _didChangeTimers = {};
   final Map<String, List<Map<String, dynamic>>> _lastRawDiagnostics = {};
+  final Map<String, List<CodeDiagnostic>> _cachedDiagnostics = {};
 
   LspService(this.ref);
 
@@ -505,6 +506,8 @@ class LspService {
       );
     }).toList();
 
+    final normalizedHostPath = p.normalize(hostPath);
+    _cachedDiagnostics[normalizedHostPath] = diagnostics;
     _diagnosticController.add(FileDiagnostics(hostPath, diagnostics));
   }
 
@@ -1218,8 +1221,21 @@ class LspService {
     );
   }
 
+  /// Returns whether an LSP server is currently running for the given file path.
+  bool isServerRunningForFile(String path) {
+    final key = _getServerKey(path);
+    return _processes[key] != null;
+  }
+
+  /// Synchronous snapshot of the latest LSP diagnostics published for [path].
+  List<CodeDiagnostic> getCachedDiagnostics(String path) {
+    return List.unmodifiable(
+      _cachedDiagnostics[p.normalize(path)] ?? const <CodeDiagnostic>[],
+    );
+  }
+
   Future<List<CodeDiagnostic>> getDiagnostics(String path) async {
-    return [];
+    return getCachedDiagnostics(path);
   }
 
   /// Stops all running LSP server processes (e.g., on workspace switch)
@@ -1238,6 +1254,9 @@ class LspService {
     }
     _pendingRequests.clear();
     _serverVersions.clear();
+    _openedDocs.clear();
+    _lastRawDiagnostics.clear();
+    _cachedDiagnostics.clear();
     for (final timer in _didChangeTimers.values) {
       timer.cancel();
     }
