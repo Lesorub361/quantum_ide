@@ -3049,10 +3049,12 @@ class _HomePageState extends ConsumerState<HomePage> {
           }
           if (ctx.mounted) Navigator.pop(ctx);
         } catch (e) {
-          setState(() {
-            isCreating = false;
-            creationError = e.toString();
-          });
+          if (ctx.mounted) {
+            setState(() {
+              isCreating = false;
+              creationError = e.toString();
+            });
+          }
         }
       }
 

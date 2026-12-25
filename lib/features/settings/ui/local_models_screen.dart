@@ -1128,7 +1128,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                   label: Text(
                     (model.downloadUrl == null || model.downloadUrl!.isEmpty)
                         ? 'Import local .GGUF / checkpoint from Storage'
-                        : '⬇ Скачать (${model.formattedSize}${state.downloadThreads > 1 ? " · ${state.downloadThreads}x" : ""})',
+                        : 'Скачать (${model.formattedSize}${state.downloadThreads > 1 ? " · ${state.downloadThreads}x" : ""})',
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.bold,
@@ -1147,11 +1147,12 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                   ),
                   onPressed: () async {
                     HapticFeedback.mediumImpact();
+                    final messenger = ScaffoldMessenger.maybeOf(context);
                     if (model.downloadUrl == null ||
                         model.downloadUrl!.isEmpty) {
                       final imported = await notifier.importModelFromFile();
-                      if (imported != null && context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
+                      if (imported != null && mounted) {
+                        messenger?.showSnackBar(
                           SnackBar(
                             content: Text(
                               'Imported "${imported.name}" successfully!',
@@ -1162,17 +1163,16 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                       return;
                     }
                     await notifier.downloadModel(model);
-                    if (context.mounted) {
-                      final err = ref.read(localModelStoreProvider).errorMessage;
-                      if (err != null && err.isNotEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('⚠️ $err'),
-                            backgroundColor: Colors.redAccent.shade700,
-                            duration: const Duration(seconds: 4),
-                          ),
-                        );
-                      }
+                    if (!mounted) return;
+                    final err = ref.read(localModelStoreProvider).errorMessage;
+                    if (err != null && err.isNotEmpty) {
+                      messenger?.showSnackBar(
+                        SnackBar(
+                          content: Text('⚠️ $err'),
+                          backgroundColor: Colors.redAccent.shade700,
+                          duration: const Duration(seconds: 4),
+                        ),
+                      );
                     }
                   },
                 ),

@@ -1579,11 +1579,18 @@ _quantum_tune_gradle() {
     # Kotlin compiles in-process, so the heap must hold AGP + Kotlin + R8 for big projects (>= 2.5 GB).
     local mem_total_kb=$(grep 'MemTotal:' /proc/meminfo 2>/dev/null | awk '{print $2}')
     local _qt_total_mb=$(( ${mem_total_kb:-6000000} / 1024 ))
-    local _qt_heap_mb=$(( _qt_total_mb / 2 ))
-    [ "$_qt_heap_mb" -lt 2560 ] && _qt_heap_mb=2560
-    [ "$_qt_heap_mb" -gt 4096 ] && _qt_heap_mb=4096
+    if [ "$_qt_total_mb" -le 6500 ]; then
+        local _qt_heap_mb=$(( _qt_total_mb / 3 ))
+        [ "$_qt_heap_mb" -lt 1536 ] && _qt_heap_mb=1536
+        [ "$_qt_heap_mb" -gt 1792 ] && _qt_heap_mb=1792
+        _qt_meta="512m"
+    else
+        local _qt_heap_mb=$(( _qt_total_mb / 2 ))
+        [ "$_qt_heap_mb" -lt 2560 ] && _qt_heap_mb=2560
+        [ "$_qt_heap_mb" -gt 4096 ] && _qt_heap_mb=4096
+        _qt_meta="768m"
+    fi
     _qt_jvm="${_qt_heap_mb}m"
-    _qt_meta="768m"
     _qt_dart="768"
     _qt_workers=1
     _qt_parallel=false
@@ -1604,6 +1611,7 @@ _quantum_tune_gradle() {
     fi
 
     if [ "$QUANTUM_BUILD_PROFILE" = "safe" ]; then
+        [ "$_qt_total_mb" -le 6500 ] && _qt_jvm="1536m"
         _qt_dart="512"
         _qt_workers=1
         _qt_parallel=false
@@ -1636,6 +1644,21 @@ _quantum_tune_gradle() {
     else
         /usr/local/bin/quantum-patch-ndk --fast 2>/dev/null || true
     fi
+
+    # Reclaim RAM from orphaned `dart pub get --example` left over after `flutter create`
+    pkill -f "dart pub.*get --example" 2>/dev/null || true
+
+    # Auto-clean stale mismatched package.xml in cloned SDK fallback dirs so sdkmanager stops creating *-2 duplicates
+    for _btv in 35.0.0 35.0.1 36.0.0; do
+        if [ -f "/root/android-sdk/build-tools/$_btv/package.xml" ] && grep -q 'path="build-tools;34\.0\.0"' "/root/android-sdk/build-tools/$_btv/package.xml" 2>/dev/null; then
+            rm -f "/root/android-sdk/build-tools/$_btv/package.xml" 2>/dev/null || true
+        fi
+    done
+    for _pav in 35 36; do
+        if [ -f "/root/android-sdk/platforms/android-$_pav/package.xml" ] && grep -q 'path="platforms;android-34"' "/root/android-sdk/platforms/android-$_pav/package.xml" 2>/dev/null; then
+            rm -f "/root/android-sdk/platforms/android-$_pav/package.xml" 2>/dev/null || true
+        fi
+    done
 
     # Auto-clean broken pub-cache plugin includeBuild entries that break Gradle with ":android > compileSdkVersion is not specified"
     for _sf in ./android/settings.gradle ./android/settings.gradle.kts; do
@@ -2145,12 +2168,21 @@ flutter() {
         # Heap is sized from TOTAL RAM: Kotlin compiles in-process and shares this heap with AGP/R8.
         local mem_total_kb=$(grep 'MemTotal:' /proc/meminfo 2>/dev/null | awk '{print $2}')
         local mem_total_mb=$(( ${mem_total_kb:-6000000} / 1024 ))
-        local heap_mb=$(( mem_total_mb / 2 ))
-        [ "$heap_mb" -lt 2560 ] && heap_mb=2560
-        [ "$heap_mb" -gt 4096 ] && heap_mb=4096
+        local heap_mb
+        local jvm_meta
+        if [ "$mem_total_mb" -le 6500 ]; then
+            heap_mb=$(( mem_total_mb / 3 ))
+            [ "$heap_mb" -lt 1536 ] && heap_mb=1536
+            [ "$heap_mb" -gt 1792 ] && heap_mb=1792
+            jvm_meta="512m"
+        else
+            heap_mb=$(( mem_total_mb / 2 ))
+            [ "$heap_mb" -lt 2560 ] && heap_mb=2560
+            [ "$heap_mb" -gt 4096 ] && heap_mb=4096
+            jvm_meta="768m"
+        fi
 
         local jvm_xmx="${heap_mb}m"
-        local jvm_meta="768m"
         local dart_heap="640"
         local gradle_workers=1
         local gradle_parallel=false
@@ -2195,7 +2227,22 @@ flutter() {
         /usr/local/bin/quantum-patch-ndk 2>/dev/null || true
         [ "${QUANTUM_NEED_X64_ENGINE:-0}" = "1" ] && /usr/local/bin/quantum-heal-x64 2>/dev/null || true
 
-        # Auto-clean broken pub-cache plugin includeBuild entries that break Gradle with ":android > compileSdkVersion is not specified"
+        # Reclaim RAM from orphaned `dart pub get --example` left over after `flutter create`
+    pkill -f "dart pub.*get --example" 2>/dev/null || true
+
+    # Auto-clean stale mismatched package.xml in cloned SDK fallback dirs so sdkmanager stops creating *-2 duplicates
+    for _btv in 35.0.0 35.0.1 36.0.0; do
+        if [ -f "/root/android-sdk/build-tools/$_btv/package.xml" ] && grep -q 'path="build-tools;34\.0\.0"' "/root/android-sdk/build-tools/$_btv/package.xml" 2>/dev/null; then
+            rm -f "/root/android-sdk/build-tools/$_btv/package.xml" 2>/dev/null || true
+        fi
+    done
+    for _pav in 35 36; do
+        if [ -f "/root/android-sdk/platforms/android-$_pav/package.xml" ] && grep -q 'path="platforms;android-34"' "/root/android-sdk/platforms/android-$_pav/package.xml" 2>/dev/null; then
+            rm -f "/root/android-sdk/platforms/android-$_pav/package.xml" 2>/dev/null || true
+        fi
+    done
+
+    # Auto-clean broken pub-cache plugin includeBuild entries that break Gradle with ":android > compileSdkVersion is not specified"
         for _sf in ./android/settings.gradle ./android/settings.gradle.kts; do
             if [ -f "$_sf" ] && grep -qE 'includeBuild\s*\([^)]*\.pub-cache[^)]*/android' "$_sf" 2>/dev/null; then
                 sed -i -E '/includeBuild[[:space:]]*\([^)]*\.pub-cache[^)]*\/android/d' "$_sf" 2>/dev/null || true

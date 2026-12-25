@@ -105,20 +105,26 @@ class BuildResourceOptimizer {
     final cores = hw.cpuCores;
     final ram = hw.availableRamMb;
 
-    // Kotlin compiles in-process inside the Gradle JVM (daemons are unreliable under PRoot),
-    // so the heap must fit AGP + Kotlin + R8 of a real-world app. It is sized from TOTAL RAM
-    // because Android reclaims page cache and MemAvailable fluctuates wildly.
-    const heapFloor = 2560;
-    const heapCeil = 4096;
-    var jvmHeap = (hw.totalRamMb ~/ 2).clamp(heapFloor, heapCeil);
-    const jvmMeta = 768;
-    var dartHeap = 1024;
-    var workers = 2;
-    bool parallel = true;
+    // Kotlin compiles in-process inside the Gradle JVM (daemons are unreliable under PRoot).
+    // On <=6.5 GB phones (e.g. 6 GB Android devices), a 2.8 GB heap + 768 MB metaspace causes
+    // severe kswapd0 swap thrashing alongside the IDE and OS; cap them conservatively there.
+    final isLowRam = hw.totalRamMb <= 6500;
+    final heapFloor = isLowRam ? 1536 : 2560;
+    final heapCeil = isLowRam ? 1792 : 4096;
+    var jvmHeap = (hw.totalRamMb ~/ 3).clamp(heapFloor, heapCeil);
+    if (!isLowRam) {
+      jvmHeap = (hw.totalRamMb ~/ 2).clamp(heapFloor, heapCeil);
+    }
+    var jvmMeta = isLowRam ? 512 : 768;
+    var dartHeap = isLowRam ? 640 : 1024;
+    var workers = isLowRam ? 1 : 2;
+    bool parallel = !isLowRam;
 
     switch (mode) {
       case BuildPerformanceMode.turbo:
-        jvmHeap = (hw.totalRamMb * 6 ~/ 10).clamp(heapFloor, 5120);
+        jvmHeap = isLowRam
+            ? 2048
+            : (hw.totalRamMb * 6 ~/ 10).clamp(heapFloor, 5120);
         if (ram >= 6000) {
           dartHeap = 1280;
           workers = math.min(cores, 4);

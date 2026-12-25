@@ -1324,7 +1324,6 @@ plugins {
 android {
     namespace = "$appId"
     compileSdk = $sdk
-    ndkVersion = "27.0.12077973"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -1535,6 +1534,7 @@ include(":app")
     );
 
     // 2.2 gradle.properties (Optimized for ARM64 PRoot / Android tablets)
+    final nativeCfg = BuildResourceOptimizer.computeResourceConfig();
     await _createFile(
       p.join(projectPath, 'gradle.properties'),
       '''android.useAndroidX=true
@@ -1542,12 +1542,12 @@ android.enableJetifier=false
 kotlin.code.style=official
 android.nonTransitiveRClass=true
 systemProp.java.net.preferIPv4Stack=true
-org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8
+org.gradle.jvmargs=-Xmx${nativeCfg.jvmHeapMb}m -XX:MaxMetaspaceSize=${nativeCfg.jvmMetaspaceMb}m -Dfile.encoding=UTF-8
 org.gradle.daemon=false
 org.gradle.caching=true
 org.gradle.vfs.watch=false
 org.gradle.parallel=false
-org.gradle.workers.max=1
+org.gradle.workers.max=${nativeCfg.workers}
 kotlin.compiler.execution.strategy=in-process
 android.aapt2.daemon=false
 android.aapt2FromMaven=false
