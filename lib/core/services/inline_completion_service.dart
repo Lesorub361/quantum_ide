@@ -18,21 +18,26 @@ class InlineCompletionService {
       'surrounding code. Keep it short (usually one statement or block). If '
       'nothing sensible can be added, reply with an empty message.';
 
-  /// Предпочитаем быстрые модели: подсказка нужна за секунды, а не минуты.
+  /// Предпочитаем быстрые облачные модели: подсказка нужна за секунды, а не минуты.
+  /// Локальные GGUF-модели никогда не подгружаются автоматически для ghost text,
+  /// чтобы открытие/редактирование проекта не забивало RAM и CPU телефона.
   static RoxumModelOption? pickModel(
     List<RoxumModelOption> models,
     String? selectedId,
   ) {
-    if (models.isEmpty) return null;
+    final candidates = models
+        .where((m) => m.method != RoxumToolCallingMethod.localGguf)
+        .toList();
+    if (candidates.isEmpty) return null;
     const fast = ['mini', 'haiku', 'flash', 'coder', 'deepseek-chat', 'llama-3'];
     for (final hint in fast) {
-      for (final m in models) {
+      for (final m in candidates) {
         if (m.model.toLowerCase().contains(hint)) return m;
       }
     }
-    return models.firstWhere(
+    return candidates.firstWhere(
       (m) => m.id == selectedId,
-      orElse: () => models.first,
+      orElse: () => candidates.first,
     );
   }
 

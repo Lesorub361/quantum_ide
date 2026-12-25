@@ -1,25 +1,25 @@
 {
-  "versionCode": 9087,
-  "versionName": "2.8.7",
-  "notes": "## 2.8.7 — Фикс жора батареи, аптайма/ядер, чистое меню «Инструменты разработчика» и диагностика LLM\n- **Батарея (`runtime_service.dart`)**: убран принудительный `WakelockPlus.enable()` из `startForegroundSession()` — открытая вкладка терминала больше не держит экран включённым бесконечно (фоновый сервис продолжает работать при выключенном экране; ручная кнопка «не гасить экран» в терминале сохранена).\n- **Диспетчер задач (`rust/quantum_core/src/sysmon.rs`)**:\n  - Добавлен fallback `clock_gettime(CLOCK_BOOTTIME)` для **аптайма системы** (вместо `—` под Android 16 SELinux).\n  - Число ядер читается из `/sys/devices/system/cpu/present` (честные `8 ядер` на Helio G90T вместо `4`).\n  - Убран дубль `PID` в описании строк `PRoot` / `bash`.\n- **Инструменты разработчика (`home_page.dart`)**: исправлены перепутанные категории и восстановлены пропавшие `Asset & Icon Studio` и `Порты, .env & Remote DB`. Сверху — только 5 основных разделов (с единым пунктом `Локальные модели и ИИ-кластер` вместо 3 дублей), а 7 редких инструментов (SSH, SFTP, SQLite, Порты/.env, REST, Сетевой инспектор, Утилиты) аккуратно спрятаны в свёрнутый блок **«ДЛЯ ПРОФИ (7)»**.\n- **Локальные модели (`llm_engine.rs`, `local_models_screen.dart`)**: отключён двойной BOS для ChatML/Jinja-шаблонов; если модель завершается без текста — выводится точный ID/текст первого токена вместо пустого сообщения; убран лишний эмодзи `🌐` и синхронизирован индикатор RAM при автозагрузке из чата.",
+  "versionCode": 9088,
+  "versionName": "2.8.8",
+  "notes": "## 2.8.8 — Запрет автозагрузки локальных GGUF при открытии/редактировании проекта + все фиксы v2.8.7\n- **Починена самопроизвольная загрузка локальной модели (`inline_completion_service.dart`)**: `Ghost Text` (`AI-автодополнение кода`) при паузе в редактировании файла выбирал локальный `GGUF` (когда нет облачных ключей) и молча загружал его в RAM (`2.2 ГБ`!), нагружая CPU и батарею. Теперь `InlineCompletionService` использует только облачные/HTTP-модели и **никогда не автозагружает локальный GGUF**.\n- **Батарея (`runtime_service.dart`)**: убран принудительный `WakelockPlus.enable()` из `startForegroundSession()` — открытая вкладка терминала больше не держит экран включённым бесконечно (фоновый сервис продолжает работать при выключенном экране; ручная кнопка «не гасить экран» в терминале сохранена).\n- **Диспетчер задач (`rust/quantum_core/src/sysmon.rs`)**:\n  - Добавлен fallback `clock_gettime(CLOCK_BOOTTIME)` для **аптайма системы** (вместо `—` под Android 16 SELinux).\n  - Число ядер читается из `/sys/devices/system/cpu/present` (честные `8 ядер` на Helio G90T вместо `4`).\n  - Убран дубль `PID` в описании строк `PRoot` / `bash`.\n- **Инструменты разработчика (`home_page.dart`)**: исправлены перепутанные категории и восстановлены пропавшие `Asset & Icon Studio` и `Порты, .env & Remote DB`. Сверху — только 5 основных разделов (с единым пунктом `Локальные модели и ИИ-кластер` вместо 3 дублей), а 7 редких инструментов (SSH, SFTP, SQLite, Порты/.env, REST, Сетевой инспектор, Утилиты) аккуратно спрятаны в свёрнутый блок **«ДЛЯ ПРОФИ (7)»**.\n- **Локальные модели (`llm_engine.rs`, `local_models_screen.dart`)**: отключён двойной BOS для ChatML/Jinja-шаблонов; если модель завершается без текста — выводится точный ID/текст первого токена вместо пустого сообщения; убран лишний эмодзи `🌐` и синхронизирован индикатор RAM при автозагрузке из чата.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.7/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.8/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.7/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.8/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.7/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.8/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.7/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.8/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
