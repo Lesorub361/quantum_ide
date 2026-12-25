@@ -283,7 +283,7 @@ class LocalClusterNotifier extends Notifier<LocalClusterState> {
         final runtime = ref.read(runtimeServiceProvider);
         final res = await runtime.runCommandDetailed(
           'command -v llama-server >/dev/null 2>&1 && echo HAS_LLAMA_SERVER; '
-          'command -v rpc-server >/dev/null 2>&1 && echo HAS_RPC_SERVER',
+          '(command -v rpc-server >/dev/null 2>&1 || command -v ggml-rpc-server >/dev/null 2>&1) && echo HAS_RPC_SERVER',
           timeout: const Duration(seconds: 12),
         );
         hasServer = res.combined.contains('HAS_LLAMA_SERVER');
@@ -295,7 +295,11 @@ class LocalClusterNotifier extends Notifier<LocalClusterState> {
         hasServer = r1.exitCode == 0;
         final r2 = await Process.run(whichCmd, ['rpc-server'])
             .timeout(const Duration(seconds: 4));
-        hasRpc = r2.exitCode == 0;
+        final r3 = r2.exitCode == 0
+            ? r2
+            : await Process.run(whichCmd, ['ggml-rpc-server'])
+                .timeout(const Duration(seconds: 4));
+        hasRpc = r2.exitCode == 0 || r3.exitCode == 0;
       }
     } catch (_) {}
 
@@ -464,7 +468,8 @@ class LocalClusterNotifier extends Notifier<LocalClusterState> {
       if (Platform.isAndroid) {
         final runtime = ref.read(runtimeServiceProvider);
         final handle = runtime.runCommandStream(
-          'LD_LIBRARY_PATH=/usr/local/lib:\$LD_LIBRARY_PATH rpc-server -H 0.0.0.0 -p $port --cache',
+          'RPC_BIN=\$(command -v rpc-server || command -v ggml-rpc-server); '
+          'LD_LIBRARY_PATH=/usr/local/lib:\$LD_LIBRARY_PATH "\$RPC_BIN" -H 0.0.0.0 -p $port --cache',
           onLine: (line, {bool isError = false, bool replace = false}) {
             _appendLog('[rpc] $line');
           },
@@ -478,8 +483,13 @@ class LocalClusterNotifier extends Notifier<LocalClusterState> {
           }
         }));
       } else {
+        final whichCmd = Platform.isWindows ? 'where' : 'which';
+        final hasRpcAlias = (await Process.run(whichCmd, ['rpc-server'])
+                .timeout(const Duration(seconds: 3)))
+            .exitCode == 0;
+        final rpcExe = hasRpcAlias ? 'rpc-server' : 'ggml-rpc-server';
         final proc = await Process.start(
-          'rpc-server',
+          rpcExe,
           ['-H', '0.0.0.0', '-p', '$port', '--cache'],
           environment: {
             ...Platform.environment,

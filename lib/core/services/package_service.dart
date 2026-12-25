@@ -250,6 +250,9 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
     translated = translated.replaceAll('npm i -g', 'sudo npm i -g');
 
     translated = translated.replaceAll('| bash', '| sudo bash');
+    translated = translated.replaceAll('cp -f build/bin/', 'sudo cp -f build/bin/');
+    translated = translated.replaceAll('mkdir -p /usr/local/bin /usr/local/lib', 'sudo mkdir -p /usr/local/bin /usr/local/lib');
+    translated = translated.replaceAll('chmod +x /usr/local/bin/', 'sudo chmod +x /usr/local/bin/');
     translated = translated.replaceAll('cp bin/llama-server /usr/bin', 'sudo cp bin/llama-server /usr/bin');
     translated = translated.replaceAll('cp bin/llama-cli /usr/bin', 'sudo cp bin/llama-cli /usr/bin');
     translated = translated.replaceAll('cp {} /usr/bin/', 'sudo cp {} /usr/bin/');
@@ -549,8 +552,12 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
               exists = await hasCmd('pyright') || await hasCmd('pyright-langserver');
               break;
             case 'local-ai-qwen':
-            case 'llama-cpp-cluster':
               exists = await hasCmd('llama-server') || await hasCmd('llama-cli');
+              break;
+            case 'llama-cpp-cluster':
+              exists = await hasCmd('llama-server') &&
+                  (await hasCmd('rpc-server') ||
+                      await hasCmd('ggml-rpc-server'));
               break;
             case 'uv':
               exists = await hasCmd('uv');
@@ -776,8 +783,12 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
               exists = await hasRootfsBin('pyright-langserver') || await hasRootfsBin('pyright');
               break;
             case 'local-ai-qwen':
-            case 'llama-cpp-cluster':
               exists = await hasRootfsBin('llama-server') || await hasRootfsBin('llama-cli');
+              break;
+            case 'llama-cpp-cluster':
+              exists = await hasRootfsBin('llama-server') &&
+                  (await hasRootfsBin('rpc-server') ||
+                      await hasRootfsBin('ggml-rpc-server'));
               break;
             case 'uv':
               exists = await hasRootfsBin('uv') ||

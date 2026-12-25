@@ -737,20 +737,29 @@ final defaultPackages = [
     name: 'llama.cpp Server + RPC Cluster',
     version: 'latest (RPC + Vulkan)',
     description:
-        'Builds llama-server and rpc-server with GGML_RPC=ON for Linux & Android local coding/vision AI and distributed multi-phone clusters',
+        'Builds llama-server and ggml-rpc-server (rpc-server) with GGML_RPC=ON for Linux & Android local coding/vision AI and distributed multi-phone clusters',
     command:
-        'which llama-server >/dev/null 2>&1 && which rpc-server >/dev/null 2>&1 && echo "llama-server + rpc-server already installed" || ('
+        'command -v llama-server >/dev/null 2>&1 && (command -v rpc-server >/dev/null 2>&1 || command -v ggml-rpc-server >/dev/null 2>&1) && echo "llama-server + rpc-server already installed" || ('
         '${_aptPrefix}apt-get install -y --no-install-recommends git cmake ninja-build clang g++ pkg-config libcurl4-openssl-dev && '
+        '(apt-get install -y --no-install-recommends glslc glslang-tools 2>/dev/null || true) && '
         'rm -rf /tmp/llama.cpp && git clone --depth 1 https://github.com/ggml-org/llama.cpp.git /tmp/llama.cpp && '
         'cd /tmp/llama.cpp && '
-        'VULKAN_FLAG=""; if pkg-config --exists vulkan 2>/dev/null || [ -f /usr/include/vulkan/vulkan.h ]; then VULKAN_FLAG="-DGGML_VULKAN=ON"; fi; '
-        'cmake -B build -GNinja -DCMAKE_BUILD_TYPE=Release -DGGML_RPC=ON -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=ON \$VULKAN_FLAG && '
-        'cmake --build build --target llama-server rpc-server -j\$(nproc 2>/dev/null || echo 4) && '
+        'RPC_TARGET=rpc-server; if grep -q "ggml-rpc-server" tools/rpc/CMakeLists.txt 2>/dev/null; then RPC_TARGET=ggml-rpc-server; fi; '
+        'VULKAN_FLAG=""; if (pkg-config --exists vulkan 2>/dev/null || [ -f /usr/include/vulkan/vulkan.h ]) && (command -v glslc >/dev/null 2>&1 || command -v glslangValidator >/dev/null 2>&1); then VULKAN_FLAG="-DGGML_VULKAN=ON"; fi; '
+        '(cmake -B build -GNinja -DCMAKE_BUILD_TYPE=Release -DGGML_RPC=ON -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=ON \$VULKAN_FLAG || '
+        '(rm -rf build && cmake -B build -GNinja -DCMAKE_BUILD_TYPE=Release -DGGML_RPC=ON -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=ON -DGGML_VULKAN=OFF)) && '
+        'cmake --build build --target llama-server \$RPC_TARGET -j\$(nproc 2>/dev/null || echo 4) && '
         'mkdir -p /usr/local/bin /usr/local/lib && '
-        'cp build/bin/llama-server build/bin/rpc-server /usr/local/bin/ && '
-        'find build -name "lib*.so*" -exec cp -a {} /usr/local/lib/ \\; 2>/dev/null || true && '
-        'ldconfig 2>/dev/null || true && '
-        'rm -rf /tmp/llama.cpp && echo "llama-server & rpc-server ready!"'
+        'cp -f build/bin/llama-server /usr/local/bin/llama-server && '
+        'cp -f build/bin/\$RPC_TARGET /usr/local/bin/\$RPC_TARGET && '
+        'ln -sf /usr/local/bin/\$RPC_TARGET /usr/local/bin/rpc-server && '
+        'ln -sf /usr/local/bin/\$RPC_TARGET /usr/local/bin/ggml-rpc-server && '
+        'chmod +x /usr/local/bin/llama-server /usr/local/bin/\$RPC_TARGET && '
+        '(find build -name "lib*.so*" -exec cp -a {} /usr/local/lib/ \\; 2>/dev/null || true) && '
+        '(ldconfig 2>/dev/null || true) && '
+        'rm -rf /tmp/llama.cpp && '
+        'test -x /usr/local/bin/llama-server && test -x /usr/local/bin/rpc-server && '
+        'echo "llama-server & \$RPC_TARGET ready!"'
         ')',
     icon: LucideIcons.cpu,
     category: 'AI Tools',
