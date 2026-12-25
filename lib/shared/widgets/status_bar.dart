@@ -1004,7 +1004,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                                     : (_liveAutoRefresh ? 'LIVE' : 'PAUSE'),
                                 style: GoogleFonts.jetBrainsMono(
                                   fontSize: 8.5,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   color: _liveAutoRefresh
                                       ? Colors.greenAccent
                                       : Colors.amberAccent,

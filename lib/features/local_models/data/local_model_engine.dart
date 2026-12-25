@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'package:dio/dio.dart';
@@ -512,7 +513,7 @@ class LocalAIProvider implements AIProvider {
       activeModel != null ? 'Local: ${activeModel!.name}' : 'Local GGUF Engine';
 
   @override
-  bool get supportsTools => false;
+  bool get supportsTools => true;
 
   @override
   bool get supportsVision => false;
@@ -679,9 +680,11 @@ class LocalAIProvider implements AIProvider {
 
     final cleanMessages = _sanitizeMessagesForLocalEngine(
       request.messages,
+      tools: request.tools,
       maxHistoryChars: maxHistoryChars,
       maxPerMsgChars: maxPerMsgChars,
       maxTurns: maxTurns,
+      effectiveCtx: effectiveCtx,
       codingProjectMode: !isCompactModel,
     );
 
@@ -826,22 +829,197 @@ class LocalAIProvider implements AIProvider {
       .replaceAll(_strayTurnContextRe, '')
       .trim();
 
+  static const List<String> _coreLocalToolPriority = [
+    'listFiles',
+    'readFile',
+    'writeFile',
+    'editFile',
+    'multiEditFile',
+    'grepInFiles',
+    'searchFiles',
+    'globFiles',
+    'findSymbol',
+    'runCommand',
+    'verifyProject',
+    'getLspDiagnostics',
+    'activeEditorFile',
+    'createDirectory',
+    'deleteFile',
+    'updatePlan',
+  ];
+
+  static String _extractProjectContext(
+    List<ChatMessage> messages, {
+    required int maxRepoMapChars,
+  }) {
+    String workspaceRoot = '';
+    String activeFile = '';
+    String repoMap = '';
+
+    for (final m in messages) {
+      if (m.role == MessageRole.system) {
+        final wsMatch = RegExp(
+          r'Workspace root:\s*([^\n]+)',
+          caseSensitive: false,
+        ).firstMatch(m.content);
+        if (wsMatch != null) {
+          final ws = wsMatch.group(1)?.trim() ?? '';
+          if (ws.isNotEmpty && ws != '(none open)') {
+            workspaceRoot = ws;
+          }
+        }
+        final mapIdx = m.content.indexOf('[WORKSPACE REPO MAP');
+        if (mapIdx != -1) {
+          final afterHeader = m.content.indexOf('\n', mapIdx);
+          if (afterHeader != -1) {
+            var mapBody = m.content.substring(afterHeader + 1);
+            // Stop at next markdown section header if present
+            final nextSec = RegExp(r'\n#+\s').firstMatch(mapBody);
+            if (nextSec != null) {
+              mapBody = mapBody.substring(0, nextSec.start);
+            }
+            mapBody = mapBody.trim();
+            if (mapBody.length > maxRepoMapChars) {
+              mapBody = '${mapBody.substring(0, maxRepoMapChars)}\n…(truncated)';
+            }
+            repoMap = mapBody;
+          }
+        }
+      } else if (m.role == MessageRole.user) {
+        final afMatch = RegExp(
+          r'Active editor file:\s*([^\n<]+)',
+          caseSensitive: false,
+        ).firstMatch(m.content);
+        if (afMatch != null) {
+          final af = afMatch.group(1)?.trim() ?? '';
+          if (af.isNotEmpty) activeFile = af;
+        }
+      }
+    }
+
+    final buf = StringBuffer();
+    if (workspaceRoot.isNotEmpty) {
+      buf.writeln('Open project workspace: $workspaceRoot');
+    }
+    if (activeFile.isNotEmpty) {
+      buf.writeln('Active editor file: $activeFile');
+    }
+    if (repoMap.isNotEmpty) {
+      buf.writeln('Project structure & files:\n$repoMap');
+    }
+    return buf.toString().trim();
+  }
+
+  static String _buildCompactToolInstructions(
+    List<ProviderToolSpec> tools, {
+    required int maxTools,
+  }) {
+    if (tools.isEmpty) return '';
+    final byName = {for (final t in tools) t.name: t};
+    final ordered = <ProviderToolSpec>[];
+    final picked = <String>{};
+    for (final name in _coreLocalToolPriority) {
+      final t = byName[name];
+      if (t != null && picked.add(t.name)) {
+        ordered.add(t);
+        if (ordered.length >= maxTools) break;
+      }
+    }
+    if (ordered.length < maxTools) {
+      for (final t in tools) {
+        if (t.name.startsWith('mcp__')) continue;
+        if (picked.add(t.name)) {
+          ordered.add(t);
+          if (ordered.length >= maxTools) break;
+        }
+      }
+    }
+    if (ordered.isEmpty) return '';
+
+    final buf = StringBuffer()
+      ..writeln('Available IDE tools (you CAN inspect/edit real project files and run commands):');
+    for (final t in ordered) {
+      final props = t.parameters['properties'];
+      final reqList = (t.parameters['required'] as List?)
+              ?.map((e) => e.toString())
+              .toSet() ??
+          const <String>{};
+      final paramSig = <String>[];
+      if (props is Map) {
+        for (final k in props.keys.take(4)) {
+          final key = k.toString();
+          paramSig.add(reqList.contains(key) ? key : '$key?');
+        }
+      }
+      var desc = t.description.replaceAll(RegExp(r'\s+'), ' ').trim();
+      final dot = desc.indexOf('.');
+      if (dot > 12 && dot < 95) {
+        desc = desc.substring(0, dot + 1);
+      } else if (desc.length > 90) {
+        desc = '${desc.substring(0, 87)}…';
+      }
+      buf.writeln('- ${t.name}(${paramSig.join(', ')}): $desc');
+    }
+    buf.writeln(
+      '\nTo call a tool, output ONLY this exact tag format:\n'
+      '<tool_call>\n'
+      '{"name": "toolName", "arguments": {"param": "value"}}\n'
+      '</tool_call>\n'
+      'Rules: Always use tools (e.g. listFiles, readFile, writeFile, editFile, runCommand) to inspect or modify the project instead of guessing. '
+      'After calling a tool, stop and wait for its result before answering.',
+    );
+    return buf.toString().trim();
+  }
+
   static List<ChatMessage> _sanitizeMessagesForLocalEngine(
     List<ChatMessage> messages, {
+    List<ProviderToolSpec> tools = const [],
     int maxHistoryChars = 6000,
     int maxPerMsgChars = 4000,
     int maxTurns = 16,
+    int effectiveCtx = 4096,
     bool codingProjectMode = false,
   }) {
     final cleanedTurns = <ChatMessage>[];
     for (final m in messages) {
-      if (m.role == MessageRole.system || m.role == MessageRole.tool) {
+      if (m.role == MessageRole.system) {
         continue;
       }
-      final cleaned = _stripTurnContext(m.content);
+      if (m.role == MessageRole.tool) {
+        final rawOut = m.content.trim();
+        if (rawOut.isEmpty) continue;
+        final cap = (maxPerMsgChars * 0.7).round().clamp(600, 12000);
+        final clipped =
+            rawOut.length > cap ? '${rawOut.substring(0, cap)}\n…(truncated)' : rawOut;
+        cleanedTurns.add(
+          ChatMessage(
+            id: m.id,
+            role: MessageRole.user,
+            content: '[Tool result: ${m.toolName ?? 'tool'}]\n$clipped',
+          ),
+        );
+        continue;
+      }
+
+      var cleaned = _stripTurnContext(m.content);
+      // Preserve assistant tool call history so the model knows what it already called
+      if (m.role == MessageRole.assistant && m.toolCalls.isNotEmpty) {
+        final callsBuf = StringBuffer();
+        if (cleaned.isNotEmpty) {
+          callsBuf.writeln(cleaned);
+        }
+        for (final tc in m.toolCalls) {
+          final argsStr = tc.argumentsJson.trim().isEmpty ? '{}' : tc.argumentsJson;
+          callsBuf.writeln(
+            '<tool_call>\n{"name": ${jsonEncode(tc.name)}, "arguments": $argsStr}\n</tool_call>',
+          );
+        }
+        cleaned = callsBuf.toString().trim();
+      }
       if (cleaned.isEmpty) continue;
       // Drop poisoned assistant echoes that contain internal IDE paths
       if (m.role == MessageRole.assistant &&
+          m.toolCalls.isEmpty &&
           cleaned.startsWith('Active editor file:')) {
         continue;
       }
@@ -870,21 +1048,46 @@ class LocalAIProvider implements AIProvider {
       used += msg.content.length;
     }
 
-    final sysPrompt = codingProjectMode
-        ? 'You are Quantum IDE Local AI powered by an embedded Rust LLM engine. '
-          'You are an expert software architect and full-stack developer capable of designing and writing complete multi-file projects, clean production code, and clear explanations. '
-          'Always reply in the same language as the user (reply in Russian if the user writes in Russian). '
-          'When generating a project or multiple files, clearly specify each file path and provide full working code without placeholders or truncation. '
-          'Never output raw XML metadata tags like <turn_context>.'
-        : 'You are Quantum IDE Local AI, a helpful and concise assistant. '
-          'Answer directly in the same language as the user (reply in Russian if the user writes in Russian). '
-          'Never output XML tags like <turn_context>.';
+    final projectCtx = _extractProjectContext(
+      messages,
+      maxRepoMapChars: effectiveCtx >= 8192 ? 2600 : 750,
+    );
+    final toolBlock = _buildCompactToolInstructions(
+      tools,
+      maxTools: effectiveCtx >= 8192 ? 16 : 9,
+    );
+
+    final sysBuf = StringBuffer();
+    if (codingProjectMode) {
+      sysBuf.writeln(
+        'You are Quantum IDE Local AI powered by an embedded Rust LLM engine. '
+        'You are an expert software architect and full-stack developer capable of inspecting, editing, and creating complete multi-file projects using IDE tools. '
+        'Always reply in the same language as the user (reply in Russian if the user writes in Russian). '
+        'Never output raw <turn_context> tags.',
+      );
+    } else {
+      sysBuf.writeln(
+        'You are Quantum IDE Local AI, a helpful coding assistant inside Quantum IDE. '
+        'Answer directly in the same language as the user (reply in Russian if the user writes in Russian). '
+        'Never output raw <turn_context> tags.',
+      );
+    }
+    if (projectCtx.isNotEmpty) {
+      sysBuf
+        ..writeln()
+        ..writeln(projectCtx);
+    }
+    if (toolBlock.isNotEmpty) {
+      sysBuf
+        ..writeln()
+        ..writeln(toolBlock);
+    }
 
     return [
       ChatMessage(
         id: 'local_sys',
         role: MessageRole.system,
-        content: sysPrompt,
+        content: sysBuf.toString().trim(),
       ),
       ...selected.reversed,
     ];

@@ -2214,7 +2214,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             isFree: true,
             metadata: RoxumModelMetadata(
               contextLength: lm.contextSize,
-              supportsTools: false,
+              supportsTools: true,
               supportsVision: lm.isVision,
               supportsCoding: lm.name.toLowerCase().contains('coder') ||
                   lm.name.toLowerCase().contains('deepseek') ||
@@ -4132,8 +4132,22 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     }
   }
 
-  AIProvider _buildPocketStrikeProvider(RoxumModelOption model) =>
-      buildProviderForModel(model);
+  AIProvider _buildPocketStrikeProvider(RoxumModelOption model) {
+    if (model.method == RoxumToolCallingMethod.localGguf) {
+      final rawId = model.id.startsWith('local-gguf:')
+          ? model.id.substring('local-gguf:'.length)
+          : model.id;
+      final saved = ref
+          .read(localModelStoreProvider)
+          .models
+          .where((m) => m.id == rawId || m.effectiveFilePath == model.url)
+          .firstOrNull;
+      if (saved != null) {
+        return LocalAIProvider(activeModel: saved);
+      }
+    }
+    return buildProviderForModel(model);
+  }
 
   Future<List<ps.AgentTool>> _buildPocketStrikeTools({
     required String workspace,

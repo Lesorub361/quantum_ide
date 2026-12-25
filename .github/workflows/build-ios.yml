@@ -35,6 +35,9 @@ jobs:
           workspaces: rust/quantum_core
 
       - name: Build Rust quantum_core (iOS arm64)
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+          CMAKE_OSX_DEPLOYMENT_TARGET: "15.0"
         run: cargo build --release --target aarch64-apple-ios --manifest-path rust/quantum_core/Cargo.toml
 
       - name: Get dependencies

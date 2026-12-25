@@ -150,7 +150,7 @@ jobs:
           cd rust/quantum_core
           cargo test --release
           cargo ndk \
-            -p 26 \
+            --platform 26 \
             -t arm64-v8a \
             -t armeabi-v7a \
             -t x86_64 \

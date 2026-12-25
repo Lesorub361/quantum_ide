@@ -32,6 +32,11 @@ class InlineToolCalls {
     caseSensitive: false,
   );
 
+  static final _fencedJsonCall = RegExp(
+    r'```(?:json|tool_call)?\s*\n?(\{[\s\S]*?\})\s*```',
+    caseSensitive: false,
+  );
+
   static InlineToolParse parse(String raw) {
     final calls = <ToolCallInfo>[];
     var n = 0;
@@ -42,8 +47,36 @@ class InlineToolCalls {
     final tail = _openTail.firstMatch(raw);
     if (tail != null) {
       calls.addAll(_parseBlock(tail.group(1) ?? '', n));
+      n += 20;
     }
-    return InlineToolParse(visibleText: strip(raw), calls: calls);
+    var visible = strip(raw);
+    // Fallback for local GGUF models that emit ```json {"name": "...", "arguments": {...}} ```
+    if (calls.isEmpty) {
+      final matchedSpans = <String>[];
+      for (final m in _fencedJsonCall.allMatches(raw)) {
+        final inner = (m.group(1) ?? '').trim();
+        if (!inner.contains('"name"') && !inner.contains('"function"')) {
+          continue;
+        }
+        if (!inner.contains('"arguments"') && !inner.contains('"parameters"')) {
+          continue;
+        }
+        final parsed = _parseJson(inner, n);
+        if (parsed.isNotEmpty) {
+          calls.addAll(parsed);
+          matchedSpans.add(m.group(0)!);
+          n += 20;
+        }
+      }
+      if (matchedSpans.isNotEmpty) {
+        var cleaned = visible;
+        for (final span in matchedSpans) {
+          cleaned = cleaned.replaceFirst(span, '');
+        }
+        visible = cleaned.replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
+      }
+    }
+    return InlineToolParse(visibleText: visible, calls: calls);
   }
 
   /// Drops tool-call markup, including a block the model has not closed yet.
