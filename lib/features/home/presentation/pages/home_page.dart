@@ -23,7 +23,6 @@ import 'package:quantum_ide/models/optional_package.dart';
 import 'package:quantum_ide/features/home/presentation/widgets/home_modern_widgets.dart';
 import 'package:quantum_ide/features/home/presentation/widgets/package_details_dialog.dart';
 import 'package:quantum_ide/features/home/presentation/widgets/package_install_dialog.dart';
-import 'package:quantum_ide/features/local_models/ui/ai_cluster_screen.dart';
 import 'package:quantum_ide/features/settings/ui/local_models_screen.dart';
 import 'package:quantum_ide/shared/providers/panel_provider.dart';
 
@@ -1913,6 +1912,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     final lang = Localizations.localeOf(context).languageCode;
     final tools = [
       (
+        section: 'main',
         icon: LucideIcons.package,
         title: l10n.devToolPackagesTitle,
         subtitle: l10n.devToolPackagesSubtitle,
@@ -1923,90 +1923,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         },
       ),
       (
-        icon: LucideIcons.network,
-        title: 'AI-Кластер (мульти-телефон)',
-        subtitle: 'Объединить CPU/GPU/RAM телефонов и Linux для 14B–32B & Vision ИИ',
-        color: const Color(0xFF8B5CF6),
-        onTap: () {
-          Navigator.pop(context);
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const AiClusterScreen()),
-          );
-        },
-      ),
-      (
-        icon: LucideIcons.cpu,
-        title: 'Локальные GGUF модели',
-        subtitle: 'Qwen2.5-Coder (0.5B–32B), DeepSeek-R1, Qwen2.5-VL (Vision)',
-        color: Colors.cyanAccent,
-        onTap: () {
-          Navigator.pop(context);
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const LocalModelsScreen()),
-          );
-        },
-      ),
-      (
-        icon: LucideIcons.server,
-        title: l10n.devToolServersTitle,
-        subtitle: l10n.devToolServersSubtitle,
-        color: theme.colorScheme.error,
-        onTap: () {
-          Navigator.pop(context);
-          context.push('/servers');
-        },
-      ),
-      (
-        icon: LucideIcons.database,
-        title: l10n.devToolSqliteTitle,
-        subtitle: l10n.devToolSqliteSubtitle,
-        color: const Color(0xFF10B981),
-        onTap: () {
-          Navigator.pop(context);
-          context.push('/database-viewer');
-        },
-      ),
-      (
-        icon: LucideIcons.globe,
-        title: l10n.devToolSftpTitle,
-        subtitle: l10n.devToolSftpSubtitle,
-        color: const Color(0xFFFF9100),
-        onTap: () {
-          Navigator.pop(context);
-          context.push('/sftp-explorer');
-        },
-      ),
-      (
-        icon: LucideIcons.wrench,
-        title: l10n.devToolUtilsTitle,
-        subtitle: l10n.devToolUtilsSubtitle,
-        color: const Color(0xFF00E5FF),
-        onTap: () {
-          Navigator.pop(context);
-          context.push('/devtools');
-        },
-      ),
-      (
-        icon: LucideIcons.send,
-        title: l10n.devToolRestTitle,
-        subtitle: l10n.devToolRestSubtitle,
-        color: const Color(0xFF818CF8),
-        onTap: () {
-          Navigator.pop(context);
-          context.push('/rest-client');
-        },
-      ),
-      (
-        icon: LucideIcons.activity,
-        title: l10n.devToolNetworkTitle,
-        subtitle: l10n.devToolNetworkSubtitle,
-        color: const Color(0xFF34D399),
-        onTap: () {
-          Navigator.pop(context);
-          context.push('/network-inspector');
-        },
-      ),
-      (
+        section: 'main',
         icon: LucideIcons.folder_search,
         title: l10n.devToolFilesTitle,
         subtitle: l10n.devToolFilesSubtitle,
@@ -2017,18 +1934,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         },
       ),
       (
-        icon: LucideIcons.cpu,
-        title: 'PocketStrike',
-        subtitle: lang == 'ru'
-            ? 'Локальные модели и чат без сети'
-            : 'Local models & offline chat',
-        color: const Color(0xFFA78BFA),
-        onTap: () {
-          Navigator.pop(context);
-          context.push('/pocketstrike');
-        },
-      ),
-      (
+        section: 'main',
         icon: LucideIcons.rocket,
         title: 'Release Studio & Deploy',
         subtitle: lang == 'ru'
@@ -2041,6 +1947,68 @@ class _HomePageState extends ConsumerState<HomePage> {
         },
       ),
       (
+        section: 'main',
+        icon: LucideIcons.palette,
+        title: 'Asset & Icon Studio',
+        subtitle: lang == 'ru'
+            ? 'Иконки mipmap/OG, оптимизатор, палитра и SVG'
+            : 'Mipmap/OG icons, optimizer, palette & SVG',
+        color: const Color(0xFFC084FC),
+        onTap: () {
+          Navigator.pop(context);
+          context.push('/asset-studio');
+        },
+      ),
+      (
+        section: 'main',
+        icon: LucideIcons.cpu,
+        title: lang == 'ru' ? 'Локальные модели и ИИ-кластер' : 'Local AI & Cluster',
+        subtitle: lang == 'ru'
+            ? 'GGUF, Vision mmproj, PocketStrike и мульти-телефон RPC'
+            : 'GGUF, Vision mmproj, PocketStrike & multi-phone RPC',
+        color: Colors.cyanAccent,
+        onTap: () {
+          Navigator.pop(context);
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const LocalModelsScreen()),
+          );
+        },
+      ),
+      (
+        section: 'pro',
+        icon: LucideIcons.server,
+        title: l10n.devToolServersTitle,
+        subtitle: l10n.devToolServersSubtitle,
+        color: theme.colorScheme.error,
+        onTap: () {
+          Navigator.pop(context);
+          context.push('/servers');
+        },
+      ),
+      (
+        section: 'pro',
+        icon: LucideIcons.globe,
+        title: l10n.devToolSftpTitle,
+        subtitle: l10n.devToolSftpSubtitle,
+        color: const Color(0xFFFF9100),
+        onTap: () {
+          Navigator.pop(context);
+          context.push('/sftp-explorer');
+        },
+      ),
+      (
+        section: 'pro',
+        icon: LucideIcons.database,
+        title: l10n.devToolSqliteTitle,
+        subtitle: l10n.devToolSqliteSubtitle,
+        color: const Color(0xFF10B981),
+        onTap: () {
+          Navigator.pop(context);
+          context.push('/database-viewer');
+        },
+      ),
+      (
+        section: 'pro',
         icon: LucideIcons.layers,
         title: lang == 'ru' ? 'Порты, .env & Remote DB' : 'Ports, .env & Remote DB',
         subtitle: lang == 'ru'
@@ -2053,30 +2021,42 @@ class _HomePageState extends ConsumerState<HomePage> {
         },
       ),
       (
-        icon: LucideIcons.palette,
-        title: 'Asset & Icon Studio',
-        subtitle: lang == 'ru'
-            ? 'Иконки mipmap/OG, оптимизатор, палитра и SVG'
-            : 'Mipmap/OG icons, optimizer, palette & SVG',
-        color: const Color(0xFFC084FC),
+        section: 'pro',
+        icon: LucideIcons.send,
+        title: l10n.devToolRestTitle,
+        subtitle: l10n.devToolRestSubtitle,
+        color: const Color(0xFF818CF8),
         onTap: () {
           Navigator.pop(context);
-          context.push('/asset-studio');
+          context.push('/rest-client');
+        },
+      ),
+      (
+        section: 'pro',
+        icon: LucideIcons.activity,
+        title: l10n.devToolNetworkTitle,
+        subtitle: l10n.devToolNetworkSubtitle,
+        color: const Color(0xFF34D399),
+        onTap: () {
+          Navigator.pop(context);
+          context.push('/network-inspector');
+        },
+      ),
+      (
+        section: 'pro',
+        icon: LucideIcons.wrench,
+        title: l10n.devToolUtilsTitle,
+        subtitle: l10n.devToolUtilsSubtitle,
+        color: const Color(0xFF00E5FF),
+        onTap: () {
+          Navigator.pop(context);
+          context.push('/devtools');
         },
       ),
     ];
 
-    String sectionLabel(String id) => switch (id) {
-          'packages' => lang == 'ru' ? 'Пакеты и сборка' : 'Packages & build',
-          'network' => lang == 'ru' ? 'Сеть и доступ' : 'Network & remote',
-          _ => lang == 'ru' ? 'Данные и файлы' : 'Data & files',
-        };
-    const groupOrder = ['packages', 'network', 'data'];
-    final grouped = <String, List<int>>{
-      'packages': [0, 4, 8, 9],
-      'network': [1, 3, 5, 6, 10],
-      'data': [2, 7, 11],
-    };
+    final mainTools = tools.where((t) => t.section == 'main').toList();
+    final proTools = tools.where((t) => t.section == 'pro').toList();
 
     showModalBottomSheet(
       context: context,
@@ -2087,12 +2067,12 @@ class _HomePageState extends ConsumerState<HomePage> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (ctx) {
-        Widget tile(int i) {
-          final t = tools[i];
+        var showProTools = false;
+        Widget tile(dynamic t) {
           return Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: InkWell(
-              onTap: t.onTap,
+              onTap: t.onTap as VoidCallback,
               borderRadius: BorderRadius.circular(12),
               child: Container(
                 padding: const EdgeInsets.symmetric(
@@ -2114,10 +2094,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                       width: 32,
                       height: 32,
                       decoration: BoxDecoration(
-                        color: t.color.withValues(alpha: 0.14),
+                        color: (t.color as Color).withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Icon(t.icon, color: t.color, size: 16),
+                      child: Icon(t.icon as IconData, color: t.color as Color, size: 16),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -2125,7 +2105,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            t.title,
+                            t.title as String,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.inter(
@@ -2135,7 +2115,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                             ),
                           ),
                           Text(
-                            t.subtitle,
+                            t.subtitle as String,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.inter(
@@ -2158,70 +2138,72 @@ class _HomePageState extends ConsumerState<HomePage> {
           );
         }
 
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(ctx).height * 0.86,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.outlineVariant,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      const Icon(
-                        LucideIcons.blocks,
-                        size: 16,
-                        color: const Color(0xFF0891B2),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          l10n.devToolsTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: theme.colorScheme.onSurface,
-                          ),
+        return StatefulBuilder(
+          builder: (sheetCtx, setSheetState) => SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.86,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.outlineVariant,
+                          borderRadius: BorderRadius.circular(2),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    l10n.devToolsSheetSubtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Flexible(
-                    child: ListView(
-                      shrinkWrap: true,
+                    const SizedBox(height: 10),
+                    Row(
                       children: [
-                        for (final id in groupOrder) ...[
+                        const Icon(
+                          LucideIcons.blocks,
+                          size: 16,
+                          color: Color(0xFF0891B2),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            l10n.devToolsTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      lang == 'ru'
+                          ? 'Только нужное сверху · редкие инструменты убраны в «Для профи»'
+                          : l10n.devToolsSheetSubtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Flexible(
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: [
                           Padding(
                             padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
                             child: Text(
-                              sectionLabel(id).toUpperCase(),
+                              (lang == 'ru' ? 'Основное' : 'Essentials').toUpperCase(),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.inter(
@@ -2232,12 +2214,54 @@ class _HomePageState extends ConsumerState<HomePage> {
                               ),
                             ),
                           ),
-                          for (final i in grouped[id]!) tile(i),
+                          for (final t in mainTools) tile(t),
+                          const SizedBox(height: 4),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () =>
+                                setSheetState(() => showProTools = !showProTools),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 8,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    showProTools
+                                        ? LucideIcons.chevron_down
+                                        : LucideIcons.chevron_right,
+                                    size: 15,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      lang == 'ru'
+                                          ? 'ДЛЯ ПРОФИ (${proTools.length}) · SSH, SQLite, REST, порты…'
+                                          : 'PRO TOOLS (${proTools.length}) · SSH, SQLite, REST, ports…',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0.4,
+                                        color: theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (showProTools) ...[
+                            for (final t in proTools) tile(t),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

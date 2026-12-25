@@ -83,7 +83,9 @@ fn classify_process(
                 }
             })
             .unwrap_or_else(|| "~".to_string());
-        let is_shell = lower.contains("--rcfile") || lower.contains(" -i");
+        let is_shell = lower.contains("--rcfile")
+            || lower.contains(" -i")
+            || (!lower.contains(" -c ") && !lower.contains("gradle") && !lower.contains("flutter"));
         let role = if is_shell {
             "терминал"
         } else if lower.contains("gradle") || lower.contains("flutter") {
@@ -93,7 +95,7 @@ fn classify_process(
         };
         return (
             format!("PRoot · {cwd_label} ({role})"),
-            format!("Linux-песочница · cwd={cwd_label} · PID {pid}"),
+            format!("Linux-песочница · cwd={cwd_label}"),
             "Песочница".to_string(),
             true,
         );
@@ -114,7 +116,7 @@ fn classify_process(
             };
             return (
                 format!("Скрипт: {short}"),
-                format!("Команда {exe} -c · PID {pid}"),
+                format!("Команда {exe} -c"),
                 "Терминал".to_string(),
                 false,
             );
@@ -127,7 +129,7 @@ fn classify_process(
         if is_interactive_shell {
             return (
                 format!("Терминал ({exe} · #{pid})"),
-                format!("Интерактивная оболочка {exe} · PID {pid}"),
+                format!("Интерактивная оболочка {exe}"),
                 "Терминал".to_string(),
                 false,
             );
@@ -383,11 +385,70 @@ mod imp {
     }
 
     fn read_uptime_secs() -> u64 {
-        fs::read_to_string("/proc/uptime")
+        let from_proc = fs::read_to_string("/proc/uptime")
             .ok()
             .and_then(|s| s.split_whitespace().next()?.parse::<f64>().ok())
             .map(|v| v.max(0.0) as u64)
-            .unwrap_or(0)
+            .unwrap_or(0);
+        if from_proc > 0 {
+            return from_proc;
+        }
+        // Android 10+ SELinux can block /proc/uptime; CLOCK_BOOTTIME (7) works without permissions.
+        #[repr(C)]
+        struct Timespec {
+            tv_sec: std::os::raw::c_long,
+            tv_nsec: std::os::raw::c_long,
+        }
+        extern "C" {
+            fn clock_gettime(clk_id: std::os::raw::c_int, tp: *mut Timespec) -> std::os::raw::c_int;
+        }
+        const CLOCK_BOOTTIME: std::os::raw::c_int = 7;
+        let mut ts = Timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        // Safety: `ts` is a valid writable Timespec matching the platform ABI.
+        let rc = unsafe { clock_gettime(CLOCK_BOOTTIME, &mut ts) };
+        if rc == 0 && ts.tv_sec > 0 {
+            ts.tv_sec as u64
+        } else {
+            0
+        }
+    }
+
+    pub(super) fn parse_cpu_list(raw: &str) -> u32 {
+        let mut count = 0u32;
+        for part in raw.trim().split(',') {
+            let p = part.trim();
+            if p.is_empty() {
+                continue;
+            }
+            if let Some((a, b)) = p.split_once('-') {
+                if let (Ok(lo), Ok(hi)) = (a.trim().parse::<u32>(), b.trim().parse::<u32>()) {
+                    if hi >= lo {
+                        count = count.saturating_add(hi - lo + 1);
+                    }
+                }
+            } else if p.parse::<u32>().is_ok() {
+                count = count.saturating_add(1);
+            }
+        }
+        count
+    }
+
+    fn read_present_cores(fallback: u32) -> u32 {
+        for path in [
+            "/sys/devices/system/cpu/present",
+            "/sys/devices/system/cpu/possible",
+        ] {
+            if let Ok(raw) = fs::read_to_string(path) {
+                let n = parse_cpu_list(&raw);
+                if n > 0 {
+                    return n;
+                }
+            }
+        }
+        fallback.max(1)
     }
 
     fn read_peak_cpu_freq_mhz(cores: u32) -> u32 {
@@ -528,7 +589,9 @@ mod imp {
         let fallback_cores = std::thread::available_parallelism()
             .map(|n| n.get() as u32)
             .unwrap_or(4);
-        let (total_cpu, idle_cpu, cores) = read_total_cpu().unwrap_or((0, 0, fallback_cores));
+        let present_cores = read_present_cores(fallback_cores);
+        let (total_cpu, idle_cpu, stat_cores) = read_total_cpu().unwrap_or((0, 0, present_cores));
+        let cores = present_cores.max(stat_cores);
         let (mem_total_kb, mem_available_kb, swap_total_kb, swap_used_kb) = read_meminfo();
         let mem_used_kb = mem_total_kb.saturating_sub(mem_available_kb);
         let uptime_secs = read_uptime_secs();
@@ -768,5 +831,14 @@ mod tests {
     fn snapshot_runs_without_panicking() {
         let snap = run_sysmon_snapshot(false);
         assert!(snap.cpu_cores >= 1);
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    #[test]
+    fn parses_sysfs_cpu_lists() {
+        assert_eq!(imp::parse_cpu_list("0-7\n"), 8);
+        assert_eq!(imp::parse_cpu_list("0-3,6-7"), 6);
+        assert_eq!(imp::parse_cpu_list("0"), 1);
+        assert_eq!(imp::parse_cpu_list(""), 0);
     }
 }

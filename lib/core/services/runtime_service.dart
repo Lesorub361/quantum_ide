@@ -17,7 +17,6 @@ import 'package:quantum_ide/core/services/runtime/system_junk_cleaner.dart';
 import 'package:quantum_ide/core/utils/path_mapper.dart';
 import 'package:quantum_ide/core/utils/platform_utils.dart';
 import 'package:quantum_ide/core/services/shizuku_bridge.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 
 export 'package:quantum_ide/core/services/runtime/cleanup_category.dart';
 
@@ -5277,11 +5276,6 @@ echo "=== QuantumIDE ARM64 Environment Configuration Finished ==="
         debugPrint('startForegroundSession error: $e');
       }
     }
-    try {
-      await WakelockPlus.enable();
-    } catch (e) {
-      debugPrint('Wakelock enable error: $e');
-    }
   }
 
   Future<void> stopForegroundSession() async {
@@ -5293,11 +5287,6 @@ echo "=== QuantumIDE ARM64 Environment Configuration Finished ==="
       } catch (e) {
         debugPrint('stopForegroundSession error: $e');
       }
-    }
-    try {
-      await WakelockPlus.disable();
-    } catch (e) {
-      debugPrint('Wakelock disable error: $e');
     }
   }
 

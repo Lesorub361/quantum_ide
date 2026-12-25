@@ -695,7 +695,11 @@ fn run_generation(
 
     let prompt = format_prompt(model, &req);
     let vocab = model.vocab();
-    let mut tokens = vocab.tokenize(prompt.as_bytes(), true, true);
+    let has_template_bos = prompt.starts_with("<|im_start|>")
+        || prompt.starts_with("<|begin_of_text|>")
+        || prompt.starts_with("<bos>")
+        || prompt.starts_with("<|start_of_turn|>");
+    let mut tokens = vocab.tokenize(prompt.as_bytes(), !has_template_bos, true);
     if tokens.is_empty() {
         update_status(|s| s.generating = false);
         session.finish("error", 0, 0, 0.0, Some("Prompt tokenized to 0 tokens".into()));
@@ -799,6 +803,8 @@ fn run_generation(
     let max_gen = (req.max_tokens as usize).min(remaining_ctx).min(16384);
     let started = Instant::now();
     let mut generated: u64 = 0;
+    let mut emitted_any_text = false;
+    let mut first_token_diag: Option<String> = None;
     let mut pending_utf8: Vec<u8> = Vec::with_capacity(16);
     let mut tail_window = String::new();
     let mut finish_reason = "stop";
@@ -812,6 +818,16 @@ fn run_generation(
         let last_idx = batch.n_tokens() - 1;
         let token = sampler.sample(ctx, last_idx);
         sampler.accept(token);
+
+        if step == 0 && first_token_diag.is_none() {
+            let dbg_piece = String::from_utf8_lossy(&vocab.token_to_piece(token, true, None))
+                .replace('\n', "\\n");
+            first_token_diag = Some(format!(
+                "token={token:?} eog={} piece=\"{}\"",
+                vocab.is_eog(token),
+                dbg_piece
+            ));
+        }
 
         if vocab.is_eog(token) {
             finish_reason = "stop";
@@ -847,6 +863,7 @@ fn run_generation(
                 }
                 tail_window.drain(..cut);
             }
+            emitted_any_text = true;
             session.push_delta(&text, generated, prompt_tokens, tps);
         }
 
@@ -892,6 +909,13 @@ fn run_generation(
 
     let elapsed_secs = started.elapsed().as_secs_f64().max(0.001);
     let final_tps = generated as f64 / elapsed_secs;
+    if !emitted_any_text && finish_reason == "stop" {
+        let diag = first_token_diag.unwrap_or_else(|| "no tokens sampled".to_string());
+        let msg = format!(
+            "⚠️ Модель остановилась без текста ({diag}). Если это Vision/M-RoPE модель (например, Qwen2.5-VL) — попробуйте KV Q8_0/F16, отключите FlashAttention или используйте текстовую Qwen2.5-Coder для офлайн-кодинга."
+        );
+        session.push_delta(&msg, generated, prompt_tokens, final_tps);
+    }
     update_status(|s| {
         s.generating = false;
         s.tokens_generated = generated;

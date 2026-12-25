@@ -84,8 +84,15 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
     final state = ref.watch(localModelStoreProvider);
     final notifier = ref.read(localModelStoreProvider.notifier);
 
+    final liveLoadedId = LocalLlamaNativeService.instance.loadedModelId;
+    final liveLoadedModel = liveLoadedId != null
+        ? state.models.where((m) => m.id == liveLoadedId).firstOrNull
+        : null;
     final totalRamGb = state.totalDeviceRamGb;
-    final allocatedRamGb = state.totalAllocatedRamMb / 1024.0;
+    final allocatedRamGb = (state.totalAllocatedRamMb > 0
+            ? state.totalAllocatedRamMb
+            : (liveLoadedModel?.ramUsageMb ?? 0.0)) /
+        1024.0;
     final ramUsagePercent = (allocatedRamGb / totalRamGb).clamp(0.0, 1.0);
 
     final clusterAndVisionModels = state.models
@@ -468,7 +475,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        '🌐 AI-КЛАСТЕР (МУЛЬТИ-ТЕЛЕФОН / LINUX)',
+                        'AI-КЛАСТЕР (МУЛЬТИ-ТЕЛЕФОН / LINUX)',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
