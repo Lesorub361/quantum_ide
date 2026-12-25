@@ -10,6 +10,7 @@ import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:quantum_ide/core/services/android_app_installer_service.dart';
 import 'package:quantum_ide/core/services/talker_service.dart';
+import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class ApkFileEntry {
@@ -133,13 +134,54 @@ class BuildCompletionDialog extends ConsumerStatefulWidget {
 
 class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
   late Future<ApkSizeBreakdown> _breakdownFuture;
+  late String _resolvedPath;
   bool _isInstalling = false;
   String? _installStatus;
+
+  String _resolveArtifactPath(String rawPath) {
+    final trimmed = rawPath.trim();
+    if (trimmed.isEmpty) return trimmed;
+    if (p.isAbsolute(trimmed) && File(trimmed).existsSync()) {
+      return trimmed;
+    }
+    final ws = ref.read(workspaceProvider).currentPath ?? '';
+    if (ws.isNotEmpty) {
+      if (!p.isAbsolute(trimmed)) {
+        final joined = p.normalize(p.join(ws, trimmed));
+        if (File(joined).existsSync()) return joined;
+      }
+      if (trimmed.startsWith('/root/projects/')) {
+        final idx = ws.indexOf('/projects/');
+        if (idx >= 0) {
+          final hostFiles = ws.substring(0, idx);
+          final mapped = '$hostFiles${trimmed.substring('/root'.length)}';
+          if (File(mapped).existsSync()) return mapped;
+        }
+      }
+      final baseName = p.basename(trimmed);
+      for (final rel in [
+        trimmed,
+        'build/app/outputs/flutter-apk/$baseName',
+        'build/app/outputs/apk/release/$baseName',
+        'build/app/outputs/bundle/release/$baseName',
+        baseName,
+      ]) {
+        if (p.isAbsolute(rel)) continue;
+        final candidate = p.normalize(p.join(ws, rel));
+        if (File(candidate).existsSync()) return candidate;
+      }
+      if (!p.isAbsolute(trimmed)) {
+        return p.normalize(p.join(ws, trimmed));
+      }
+    }
+    return trimmed;
+  }
 
   @override
   void initState() {
     super.initState();
-    _breakdownFuture = compute(ApkSizeBreakdown.analyze, widget.artifactPath);
+    _resolvedPath = _resolveArtifactPath(widget.artifactPath);
+    _breakdownFuture = compute(ApkSizeBreakdown.analyze, _resolvedPath);
   }
 
   String _formatBytes(int bytes) {
@@ -166,7 +208,7 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
     });
     try {
       final installer = ref.read(androidAppInstallerServiceProvider);
-      final result = await installer.installApk(widget.artifactPath);
+      final result = await installer.installApk(_resolvedPath);
       if (!mounted) return;
       setState(() {
         _isInstalling = false;
@@ -187,8 +229,8 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
     final l10n = AppLocalizations.of(context)!;
     try {
       await SharePlus.instance.share(ShareParams(
-        files: [XFile(widget.artifactPath)],
-        text: l10n.shareBuildText(p.basename(widget.artifactPath)),
+        files: [XFile(_resolvedPath)],
+        text: l10n.shareBuildText(p.basename(_resolvedPath)),
       ));
     } catch (e) {
       if (!mounted) return;
@@ -204,9 +246,9 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final isAab = widget.artifactPath.endsWith('.aab');
-    final fileName = p.basename(widget.artifactPath);
-    final file = File(widget.artifactPath);
+    final isAab = _resolvedPath.endsWith('.aab');
+    final fileName = p.basename(_resolvedPath);
+    final file = File(_resolvedPath);
     final exists = file.existsSync();
     final fileSize = exists ? file.lengthSync() : 0;
 
@@ -335,7 +377,7 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        widget.artifactPath,
+                        _resolvedPath,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.jetBrainsMono(
@@ -347,7 +389,7 @@ class _BuildCompletionDialogState extends ConsumerState<BuildCompletionDialog> {
                     InkWell(
                       onTap: () {
                         Clipboard.setData(
-                          ClipboardData(text: widget.artifactPath),
+                          ClipboardData(text: _resolvedPath),
                         );
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(

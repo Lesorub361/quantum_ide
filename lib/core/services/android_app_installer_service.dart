@@ -47,7 +47,7 @@ class AndroidAppInstallerService {
       );
     }
 
-    final shizukuResult = await _tryInstallViaShizuku(file);
+    final shizukuResult = await _tryInstallPrivileged(file);
     if (shizukuResult != null) {
       return shizukuResult;
     }
@@ -84,13 +84,8 @@ class AndroidAppInstallerService {
     }
   }
 
-  Future<InstallResult?> _tryInstallViaShizuku(File apkFile) async {
+  Future<InstallResult?> _tryInstallPrivileged(File apkFile) async {
     try {
-      if (!ShizukuBridge.instance.isAvailable) {
-        await ShizukuBridge.instance.initialize();
-      }
-      if (!ShizukuBridge.instance.isAvailable) return null;
-
       String targetPath = apkFile.absolute.path;
       File? tempCopy;
       if (!targetPath.startsWith('/storage/emulated/0/') &&
@@ -106,19 +101,20 @@ class AndroidAppInstallerService {
       }
 
       try {
-        final procRes = await ShizukuBridge.instance.execute(
-          'pm',
-          ['install', '-r', '-t', targetPath],
+        final safePath = targetPath.replaceAll('"', '\\"');
+        final privRes = await ShizukuBridge.instance.runPrivileged(
+          'pm install -r -t "$safePath"',
+          timeout: const Duration(seconds: 60),
         );
-        final out = '${procRes.stdout}\n${procRes.stderr}'.trim();
-        if (procRes.exitCode == 0 && out.contains('Success')) {
-          return const InstallResult(
+        final out = '${privRes.stdout}\n${privRes.stderr}'.trim();
+        if (privRes.success && out.contains('Success')) {
+          return InstallResult(
             success: true,
-            method: 'Shizuku (pm install)',
-            message: 'APK silently installed via Shizuku.',
+            method: '${privRes.method} (pm install)',
+            message: 'APK silently installed via ${privRes.method}.',
           );
         }
-        debugPrint('Shizuku pm install fallback: code=${procRes.exitCode} $out');
+        debugPrint('Privileged pm install fallback: ${privRes.method} $out');
       } finally {
         if (tempCopy != null && tempCopy.existsSync()) {
           try {
@@ -127,7 +123,7 @@ class AndroidAppInstallerService {
         }
       }
     } catch (e) {
-      debugPrint('Shizuku install skipped: $e');
+      debugPrint('Privileged install skipped: $e');
     }
     return null;
   }

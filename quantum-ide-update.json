@@ -1,25 +1,25 @@
 {
-  "versionCode": 9081,
-  "versionName": "2.8.1",
-  "notes": "## 2.8.1 — Фиксы стабильности, памяти Gradle и SDK после живой проверки на Redmi Note 8 Pro\n- Исправлены 2 `Uncaught Async Error` из логов:\n  - `home_page.dart:3052` — добавлена проверка `if (ctx.mounted)` перед `setState` в диалоге создания проекта.\n  - `local_models_screen.dart` — убран доступ к `State.context` после ухода с экрана во время скачивания модели (`mounted` + сохранённый `ScaffoldMessenger`).\n- Оптимизация сборки на телефонах ≤6.5 ГБ ОЗУ: авто-лимит Gradle JVM снижен с `-Xmx2815m / 768m` до **`-Xmx1536–1792m / 512m`**, чтобы убрать своп `kswapd0`.\n- Удалён жёсткий `ndkVersion = \"27.0.12077973\"` из шаблона пустого Flutter-проекта (больше не тянет лишний ~1 ГБ NDK).\n- Исправлены битые `package.xml` в клонированных SDK-алиасах `build-tools/35–36` и `platforms/android-35–36` (прекращено создание дубликатов `36.0.0-2` и `android-35-2`) + автоочистка старых алиасов и зависших `dart pub get --example` перед сборкой.\n- Убран дубль эмодзи `⬇` рядом с иконкой на кнопке «Скачать».",
+  "versionCode": 9082,
+  "versionName": "2.8.2",
+  "notes": "## 2.8.2 — Фикс диалога «Сборка APK завершена» (0 B / APK not found) + тихая Root-установка + все фиксы v2.8.1\n- **Починен диалог «Сборка APK завершена» и App Size Inspector**:\n  - Относительный путь `build/app/outputs/flutter-apk/app-release.apk` теперь автоматически резолвится относительно открытого проекта (и `/root/projects/...` маппится на путь хоста).\n  - Исправлены `Размер: 0 B`, пустая разбивка `0.0%` в инспекторе размера и ошибка `APK file not found` при нажатии «Установить APK» и «Поделиться».\n- **Тихая установка APK через Magisk Root (`su`)** в дополнение к Shizuku (`AndroidAppInstallerService._tryInstallPrivileged`).\n- Включены все фиксы **`v2.8.1`**: async `mounted` проверки (`home_page.dart:3052`, `local_models_screen.dart`), лимит Gradle `-Xmx1536–1792m / 512m` на телефонах ≤6.5 ГБ ОЗУ, удаление жёсткого `ndkVersion` из шаблона Flutter, фикс битых `package.xml` в SDK-алиасах `build-tools/35–36` и `platforms/android-35–36`, автоочистка зависших `dart pub get --example` и удаление дубля `⬇`.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.1/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.2/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.1/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.2/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.1/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.2/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.1/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.2/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
