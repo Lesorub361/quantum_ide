@@ -47,6 +47,7 @@ import 'package:quantum_ide/features/ai_assistant/roxum/smart_model_router.dart'
 import 'package:quantum_ide/features/ai_assistant/roxum/worktree_subagent_tool.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/features/local_models/data/local_cluster_service.dart';
+import 'package:quantum_ide/features/local_models/data/local_model_engine.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_store.dart';
 import 'package:quantum_ide/features/mcp/application/mcp_controller.dart';
