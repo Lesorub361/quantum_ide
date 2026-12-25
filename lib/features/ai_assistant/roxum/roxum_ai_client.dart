@@ -816,16 +816,21 @@ class RoxumAiClient {
   static Future<OpenRouterKeyLimits> fetchOpenRouterKeyLimits(
     String apiKey,
   ) async {
-    final res = await http
-        .get(
-          Uri.parse('https://openrouter.ai/api/v1/key'),
-          headers: {'Authorization': 'Bearer ${apiKey.trim()}'},
+    final res = await _retryDio
+        .get<dynamic>(
+          'https://openrouter.ai/api/v1/key',
+          options: Options(
+            headers: {'Authorization': 'Bearer ${apiKey.trim()}'},
+            responseType: ResponseType.plain,
+          ),
         )
         .timeout(const Duration(seconds: 8));
-    if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw Exception('HTTP ${res.statusCode}: ${res.body}');
+    final code = res.statusCode ?? 0;
+    final bodyStr = res.data?.toString() ?? '';
+    if (code < 200 || code >= 300) {
+      throw Exception('HTTP $code: $bodyStr');
     }
-    final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+    final decoded = jsonDecode(bodyStr) as Map<String, dynamic>;
     final data = (decoded['data'] as Map?)?.cast<String, dynamic>() ?? decoded;
     final freeDaily = (data['free_model_daily_requests'] as Map?)
         ?.cast<String, dynamic>();

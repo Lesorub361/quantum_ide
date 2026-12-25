@@ -8126,9 +8126,9 @@ void main() {
     }
     String dims = 'unknown dimensions';
     try {
-      final decoded = img.decodeImage(bytes);
-      if (decoded != null) {
-        dims = '${decoded.width}x${decoded.height}px';
+      final parsed = _parseImageDimensions(bytes);
+      if (parsed != null) {
+        dims = '${parsed.$1}x${parsed.$2}px';
       }
     } catch (_) {}
     final kb = (bytes.length / 1024).toStringAsFixed(1);
@@ -8139,6 +8139,62 @@ void main() {
       success: true,
       output: 'Image `${_relativePath(hostPath)}`: $dims, $kb KB$note',
     );
+  }
+
+  static (int, int)? _parseImageDimensions(List<int> b) {
+    if (b.length >= 24 &&
+        b[0] == 0x89 &&
+        b[1] == 0x50 &&
+        b[2] == 0x4E &&
+        b[3] == 0x47) {
+      final w = (b[16] << 24) | (b[17] << 16) | (b[18] << 8) | b[19];
+      final h = (b[20] << 24) | (b[21] << 16) | (b[22] << 8) | b[23];
+      return (w, h);
+    }
+    if (b.length >= 10 && b[0] == 0x47 && b[1] == 0x49 && b[2] == 0x46) {
+      return (b[6] | (b[7] << 8), b[8] | (b[9] << 8));
+    }
+    if (b.length >= 26 && b[0] == 0x42 && b[1] == 0x4D) {
+      final w = b[18] | (b[19] << 8) | (b[20] << 16) | (b[21] << 24);
+      final h = (b[22] | (b[23] << 8) | (b[24] << 16) | (b[25] << 24)).abs();
+      return (w, h);
+    }
+    if (b.length >= 4 && b[0] == 0xFF && b[1] == 0xD8) {
+      var i = 2;
+      while (i + 9 < b.length) {
+        if (b[i] != 0xFF) break;
+        final marker = b[i + 1];
+        if (marker == 0xC0 || marker == 0xC1 || marker == 0xC2) {
+          final h = (b[i + 5] << 8) | b[i + 6];
+          final w = (b[i + 7] << 8) | b[i + 8];
+          return (w, h);
+        }
+        final segLen = (b[i + 2] << 8) | b[i + 3];
+        if (segLen < 2) break;
+        i += 2 + segLen;
+      }
+    }
+    if (b.length >= 30 &&
+        b[0] == 0x52 &&
+        b[1] == 0x49 &&
+        b[2] == 0x46 &&
+        b[3] == 0x46 &&
+        b[8] == 0x57 &&
+        b[9] == 0x45 &&
+        b[10] == 0x42 &&
+        b[11] == 0x50) {
+      if (b[12] == 0x56 && b[13] == 0x50 && b[14] == 0x38 && b[15] == 0x58) {
+        final w = 1 + (b[24] | (b[25] << 8) | (b[26] << 16));
+        final h = 1 + (b[27] | (b[28] << 8) | (b[29] << 16));
+        return (w, h);
+      }
+      if (b[12] == 0x56 && b[13] == 0x50 && b[14] == 0x38 && b[15] == 0x20) {
+        final w = (b[26] | (b[27] << 8)) & 0x3FFF;
+        final h = (b[28] | (b[29] << 8)) & 0x3FFF;
+        return (w, h);
+      }
+    }
+    return null;
   }
 
   Future<RoxumToolExecutionResult> _saveMemory({

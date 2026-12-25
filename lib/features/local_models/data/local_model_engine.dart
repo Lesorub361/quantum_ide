@@ -670,6 +670,7 @@ class LocalAIProvider implements AIProvider {
       }
       cleanedTurns.add(
         ChatMessage(
+          id: m.id,
           role: m.role,
           content: cleaned.length > 1400
               ? '${cleaned.substring(0, 1400)}…'
@@ -694,6 +695,7 @@ class LocalAIProvider implements AIProvider {
 
     return [
       const ChatMessage(
+        id: 'local_sys',
         role: MessageRole.system,
         content:
             'You are Quantum IDE Local AI, a helpful and concise assistant. '
