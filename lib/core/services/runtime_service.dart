@@ -1704,6 +1704,7 @@ org.gradle.workers.max=${_qt_workers}
 android.aapt2FromMaven=false
 android.aapt2FromMavenOverride=/usr/bin/aapt2
 android.aapt2.daemon=false
+android.enableResourceOptimizations=false
 EOF
     done
 }
@@ -1841,8 +1842,11 @@ flutter() {
                 unzip -l "build/app/outputs/flutter-apk/app-release.apk" 2>/dev/null | grep -q "AndroidManifest.xml" || _has_manifest=0
             fi
             if [ "$_has_manifest" = "0" ]; then
-                echo -e "\033[1;33m[Build Doctor]\033[0m В APK отсутствует AndroidManifest.xml (устаревший кэш ресурсов). Очищаю кэш optimizeReleaseResources и перепаковываю..."
-                rm -rf build/app/intermediates/optimized_processed_res build/app/outputs/flutter-apk build/app/outputs/apk /root/.gradle/caches/build-cache-* ~/.gradle/caches/build-cache-* 2>/dev/null || true
+                echo -e "\033[1;33m[Build Doctor]\033[0m В APK отсутствует AndroidManifest.xml (устаревший кэш ресурсов). Отключаю optimizeReleaseResources, очищаю кэш и перепаковываю..."
+                rm -rf build/app/intermediates/optimized_processed_res build/app/intermediates/processed_res build/app/outputs/flutter-apk build/app/outputs/apk /root/.gradle/caches/build-cache-* ~/.gradle/caches/build-cache-* 2>/dev/null || true
+                if [ -f android/gradle.properties ] && ! grep -q "android.enableResourceOptimizations=false" android/gradle.properties 2>/dev/null; then
+                    echo "android.enableResourceOptimizations=false" >> android/gradle.properties
+                fi
                 [ "${QUANTUM_NEED_X64_ENGINE:-0}" = "1" ] && /usr/local/bin/quantum-heal-x64 2>/dev/null || true
                 command flutter "${cleaned_args[@]}" "${extra_flags[@]}" "${verbose_flag[@]}" 2>&1
                 ret=${PIPESTATUS[0]}
@@ -1872,6 +1876,24 @@ flutter() {
                     ret=1
                 else
                     echo -e "\033[1;32m✓ APK готов:\033[0m ./app-release.apk"
+                    local _has_sig=0
+                    if grep -qa "APK Sig Block 42" ./app-release.apk 2>/dev/null || unzip -l ./app-release.apk 2>/dev/null | grep -qiE "META-INF/.*\.(RSA|DSA|EC)$"; then
+                        _has_sig=1
+                    fi
+                    if [ "$_has_sig" = "0" ]; then
+                        local _apksigner=""
+                        _apksigner="$(command -v apksigner 2>/dev/null || find /root/android-sdk/build-tools -name apksigner 2>/dev/null | sort -V | tail -n 1)"
+                        if [ -n "$_apksigner" ]; then
+                            mkdir -p /root/.android
+                            if [ ! -f /root/.android/debug.keystore ] && command -v keytool >/dev/null 2>&1; then
+                                keytool -genkey -v -keystore /root/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1 || true
+                            fi
+                            if [ -f /root/.android/debug.keystore ]; then
+                                echo -e "\033[1;33m[Build Doctor]\033[0m Release APK не подписан — подписываю debug-ключом для установки на Android..."
+                                "$_apksigner" sign --ks /root/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey ./app-release.apk 2>/dev/null && cp -f ./app-release.apk build/app/outputs/flutter-apk/app-release.apk 2>/dev/null || true
+                            fi
+                        fi
+                    fi
                 fi
             fi
             if [ -f "build/app/outputs/flutter-apk/app-arm64-v8a-release.apk" ]; then
@@ -2224,6 +2246,7 @@ org.gradle.workers.max=${gradle_workers}
 android.aapt2FromMaven=false
 android.aapt2FromMavenOverride=/usr/bin/aapt2
 android.aapt2.daemon=false
+android.enableResourceOptimizations=false
 EOF
         done
 
@@ -2304,8 +2327,11 @@ EOF
                 unzip -l "build/app/outputs/flutter-apk/app-release.apk" 2>/dev/null | grep -q "AndroidManifest.xml" || _has_manifest=0
             fi
             if [ "$_has_manifest" = "0" ]; then
-                echo -e "\033[1;33m[Build Doctor]\033[0m В APK отсутствует AndroidManifest.xml (устаревший кэш ресурсов). Очищаю кэш optimizeReleaseResources и перепаковываю..."
-                rm -rf build/app/intermediates/optimized_processed_res build/app/outputs/flutter-apk build/app/outputs/apk /root/.gradle/caches/build-cache-* ~/.gradle/caches/build-cache-* 2>/dev/null || true
+                echo -e "\033[1;33m[Build Doctor]\033[0m В APK отсутствует AndroidManifest.xml (устаревший кэш ресурсов). Отключаю optimizeReleaseResources, очищаю кэш и перепаковываю..."
+                rm -rf build/app/intermediates/optimized_processed_res build/app/intermediates/processed_res build/app/outputs/flutter-apk build/app/outputs/apk /root/.gradle/caches/build-cache-* ~/.gradle/caches/build-cache-* 2>/dev/null || true
+                if [ -f android/gradle.properties ] && ! grep -q "android.enableResourceOptimizations=false" android/gradle.properties 2>/dev/null; then
+                    echo "android.enableResourceOptimizations=false" >> android/gradle.properties
+                fi
                 [ "${QUANTUM_NEED_X64_ENGINE:-0}" = "1" ] && /usr/local/bin/quantum-heal-x64 2>/dev/null || true
                 command flutter "${cleaned_args[@]}" "${extra_flags[@]}" "${verbose_flag[@]}" 2>&1
                 ret=$?
@@ -2335,6 +2361,24 @@ EOF
                     ret=1
                 else
                     echo -e "\033[1;32m✓ APK готов:\033[0m ./app-release.apk"
+                    local _has_sig=0
+                    if grep -qa "APK Sig Block 42" ./app-release.apk 2>/dev/null || unzip -l ./app-release.apk 2>/dev/null | grep -qiE "META-INF/.*\.(RSA|DSA|EC)$"; then
+                        _has_sig=1
+                    fi
+                    if [ "$_has_sig" = "0" ]; then
+                        local _apksigner=""
+                        _apksigner="$(command -v apksigner 2>/dev/null || find /root/android-sdk/build-tools -name apksigner 2>/dev/null | sort -V | tail -n 1)"
+                        if [ -n "$_apksigner" ]; then
+                            mkdir -p /root/.android
+                            if [ ! -f /root/.android/debug.keystore ] && command -v keytool >/dev/null 2>&1; then
+                                keytool -genkey -v -keystore /root/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1 || true
+                            fi
+                            if [ -f /root/.android/debug.keystore ]; then
+                                echo -e "\033[1;33m[Build Doctor]\033[0m Release APK не подписан — подписываю debug-ключом для установки на Android..."
+                                "$_apksigner" sign --ks /root/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey ./app-release.apk 2>/dev/null && cp -f ./app-release.apk build/app/outputs/flutter-apk/app-release.apk 2>/dev/null || true
+                            fi
+                        fi
+                    fi
                 fi
             fi
             if [ -f "build/app/outputs/flutter-apk/app-arm64-v8a-release.apk" ]; then
@@ -3301,7 +3345,17 @@ if [ \$# -gt 2 ]; then
             shift 4
             if [ "\$1" = "/bin/bash" ] && [ "\$2" = "-c" ]; then
                 shift 2
-                eval "\$*"
+                _q_cmd="\$*"
+                case "\$_q_cmd" in
+                    *flutter*|*gradlew*|*build-apk*|*fb-*)
+                        if [ -f /root/.bashrc ]; then
+                            export _QUANTUM_GREETING_SHOWN=1
+                            source /root/.bashrc >/dev/null 2>&1 || true
+                        fi
+                        _q_cmd=\$(printf "%s" "\$_q_cmd" | sed "s|/root/flutter/bin/flutter|flutter|g")
+                        ;;
+                esac
+                eval "\$_q_cmd"
             else
                 exec "\$@"
             fi
