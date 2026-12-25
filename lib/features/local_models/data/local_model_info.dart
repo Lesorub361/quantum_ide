@@ -121,6 +121,35 @@ class LocalModelInfo {
     return filePath;
   }
 
+  bool get hasMmproj =>
+      mmprojUrl != null &&
+      mmprojUrl!.isNotEmpty &&
+      mmprojFileName != null &&
+      mmprojFileName!.isNotEmpty;
+
+  bool get isMmprojDownloaded => effectiveMmprojPath != null;
+
+  bool get needsMmprojDownload => hasMmproj && !isMmprojDownloaded;
+
+  /// Returns true when the main GGUF file at [overridePath] (or [effectiveFilePath])
+  /// exists and matches at least 99% of [fileSizeBytes] (when known).
+  bool isMainFileComplete([String? overridePath]) {
+    if (kIsWeb) return false;
+    try {
+      final path = overridePath ?? effectiveFilePath;
+      final f = File(path);
+      if (!f.existsSync()) return false;
+      final len = f.lengthSync();
+      if (len <= 0) return false;
+      if (fileSizeBytes > 0) {
+        return len >= (fileSizeBytes * 0.99).floor();
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Resolves the paired multimodal vision projector `.gguf` on disk if downloaded.
   String? get effectiveMmprojPath {
     if (kIsWeb || mmprojFileName == null || mmprojFileName!.isEmpty) {

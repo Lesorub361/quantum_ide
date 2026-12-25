@@ -636,6 +636,7 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
       targetDirPath = docDir.path;
     }
     final targetPath = '$targetDirPath${Platform.pathSeparator}${model.name}';
+    final activeTempPaths = <String>[];
 
     try {
       final dio = Dio(
@@ -654,69 +655,144 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
       int lastNotifUpdate = 0;
       final threads = state.downloadThreads.clamp(1, 8);
 
-      await ParallelFileDownloader.download(
-        dio: dio,
-        url: url,
-        targetPath: targetPath,
-        threads: threads,
-        cancelToken: cancelToken,
-        fallbackTotalBytes: model.fileSizeBytes,
-        onProgress: (prog) {
-          final statusStr = prog.formatStatus();
-          state = state.copyWith(
-            downloadProgress: {...state.downloadProgress, model.id: prog.fraction},
-            downloadStatus: {...state.downloadStatus, model.id: statusStr},
-          );
+      final existingMainPath = model.isMainFileComplete(targetPath)
+          ? targetPath
+          : (model.isMainFileComplete() ? model.effectiveFilePath : null);
 
-          final now = DateTime.now().millisecondsSinceEpoch;
-          if (now - lastNotifUpdate > 800 || prog.fraction >= 0.99) {
-            lastNotifUpdate = now;
-            notifService.showDownloadProgress(
-              id: notifId,
-              title: 'PocketStrike: ${model.name}',
-              body: statusStr,
-              progress: (prog.fraction * 100).toInt(),
-              maxProgress: 100,
-              ongoing: true,
+      final mmprojPath = model.hasMmproj
+          ? '$targetDirPath${Platform.pathSeparator}${model.mmprojFileName}'
+          : null;
+      final needsMmproj = model.hasMmproj && !model.isMmprojDownloaded;
+
+      // Fast exit when both main GGUF and paired mmproj (if any) are already complete.
+      if (existingMainPath != null && !needsMmproj) {
+        final finalSize = File(existingMainPath).lengthSync();
+        final updated = state.models.map((m) {
+          if (m.id == model.id) {
+            return m.copyWith(
+              filePath: existingMainPath,
+              fileSizeBytes: finalSize > 0 ? finalSize : m.fileSizeBytes,
             );
           }
-        },
-      );
-
-      // If this is a multimodal Vision model, also download its paired mmproj GGUF in parallel!
-      if (model.mmprojUrl != null &&
-          model.mmprojUrl!.isNotEmpty &&
-          model.mmprojFileName != null &&
-          model.mmprojFileName!.isNotEmpty) {
-        final mmprojPath =
-            '$targetDirPath${Platform.pathSeparator}${model.mmprojFileName}';
-        final mmprojFile = File(mmprojPath);
-        if (!mmprojFile.existsSync() || mmprojFile.lengthSync() == 0) {
-          state = state.copyWith(
-            downloadStatus: {
-              ...state.downloadStatus,
-              model.id: 'Downloading Vision mmproj (${threads}x)…',
-            },
-          );
-          await ParallelFileDownloader.download(
-            dio: dio,
-            url: model.mmprojUrl!,
-            targetPath: mmprojPath,
-            threads: threads,
-            cancelToken: cancelToken,
-            fallbackTotalBytes: 1350 * 1024 * 1024,
-            onProgress: (prog) {
-              state = state.copyWith(
-                downloadProgress: {...state.downloadProgress, model.id: prog.fraction},
-                downloadStatus: {
-                  ...state.downloadStatus,
-                  model.id: prog.formatStatus(prefix: 'Vision mmproj'),
-                },
-              );
-            },
-          );
-        }
+          return m;
+        }).toList();
+        state = state.copyWith(
+          models: updated,
+          clearDownloadingId: true,
+          downloadProgress: {...state.downloadProgress, model.id: 1.0},
+          downloadStatus: {...state.downloadStatus, model.id: 'Downloaded'},
+        );
+        await _saveModels(updated);
+        return;
       }
+
+      const mmprojEstBytes = 1350 * 1024 * 1024;
+      final mainEstBytes =
+          model.fileSizeBytes > 0 ? model.fileSizeBytes : 1800 * 1024 * 1024;
+      final twoStepDownload = existingMainPath == null && needsMmproj;
+      final step1Weight = twoStepDownload
+          ? (mainEstBytes / (mainEstBytes + mmprojEstBytes)).clamp(0.35, 0.85)
+          : 1.0;
+
+      if (existingMainPath == null) {
+        activeTempPaths.add(targetPath);
+        await ParallelFileDownloader.download(
+          dio: dio,
+          url: url,
+          targetPath: targetPath,
+          threads: threads,
+          cancelToken: cancelToken,
+          fallbackTotalBytes: model.fileSizeBytes,
+          onProgress: (prog) {
+            final overallFraction = twoStepDownload
+                ? (prog.fraction * step1Weight).clamp(0.0, 1.0)
+                : prog.fraction;
+            final statusStr = prog.formatStatus(
+              prefix: twoStepDownload ? 'Шаг 1/2: Модель' : '',
+            );
+            state = state.copyWith(
+              downloadProgress: {
+                ...state.downloadProgress,
+                model.id: overallFraction,
+              },
+              downloadStatus: {...state.downloadStatus, model.id: statusStr},
+            );
+
+            final now = DateTime.now().millisecondsSinceEpoch;
+            if (now - lastNotifUpdate > 800 || prog.fraction >= 0.99) {
+              lastNotifUpdate = now;
+              notifService.showDownloadProgress(
+                id: notifId,
+                title: 'PocketStrike: ${model.name}',
+                body: statusStr,
+                progress: (overallFraction * 100).toInt(),
+                maxProgress: 100,
+                ongoing: true,
+              );
+            }
+          },
+        );
+      }
+
+      // If this is a multimodal Vision model, also download its paired mmproj GGUF in parallel
+      // without re-downloading the already completed main model!
+      if (needsMmproj && mmprojPath != null) {
+        activeTempPaths.add(mmprojPath);
+        final mmprojStartFraction = twoStepDownload ? step1Weight : 0.0;
+        final mmprojLead = existingMainPath != null
+            ? 'Vision mmproj (модель готова)'
+            : 'Шаг 2/2: Vision mmproj';
+        state = state.copyWith(
+          downloadProgress: {
+            ...state.downloadProgress,
+            model.id: mmprojStartFraction,
+          },
+          downloadStatus: {
+            ...state.downloadStatus,
+            model.id: '$mmprojLead (${threads}x)…',
+          },
+        );
+        await ParallelFileDownloader.download(
+          dio: dio,
+          url: model.mmprojUrl!,
+          targetPath: mmprojPath,
+          threads: threads,
+          cancelToken: cancelToken,
+          fallbackTotalBytes: mmprojEstBytes,
+          onProgress: (prog) {
+            final overallFraction = twoStepDownload
+                ? (step1Weight + prog.fraction * (1.0 - step1Weight))
+                    .clamp(0.0, 1.0)
+                : prog.fraction;
+            final statusStr = prog.formatStatus(prefix: mmprojLead);
+            state = state.copyWith(
+              downloadProgress: {
+                ...state.downloadProgress,
+                model.id: overallFraction,
+              },
+              downloadStatus: {
+                ...state.downloadStatus,
+                model.id: statusStr,
+              },
+            );
+
+            final now = DateTime.now().millisecondsSinceEpoch;
+            if (now - lastNotifUpdate > 800 || prog.fraction >= 0.99) {
+              lastNotifUpdate = now;
+              notifService.showDownloadProgress(
+                id: notifId,
+                title: 'PocketStrike: ${model.mmprojFileName}',
+                body: statusStr,
+                progress: (overallFraction * 100).toInt(),
+                maxProgress: 100,
+                ongoing: true,
+              );
+            }
+          },
+        );
+      }
+
+      final finalMainPath = existingMainPath ?? targetPath;
 
       // Success notification
       await notifService.showNotification(
@@ -727,14 +803,14 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
 
       int fileSize = model.fileSizeBytes;
       try {
-        final f = File(targetPath);
+        final f = File(finalMainPath);
         if (f.existsSync()) fileSize = f.lengthSync();
       } catch (_) {}
 
       final updated = state.models.map((m) {
         if (m.id == model.id) {
           return m.copyWith(
-            filePath: targetPath,
+            filePath: finalMainPath,
             fileSizeBytes: fileSize > 0 ? fileSize : m.fileSizeBytes,
           );
         }
@@ -751,13 +827,16 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
       await _saveModels(updated);
     } catch (e) {
       if (cancelToken.isCancelled) {
-        ParallelFileDownloader.cleanupParts(targetPath);
+        for (final p in activeTempPaths) {
+          ParallelFileDownloader.cleanupParts(p);
+        }
         state = state.copyWith(
           clearDownloadingId: true,
           downloadStatus: {...state.downloadStatus, model.id: 'Cancelled'},
         );
       } else {
-        // Keep .part.* chunks so tapping Download again resumes seamlessly!
+        // Keep .part.* chunks so tapping Download again resumes seamlessly
+        // without re-downloading an already completed main GGUF!
         state = state.copyWith(
           clearDownloadingId: true,
           errorMessage: 'Download failed (resume saved): $e',

@@ -900,6 +900,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
     final isExpanded = _expandedModelId == model.id;
     final isActive = state.activeModelId == model.id;
     final isDownloaded = model.isDownloaded;
+    final needsMmproj = isDownloaded && model.needsMmprojDownload;
     final isDownloading = state.isDownloading(model.id);
     final downloadProgress = state.getProgress(model.id);
     final downloadStatus = state.getStatus(model.id);
@@ -1037,9 +1038,11 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                             ? 'In RAM (${model.formattedRamUsage})'
                             : isDownloading
                                 ? 'Downloading ${(downloadProgress * 100).toStringAsFixed(0)}%'
-                                : isDownloaded
-                                    ? '✓ Downloaded'
-                                    : 'Cloud Preset',
+                                : needsMmproj
+                                    ? '✓ Модель · нужен mmproj'
+                                    : isDownloaded
+                                        ? '✓ Downloaded'
+                                        : 'Cloud Preset',
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
@@ -1085,14 +1088,19 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    downloadStatus ?? 'Downloading weights to Downloads folder…',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      color: tokens.accent,
-                      fontWeight: FontWeight.w600,
+                  Expanded(
+                    child: Text(
+                      downloadStatus ?? 'Downloading weights to Downloads folder…',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: tokens.accent,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   GestureDetector(
                     onTap: () {
                       HapticFeedback.lightImpact();
@@ -1177,6 +1185,52 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                   },
                 ),
               ),
+            ],
+
+            // Resume/download missing Vision mmproj without re-downloading main GGUF
+            if (needsMmproj && !isDownloading) ...[
+              SizedBox(
+                width: double.infinity,
+                height: 32,
+                child: OutlinedButton.icon(
+                  icon: Icon(AppIcons.download, size: 13, color: Colors.amberAccent),
+                  label: Text(
+                    'Докачать Vision mmproj${state.downloadThreads > 1 ? " (${state.downloadThreads}x)" : ""}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.amberAccent.withValues(alpha: 0.10),
+                    side: BorderSide(
+                      color: Colors.amberAccent.withValues(alpha: 0.45),
+                      width: 0.8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(tokens.radiusSm),
+                    ),
+                  ),
+                  onPressed: () async {
+                    HapticFeedback.mediumImpact();
+                    final messenger = ScaffoldMessenger.maybeOf(context);
+                    await notifier.downloadModel(model);
+                    if (!mounted) return;
+                    final err = ref.read(localModelStoreProvider).errorMessage;
+                    if (err != null && err.isNotEmpty) {
+                      messenger?.showSnackBar(
+                        SnackBar(
+                          content: Text('⚠️ $err'),
+                          backgroundColor: Colors.redAccent.shade700,
+                          duration: const Duration(seconds: 4),
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(height: 6),
             ],
 
             // Controls Row (When downloaded: Load/Unload, Set Active, Expand Config)

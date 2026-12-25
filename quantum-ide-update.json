@@ -1,25 +1,25 @@
 {
-  "versionCode": 9083,
-  "versionName": "2.8.3",
-  "notes": "## 2.8.3 — Реальная загрузка CPU по каждому процессу в Диспетчере задач + все фиксы v2.8.1/v2.8.2\n- **Починен Диспетчер задач (`rust/quantum_core/src/sysmon.rs`)**:\n  - На Android 10+ (включая Android 16) SELinux закрывает `/proc/stat`, из-за чего раньше **все** процессы показывали `0.0%` CPU. Теперь Rust-монитор считает реальный процент CPU каждого процесса по разнице тиков `/proc/<pid>/stat` и прошедшему времени (`Instant`) в единой шкале `0–100%` (совпадающей с карточкой CPU сверху).\n  - Убраны непонятные одинаковые строки `PRoot Container` / `Terminal Session`: теперь видно рабочую папку и роль (**`PRoot · vvv (сборка)`**, **`PRoot · ~ (терминал)`**, **`Скрипт: flutter build...`**, **`Терминал (bash · #PID)`**).\n- Включены все фиксы **`v2.8.2`**: авторезолвинг пути APK в диалоге «Сборка APK завершена» и App Size Inspector (убраны `0 B` / `APK file not found`), тихая Root-установка через Magisk `su`, проверки `mounted`, лимит Gradle `-Xmx1536–1792m / 512m` на ≤6.5 ГБ ОЗУ, удаление жёсткого `ndkVersion`, фикс битых `package.xml` в SDK-алиасах, автоочистка `dart pub get --example` и удаление дубля `⬇`.",
+  "versionCode": 9084,
+  "versionName": "2.8.4",
+  "notes": "## 2.8.4 — Фикс повторной загрузки моделей с Vision mmproj + все фиксы v2.8.1–v2.8.3\n- **Починена загрузка Vision-моделей (`local_model_store.dart`, `local_model_info.dart`, `local_models_screen.dart`)**:\n  - Основной GGUF больше **не перекачивается заново**, если он уже скачан (проверка размера ≥99% перед стартом).\n  - Единый 2-шаговый прогресс-бар без сброса со 100% на 0%: **`Шаг 1/2: Модель`** → **`Шаг 2/2: Vision mmproj`** (или **`Vision mmproj (модель готова)`** при докачке).\n  - При отмене загрузки во время скачивания `mmproj` теперь корректно удаляются его временные `.part.*`-файлы; уведомление в шторке обновляется и на 2-м шаге.\n  - Добавлена кнопка **«Докачать Vision mmproj»** для случаев, когда основная модель уже на диске, а проектор ещё не скачан; статус-строка загрузки защищена от переполнения (`Expanded` + `ellipsis`).\n- **Включены все фиксы `v2.8.3` / `v2.8.2` / `v2.8.1`**: живой расчёт CPU% каждого процесса в Диспетчере задач на Android 10–16 (обход SELinux `/proc/stat`) и понятные имена **`PRoot · <папка> (<роль>)`** / **`Терминал (<exe> · #PID)`**, авторезолвинг APK в диалоге «Сборка завершена» и App Size Inspector, тихая Root-установка, `mounted`-проверки, лимит Gradle `-Xmx1536–1792m / 512m`, очистка SDK-алиасов и удаление дубля `⬇`.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.3/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.4/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.3/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.4/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.3/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.4/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.3/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.4/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
