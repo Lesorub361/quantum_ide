@@ -148,6 +148,18 @@ class _PersistentRustWorker {
     });
   }
 
+  static String? _readAndFree(
+    QuantumCoreBindings b,
+    ffi.Pointer<ffi.Char> outPtr,
+  ) {
+    if (outPtr == ffi.nullptr) return null;
+    try {
+      return outPtr.cast<Utf8>().toDartString();
+    } finally {
+      b.qc_free_string(outPtr);
+    }
+  }
+
   static String? _callOneArgWith(
     QuantumCoreBindings b,
     String arg,
@@ -155,13 +167,7 @@ class _PersistentRustWorker {
   ) {
     final argPtr = arg.toNativeUtf8().cast<ffi.Char>();
     try {
-      final outPtr = fn(b, argPtr);
-      if (outPtr == ffi.nullptr) return null;
-      try {
-        return outPtr.cast<Utf8>().toDartString();
-      } finally {
-        b.qc_free_string(outPtr);
-      }
+      return _readAndFree(b, fn(b, argPtr));
     } finally {
       calloc.free(argPtr);
     }
