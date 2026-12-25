@@ -2902,9 +2902,36 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final deferredMcpTools = mcpToolsInTurn
           .where((t) => !pinnedMcpServers.contains(t.mcpServerId))
           .toList();
+      const qaToolNames = <String>{
+        'captureWebPreview',
+        'webInteract',
+        'webAuditAllScreens',
+        'captureUiPreview',
+        'captureDeviceScreen',
+        'androidUiTree',
+        'tapElement',
+        'deviceTap',
+        'deviceSwipe',
+        'deviceText',
+        'deviceKeyEvent',
+        'installAndLaunchApk',
+        'deviceAppControl',
+        'deviceRunFlow',
+        'pixelDiff',
+        'inspectAppLogs',
+        'crashAnalyze',
+      };
+      final wantsQaTools = RegExp(
+        r'скрин|screenshot|screen\b|экран|тест|test\b|провер|qa\b|apk|установ|install|'
+        r'запуст|launch|тап|tap\b|клик|click|свайп|swipe|верстк|вёртск|layout|'
+        r'logcat|краш|crash|flow|сайт|веб|web\b|html|ui\b|device|телефон|редми',
+        caseSensitive: false,
+      ).hasMatch(effectiveDisplay);
       final deferredBuiltInTools = [
         for (final t in agentTools)
-          if (t.mcpServerId == null && isAgenticToolDeferredByDefault(t.name))
+          if (t.mcpServerId == null &&
+              isAgenticToolDeferredByDefault(t.name) &&
+              !(wantsQaTools && qaToolNames.contains(t.name)))
             t,
       ];
       final deferredToolsForLoop = <ps.AgentTool>[
@@ -2914,7 +2941,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final activeAgentTools = [
         for (final t in agentTools)
           if ((t.mcpServerId == null &&
-                  !isAgenticToolDeferredByDefault(t.name)) ||
+                  (!isAgenticToolDeferredByDefault(t.name) ||
+                      (wantsQaTools && qaToolNames.contains(t.name)))) ||
               pinnedMcpServers.contains(t.mcpServerId))
             t,
       ];
@@ -2924,7 +2952,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         catalogBuf.writeln(
           '[DEFERRED BUILT-IN IDE TOOLS (${deferredBuiltInTools.length} tools loaded on demand — '
           'call `searchTools` with a keyword or invoke directly by exact name)]:\n'
-          '- Visual previews, Web QA & Android device: captureWebPreview (local HTML `filePath`!), webInteract (click/type/scroll/evalJs/console+404 check), captureUiPreview, androidUiTree (UIAutomator tree + tap coords), captureDeviceScreen, apkInspect, syncWebToAndroid, inspectImage, screenshotDiff, inspectAppLogs, hotReloadApp, deviceTap, deviceSwipe, deviceText, deviceKeyEvent\n'
+          '- Visual previews, Web QA & Android device: captureWebPreview (local HTML `filePath`!), webInteract (click/type/scroll/evalJs/console+404 check), webAuditAllScreens (multi-page × 4 viewport matrix audit), captureUiPreview, installAndLaunchApk (auto-find latest APK + install ADB/Shizuku/Root + launch + logcat + screenshot), deviceAppControl (launch/stop/clearData/grantPermission/currentFocus/listPackages), androidUiTree (UIAutomator tree via ADB/Shizuku/Root), tapElement (tap by text/contentDesc/resourceId), deviceRunFlow (Maestro-style multi-step flow + saveAs/flowName replay), captureDeviceScreen, apkInspect, syncWebToAndroid, inspectImage, screenshotDiff, inspectAppLogs, hotReloadApp, deviceTap, deviceSwipe, deviceText, deviceKeyEvent\n'
           '- Semantic Search, Call Hierarchy & GitHub CI: semanticSearch (offline hybrid BM25 + embeddings, RU/EN), lspCallHierarchy (incoming/outgoing), githubCi (runs, failedLogs, releases, issues, prs), backgroundProcess, httpRequest, inspectSqlite, inspectPackage, installPackages, checkEnvironment, registerProject\n'
           '- Repo intelligence, docs, QA & crash triage: repoMap (ranked architecture map, pass `focus`), docsLookup (REAL versions/docs: pub, npm, maven, gmaven, crates, pypi, url — use before adding or bumping any dependency), pixelDiff (before/after screenshot diff), crashAnalyze (logcat/ANR/native/Flutter/WebView root cause), mcpServe (local read-only MCP server), stepCheckpoints (list/diff/rollback to step N), debugInspect (DAP debugger: breakpoints, step, stackTrace, variables), replaceSymbol (Rust AST structural replacement by symbol name), generateAppIcons (offline Android mipmap + Web favicon/OG generator), backupWorkspace (clean ZIP workspace backup)\n'
           '- DevSecOps, Refactoring, Git & Memory: securityAudit, dependencyAudit, sizeDiff, formatCode, lspCodeActions, lspRenameSymbol, createCheckpoint, gitRestoreCheckpoint, gitCommit, gitBranch, gitBlame, deleteFile, renamePath, saveMemory, recallMemory\n'

@@ -40,6 +40,28 @@ const mcpMarketplacePresets = <McpMarketplacePreset>[
     toolCountHint: '15+ tools',
   ),
   McpMarketplacePreset(
+    id: 'playwright_mcp',
+    name: 'Playwright MCP (Microsoft Web QA)',
+    description:
+        'Accessibility-tree browser automation, multi-screen click/type testing, console inspection, and visual screenshots.',
+    url: 'npx -y @playwright/mcp@latest',
+    transport: 'stdio',
+    icon: AppIcons.globe,
+    category: 'Developer',
+    toolCountHint: '20+ tools',
+  ),
+  McpMarketplacePreset(
+    id: 'mobile_mcp',
+    name: 'Mobile MCP (Android/iOS Real Device QA)',
+    description:
+        'Control real phones & emulators via MCP: screenshots, accessibility tree, tap, swipe, scroll, and app launch.',
+    url: 'npx -y @mobilenext/mobile-mcp@latest',
+    transport: 'stdio',
+    icon: AppIcons.smartphone,
+    category: 'Developer',
+    toolCountHint: '14+ tools',
+  ),
+  McpMarketplacePreset(
     id: 'fastmcp_calc',
     name: 'Example MCP Server (placeholder)',
     description: 'Placeholder entry — replace the URL with your own MCP server.',

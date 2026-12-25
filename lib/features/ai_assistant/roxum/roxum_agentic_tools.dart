@@ -1050,10 +1050,81 @@ class RoxumAgenticTools {
       ),
       _toolDef(
         'androidUiTree',
-        'Dumps the live Android UIAutomator hierarchy (ADB or Shizuku) into clickable/labeled nodes with exact center (cx, cy) coordinates for deviceTap.',
+        'Dumps the live Android UIAutomator hierarchy (ADB, Shizuku, or Root su) into clickable/labeled nodes with exact center (cx, cy) coordinates for deviceTap or tapElement.',
         {
           'filterText': {'type': 'string', 'description': 'Optional text/id filter.'},
           'maxNodes': {'type': 'integer', 'description': 'Max nodes to return (default 60).'},
+        },
+      ),
+      _toolDef(
+        'installAndLaunchApk',
+        'Finds the newest compiled APK (or uses `apkPath`), installs it via ADB/Shizuku/Root (or host PackageInstaller), launches the app, checks logcat for crashes (running crashAnalyze), and captures a live verification screenshot.',
+        {
+          'apkPath': {'type': 'string', 'description': 'Optional APK path (auto-detects latest build APK if omitted).'},
+          'packageName': {'type': 'string', 'description': 'Optional Android applicationId/package name.'},
+          'activityName': {'type': 'string', 'description': 'Optional launch activity name.'},
+          'waitMs': {'type': 'integer', 'description': 'Wait after launch before logcat & screenshot (default 1800ms).'},
+          'takeScreenshot': {'type': 'boolean', 'description': 'Capture live screen after launch (default true).'},
+          'checkLogcat': {'type': 'boolean', 'description': 'Check logcat errors/crashes after launch (default true).'},
+        },
+      ),
+      _toolDef(
+        'deviceAppControl',
+        'Controls Android apps via ADB, Shizuku, or Root su: launch, stop (force-stop), clearData (pm clear), grantPermission, currentFocus, or listPackages.',
+        {
+          'action': {
+            'type': 'string',
+            'enum': ['launch', 'stop', 'clearData', 'grantPermission', 'currentFocus', 'listPackages'],
+            'description': 'Action to perform.',
+          },
+          'packageName': {'type': 'string', 'description': 'Target Android package name.'},
+          'activityName': {'type': 'string', 'description': 'Optional activity name for launch.'},
+          'permission': {'type': 'string', 'description': 'Permission name for grantPermission (e.g. android.permission.POST_NOTIFICATIONS).'},
+          'filter': {'type': 'string', 'description': 'Optional substring filter for listPackages.'},
+        },
+        required: ['action'],
+      ),
+      _toolDef(
+        'tapElement',
+        'Finds a UI node in live androidUiTree by text, contentDesc, or resourceId (case-insensitive substring) and taps its exact center coordinates (ADB/Shizuku/Root). Optionally waits and captures a screenshot.',
+        {
+          'text': {'type': 'string', 'description': 'Visible text substring to match.'},
+          'contentDesc': {'type': 'string', 'description': 'Accessibility content-desc substring to match.'},
+          'resourceId': {'type': 'string', 'description': 'Resource ID substring to match.'},
+          'index': {'type': 'integer', 'description': '0-based match index if multiple elements match (default 0).'},
+          'waitAfterMs': {'type': 'integer', 'description': 'Wait duration after tapping (default 600ms).'},
+          'captureAfter': {'type': 'boolean', 'description': 'Capture verification screenshot after tap (default false).'},
+        },
+      ),
+      _toolDef(
+        'deviceRunFlow',
+        'Maestro-style multi-step Android UI test flow runner (ADB/Shizuku/Root) with Record & Replay (.quantum/flows/<name>.json). Supports step types: tap, tapText, type, swipe, back, home, enter, wait, assertVisible, screenshot, checkLogcat.',
+        {
+          'steps': {
+            'type': 'array',
+            'items': {'type': 'object'},
+            'description': 'Ordered steps: [{type: "tap"|"tapText"|"type"|"swipe"|"back"|"home"|"enter"|"wait"|"assertVisible"|"screenshot"|"checkLogcat", text?, contentDesc?, resourceId?, x?, y?, x1?, y1?, x2?, y2?, durationMs?, ms?, name?}].',
+          },
+          'flowName': {'type': 'string', 'description': 'Replay a previously saved flow from .quantum/flows/<flowName>.json.'},
+          'saveAs': {'type': 'string', 'description': 'Save this flow to .quantum/flows/<saveAs>.json for later replay.'},
+          'stopOnError': {'type': 'boolean', 'description': 'Stop immediately if a step fails (default true).'},
+        },
+      ),
+      _toolDef(
+        'webAuditAllScreens',
+        'Automated multi-page & responsive viewport QA matrix for web apps: audits local HTML files (auto-discovered if `paths` omitted) or URLs across mobile_sm (360x800), mobile (412x915), tablet (768x1024), and desktop (1280x900). Captures console/HTTP errors, overflow/DOM audit, and screenshots.',
+        {
+          'paths': {
+            'type': 'array',
+            'items': {'type': 'string'},
+            'description': 'Optional list of workspace HTML paths or http(s) URLs (auto-discovers *.html if omitted).',
+          },
+          'viewports': {
+            'type': 'array',
+            'items': {'type': 'string'},
+            'description': 'Optional subset of ["mobile_sm","mobile","tablet","desktop"] (default: all 4).',
+          },
+          'maxPages': {'type': 'integer', 'description': 'Max auto-discovered HTML pages (default 6, max 12).'},
         },
       ),
       _toolDef(
@@ -1858,6 +1929,16 @@ class RoxumAgenticTools {
             filterText: args['filterText']?.toString(),
             maxNodes: (_parseInt(args['maxNodes']) ?? 60).clamp(1, 200),
           );
+        case 'installAndLaunchApk':
+          return await _installAndLaunchApk(args);
+        case 'deviceAppControl':
+          return await _deviceAppControl(args);
+        case 'tapElement':
+          return await _tapElement(args);
+        case 'deviceRunFlow':
+          return await _deviceRunFlow(args);
+        case 'webAuditAllScreens':
+          return await _webAuditAllScreens(args);
         case 'apkInspect':
           return await _apkInspect(args['filePath']?.toString());
         case 'syncWebToAndroid':
@@ -2659,14 +2740,11 @@ class RoxumAgenticTools {
       );
     }
     final adb = _ref.read(adbDeviceServiceProvider.notifier);
-    if (!adb.canAcceptInput) {
-      await adb.refreshDevices(silent: true);
-    }
-    if (!adb.canAcceptInput) {
+    if (!await adb.ensureCanAcceptInput()) {
       return const RoxumToolExecutionResult(
         success: false,
         output:
-            'No connected Android device (ADB/Shizuku). Connect a device first, then retry.',
+            'No connected Android device (ADB/Shizuku/Root). Connect ADB, start Shizuku, or grant Magisk Root first.',
       );
     }
     final target = _ref.read(adbDeviceServiceProvider).selectedDevice;
@@ -2674,7 +2752,7 @@ class RoxumAgenticTools {
     return RoxumToolExecutionResult(
       success: true,
       output:
-          'Tap sent at ($x, $y) on ${target != null && target.isOnline ? "ADB ${target.displayTitle} (${target.id})" : "local Shizuku device"}. Verify with captureDeviceScreen.',
+          'Tap sent at ($x, $y) on ${target != null && target.isOnline ? "ADB ${target.displayTitle} (${target.id})" : "local Shizuku/Root device"}. Verify with captureDeviceScreen.',
     );
   }
 
@@ -2692,14 +2770,11 @@ class RoxumAgenticTools {
       );
     }
     final adb = _ref.read(adbDeviceServiceProvider.notifier);
-    if (!adb.canAcceptInput) {
-      await adb.refreshDevices(silent: true);
-    }
-    if (!adb.canAcceptInput) {
+    if (!await adb.ensureCanAcceptInput()) {
       return const RoxumToolExecutionResult(
         success: false,
         output:
-            'No connected Android device (ADB/Shizuku). Connect a device first, then retry.',
+            'No connected Android device (ADB/Shizuku/Root). Connect ADB, start Shizuku, or grant Magisk Root first.',
       );
     }
     final target = _ref.read(adbDeviceServiceProvider).selectedDevice;
@@ -2713,7 +2788,7 @@ class RoxumAgenticTools {
     return RoxumToolExecutionResult(
       success: true,
       output:
-          'Swipe sent ($x1,$y1)->($x2,$y2) on ${target != null && target.isOnline ? "ADB ${target.displayTitle} (${target.id})" : "local Shizuku device"}. Verify with captureDeviceScreen.',
+          'Swipe sent ($x1,$y1)->($x2,$y2) on ${target != null && target.isOnline ? "ADB ${target.displayTitle} (${target.id})" : "local Shizuku/Root device"}. Verify with captureDeviceScreen.',
     );
   }
 
@@ -2728,14 +2803,11 @@ class RoxumAgenticTools {
       );
     }
     final adb = _ref.read(adbDeviceServiceProvider.notifier);
-    if (!adb.canAcceptInput) {
-      await adb.refreshDevices(silent: true);
-    }
-    if (!adb.canAcceptInput) {
+    if (!await adb.ensureCanAcceptInput()) {
       return const RoxumToolExecutionResult(
         success: false,
         output:
-            'No connected Android device (ADB/Shizuku). Connect a device first, then retry.',
+            'No connected Android device (ADB/Shizuku/Root). Connect ADB, start Shizuku, or grant Magisk Root first.',
       );
     }
     final err = await adb.sendText(text);
@@ -2785,14 +2857,11 @@ class RoxumAgenticTools {
       );
     }
     final adb = _ref.read(adbDeviceServiceProvider.notifier);
-    if (!adb.canAcceptInput) {
-      await adb.refreshDevices(silent: true);
-    }
-    if (!adb.canAcceptInput) {
+    if (!await adb.ensureCanAcceptInput()) {
       return const RoxumToolExecutionResult(
         success: false,
         output:
-            'No connected Android device (ADB/Shizuku). Connect a device first, then retry.',
+            'No connected Android device (ADB/Shizuku/Root). Connect ADB, start Shizuku, or grant Magisk Root first.',
       );
     }
     await adb.sendKeyEvent(code);
@@ -8539,40 +8608,107 @@ void main() {
     }
   }
 
-  Future<RoxumToolExecutionResult> _androidUiTree({
-    String? filterText,
-    int maxNodes = 60,
-  }) async {
-    String? xml;
+  Future<String?> _fetchUiHierarchyXml() async {
     final adbNotifier = _ref.read(adbDeviceServiceProvider.notifier);
     if (!_ref.read(adbDeviceServiceProvider).hasConnectedDevice) {
       await adbNotifier.refreshDevices(silent: true);
     }
     final adbState = _ref.read(adbDeviceServiceProvider);
-
     if (adbState.hasConnectedDevice) {
       try {
-        xml = await adbNotifier.dumpUiHierarchy();
+        final xml = await adbNotifier.dumpUiHierarchy();
+        if (xml.contains('<hierarchy')) return xml;
       } catch (_) {}
     }
-    if ((xml == null || xml.trim().isEmpty) && ShizukuBridge.instance.isAvailable) {
+    if (!kIsWeb && Platform.isAndroid) {
       try {
-        final res = await ShizukuBridge.instance.execute('sh', [
-          '-c',
+        final priv = await ShizukuBridge.instance.runPrivileged(
           'uiautomator dump /data/local/tmp/quantum_ui.xml >/dev/null 2>&1 && '
-              'cat /data/local/tmp/quantum_ui.xml; '
-              'rm -f /data/local/tmp/quantum_ui.xml 2>/dev/null || true',
-        ]);
-        if (res.stdout.toString().contains('<hierarchy')) {
-          xml = res.stdout.toString();
-        }
+          'cat /data/local/tmp/quantum_ui.xml; '
+          'rm -f /data/local/tmp/quantum_ui.xml 2>/dev/null || true',
+          timeout: const Duration(seconds: 12),
+        );
+        if (priv.stdout.contains('<hierarchy')) return priv.stdout;
       } catch (_) {}
     }
+    return null;
+  }
+
+  static String _unescapeXmlAttr(String s) => s
+      .replaceAll('&quot;', '"')
+      .replaceAll('&apos;', "'")
+      .replaceAll('&#39;', "'")
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&amp;', '&');
+
+  static ({int cx, int cy, String label, String bounds})? _findUiNodeCenter(
+    String xml, {
+    String? text,
+    String? contentDesc,
+    String? resourceId,
+    int index = 0,
+  }) {
+    final qText = text?.trim().toLowerCase() ?? '';
+    final qDesc = contentDesc?.trim().toLowerCase() ?? '';
+    final qRes = resourceId?.trim().toLowerCase() ?? '';
+    final nodeRe = RegExp(r'<node\s+([^>]+?)/?>');
+    final attrRe = RegExp(r'([\w-]+)="([^"]*)"');
+    final boundsRe = RegExp(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]');
+    final matches = <({int cx, int cy, String label, String bounds})>[];
+
+    for (final m in nodeRe.allMatches(xml)) {
+      final rawAttrs = m.group(1) ?? '';
+      final attrs = <String, String>{};
+      for (final a in attrRe.allMatches(rawAttrs)) {
+        attrs[a.group(1) ?? ''] = _unescapeXmlAttr(a.group(2) ?? '');
+      }
+      final nText = (attrs['text'] ?? '').toLowerCase();
+      final nDesc = (attrs['content-desc'] ?? '').toLowerCase();
+      final nRes = (attrs['resource-id'] ?? '').toLowerCase();
+      final nBounds = attrs['bounds'] ?? '';
+
+      if (qText.isNotEmpty && !nText.contains(qText) && !nDesc.contains(qText)) {
+        continue;
+      }
+      if (qDesc.isNotEmpty && !nDesc.contains(qDesc)) continue;
+      if (qRes.isNotEmpty && !nRes.contains(qRes)) continue;
+
+      final bm = boundsRe.firstMatch(nBounds);
+      if (bm == null) continue;
+      final l = int.tryParse(bm.group(1) ?? '') ?? 0;
+      final t = int.tryParse(bm.group(2) ?? '') ?? 0;
+      final r = int.tryParse(bm.group(3) ?? '') ?? 0;
+      final b = int.tryParse(bm.group(4) ?? '') ?? 0;
+      if (r <= l || b <= t) continue;
+      final label = (attrs['text']?.isNotEmpty == true
+              ? attrs['text']!
+              : (attrs['content-desc']?.isNotEmpty == true
+                    ? attrs['content-desc']!
+                    : (attrs['resource-id'] ?? 'node')))
+          .trim();
+      matches.add((
+        cx: (l + r) ~/ 2,
+        cy: (t + b) ~/ 2,
+        label: label,
+        bounds: nBounds,
+      ));
+    }
+    if (matches.isEmpty) return null;
+    final clamped = index.clamp(0, matches.length - 1);
+    return matches[clamped];
+  }
+
+  Future<RoxumToolExecutionResult> _androidUiTree({
+    String? filterText,
+    int maxNodes = 60,
+  }) async {
+    final xml = await _fetchUiHierarchyXml();
     if (xml == null || xml.trim().isEmpty) {
       return const RoxumToolExecutionResult(
         success: false,
         output:
-            'androidUiTree: no connected ADB device or authorized Shizuku shell returned UI hierarchy. Connect ADB or grant Shizuku permission first.',
+            'androidUiTree: no connected ADB device, Shizuku, or Magisk Root returned UI hierarchy. Connect ADB, start Shizuku, or grant Root first.',
       );
     }
     return RoxumToolExecutionResult(
@@ -8583,6 +8719,539 @@ void main() {
         maxNodes: maxNodes,
       ),
     );
+  }
+
+  Future<RoxumToolExecutionResult> _installAndLaunchApk(
+    Map<String, dynamic> args,
+  ) async {
+    final adbNotifier = _ref.read(adbDeviceServiceProvider.notifier);
+    final rawApk = (args['apkPath'] ?? args['filePath'])?.toString().trim() ?? '';
+    String? apkPath;
+    if (rawApk.isNotEmpty) {
+      apkPath = _resolvePath(rawApk);
+      if (!await File(apkPath).exists()) {
+        return RoxumToolExecutionResult(
+          success: false,
+          output: 'installAndLaunchApk: APK not found at $rawApk',
+        );
+      }
+    } else {
+      final found = await adbNotifier.findCompiledApks(
+        workspacePath: workspacePath,
+      );
+      if (found.isEmpty) {
+        return const RoxumToolExecutionResult(
+          success: false,
+          output:
+              'installAndLaunchApk: no compiled APK found in workspace. Build the app first or pass `apkPath`.',
+        );
+      }
+      apkPath = found.first;
+    }
+
+    final pkgArg = args['packageName']?.toString().trim();
+    final actArg = args['activityName']?.toString().trim();
+    final waitMs = (_parseInt(args['waitMs']) ?? 1800).clamp(300, 15000);
+    final takeShot = _parseBool(args['takeScreenshot'], defaultValue: true);
+    final checkLog = _parseBool(args['checkLogcat'], defaultValue: true);
+
+    final pkg = (pkgArg != null && pkgArg.isNotEmpty)
+        ? pkgArg
+        : await adbNotifier.detectPackageNameForApk(apkPath);
+
+    await adbNotifier.ensureCanAcceptInput();
+    final adbState = _ref.read(adbDeviceServiceProvider);
+    final out = StringBuffer()
+      ..writeln('APK: ${_relativePath(apkPath)}')
+      ..writeln('Package: ${pkg ?? "(auto-detect failed)"}');
+
+    if (checkLog) {
+      await adbNotifier.runTargetShell('logcat -c', timeoutMs: 4000);
+    }
+
+    if (adbState.hasConnectedDevice) {
+      final res = await adbNotifier.installAndRun(
+        apkPath: apkPath,
+        packageName: pkg,
+        activityName: actArg,
+      );
+      out.writeln('Install/Launch (ADB): $res');
+      if (!res.contains('Success')) {
+        return RoxumToolExecutionResult(
+          success: false,
+          output: out.toString().trimRight(),
+        );
+      }
+    } else if (!kIsWeb && Platform.isAndroid) {
+      final safeApk = apkPath.replaceAll('"', '\\"');
+      final privInstall = await adbNotifier.runTargetShell(
+        'pm install -r -t "$safeApk"',
+        timeoutMs: 60000,
+      );
+      if (privInstall.ok && privInstall.output.contains('Success')) {
+        out.writeln('Install (${privInstall.method}): Success');
+        if (pkg != null && pkg.isNotEmpty) {
+          final launchCmd = (actArg != null && actArg.isNotEmpty)
+              ? 'am start -n "$pkg/$actArg"'
+              : 'monkey -p "$pkg" -c android.intent.category.LAUNCHER 1';
+          final lr = await adbNotifier.runTargetShell(launchCmd, timeoutMs: 8000);
+          out.writeln('Launch (${lr.method}): ${lr.output.split('\n').first}');
+        }
+      } else {
+        final hostRes = await adbNotifier.installApkOnHostPhone(
+          apkPath,
+          launchAfterInstall: true,
+        );
+        out.writeln('Install (Host PackageInstaller): $hostRes');
+      }
+    } else {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: '${out}No connected Android device (ADB/Shizuku/Root) available.',
+      );
+    }
+
+    await Future<void>.delayed(Duration(milliseconds: waitMs));
+
+    if (checkLog) {
+      final logRes = await adbNotifier.runTargetShell(
+        'logcat -d -t 250 *:E',
+        timeoutMs: 6000,
+      );
+      final rawLog = logRes.output.trim();
+      if (rawLog.isNotEmpty &&
+          (rawLog.contains('FATAL') ||
+              rawLog.contains('AndroidRuntime') ||
+              rawLog.contains('Exception') ||
+              (pkg != null && rawLog.contains(pkg)))) {
+        final analysis = await RoxumNextGen.crashAnalyze(
+          workspacePath,
+          source: 'manual',
+          text: rawLog,
+          packageName: pkg ?? '',
+        );
+        out.writeln('\n## Logcat / Crash Check\n$analysis');
+      } else {
+        out.writeln('Logcat check: clean (no fatal errors seen).');
+      }
+    }
+
+    if (takeShot) {
+      final slug = (pkg ?? 'app').replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+      final cap = await _captureDeviceScreen({'name': 'launch_$slug'});
+      if (cap.success) {
+        out.writeln('\n${cap.output}');
+      } else {
+        out.writeln('\nScreenshot skipped: ${cap.output}');
+      }
+    }
+
+    return RoxumToolExecutionResult(
+      success: true,
+      output: out.toString().trimRight(),
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _deviceAppControl(
+    Map<String, dynamic> args,
+  ) async {
+    final action = args['action']?.toString().trim() ?? '';
+    final pkg = args['packageName']?.toString().trim() ?? '';
+    final act = args['activityName']?.toString().trim() ?? '';
+    final perm = args['permission']?.toString().trim() ?? '';
+    final filter = args['filter']?.toString().trim() ?? '';
+    final adbNotifier = _ref.read(adbDeviceServiceProvider.notifier);
+
+    String cmd;
+    switch (action) {
+      case 'launch':
+        if (pkg.isEmpty) {
+          return const RoxumToolExecutionResult(
+            success: false,
+            output: 'deviceAppControl(launch) requires `packageName`.',
+          );
+        }
+        cmd = act.isNotEmpty
+            ? 'am start -n "$pkg/$act"'
+            : 'monkey -p "$pkg" -c android.intent.category.LAUNCHER 1';
+      case 'stop':
+        if (pkg.isEmpty) {
+          return const RoxumToolExecutionResult(
+            success: false,
+            output: 'deviceAppControl(stop) requires `packageName`.',
+          );
+        }
+        cmd = 'am force-stop "$pkg" && echo "Stopped $pkg"';
+      case 'clearData':
+        if (pkg.isEmpty) {
+          return const RoxumToolExecutionResult(
+            success: false,
+            output: 'deviceAppControl(clearData) requires `packageName`.',
+          );
+        }
+        cmd = 'pm clear "$pkg"';
+      case 'grantPermission':
+        if (pkg.isEmpty || perm.isEmpty) {
+          return const RoxumToolExecutionResult(
+            success: false,
+            output: 'deviceAppControl(grantPermission) requires `packageName` and `permission`.',
+          );
+        }
+        cmd = 'pm grant "$pkg" "$perm" && echo "Granted $perm to $pkg"';
+      case 'currentFocus':
+        cmd = 'dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | head -n 4';
+      case 'listPackages':
+        cmd = filter.isEmpty
+            ? 'pm list packages | sort | head -n 100'
+            : 'pm list packages | grep -i "${filter.replaceAll('"', '')}" | sort | head -n 80';
+      default:
+        return RoxumToolExecutionResult(
+          success: false,
+          output: 'deviceAppControl: unknown action "$action".',
+        );
+    }
+
+    final res = await adbNotifier.runTargetShell(cmd, timeoutMs: 10000);
+    return RoxumToolExecutionResult(
+      success: res.ok,
+      output: '[${res.method}] ${res.output.isEmpty ? "(ok)" : res.output}',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _tapElement(
+    Map<String, dynamic> args,
+  ) async {
+    final text = args['text']?.toString();
+    final desc = args['contentDesc']?.toString();
+    final resId = args['resourceId']?.toString();
+    final idx = (_parseInt(args['index']) ?? 0).clamp(0, 50);
+    final waitMs = (_parseInt(args['waitAfterMs']) ?? 600).clamp(0, 10000);
+    final captureAfter = _parseBool(args['captureAfter'], defaultValue: false);
+
+    if ((text == null || text.trim().isEmpty) &&
+        (desc == null || desc.trim().isEmpty) &&
+        (resId == null || resId.trim().isEmpty)) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'tapElement requires at least one of `text`, `contentDesc`, or `resourceId`.',
+      );
+    }
+
+    final xml = await _fetchUiHierarchyXml();
+    if (xml == null || xml.trim().isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'tapElement: could not read UI hierarchy (ADB/Shizuku/Root unavailable).',
+      );
+    }
+
+    final hit = _findUiNodeCenter(
+      xml,
+      text: text,
+      contentDesc: desc,
+      resourceId: resId,
+      index: idx,
+    );
+    if (hit == null) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output:
+            'tapElement: no node matched text="$text" contentDesc="$desc" resourceId="$resId". Call androidUiTree to inspect visible elements.',
+      );
+    }
+
+    final adb = _ref.read(adbDeviceServiceProvider.notifier);
+    if (!await adb.ensureCanAcceptInput()) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'tapElement: no input bridge (ADB/Shizuku/Root) available.',
+      );
+    }
+    await adb.sendTap(hit.cx, hit.cy);
+    if (waitMs > 0) {
+      await Future<void>.delayed(Duration(milliseconds: waitMs));
+    }
+    final buf = StringBuffer(
+      'Tapped "${hit.label}" at (${hit.cx}, ${hit.cy}) bounds=${hit.bounds}.',
+    );
+    if (captureAfter) {
+      final cap = await _captureDeviceScreen({'name': 'after_tap'});
+      if (cap.success) buf.writeln('\n${cap.output}');
+    }
+    return RoxumToolExecutionResult(success: true, output: buf.toString());
+  }
+
+  Future<RoxumToolExecutionResult> _deviceRunFlow(
+    Map<String, dynamic> args,
+  ) async {
+    final flowDir = Directory(p.join(workspacePath, '.quantum', 'flows'));
+    final flowName = (args['flowName']?.toString() ?? '').trim();
+    final saveAs = (args['saveAs']?.toString() ?? '').trim();
+    final stopOnError = _parseBool(args['stopOnError'], defaultValue: true);
+
+    List<dynamic> steps;
+    if (args['steps'] is List && (args['steps'] as List).isNotEmpty) {
+      steps = List<dynamic>.from(args['steps'] as List);
+    } else if (flowName.isNotEmpty) {
+      final safe = flowName.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+      final f = File(p.join(flowDir.path, '$safe.json'));
+      if (!await f.exists()) {
+        return RoxumToolExecutionResult(
+          success: false,
+          output: 'deviceRunFlow: saved flow not found at .quantum/flows/$safe.json',
+        );
+      }
+      final decoded = jsonDecode(await f.readAsString());
+      steps = decoded is List
+          ? decoded
+          : (decoded is Map && decoded['steps'] is List
+                ? List<dynamic>.from(decoded['steps'] as List)
+                : const []);
+    } else {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'deviceRunFlow requires non-empty `steps` or `flowName`.',
+      );
+    }
+
+    if (saveAs.isNotEmpty) {
+      if (!await flowDir.exists()) await flowDir.create(recursive: true);
+      final safe = saveAs.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+      await File(p.join(flowDir.path, '$safe.json'))
+          .writeAsString(jsonEncode({'name': safe, 'steps': steps}), flush: true);
+    }
+
+    final adb = _ref.read(adbDeviceServiceProvider.notifier);
+    if (!await adb.ensureCanAcceptInput()) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'deviceRunFlow: no connected Android device (ADB/Shizuku/Root).',
+      );
+    }
+
+    final log = StringBuffer();
+    String? lastPreviewTag;
+    var failed = false;
+    var ran = 0;
+
+    for (var i = 0; i < steps.length && i < 40; i++) {
+      final raw = steps[i];
+      if (raw is! Map) continue;
+      final step = Map<String, dynamic>.from(raw);
+      final type = (step['type'] ?? '').toString().trim().toLowerCase();
+      ran++;
+
+      try {
+        switch (type) {
+          case 'tap':
+            final x = _parseInt(step['x']);
+            final y = _parseInt(step['y']);
+            if (x == null || y == null) {
+              throw Exception('tap missing x/y');
+            }
+            await adb.sendTap(x, y);
+            log.writeln('[${i + 1}] PASS tap ($x, $y)');
+            await Future<void>.delayed(const Duration(milliseconds: 400));
+          case 'taptext':
+          case 'tapelement':
+            final r = await _tapElement({
+              'text': step['text'],
+              'contentDesc': step['contentDesc'],
+              'resourceId': step['resourceId'],
+              'index': step['index'] ?? 0,
+              'waitAfterMs': step['ms'] ?? 500,
+              'captureAfter': false,
+            });
+            log.writeln('[${i + 1}] ${r.success ? "PASS" : "FAIL"} $type: ${r.output}');
+            if (!r.success) throw Exception(r.output);
+          case 'type':
+            final txt = step['text']?.toString() ?? '';
+            final err = await adb.sendText(txt);
+            if (err != null) throw Exception(err);
+            log.writeln('[${i + 1}] PASS type (${txt.length} chars)');
+            await Future<void>.delayed(const Duration(milliseconds: 300));
+          case 'swipe':
+            final x1 = _parseInt(step['x1']) ?? 540;
+            final y1 = _parseInt(step['y1']) ?? 1600;
+            final x2 = _parseInt(step['x2']) ?? 540;
+            final y2 = _parseInt(step['y2']) ?? 600;
+            final dur = (_parseInt(step['durationMs']) ?? 300).clamp(50, 5000);
+            await adb.sendSwipe(x1, y1, x2, y2, durationMs: dur);
+            log.writeln('[${i + 1}] PASS swipe ($x1,$y1)->($x2,$y2)');
+            await Future<void>.delayed(const Duration(milliseconds: 450));
+          case 'back':
+            await adb.sendKeyEvent(4);
+            log.writeln('[${i + 1}] PASS back');
+            await Future<void>.delayed(const Duration(milliseconds: 350));
+          case 'home':
+            await adb.sendKeyEvent(3);
+            log.writeln('[${i + 1}] PASS home');
+            await Future<void>.delayed(const Duration(milliseconds: 350));
+          case 'enter':
+            await adb.sendKeyEvent(66);
+            log.writeln('[${i + 1}] PASS enter');
+            await Future<void>.delayed(const Duration(milliseconds: 350));
+          case 'wait':
+            final ms = (_parseInt(step['ms']) ?? 800).clamp(50, 15000);
+            await Future<void>.delayed(Duration(milliseconds: ms));
+            log.writeln('[${i + 1}] PASS wait ${ms}ms');
+          case 'assertvisible':
+            final xml = await _fetchUiHierarchyXml();
+            if (xml == null) throw Exception('UI tree unavailable');
+            final hit = _findUiNodeCenter(
+              xml,
+              text: step['text']?.toString(),
+              contentDesc: step['contentDesc']?.toString(),
+              resourceId: step['resourceId']?.toString(),
+            );
+            if (hit == null) {
+              throw Exception(
+                'not visible: text="${step['text']}" desc="${step['contentDesc']}" id="${step['resourceId']}"',
+              );
+            }
+            log.writeln('[${i + 1}] PASS assertVisible "${hit.label}"');
+          case 'screenshot':
+            final nm = (step['name']?.toString() ?? 'flow_step_${i + 1}').trim();
+            final cap = await _captureDeviceScreen({'name': nm});
+            if (!cap.success) throw Exception(cap.output);
+            final tag = RegExp(r'\[UI_PREVIEW_FILE:[^\]]+\]').firstMatch(cap.output)?.group(0);
+            if (tag != null) lastPreviewTag = tag;
+            log.writeln('[${i + 1}] PASS screenshot $nm.png');
+          case 'checklogcat':
+            final lr = await adb.runTargetShell('logcat -d -t 150 *:E', timeoutMs: 5000);
+            final hasFatal = lr.output.contains('FATAL') || lr.output.contains('AndroidRuntime');
+            log.writeln('[${i + 1}] ${hasFatal ? "FAIL" : "PASS"} checkLogcat');
+            if (hasFatal) {
+              final crash = await RoxumNextGen.crashAnalyze(
+                workspacePath,
+                source: 'manual',
+                text: lr.output,
+              );
+              log.writeln(crash);
+              throw Exception('Fatal crash detected in logcat');
+            }
+          default:
+            log.writeln('[${i + 1}] SKIP unknown step "$type"');
+        }
+      } catch (e) {
+        failed = true;
+        if (type != 'taptext' && type != 'tapelement' && type != 'checklogcat') {
+          log.writeln('[${i + 1}] FAIL $type: $e');
+        }
+        if (stopOnError) break;
+      }
+    }
+
+    final header = StringBuffer()
+      ..writeln(
+        'Flow ${failed ? "FAILED" : "PASSED"} ($ran/${steps.length} steps'
+        '${saveAs.isNotEmpty ? ", saved as .quantum/flows/${saveAs.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')}.json" : ""}):',
+      );
+    if (lastPreviewTag != null) header.writeln(lastPreviewTag);
+    return RoxumToolExecutionResult(
+      success: !failed,
+      output: '${header.toString().trimRight()}\n${log.toString().trimRight()}',
+    );
+  }
+
+  Future<RoxumToolExecutionResult> _webAuditAllScreens(
+    Map<String, dynamic> args,
+  ) async {
+    const vpMap = <String, ({int w, int h})>{
+      'mobile_sm': (w: 360, h: 800),
+      'mobile': (w: 412, h: 915),
+      'tablet': (w: 768, h: 1024),
+      'desktop': (w: 1280, h: 900),
+    };
+    final maxPages = (_parseInt(args['maxPages']) ?? 6).clamp(1, 12);
+    final rawPaths = args['paths'] is List
+        ? (args['paths'] as List).map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList()
+        : <String>[];
+    final requestedVps = args['viewports'] is List
+        ? (args['viewports'] as List)
+            .map((e) => e.toString().trim().toLowerCase())
+            .where((e) => vpMap.containsKey(e))
+            .toList()
+        : <String>[];
+    final viewports = requestedVps.isNotEmpty
+        ? requestedVps
+        : const ['mobile_sm', 'mobile', 'tablet', 'desktop'];
+
+    final targets = <String>[...rawPaths];
+    if (targets.isEmpty) {
+      final wsDir = Directory(workspacePath);
+      if (await wsDir.exists()) {
+        await for (final entity in wsDir.list(recursive: false, followLinks: false)) {
+          if (entity is File &&
+              (entity.path.toLowerCase().endsWith('.html') ||
+                  entity.path.toLowerCase().endsWith('.htm'))) {
+            targets.add(_relativePath(entity.path));
+            if (targets.length >= maxPages) break;
+          }
+        }
+      }
+      if (targets.isEmpty) {
+        for (final sub in const ['www', 'web', 'public', 'dist', 'assets/www']) {
+          final d = Directory(p.join(workspacePath, sub));
+          if (!await d.exists()) continue;
+          await for (final entity in d.list(recursive: false, followLinks: false)) {
+            if (entity is File && entity.path.toLowerCase().endsWith('.html')) {
+              targets.add(_relativePath(entity.path));
+              if (targets.length >= maxPages) break;
+            }
+          }
+          if (targets.isNotEmpty) break;
+        }
+      }
+    }
+    if (targets.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'webAuditAllScreens: no HTML files found. Pass `paths` explicitly.',
+      );
+    }
+
+    final report = StringBuffer()
+      ..writeln('Web Multi-Screen Audit (${targets.length} pages × ${viewports.length} viewports):');
+    String? lastPreviewTag;
+    var issueCount = 0;
+
+    for (final target in targets.take(maxPages)) {
+      final isUrl = target.startsWith('http://') || target.startsWith('https://');
+      final slug = target.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+      for (final vp in viewports) {
+        final sz = vpMap[vp]!;
+        final r = await _webInteract({
+          if (isUrl) 'url': target else 'filePath': target,
+          'width': sz.w,
+          'height': sz.h,
+          'name': 'audit_${slug}_$vp',
+        });
+        final tag = RegExp(r'\[UI_PREVIEW_FILE:[^\]]+\]').firstMatch(r.output)?.group(0);
+        if (tag != null) lastPreviewTag = tag;
+        final hasIssues = !r.success ||
+            r.output.contains('ERROR') ||
+            r.output.contains('overflow') ||
+            r.output.contains('HTTP 4') ||
+            r.output.contains('HTTP 5');
+        if (hasIssues) issueCount++;
+        final summary = r.output
+            .replaceAll(RegExp(r'\[UI_PREVIEW_FILE:[^\]]+\]\s*'), '')
+            .split('\n')
+            .where((l) => l.trim().isNotEmpty)
+            .take(3)
+            .join(' | ');
+        report.writeln(
+          '- ${hasIssues ? "⚠️" : "✅"} $target @ $vp (${sz.w}x${sz.h}): $summary',
+        );
+      }
+    }
+
+    final out = StringBuffer();
+    if (lastPreviewTag != null) out.writeln(lastPreviewTag);
+    out.writeln(report.toString().trimRight());
+    out.writeln('\nSummary: $issueCount flagged checks across ${targets.take(maxPages).length * viewports.length} renders.');
+    return RoxumToolExecutionResult(success: true, output: out.toString().trimRight());
   }
 
   Future<RoxumToolExecutionResult> _apkInspect(String? rawFilePath) async {

@@ -1,31 +1,27 @@
 {
-  "versionCode": 9070,
-  "versionName": "2.7.0",
-  "notes": "## 2.7.0 — Собственный Rust LLM-движок (`quantum_llm`) + Инструменты локального ИИ + Новый UI сборки и сервера\n- **Собственный встроенный Rust AI-движок в `libquantum_core` (`llm_engine.rs`, 73 функции `qc_*`)**:\n  - Запускает `.gguf` модели напрямую внутри QuantumIDE на **Android (3 ABI), Linux, Windows, macOS (Apple Metal) и iOS** — без Ollama, без PRoot и без `llama_flutter_android`.\n  - **Контекстное окно `2K–32K` и ответы `1K–8K`**, сжатие KV-кэша **`Q8_0`/`Q4_0`/`F16` + FlashAttention**, гибридная память **`mmap` (ОЗУ + накопитель)** и **MoE CPU Offload**.\n  - **Встроенный pure-Rust OpenAI-сервер (`http://127.0.0.1:8089/v1`)** без установки Ollama.\n  - **Локальный ИИ теперь видит открытый проект и умеет вызывать IDE-инструменты** (`listFiles`, `readFile`, `writeFile`, `editFile`, `runCommand`, `getLspDiagnostics` и др.) с автоматической передачей `Workspace root`, `Repo Map` и активного файла.\n- **Переписан интерфейс сборки APK и запуска сервера**:\n  - Компактная стеклянная карточка прогресса сборки с 4-шаговым степпером, чистой сводкой ошибок (без `* Try:` шума), кнопкой установки APK и раскрываемыми логами по клику.\n  - Убран лишний выпадающий профиль «Авто/Турбо» из шапки (перенесён в аккуратную шторку опций), добавлена реактивная кнопка «Собрать APK / Остановить» и обновлён экран «Сервер и запуск» с живым индикатором `ONLINE`.\n- **Надёжность и чистота логов**:\n  - Устранён спам из 600+ ошибок `JetBrainsMono-ExtraBold` в «Логах приложения».\n  - Добавлена авто-защита Gradle от сломанных `includeBuild(.../.pub-cache/.../android)` и авто-fallback `compileSdk` для старых плагинов.\n  - Починена сборка **iOS** (удалён сломанный Metal-шейдер `llama_flutter_android`).",
+  "versionCode": 9080,
+  "versionName": "2.8.0",
+  "notes": "## 2.8.0 — AI QA Suite (Root/Shizuku + APK + Multi-Screen Flow) & Многопоточная загрузка моделей\n- **AI-агент теперь полностью управляет Android (ADB + Shizuku + Magisk Root `su`)**:\n  - Починен fallback на `Root (su)` в `androidUiTree` и `deviceTap`/`deviceSwipe`/`deviceText`/`deviceKeyEvent` (плюс фикс кавычек для `input text`).\n  - Новый инструмент **`installAndLaunchApk`**: автопоиск свежего APK, установка через ADB/Shizuku/Root (или PackageInstaller), запуск, проверка `logcat` через `crashAnalyze` и авто-скриншот.\n  - Новый инструмент **`deviceAppControl`**: запуск, остановка, сброс данных, выдача разрешений, текущий экран и список пакетов.\n  - Новый инструмент **`tapElement`**: тап по тексту / `contentDesc` / `resourceId` из `androidUiTree` без угадывания пикселей.\n  - Новый инструмент **`deviceRunFlow`** (в стиле Maestro + Record & Replay `.quantum/flows/*.json`): `tap`, `tapText`, `type`, `swipe`, `back`, `home`, `enter`, `wait`, `assertVisible`, `screenshot`, `checkLogcat`.\n  - Новый инструмент **`webAuditAllScreens`**: автообход HTML-страниц/URL в 4 разрешениях (`360×800`, `412×915`, `768×1024`, `1280×900`) с проверкой JS/HTTP ошибок, overflow и скриншотами.\n  - Автоактивация QA-инструментов в активный набор схем по смыслу запроса + пресеты **`@playwright/mcp`** и **`@mobilenext/mobile-mcp`** в MCP Marketplace.\n- **Многопоточное скачивание локальных ИИ-моделей (`1x / 4x / 6x / 8x`)**:\n  - Параллельная загрузка по HTTP `Range` (`ParallelFileDownloader`) для GGUF и Vision `mmproj`, живая скорость `MB/s`, ETA, потоковая склейка без нагрузки на ОЗУ и автодокачка прерванных частей.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.7.0/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.0/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.7.0/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.0/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.7.0/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.0/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.7.0/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.0/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
-  },
-  "version": "2.7.0",
-  "buildNumber": 9070,
-  "tag_name": "v2.7.0",
-  "releaseNotes": "Релиз v2.7.0: встроенный Rust LLM-движок (32K ctx, Q8/Q4 KV, mmap, OpenAI-сервер :8089), поддержка проекта и инструментов для локального ИИ, обновлённый современный интерфейс сборки APK и запуска сервера, авто-защита Gradle и фикс логов приложения."
+  }
 }

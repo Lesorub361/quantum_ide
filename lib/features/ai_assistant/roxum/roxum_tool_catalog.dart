@@ -766,6 +766,51 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     defaultEnabled: true,
     deferredByDefault: true,
   ),
+  AgenticToolSpec(
+    name: 'installAndLaunchApk',
+    label: 'Установка и запуск APK',
+    description:
+        'Сам находит свежий APK, ставит через ADB/Shizuku/Root (или PackageInstaller), запускает, проверяет logcat на краши и снимает первый скриншот.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'deviceAppControl',
+    label: 'Управление приложением (Android)',
+    description:
+        'Запуск, остановка, сброс данных, выдача разрешений, текущий экран и поиск пакетов через ADB, Shizuku или Root.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'tapElement',
+    label: 'Тап по элементу UI (текст/id)',
+    description:
+        'Находит кнопку или поле в androidUiTree по тексту/contentDesc/resourceId и нажимает точно по её центру (без угадывания пикселей).',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'deviceRunFlow',
+    label: 'Сценарий UI-тестов (как Maestro)',
+    description:
+        'Прогоняет многошаговый сценарий (tap, tapText, type, swipe, back, home, wait, assertVisible, screenshot, checkLogcat) и умеет сохранять/повторять .quantum/flows/*.json.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
+    name: 'webAuditAllScreens',
+    label: 'Веб-аудит всех экранов и размеров',
+    description:
+        'Автообход HTML-страниц/URL в матрице экранов (360×800, 412×915, 768×1024, 1280×900): консоль, HTTP-ошибки, overflow, скриншоты.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
 ];
 
 Map<String, bool> normalizeAgenticToolSelections(

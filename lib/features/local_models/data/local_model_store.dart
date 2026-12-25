@@ -9,6 +9,7 @@ import 'package:quantum_ide/core/services/notification_service.dart';
 import 'package:quantum_ide/core/storage/prefs_provider.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_engine.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
+import 'package:quantum_ide/features/local_models/data/parallel_downloader.dart';
 import 'package:uuid/uuid.dart';
 
 class LocalModelState {
@@ -20,6 +21,7 @@ class LocalModelState {
     this.downloadProgress = const {},
     this.downloadingModelId,
     this.downloadStatus = const {},
+    this.downloadThreads = 4,
     this.totalDeviceRamGb = 8.0,
     this.errorMessage,
   });
@@ -31,6 +33,7 @@ class LocalModelState {
   final Map<String, double> downloadProgress;
   final String? downloadingModelId;
   final Map<String, String> downloadStatus;
+  final int downloadThreads;
   final double totalDeviceRamGb;
   final String? errorMessage;
 
@@ -63,6 +66,7 @@ class LocalModelState {
     Map<String, double>? downloadProgress,
     String? downloadingModelId,
     Map<String, String>? downloadStatus,
+    int? downloadThreads,
     double? totalDeviceRamGb,
     String? errorMessage,
     bool clearActiveModel = false,
@@ -84,6 +88,7 @@ class LocalModelState {
             ? null
             : (downloadingModelId ?? this.downloadingModelId),
         downloadStatus: downloadStatus ?? this.downloadStatus,
+        downloadThreads: downloadThreads ?? this.downloadThreads,
         totalDeviceRamGb: totalDeviceRamGb ?? this.totalDeviceRamGb,
         errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       );
@@ -96,6 +101,7 @@ final localModelStoreProvider =
 class LocalModelStoreNotifier extends Notifier<LocalModelState> {
   static const _kLocalModelsKey = 'pocketstrike_local_models_json';
   static const _kActiveLocalModelIdKey = 'pocketstrike_active_local_model_id';
+  static const _kDownloadThreadsKey = 'pocketstrike_download_threads';
   static const _uuid = Uuid();
   final Map<String, CancelToken> _cancelTokens = {};
 
@@ -474,14 +480,22 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
       _saveModels(models);
     }
 
+    final savedThreads = (prefs.getInt(_kDownloadThreadsKey) ?? 4).clamp(1, 8);
     return LocalModelState(
       models: models,
       activeModelId: activeId ??
           models.where((m) => m.isLoadedInRam).firstOrNull?.id ??
           models.where((m) => m.isDownloaded).firstOrNull?.id ??
           models.firstOrNull?.id,
+      downloadThreads: savedThreads,
       totalDeviceRamGb: 8.0,
     );
+  }
+
+  Future<void> setDownloadThreads(int threads) async {
+    final safe = threads.clamp(1, 8);
+    state = state.copyWith(downloadThreads: safe);
+    await ref.read(sharedPreferencesProvider).setInt(_kDownloadThreadsKey, safe);
   }
 
   Future<void> _saveModels(List<LocalModelInfo> models) async {
@@ -623,8 +637,6 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
     }
     final targetPath = '$targetDirPath${Platform.pathSeparator}${model.name}';
 
-    final tempPath = '$targetPath.part';
-
     try {
       final dio = Dio(
         BaseOptions(
@@ -640,36 +652,30 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
         ),
       );
       int lastNotifUpdate = 0;
+      final threads = state.downloadThreads.clamp(1, 8);
 
-      await dio.download(
-        url,
-        tempPath,
+      await ParallelFileDownloader.download(
+        dio: dio,
+        url: url,
+        targetPath: targetPath,
+        threads: threads,
         cancelToken: cancelToken,
-        onReceiveProgress: (received, total) {
-          if (total <= 0) {
-            total = model.fileSizeBytes > 0
-                ? model.fileSizeBytes
-                : 150 * 1024 * 1024;
-          }
-          final progress = (received / total).clamp(0.0, 1.0);
-          final recMb = (received / (1024 * 1024)).toStringAsFixed(1);
-          final totMb = (total / (1024 * 1024)).toStringAsFixed(1);
-          final statusStr =
-              '${(progress * 100).toStringAsFixed(0)}% • $recMb MB / $totMb MB';
-
+        fallbackTotalBytes: model.fileSizeBytes,
+        onProgress: (prog) {
+          final statusStr = prog.formatStatus();
           state = state.copyWith(
-            downloadProgress: {...state.downloadProgress, model.id: progress},
+            downloadProgress: {...state.downloadProgress, model.id: prog.fraction},
             downloadStatus: {...state.downloadStatus, model.id: statusStr},
           );
 
           final now = DateTime.now().millisecondsSinceEpoch;
-          if (now - lastNotifUpdate > 800 || progress >= 0.99) {
+          if (now - lastNotifUpdate > 800 || prog.fraction >= 0.99) {
             lastNotifUpdate = now;
             notifService.showDownloadProgress(
               id: notifId,
-              title: 'PocketStrike: Downloading ${model.name}',
+              title: 'PocketStrike: ${model.name}',
               body: statusStr,
-              progress: (progress * 100).toInt(),
+              progress: (prog.fraction * 100).toInt(),
               maxProgress: 100,
               ongoing: true,
             );
@@ -677,15 +683,7 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
         },
       );
 
-      // Finalize main model file
-      final tempFile = File(tempPath);
-      if (tempFile.existsSync()) {
-        final finalFile = File(targetPath);
-        if (finalFile.existsSync()) finalFile.deleteSync();
-        tempFile.renameSync(targetPath);
-      }
-
-      // If this is a multimodal Vision model, also download its paired mmproj GGUF
+      // If this is a multimodal Vision model, also download its paired mmproj GGUF in parallel!
       if (model.mmprojUrl != null &&
           model.mmprojUrl!.isNotEmpty &&
           model.mmprojFileName != null &&
@@ -694,36 +692,29 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
             '$targetDirPath${Platform.pathSeparator}${model.mmprojFileName}';
         final mmprojFile = File(mmprojPath);
         if (!mmprojFile.existsSync() || mmprojFile.lengthSync() == 0) {
-          final mmTempPath = '$mmprojPath.part';
           state = state.copyWith(
             downloadStatus: {
               ...state.downloadStatus,
-              model.id: 'Downloading Vision mmproj…',
+              model.id: 'Downloading Vision mmproj (${threads}x)…',
             },
           );
-          await dio.download(
-            model.mmprojUrl!,
-            mmTempPath,
+          await ParallelFileDownloader.download(
+            dio: dio,
+            url: model.mmprojUrl!,
+            targetPath: mmprojPath,
+            threads: threads,
             cancelToken: cancelToken,
-            onReceiveProgress: (received, total) {
-              final denom = total > 0 ? total : 1350 * 1024 * 1024;
-              final p = (received / denom).clamp(0.0, 1.0);
-              final recMb = (received / (1024 * 1024)).toStringAsFixed(0);
-              final totMb = (denom / (1024 * 1024)).toStringAsFixed(0);
+            fallbackTotalBytes: 1350 * 1024 * 1024,
+            onProgress: (prog) {
               state = state.copyWith(
-                downloadProgress: {...state.downloadProgress, model.id: p},
+                downloadProgress: {...state.downloadProgress, model.id: prog.fraction},
                 downloadStatus: {
                   ...state.downloadStatus,
-                  model.id: 'Vision mmproj ${(p * 100).toStringAsFixed(0)}% • $recMb/$totMb MB',
+                  model.id: prog.formatStatus(prefix: 'Vision mmproj'),
                 },
               );
             },
           );
-          final mmTmp = File(mmTempPath);
-          if (mmTmp.existsSync()) {
-            if (mmprojFile.existsSync()) mmprojFile.deleteSync();
-            mmTmp.renameSync(mmprojPath);
-          }
         }
       }
 
@@ -760,21 +751,19 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
       await _saveModels(updated);
     } catch (e) {
       if (cancelToken.isCancelled) {
+        ParallelFileDownloader.cleanupParts(targetPath);
         state = state.copyWith(
           clearDownloadingId: true,
           downloadStatus: {...state.downloadStatus, model.id: 'Cancelled'},
         );
       } else {
+        // Keep .part.* chunks so tapping Download again resumes seamlessly!
         state = state.copyWith(
           clearDownloadingId: true,
-          errorMessage: 'Download failed: $e',
-          downloadStatus: {...state.downloadStatus, model.id: 'Failed'},
+          errorMessage: 'Download failed (resume saved): $e',
+          downloadStatus: {...state.downloadStatus, model.id: 'Paused (tap to resume)'},
         );
       }
-      try {
-        final tempFile = File(tempPath);
-        if (tempFile.existsSync()) tempFile.deleteSync();
-      } catch (_) {}
       await notifService.cancelNotification(notifId);
     } finally {
       _cancelTokens.remove(model.id);

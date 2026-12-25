@@ -68,6 +68,8 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
   bool _isRefreshing = false;
   bool _hasInitialServerStarted = false;
   bool _adbPrepared = false;
+  bool _privilegedCached = false;
+  DateTime? _privilegedCheckedAt;
 
   bool get isRustAdbActive => !kIsWeb && QuantumCoreBridge.instance.isAvailable;
 
@@ -1130,13 +1132,104 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
       await f.delete().catchError((_) => f);
       return content;
     }
+    if (!kIsWeb && Platform.isAndroid) {
+      final priv = await ShizukuBridge.instance.runPrivileged(
+        'uiautomator dump /data/local/tmp/quantum_ui.xml >/dev/null 2>&1 && '
+        'cat /data/local/tmp/quantum_ui.xml; '
+        'rm -f /data/local/tmp/quantum_ui.xml 2>/dev/null || true',
+        timeout: const Duration(seconds: 12),
+      );
+      if (priv.stdout.contains('<hierarchy')) {
+        _privilegedCached = true;
+        return priv.stdout;
+      }
+    }
     throw Exception('Failed to dump UI hierarchy');
   }
 
+  /// Runs a shell command on the connected ADB device, falling back to local
+  /// Shizuku or Magisk/KernelSU Root (`su`) when no external ADB target is online.
+  Future<({bool ok, String method, String output})> runTargetShell(
+    String shellCmd, {
+    String? deviceId,
+    int timeoutMs = 8000,
+  }) async {
+    final targetId = deviceId ?? state.selectedDevice?.id;
+    if (targetId != null && state.hasConnectedDevice) {
+      if (isRustAdbActive) {
+        final r = await QuantumCoreBridge.instance.adbShell(
+          serial: targetId,
+          command: shellCmd,
+          timeoutMs: timeoutMs,
+        );
+        if (r != null && r.ok) {
+          return (ok: true, method: 'ADB ($targetId)', output: r.output);
+        }
+      }
+      try {
+        final secs = (timeoutMs / 1000).ceil().clamp(2, 120);
+        final escaped = shellCmd.replaceAll("'", "'\"'\"'");
+        final out = await _ref.read(runtimeServiceProvider).runCommand(
+          "timeout $secs adb -s $targetId shell '$escaped' 2>&1",
+        );
+        return (ok: true, method: 'ADB ($targetId)', output: out);
+      } catch (e) {
+        return (ok: false, method: 'ADB ($targetId)', output: e.toString());
+      }
+    }
+    if (!kIsWeb && Platform.isAndroid) {
+      final priv = await ShizukuBridge.instance.runPrivileged(
+        shellCmd,
+        timeout: Duration(milliseconds: timeoutMs.clamp(2000, 120000)),
+      );
+      if (priv.method == 'Shizuku' || priv.method == 'Root (su)') {
+        _privilegedCached = true;
+        _privilegedCheckedAt = DateTime.now();
+        final combined = [
+          if (priv.stdout.trim().isNotEmpty) priv.stdout.trim(),
+          if (priv.stderr.trim().isNotEmpty) priv.stderr.trim(),
+        ].join('\n');
+        return (ok: priv.success, method: priv.method, output: combined);
+      }
+    }
+    return (
+      ok: false,
+      method: 'unavailable',
+      output: 'No connected ADB device, Shizuku, or Root (su) available.',
+    );
+  }
+
   /// True when input commands can actually reach a device: a connected
-  /// ADB target, or Shizuku (same-device shell uid 2000 can run `input`).
+  /// ADB target, Shizuku, or cached local Root (`su`).
   bool get canAcceptInput =>
-      state.hasConnectedDevice || ShizukuBridge.instance.isAvailable;
+      state.hasConnectedDevice ||
+      ShizukuBridge.instance.isAvailable ||
+      _privilegedCached;
+
+  /// Probes ADB, Shizuku, and Root (`su`) so input/UI-tree calls work cleanly
+  /// on rooted phones even without Shizuku or external ADB.
+  Future<bool> ensureCanAcceptInput() async {
+    if (state.hasConnectedDevice || ShizukuBridge.instance.isAvailable) {
+      return true;
+    }
+    await refreshDevices(silent: true);
+    if (state.hasConnectedDevice || ShizukuBridge.instance.isAvailable) {
+      return true;
+    }
+    final now = DateTime.now();
+    if (_privilegedCached &&
+        _privilegedCheckedAt != null &&
+        now.difference(_privilegedCheckedAt!).inSeconds < 30) {
+      return true;
+    }
+    if (!kIsWeb && Platform.isAndroid) {
+      final probe = await ShizukuBridge.instance.probePrivilegedAccess();
+      _privilegedCached = probe.available;
+      _privilegedCheckedAt = now;
+      return probe.available;
+    }
+    return false;
+  }
 
   Future<void> _runInputCommand(String? deviceId, String inputArgs, {int timeout = 4}) async {
     final targetId = deviceId ?? state.selectedDevice?.id;
@@ -1156,15 +1249,20 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
         return;
       } catch (_) {}
     }
-    // Same-device fallback: Shizuku's shell can run `input tap/...` directly.
-    try {
-      if (ShizukuBridge.instance.isAvailable) {
-        await ShizukuBridge.instance.execute(
-          'input',
-          inputArgs.split(' ').where((s) => s.isNotEmpty).toList(),
+    // Same-device fallback: Shizuku OR Magisk/KernelSU Root (`su`) via sh -c
+    // so quoted text arguments remain intact.
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        final priv = await ShizukuBridge.instance.runPrivileged(
+          'input $inputArgs',
+          timeout: Duration(seconds: timeout.clamp(2, 30)),
         );
-      }
-    } catch (_) {}
+        if (priv.method == 'Shizuku' || priv.method == 'Root (su)') {
+          _privilegedCached = true;
+          _privilegedCheckedAt = DateTime.now();
+        }
+      } catch (_) {}
+    }
   }
 
   /// Sends tap at coordinate (x, y) on target device

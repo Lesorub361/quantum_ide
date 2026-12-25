@@ -2976,7 +2976,11 @@ bool isUiPreviewToolName(String toolName) =>
     toolName == 'captureUiPreview' ||
     toolName == 'captureWebPreview' ||
     toolName == 'webInteract' ||
+    toolName == 'webAuditAllScreens' ||
     toolName == 'captureDeviceScreen' ||
+    toolName == 'installAndLaunchApk' ||
+    toolName == 'tapElement' ||
+    toolName == 'deviceRunFlow' ||
     toolName == 'pixelDiff' ||
     toolName == 'inspectImage';
 

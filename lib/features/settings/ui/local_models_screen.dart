@@ -384,6 +384,78 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
           ),
           const SizedBox(height: 12),
 
+          // 1C. Multi-threaded parallel model download selector
+          GlassCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            child: Row(
+              children: [
+                Icon(AppIcons.download, size: 15, color: tokens.accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'МНОГОПОТОЧНОЕ СКАЧИВАНИЕ',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.6,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
+                      Text(
+                        'HTTP Range · автодокачка частей при обрыве',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: tokens.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Wrap(
+                  spacing: 4,
+                  children: [
+                    for (final n in const [1, 4, 6, 8])
+                      ChoiceChip(
+                        label: Text(
+                          '${n}x',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: state.downloadThreads == n
+                                ? tokens.accent
+                                : tokens.textSecondary,
+                          ),
+                        ),
+                        selected: state.downloadThreads == n,
+                        onSelected: state.downloadingModelId != null
+                            ? null
+                            : (_) {
+                                HapticFeedback.selectionClick();
+                                notifier.setDownloadThreads(n);
+                              },
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        selectedColor: tokens.accent.withValues(alpha: 0.2),
+                        backgroundColor: Colors.transparent,
+                        side: BorderSide(
+                          color: state.downloadThreads == n
+                              ? tokens.accent
+                              : tokens.glassBorder,
+                          width: 0.9,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
           // 2. Multi-Phone AI Cluster & Linux Server Card
           GlassCard(
             padding: const EdgeInsets.all(14),
@@ -1056,7 +1128,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                   label: Text(
                     (model.downloadUrl == null || model.downloadUrl!.isEmpty)
                         ? 'Import local .GGUF / checkpoint from Storage'
-                        : '⬇ Download Model to Storage (${model.formattedSize})',
+                        : '⬇ Скачать (${model.formattedSize}${state.downloadThreads > 1 ? " · ${state.downloadThreads}x" : ""})',
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.bold,
