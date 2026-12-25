@@ -67,9 +67,33 @@ fn classify_process(
     let lower = effective.to_lowercase();
 
     if exe.contains("proot") || lower.starts_with("proot ") {
+        let cwd_label = effective
+            .split_whitespace()
+            .find_map(|tok| tok.strip_prefix("--cwd="))
+            .map(|cwd| {
+                let trimmed_cwd = cwd.trim_end_matches('/');
+                if trimmed_cwd.is_empty() || trimmed_cwd == "/root" {
+                    "~".to_string()
+                } else {
+                    trimmed_cwd
+                        .rsplit('/')
+                        .next()
+                        .unwrap_or(trimmed_cwd)
+                        .to_string()
+                }
+            })
+            .unwrap_or_else(|| "~".to_string());
+        let is_shell = lower.contains("--rcfile") || lower.contains(" -i");
+        let role = if is_shell {
+            "терминал"
+        } else if lower.contains("gradle") || lower.contains("flutter") {
+            "сборка"
+        } else {
+            "команда"
+        };
         return (
-            "PRoot Container".to_string(),
-            "Гостевая среда Linux / Ubuntu rootfs".to_string(),
+            format!("PRoot · {cwd_label} ({role})"),
+            format!("Linux-песочница · cwd={cwd_label} · PID {pid}"),
             "Песочница".to_string(),
             true,
         );
@@ -217,9 +241,29 @@ fn classify_process(
         );
     }
     if exe == "sh" || exe == "bash" || exe == "zsh" || exe == "dash" || exe == "ash" {
+        if let Some(pos) = effective.find(" -c ") {
+            let cmd_preview: String = effective[pos + 4..]
+                .trim()
+                .trim_matches('"')
+                .trim_matches('\'')
+                .chars()
+                .take(28)
+                .collect();
+            let short = if cmd_preview.is_empty() {
+                exe.clone()
+            } else {
+                cmd_preview
+            };
+            return (
+                format!("Скрипт: {short}"),
+                format!("Команда {exe} -c · PID {pid}"),
+                "Терминал".to_string(),
+                false,
+            );
+        }
         return (
-            "Terminal Session".to_string(),
-            "Интерактивная оболочка терминала (Bash/SH)".to_string(),
+            format!("Терминал ({exe} · #{pid})"),
+            format!("Интерактивная оболочка {exe} · PID {pid}"),
             "Терминал".to_string(),
             false,
         );
@@ -252,10 +296,12 @@ mod imp {
     use std::collections::HashMap;
     use std::fs;
     use std::sync::{Mutex, OnceLock};
+    use std::time::Instant;
 
     struct PrevState {
         total_cpu: u64,
         idle_cpu: u64,
+        last_at: Option<Instant>,
         proc_ticks: HashMap<u32, u64>,
     }
 
@@ -266,6 +312,7 @@ mod imp {
             Mutex::new(PrevState {
                 total_cpu: 0,
                 idle_cpu: 0,
+                last_at: None,
                 proc_ticks: HashMap::new(),
             })
         })
@@ -471,7 +518,10 @@ mod imp {
 
     pub fn collect_snapshot(include_all: bool) -> SysmonSnapshot {
         let self_pid = std::process::id();
-        let (total_cpu, idle_cpu, cores) = read_total_cpu().unwrap_or((0, 0, 4));
+        let fallback_cores = std::thread::available_parallelism()
+            .map(|n| n.get() as u32)
+            .unwrap_or(4);
+        let (total_cpu, idle_cpu, cores) = read_total_cpu().unwrap_or((0, 0, fallback_cores));
         let (mem_total_kb, mem_available_kb, swap_total_kb, swap_used_kb) = read_meminfo();
         let mem_used_kb = mem_total_kb.saturating_sub(mem_available_kb);
         let uptime_secs = read_uptime_secs();
@@ -493,7 +543,8 @@ mod imp {
         let total_processes = raw_procs.len() as u32;
         let total_threads: u32 = raw_procs.iter().map(|p| p.threads).sum();
 
-        let (cpu_percent, delta_total, prev_ticks_snapshot) = {
+        let now = Instant::now();
+        let (cpu_percent, delta_total, delta_elapsed_secs, prev_ticks_snapshot) = {
             let mut guard = prev_state().lock().unwrap_or_else(|e| e.into_inner());
             let dt = if guard.total_cpu > 0 && total_cpu > guard.total_cpu {
                 total_cpu - guard.total_cpu
@@ -505,6 +556,10 @@ mod imp {
             } else {
                 0
             };
+            let elapsed = guard
+                .last_at
+                .map(|t| now.duration_since(t).as_secs_f64())
+                .unwrap_or(0.0);
             let cpu_pct = if dt > 0 {
                 ((1.0 - (di as f64 / dt as f64)) * 100.0).clamp(0.0, 100.0)
             } else {
@@ -513,18 +568,20 @@ mod imp {
             let old_map = std::mem::take(&mut guard.proc_ticks);
             guard.total_cpu = total_cpu;
             guard.idle_cpu = idle_cpu;
+            guard.last_at = Some(now);
             let mut next_map = HashMap::with_capacity(raw_procs.len());
             for rp in &raw_procs {
                 next_map.insert(rp.pid, rp.ticks);
             }
             guard.proc_ticks = next_map;
-            (cpu_pct, dt, old_map)
+            (cpu_pct, dt, elapsed, old_map)
         };
 
         let mut self_rss_bytes = 0u64;
         let mut self_cpu_percent = 0.0f64;
         let mut builder_rss_bytes = 0u64;
         let mut builder_cpu_percent = 0.0f64;
+        let mut fallback_cpu_sum = 0.0f64;
         let mut processes = Vec::with_capacity(raw_procs.len());
 
         for rp in raw_procs {
@@ -532,11 +589,16 @@ mod imp {
             if rp.rss_bytes == 0 && rp.cmdline.is_empty() && rp.pid != self_pid {
                 continue;
             }
-            let proc_cpu = if delta_total > 0 {
-                if let Some(&prev_t) = prev_ticks_snapshot.get(&rp.pid) {
-                    let dp = rp.ticks.saturating_sub(prev_t);
-                    ((dp as f64 / delta_total as f64) * (cores as f64) * 100.0)
-                        .clamp(0.0, (cores as f64) * 100.0)
+            let proc_cpu = if let Some(&prev_t) = prev_ticks_snapshot.get(&rp.pid) {
+                let dp = rp.ticks.saturating_sub(prev_t);
+                if delta_total > 0 {
+                    // Scale to 0..100% of total CPU capacity so rows match the header CPU% card.
+                    ((dp as f64 / delta_total as f64) * 100.0).clamp(0.0, 100.0)
+                } else if delta_elapsed_secs >= 0.05 {
+                    // Android 10+ SELinux blocks /proc/stat; derive real CPU% from wall-clock elapsed
+                    // time and standard Linux USER_HZ (100 ticks/sec per core).
+                    let core_pct = (dp as f64 / 100.0) / delta_elapsed_secs * 100.0;
+                    (core_pct / (cores.max(1) as f64)).clamp(0.0, 100.0)
                 } else {
                     0.0
                 }
@@ -544,6 +606,7 @@ mod imp {
                 0.0
             };
             let proc_cpu_rounded = (proc_cpu * 10.0).round() / 10.0;
+            fallback_cpu_sum += proc_cpu_rounded;
 
             let (name, description, category, is_builder) =
                 classify_process(rp.pid, self_pid, &rp.comm, &rp.cmdline);
@@ -597,11 +660,17 @@ mod imp {
             processes.truncate(cap);
         }
 
+        let effective_cpu_pct = if cpu_percent > 0.0 {
+            cpu_percent
+        } else {
+            fallback_cpu_sum.clamp(0.0, 100.0)
+        };
+
         SysmonSnapshot {
             ok: true,
             supported: true,
             self_pid,
-            cpu_percent: (cpu_percent * 10.0).round() / 10.0,
+            cpu_percent: (effective_cpu_pct * 10.0).round() / 10.0,
             cpu_cores: cores,
             cpu_freq_mhz,
             temp_celsius,
@@ -675,6 +744,17 @@ mod tests {
         let (_, _, c3, is_b) = classify_process(300, 100, "java", "java org.gradle.launcher.daemon.bootstrap.GradleDaemon");
         assert_eq!(c3, "Сборка");
         assert!(is_b);
+
+        let (p1, _, _, _) = classify_process(401, 100, "libproot.so", "libproot.so --cwd=/root/projects/vvv /bin/bash -c flutter build apk");
+        let (p2, _, _, _) = classify_process(402, 100, "libproot.so", "libproot.so --cwd=/root /bin/bash --rcfile /root/.bashrc -i");
+        assert_ne!(p1, p2);
+        assert!(p1.contains("vvv"));
+        assert!(p2.contains("терминал"));
+
+        let (s1, _, _, _) = classify_process(501, 401, "bash", "bash -c flutter build apk");
+        let (s2, _, _, _) = classify_process(502, 402, "bash", "bash --rcfile /root/.bashrc -i");
+        assert!(s1.starts_with("Скрипт:"));
+        assert!(s2.contains("#502"));
     }
 
     #[test]

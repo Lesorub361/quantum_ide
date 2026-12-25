@@ -1,25 +1,25 @@
 {
-  "versionCode": 9082,
-  "versionName": "2.8.2",
-  "notes": "## 2.8.2 — Фикс диалога «Сборка APK завершена» (0 B / APK not found) + тихая Root-установка + все фиксы v2.8.1\n- **Починен диалог «Сборка APK завершена» и App Size Inspector**:\n  - Относительный путь `build/app/outputs/flutter-apk/app-release.apk` теперь автоматически резолвится относительно открытого проекта (и `/root/projects/...` маппится на путь хоста).\n  - Исправлены `Размер: 0 B`, пустая разбивка `0.0%` в инспекторе размера и ошибка `APK file not found` при нажатии «Установить APK» и «Поделиться».\n- **Тихая установка APK через Magisk Root (`su`)** в дополнение к Shizuku (`AndroidAppInstallerService._tryInstallPrivileged`).\n- Включены все фиксы **`v2.8.1`**: async `mounted` проверки (`home_page.dart:3052`, `local_models_screen.dart`), лимит Gradle `-Xmx1536–1792m / 512m` на телефонах ≤6.5 ГБ ОЗУ, удаление жёсткого `ndkVersion` из шаблона Flutter, фикс битых `package.xml` в SDK-алиасах `build-tools/35–36` и `platforms/android-35–36`, автоочистка зависших `dart pub get --example` и удаление дубля `⬇`.",
+  "versionCode": 9083,
+  "versionName": "2.8.3",
+  "notes": "## 2.8.3 — Реальная загрузка CPU по каждому процессу в Диспетчере задач + все фиксы v2.8.1/v2.8.2\n- **Починен Диспетчер задач (`rust/quantum_core/src/sysmon.rs`)**:\n  - На Android 10+ (включая Android 16) SELinux закрывает `/proc/stat`, из-за чего раньше **все** процессы показывали `0.0%` CPU. Теперь Rust-монитор считает реальный процент CPU каждого процесса по разнице тиков `/proc/<pid>/stat` и прошедшему времени (`Instant`) в единой шкале `0–100%` (совпадающей с карточкой CPU сверху).\n  - Убраны непонятные одинаковые строки `PRoot Container` / `Terminal Session`: теперь видно рабочую папку и роль (**`PRoot · vvv (сборка)`**, **`PRoot · ~ (терминал)`**, **`Скрипт: flutter build...`**, **`Терминал (bash · #PID)`**).\n- Включены все фиксы **`v2.8.2`**: авторезолвинг пути APK в диалоге «Сборка APK завершена» и App Size Inspector (убраны `0 B` / `APK file not found`), тихая Root-установка через Magisk `su`, проверки `mounted`, лимит Gradle `-Xmx1536–1792m / 512m` на ≤6.5 ГБ ОЗУ, удаление жёсткого `ndkVersion`, фикс битых `package.xml` в SDK-алиасах, автоочистка `dart pub get --example` и удаление дубля `⬇`.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.2/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.3/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.2/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.3/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.2/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.3/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.2/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.3/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
