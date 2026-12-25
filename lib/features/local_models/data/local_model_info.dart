@@ -18,9 +18,14 @@ class LocalModelInfo {
     this.description,
     this.isLoadedInRam = false,
     this.ramUsageMb = 0,
-    this.contextSize = 2048,
+    this.contextSize = 4096,
+    this.maxOutputTokens = 2048,
     this.threads = 4,
     this.gpuLayers = 0,
+    this.kvCacheType = 'q8_0',
+    this.useMmap = true,
+    this.flashAttention = true,
+    this.cpuMoe = false,
     this.steps = 20,
     this.cfgScale = 7.0,
     this.aspectRatio = '1:1',
@@ -46,8 +51,17 @@ class LocalModelInfo {
   final bool isLoadedInRam;
   final double ramUsageMb;
   final int contextSize;
+  final int maxOutputTokens;
   final int threads;
   final int gpuLayers;
+  /// Quantized KV cache format: `'q8_0'` (2x RAM savings), `'q4_0'` (4x), or `'f16'`.
+  final String kvCacheType;
+  /// Hybrid RAM + Flash/SSD memory mapping (`mmap`) so large GGUFs stream without OOM.
+  final bool useMmap;
+  /// FlashAttention reduces memory usage for long 8K–32K contexts.
+  final bool flashAttention;
+  /// Offload sparse MoE expert tensors to CPU RAM/mmap (for 30B-A3B style models).
+  final bool cpuMoe;
 
   // Local Image Model parameters
   final int steps;
@@ -155,8 +169,13 @@ class LocalModelInfo {
     bool? isLoadedInRam,
     double? ramUsageMb,
     int? contextSize,
+    int? maxOutputTokens,
     int? threads,
     int? gpuLayers,
+    String? kvCacheType,
+    bool? useMmap,
+    bool? flashAttention,
+    bool? cpuMoe,
     int? steps,
     double? cfgScale,
     String? aspectRatio,
@@ -180,8 +199,13 @@ class LocalModelInfo {
         isLoadedInRam: isLoadedInRam ?? this.isLoadedInRam,
         ramUsageMb: ramUsageMb ?? this.ramUsageMb,
         contextSize: contextSize ?? this.contextSize,
+        maxOutputTokens: maxOutputTokens ?? this.maxOutputTokens,
         threads: threads ?? this.threads,
         gpuLayers: gpuLayers ?? this.gpuLayers,
+        kvCacheType: kvCacheType ?? this.kvCacheType,
+        useMmap: useMmap ?? this.useMmap,
+        flashAttention: flashAttention ?? this.flashAttention,
+        cpuMoe: cpuMoe ?? this.cpuMoe,
         steps: steps ?? this.steps,
         cfgScale: cfgScale ?? this.cfgScale,
         aspectRatio: aspectRatio ?? this.aspectRatio,
@@ -206,8 +230,13 @@ class LocalModelInfo {
         'isLoadedInRam': isLoadedInRam,
         'ramUsageMb': ramUsageMb,
         'contextSize': contextSize,
+        'maxOutputTokens': maxOutputTokens,
         'threads': threads,
         'gpuLayers': gpuLayers,
+        'kvCacheType': kvCacheType,
+        'useMmap': useMmap,
+        'flashAttention': flashAttention,
+        'cpuMoe': cpuMoe,
         'steps': steps,
         'cfgScale': cfgScale,
         'aspectRatio': aspectRatio,
@@ -234,9 +263,14 @@ class LocalModelInfo {
         description: json['description'] as String?,
         isLoadedInRam: json['isLoadedInRam'] as bool? ?? false,
         ramUsageMb: (json['ramUsageMb'] as num?)?.toDouble() ?? 0.0,
-        contextSize: json['contextSize'] as int? ?? 2048,
+        contextSize: json['contextSize'] as int? ?? 4096,
+        maxOutputTokens: json['maxOutputTokens'] as int? ?? 2048,
         threads: json['threads'] as int? ?? 4,
         gpuLayers: json['gpuLayers'] as int? ?? 0,
+        kvCacheType: json['kvCacheType'] as String? ?? 'q8_0',
+        useMmap: json['useMmap'] as bool? ?? true,
+        flashAttention: json['flashAttention'] as bool? ?? true,
+        cpuMoe: json['cpuMoe'] as bool? ?? false,
         steps: json['steps'] as int? ?? 20,
         cfgScale: (json['cfgScale'] as num?)?.toDouble() ?? 7.0,
         aspectRatio: json['aspectRatio'] as String? ?? '1:1',

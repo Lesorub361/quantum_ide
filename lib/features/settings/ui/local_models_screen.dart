@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/app/theme/glass_tokens.dart';
 import 'package:quantum_ide/features/local_models/data/local_cluster_service.dart';
+import 'package:quantum_ide/features/local_models/data/local_model_engine.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_store.dart';
 import 'package:quantum_ide/features/local_models/ui/ai_cluster_screen.dart';
@@ -20,6 +21,62 @@ class LocalModelsScreen extends ConsumerStatefulWidget {
 class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
   String? _expandedModelId;
   int _selectedFilterIndex = 0; // 0: All, 1: Chat, 2: Image
+  bool _rustServerRunning = false;
+  int _rustServerPort = 8089;
+  String _rustServerUrl = '';
+  bool _rustServerBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final st = LocalLlamaNativeService.instance.getLiveStatusSync();
+    if (st != null && st.ok) {
+      _rustServerRunning = st.serverRunning;
+      _rustServerPort = st.serverPort > 0 ? st.serverPort : 8089;
+      _rustServerUrl = st.serverRunning && st.serverPort > 0
+          ? 'http://127.0.0.1:${st.serverPort}/v1'
+          : '';
+    }
+  }
+
+  Future<void> _toggleRustLocalServer() async {
+    if (_rustServerBusy) return;
+    setState(() => _rustServerBusy = true);
+    try {
+      final action = _rustServerRunning ? 'stop' : 'start';
+      final res = await LocalLlamaNativeService.instance.controlLocalServer(
+        action: action,
+        port: _rustServerPort,
+      );
+      if (!mounted) return;
+      if (res != null && res.ok) {
+        setState(() {
+          _rustServerRunning = res.running;
+          _rustServerPort = res.port > 0 ? res.port : 8089;
+          _rustServerUrl = res.baseUrl;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              res.running
+                  ? '⚡ Rust OpenAI-сервер запущен: ${res.baseUrl}'
+                  : '⏹️ Встроенный Rust OpenAI-сервер остановлен',
+            ),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('⚠️ ${res?.error ?? 'Rust LLM-движок недоступен'}'),
+            backgroundColor: Colors.redAccent.shade700,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _rustServerBusy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -171,6 +228,161 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
             ),
           ),
           const SizedBox(height: 14),
+
+          // 1B. Embedded Quantum Rust LLM Engine & Zero-Ollama OpenAI Server Card
+          Builder(
+            builder: (context) {
+              final native = LocalLlamaNativeService.instance;
+              final engineOk = native.isSupported;
+              final loadedName = native.loadedModelName;
+              final loadedCtx = native.loadedContextSize;
+              final loadedKv = native.loadedKvCacheType.toUpperCase();
+              return GlassCard(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(AppIcons.zap, size: 17, color: const Color(0xFFF59E0B)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '⚡ RUST AI-ДВИЖОК (QUANTUM_LLM · БЕЗ OLLAMA)',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.6,
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: engineOk
+                                ? const Color(0xFF10B981).withValues(alpha: 0.18)
+                                : tokens.glassBorder,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(
+                            engineOk ? 'RUST NATIVE' : 'UNAVAILABLE',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.bold,
+                              color: engineOk
+                                  ? const Color(0xFF10B981)
+                                  : tokens.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      loadedName != null
+                          ? 'Активна: $loadedName · ${loadedCtx >= 1024 ? '${(loadedCtx / 1024).toStringAsFixed(0)}K' : '$loadedCtx'} ctx · KV $loadedKv${native.loadedUseMmap ? ' · mmap (ОЗУ+Диск)' : ''}${native.loadedFlashAttention ? ' · FlashAttn' : ''}'
+                          : 'Встроенный Rust-движок запускает GGUF-модели напрямую без Ollama: гибридная память mmap (ОЗУ + накопитель), сжатие KV-кэша Q8_0/Q4_0, контекст до 32K и ответы до 8K токенов для больших проектов.',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1.35,
+                        color: tokens.textSecondary,
+                      ),
+                    ),
+                    if (_rustServerRunning && _rustServerUrl.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: const Color(0xFF10B981).withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              AppIcons.globe,
+                              size: 13,
+                              color: Color(0xFF10B981),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'OpenAI API: $_rustServerUrl',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF10B981),
+                                ),
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: () {
+                                Clipboard.setData(
+                                  ClipboardData(text: _rustServerUrl),
+                                );
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('URL скопирован'),
+                                    duration: Duration(seconds: 1),
+                                  ),
+                                );
+                              },
+                              child: const Icon(
+                                AppIcons.copy,
+                                size: 13,
+                                color: Color(0xFF10B981),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                        icon: _rustServerBusy
+                            ? const SizedBox(
+                                width: 13,
+                                height: 13,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : Icon(
+                                _rustServerRunning
+                                    ? AppIcons.stop
+                                    : AppIcons.play,
+                                size: 14,
+                              ),
+                        label: Text(
+                          _rustServerRunning
+                              ? 'Остановить встроенный OpenAI-сервер (:$_rustServerPort)'
+                              : 'Запустить встроенный OpenAI-сервер (:$_rustServerPort · без Ollama)',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        onPressed: engineOk && !_rustServerBusy
+                            ? _toggleRustLocalServer
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 12),
 
           // 2. Multi-Phone AI Cluster & Linux Server Card
           GlassCard(
@@ -673,6 +885,24 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                             ),
                           _buildTag(model.quantization, tokens),
                           _buildTag(model.formattedSize, tokens),
+                          if (model.type != LocalModelType.imageModel) ...[
+                            _buildTag(
+                              '${model.contextSize >= 1024 ? '${model.contextSize ~/ 1024}K' : model.contextSize} ctx',
+                              tokens,
+                            ),
+                            _buildTag(
+                              'KV ${model.kvCacheType.toUpperCase()}',
+                              tokens,
+                            ),
+                            if (model.useMmap)
+                              _buildTag(
+                                'mmap',
+                                tokens,
+                                color: const Color(0xFF38BDF8),
+                                bgColor: const Color(0xFF38BDF8)
+                                    .withValues(alpha: 0.14),
+                              ),
+                          ],
                         ],
                       ),
                     ],
@@ -1102,14 +1332,14 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
               ),
               const SizedBox(height: 10),
 
-              // Chat Specific Settings
+              // Chat Specific Settings (Rust LLM Engine: Context, Max Output, KV Cache, Hybrid mmap)
               if (model.type == LocalModelType.chatGguf ||
                   model.type == LocalModelType.visionGguf ||
                   model.type == LocalModelType.uncensoredGguf) ...[
                 Row(
                   children: [
                     Text(
-                      'Context Window: ${model.contextSize} tokens',
+                      'Контекстное окно: ${model.contextSize} tok',
                       style: TextStyle(
                         fontSize: 11.5,
                         color: tokens.textSecondary,
@@ -1117,20 +1347,105 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                     ),
                     const Spacer(),
                     DropdownButton<int>(
-                      value: model.contextSize,
+                      value: const [2048, 4096, 8192, 16384, 32768]
+                              .contains(model.contextSize)
+                          ? model.contextSize
+                          : 4096,
                       isDense: true,
                       dropdownColor: Theme.of(context).colorScheme.surface,
                       underline: const SizedBox.shrink(),
                       items: const [
-                        DropdownMenuItem(value: 2048, child: Text('2048')),
-                        DropdownMenuItem(value: 4096, child: Text('4096')),
-                        DropdownMenuItem(value: 8192, child: Text('8192')),
+                        DropdownMenuItem(value: 2048, child: Text('2K (2048)')),
+                        DropdownMenuItem(value: 4096, child: Text('4K (4096)')),
+                        DropdownMenuItem(value: 8192, child: Text('8K (8192 · Проекты)')),
+                        DropdownMenuItem(value: 16384, child: Text('16K (16384 · Q4/Q8 KV)')),
+                        DropdownMenuItem(value: 32768, child: Text('32K (32768 · Макс)')),
                       ],
                       onChanged: (val) {
                         if (val != null) {
                           notifier.updateModelConfig(
                             model.id,
                             contextSize: val,
+                          );
+                        }
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Text(
+                      'Макс. длина ответа: ${model.maxOutputTokens} tok',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: tokens.textSecondary,
+                      ),
+                    ),
+                    const Spacer(),
+                    DropdownButton<int>(
+                      value: const [1024, 2048, 4096, 8192]
+                              .contains(model.maxOutputTokens)
+                          ? model.maxOutputTokens
+                          : 2048,
+                      isDense: true,
+                      dropdownColor: Theme.of(context).colorScheme.surface,
+                      underline: const SizedBox.shrink(),
+                      items: const [
+                        DropdownMenuItem(value: 1024, child: Text('1K (Быстро)')),
+                        DropdownMenuItem(value: 2048, child: Text('2K (Стандарт)')),
+                        DropdownMenuItem(value: 4096, child: Text('4K (Многофайловый код)')),
+                        DropdownMenuItem(value: 8192, child: Text('8K (Большие проекты)')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          notifier.updateModelConfig(
+                            model.id,
+                            maxOutputTokens: val,
+                          );
+                        }
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Text(
+                      'Сжатие KV-кэша:',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: tokens.textSecondary,
+                      ),
+                    ),
+                    const Spacer(),
+                    DropdownButton<String>(
+                      value: const ['q8_0', 'q4_0', 'f16']
+                              .contains(model.kvCacheType)
+                          ? model.kvCacheType
+                          : 'q8_0',
+                      isDense: true,
+                      dropdownColor: Theme.of(context).colorScheme.surface,
+                      underline: const SizedBox.shrink(),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'q8_0',
+                          child: Text('Q8_0 (2× меньше ОЗУ)'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'q4_0',
+                          child: Text('Q4_0 (4× меньше · 16K–32K)'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'f16',
+                          child: Text('F16 (Макс. точность)'),
+                        ),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          notifier.updateModelConfig(
+                            model.id,
+                            kvCacheType: val,
                           );
                         }
                       },
@@ -1149,7 +1464,9 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                     ),
                     const Spacer(),
                     DropdownButton<int>(
-                      value: model.threads,
+                      value: const [2, 4, 6, 8].contains(model.threads)
+                          ? model.threads
+                          : 4,
                       isDense: true,
                       dropdownColor: Theme.of(context).colorScheme.surface,
                       underline: const SizedBox.shrink(),
@@ -1182,7 +1499,10 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                     ),
                     const Spacer(),
                     DropdownButton<int>(
-                      value: model.gpuLayers,
+                      value: const [0, 8, 16, 24, 32, 99]
+                              .contains(model.gpuLayers)
+                          ? model.gpuLayers
+                          : 0,
                       isDense: true,
                       dropdownColor: Theme.of(context).colorScheme.surface,
                       underline: const SizedBox.shrink(),
@@ -1192,6 +1512,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                         DropdownMenuItem(value: 16, child: Text(AppLocalizations.of(context)!.scr16Layers09879c)),
                         DropdownMenuItem(value: 24, child: Text(AppLocalizations.of(context)!.scr24Layers3619b2)),
                         DropdownMenuItem(value: 32, child: Text(AppLocalizations.of(context)!.scr32Layers81c43f)),
+                        const DropdownMenuItem(value: 99, child: Text('99 (Auto Max / Metal)')),
                       ],
                       onChanged: (val) {
                         if (val != null) {
@@ -1203,6 +1524,48 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                       },
                     ),
                   ],
+                ),
+                const SizedBox(height: 4),
+                SwitchListTile.adaptive(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Гибридная память mmap (ОЗУ + Накопитель)',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    'Подгружает слои большой модели с SSD/UFS по требованию без OOM',
+                    style: TextStyle(fontSize: 10, color: tokens.textSecondary),
+                  ),
+                  value: model.useMmap,
+                  onChanged: (v) =>
+                      notifier.updateModelConfig(model.id, useMmap: v),
+                ),
+                SwitchListTile.adaptive(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'FlashAttention (экономия ОЗУ на длинном контексте)',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                  ),
+                  value: model.flashAttention,
+                  onChanged: (v) =>
+                      notifier.updateModelConfig(model.id, flashAttention: v),
+                ),
+                SwitchListTile.adaptive(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'MoE CPU Offload (для гигантских MoE-моделей)',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    'Выносит неактивных экспертов в ОЗУ/диск (Qwen3-30B-A3B и др.)',
+                    style: TextStyle(fontSize: 10, color: tokens.textSecondary),
+                  ),
+                  value: model.cpuMoe,
+                  onChanged: (v) =>
+                      notifier.updateModelConfig(model.id, cpuMoe: v),
                 ),
               ],
 

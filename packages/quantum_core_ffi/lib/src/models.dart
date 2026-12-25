@@ -2170,3 +2170,161 @@ class QcWasmExecResult {
     error: j['error']?.toString(),
   );
 }
+
+// ── Native Embedded Rust LLM Engine (`quantum_llm`) ─────────────────────────
+
+class QcLlmStatus {
+  const QcLlmStatus({
+    required this.ok,
+    required this.loaded,
+    required this.modelPath,
+    required this.modelName,
+    required this.sizeBytes,
+    required this.nParams,
+    required this.nLayers,
+    required this.nCtx,
+    required this.nCtxTrain,
+    required this.threads,
+    required this.gpuLayers,
+    required this.useMmap,
+    required this.flashAttention,
+    required this.kvCacheType,
+    required this.cpuMoe,
+    required this.generating,
+    required this.tokensGenerated,
+    required this.promptTokens,
+    required this.tokensPerSec,
+    required this.serverRunning,
+    required this.serverPort,
+    this.error,
+  });
+
+  final bool ok;
+  final bool loaded;
+  final String modelPath;
+  final String modelName;
+  final int sizeBytes;
+  final int nParams;
+  final int nLayers;
+  final int nCtx;
+  final int nCtxTrain;
+  final int threads;
+  final int gpuLayers;
+  final bool useMmap;
+  final bool flashAttention;
+  final String kvCacheType;
+  final bool cpuMoe;
+  final bool generating;
+  final int tokensGenerated;
+  final int promptTokens;
+  final double tokensPerSec;
+  final bool serverRunning;
+  final int serverPort;
+  final String? error;
+
+  factory QcLlmStatus.fromJson(Map<String, dynamic> j) => QcLlmStatus(
+    ok: j['ok'] == true,
+    loaded: j['loaded'] == true,
+    modelPath: j['model_path']?.toString() ?? '',
+    modelName: j['model_name']?.toString() ?? '',
+    sizeBytes: (j['size_bytes'] as num?)?.toInt() ?? 0,
+    nParams: (j['n_params'] as num?)?.toInt() ?? 0,
+    nLayers: (j['n_layers'] as num?)?.toInt() ?? 0,
+    nCtx: (j['n_ctx'] as num?)?.toInt() ?? 0,
+    nCtxTrain: (j['n_ctx_train'] as num?)?.toInt() ?? 0,
+    threads: (j['threads'] as num?)?.toInt() ?? 0,
+    gpuLayers: (j['gpu_layers'] as num?)?.toInt() ?? 0,
+    useMmap: j['use_mmap'] != false,
+    flashAttention: j['flash_attention'] != false,
+    kvCacheType: j['kv_cache_type']?.toString() ?? 'q8_0',
+    cpuMoe: j['cpu_moe'] == true,
+    generating: j['generating'] == true,
+    tokensGenerated: (j['tokens_generated'] as num?)?.toInt() ?? 0,
+    promptTokens: (j['prompt_tokens'] as num?)?.toInt() ?? 0,
+    tokensPerSec: (j['tokens_per_sec'] as num?)?.toDouble() ?? 0.0,
+    serverRunning: j['server_running'] == true,
+    serverPort: (j['server_port'] as num?)?.toInt() ?? 0,
+    error: j['error']?.toString(),
+  );
+}
+
+class QcLlmStartGenResult {
+  const QcLlmStartGenResult({
+    required this.ok,
+    required this.sessionId,
+    this.error,
+  });
+
+  final bool ok;
+  final int sessionId;
+  final String? error;
+
+  factory QcLlmStartGenResult.fromJson(Map<String, dynamic> j) =>
+      QcLlmStartGenResult(
+        ok: j['ok'] == true,
+        sessionId: (j['session_id'] as num?)?.toInt() ?? 0,
+        error: j['error']?.toString(),
+      );
+}
+
+class QcLlmPollGenResult {
+  const QcLlmPollGenResult({
+    required this.ok,
+    required this.sessionId,
+    required this.delta,
+    required this.done,
+    required this.tokensGenerated,
+    required this.promptTokens,
+    required this.tokensPerSec,
+    this.finishReason,
+    this.error,
+  });
+
+  final bool ok;
+  final int sessionId;
+  final String delta;
+  final bool done;
+  final int tokensGenerated;
+  final int promptTokens;
+  final double tokensPerSec;
+  final String? finishReason;
+  final String? error;
+
+  factory QcLlmPollGenResult.fromJson(Map<String, dynamic> j) =>
+      QcLlmPollGenResult(
+        ok: j['ok'] == true,
+        sessionId: (j['session_id'] as num?)?.toInt() ?? 0,
+        delta: j['delta']?.toString() ?? '',
+        done: j['done'] == true,
+        tokensGenerated: (j['tokens_generated'] as num?)?.toInt() ?? 0,
+        promptTokens: (j['prompt_tokens'] as num?)?.toInt() ?? 0,
+        tokensPerSec: (j['tokens_per_sec'] as num?)?.toDouble() ?? 0.0,
+        finishReason: j['finish_reason']?.toString(),
+        error: j['error']?.toString(),
+      );
+}
+
+class QcLlmServerStatus {
+  const QcLlmServerStatus({
+    required this.ok,
+    required this.running,
+    required this.port,
+    required this.baseUrl,
+    this.error,
+  });
+
+  final bool ok;
+  final bool running;
+  final int port;
+  final String baseUrl;
+  final String? error;
+
+  factory QcLlmServerStatus.fromJson(Map<String, dynamic> j) =>
+      QcLlmServerStatus(
+        ok: j['ok'] == true,
+        running: j['running'] == true,
+        port: (j['port'] as num?)?.toInt() ?? 0,
+        baseUrl: j['base_url']?.toString() ?? '',
+        error: j['error']?.toString(),
+      );
+}

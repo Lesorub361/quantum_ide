@@ -1,31 +1,31 @@
 {
-  "versionCode": 9060,
-  "versionName": "2.6.0",
-  "notes": "## 2.6.0 — Rust Engine Architecture (Stage 2) + Local GGUF AI & Task Manager Fixes\n- **13 новых нативных Rust C-ABI функций (всего 58 функций `qc_*` в `libquantum_core`)**:\n  - **Нативный Image Studio (`image_ops.rs`)**: генерация Android mipmaps / Web favicons / OG-изображений, многопоточная Rayon-оптимизация PNG/JPEG, извлечение цветовой палитры, файловый визуальный Pixel Diff и офлайн-арт полностью на Rust (`image` crate).\n  - **Полная замена `archive` и `crypto` (`archive_fs.rs`)**: мгновенный анализ APK/ZIP по центральному каталогу, выборочное чтение записей (AXML/сертификаты/SKILL.md), распаковка `.tar.xz` и Debian `.deb` (`lzma-rs`), потоковый SHA-256 без скачков ОЗУ и MD5/SHA-1/SHA-256 для DevTools.\n  - **Подсветка синтаксиса на Rust для 24 языков (`highlight.rs`)**: добавлены HTML/XML/SVG/Vue, Markdown, PHP, Ruby, Swift, C#, TOML, Dockerfile, INI/Env, Groovy/Gradle, GraphQL + ускорены блоки кода в AI-чате (`code_block.dart`).\n  - **Нативный потоковый протокол (`protocol.rs`)**: Rust-парсер SSE (OpenAI/Anthropic/Gemini) и LSP/MCP Content-Length фреймер.\n  - **Песочница WASM-плагинов (`wasm_runtime.rs`)**: выполнение `.wasm`-плагинов на pure-Rust `wasmi` со строгим лимитом fuel.\n- **Исправления локального ИИ и Диспетчера задач на Android**:\n  - **Локальный GGUF ИИ (`LocalModelEngine`)**: удаляются теги `<turn_context>` и тяжёлый системный агент-промпт, история обрезается под `n_ctx=2048` — малые модели (SmolLM2-360M и др.) больше не повторяют `Active editor file:` и отвечают чётко на русском.\n  - **Диспетчер задач (`SystemStatsNotifier` + `status_bar.dart`)**: загруженная в ОЗУ JNI-модель отображается сверху списка процессов (`AI: <модель>`, бейдж `RAM`, реальный размер в МБ, статус генерации `tok/s`, выгрузка из ОЗУ одной кнопкой).\n- **Удалено ещё 5 тяжёлых Dart-пакетов из `pubspec.yaml`**: `image`, `archive`, `crypto`, `dio_smart_retry`, `http` (всего удалено 9 тяжёлых пакетов за этапы 1–2).",
+  "versionCode": 9070,
+  "versionName": "2.7.0",
+  "notes": "## 2.7.0 — Собственный встроенный Rust LLM-движок (`quantum_llm` · без Ollama)\n- **Встроенный Rust AI-движок в `libquantum_core` (`llm_engine.rs`, 8 новых C-ABI функций `qc_llm_*`, всего 73 функции `qc_*`)**:\n  - Запускает `.gguf` модели напрямую внутри QuantumIDE на **Android, Linux, Windows, macOS (Apple Metal) и iOS** — без установки Ollama, без PRoot и без плагина `llama_flutter_android`.\n  - **Большое контекстное окно (`2K / 4K / 8K / 16K / 32K`) и длинные ответы (`1K / 2K / 4K / 8K`)** для создания многофайловых проектов офлайн.\n  - **Сжатие KV-кэша (`Q8_0` — 2× меньше ОЗУ, `Q4_0` — 4× меньше ОЗУ, `F16`) + FlashAttention** и автоматический fallback при нехватке памяти.\n  - **Гибридная память `mmap` (ОЗУ + накопитель SSD/UFS)** и **MoE CPU Offload** (`add_cpu_moe_override`) — большие модели подгружаются с накопителя без OOM-вылетов.\n  - **Нативные GGUF chat-шаблоны + потоковый декодер UTF-8** для чистой кириллицы и эмодзи + мгновенная отмена генерации.\n  - **Встроенный pure-Rust OpenAI-совместимый HTTP-сервер (`http://127.0.0.1:8089/v1`)** с поддержкой `/v1/chat/completions` (SSE streaming), `/v1/models` и `/health`.\n- **Удалён `llama_flutter_android`** из `pubspec.yaml` (что также чинит сборку **iOS**, ранее падавшую на его Metal-шейдере).\n- **Диспетчер задач**: отображает активную модель с бейджем `RUST AI`, реальным окном контекста, типом KV-кэша (`Q8_0`/`Q4_0`) и флагом `mmap`.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.6.0/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.7.0/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.6.0/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.7.0/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.6.0/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.7.0/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.6.0/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.7.0/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "2.6.0",
-  "buildNumber": 9060,
-  "tag_name": "v2.6.0",
-  "releaseNotes": "Релиз v2.6.0 (Rust Engine Stage 2): нативный Rust Image Studio, полная миграция archive+xz+crypto на Rust, 24 языка подсветки, SSE/LSP парсер, WASM-песочница wasmi, фикс ответов локального GGUF ИИ (<turn_context>) и отображение локальной нейросети в Диспетчере задач."
+  "version": "2.7.0",
+  "buildNumber": 9070,
+  "tag_name": "v2.7.0",
+  "releaseNotes": "Релиз v2.7.0: собственный встроенный Rust LLM-движок quantum_llm внутри libquantum_core (контекст до 32K, ответы до 8K, KV-кэш Q8_0/Q4_0, FlashAttention, гибридная память mmap, MoE CPU Offload, встроенный OpenAI-сервер :8089 без Ollama) и полное удаление llama_flutter_android."
 }

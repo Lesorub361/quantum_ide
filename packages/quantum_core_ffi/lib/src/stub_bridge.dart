@@ -394,4 +394,50 @@ class QuantumCoreBridge {
     List<int> argsI32 = const [],
     int maxFuel = 10000000,
   }) async => null;
+
+  // ── Native Embedded Rust LLM Engine (`quantum_llm`) ───────────────────────
+
+  Future<QcLlmStatus?> llmLoad({
+    required String modelPath,
+    int nCtx = 4096,
+    int nBatch = 512,
+    int threads = 4,
+    int gpuLayers = 0,
+    bool useMmap = true,
+    bool useMlock = false,
+    String kvCacheType = 'q8_0',
+    bool flashAttention = true,
+    bool cpuMoe = false,
+  }) async => null;
+
+  Future<QcLlmStatus?> llmUnload() async => null;
+
+  QcLlmStatus? llmStatusSync() => null;
+
+  Future<bool> llmClearContext() async => false;
+
+  Future<QcLlmStartGenResult?> llmStartGen({
+    required List<Map<String, String>> messages,
+    String? promptOverride,
+    int maxTokens = 2048,
+    double temperature = 0.7,
+    double topP = 0.9,
+    int topK = 40,
+    double repeatPenalty = 1.12,
+    int? seed,
+    List<String> stopSequences = const [],
+  }) async => null;
+
+  Future<QcLlmPollGenResult?> llmPollGen({
+    required int sessionId,
+    int waitMs = 45,
+  }) async => null;
+
+  bool llmStopGenSync() => false;
+
+  Future<QcLlmServerStatus?> llmServerControl({
+    required String action,
+    int port = 8089,
+    bool bindAll = false,
+  }) async => null;
 }

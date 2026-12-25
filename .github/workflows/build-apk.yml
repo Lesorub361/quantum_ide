@@ -117,7 +117,7 @@ jobs:
       - name: Build static ruri-arm64 binary (RuriOSS/ruri)
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+          sudo apt-get install -y -qq gcc-aarch64-linux-gnu libc6-dev-arm64-cross cmake ninja-build clang libclang-dev
           git clone --depth 1 https://github.com/RuriOSS/ruri.git /tmp/ruri-src
           mkdir -p assets/bin
           aarch64-linux-gnu-gcc -static -DRURI_CORE_ONLY -O2 -w \
@@ -144,11 +144,13 @@ jobs:
         run: |
           export ANDROID_NDK_HOME="${ANDROID_HOME}/ndk/28.2.13676358"
           export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
+          export ANDROID_NDK="$ANDROID_NDK_HOME"
           echo "Using NDK: $ANDROID_NDK_HOME"
           mkdir -p android/app/src/main/jniLibs
           cd rust/quantum_core
           cargo test --release
           cargo ndk \
+            -p 26 \
             -t arm64-v8a \
             -t armeabi-v7a \
             -t x86_64 \

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:llama_flutter_android/llama_flutter_android.dart' as llama;
 import 'package:path_provider/path_provider.dart';
 import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/models/chat_models.dart';
@@ -193,114 +192,170 @@ class LocalStopTokenFilter {
   }
 }
 
-/// Singleton manager for native llama.cpp offline execution on Android.
+/// Singleton manager for QuantumIDE's embedded native Rust LLM engine (`quantum_llm`).
+///
+/// Runs directly inside `libquantum_core` via `llama-cpp-2` on Android, Linux,
+/// Windows, macOS (with Apple Metal), and iOS — zero Ollama or external binaries required.
 class LocalLlamaNativeService {
   LocalLlamaNativeService._();
   static final LocalLlamaNativeService instance = LocalLlamaNativeService._();
 
-  /// Virtual process ID displayed in Task Manager for the in-process JNI model.
+  /// Virtual process ID displayed in Task Manager for the in-process Rust LLM engine.
   static const int virtualTaskPid = -1001;
 
-  llama.LlamaController? _controller;
   String? _loadedModelId;
   String? _loadedModelPath;
   String? _loadedModelName;
   int _loadedModelSizeBytes = 0;
+  int _loadedContextSize = 0;
+  int _loadedThreads = 4;
+  int _loadedGpuLayers = 0;
+  String _loadedKvCacheType = 'q8_0';
+  bool _loadedUseMmap = true;
+  bool _loadedFlashAttention = true;
+  bool _loadedCpuMoe = false;
   bool _isGenerating = false;
   double _lastTokensPerSec = 0.0;
   String? _lastLoadError;
   bool _isInitializing = false;
+  bool _serverRunning = false;
+  int _serverPort = 0;
+  String _serverBaseUrl = '';
 
-  llama.LlamaController get controller {
-    _controller ??= llama.LlamaController();
-    return _controller!;
-  }
-
-  bool get isAndroid => Platform.isAndroid;
+  bool get isSupported => !kIsWeb && QuantumCoreBridge.instance.isAvailable;
+  bool get isAndroid => !kIsWeb && Platform.isAndroid;
   String? get loadedModelId => _loadedModelId;
   String? get loadedModelPath => _loadedModelPath;
   String? get loadedModelName => _loadedModelName;
   int get loadedModelSizeBytes => _loadedModelSizeBytes;
+  int get loadedContextSize => _loadedContextSize;
+  int get loadedThreads => _loadedThreads;
+  int get loadedGpuLayers => _loadedGpuLayers;
+  String get loadedKvCacheType => _loadedKvCacheType;
+  bool get loadedUseMmap => _loadedUseMmap;
+  bool get loadedFlashAttention => _loadedFlashAttention;
+  bool get loadedCpuMoe => _loadedCpuMoe;
   bool get isGenerating => _isGenerating;
   double get lastTokensPerSec => _lastTokensPerSec;
   String? get lastLoadError => _lastLoadError;
+  bool get serverRunning => _serverRunning;
+  int get serverPort => _serverPort;
+  String get serverBaseUrl => _serverBaseUrl;
 
-  /// Loads a GGUF model into memory using native llama.cpp runtime.
+  QcLlmStatus? getLiveStatusSync() {
+    if (!isSupported) return null;
+    final st = QuantumCoreBridge.instance.llmStatusSync();
+    if (st != null && st.ok) {
+      _serverRunning = st.serverRunning;
+      _serverPort = st.serverPort;
+      _serverBaseUrl = st.serverRunning && st.serverPort > 0
+          ? 'http://127.0.0.1:${st.serverPort}/v1'
+          : '';
+      if (st.loaded && _loadedModelPath == null) {
+        _loadedModelPath = st.modelPath;
+        _loadedModelName = st.modelName;
+        _loadedModelSizeBytes = st.sizeBytes;
+        _loadedContextSize = st.nCtx;
+        _loadedThreads = st.threads;
+        _loadedGpuLayers = st.gpuLayers;
+        _loadedKvCacheType = st.kvCacheType;
+        _loadedUseMmap = st.useMmap;
+        _loadedFlashAttention = st.flashAttention;
+        _loadedCpuMoe = st.cpuMoe;
+      }
+    }
+    return st;
+  }
+
+  bool _matchesLoadedConfig(LocalModelInfo model, String effectivePath) {
+    if (_loadedModelPath != effectivePath) return false;
+    final safeGpu = Platform.isAndroid ? 0 : model.gpuLayers.clamp(0, 999);
+    return _loadedContextSize == model.contextSize.clamp(512, 32768) &&
+        _loadedThreads == model.threads.clamp(1, 16) &&
+        _loadedGpuLayers == safeGpu &&
+        _loadedKvCacheType == model.kvCacheType &&
+        _loadedUseMmap == model.useMmap &&
+        _loadedFlashAttention == model.flashAttention &&
+        _loadedCpuMoe == model.cpuMoe;
+  }
+
+  /// Loads a GGUF model into the embedded Rust LLM engine (`mmap` + quantized KV cache).
   Future<bool> loadModel(LocalModelInfo model) async {
-    if (!isAndroid) return true; // Graceful fallback for non-Android / tests
-
-    final effectivePath = model.effectiveFilePath;
     _lastLoadError = null;
-    final file = File(effectivePath);
-    if (!file.existsSync()) {
-      _lastLoadError = 'Файл модели не найден: $effectivePath';
-      LogService.log('[LocalLlama] $_lastLoadError');
+    if (!isSupported) {
+      _lastLoadError = 'Нативный Rust LLM-движок недоступен на этой платформе.';
       return false;
     }
 
-    // Check if already loaded
-    if (_loadedModelPath == effectivePath && _controller != null) {
-      try {
-        final isLoaded = await _controller!.isModelLoaded();
-        if (isLoaded) {
-          await clearContext();
-          return true;
-        }
-      } catch (_) {}
+    final effectivePath = model.effectiveFilePath;
+    final file = File(effectivePath);
+    if (!file.existsSync()) {
+      _lastLoadError = 'Файл модели не найден: $effectivePath';
+      LogService.log('[RustLLM] $_lastLoadError');
+      return false;
+    }
+
+    // Already loaded with identical parameters -> reuse cleanly
+    if (_matchesLoadedConfig(model, effectivePath)) {
+      final live = getLiveStatusSync();
+      if (live != null && live.loaded && live.modelPath == effectivePath) {
+        await clearContext();
+        return true;
+      }
     }
 
     if (_isInitializing) return false;
     _isInitializing = true;
 
     try {
-      // Safely dispose old controller instance
-      if (_controller != null) {
-        try {
-          await _controller!.dispose();
-        } catch (_) {}
-        _controller = null;
-      }
+      final safeThreads = model.threads.clamp(1, 16);
+      final safeContext = model.contextSize.clamp(512, 32768);
+      final safeBatch = safeContext >= 8192 ? 512 : 256;
+      // On Android we build CPU ARM64 NEON (no Vulkan loader in APK); on macOS Metal is built-in.
+      final safeGpuLayers = Platform.isAndroid ? 0 : model.gpuLayers.clamp(0, 999);
 
-      final newController = llama.LlamaController();
-      _controller = newController;
+      final res = await QuantumCoreBridge.instance.llmLoad(
+        modelPath: effectivePath,
+        nCtx: safeContext,
+        nBatch: safeBatch,
+        threads: safeThreads,
+        gpuLayers: safeGpuLayers,
+        useMmap: model.useMmap,
+        useMlock: false,
+        kvCacheType: model.kvCacheType,
+        flashAttention: model.flashAttention,
+        cpuMoe: model.cpuMoe,
+      );
 
-      final safeThreads = min(4, max(1, model.threads));
-      final safeContext = min(2048, max(512, model.contextSize));
-
-      try {
-        await newController.loadModel(
-          modelPath: effectivePath,
-          threads: safeThreads,
-          contextSize: safeContext,
-          gpuLayers: 0, // Explicit 0 = pure CPU ARM NEON (never pass null, which triggers GPU auto-detect)
-        );
-      } catch (loadErr) {
-        LogService.log(
-          '[LocalLlama] First load attempt failed ($loadErr), retrying with minimal config',
-        );
-        await newController.loadModel(
-          modelPath: effectivePath,
-          threads: 2,
-          contextSize: 512,
-          gpuLayers: 0,
-        );
+      if (res == null || !res.ok || !res.loaded) {
+        _lastLoadError = res?.error ?? 'Rust LLM-движок не смог загрузить модель';
+        LogService.log('[RustLLM] Load error: $_lastLoadError');
+        return false;
       }
 
       _loadedModelId = model.id;
       _loadedModelPath = effectivePath;
       _loadedModelName = model.name;
-      try {
-        _loadedModelSizeBytes = file.lengthSync();
-      } catch (_) {
-        _loadedModelSizeBytes = model.fileSizeBytes;
-      }
-      await clearContext();
+      _loadedModelSizeBytes = res.sizeBytes > 0
+          ? res.sizeBytes
+          : (file.existsSync() ? file.lengthSync() : model.fileSizeBytes);
+      _loadedContextSize = res.nCtx > 0 ? res.nCtx : safeContext;
+      _loadedThreads = res.threads > 0 ? res.threads : safeThreads;
+      _loadedGpuLayers = res.gpuLayers;
+      _loadedKvCacheType = res.kvCacheType;
+      _loadedUseMmap = res.useMmap;
+      _loadedFlashAttention = res.flashAttention;
+      _loadedCpuMoe = res.cpuMoe;
 
-      LogService.log('[LocalLlama] Successfully loaded GGUF model: $effectivePath');
+      LogService.log(
+        '[RustLLM] Loaded ${model.name} (n_ctx=$_loadedContextSize, kv=$_loadedKvCacheType, '
+        'mmap=$_loadedUseMmap, fa=$_loadedFlashAttention, threads=$_loadedThreads, '
+        'gpu=$_loadedGpuLayers, cpu_moe=$_loadedCpuMoe)',
+      );
       return true;
     } catch (e) {
       _lastLoadError = '$e';
-      LogService.log('[LocalLlama] Error loading model: $e');
+      LogService.log('[RustLLM] Exception loading model: $e');
       return false;
     } finally {
       _isInitializing = false;
@@ -309,36 +364,55 @@ class LocalLlamaNativeService {
 
   /// Clears KV cache to ensure clean generation state.
   Future<void> clearContext() async {
-    if (!isAndroid) return;
+    if (!isSupported) return;
     try {
-      await controller.clearContext();
+      await QuantumCoreBridge.instance.llmClearContext();
     } catch (_) {}
   }
 
-  /// Unloads the model and frees RAM memory.
+  /// Unloads the model and frees RAM/mmap buffers.
   Future<void> unload() async {
-    if (!isAndroid) return;
-    if (_controller != null) {
+    if (isSupported) {
       try {
-        await _controller!.dispose();
+        await QuantumCoreBridge.instance.llmUnload();
       } catch (_) {}
-      _controller = null;
     }
     _loadedModelId = null;
     _loadedModelPath = null;
     _loadedModelName = null;
     _loadedModelSizeBytes = 0;
+    _loadedContextSize = 0;
     _isGenerating = false;
     _lastTokensPerSec = 0.0;
   }
 
-  /// Stops in-flight token generation.
+  /// Stops in-flight token generation immediately via atomic flag.
   Future<void> stop() async {
     _isGenerating = false;
-    if (!isAndroid) return;
+    if (!isSupported) return;
     try {
-      await _controller?.stop();
+      QuantumCoreBridge.instance.llmStopGenSync();
     } catch (_) {}
+  }
+
+  /// Starts/stops/queries the built-in pure-Rust OpenAI-compatible HTTP server (zero Ollama).
+  Future<QcLlmServerStatus?> controlLocalServer({
+    required String action,
+    int port = 8089,
+    bool bindAll = false,
+  }) async {
+    if (!isSupported) return null;
+    final st = await QuantumCoreBridge.instance.llmServerControl(
+      action: action,
+      port: port,
+      bindAll: bindAll,
+    );
+    if (st != null && st.ok) {
+      _serverRunning = st.running;
+      _serverPort = st.port;
+      _serverBaseUrl = st.baseUrl;
+    }
+    return st;
   }
 
   void setGeneratingState(bool active, {double? tokensPerSec}) {
@@ -348,26 +422,79 @@ class LocalLlamaNativeService {
     }
   }
 
-  /// Streams tokens for prompt.
-  Stream<String> generateStream(
-    String prompt, {
-    int maxTokens = 512,
+  /// Streams structured chat inference directly from the embedded Rust LLM engine.
+  Stream<QcLlmPollGenResult> generateChatStream({
+    required List<Map<String, String>> messages,
+    String? promptOverride,
+    int maxTokens = 2048,
     double temperature = 0.7,
     double topP = 0.9,
     int topK = 40,
-    double repeatPenalty = 1.1,
-  }) {
-    if (!isAndroid || _controller == null) {
-      return Stream.value('');
+    double repeatPenalty = 1.12,
+    List<String> stopSequences = const [],
+  }) async* {
+    if (!isSupported) {
+      throw StateError('Rust LLM engine is not available on this platform');
     }
-    return controller.generate(
-      prompt: prompt,
+
+    final started = await QuantumCoreBridge.instance.llmStartGen(
+      messages: messages,
+      promptOverride: promptOverride,
       maxTokens: maxTokens,
       temperature: temperature,
       topP: topP,
       topK: topK,
       repeatPenalty: repeatPenalty,
+      stopSequences: stopSequences,
     );
+    if (started == null || !started.ok || started.sessionId <= 0) {
+      throw StateError(
+        started?.error ?? 'Failed to start Rust LLM inference session',
+      );
+    }
+
+    final sid = started.sessionId;
+    while (true) {
+      final poll = await QuantumCoreBridge.instance.llmPollGen(
+        sessionId: sid,
+        waitMs: 45,
+      );
+      if (poll == null) {
+        throw StateError('Rust LLM polling returned null');
+      }
+      if (!poll.ok && poll.error != null && poll.error!.isNotEmpty) {
+        throw StateError(poll.error!);
+      }
+      if (poll.delta.isNotEmpty || poll.done) {
+        yield poll;
+      }
+      if (poll.done) break;
+    }
+  }
+
+  /// Legacy plain-prompt token stream wrapper backed by our Rust LLM engine.
+  Stream<String> generateStream(
+    String prompt, {
+    int maxTokens = 2048,
+    double temperature = 0.7,
+    double topP = 0.9,
+    int topK = 40,
+    double repeatPenalty = 1.12,
+  }) async* {
+    if (!isSupported) return;
+    await for (final poll in generateChatStream(
+      messages: const [],
+      promptOverride: prompt,
+      maxTokens: maxTokens,
+      temperature: temperature,
+      topP: topP,
+      topK: topK,
+      repeatPenalty: repeatPenalty,
+    )) {
+      if (poll.delta.isNotEmpty) {
+        yield poll.delta;
+      }
+    }
   }
 }
 
@@ -470,14 +597,16 @@ class LocalAIProvider implements AIProvider {
       return;
     }
 
-    // On Linux/Desktop OR for large/Vision cluster GGUF models, route directly
-    // to a local/cluster `llama-server` OpenAI-compatible endpoint if running.
-    final needsLlamaServer = kIsWeb ||
-        !Platform.isAndroid ||
-        model.isClusterModel ||
+    // Route Vision (--mmproj) models or explicitly active multi-phone RPC cluster
+    // sessions to external `llama-server` on :8080 if running.
+    // All standard & large GGUF chat/coding models run natively inside our own
+    // embedded Rust LLM engine (`quantum_llm`) on Android, Linux, Windows, macOS & iOS!
+    final preferExternalServer =
+        kIsWeb ||
+        !LocalLlamaNativeService.instance.isSupported ||
         model.isVision ||
-        model.fileSizeBytes > 3200 * 1024 * 1024;
-    if (needsLlamaServer) {
+        model.isClusterModel;
+    if (preferExternalServer) {
       final serverUrl = await _probeLocalLlamaServer();
       if (serverUrl != null) {
         final proxy = OpenAiCompatibleProvider(
@@ -489,94 +618,133 @@ class LocalAIProvider implements AIProvider {
         yield* proxy.streamMessage(request);
         return;
       }
-      if (kIsWeb || !Platform.isAndroid) {
+      if (kIsWeb || !LocalLlamaNativeService.instance.isSupported || model.isVision) {
         yield TextDeltaEvent(
-          '⚠️ **Локальный сервер `llama-server` не запущен (${Platform.operatingSystem})**\n\n'
-          'Модель **${model.name}** готова на диске (`$effectivePath`).\n\n'
-          '### 🚀 Как запустить локально (Linux / Кластер):\n'
-          '1. Откройте **Настройки → AI → AI-Кластер и Локальный сервер** (или кнопку **«Кластер»** в провайдерах AI).\n'
-          '2. Если `llama-server` ещё не установлен — нажмите **«Установить llama.cpp + RPC (1 клик)»**.\n'
-          '3. Выберите **${model.name}** и нажмите **«Запустить локальный llama-server»**!',
+          model.isVision
+              ? '⚠️ **Для Vision-модели (${model.name}) нужен локальный сервер с `--mmproj`**\n\n'
+                'Откройте **Настройки → Локальные модели → AI-Кластер** и запустите локальный сервер.'
+              : '⚠️ **Нативный Rust LLM-движок недоступен на платформе ${kIsWeb ? 'Web' : Platform.operatingSystem}**\n\n'
+                'Запустите локальный OpenAI-совместимый сервер на `http://127.0.0.1:8080/v1` или используйте нативную сборку QuantumIDE.',
         );
         yield const StreamDoneEvent();
         return;
       }
     }
 
-    // Ensure model is loaded in memory (Android native llama.cpp in-process)
-    final isLoaded = LocalLlamaNativeService.instance.loadedModelPath == effectivePath;
-    if (!isLoaded) {
-      final success = await LocalLlamaNativeService.instance.loadModel(
+    // Ensure model is loaded into our embedded Rust LLM engine with current config
+    final native = LocalLlamaNativeService.instance;
+    final needsReload =
+        native.loadedModelPath != effectivePath ||
+        native.loadedContextSize != model.contextSize.clamp(512, 32768) ||
+        native.loadedKvCacheType != model.kvCacheType ||
+        native.loadedUseMmap != model.useMmap ||
+        native.loadedFlashAttention != model.flashAttention ||
+        native.loadedCpuMoe != model.cpuMoe;
+    if (needsReload) {
+      final success = await native.loadModel(
         model.copyWith(filePath: effectivePath),
       );
       if (!success) {
-        yield const StreamErrorEvent(
-          'Failed to load GGUF model into device memory. Ensure device has enough free RAM.',
+        final reason = native.lastLoadError;
+        yield StreamErrorEvent(
+          reason != null && reason.isNotEmpty
+              ? 'Rust LLM не смог загрузить модель: $reason'
+              : 'Failed to load GGUF model into Rust LLM engine. Try lowering Context Window or switching KV Cache to Q4_0.',
         );
         return;
       }
     } else {
-      // Clear context before each new query turn to prevent context corruption
-      await LocalLlamaNativeService.instance.clearContext();
+      await native.clearContext();
     }
 
-    // Sanitize messages for compact on-device GGUF models (n_ctx <= 2048):
-    // strip IDE `<turn_context>...</turn_context>` metadata blocks and replace
-    // the massive multi-KB agent system prompt so small models (360M–3B) reply
-    // directly instead of overflowing context or echoing XML tags.
-    final cleanMessages = _sanitizeMessagesForCompactGguf(
+    final effectiveCtx = native.loadedContextSize > 0
+        ? native.loadedContextSize
+        : model.contextSize.clamp(512, 32768);
+    final effectiveSizeBytes = native.loadedModelSizeBytes > 0
+        ? native.loadedModelSizeBytes
+        : model.fileSizeBytes;
+    final isCompactModel =
+        effectiveSizeBytes > 0 &&
+        effectiveSizeBytes < 700 * 1024 * 1024 &&
+        effectiveCtx <= 4096;
+
+    // Adapt conversation budget to the actual context window (2K..32K) so larger
+    // coding models can read full files and generate complete multi-file projects,
+    // while always stripping internal `<turn_context>` XML wrappers.
+    final maxHistoryChars = (effectiveCtx * 2.4).round().clamp(2400, 96000);
+    final maxPerMsgChars = isCompactModel
+        ? 1400
+        : (effectiveCtx * 1.4).round().clamp(4000, 48000);
+    final maxTurns = isCompactModel ? 6 : 24;
+
+    final cleanMessages = _sanitizeMessagesForLocalEngine(
       request.messages,
-      maxHistoryChars: 2800,
+      maxHistoryChars: maxHistoryChars,
+      maxPerMsgChars: maxPerMsgChars,
+      maxTurns: maxTurns,
+      codingProjectMode: !isCompactModel,
     );
 
-    // Format prompt using appropriate chat template for the loaded model
-    final formattedPrompt = LocalPromptFormatter.format(
-      messages: cleanMessages,
-      modelNameOrPath: '${model.name} ${model.filePath}',
-      fallbackSystemPrompt:
-          'You are Quantum IDE Local AI, a helpful and concise assistant. '
-          'Answer directly in the same language as the user (reply in Russian if the user writes in Russian). '
-          'Never output XML metadata tags.',
-    );
+    final structuredMsgs = [
+      for (final m in cleanMessages)
+        {
+          'role': m.role == MessageRole.system
+              ? 'system'
+              : (m.role == MessageRole.assistant ? 'assistant' : 'user'),
+          'content': m.content,
+        },
+    ];
+
+    final maxAllowedByCtx = (effectiveCtx - 256).clamp(256, 8192);
+    final desiredOutput = model.maxOutputTokens.clamp(256, 8192);
+    final effectiveMaxTokens = min(desiredOutput, maxAllowedByCtx);
 
     // Bind cancellation token
     request.cancelToken?.whenCancel.then((_) {
-      LocalLlamaNativeService.instance.stop();
+      native.stop();
     });
 
     final stopwatch = Stopwatch()..start();
     var tokenCount = 0;
+    var realPromptTokens = 0;
+    var realCompletionTokens = 0;
     final stopFilter = LocalStopTokenFilter();
     var isFirstYield = true;
-    LocalLlamaNativeService.instance.setGeneratingState(true);
+    native.setGeneratingState(true);
 
     try {
-      final tokenStream = LocalLlamaNativeService.instance.generateStream(
-        formattedPrompt,
-        maxTokens: min(request.params.maxTokens, 768),
-        temperature: request.params.temperature.clamp(0.1, 0.9),
+      final pollStream = native.generateChatStream(
+        messages: structuredMsgs,
+        maxTokens: effectiveMaxTokens,
+        temperature: request.params.temperature.clamp(0.05, 1.2),
         topP: request.params.topP,
         topK: 40,
-        repeatPenalty: 1.18,
+        repeatPenalty: isCompactModel ? 1.15 : 1.10,
       );
 
-      await for (final rawToken in tokenStream) {
-        if (request.cancelToken?.isCancelled ?? false) break;
+      await for (final poll in pollStream) {
+        if (request.cancelToken?.isCancelled ?? false) {
+          await native.stop();
+          break;
+        }
+        if (poll.promptTokens > 0) realPromptTokens = poll.promptTokens;
+        if (poll.tokensGenerated > 0) realCompletionTokens = poll.tokensGenerated;
 
-        final processed = stopFilter.processToken(rawToken);
+        if (poll.delta.isEmpty) continue;
+
+        final processed = stopFilter.processToken(poll.delta);
         if (stopFilter.isStopped) {
           if (processed != null && processed.isNotEmpty) {
             yield TextDeltaEvent(processed);
             tokenCount++;
           }
-          await LocalLlamaNativeService.instance.stop();
+          await native.stop();
           break;
         }
 
         if (processed != null && processed.isNotEmpty) {
           var cleanToken = processed;
           if (isFirstYield) {
-            // Strip any accidental leading role prefix echo or model identifiers
             cleanToken = cleanToken.replaceFirst(
               RegExp(
                 r'^(<\|im_start\|>assistant\s*|<\|start_header_id\|>assistant<\|end_header_id\|>\s*|Assistant:\s*|PocketStrike:\s*|AI:\s*|<start_of_turn>model\s*|model\s*\n*|<turn_context>[\s\S]*?</turn_context>\s*)',
@@ -593,15 +761,16 @@ class LocalAIProvider implements AIProvider {
             yield TextDeltaEvent(cleanToken);
             tokenCount++;
             final curSec = stopwatch.elapsedMilliseconds / 1000.0;
-            if (curSec > 0.12 && tokenCount % 2 == 0) {
-              final tps = tokenCount / curSec;
-              LocalLlamaNativeService.instance.setGeneratingState(
-                true,
-                tokensPerSec: tps,
-              );
+            final tps = poll.tokensPerSec > 0
+                ? poll.tokensPerSec
+                : (curSec > 0.12 ? tokenCount / curSec : 0.0);
+            if (tps > 0 && tokenCount % 2 == 0) {
+              native.setGeneratingState(true, tokensPerSec: tps);
               yield SpeedMetricsEvent(
                 tokensPerSecond: tps,
-                tokenCount: tokenCount,
+                tokenCount: realCompletionTokens > 0
+                    ? realCompletionTokens
+                    : tokenCount,
                 latencyMs: stopwatch.elapsedMilliseconds,
               );
             }
@@ -615,25 +784,30 @@ class LocalAIProvider implements AIProvider {
         tokenCount++;
       }
     } catch (e) {
-      yield StreamErrorEvent('Local GGUF execution error: $e');
+      yield StreamErrorEvent('Rust LLM execution error: $e');
       return;
     } finally {
-      LocalLlamaNativeService.instance.setGeneratingState(false);
+      native.setGeneratingState(false);
       stopwatch.stop();
     }
 
+    final finalTokens = realCompletionTokens > 0 ? realCompletionTokens : tokenCount;
     final totalSec = stopwatch.elapsedMilliseconds / 1000.0;
-    if (totalSec > 0 && tokenCount > 0) {
+    if (totalSec > 0 && finalTokens > 0) {
+      final finalTps = finalTokens / totalSec;
+      native.setGeneratingState(false, tokensPerSec: finalTps);
       yield SpeedMetricsEvent(
-        tokensPerSecond: tokenCount / totalSec,
-        tokenCount: tokenCount,
+        tokensPerSecond: finalTps,
+        tokenCount: finalTokens,
         latencyMs: stopwatch.elapsedMilliseconds,
       );
     }
 
     yield UsageEvent(UsageInfo(
-      promptTokens: request.messages.fold<int>(0, (acc, m) => acc + (m.content.length ~/ 4)),
-      completionTokens: tokenCount,
+      promptTokens: realPromptTokens > 0
+          ? realPromptTokens
+          : cleanMessages.fold<int>(0, (acc, m) => acc + (m.content.length ~/ 4)),
+      completionTokens: finalTokens,
     ));
     yield const StreamDoneEvent();
   }
@@ -652,9 +826,12 @@ class LocalAIProvider implements AIProvider {
       .replaceAll(_strayTurnContextRe, '')
       .trim();
 
-  static List<ChatMessage> _sanitizeMessagesForCompactGguf(
+  static List<ChatMessage> _sanitizeMessagesForLocalEngine(
     List<ChatMessage> messages, {
-    int maxHistoryChars = 2800,
+    int maxHistoryChars = 6000,
+    int maxPerMsgChars = 4000,
+    int maxTurns = 16,
+    bool codingProjectMode = false,
   }) {
     final cleanedTurns = <ChatMessage>[];
     for (final m in messages) {
@@ -672,35 +849,42 @@ class LocalAIProvider implements AIProvider {
         ChatMessage(
           id: m.id,
           role: m.role,
-          content: cleaned.length > 1400
-              ? '${cleaned.substring(0, 1400)}…'
+          content: cleaned.length > maxPerMsgChars
+              ? '${cleaned.substring(0, maxPerMsgChars)}…'
               : cleaned,
         ),
       );
     }
 
-    // Keep only the most recent clean turns fitting within compact KV budget
+    // Keep most recent clean turns fitting within the active KV context budget
     final selected = <ChatMessage>[];
     var used = 0;
     for (var i = cleanedTurns.length - 1; i >= 0; i--) {
       final msg = cleanedTurns[i];
       if (selected.isNotEmpty &&
           (used + msg.content.length > maxHistoryChars ||
-              selected.length >= 6)) {
+              selected.length >= maxTurns)) {
         break;
       }
       selected.add(msg);
       used += msg.content.length;
     }
 
+    final sysPrompt = codingProjectMode
+        ? 'You are Quantum IDE Local AI powered by an embedded Rust LLM engine. '
+          'You are an expert software architect and full-stack developer capable of designing and writing complete multi-file projects, clean production code, and clear explanations. '
+          'Always reply in the same language as the user (reply in Russian if the user writes in Russian). '
+          'When generating a project or multiple files, clearly specify each file path and provide full working code without placeholders or truncation. '
+          'Never output raw XML metadata tags like <turn_context>.'
+        : 'You are Quantum IDE Local AI, a helpful and concise assistant. '
+          'Answer directly in the same language as the user (reply in Russian if the user writes in Russian). '
+          'Never output XML tags like <turn_context>.';
+
     return [
-      const ChatMessage(
+      ChatMessage(
         id: 'local_sys',
         role: MessageRole.system,
-        content:
-            'You are Quantum IDE Local AI, a helpful and concise assistant. '
-            'Answer directly in the same language as the user (reply in Russian if the user writes in Russian). '
-            'Never output XML tags like <turn_context>.',
+        content: sysPrompt,
       ),
       ...selected.reversed,
     ];

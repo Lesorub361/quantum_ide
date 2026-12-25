@@ -1562,7 +1562,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                                                           BorderRadius.circular(3),
                                                     ),
                                                     child: Text(
-                                                      'RAM',
+                                                      'RUST AI',
                                                       style: GoogleFonts.inter(
                                                         fontSize: 8.5,
                                                         fontWeight:
@@ -1577,7 +1577,7 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                                             const SizedBox(height: 1),
                                             Text(
                                               proc.pid < 0
-                                                  ? 'JNI · ${proc.threads}T · ${proc.description}'
+                                                  ? 'RUST · ${proc.threads}T · ${proc.description}'
                                                   : 'PID ${proc.pid} · ${proc.threads}T · ${proc.description}',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,

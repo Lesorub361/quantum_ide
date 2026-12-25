@@ -553,18 +553,22 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
     final appCpuPercent =
         processes.where((p) => p.pid == pid).fold<double>(0, (a, p) => a + p.cpuPercent);
 
-    // Inject in-process Android Local GGUF AI engine (llama.cpp JNI) into Task Manager
-    // because JNI weights live inside `com.example.quantum_ide` without a separate OS PID.
-    final loadedModelPath = LocalLlamaNativeService.instance.loadedModelPath;
+    // Inject in-process embedded Rust LLM engine (`quantum_llm`) into Task Manager
+    // because native weights live inside `libquantum_core` without a separate OS PID.
+    final nativeLlm = LocalLlamaNativeService.instance;
+    final loadedModelPath = nativeLlm.loadedModelPath;
     if (loadedModelPath != null && loadedModelPath.isNotEmpty) {
-      final modelName =
-          LocalLlamaNativeService.instance.loadedModelName ?? 'Local GGUF AI';
-      final modelBytes = LocalLlamaNativeService.instance.loadedModelSizeBytes;
-      final generating = LocalLlamaNativeService.instance.isGenerating;
-      final tps = LocalLlamaNativeService.instance.lastTokensPerSec;
+      final modelName = nativeLlm.loadedModelName ?? 'Local GGUF AI';
+      final modelBytes = nativeLlm.loadedModelSizeBytes;
+      final generating = nativeLlm.isGenerating;
+      final tps = nativeLlm.lastTokensPerSec;
+      final nCtx = nativeLlm.loadedContextSize;
+      final ctxLabel = nCtx >= 1024 ? '${nCtx ~/ 1024}K' : '$nCtx';
+      final kvLabel = nativeLlm.loadedKvCacheType.toUpperCase();
+      final mmapTag = nativeLlm.loadedUseMmap ? ' · mmap' : '';
       final statusDesc = generating
-          ? 'Локальный GGUF ИИ · Генерация ответа${tps > 0 ? ' (${tps.toStringAsFixed(1)} tok/s)' : ''}'
-          : 'Локальный GGUF ИИ · Загружен в ОЗУ (llama.cpp JNI)';
+          ? 'Rust LLM · Генерация${tps > 0 ? ' (${tps.toStringAsFixed(1)} tok/s)' : ''} · $ctxLabel · $kvLabel$mmapTag'
+          : 'Rust LLM · $ctxLabel ctx · $kvLabel KV$mmapTag';
       final aiEntry = SystemProcessItem(
         pid: LocalLlamaNativeService.virtualTaskPid,
         ppid: pid,
@@ -575,7 +579,7 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
             ? double.parse((appCpuPercent > 1.0 ? appCpuPercent : 35.0).toStringAsFixed(1))
             : 0.1,
         rssBytes: modelBytes > 0 ? modelBytes : 256 * 1024 * 1024,
-        threads: 4,
+        threads: nativeLlm.loadedThreads > 0 ? nativeLlm.loadedThreads : 4,
         procState: generating ? 'R' : 'S',
         command: loadedModelPath,
       );

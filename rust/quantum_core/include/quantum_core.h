@@ -241,6 +241,16 @@ char* qc_lsp_frame_extract_json(const uint8_t* data, size_t len);
 char* qc_wasm_inspect_json(const char* wasm_path);
 char* qc_wasm_exec_json(const char* request_json);
 
+/** Native embedded Rust GGUF LLM engine (llama-cpp-2 + Q8_0/Q4_0 KV + mmap + MoE + OpenAI HTTP server). */
+char* qc_llm_load_json(const char* request_json);
+char* qc_llm_unload_json(void);
+char* qc_llm_status_json(void);
+char* qc_llm_clear_context_json(void);
+char* qc_llm_start_gen_json(const char* request_json);
+char* qc_llm_poll_gen_json(uint64_t session_id, uint32_t wait_ms);
+char* qc_llm_stop_gen_json(void);
+char* qc_llm_server_control_json(const char* request_json);
+
 #ifdef __cplusplus
 }
 #endif

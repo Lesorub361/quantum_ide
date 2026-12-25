@@ -129,7 +129,8 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           quantization: 'Q4_K_M',
           isLoadedInRam: false,
           ramUsageMb: 1380,
-          contextSize: 2048,
+          contextSize: 4096,
+          maxOutputTokens: 4096,
           threads: 4,
           gpuLayers: 0,
           description: '💻 Qwen2.5-Coder 1.5B (1.04 GB) — best balance of Dart/Flutter/Rust/Python code quality and speed on Android.',
@@ -147,7 +148,8 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           quantization: 'Q4_K_M',
           isLoadedInRam: false,
           ramUsageMb: 2450,
-          contextSize: 4096,
+          contextSize: 8192,
+          maxOutputTokens: 4096,
           threads: 4,
           gpuLayers: 0,
           description: '💻 Qwen2.5-Coder 3B (1.96 GB) — strong offline coding model for refactoring, debugging, and architecture (6+ GB RAM).',
@@ -168,6 +170,7 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           isLoadedInRam: false,
           ramUsageMb: 5400,
           contextSize: 8192,
+          maxOutputTokens: 4096,
           threads: 6,
           gpuLayers: 99,
           description: '🚀 Qwen2.5-Coder 7B (4.36 GB) — pro-grade coding model for Linux PC, 8+ GB phones, or 2-phone RPC cluster.',
@@ -830,18 +833,27 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
         }
 
         final fileSizeNow = file.lengthSync();
-        if (!kIsWeb &&
-            Platform.isAndroid &&
-            (targetModel.isClusterModel ||
-                targetModel.type == LocalModelType.visionGguf ||
-                fileSizeNow > 3200 * 1024 * 1024)) {
+        // Vision models need `--mmproj` on `llama-server`. Large text/coding GGUFs
+        // can now load directly inside our Rust LLM engine when `mmap` is enabled!
+        if (targetModel.type == LocalModelType.visionGguf) {
           state = state.copyWith(
             isLoadingModel: false,
             clearLoadingModelId: true,
             errorMessage:
-                'Модель "${targetModel.name}" (${(fileSizeNow / (1024 * 1024 * 1024)).toStringAsFixed(1)} ГБ) '
-                'предназначена для запуска через AI-Кластер / локальный llama-server (встроенный in-process движок вызовет OOM). '
-                'Откройте «AI-Кластер» и нажмите «Запустить на кластере».',
+                'Vision-модель "${targetModel.name}" требует проектор `--mmproj` и запускается через «AI-Кластер / Локальный сервер».',
+          );
+          return;
+        }
+        if (!kIsWeb &&
+            Platform.isAndroid &&
+            !targetModel.useMmap &&
+            fileSizeNow > 3200 * 1024 * 1024) {
+          state = state.copyWith(
+            isLoadingModel: false,
+            clearLoadingModelId: true,
+            errorMessage:
+                'Модель "${targetModel.name}" (${(fileSizeNow / (1024 * 1024 * 1024)).toStringAsFixed(1)} ГБ) слишком велика для полной загрузки в RAM. '
+                'Включите «Гибридная память mmap» в настройках модели (и KV-кэш Q4_0), чтобы подгружать слои прямо с накопителя!',
           );
           return;
         }
@@ -941,19 +953,29 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
     await _saveModels(updated);
   }
 
-  /// Updates parameters for a model (Context size, CPU threads, GPU layers).
+  /// Updates parameters for a model (Context size, max output, KV cache, mmap, FlashAttention, CPU threads, GPU layers).
   Future<void> updateModelConfig(
     String modelId, {
     int? contextSize,
+    int? maxOutputTokens,
     int? threads,
     int? gpuLayers,
+    String? kvCacheType,
+    bool? useMmap,
+    bool? flashAttention,
+    bool? cpuMoe,
   }) async {
     final updated = state.models.map((m) {
       if (m.id == modelId) {
         return m.copyWith(
           contextSize: contextSize ?? m.contextSize,
+          maxOutputTokens: maxOutputTokens ?? m.maxOutputTokens,
           threads: threads ?? m.threads,
           gpuLayers: gpuLayers ?? m.gpuLayers,
+          kvCacheType: kvCacheType ?? m.kvCacheType,
+          useMmap: useMmap ?? m.useMmap,
+          flashAttention: flashAttention ?? m.flashAttention,
+          cpuMoe: cpuMoe ?? m.cpuMoe,
         );
       }
       return m;

@@ -552,6 +552,37 @@ class _PersistentRustWorker {
           args[0] as String,
           (bb, p) => bb.qc_wasm_exec_json(p),
         );
+      case 'llmLoad':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_llm_load_json(p),
+        );
+      case 'llmUnload':
+        return _readAndFree(b, b.qc_llm_unload_json());
+      case 'llmStatus':
+        return _readAndFree(b, b.qc_llm_status_json());
+      case 'llmClearContext':
+        return _readAndFree(b, b.qc_llm_clear_context_json());
+      case 'llmStartGen':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_llm_start_gen_json(p),
+        );
+      case 'llmPollGen':
+        return _readAndFree(
+          b,
+          b.qc_llm_poll_gen_json(args[0] as int, args[1] as int),
+        );
+      case 'llmStopGen':
+        return _readAndFree(b, b.qc_llm_stop_gen_json());
+      case 'llmServerControl':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_llm_server_control_json(p),
+        );
       default:
         return null;
     }
@@ -570,12 +601,16 @@ class QuantumCoreBridge {
 
   _PersistentRustWorker? _computeWorker;
   _PersistentRustWorker? _adbWorker;
+  _PersistentRustWorker? _llmWorker;
 
   _PersistentRustWorker _getComputeWorker() =>
       _computeWorker ??= _PersistentRustWorker(_overrideLibraryPath);
 
   _PersistentRustWorker _getAdbWorker() =>
       _adbWorker ??= _PersistentRustWorker(_overrideLibraryPath);
+
+  _PersistentRustWorker _getLlmWorker() =>
+      _llmWorker ??= _PersistentRustWorker(_overrideLibraryPath);
 
   /// Optional explicit `.so` / `.dylib` / `.dll` path (useful in tests/dev).
   void configureLibraryPath(String? path) {
@@ -585,8 +620,10 @@ class QuantumCoreBridge {
     _highlightSymbolMissing = false;
     _computeWorker?.dispose();
     _adbWorker?.dispose();
+    _llmWorker?.dispose();
     _computeWorker = null;
     _adbWorker = null;
+    _llmWorker = null;
   }
 
   QuantumCoreBindings? _ensureBindings() {
@@ -1957,6 +1994,179 @@ class QuantumCoreBridge {
       );
       if (raw == null) return null;
       return QcWasmExecResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ── Native Embedded Rust LLM Engine (`quantum_llm`) ───────────────────────
+
+  Future<QcLlmStatus?> llmLoad({
+    required String modelPath,
+    int nCtx = 4096,
+    int nBatch = 512,
+    int threads = 4,
+    int gpuLayers = 0,
+    bool useMmap = true,
+    bool useMlock = false,
+    String kvCacheType = 'q8_0',
+    bool flashAttention = true,
+    bool cpuMoe = false,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'model_path': modelPath,
+      'n_ctx': nCtx,
+      'n_batch': nBatch,
+      'threads': threads,
+      'gpu_layers': gpuLayers,
+      'use_mmap': useMmap,
+      'use_mlock': useMlock,
+      'kv_cache_type': kvCacheType,
+      'flash_attention': flashAttention,
+      'cpu_moe': cpuMoe,
+    });
+    try {
+      final raw = await _getLlmWorker().request<String>('llmLoad', [payload]);
+      if (raw == null) return null;
+      return QcLlmStatus.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<QcLlmStatus?> llmUnload() async {
+    if (!isAvailable) return null;
+    try {
+      final raw = await _getLlmWorker().request<String>('llmUnload', const []);
+      if (raw == null) return null;
+      return QcLlmStatus.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  QcLlmStatus? llmStatusSync() {
+    final b = _ensureBindings();
+    if (b == null) return null;
+    try {
+      final outPtr = b.qc_llm_status_json();
+      if (outPtr == ffi.nullptr) return null;
+      final raw = outPtr.cast<Utf8>().toDartString();
+      b.qc_free_string(outPtr);
+      return QcLlmStatus.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<bool> llmClearContext() async {
+    if (!isAvailable) return false;
+    try {
+      final raw = await _getLlmWorker().request<String>(
+        'llmClearContext',
+        const [],
+      );
+      if (raw == null) return false;
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      return j['ok'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<QcLlmStartGenResult?> llmStartGen({
+    required List<Map<String, String>> messages,
+    String? promptOverride,
+    int maxTokens = 2048,
+    double temperature = 0.7,
+    double topP = 0.9,
+    int topK = 40,
+    double repeatPenalty = 1.12,
+    int? seed,
+    List<String> stopSequences = const [],
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'messages': messages,
+      if (promptOverride != null && promptOverride.isNotEmpty)
+        'prompt_override': promptOverride,
+      'max_tokens': maxTokens,
+      'temperature': temperature,
+      'top_p': topP,
+      'top_k': topK,
+      'repeat_penalty': repeatPenalty,
+      if (seed != null) 'seed': seed,
+      if (stopSequences.isNotEmpty) 'stop_sequences': stopSequences,
+    });
+    try {
+      final raw = await _getLlmWorker().request<String>(
+        'llmStartGen',
+        [payload],
+      );
+      if (raw == null) return null;
+      return QcLlmStartGenResult.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<QcLlmPollGenResult?> llmPollGen({
+    required int sessionId,
+    int waitMs = 45,
+  }) async {
+    if (!isAvailable) return null;
+    try {
+      final raw = await _getLlmWorker().request<String>(
+        'llmPollGen',
+        [sessionId, waitMs],
+      );
+      if (raw == null) return null;
+      return QcLlmPollGenResult.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool llmStopGenSync() {
+    final b = _ensureBindings();
+    if (b == null) return false;
+    try {
+      final outPtr = b.qc_llm_stop_gen_json();
+      if (outPtr == ffi.nullptr) return false;
+      final raw = outPtr.cast<Utf8>().toDartString();
+      b.qc_free_string(outPtr);
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      return j['stopped'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<QcLlmServerStatus?> llmServerControl({
+    required String action,
+    int port = 8089,
+    bool bindAll = false,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'action': action,
+      'port': port,
+      'bind_all': bindAll,
+    });
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'llmServerControl',
+        [payload],
+      );
+      if (raw == null) return null;
+      return QcLlmServerStatus.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
     } catch (_) {
       return null;
     }

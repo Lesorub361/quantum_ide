@@ -1,8 +1,8 @@
 [package]
 name = "quantum_core"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
-description = "High-performance native Rust IDE engine for QuantumIDE (ripgrep search, nucleo fuzzy, polyglot AST/diagnostics, similar diff & smart edit, ropey text buffers, pure-Rust git, zlib/zip/tar/xz archive & FS, native PNG/JPEG/WebP image studio, compressed atomic KV storage, vte terminal parser, SSE/LSP framing, sandboxed wasmi WASM plugin runtime, sysmon, LAN cluster)."
+description = "High-performance native Rust IDE & embedded LLM engine for QuantumIDE (embedded GGUF llama-cpp-2 engine with Q8_0/Q4_0 KV cache + mmap + MoE offload + OpenAI HTTP server, ripgrep search, nucleo fuzzy, polyglot AST/diagnostics, similar diff & smart edit, ropey text buffers, pure-Rust git, zlib/zip/tar/xz archive & FS, native PNG/JPEG/WebP image studio, compressed atomic KV storage, vte terminal parser, SSE/LSP framing, sandboxed wasmi WASM plugin runtime, sysmon, LAN cluster)."
 license = "MIT"
 
 [lib]
@@ -17,6 +17,8 @@ grep-regex = "0.1"
 grep-searcher = "0.1"
 ignore = "0.4"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+llama-cpp-2 = { version = "0.1.161", default-features = false }
+llama-cpp-sys-2 = { version = "0.1.161", default-features = false }
 lzma-rs = "0.3"
 nucleo-matcher = "0.3"
 rayon = "1.10"
@@ -30,6 +32,9 @@ tar = "0.4"
 vte = "0.15"
 wasmi = "0.40"
 zip = { version = "2.2", default-features = false, features = ["deflate"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+llama-cpp-2 = { version = "0.1.161", default-features = false, features = ["android-static-stdcxx"] }
 
 [profile.release]
 opt-level = 3

@@ -11,6 +11,7 @@ pub mod git_engine;
 pub mod highlight;
 pub mod image_ops;
 pub mod intel;
+pub mod llm_engine;
 pub mod protocol;
 pub mod rope_doc;
 pub mod search;
@@ -936,6 +937,90 @@ pub unsafe extern "C" fn qc_wasm_exec_json(request_json: *const c_char) -> *mut 
         match serde_json::from_str::<wasm_runtime::WasmExecRequest>(raw) {
             Ok(req) => json_ok(&wasm_runtime::run_wasm_exec(req)),
             Err(e) => json_err(&format!("Invalid WASM exec request JSON: {e}")),
+        }
+    })
+}
+
+// ── Native Embedded Rust LLM Engine (`quantum_llm` via llama-cpp-2) ─────────
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_llm_load_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<llm_engine::LlmLoadRequest>(raw) {
+            Ok(req) => json_ok(&llm_engine::run_llm_load(req)),
+            Err(e) => json_err(&format!("Invalid LLM load request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn qc_llm_unload_json() -> *mut c_char {
+    ffi_guard(|| json_ok(&llm_engine::run_llm_unload()))
+}
+
+#[no_mangle]
+pub extern "C" fn qc_llm_status_json() -> *mut c_char {
+    ffi_guard(|| json_ok(&llm_engine::current_status()))
+}
+
+#[no_mangle]
+pub extern "C" fn qc_llm_clear_context_json() -> *mut c_char {
+    ffi_guard(|| {
+        #[derive(Serialize)]
+        struct Resp {
+            ok: bool,
+        }
+        json_ok(&Resp {
+            ok: llm_engine::run_llm_clear_context(),
+        })
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_llm_start_gen_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<llm_engine::LlmStartGenRequest>(raw) {
+            Ok(req) => json_ok(&llm_engine::run_llm_start_gen(req)),
+            Err(e) => json_err(&format!("Invalid LLM start gen request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn qc_llm_poll_gen_json(session_id: u64, wait_ms: u32) -> *mut c_char {
+    ffi_guard(|| json_ok(&llm_engine::run_llm_poll_gen(session_id, wait_ms as u64)))
+}
+
+#[no_mangle]
+pub extern "C" fn qc_llm_stop_gen_json() -> *mut c_char {
+    ffi_guard(|| {
+        #[derive(Serialize)]
+        struct Resp {
+            ok: bool,
+            stopped: bool,
+        }
+        json_ok(&Resp {
+            ok: true,
+            stopped: llm_engine::run_llm_stop_gen(),
+        })
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_llm_server_control_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<llm_engine::LlmServerControlRequest>(raw) {
+            Ok(req) => json_ok(&llm_engine::run_llm_server_control(req)),
+            Err(e) => json_err(&format!("Invalid LLM server control request JSON: {e}")),
         }
     })
 }

@@ -38,7 +38,12 @@ jobs:
           workspaces: rust/quantum_core
 
       - name: Build Rust quantum_core (Windows x64)
-        run: cargo build --release --manifest-path rust/quantum_core/Cargo.toml
+        shell: pwsh
+        run: |
+          if (Test-Path "C:\Program Files\LLVM\bin\libclang.dll") {
+            $env:LIBCLANG_PATH = "C:\Program Files\LLVM\bin"
+          }
+          cargo build --release --manifest-path rust/quantum_core/Cargo.toml
 
       - name: Get dependencies
         run: flutter pub get
@@ -75,6 +80,9 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
+          if (Test-Path "C:\Program Files\LLVM\bin\libclang.dll") {
+            $env:LIBCLANG_PATH = "C:\Program Files\LLVM\bin"
+          }
           cargo build --release --target aarch64-pc-windows-msvc --manifest-path rust/quantum_core/Cargo.toml
           if (Test-Path "build\windows\arm64\runner\Release") {
             if (Test-Path "rust\quantum_core\target\aarch64-pc-windows-msvc\release\quantum_core.dll") {

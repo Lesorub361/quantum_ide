@@ -724,4 +724,69 @@ class QuantumCoreBindings {
   >('qc_wasm_exec_json');
   late final _qc_wasm_exec_json = _qc_wasm_exec_jsonPtr
       .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  // ── Native Embedded Rust LLM Engine ───────────────────────────────────────
+
+  ffi.Pointer<ffi.Char> qc_llm_load_json(ffi.Pointer<ffi.Char> request_json) =>
+      _qc_llm_load_json(request_json);
+  late final _qc_llm_load_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_llm_load_json');
+  late final _qc_llm_load_json = _qc_llm_load_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_llm_unload_json() => _qc_llm_unload_json();
+  late final _qc_llm_unload_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function()>
+  >('qc_llm_unload_json');
+  late final _qc_llm_unload_json = _qc_llm_unload_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function()>();
+
+  ffi.Pointer<ffi.Char> qc_llm_status_json() => _qc_llm_status_json();
+  late final _qc_llm_status_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function()>
+  >('qc_llm_status_json');
+  late final _qc_llm_status_json = _qc_llm_status_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function()>();
+
+  ffi.Pointer<ffi.Char> qc_llm_clear_context_json() =>
+      _qc_llm_clear_context_json();
+  late final _qc_llm_clear_context_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function()>
+  >('qc_llm_clear_context_json');
+  late final _qc_llm_clear_context_json = _qc_llm_clear_context_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function()>();
+
+  ffi.Pointer<ffi.Char> qc_llm_start_gen_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_llm_start_gen_json(request_json);
+  late final _qc_llm_start_gen_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_llm_start_gen_json');
+  late final _qc_llm_start_gen_json = _qc_llm_start_gen_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_llm_poll_gen_json(int session_id, int wait_ms) =>
+      _qc_llm_poll_gen_json(session_id, wait_ms);
+  late final _qc_llm_poll_gen_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Uint64, ffi.Uint32)>
+  >('qc_llm_poll_gen_json');
+  late final _qc_llm_poll_gen_json = _qc_llm_poll_gen_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(int, int)>();
+
+  ffi.Pointer<ffi.Char> qc_llm_stop_gen_json() => _qc_llm_stop_gen_json();
+  late final _qc_llm_stop_gen_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function()>
+  >('qc_llm_stop_gen_json');
+  late final _qc_llm_stop_gen_json = _qc_llm_stop_gen_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function()>();
+
+  ffi.Pointer<ffi.Char> qc_llm_server_control_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_llm_server_control_json(request_json);
+  late final _qc_llm_server_control_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_llm_server_control_json');
+  late final _qc_llm_server_control_json = _qc_llm_server_control_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
 }
