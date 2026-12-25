@@ -598,10 +598,16 @@ class LocalAIProvider implements AIProvider {
       return;
     }
 
-    // Route Vision (--mmproj) models or explicitly active multi-phone RPC cluster
-    // sessions to external `llama-server` on :8080 if running.
-    // All standard & large GGUF chat/coding models run natively inside our own
-    // embedded Rust LLM engine (`quantum_llm`) on Android, Linux, Windows, macOS & iOS!
+    // Route Vision (--mmproj) models with image attachments or explicitly active
+    // multi-phone RPC cluster sessions to external `llama-server` on :8080 if running.
+    // Pure-text prompts on Vision GGUFs (e.g. Qwen2.5-VL-3B) can fall right through
+    // to our embedded Rust LLM engine (`quantum_llm`) when no server is running!
+    final requestHasImages = request.messages.any(
+      (m) =>
+          m.imageDataUrls.isNotEmpty ||
+          m.attachments.any((a) => a.mimeType.startsWith('image/')),
+    );
+    final needsVisionServer = model.isVision && requestHasImages;
     final preferExternalServer =
         kIsWeb ||
         !LocalLlamaNativeService.instance.isSupported ||
@@ -619,11 +625,14 @@ class LocalAIProvider implements AIProvider {
         yield* proxy.streamMessage(request);
         return;
       }
-      if (kIsWeb || !LocalLlamaNativeService.instance.isSupported || model.isVision) {
+      if (kIsWeb || !LocalLlamaNativeService.instance.isSupported || needsVisionServer) {
+        final mmprojPath = model.effectiveMmprojPath;
         yield TextDeltaEvent(
-          model.isVision
-              ? '⚠️ **Для Vision-модели (${model.name}) нужен локальный сервер с `--mmproj`**\n\n'
-                'Откройте **Настройки → Локальные модели → AI-Кластер** и запустите локальный сервер.'
+          needsVisionServer
+              ? '⚠️ **Для анализа изображений через Vision-модель (${model.name}) нужен локальный сервер с `--mmproj`**\n\n'
+                '${mmprojPath != null ? 'Проектор уже скачан: `$mmprojPath`\n\n' : ''}'
+                'Откройте **Настройки → Локальные модели → AI-Кластер** и запустите локальный сервер. '
+                'Для **обычных текстовых запросов** (без фото) уберите вложения — встроенный Rust-движок ответит офлайн.'
               : '⚠️ **Нативный Rust LLM-движок недоступен на платформе ${kIsWeb ? 'Web' : Platform.operatingSystem}**\n\n'
                 'Запустите локальный OpenAI-совместимый сервер на `http://127.0.0.1:8080/v1` или используйте нативную сборку QuantumIDE.',
         );

@@ -901,17 +901,9 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
         }
 
         final fileSizeNow = file.lengthSync();
-        // Vision models need `--mmproj` on `llama-server`. Large text/coding GGUFs
-        // can now load directly inside our Rust LLM engine when `mmap` is enabled!
-        if (targetModel.type == LocalModelType.visionGguf) {
-          state = state.copyWith(
-            isLoadingModel: false,
-            clearLoadingModelId: true,
-            errorMessage:
-                'Vision-модель "${targetModel.name}" требует проектор `--mmproj` и запускается через «AI-Кластер / Локальный сервер».',
-          );
-          return;
-        }
+        // Vision GGUFs (e.g. Qwen2.5-VL) can still load into our embedded Rust LLM
+        // engine for offline text/coding prompts; image attachments require `--mmproj`
+        // on `llama-server`. Large GGUFs load directly when `mmap` is enabled!
         if (!kIsWeb &&
             Platform.isAndroid &&
             !targetModel.useMmap &&
