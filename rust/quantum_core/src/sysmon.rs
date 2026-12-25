@@ -98,6 +98,41 @@ fn classify_process(
             true,
         );
     }
+    if exe == "sh" || exe == "bash" || exe == "zsh" || exe == "dash" || exe == "ash" {
+        if let Some(pos) = effective.find(" -c ") {
+            let cmd_preview: String = effective[pos + 4..]
+                .trim()
+                .trim_matches('"')
+                .trim_matches('\'')
+                .chars()
+                .take(28)
+                .collect();
+            let short = if cmd_preview.is_empty() {
+                exe.clone()
+            } else {
+                cmd_preview
+            };
+            return (
+                format!("Скрипт: {short}"),
+                format!("Команда {exe} -c · PID {pid}"),
+                "Терминал".to_string(),
+                false,
+            );
+        }
+        let is_interactive_shell = effective.split_whitespace().count() == 1
+            || lower.contains("--rcfile")
+            || lower.contains(" -i")
+            || lower.contains(" --login")
+            || lower.ends_with(" -l");
+        if is_interactive_shell {
+            return (
+                format!("Терминал ({exe} · #{pid})"),
+                format!("Интерактивная оболочка {exe} · PID {pid}"),
+                "Терминал".to_string(),
+                false,
+            );
+        }
+    }
     if lower.contains("gradledaemon")
         || lower.contains("gradlew")
         || lower.contains("gradle-launcher")
@@ -237,34 +272,6 @@ fn classify_process(
             "Python Runtime".to_string(),
             "Интерпретатор Python".to_string(),
             "Среда выполнения".to_string(),
-            false,
-        );
-    }
-    if exe == "sh" || exe == "bash" || exe == "zsh" || exe == "dash" || exe == "ash" {
-        if let Some(pos) = effective.find(" -c ") {
-            let cmd_preview: String = effective[pos + 4..]
-                .trim()
-                .trim_matches('"')
-                .trim_matches('\'')
-                .chars()
-                .take(28)
-                .collect();
-            let short = if cmd_preview.is_empty() {
-                exe.clone()
-            } else {
-                cmd_preview
-            };
-            return (
-                format!("Скрипт: {short}"),
-                format!("Команда {exe} -c · PID {pid}"),
-                "Терминал".to_string(),
-                false,
-            );
-        }
-        return (
-            format!("Терминал ({exe} · #{pid})"),
-            format!("Интерактивная оболочка {exe} · PID {pid}"),
-            "Терминал".to_string(),
             false,
         );
     }
