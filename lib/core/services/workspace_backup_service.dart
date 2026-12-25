@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 
 class EnvVaultHelper {
   static Map<String, String> parseEnv(String raw) {
@@ -154,6 +155,33 @@ class WorkspaceBackupService {
     );
     await targetDir.create(recursive: true);
 
+    final wsName = p.basename(workspacePath).replaceAll(RegExp(r'[^\w\-]+'), '_');
+    final zipPath = p.join(targetDir.path, '${wsName}_backup_${_timestamp()}.zip');
+
+    if (QuantumCoreBridge.instance.isAvailable) {
+      final rust = await QuantumCoreBridge.instance.zipCreate(
+        sources: [workspacePath],
+        outputZip: zipPath,
+        baseDir: workspacePath,
+        excludeDirs: excludedDirs.toList(),
+        excludeRelPaths: const [
+          '.quantum/backups',
+          '.quantum/checkpoints',
+          '.quantum/previews',
+        ],
+        maxSingleFileBytes: _maxSingleFileBytes,
+        compressionLevel: 5,
+      );
+      if (rust != null && rust.ok) {
+        return BackupResult(
+          zipPath: zipPath,
+          fileCount: rust.fileCount,
+          sourceBytes: rust.sourceBytes,
+          zipBytes: rust.zipBytes,
+        );
+      }
+    }
+
     final archive = Archive();
     var fileCount = 0;
     var sourceBytes = 0;
@@ -187,8 +215,6 @@ class WorkspaceBackupService {
 
     await walk(wsDir);
     final encoded = ZipEncoder().encode(archive);
-    final wsName = p.basename(workspacePath).replaceAll(RegExp(r'[^\w\-]+'), '_');
-    final zipPath = p.join(targetDir.path, '${wsName}_backup_${_timestamp()}.zip');
     final outFile = File(zipPath);
     await outFile.writeAsBytes(encoded);
     return BackupResult(
@@ -232,6 +258,17 @@ class WorkspaceBackupService {
     }
     final target = Directory(targetDir);
     await target.create(recursive: true);
+
+    if (QuantumCoreBridge.instance.isAvailable) {
+      final rust = await QuantumCoreBridge.instance.zipExtract(
+        zipPath: zipPath,
+        targetDir: target.path,
+      );
+      if (rust != null && rust.ok) {
+        return rust.extractedFiles;
+      }
+    }
+
     final canonicalTarget = p.normalize(p.absolute(target.path));
     final bytes = await zipFile.readAsBytes();
     final archive = ZipDecoder().decodeBytes(bytes);

@@ -1,12 +1,6 @@
-import 'dart:io';
-import 'dart:math' as math;
-import 'dart:typed_data';
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -39,9 +33,6 @@ class KeyboardSoundService {
   static bool _hapticEnabled = true;
   static bool _initialized = false;
 
-  static final Map<KeyboardSwitchType, String> _filePathCache = {};
-  static final AudioPlayer _player = AudioPlayer();
-
   static KeyboardSwitchType get currentSwitch => _currentSwitch;
   static bool get hapticEnabled => _hapticEnabled;
 
@@ -57,35 +48,6 @@ class KeyboardSoundService {
         );
       }
       _hapticEnabled = prefs.getBool(_prefKeyHaptic) ?? true;
-
-      // Pre-synthesize and save to cache files (SoundPool on Android requires file sources for LOW_LATENCY)
-      final tempDir = await getTemporaryDirectory();
-      final soundDir = Directory(p.join(tempDir.path, 'quantum_sounds'));
-      if (!await soundDir.exists()) {
-        await soundDir.create(recursive: true);
-      }
-
-      const configs = {
-        KeyboardSwitchType.cherryBlue: (freq: 2600.0, decay: 190.0, durationMs: 25, filename: 'click_cherry.wav'),
-        KeyboardSwitchType.holyPanda: (freq: 750.0, decay: 90.0, durationMs: 35, filename: 'click_panda.wav'),
-        KeyboardSwitchType.linearRed: (freq: 420.0, decay: 120.0, durationMs: 20, filename: 'click_linear.wav'),
-      };
-
-      for (final entry in configs.entries) {
-        final file = File(p.join(soundDir.path, entry.value.filename));
-        if (!await file.exists() || (await file.length()) == 0) {
-          final bytes = _createClickWav(
-            freq: entry.value.freq,
-            decay: entry.value.decay,
-            durationMs: entry.value.durationMs,
-          );
-          await file.writeAsBytes(bytes);
-        }
-        _filePathCache[entry.key] = file.path;
-      }
-
-      await _player.setPlayerMode(PlayerMode.lowLatency);
-      await _player.setVolume(0.85);
       _initialized = true;
     } catch (_) {}
   }
@@ -102,59 +64,31 @@ class KeyboardSoundService {
     await prefs.setBool(_prefKeyHaptic, enabled);
   }
 
+  /// Zero-overhead native tactile & system click feedback (no external audioplayers runtime).
   static void playClick() {
     if (_hapticEnabled) {
       try {
-        HapticFeedback.selectionClick();
+        switch (_currentSwitch) {
+          case KeyboardSwitchType.cherryBlue:
+            HapticFeedback.selectionClick();
+            break;
+          case KeyboardSwitchType.holyPanda:
+            HapticFeedback.lightImpact();
+            break;
+          case KeyboardSwitchType.linearRed:
+            HapticFeedback.selectionClick();
+            break;
+          case KeyboardSwitchType.off:
+            HapticFeedback.selectionClick();
+            break;
+        }
       } catch (_) {}
     }
 
     if (_currentSwitch == KeyboardSwitchType.off) return;
-
-    final filePath = _filePathCache[_currentSwitch];
-    if (filePath != null) {
-      try {
-        _player.play(DeviceFileSource(filePath), volume: 0.85).catchError((_) {});
-      } catch (_) {}
-    }
-  }
-
-  static Uint8List _createClickWav({
-    required double freq,
-    required double decay,
-    required int durationMs,
-  }) {
-    const sampleRate = 22050;
-    final numSamples = (sampleRate * durationMs / 1000).round();
-    final dataSize = numSamples * 2;
-    final buffer = ByteData(44 + dataSize);
-
-    // RIFF header
-    buffer.setUint32(0, 0x52494646, Endian.big); // "RIFF"
-    buffer.setUint32(4, 36 + dataSize, Endian.little);
-    buffer.setUint32(8, 0x57415645, Endian.big); // "WAVE"
-    buffer.setUint32(12, 0x666d7420, Endian.big); // "fmt "
-    buffer.setUint32(16, 16, Endian.little); // Subchunk1Size
-    buffer.setUint16(20, 1, Endian.little); // PCM
-    buffer.setUint16(22, 1, Endian.little); // Mono
-    buffer.setUint32(24, sampleRate, Endian.little);
-    buffer.setUint32(28, sampleRate * 2, Endian.little); // ByteRate
-    buffer.setUint16(32, 2, Endian.little); // BlockAlign
-    buffer.setUint16(34, 16, Endian.little); // BitsPerSample
-    buffer.setUint32(36, 0x64617461, Endian.big); // "data"
-    buffer.setUint32(40, dataSize, Endian.little);
-
-    for (int i = 0; i < numSamples; i++) {
-      final t = i / sampleRate;
-      final env = math.exp(-t * decay);
-      // Double click impulse for blue, resonant thock for panda
-      final clickImpulse = freq > 2000
-          ? (math.sin(2 * math.pi * freq * t) + 0.4 * math.sin(2 * math.pi * (freq * 1.5) * t))
-          : (math.sin(2 * math.pi * freq * t) + 0.3 * math.sin(2 * math.pi * (freq * 0.5) * t));
-      final val = (clickImpulse * env * 27000).toInt().clamp(-32768, 32767);
-      buffer.setInt16(44 + i * 2, val, Endian.little);
-    }
-    return buffer.buffer.asUint8List();
+    try {
+      SystemSound.play(SystemSoundType.click);
+    } catch (_) {}
   }
 
   static Future<void> showSwitchSelectorDialog(BuildContext context) async {

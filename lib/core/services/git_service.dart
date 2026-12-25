@@ -128,8 +128,83 @@ class GitService {
     }
   }
 
+  static String _formatRelativeEpoch(int timestampSecs) {
+    if (timestampSecs <= 0) return '';
+    final dt = DateTime.fromMillisecondsSinceEpoch(timestampSecs * 1000);
+    final diff = DateTime.now().difference(dt);
+    if (diff.inSeconds < 60) return '${diff.inSeconds.clamp(0, 59)}s ago';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    if (diff.inDays < 30) return '${diff.inDays}d ago';
+    final months = diff.inDays ~/ 30;
+    if (months < 12) return '${months}mo ago';
+    return '${diff.inDays ~/ 365}y ago';
+  }
+
   Future<GitStatus?> _executeGetStatus(String hostPath) async {
     final guestPath = await _getGuestPath(hostPath);
+
+    // Zero-PRoot Rust Git Engine fast-path (~1-3 ms directly over .git/)
+    if (QuantumCoreBridge.instance.isAvailable) {
+      try {
+        final rust = await QuantumCoreBridge.instance.gitStatusFull(hostPath);
+        if (rust != null && rust.ok) {
+          if (!rust.isRepo) {
+            _repoCache['$hostPath|$guestPath'] = false;
+            return null;
+          }
+          // Use pure-Rust status directly when binary index + loose commits parsed cleanly.
+          // If HEAD lives exclusively inside packfiles (e.g. fresh clone), fall through to git CLI
+          // so staged/commits stay 100% accurate.
+          if (rust.indexParsed &&
+              (rust.recentCommits.isNotEmpty || rust.headSha.isEmpty)) {
+            _repoCache['$hostPath|$guestPath'] = true;
+            final projectVersion = await _detectProjectVersion(hostPath);
+            final commits = [
+              for (final c in rust.recentCommits)
+                GitCommitEntry(
+                  hash: c.hash,
+                  shortHash: c.shortHash,
+                  message: c.message,
+                  author: c.author,
+                  relativeTime: _formatRelativeEpoch(c.timestampSecs),
+                ),
+            ];
+            final tags = [
+              for (final t in rust.tags)
+                GitTagEntry(
+                  name: t.name,
+                  shortHash: t.shortHash,
+                  date: '',
+                  subject: '',
+                ),
+            ];
+            final result = GitStatus(
+              modifiedFiles: rust.modified,
+              stagedFiles: rust.staged,
+              untrackedFiles: rust.untracked,
+              conflictedFiles: rust.conflicted,
+              fileStatusCodes: rust.fileStatusCodes,
+              currentBranch: rust.branch.isNotEmpty ? rust.branch : 'main',
+              branches: rust.branches,
+              remoteBranches: rust.remoteBranches,
+              recentCommits: commits,
+              tags: tags,
+              projectVersion: projectVersion,
+              remoteUrl: rust.remoteUrl,
+              userName: rust.userName,
+              userEmail: rust.userEmail,
+            );
+            _cachedStatus = result;
+            _cachedPath = hostPath;
+            _lastStatusTime = DateTime.now();
+            return result;
+          }
+        }
+      } catch (e) {
+        debugPrint('Rust gitStatusFull fallback: $e');
+      }
+    }
 
     try {
       final runtime = ref.read(runtimeServiceProvider);
@@ -738,6 +813,18 @@ class GitService {
   }
 
   Future<String> getFileContentFromGit(String relativePath) async {
+    final hostPath = _resolveRepoHostPath();
+    if (hostPath != null && QuantumCoreBridge.instance.isAvailable) {
+      try {
+        final blob = await QuantumCoreBridge.instance.gitHeadBlob(
+          workspace: hostPath,
+          relPath: relativePath,
+        );
+        if (blob != null && blob.ok && blob.found) {
+          return blob.isBinary ? '' : (blob.content ?? '');
+        }
+      } catch (_) {}
+    }
     try {
       return await _runInRepo(
         'git show HEAD:"$relativePath" 2>/dev/null',

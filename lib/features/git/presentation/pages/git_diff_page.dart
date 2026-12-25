@@ -4,8 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:path/path.dart' as p;
-import 'package:diff_match_patch/diff_match_patch.dart';
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/services/git_service.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/diff_hunk_service.dart';
 import 'package:quantum_ide/features/git/presentation/notifiers/git_notifier.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
@@ -134,69 +135,59 @@ class _GitDiffPageState extends ConsumerState<GitDiffPage> {
   }
 
   List<DiffLine> _computeLineDiff(String original, String modified) {
-    final dmp = DiffMatchPatch();
-    
-    final originalLines = original.split('\n');
-    final modifiedLines = modified.split('\n');
-    
-    final Map<String, String> lineToCharMap = {};
-    final List<String> charToLineList = [''];
-    
-    String translateLinesToChars(List<String> lines) {
-      final buffer = StringBuffer();
-      for (final line in lines) {
-        if (lineToCharMap.containsKey(line)) {
-          buffer.write(lineToCharMap[line]);
-        } else {
-          final char = String.fromCharCode(lineToCharMap.length + 1);
-          lineToCharMap[line] = char;
-          charToLineList.add(line);
-          buffer.write(char);
-        }
-      }
-      return buffer.toString();
+    final rust = QuantumCoreBridge.instance.lineDiffSync(
+      original: original,
+      current: modified,
+      compact: false,
+    );
+    if (rust != null && rust.ok) {
+      return [
+        for (final entry in rust.lines)
+          DiffLine(
+            type: switch (entry.op) {
+              1 => LineType.added,
+              -1 => LineType.removed,
+              _ => LineType.normal,
+            },
+            text: entry.text,
+            originalLineNum: entry.oldLine,
+            modifiedLineNum: entry.newLine,
+          ),
+      ];
     }
-    
-    final originalChars = translateLinesToChars(originalLines);
-    final modifiedChars = translateLinesToChars(modifiedLines);
-    
-    final diffs = dmp.diff(originalChars, modifiedChars);
-    dmp.diffCleanupSemantic(diffs);
-    
-    final diffLines = <DiffLine>[];
-    int originalLineNum = 1;
-    int modifiedLineNum = 1;
-    
-    for (final diff in diffs) {
-      final chars = diff.text.runes;
-      for (final rune in chars) {
-        final lineText = charToLineList[rune];
-        if (diff.operation == DIFF_EQUAL) {
-          diffLines.add(DiffLine(
+
+    // Pure-Dart fallback (Web)
+    final hunks = DiffHunkService.computeHunks(
+      original,
+      modified,
+      contextLines: 100000,
+    );
+    if (hunks.isEmpty) {
+      final lines = modified.split('\n');
+      return [
+        for (var i = 0; i < lines.length; i++)
+          DiffLine(
             type: LineType.normal,
-            text: lineText,
-            originalLineNum: originalLineNum++,
-            modifiedLineNum: modifiedLineNum++,
-          ));
-        } else if (diff.operation == DIFF_INSERT) {
-          diffLines.add(DiffLine(
-            type: LineType.added,
-            text: lineText,
-            originalLineNum: null,
-            modifiedLineNum: modifiedLineNum++,
-          ));
-        } else if (diff.operation == DIFF_DELETE) {
-          diffLines.add(DiffLine(
-            type: LineType.removed,
-            text: lineText,
-            originalLineNum: originalLineNum++,
-            modifiedLineNum: null,
-          ));
-        }
-      }
+            text: lines[i],
+            originalLineNum: i + 1,
+            modifiedLineNum: i + 1,
+          ),
+      ];
     }
-    
-    return diffLines;
+    return [
+      for (final h in hunks)
+        for (final l in h.lines)
+          DiffLine(
+            type: switch (l.op) {
+              1 => LineType.added,
+              -1 => LineType.removed,
+              _ => LineType.normal,
+            },
+            text: l.text,
+            originalLineNum: l.oldLine,
+            modifiedLineNum: l.newLine,
+          ),
+    ];
   }
 
   Future<void> _toggleStaging() async {

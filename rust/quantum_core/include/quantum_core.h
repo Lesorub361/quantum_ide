@@ -189,6 +189,37 @@ char* qc_sysmon_snapshot_json(uint8_t include_all);
  */
 char* qc_cluster_scan_lan_json(const char* request_json);
 
+/** Compressed atomic KV storage (.qdb) replacing large SharedPreferences XML blobs. */
+char* qc_kv_put_json(const char* request_json);
+char* qc_kv_get_json(const char* request_json);
+char* qc_kv_delete_json(const char* request_json);
+char* qc_kv_list_json(const char* dir);
+
+/** Native filesystem directory listing, streaming ZIP/TAR archive ops, and SHA-256 hashing. */
+char* qc_list_dir_json(const char* request_json);
+char* qc_zip_create_json(const char* request_json);
+char* qc_zip_extract_json(const char* request_json);
+char* qc_tar_extract_json(const char* request_json);
+char* qc_sha256_file_json(const char* file_path);
+
+/** Pure-Rust zero-PRoot Git engine (full status, index diff, commits, HEAD blob). */
+char* qc_git_status_full_json(const char* workspace_path);
+char* qc_git_head_blob_json(const char* request_json);
+
+/** 4-stage smart edit, line-by-line diff, hunk accept/reject, and compact text delta patches. */
+char* qc_smart_edit_json(const char* request_json);
+char* qc_line_diff_json(const char* request_json);
+char* qc_apply_hunk_json(const char* request_json);
+char* qc_text_patch_make_json(const char* request_json);
+char* qc_text_patch_apply_json(const char* request_json);
+
+/** Ropey B-tree large-document text buffer engine. */
+char* qc_rope_open_json(const char* request_json);
+char* qc_rope_edit_json(const char* request_json);
+char* qc_rope_slice_lines_json(const char* request_json);
+char* qc_rope_find_json(const char* request_json);
+void qc_rope_close(uint64_t doc_id);
+
 #ifdef __cplusplus
 }
 #endif

@@ -1,7 +1,34 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 
 import 'controller.dart';
 import 'styling.dart';
+
+class _RustRopeMatch implements Match {
+  _RustRopeMatch(this.input, this.pattern, this.start, this.end);
+
+  @override
+  final String input;
+  @override
+  final Pattern pattern;
+  @override
+  final int start;
+  @override
+  final int end;
+
+  @override
+  int get groupCount => 0;
+
+  @override
+  String? group(int group) => group == 0 ? input.substring(start, end) : null;
+
+  @override
+  String? operator [](int group) => this.group(group);
+
+  @override
+  List<String?> groups(List<int> groupIndices) =>
+      [for (final i in groupIndices) group(i)];
+}
 
 /// Controller for managing text search functionality in [CodeForge].
 ///
@@ -20,6 +47,8 @@ class FindController extends ChangeNotifier {
   bool _isReplaceMode = false;
 
   String _lastText = '';
+  int? _rustRopeDocId;
+  String? _rustRopeTextSnapshot;
   VoidCallback? _controllerListener;
 
   final TextEditingController findInputController = TextEditingController();
@@ -39,8 +68,18 @@ class FindController extends ChangeNotifier {
     find(findInputController.text);
   }
 
+  void _closeRustRope() {
+    final id = _rustRopeDocId;
+    if (id != null && id > 0) {
+      QuantumCoreBridge.instance.ropeClose(id);
+    }
+    _rustRopeDocId = null;
+    _rustRopeTextSnapshot = null;
+  }
+
   @override
   void dispose() {
+    _closeRustRope();
     if (_controllerListener != null) {
       _codeController.removeListener(_controllerListener!);
     }
@@ -167,6 +206,62 @@ class FindController extends ChangeNotifier {
     }
 
     final text = _codeController.text;
+
+    // Fast native Rust `ropey` substring search for large BMP documents (>= 32 KB).
+    if (!_isRegex &&
+        !_matchWholeWord &&
+        text.length >= 32768 &&
+        QuantumCoreBridge.instance.isAvailable &&
+        !text.codeUnits.any((c) => c >= 0xD800 && c <= 0xDFFF)) {
+      if (_rustRopeDocId == null || _rustRopeTextSnapshot != text) {
+        _closeRustRope();
+        final opened = QuantumCoreBridge.instance.ropeOpenSync(text: text);
+        if (opened != null && opened.ok && opened.docId > 0) {
+          _rustRopeDocId = opened.docId;
+          _rustRopeTextSnapshot = text;
+        }
+      }
+      final docId = _rustRopeDocId;
+      if (docId != null) {
+        final rust = QuantumCoreBridge.instance.ropeFindSync(
+          docId: docId,
+          query: query,
+          caseSensitive: _caseSensitive,
+          maxMatches: 5000,
+        );
+        if (rust != null && rust.ok) {
+          _matches = [
+            for (final m in rust.matches)
+              if (m.startChar >= 0 && m.endChar <= text.length)
+                _RustRopeMatch(text, query, m.startChar, m.endChar),
+          ];
+          if (_matches.isEmpty) {
+            _currentMatchIndex = -1;
+            _updateHighlights();
+            notifyListeners();
+            return;
+          }
+          final cursor = _codeController.selection.start;
+          int index = 0;
+          bool found = false;
+          for (int i = 0; i < _matches.length; i++) {
+            if (_matches[i].start >= cursor) {
+              index = i;
+              found = true;
+              break;
+            }
+          }
+          _currentMatchIndex = found ? index : 0;
+          _updateHighlights();
+          if (scrollToMatch) {
+            _scrollToCurrentMatch();
+          }
+          notifyListeners();
+          return;
+        }
+      }
+    }
+
     String pattern = query;
 
     if (!_isRegex) {

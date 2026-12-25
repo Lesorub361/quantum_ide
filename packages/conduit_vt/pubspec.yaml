@@ -16,6 +16,8 @@ dependencies:
   equatable: ^2.0.3
   flutter:
     sdk: flutter
+  quantum_core_ffi:
+    path: ../quantum_core_ffi
   zmodem: ^0.0.6
 
 dev_dependencies:

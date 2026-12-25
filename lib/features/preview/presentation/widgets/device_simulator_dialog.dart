@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'package:device_frame/device_frame.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -12,13 +11,15 @@ import 'package:quantum_ide/l10n/app_localizations.dart';
 class DeviceOption {
   final String name;
   final String category;
-  final DeviceInfo info;
+  final Size screenSize;
+  final bool isTablet;
   final String resolution;
 
   const DeviceOption({
     required this.name,
     required this.category,
-    required this.info,
+    required this.screenSize,
+    this.isTablet = false,
     required this.resolution,
   });
 }
@@ -68,24 +69,24 @@ class _DeviceSimulatorDialogState extends State<DeviceSimulatorDialog> {
   @override
   void initState() {
     super.initState();
-    _devices = [
+    _devices = const [
       // ─── Маленькие экраны (Компактные) ──────────────────────────
       DeviceOption(
         name: 'iPhone SE (3rd Gen)',
         category: 'Маленькие экраны',
-        info: Devices.ios.iPhoneSE,
+        screenSize: Size(375, 667),
         resolution: '375 x 667',
       ),
       DeviceOption(
         name: 'iPhone 13 mini',
         category: 'Маленькие экраны',
-        info: Devices.ios.iPhone13Mini,
+        screenSize: Size(375, 812),
         resolution: '375 x 812',
       ),
       DeviceOption(
         name: 'Android Compact (4.7")',
         category: 'Маленькие экраны',
-        info: Devices.android.smallPhone,
+        screenSize: Size(360, 640),
         resolution: '360 x 640',
       ),
 
@@ -93,31 +94,31 @@ class _DeviceSimulatorDialogState extends State<DeviceSimulatorDialog> {
       DeviceOption(
         name: 'iPhone 13 / 14 / 15',
         category: 'Стандартные смартфоны',
-        info: Devices.ios.iPhone13,
+        screenSize: Size(390, 844),
         resolution: '390 x 844',
       ),
       DeviceOption(
         name: 'Samsung Galaxy S20',
         category: 'Стандартные смартфоны',
-        info: Devices.android.samsungGalaxyS20,
+        screenSize: Size(360, 800),
         resolution: '360 x 800',
       ),
       DeviceOption(
         name: 'Android Standard (6.1")',
         category: 'Стандартные смартфоны',
-        info: Devices.android.mediumPhone,
+        screenSize: Size(411, 731),
         resolution: '411 x 731',
       ),
       DeviceOption(
         name: 'OnePlus 8 Pro',
         category: 'Стандартные смартфоны',
-        info: Devices.android.onePlus8Pro,
+        screenSize: Size(412, 915),
         resolution: '412 x 915',
       ),
       DeviceOption(
         name: 'Sony Xperia 1 II (21:9)',
         category: 'Стандартные смартфоны',
-        info: Devices.android.sonyXperia1II,
+        screenSize: Size(384, 854),
         resolution: '384 x 854',
       ),
 
@@ -125,19 +126,19 @@ class _DeviceSimulatorDialogState extends State<DeviceSimulatorDialog> {
       DeviceOption(
         name: 'iPhone 13 Pro Max',
         category: 'Большие смартфоны / Max',
-        info: Devices.ios.iPhone13ProMax,
+        screenSize: Size(428, 926),
         resolution: '428 x 926',
       ),
       DeviceOption(
         name: 'Galaxy Note 20 Ultra',
         category: 'Большие смартфоны / Max',
-        info: Devices.android.samsungGalaxyNote20Ultra,
+        screenSize: Size(412, 883),
         resolution: '412 x 883',
       ),
       DeviceOption(
         name: 'Android Phablet (6.7")',
         category: 'Большие смартфоны / Max',
-        info: Devices.android.bigPhone,
+        screenSize: Size(480, 853),
         resolution: '480 x 853',
       ),
 
@@ -145,19 +146,22 @@ class _DeviceSimulatorDialogState extends State<DeviceSimulatorDialog> {
       DeviceOption(
         name: 'iPad Pro 11"',
         category: 'Планшеты',
-        info: Devices.ios.iPadPro11Inches,
+        screenSize: Size(834, 1194),
+        isTablet: true,
         resolution: '834 x 1194',
       ),
       DeviceOption(
         name: 'iPad Air 4',
         category: 'Планшеты',
-        info: Devices.ios.iPadAir4,
+        screenSize: Size(820, 1180),
+        isTablet: true,
         resolution: '820 x 1180',
       ),
       DeviceOption(
         name: 'Android Tablet (10.5")',
         category: 'Планшеты',
-        info: Devices.android.mediumTablet,
+        screenSize: Size(800, 1280),
+        isTablet: true,
         resolution: '800 x 1280',
       ),
     ];
@@ -191,15 +195,7 @@ class _DeviceSimulatorDialogState extends State<DeviceSimulatorDialog> {
                     child: Center(
                       child: Transform.scale(
                         scale: _zoomScale,
-                        child: DeviceFrame(
-                          device: _selectedDevice.info,
-                          orientation: _orientation,
-                          isFrameVisible: _showFrame,
-                          screen: Container(
-                            color: _isDarkMode ? Colors.black : Colors.white,
-                            child: _buildWebViewContent(),
-                          ),
-                        ),
+                        child: _buildLightweightDeviceBezel(),
                       ),
                     ),
                   ),
@@ -209,6 +205,78 @@ class _DeviceSimulatorDialogState extends State<DeviceSimulatorDialog> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildLightweightDeviceBezel() {
+    final base = _selectedDevice.screenSize;
+    final width =
+        _orientation == Orientation.portrait ? base.width : base.height;
+    final height =
+        _orientation == Orientation.portrait ? base.height : base.width;
+    final radius = _selectedDevice.isTablet ? 26.0 : 38.0;
+
+    final screen = ClipRRect(
+      borderRadius: BorderRadius.circular(_showFrame ? radius - 8 : 10),
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: Container(
+          color: _isDarkMode ? Colors.black : Colors.white,
+          child: _buildWebViewContent(),
+        ),
+      ),
+    );
+
+    if (!_showFrame) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: Colors.white24),
+        ),
+        child: screen,
+      );
+    }
+
+    return Container(
+      padding: EdgeInsets.all(_selectedDevice.isTablet ? 14 : 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A1E2E),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.18), width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.55),
+            blurRadius: 28,
+            spreadRadius: 4,
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!_selectedDevice.isTablet && _orientation == Orientation.portrait)
+            Container(
+              width: 72,
+              height: 6,
+              margin: const EdgeInsets.only(bottom: 8),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+          screen,
+          Container(
+            width: _selectedDevice.isTablet ? 110 : 88,
+            height: 4,
+            margin: const EdgeInsets.only(top: 8),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.22),
+              borderRadius: BorderRadius.circular(99),
+            ),
+          ),
+        ],
       ),
     );
   }

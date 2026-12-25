@@ -410,4 +410,191 @@ class QuantumCoreBindings {
   >('qc_cluster_scan_lan_json');
   late final _qc_cluster_scan_lan_json = _qc_cluster_scan_lan_jsonPtr
       .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  // ── Compressed Atomic KV Storage (.qdb) ───────────────────────────────────
+
+  ffi.Pointer<ffi.Char> qc_kv_put_json(ffi.Pointer<ffi.Char> request_json) =>
+      _qc_kv_put_json(request_json);
+  late final _qc_kv_put_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_kv_put_json');
+  late final _qc_kv_put_json = _qc_kv_put_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_kv_get_json(ffi.Pointer<ffi.Char> request_json) =>
+      _qc_kv_get_json(request_json);
+  late final _qc_kv_get_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_kv_get_json');
+  late final _qc_kv_get_json = _qc_kv_get_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_kv_delete_json(ffi.Pointer<ffi.Char> request_json) =>
+      _qc_kv_delete_json(request_json);
+  late final _qc_kv_delete_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_kv_delete_json');
+  late final _qc_kv_delete_json = _qc_kv_delete_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_kv_list_json(ffi.Pointer<ffi.Char> dir) =>
+      _qc_kv_list_json(dir);
+  late final _qc_kv_list_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_kv_list_json');
+  late final _qc_kv_list_json = _qc_kv_list_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  // ── Native Archive, Dir Listing & SHA-256 ─────────────────────────────────
+
+  ffi.Pointer<ffi.Char> qc_list_dir_json(ffi.Pointer<ffi.Char> request_json) =>
+      _qc_list_dir_json(request_json);
+  late final _qc_list_dir_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_list_dir_json');
+  late final _qc_list_dir_json = _qc_list_dir_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_zip_create_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_zip_create_json(request_json);
+  late final _qc_zip_create_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_zip_create_json');
+  late final _qc_zip_create_json = _qc_zip_create_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_zip_extract_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_zip_extract_json(request_json);
+  late final _qc_zip_extract_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_zip_extract_json');
+  late final _qc_zip_extract_json = _qc_zip_extract_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_tar_extract_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_tar_extract_json(request_json);
+  late final _qc_tar_extract_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_tar_extract_json');
+  late final _qc_tar_extract_json = _qc_tar_extract_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_sha256_file_json(ffi.Pointer<ffi.Char> file_path) =>
+      _qc_sha256_file_json(file_path);
+  late final _qc_sha256_file_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_sha256_file_json');
+  late final _qc_sha256_file_json = _qc_sha256_file_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  // ── Pure-Rust Git Engine ──────────────────────────────────────────────────
+
+  ffi.Pointer<ffi.Char> qc_git_status_full_json(
+    ffi.Pointer<ffi.Char> workspace_path,
+  ) => _qc_git_status_full_json(workspace_path);
+  late final _qc_git_status_full_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_git_status_full_json');
+  late final _qc_git_status_full_json = _qc_git_status_full_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_git_head_blob_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_git_head_blob_json(request_json);
+  late final _qc_git_head_blob_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_git_head_blob_json');
+  late final _qc_git_head_blob_json = _qc_git_head_blob_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  // ── Smart Edit, Line Diff, Hunk Apply & Text Delta Patch ──────────────────
+
+  ffi.Pointer<ffi.Char> qc_smart_edit_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_smart_edit_json(request_json);
+  late final _qc_smart_edit_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_smart_edit_json');
+  late final _qc_smart_edit_json = _qc_smart_edit_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_line_diff_json(ffi.Pointer<ffi.Char> request_json) =>
+      _qc_line_diff_json(request_json);
+  late final _qc_line_diff_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_line_diff_json');
+  late final _qc_line_diff_json = _qc_line_diff_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_apply_hunk_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_apply_hunk_json(request_json);
+  late final _qc_apply_hunk_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_apply_hunk_json');
+  late final _qc_apply_hunk_json = _qc_apply_hunk_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_text_patch_make_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_text_patch_make_json(request_json);
+  late final _qc_text_patch_make_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_text_patch_make_json');
+  late final _qc_text_patch_make_json = _qc_text_patch_make_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_text_patch_apply_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_text_patch_apply_json(request_json);
+  late final _qc_text_patch_apply_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_text_patch_apply_json');
+  late final _qc_text_patch_apply_json = _qc_text_patch_apply_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  // ── Ropey Text Buffer Engine ──────────────────────────────────────────────
+
+  ffi.Pointer<ffi.Char> qc_rope_open_json(ffi.Pointer<ffi.Char> request_json) =>
+      _qc_rope_open_json(request_json);
+  late final _qc_rope_open_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_rope_open_json');
+  late final _qc_rope_open_json = _qc_rope_open_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_rope_edit_json(ffi.Pointer<ffi.Char> request_json) =>
+      _qc_rope_edit_json(request_json);
+  late final _qc_rope_edit_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_rope_edit_json');
+  late final _qc_rope_edit_json = _qc_rope_edit_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_rope_slice_lines_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_rope_slice_lines_json(request_json);
+  late final _qc_rope_slice_lines_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_rope_slice_lines_json');
+  late final _qc_rope_slice_lines_json = _qc_rope_slice_lines_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_rope_find_json(ffi.Pointer<ffi.Char> request_json) =>
+      _qc_rope_find_json(request_json);
+  late final _qc_rope_find_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_rope_find_json');
+  late final _qc_rope_find_json = _qc_rope_find_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  void qc_rope_close(int doc_id) => _qc_rope_close(doc_id);
+  late final _qc_rope_closePtr = _lookup<
+    ffi.NativeFunction<ffi.Void Function(ffi.Uint64)>
+  >('qc_rope_close');
+  late final _qc_rope_close = _qc_rope_closePtr
+      .asFunction<void Function(int)>();
 }

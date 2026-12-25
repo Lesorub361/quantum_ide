@@ -1,3 +1,5 @@
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
+
 /// Line-level unified diff hunk representation and partial hunk-revert engine.
 ///
 /// Powers Hunk-by-Hunk Accept / Reject & Line Discussion inside Roxum diff cards.
@@ -58,10 +60,29 @@ class DiffHunkService {
     int contextLines = 2,
   }) {
     if (original == updated) return const [];
-    final oldLines = original.isEmpty ? const <String>[] : original.split('\n');
-    final newLines = updated.isEmpty ? const <String>[] : updated.split('\n');
-
-    final ops = _diffLines(oldLines, newLines);
+    final rust = QuantumCoreBridge.instance.lineDiffSync(
+      original: original,
+      current: updated,
+      compact: false,
+    );
+    final List<DiffHunkLine> ops;
+    if (rust != null && rust.ok) {
+      ops = [
+        for (final l in rust.lines)
+          DiffHunkLine(
+            op: l.op,
+            text: l.text,
+            oldLine: l.oldLine,
+            newLine: l.newLine,
+          ),
+      ];
+    } else {
+      final oldLines =
+          original.isEmpty ? const <String>[] : original.split('\n');
+      final newLines =
+          updated.isEmpty ? const <String>[] : updated.split('\n');
+      ops = _diffLines(oldLines, newLines);
+    }
     // Group contiguous changed regions (separated by > contextLines * 2 equal lines).
     final rawHunks = <DiffHunk>[];
     var i = 0;

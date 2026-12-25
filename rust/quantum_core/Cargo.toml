@@ -1,8 +1,8 @@
 [package]
 name = "quantum_core"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-description = "High-performance native Rust core for QuantumIDE (ripgrep search, nucleo fuzzy, polyglot AST/diagnostics, similar diff, vte terminal parser)."
+description = "High-performance native Rust IDE engine for QuantumIDE (ripgrep search, nucleo fuzzy, polyglot AST/diagnostics, similar diff & smart edit, ropey text buffers, pure-Rust git, zlib/zip/tar archive & FS, compressed atomic KV storage, vte terminal parser, sysmon, LAN cluster)."
 license = "MIT"
 
 [lib]
@@ -10,6 +10,7 @@ name = "quantum_core"
 crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
+flate2 = { version = "1.0", default-features = false, features = ["rust_backend"] }
 globset = "0.4"
 grep-matcher = "0.1"
 grep-regex = "0.1"
@@ -17,10 +18,15 @@ grep-searcher = "0.1"
 ignore = "0.4"
 nucleo-matcher = "0.3"
 rayon = "1.10"
+ropey = "1.6"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+sha1 = "0.10"
+sha2 = "0.10"
 similar = "2.7"
+tar = "0.4"
 vte = "0.15"
+zip = { version = "2.2", default-features = false, features = ["deflate-flate2"] }
 
 [profile.release]
 opt-level = 3

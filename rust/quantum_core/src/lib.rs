@@ -1,13 +1,18 @@
 pub mod adb;
+pub mod archive_fs;
 pub mod ast;
 pub mod audit;
 pub mod binary;
 pub mod cluster;
 pub mod diff;
+pub mod edit_engine;
 pub mod fuzzy;
+pub mod git_engine;
 pub mod highlight;
 pub mod intel;
+pub mod rope_doc;
 pub mod search;
+pub mod storage;
 pub mod sysmon;
 pub mod vt_batch;
 
@@ -484,6 +489,274 @@ pub unsafe extern "C" fn qc_cluster_scan_lan_json(request_json: *const c_char) -
             Err(e) => json_err(&format!("Invalid cluster scan request JSON: {e}")),
         }
     })
+}
+
+// ── Compressed Atomic KV Storage (.qdb) ─────────────────────────────────────
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_kv_put_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<storage::KvPutRequest>(raw) {
+            Ok(req) => json_ok(&storage::run_kv_put(req)),
+            Err(e) => json_err(&format!("Invalid kv put request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_kv_get_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<storage::KvGetRequest>(raw) {
+            Ok(req) => json_ok(&storage::run_kv_get(req)),
+            Err(e) => json_err(&format!("Invalid kv get request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_kv_delete_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<storage::KvDeleteRequest>(raw) {
+            Ok(req) => json_ok(&storage::run_kv_delete(req)),
+            Err(e) => json_err(&format!("Invalid kv delete request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_kv_list_json(dir: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(dir_s) = cstr_to_str(dir) else {
+            return json_err("dir is null or invalid UTF-8");
+        };
+        json_ok(&storage::run_kv_list(dir_s))
+    })
+}
+
+// ── Native Archive, Fast Dir Listing & SHA-256 ──────────────────────────────
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_list_dir_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<archive_fs::ListDirRequest>(raw) {
+            Ok(req) => json_ok(&archive_fs::run_list_dir(req)),
+            Err(e) => json_err(&format!("Invalid list dir request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_zip_create_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<archive_fs::ZipCreateRequest>(raw) {
+            Ok(req) => json_ok(&archive_fs::run_zip_create(req)),
+            Err(e) => json_err(&format!("Invalid zip create request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_zip_extract_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<archive_fs::ZipExtractRequest>(raw) {
+            Ok(req) => json_ok(&archive_fs::run_zip_extract(req)),
+            Err(e) => json_err(&format!("Invalid zip extract request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_tar_extract_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<archive_fs::TarExtractRequest>(raw) {
+            Ok(req) => json_ok(&archive_fs::run_tar_extract(req)),
+            Err(e) => json_err(&format!("Invalid tar extract request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_sha256_file_json(file_path: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(path_s) = cstr_to_str(file_path) else {
+            return json_err("file_path is null or invalid UTF-8");
+        };
+        json_ok(&archive_fs::run_sha256_file(path_s))
+    })
+}
+
+// ── Pure-Rust Git Engine (Zero-PRoot Status, Commits, HEAD Blob) ────────────
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_git_status_full_json(workspace_path: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(ws) = cstr_to_str(workspace_path) else {
+            return json_err("workspace_path is null or invalid UTF-8");
+        };
+        json_ok(&git_engine::run_git_status_full(ws))
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_git_head_blob_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<git_engine::GitHeadBlobRequest>(raw) {
+            Ok(req) => json_ok(&git_engine::run_git_head_blob(req)),
+            Err(e) => json_err(&format!("Invalid git head blob request JSON: {e}")),
+        }
+    })
+}
+
+// ── Smart Edit, Line Diff, Hunk Apply & Text Delta Patch ────────────────────
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_smart_edit_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<edit_engine::SmartEditRequest>(raw) {
+            Ok(req) => json_ok(&edit_engine::run_smart_edit(req)),
+            Err(e) => json_err(&format!("Invalid smart edit request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_line_diff_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<edit_engine::LineDiffRequest>(raw) {
+            Ok(req) => json_ok(&edit_engine::run_line_diff(req)),
+            Err(e) => json_err(&format!("Invalid line diff request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_apply_hunk_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<edit_engine::ApplyHunkRequest>(raw) {
+            Ok(req) => json_ok(&edit_engine::run_apply_hunk(req)),
+            Err(e) => json_err(&format!("Invalid apply hunk request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_text_patch_make_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<edit_engine::TextPatchMakeRequest>(raw) {
+            Ok(req) => json_ok(&edit_engine::run_text_patch_make(req)),
+            Err(e) => json_err(&format!("Invalid text patch make request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_text_patch_apply_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<edit_engine::TextPatchApplyRequest>(raw) {
+            Ok(req) => json_ok(&edit_engine::run_text_patch_apply(req)),
+            Err(e) => json_err(&format!("Invalid text patch apply request JSON: {e}")),
+        }
+    })
+}
+
+// ── Ropey Text Buffer Engine ────────────────────────────────────────────────
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_rope_open_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<rope_doc::RopeOpenRequest>(raw) {
+            Ok(req) => json_ok(&rope_doc::run_rope_open(req)),
+            Err(e) => json_err(&format!("Invalid rope open request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_rope_edit_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<rope_doc::RopeEditRequest>(raw) {
+            Ok(req) => json_ok(&rope_doc::run_rope_edit(req)),
+            Err(e) => json_err(&format!("Invalid rope edit request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_rope_slice_lines_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<rope_doc::RopeSliceLinesRequest>(raw) {
+            Ok(req) => json_ok(&rope_doc::run_rope_slice_lines(req)),
+            Err(e) => json_err(&format!("Invalid rope slice lines request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_rope_find_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<rope_doc::RopeFindRequest>(raw) {
+            Ok(req) => json_ok(&rope_doc::run_rope_find(req)),
+            Err(e) => json_err(&format!("Invalid rope find request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn qc_rope_close(doc_id: u64) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        rope_doc::run_rope_close(doc_id);
+    }));
 }
 
 #[cfg(test)]

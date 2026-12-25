@@ -9,8 +9,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:diff_match_patch/diff_match_patch.dart';
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/models/code_diagnostic.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/diff_hunk_service.dart'
+    as hunk_svc;
 
 
 import '../../../../core/services/diff_service.dart';
@@ -1160,66 +1162,55 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
   void applyHunkAction(String filePath, int hunkIndex, bool keep) {
     final index = state.openFiles.indexWhere((f) => f.path == filePath);
     if (index == -1) return;
-    
+
     final file = state.openFiles[index];
     final original = file.originalContent;
     final current = file.controller.text;
-    
-    final dmp = DiffMatchPatch();
-    final diffs = dmp.diff(original, current);
-    dmp.diffCleanupSemantic(diffs);
-    
-    // Filter non-equal diff blocks which correspond to hunks
-    final editDiffIndices = <int>[];
-    for (int i = 0; i < diffs.length; i++) {
-      if (diffs[i].operation != DIFF_EQUAL) {
-        editDiffIndices.add(i);
-      }
-    }
-    
-    if (hunkIndex < 0 || hunkIndex >= editDiffIndices.length) return;
-    
-    final targetDiffIndex = editDiffIndices[hunkIndex];
-    final targetDiff = diffs[targetDiffIndex];
-    
-    if (keep) {
-      // Keep the change:
-      if (targetDiff.operation == DIFF_INSERT) {
-        // Change INSERT to EQUAL so it becomes part of originalContent
-        diffs[targetDiffIndex] = Diff(DIFF_EQUAL, targetDiff.text);
-      } else if (targetDiff.operation == DIFF_DELETE) {
-        // Remove the DELETE block completely so it is removed from originalContent
-        diffs.removeAt(targetDiffIndex);
-      }
+
+    String updatedOriginal;
+    String updatedCurrent;
+
+    final rust = QuantumCoreBridge.instance.applyHunkSync(
+      original: original,
+      current: current,
+      hunkIndex: hunkIndex,
+      keep: keep,
+    );
+    if (rust != null && rust.ok) {
+      updatedOriginal = rust.updatedOriginal;
+      updatedCurrent = rust.updatedCurrent;
     } else {
-      // Reject the change (Undo):
-      if (targetDiff.operation == DIFF_INSERT) {
-        // Remove the INSERT block completely so it is removed from currentText
-        diffs.removeAt(targetDiffIndex);
-      } else if (targetDiff.operation == DIFF_DELETE) {
-        // Change DELETE to EQUAL so it is restored in currentText
-        diffs[targetDiffIndex] = Diff(DIFF_EQUAL, targetDiff.text);
+      final hunks = hunk_svc.DiffHunkService.computeHunks(
+        original,
+        current,
+        contextLines: 0,
+      );
+      if (hunkIndex < 0 || hunkIndex >= hunks.length) return;
+      final target = hunks[hunkIndex];
+      if (keep) {
+        final origLines = original.isEmpty ? <String>[] : original.split('\n');
+        final currLines = current.isEmpty ? <String>[] : current.split('\n');
+        final replacement = currLines.sublist(
+          target.newStart.clamp(0, currLines.length),
+          target.newEnd.clamp(0, currLines.length),
+        );
+        origLines.replaceRange(
+          target.oldStart.clamp(0, origLines.length),
+          target.oldEnd.clamp(0, origLines.length),
+          replacement,
+        );
+        updatedOriginal = origLines.join('\n');
+        updatedCurrent = current;
+      } else {
+        updatedOriginal = original;
+        updatedCurrent = hunk_svc.DiffHunkService.revertSingleHunk(
+          original: original,
+          updated: current,
+          hunk: target,
+        );
       }
     }
-    
-    // Rebuild original and current text from the modified diffs list
-    final newOriginal = StringBuffer();
-    final newCurrent = StringBuffer();
-    
-    for (final d in diffs) {
-      if (d.operation == DIFF_EQUAL) {
-        newOriginal.write(d.text);
-        newCurrent.write(d.text);
-      } else if (d.operation == DIFF_INSERT) {
-        newCurrent.write(d.text);
-      } else if (d.operation == DIFF_DELETE) {
-        newOriginal.write(d.text);
-      }
-    }
-    
-    final updatedOriginal = newOriginal.toString();
-    final updatedCurrent = newCurrent.toString();
-    
+
     // Update the controller and state
     file.controller.replaceAllText(updatedCurrent);
     final newOpenFiles = List<EditorFile>.from(state.openFiles);
@@ -1227,7 +1218,7 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
       originalContent: updatedOriginal,
     );
     state = state.copyWith(openFiles: newOpenFiles);
-    
+
     _updateDiff(filePath);
     _handleContentChange(filePath);
   }

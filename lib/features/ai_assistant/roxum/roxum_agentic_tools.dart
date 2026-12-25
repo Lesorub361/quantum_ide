@@ -5,7 +5,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' show Size;
 import 'package:dio/dio.dart';
-import 'package:diff_match_patch/diff_match_patch.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/diff_hunk_service.dart';
 import 'package:quantum_ide/features/editor/utils/forge_controller_ext.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -81,32 +81,30 @@ class RoxumPendingEdit {
     int maxLines = 120,
   }) {
     if (before.isEmpty && after.isEmpty) return const [];
-    final dmp = DiffMatchPatch();
-    final diffs = dmp.diff(before, after);
-    dmp.diffCleanupSemantic(diffs);
-
+    final rust = QuantumCoreBridge.instance.lineDiffSync(
+      original: before,
+      current: after,
+      compact: true,
+      maxLines: maxLines,
+      contextLines: 2,
+    );
+    if (rust != null && rust.ok) {
+      return rust.compactLines;
+    }
+    final hunks = DiffHunkService.computeHunks(before, after, contextLines: 2);
     final out = <String>[];
-    for (final d in diffs) {
-      final lines = d.text.split('\n');
-      for (var i = 0; i < lines.length; i++) {
-        final line = lines[i];
-        if (i == lines.length - 1 && line.isEmpty) continue;
-        if (d.operation == DIFF_EQUAL && lines.length > 4) {
-          if (i == 0 || i == lines.length - 2) {
-            out.add(' $line');
-          } else if (i == 1) {
-            out.add(' ...');
-          }
-        } else {
-          final prefix = switch (d.operation) {
-            DIFF_INSERT => '+',
-            DIFF_DELETE => '-',
-            _ => ' ',
-          };
-          final clipped = line.length > 220 ? '${line.substring(0, 220)}…' : line;
-          out.add('$prefix$clipped');
-        }
+    for (var hi = 0; hi < hunks.length; hi++) {
+      if (hi > 0 && out.length < maxLines) out.add(' ...');
+      for (final l in hunks[hi].lines) {
         if (out.length >= maxLines) return out;
+        final prefix = switch (l.op) {
+          1 => '+',
+          -1 => '-',
+          _ => ' ',
+        };
+        final clipped =
+            l.text.length > 220 ? '${l.text.substring(0, 220)}…' : l.text;
+        out.add('$prefix$clipped');
       }
     }
     return out;
@@ -3750,23 +3748,45 @@ class RoxumAgenticTools {
       );
     }
     final original = await file.readAsString();
-    final match = _applySmartReplacement(original, oldText, newText);
-    if (match.updated == null) {
-      if (match.error != null) {
+    String? updated;
+    if (QuantumCoreBridge.instance.isAvailable) {
+      final rust = await QuantumCoreBridge.instance.smartEdit(
+        content: original,
+        edits: [(oldText: oldText, newText: newText)],
+      );
+      if (rust != null) {
+        if (rust.ok && rust.updatedContent != null) {
+          updated = rust.updatedContent;
+        } else {
+          final hint = rust.closestHint ?? '';
+          return RoxumToolExecutionResult(
+            success: false,
+            output:
+                '${rust.error ?? "Target snippet not found"} (${_relativePath(path)}).$hint',
+          );
+        }
+      }
+    }
+    if (updated == null) {
+      final match = _applySmartReplacement(original, oldText, newText);
+      if (match.updated == null) {
+        if (match.error != null) {
+          return RoxumToolExecutionResult(
+            success: false,
+            output: '${match.error} (${_relativePath(path)})',
+          );
+        }
+        final hint = _closestLineHint(original, oldText);
         return RoxumToolExecutionResult(
           success: false,
-          output: '${match.error} (${_relativePath(path)})',
+          output: 'Target snippet not found in ${_relativePath(path)}.$hint',
         );
       }
-      final hint = _closestLineHint(original, oldText);
-      return RoxumToolExecutionResult(
-        success: false,
-        output: 'Target snippet not found in ${_relativePath(path)}.$hint',
-      );
+      updated = match.updated!;
     }
     final syntaxWarn = await _recordAndWrite(
       path,
-      match.updated!,
+      updated,
       existedBefore: true,
       originalContent: original,
     );
@@ -3859,6 +3879,58 @@ class RoxumAgenticTools {
     }
 
     final original = await file.readAsString();
+
+    if (QuantumCoreBridge.instance.isAvailable) {
+      final rustEdits = <({String oldText, String newText})>[];
+      for (var i = 0; i < editList.length; i++) {
+        final item = editList[i];
+        if (item is! Map) continue;
+        final oldText =
+            (item['oldText'] ?? item['oldString'] ?? item['old_string'])
+                ?.toString() ??
+            '';
+        final newText =
+            (item['newText'] ?? item['newString'] ?? item['new_string'])
+                ?.toString() ??
+            '';
+        if (oldText.isEmpty) {
+          return RoxumToolExecutionResult(
+            success: false,
+            output:
+                'Atomic multiEditFile aborted (Edit #${i + 1}: oldText was empty in $rel; file left untouched).',
+          );
+        }
+        rustEdits.add((oldText: oldText, newText: newText));
+      }
+      if (rustEdits.isNotEmpty) {
+        final rust = await QuantumCoreBridge.instance.smartEdit(
+          content: original,
+          edits: rustEdits,
+        );
+        if (rust != null) {
+          if (!rust.ok || rust.updatedContent == null) {
+            final hint = rust.closestHint ?? '';
+            return RoxumToolExecutionResult(
+              success: false,
+              output:
+                  'Atomic multiEditFile aborted (${rust.error ?? "edit failed"} in $rel; file left untouched).$hint',
+            );
+          }
+          final syntaxWarn = await _recordAndWrite(
+            path,
+            rust.updatedContent!,
+            existedBefore: true,
+            originalContent: original,
+          );
+          return RoxumToolExecutionResult(
+            success: true,
+            output:
+                'Applied ${rust.appliedCount}/${rustEdits.length} edit(s) atomically to $rel (Rust engine).$syntaxWarn',
+          );
+        }
+      }
+    }
+
     var working = original;
     var appliedCount = 0;
     final failures = <String>[];

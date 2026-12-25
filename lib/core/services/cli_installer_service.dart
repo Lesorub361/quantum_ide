@@ -7,6 +7,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:path/path.dart' as p;
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/utils/shell_utils.dart';
@@ -595,30 +596,74 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
       statusMessage: 'Распаковка и настройка Antigravity CLI...',
     );
 
-    // Extract archive
-    final bytes = await tarFile.readAsBytes();
-    final gzipDecoded = const GZipDecoder().decodeBytes(bytes);
-    final tarArchive = TarDecoder().decodeBytes(gzipDecoded);
-
+    // Extract archive (prefer streaming Rust tar+gzip to avoid Dart OOM on large tarballs)
     final destBinary = File(p.join(_localBinDir, 'agy'));
     bool found = false;
 
-    for (final file in tarArchive) {
-      final name = file.name.replaceAll(_dotSlashPrefixRe, '');
-      if (file.isFile && (name == 'antigravity' || name == 'agy' || name.endsWith('/antigravity') || name.endsWith('/agy'))) {
-        await destBinary.writeAsBytes(file.content as List<int>);
-        found = true;
-        break;
+    if (QuantumCoreBridge.instance.isAvailable) {
+      final tmpExtractDir = Directory(
+        p.join(
+          tarFile.parent.path,
+          'agy_extract_${DateTime.now().millisecondsSinceEpoch}',
+        ),
+      );
+      try {
+        final rust = await QuantumCoreBridge.instance.tarExtract(
+          archivePath: tarFile.path,
+          targetDir: tmpExtractDir.path,
+          gzip: true,
+        );
+        if (rust != null && rust.ok && await tmpExtractDir.exists()) {
+          File? fallbackLarge;
+          await for (final ent in tmpExtractDir.list(recursive: true)) {
+            if (ent is! File) continue;
+            final base = p.basename(ent.path);
+            if (base == 'antigravity' || base == 'agy') {
+              await ent.copy(destBinary.path);
+              found = true;
+              break;
+            }
+            if (fallbackLarge == null && (await ent.length()) > 1000000) {
+              fallbackLarge = ent;
+            }
+          }
+          if (!found && fallbackLarge != null) {
+            await fallbackLarge.copy(destBinary.path);
+            found = true;
+          }
+        }
+      } catch (_) {
+      } finally {
+        try {
+          if (await tmpExtractDir.exists()) {
+            await tmpExtractDir.delete(recursive: true);
+          }
+        } catch (_) {}
       }
     }
 
     if (!found) {
-      // Fallback: search for first executable in archive
+      final bytes = await tarFile.readAsBytes();
+      final gzipDecoded = const GZipDecoder().decodeBytes(bytes);
+      final tarArchive = TarDecoder().decodeBytes(gzipDecoded);
+
       for (final file in tarArchive) {
-        if (file.isFile && file.size > 1000000) {
+        final name = file.name.replaceAll(_dotSlashPrefixRe, '');
+        if (file.isFile && (name == 'antigravity' || name == 'agy' || name.endsWith('/antigravity') || name.endsWith('/agy'))) {
           await destBinary.writeAsBytes(file.content as List<int>);
           found = true;
           break;
+        }
+      }
+
+      if (!found) {
+        // Fallback: search for first executable in archive
+        for (final file in tarArchive) {
+          if (file.isFile && file.size > 1000000) {
+            await destBinary.writeAsBytes(file.content as List<int>);
+            found = true;
+            break;
+          }
         }
       }
     }

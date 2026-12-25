@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:conduit_vt/src/core/color.dart';
 import 'package:conduit_vt/src/core/mouse/mode.dart';
 import 'package:conduit_vt/src/core/escape/handler.dart';
@@ -5,6 +8,7 @@ import 'package:conduit_vt/src/utils/ascii.dart';
 import 'package:conduit_vt/src/utils/byte_consumer.dart';
 import 'package:conduit_vt/src/utils/char_code.dart';
 import 'package:conduit_vt/src/utils/lookup_table.dart';
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 
 /// [EscapeParser] translates control characters and escape sequences into
 /// function calls that the terminal can handle.
@@ -27,8 +31,177 @@ class EscapeParser {
 
   void write(String chunk) {
     _queue.unrefConsumedBlocks();
+    if (_queue.isEmpty &&
+        chunk.length >= 128 &&
+        QuantumCoreBridge.instance.isAvailable) {
+      if (_tryWriteWithRustBatch(chunk)) {
+        return;
+      }
+    }
     _queue.add(chunk);
     _process();
+  }
+
+  /// Fast-path batch parsing powered by Rust Alacritty `vte` (`qc_vt_parse_batch_json`).
+  /// Safely preserves any trailing incomplete escape sequence across PTY chunk boundaries.
+  bool _tryWriteWithRustBatch(String chunk) {
+    var head = chunk;
+    var tail = '';
+
+    // Guard against escape sequences split at the end of a PTY read buffer.
+    final scanStart = chunk.length > 96 ? chunk.length - 96 : 0;
+    final lastEsc = chunk.lastIndexOf('\x1b');
+    if (lastEsc >= scanStart) {
+      // Check if an obvious line break terminates the sequence after lastEsc.
+      final nlAfter = chunk.indexOf('\n', lastEsc);
+      if (nlAfter == -1) {
+        if (lastEsc < 128) return false;
+        head = chunk.substring(0, lastEsc);
+        tail = chunk.substring(lastEsc);
+      }
+    }
+
+    final bytes = Uint8List.fromList(utf8.encode(head));
+    final ops = QuantumCoreBridge.instance.parseVtBatchSync(bytes);
+    if (ops == null) return false;
+
+    for (final op in ops) {
+      final kind = op['op'] as String?;
+      switch (kind) {
+        case 't':
+          final s = op['s'] as String?;
+          if (s != null) {
+            for (final rune in s.runes) {
+              handler.writeChar(rune);
+            }
+          }
+          break;
+        case 'x':
+          final b = (op['b'] as num?)?.toInt();
+          if (b != null) {
+            _processChar(b);
+          }
+          break;
+        case 'c':
+          final action = op['a'] as String?;
+          if (action == null || action.isEmpty) break;
+          final finalByte = action.codeUnitAt(0);
+          _csi.finalByte = finalByte;
+          _csi.params.clear();
+          final rawParams = op['p'] as List?;
+          if (rawParams != null) {
+            for (final p in rawParams) {
+              _csi.params.add((p as num).toInt());
+            }
+          }
+          // `vte` emits a single [0] for parameterless CSI sequences;
+          // match Dart `_consumeCsi()` which leaves `params` empty when omitted.
+          if (_csi.params.length == 1 &&
+              _csi.params[0] == 0 &&
+              finalByte != 0x6d && // 'm' SGR
+              finalByte != 0x4a && // 'J' ED
+              finalByte != 0x4b && // 'K' EL
+              finalByte != 0x67 && // 'g' TBC
+              finalByte != 0x6e && // 'n' DSR
+              finalByte != 0x63 && // 'c' DA
+              finalByte != 0x68 && // 'h' SM
+              finalByte != 0x6c) { // 'l' RM
+            _csi.params.clear();
+          }
+          _csi.prefix = null;
+          final rawInterm = op['i'] as List?;
+          if (rawInterm != null && rawInterm.isNotEmpty) {
+            final first = (rawInterm.first as num).toInt();
+            if (first >= Ascii.colon && first <= Ascii.questionMark) {
+              _csi.prefix = first;
+            }
+          }
+          final csiHandler = _csiHandlers[_csi.finalByte];
+          if (csiHandler == null) {
+            handler.unknownCSI(_csi.finalByte);
+          } else {
+            csiHandler();
+          }
+          break;
+        case 'o':
+          final rawOsc = op['p'] as List?;
+          if (rawOsc == null || rawOsc.isEmpty) break;
+          final oscList = [for (final s in rawOsc) s.toString()];
+          var oscHandled = false;
+          if (oscList.length >= 2) {
+            final ps = oscList[0];
+            final pt = oscList[1];
+            switch (ps) {
+              case '0':
+                handler.setTitle(pt);
+                handler.setIconName(pt);
+                oscHandled = true;
+                break;
+              case '1':
+                handler.setIconName(pt);
+                oscHandled = true;
+                break;
+              case '2':
+                handler.setTitle(pt);
+                oscHandled = true;
+                break;
+            }
+          }
+          if (!oscHandled) {
+            handler.unknownOSC(oscList[0], oscList.sublist(1));
+          }
+          break;
+        case 'e':
+          final b = (op['b'] as num?)?.toInt();
+          if (b == null) break;
+          final rawInterm = op['i'] as List?;
+          if (rawInterm != null && rawInterm.isNotEmpty) {
+            final first = (rawInterm.first as num).toInt();
+            if (first == 0x28) {
+              handler.designateCharset(0, b);
+              break;
+            } else if (first == 0x29) {
+              handler.designateCharset(1, b);
+              break;
+            }
+          }
+          switch (b) {
+            case 0x37: // '7'
+              handler.saveCursor();
+              break;
+            case 0x38: // '8'
+              handler.restoreCursor();
+              break;
+            case 0x44: // 'D'
+              handler.index();
+              break;
+            case 0x45: // 'E'
+              handler.nextLine();
+              break;
+            case 0x48: // 'H'
+              handler.setTapStop();
+              break;
+            case 0x4d: // 'M'
+              handler.reverseIndex();
+              break;
+            case 0x3d: // '='
+              handler.setAppKeypadMode(true);
+              break;
+            case 0x3e: // '>'
+              handler.setAppKeypadMode(false);
+              break;
+            default:
+              handler.unkownEscape(b);
+          }
+          break;
+      }
+    }
+
+    if (tail.isNotEmpty) {
+      _queue.add(tail);
+      _process();
+    }
+    return true;
   }
 
   void _process() {

@@ -991,3 +991,647 @@ class QcClusterScanResult {
         ],
       );
 }
+
+// ── Compressed Atomic KV Storage (.qdb) ─────────────────────────────────────
+
+class QcKvPutResult {
+  const QcKvPutResult({
+    required this.ok,
+    required this.rawBytes,
+    required this.compressedBytes,
+    this.error,
+  });
+
+  final bool ok;
+  final int rawBytes;
+  final int compressedBytes;
+  final String? error;
+
+  factory QcKvPutResult.fromJson(Map<String, dynamic> j) => QcKvPutResult(
+    ok: j['ok'] == true,
+    rawBytes: (j['raw_bytes'] as num?)?.toInt() ?? 0,
+    compressedBytes: (j['compressed_bytes'] as num?)?.toInt() ?? 0,
+    error: j['error']?.toString(),
+  );
+}
+
+class QcKvGetResult {
+  const QcKvGetResult({
+    required this.ok,
+    required this.found,
+    required this.compressedBytes,
+    this.value,
+    this.error,
+  });
+
+  final bool ok;
+  final bool found;
+  final String? value;
+  final int compressedBytes;
+  final String? error;
+
+  factory QcKvGetResult.fromJson(Map<String, dynamic> j) => QcKvGetResult(
+    ok: j['ok'] == true,
+    found: j['found'] == true,
+    value: j['value'] as String?,
+    compressedBytes: (j['compressed_bytes'] as num?)?.toInt() ?? 0,
+    error: j['error']?.toString(),
+  );
+}
+
+class QcKvDeleteResult {
+  const QcKvDeleteResult({
+    required this.ok,
+    required this.deleted,
+    this.error,
+  });
+
+  final bool ok;
+  final bool deleted;
+  final String? error;
+
+  factory QcKvDeleteResult.fromJson(Map<String, dynamic> j) => QcKvDeleteResult(
+    ok: j['ok'] == true,
+    deleted: j['deleted'] == true,
+    error: j['error']?.toString(),
+  );
+}
+
+class QcKvKeyEntry {
+  const QcKvKeyEntry({
+    required this.key,
+    required this.bytes,
+    required this.modifiedMs,
+  });
+
+  final String key;
+  final int bytes;
+  final int modifiedMs;
+
+  factory QcKvKeyEntry.fromJson(Map<String, dynamic> j) => QcKvKeyEntry(
+    key: j['key']?.toString() ?? '',
+    bytes: (j['bytes'] as num?)?.toInt() ?? 0,
+    modifiedMs: (j['modified_ms'] as num?)?.toInt() ?? 0,
+  );
+}
+
+class QcKvListResult {
+  const QcKvListResult({
+    required this.ok,
+    required this.keys,
+    required this.totalBytes,
+    this.error,
+  });
+
+  final bool ok;
+  final List<QcKvKeyEntry> keys;
+  final int totalBytes;
+  final String? error;
+
+  factory QcKvListResult.fromJson(Map<String, dynamic> j) => QcKvListResult(
+    ok: j['ok'] == true,
+    keys: [
+      for (final k in (j['keys'] as List? ?? const []))
+        if (k is Map) QcKvKeyEntry.fromJson(Map<String, dynamic>.from(k)),
+    ],
+    totalBytes: (j['total_bytes'] as num?)?.toInt() ?? 0,
+    error: j['error']?.toString(),
+  );
+}
+
+// ── Native Archive, Fast Dir Listing & SHA-256 ──────────────────────────────
+
+class QcDirEntry {
+  const QcDirEntry({
+    required this.name,
+    required this.path,
+    required this.isDir,
+    required this.size,
+    required this.modifiedMs,
+  });
+
+  final String name;
+  final String path;
+  final bool isDir;
+  final int size;
+  final int modifiedMs;
+
+  factory QcDirEntry.fromJson(Map<String, dynamic> j) => QcDirEntry(
+    name: j['name']?.toString() ?? '',
+    path: j['path']?.toString() ?? '',
+    isDir: j['is_dir'] == true,
+    size: (j['size'] as num?)?.toInt() ?? 0,
+    modifiedMs: (j['modified_ms'] as num?)?.toInt() ?? 0,
+  );
+}
+
+class QcListDirResult {
+  const QcListDirResult({
+    required this.ok,
+    required this.entries,
+    this.error,
+  });
+
+  final bool ok;
+  final List<QcDirEntry> entries;
+  final String? error;
+
+  factory QcListDirResult.fromJson(Map<String, dynamic> j) => QcListDirResult(
+    ok: j['ok'] == true,
+    entries: [
+      for (final e in (j['entries'] as List? ?? const []))
+        if (e is Map) QcDirEntry.fromJson(Map<String, dynamic>.from(e)),
+    ],
+    error: j['error']?.toString(),
+  );
+}
+
+class QcZipCreateResult {
+  const QcZipCreateResult({
+    required this.ok,
+    required this.zipPath,
+    required this.fileCount,
+    required this.sourceBytes,
+    required this.zipBytes,
+    this.error,
+  });
+
+  final bool ok;
+  final String zipPath;
+  final int fileCount;
+  final int sourceBytes;
+  final int zipBytes;
+  final String? error;
+
+  factory QcZipCreateResult.fromJson(Map<String, dynamic> j) =>
+      QcZipCreateResult(
+        ok: j['ok'] == true,
+        zipPath: j['zip_path']?.toString() ?? '',
+        fileCount: (j['file_count'] as num?)?.toInt() ?? 0,
+        sourceBytes: (j['source_bytes'] as num?)?.toInt() ?? 0,
+        zipBytes: (j['zip_bytes'] as num?)?.toInt() ?? 0,
+        error: j['error']?.toString(),
+      );
+}
+
+class QcZipExtractResult {
+  const QcZipExtractResult({
+    required this.ok,
+    required this.extractedFiles,
+    required this.extractedBytes,
+    this.strippedRoot,
+    this.error,
+  });
+
+  final bool ok;
+  final int extractedFiles;
+  final int extractedBytes;
+  final String? strippedRoot;
+  final String? error;
+
+  factory QcZipExtractResult.fromJson(Map<String, dynamic> j) =>
+      QcZipExtractResult(
+        ok: j['ok'] == true,
+        extractedFiles: (j['extracted_files'] as num?)?.toInt() ?? 0,
+        extractedBytes: (j['extracted_bytes'] as num?)?.toInt() ?? 0,
+        strippedRoot: j['stripped_root']?.toString(),
+        error: j['error']?.toString(),
+      );
+}
+
+class QcTarExtractResult {
+  const QcTarExtractResult({
+    required this.ok,
+    required this.extractedFiles,
+    required this.extractedBytes,
+    this.error,
+  });
+
+  final bool ok;
+  final int extractedFiles;
+  final int extractedBytes;
+  final String? error;
+
+  factory QcTarExtractResult.fromJson(Map<String, dynamic> j) =>
+      QcTarExtractResult(
+        ok: j['ok'] == true,
+        extractedFiles: (j['extracted_files'] as num?)?.toInt() ?? 0,
+        extractedBytes: (j['extracted_bytes'] as num?)?.toInt() ?? 0,
+        error: j['error']?.toString(),
+      );
+}
+
+class QcSha256Result {
+  const QcSha256Result({
+    required this.ok,
+    required this.sha256,
+    required this.bytes,
+    this.error,
+  });
+
+  final bool ok;
+  final String sha256;
+  final int bytes;
+  final String? error;
+
+  factory QcSha256Result.fromJson(Map<String, dynamic> j) => QcSha256Result(
+    ok: j['ok'] == true,
+    sha256: j['sha256']?.toString() ?? '',
+    bytes: (j['bytes'] as num?)?.toInt() ?? 0,
+    error: j['error']?.toString(),
+  );
+}
+
+// ── Pure-Rust Git Engine ────────────────────────────────────────────────────
+
+class QcGitCommit {
+  const QcGitCommit({
+    required this.hash,
+    required this.shortHash,
+    required this.message,
+    required this.author,
+    required this.timestampSecs,
+  });
+
+  final String hash;
+  final String shortHash;
+  final String message;
+  final String author;
+  final int timestampSecs;
+
+  factory QcGitCommit.fromJson(Map<String, dynamic> j) => QcGitCommit(
+    hash: j['hash']?.toString() ?? '',
+    shortHash: j['short_hash']?.toString() ?? '',
+    message: j['message']?.toString() ?? '',
+    author: j['author']?.toString() ?? '',
+    timestampSecs: (j['timestamp_secs'] as num?)?.toInt() ?? 0,
+  );
+}
+
+class QcGitTag {
+  const QcGitTag({required this.name, required this.shortHash});
+
+  final String name;
+  final String shortHash;
+
+  factory QcGitTag.fromJson(Map<String, dynamic> j) => QcGitTag(
+    name: j['name']?.toString() ?? '',
+    shortHash: j['short_hash']?.toString() ?? '',
+  );
+}
+
+class QcGitStatusFull {
+  const QcGitStatusFull({
+    required this.ok,
+    required this.isRepo,
+    required this.branch,
+    required this.headSha,
+    required this.shortSha,
+    required this.detached,
+    required this.merging,
+    required this.rebasing,
+    required this.branches,
+    required this.remoteBranches,
+    required this.tags,
+    required this.modified,
+    required this.staged,
+    required this.untracked,
+    required this.conflicted,
+    required this.fileStatusCodes,
+    required this.trackedCount,
+    required this.indexParsed,
+    required this.recentCommits,
+    this.remoteUrl,
+    this.userName,
+    this.userEmail,
+    this.error,
+  });
+
+  final bool ok;
+  final bool isRepo;
+  final String branch;
+  final String headSha;
+  final String shortSha;
+  final bool detached;
+  final bool merging;
+  final bool rebasing;
+  final List<String> branches;
+  final List<String> remoteBranches;
+  final List<QcGitTag> tags;
+  final List<String> modified;
+  final List<String> staged;
+  final List<String> untracked;
+  final List<String> conflicted;
+  final Map<String, String> fileStatusCodes;
+  final int trackedCount;
+  final bool indexParsed;
+  final String? remoteUrl;
+  final String? userName;
+  final String? userEmail;
+  final List<QcGitCommit> recentCommits;
+  final String? error;
+
+  factory QcGitStatusFull.fromJson(Map<String, dynamic> j) {
+    final rawCodes = j['file_status_codes'];
+    final codes = <String, String>{};
+    if (rawCodes is Map) {
+      for (final e in rawCodes.entries) {
+        codes[e.key.toString()] = e.value.toString();
+      }
+    }
+    return QcGitStatusFull(
+      ok: j['ok'] == true,
+      isRepo: j['is_repo'] == true,
+      branch: j['branch']?.toString() ?? '',
+      headSha: j['head_sha']?.toString() ?? '',
+      shortSha: j['short_sha']?.toString() ?? '',
+      detached: j['detached'] == true,
+      merging: j['merging'] == true,
+      rebasing: j['rebasing'] == true,
+      branches: [
+        for (final b in (j['branches'] as List? ?? const [])) b.toString(),
+      ],
+      remoteBranches: [
+        for (final b in (j['remote_branches'] as List? ?? const []))
+          b.toString(),
+      ],
+      tags: [
+        for (final t in (j['tags'] as List? ?? const []))
+          if (t is Map) QcGitTag.fromJson(Map<String, dynamic>.from(t)),
+      ],
+      modified: [
+        for (final f in (j['modified'] as List? ?? const [])) f.toString(),
+      ],
+      staged: [
+        for (final f in (j['staged'] as List? ?? const [])) f.toString(),
+      ],
+      untracked: [
+        for (final f in (j['untracked'] as List? ?? const [])) f.toString(),
+      ],
+      conflicted: [
+        for (final f in (j['conflicted'] as List? ?? const [])) f.toString(),
+      ],
+      fileStatusCodes: codes,
+      trackedCount: (j['tracked_count'] as num?)?.toInt() ?? 0,
+      indexParsed: j['index_parsed'] == true,
+      remoteUrl: j['remote_url']?.toString(),
+      userName: j['user_name']?.toString(),
+      userEmail: j['user_email']?.toString(),
+      recentCommits: [
+        for (final c in (j['recent_commits'] as List? ?? const []))
+          if (c is Map) QcGitCommit.fromJson(Map<String, dynamic>.from(c)),
+      ],
+      error: j['error']?.toString(),
+    );
+  }
+}
+
+class QcGitHeadBlob {
+  const QcGitHeadBlob({
+    required this.ok,
+    required this.found,
+    required this.isBinary,
+    this.content,
+    this.error,
+  });
+
+  final bool ok;
+  final bool found;
+  final bool isBinary;
+  final String? content;
+  final String? error;
+
+  factory QcGitHeadBlob.fromJson(Map<String, dynamic> j) => QcGitHeadBlob(
+    ok: j['ok'] == true,
+    found: j['found'] == true,
+    isBinary: j['is_binary'] == true,
+    content: j['content'] as String?,
+    error: j['error']?.toString(),
+  );
+}
+
+// ── Smart Edit, Line Diff, Hunk Apply & Text Delta Patch ────────────────────
+
+class QcSmartEditResult {
+  const QcSmartEditResult({
+    required this.ok,
+    required this.appliedCount,
+    required this.stages,
+    this.updatedContent,
+    this.error,
+    this.closestHint,
+  });
+
+  final bool ok;
+  final int appliedCount;
+  final List<int> stages;
+  final String? updatedContent;
+  final String? error;
+  final String? closestHint;
+
+  factory QcSmartEditResult.fromJson(Map<String, dynamic> j) =>
+      QcSmartEditResult(
+        ok: j['ok'] == true,
+        appliedCount: (j['applied_count'] as num?)?.toInt() ?? 0,
+        stages: [
+          for (final s in (j['stages'] as List? ?? const []))
+            (s as num).toInt(),
+        ],
+        updatedContent: j['updated_content'] as String?,
+        error: j['error']?.toString(),
+        closestHint: j['closest_hint']?.toString(),
+      );
+}
+
+class QcLineDiffEntry {
+  const QcLineDiffEntry({
+    required this.op,
+    required this.text,
+    this.oldLine,
+    this.newLine,
+  });
+
+  /// `-1` = deleted, `0` = equal/context, `1` = inserted.
+  final int op;
+  final String text;
+  final int? oldLine;
+  final int? newLine;
+
+  factory QcLineDiffEntry.fromJson(Map<String, dynamic> j) => QcLineDiffEntry(
+    op: (j['op'] as num?)?.toInt() ?? 0,
+    text: j['text']?.toString() ?? '',
+    oldLine: (j['old_line'] as num?)?.toInt(),
+    newLine: (j['new_line'] as num?)?.toInt(),
+  );
+}
+
+class QcLineDiffResult {
+  const QcLineDiffResult({
+    required this.ok,
+    required this.addedLines,
+    required this.removedLines,
+    required this.lines,
+    required this.compactLines,
+  });
+
+  final bool ok;
+  final int addedLines;
+  final int removedLines;
+  final List<QcLineDiffEntry> lines;
+  final List<String> compactLines;
+
+  factory QcLineDiffResult.fromJson(Map<String, dynamic> j) => QcLineDiffResult(
+    ok: j['ok'] == true,
+    addedLines: (j['added_lines'] as num?)?.toInt() ?? 0,
+    removedLines: (j['removed_lines'] as num?)?.toInt() ?? 0,
+    lines: [
+      for (final l in (j['lines'] as List? ?? const []))
+        if (l is Map) QcLineDiffEntry.fromJson(Map<String, dynamic>.from(l)),
+    ],
+    compactLines: [
+      for (final s in (j['compact_lines'] as List? ?? const [])) s.toString(),
+    ],
+  );
+}
+
+class QcApplyHunkResult {
+  const QcApplyHunkResult({
+    required this.ok,
+    required this.updatedOriginal,
+    required this.updatedCurrent,
+    this.error,
+  });
+
+  final bool ok;
+  final String updatedOriginal;
+  final String updatedCurrent;
+  final String? error;
+
+  factory QcApplyHunkResult.fromJson(Map<String, dynamic> j) =>
+      QcApplyHunkResult(
+        ok: j['ok'] == true,
+        updatedOriginal: j['updated_original']?.toString() ?? '',
+        updatedCurrent: j['updated_current']?.toString() ?? '',
+        error: j['error']?.toString(),
+      );
+}
+
+class QcTextPatchApplyResult {
+  const QcTextPatchApplyResult({
+    required this.ok,
+    required this.text,
+    this.error,
+  });
+
+  final bool ok;
+  final String text;
+  final String? error;
+
+  factory QcTextPatchApplyResult.fromJson(Map<String, dynamic> j) =>
+      QcTextPatchApplyResult(
+        ok: j['ok'] == true,
+        text: j['text']?.toString() ?? '',
+        error: j['error']?.toString(),
+      );
+}
+
+// ── Ropey Text Buffer Engine ────────────────────────────────────────────────
+
+class QcRopeDocInfo {
+  const QcRopeDocInfo({
+    required this.ok,
+    required this.docId,
+    required this.lineCount,
+    required this.charCount,
+    required this.byteCount,
+    this.error,
+  });
+
+  final bool ok;
+  final int docId;
+  final int lineCount;
+  final int charCount;
+  final int byteCount;
+  final String? error;
+
+  factory QcRopeDocInfo.fromJson(Map<String, dynamic> j) => QcRopeDocInfo(
+    ok: j['ok'] == true,
+    docId: (j['doc_id'] as num?)?.toInt() ?? 0,
+    lineCount: (j['line_count'] as num?)?.toInt() ?? 0,
+    charCount: (j['char_count'] as num?)?.toInt() ?? 0,
+    byteCount: (j['byte_count'] as num?)?.toInt() ?? 0,
+    error: j['error']?.toString(),
+  );
+}
+
+class QcRopeSliceLinesResult {
+  const QcRopeSliceLinesResult({
+    required this.ok,
+    required this.totalLines,
+    required this.lines,
+    this.error,
+  });
+
+  final bool ok;
+  final int totalLines;
+  final List<String> lines;
+  final String? error;
+
+  factory QcRopeSliceLinesResult.fromJson(Map<String, dynamic> j) =>
+      QcRopeSliceLinesResult(
+        ok: j['ok'] == true,
+        totalLines: (j['total_lines'] as num?)?.toInt() ?? 0,
+        lines: [
+          for (final l in (j['lines'] as List? ?? const [])) l.toString(),
+        ],
+        error: j['error']?.toString(),
+      );
+}
+
+class QcRopeFindMatch {
+  const QcRopeFindMatch({
+    required this.line,
+    required this.col,
+    required this.startChar,
+    required this.endChar,
+    required this.lineText,
+  });
+
+  final int line;
+  final int col;
+  final int startChar;
+  final int endChar;
+  final String lineText;
+
+  factory QcRopeFindMatch.fromJson(Map<String, dynamic> j) => QcRopeFindMatch(
+    line: (j['line'] as num?)?.toInt() ?? 0,
+    col: (j['col'] as num?)?.toInt() ?? 0,
+    startChar: (j['start_char'] as num?)?.toInt() ?? 0,
+    endChar: (j['end_char'] as num?)?.toInt() ?? 0,
+    lineText: j['line_text']?.toString() ?? '',
+  );
+}
+
+class QcRopeFindResult {
+  const QcRopeFindResult({
+    required this.ok,
+    required this.matches,
+    required this.totalMatches,
+    this.error,
+  });
+
+  final bool ok;
+  final List<QcRopeFindMatch> matches;
+  final int totalMatches;
+  final String? error;
+
+  factory QcRopeFindResult.fromJson(Map<String, dynamic> j) => QcRopeFindResult(
+    ok: j['ok'] == true,
+    matches: [
+      for (final m in (j['matches'] as List? ?? const []))
+        if (m is Map) QcRopeFindMatch.fromJson(Map<String, dynamic>.from(m)),
+    ],
+    totalMatches: (j['total_matches'] as num?)?.toInt() ?? 0,
+    error: j['error']?.toString(),
+  );
+}

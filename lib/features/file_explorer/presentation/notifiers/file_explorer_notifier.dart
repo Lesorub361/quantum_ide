@@ -6,6 +6,7 @@ import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/file_tree_node.dart';
 import 'package:path/path.dart' as p;
 import 'package:archive/archive_io.dart';
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 
 class FileExplorerState {
   final String currentPath;
@@ -61,6 +62,36 @@ class FileExplorerNotifier extends StateNotifier<FileExplorerState> {
     
     state = state.copyWith(files: const AsyncValue.loading(), currentPath: path);
     try {
+      final sortMode = _ref.read(fileSortModeProvider);
+
+      // Fast native Rust directory listing + stat + sort off the UI thread.
+      if (QuantumCoreBridge.instance.isAvailable) {
+        final sortStr = switch (sortMode) {
+          FileSortMode.size => 'size',
+          FileSortMode.date => 'date',
+          FileSortMode.name => 'name',
+        };
+        final rust = await QuantumCoreBridge.instance.listDir(
+          path: path,
+          sortBy: sortStr,
+          includeHidden: true,
+        );
+        if (rust != null && rust.ok) {
+          final nodes = [
+            for (final e in rust.entries)
+              FileNode(
+                name: e.name,
+                path: e.path,
+                isDirectory: e.isDir,
+                size: e.size,
+                modified: DateTime.fromMillisecondsSinceEpoch(e.modifiedMs),
+              ),
+          ];
+          state = state.copyWith(files: AsyncValue.data(nodes));
+          return;
+        }
+      }
+
       final dir = Directory(path);
       if (!await dir.exists()) {
         state = state.copyWith(files: AsyncValue.error('Directory does not exist: $path', StackTrace.current));
@@ -74,7 +105,6 @@ class FileExplorerNotifier extends StateNotifier<FileExplorerState> {
       
       final nodes = entities.map((e) => FileNode.fromEntity(e)).toList();
       
-      final sortMode = _ref.read(fileSortModeProvider);
       nodes.sort((a, b) {
         if (a.isDirectory != b.isDirectory) {
           return a.isDirectory ? -1 : 1;
@@ -136,6 +166,17 @@ class FileExplorerNotifier extends StateNotifier<FileExplorerState> {
   Future<void> compressToZip(List<String> paths, String zipName) async {
     try {
       final zipFilePath = p.join(state.currentPath, zipName.endsWith('.zip') ? zipName : '$zipName.zip');
+      if (QuantumCoreBridge.instance.isAvailable) {
+        final res = await QuantumCoreBridge.instance.zipCreate(
+          sources: paths,
+          outputZip: zipFilePath,
+          baseDir: state.currentPath,
+        );
+        if (res != null && res.ok) {
+          await scanDirectory(state.currentPath);
+          return;
+        }
+      }
       final encoder = ZipFileEncoder();
       encoder.create(zipFilePath);
       
@@ -160,6 +201,20 @@ class FileExplorerNotifier extends StateNotifier<FileExplorerState> {
 
   Future<void> extractZip(String zipPath) async {
     try {
+      final currentFolder = p.basename(state.currentPath);
+      final zipBase = p.basenameWithoutExtension(zipPath);
+      if (QuantumCoreBridge.instance.isAvailable) {
+        final res = await QuantumCoreBridge.instance.zipExtract(
+          zipPath: zipPath,
+          targetDir: state.currentPath,
+          stripSingleRootIfMatches: [currentFolder, zipBase],
+        );
+        if (res != null && res.ok) {
+          await scanDirectory(state.currentPath);
+          return;
+        }
+      }
+
       final bytes = await File(zipPath).readAsBytes();
       final archive = ZipDecoder().decodeBytes(bytes);
       
@@ -178,8 +233,6 @@ class FileExplorerNotifier extends StateNotifier<FileExplorerState> {
         }
       }
 
-      final currentFolder = p.basename(state.currentPath);
-      final zipBase = p.basenameWithoutExtension(zipPath);
       final shouldStrip = singleRootDir != null && (currentFolder == singleRootDir || currentFolder == zipBase);
 
       for (final file in archive) {

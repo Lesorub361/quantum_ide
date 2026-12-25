@@ -190,4 +190,131 @@ class QuantumCoreBridge {
     int timeoutMs = 200,
     List<String> extraHosts = const [],
   }) async => null;
+
+  // ── Compressed Atomic KV Storage (.qdb) ───────────────────────────────────
+
+  Future<QcKvPutResult?> kvPut({
+    required String dir,
+    required String key,
+    required String value,
+  }) async => null;
+
+  Future<QcKvGetResult?> kvGet({
+    required String dir,
+    required String key,
+  }) async => null;
+
+  Future<QcKvDeleteResult?> kvDelete({
+    required String dir,
+    required String key,
+  }) async => null;
+
+  Future<QcKvListResult?> kvList(String dir) async => null;
+
+  // ── Native Archive, Fast Dir Listing & SHA-256 ────────────────────────────
+
+  Future<QcListDirResult?> listDir({
+    required String path,
+    String sortBy = 'name',
+    bool includeHidden = true,
+  }) async => null;
+
+  Future<QcZipCreateResult?> zipCreate({
+    required List<String> sources,
+    required String outputZip,
+    String? baseDir,
+    List<String> excludeDirs = const [],
+    List<String> excludeRelPaths = const [],
+    int? maxSingleFileBytes,
+    int? compressionLevel,
+  }) async => null;
+
+  Future<QcZipExtractResult?> zipExtract({
+    required String zipPath,
+    required String targetDir,
+    List<String> stripSingleRootIfMatches = const [],
+  }) async => null;
+
+  Future<QcTarExtractResult?> tarExtract({
+    required String archivePath,
+    required String targetDir,
+    bool? gzip,
+  }) async => null;
+
+  Future<QcSha256Result?> sha256File(String filePath) async => null;
+
+  // ── Pure-Rust Git Engine ──────────────────────────────────────────────────
+
+  Future<QcGitStatusFull?> gitStatusFull(String workspacePath) async => null;
+
+  Future<QcGitHeadBlob?> gitHeadBlob({
+    required String workspace,
+    required String relPath,
+  }) async => null;
+
+  // ── Smart Edit, Line Diff, Hunk Apply & Text Delta Patch ──────────────────
+
+  Future<QcSmartEditResult?> smartEdit({
+    required String content,
+    required List<({String oldText, String newText})> edits,
+  }) async => null;
+
+  QcLineDiffResult? lineDiffSync({
+    required String original,
+    required String current,
+    bool compact = false,
+    int maxLines = 50000,
+    int contextLines = 2,
+  }) => null;
+
+  Future<QcLineDiffResult?> lineDiff({
+    required String original,
+    required String current,
+    bool compact = false,
+    int maxLines = 50000,
+    int contextLines = 2,
+  }) async => null;
+
+  QcApplyHunkResult? applyHunkSync({
+    required String original,
+    required String current,
+    required int hunkIndex,
+    required bool keep,
+  }) => null;
+
+  String? textPatchMakeSync({
+    required String oldText,
+    required String newText,
+  }) => null;
+
+  QcTextPatchApplyResult? textPatchApplySync({
+    required String baseText,
+    required String patch,
+  }) => null;
+
+  // ── Ropey Text Buffer Engine ──────────────────────────────────────────────
+
+  QcRopeDocInfo? ropeOpenSync({String? text, String? filePath}) => null;
+
+  QcRopeDocInfo? ropeEditSync({
+    required int docId,
+    required int startChar,
+    required int endChar,
+    required String replacement,
+  }) => null;
+
+  QcRopeSliceLinesResult? ropeSliceLinesSync({
+    required int docId,
+    required int startLine,
+    required int lineCount,
+  }) => null;
+
+  QcRopeFindResult? ropeFindSync({
+    required int docId,
+    required String query,
+    bool caseSensitive = false,
+    int maxMatches = 500,
+  }) => null;
+
+  void ropeClose(int docId) {}
 }

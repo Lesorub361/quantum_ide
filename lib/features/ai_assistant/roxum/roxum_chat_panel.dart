@@ -7,7 +7,6 @@ import 'package:quantum_ide/features/editor/utils/forge_controller_ext.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
@@ -5057,22 +5056,19 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
             const SizedBox(width: 6),
           ],
           Flexible(
-            child:
-                Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: statusColor,
-                      ),
-                    )
-                    .animate(onPlay: (c) => c.repeat())
-                    .shimmer(
-                      duration: 1300.ms,
-                      color: statusIcon != null ? statusColor : textColor,
-                    ),
+            child: QuantumShimmer(
+              highlightColor: statusIcon != null ? statusColor : textColor,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: statusColor,
+                ),
+              ),
+            ),
           ),
         ],
       ),

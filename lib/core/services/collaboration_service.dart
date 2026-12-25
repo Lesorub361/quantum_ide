@@ -5,7 +5,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:diff_match_patch/diff_match_patch.dart';
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:uuid/uuid.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -156,7 +156,6 @@ final collaborationProvider = StateNotifierProvider<CollaborationService, Collab
 
 class CollaborationService extends StateNotifier<CollaborationState> {
   final Ref ref;
-  final DiffMatchPatch _dmp = DiffMatchPatch();
   final Uuid _uuid = const Uuid();
 
   HttpServer? _server;
@@ -432,8 +431,7 @@ class CollaborationService extends StateNotifier<CollaborationState> {
     final lastText = _lastSyncedText[relativePath] ?? '';
     if (lastText == currentText) return;
 
-    final patches = _dmp.patch(lastText, currentText);
-    final patchText = patchToText(patches);
+    final patchText = _makeCompactPatch(lastText, currentText);
 
     _lastSyncedText[relativePath] = currentText;
 
@@ -881,6 +879,78 @@ class CollaborationService extends StateNotifier<CollaborationState> {
     }
   }
 
+  String _makeCompactPatch(String oldText, String newText) {
+    final rustPatch = QuantumCoreBridge.instance.textPatchMakeSync(
+      oldText: oldText,
+      newText: newText,
+    );
+    if (rustPatch != null && rustPatch.isNotEmpty) {
+      return rustPatch;
+    }
+    // Pure-Dart fallback (e.g. Web) using identical v1 JSON delta envelope
+    // computed via prefix/suffix slicing in O(N).
+    final oldRunes = oldText.runes.toList();
+    final newRunes = newText.runes.toList();
+    var prefix = 0;
+    while (prefix < oldRunes.length &&
+        prefix < newRunes.length &&
+        oldRunes[prefix] == newRunes[prefix]) {
+      prefix++;
+    }
+    var oldEnd = oldRunes.length;
+    var newEnd = newRunes.length;
+    while (oldEnd > prefix &&
+        newEnd > prefix &&
+        oldRunes[oldEnd - 1] == newRunes[newEnd - 1]) {
+      oldEnd--;
+      newEnd--;
+    }
+    final ops = <Map<String, dynamic>>[];
+    if (prefix > 0) ops.add({'k': 0, 'n': prefix});
+    if (oldEnd > prefix) ops.add({'k': -1, 'n': oldEnd - prefix});
+    if (newEnd > prefix) {
+      ops.add({'k': 1, 's': String.fromCharCodes(newRunes.sublist(prefix, newEnd))});
+    }
+    final suffix = oldRunes.length - oldEnd;
+    if (suffix > 0) ops.add({'k': 0, 'n': suffix});
+    return jsonEncode({'v': 1, 'ops': ops});
+  }
+
+  String _applyCompactPatch(String baseText, String patchText) {
+    final rustRes = QuantumCoreBridge.instance.textPatchApplySync(
+      baseText: baseText,
+      patch: patchText,
+    );
+    if (rustRes != null && rustRes.ok) {
+      return rustRes.text;
+    }
+    final decoded = jsonDecode(patchText);
+    if (decoded is! Map || decoded['ops'] is! List) return baseText;
+    final runes = baseText.runes.toList();
+    var cursor = 0;
+    final out = StringBuffer();
+    for (final raw in decoded['ops'] as List) {
+      if (raw is! Map) continue;
+      final k = (raw['k'] as num?)?.toInt() ?? 0;
+      if (k == 0) {
+        final n = (raw['n'] as num?)?.toInt() ?? 0;
+        final end = (cursor + n).clamp(0, runes.length);
+        out.write(String.fromCharCodes(runes.sublist(cursor, end)));
+        cursor = end;
+      } else if (k == -1) {
+        final n = (raw['n'] as num?)?.toInt() ?? 0;
+        cursor = (cursor + n).clamp(0, runes.length);
+      } else if (k == 1) {
+        final s = raw['s']?.toString() ?? '';
+        out.write(s);
+      }
+    }
+    if (cursor < runes.length) {
+      out.write(String.fromCharCodes(runes.sublist(cursor)));
+    }
+    return out.toString();
+  }
+
   void _applyTextPatch(String relativePath, String patchText) {
     final workspacePath = ref.read(workspaceProvider).currentPath;
     if (workspacePath == null) return;
@@ -890,9 +960,7 @@ class CollaborationService extends StateNotifier<CollaborationState> {
     
     try {
       final lastText = _lastSyncedText[relativePath] ?? '';
-      final patches = patchFromText(patchText);
-      final result = patchApply(patches, lastText);
-      final newText = result[0] as String;
+      final newText = _applyCompactPatch(lastText, patchText);
       
       _lastSyncedText[relativePath] = newText;
 

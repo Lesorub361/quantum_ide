@@ -10,6 +10,7 @@ import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_agent/quantum_agent.dart' as qa;
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:quantum_ide/core/db/app_database.dart';
@@ -810,20 +811,70 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     return out;
   }
 
+  String? _rustKvDir() {
+    if (!QuantumCoreBridge.instance.isAvailable) return null;
+    try {
+      final appDir = ref.read(runtimeServiceProvider).appDirectory;
+      if (appDir.isNotEmpty) {
+        return p.join(appDir, 'quantum_kv');
+      }
+    } catch (_) {}
+    return null;
+  }
+
   Future<void> _restoreSessions(String prefsKey) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final kvDir = _rustKvDir();
+      String? raw;
+      var loadedFromRust = false;
+
+      if (kvDir != null) {
+        final res = await QuantumCoreBridge.instance.kvGet(
+          dir: kvDir,
+          key: prefsKey,
+        );
+        if (res != null && res.ok && res.found && (res.value?.isNotEmpty ?? false)) {
+          raw = res.value;
+          loadedFromRust = true;
+        }
+      }
+
       if (_activePrefsKey != prefsKey) return;
-      final raw = prefs.getString(prefsKey);
+
+      SharedPreferences? prefs;
+      if (raw == null || raw.isEmpty) {
+        prefs = await SharedPreferences.getInstance();
+        if (_activePrefsKey != prefsKey) return;
+        raw = prefs.getString(prefsKey);
+      }
+
       if (raw == null || raw.isEmpty) return;
       var parsed = _parseSessions(raw);
-      if (parsed.isEmpty) {
+      if (parsed.isEmpty && !loadedFromRust) {
         // Main copy unreadable: fall back to the pre-write backup.
+        prefs ??= await SharedPreferences.getInstance();
         final backup = prefs.getString('${prefsKey}_bak');
         if (backup != null && backup.isNotEmpty) {
           parsed = _parseSessions(backup);
+          if (parsed.isNotEmpty) raw = backup;
         }
       }
+
+      // One-time transparent migration: move heavy XML history out of SharedPreferences
+      // into Rust compressed atomic `.qdb` storage and shrink FlutterSharedPreferences.xml.
+      if (!loadedFromRust && kvDir != null && parsed.isNotEmpty) {
+        final migrated = await QuantumCoreBridge.instance.kvPut(
+          dir: kvDir,
+          key: prefsKey,
+          value: raw,
+        );
+        if (migrated != null && migrated.ok) {
+          prefs ??= await SharedPreferences.getInstance();
+          await prefs.remove(prefsKey);
+          await prefs.remove('${prefsKey}_bak');
+        }
+      }
+
       if (_activePrefsKey != prefsKey) return;
       final stillInitial =
           state.sessions.length == 1 && state.sessions.first.turns.isEmpty;
@@ -884,9 +935,31 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     // workspace's fresh state, and concurrent unawaited writes could land
     // out of order (older snapshot finishing last).
     final key = _activePrefsKey;
+    final kvDir = _rustKvDir();
     final encoded = _encodeSessionsForDisk();
     _persistChain = (_persistChain ?? Future<void>.value()).then((_) async {
       try {
+        if (kvDir != null) {
+          final put = await QuantumCoreBridge.instance.kvPut(
+            dir: kvDir,
+            key: key,
+            value: encoded,
+          );
+          if (put != null && put.ok) {
+            _sessionsDirty = false;
+            if (_backedUpKeys.add(key)) {
+              // Ensure legacy SharedPreferences blob is purged so startup XML stays tiny.
+              try {
+                final prefs = await SharedPreferences.getInstance();
+                if (prefs.containsKey(key)) await prefs.remove(key);
+                if (prefs.containsKey('${key}_bak')) {
+                  await prefs.remove('${key}_bak');
+                }
+              } catch (_) {}
+            }
+            return;
+          }
+        }
         final prefs = await SharedPreferences.getInstance();
         if (_backedUpKeys.add(key)) {
           final previous = prefs.getString(key);

@@ -1,10 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:diff_match_patch/diff_match_patch.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/shared/widgets/code_block.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -17,6 +16,66 @@ import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart'
     show RoxumPlanItem;
 import 'package:quantum_ide/l10n/app_localizations.dart';
+
+/// Lightweight zero-dependency shimmer effect replacing `flutter_animate`.
+class QuantumShimmer extends StatefulWidget {
+  final Widget child;
+  final Color highlightColor;
+  final Duration duration;
+
+  const QuantumShimmer({
+    super.key,
+    required this.child,
+    required this.highlightColor,
+    this.duration = const Duration(milliseconds: 1300),
+  });
+
+  @override
+  State<QuantumShimmer> createState() => _QuantumShimmerState();
+}
+
+class _QuantumShimmerState extends State<QuantumShimmer>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: widget.duration)
+      ..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (context, child) {
+        final v = _controller.value;
+        final slide = -1.0 + 3.0 * v;
+        return ShaderMask(
+          blendMode: BlendMode.srcATop,
+          shaderCallback: (bounds) => LinearGradient(
+            begin: Alignment(slide - 0.6, 0),
+            end: Alignment(slide + 0.6, 0),
+            colors: [
+              Colors.transparent,
+              widget.highlightColor.withValues(alpha: 0.45),
+              Colors.transparent,
+            ],
+          ).createShader(bounds),
+          child: child,
+        );
+      },
+    );
+  }
+}
 
 class RoxumThinkingCard extends StatefulWidget {
   final String reasoningText;
@@ -87,12 +146,10 @@ class _RoxumThinkingCardState extends State<RoxumThinkingCard> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (widget.isStreaming)
-                    labelWidget
-                        .animate(onPlay: (c) => c.repeat())
-                        .shimmer(
-                          duration: 1300.ms,
-                          color: widget.textColor.withValues(alpha: 0.9),
-                        )
+                    QuantumShimmer(
+                      highlightColor: widget.textColor.withValues(alpha: 0.9),
+                      child: labelWidget,
+                    )
                   else
                     labelWidget,
                   const SizedBox(width: 6),
@@ -903,15 +960,7 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
 
     return KeyedSubtree(
       key: ValueKey('row_${tc.id}'),
-      child: row
-          .animate()
-          .fadeIn(duration: 200.ms)
-          .slideY(
-            begin: 0.1,
-            end: 0,
-            duration: 200.ms,
-            curve: Curves.easeOutCubic,
-          ),
+      child: row,
     );
   }
 
@@ -1337,12 +1386,12 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
       return [
         for (final raw in edit.savedDiffLines)
           if (raw.startsWith('+'))
-            (op: DIFF_INSERT, text: raw.substring(1))
+            (op: 1, text: raw.substring(1))
           else if (raw.startsWith('-'))
-            (op: DIFF_DELETE, text: raw.substring(1))
+            (op: -1, text: raw.substring(1))
           else
             (
-              op: DIFF_EQUAL,
+              op: 0,
               text: raw.startsWith(' ') ? raw.substring(1) : raw,
             ),
       ];
@@ -1620,27 +1669,27 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: visibleLines.map((dl) {
                               final bg = switch (dl.op) {
-                                DIFF_INSERT => insertAccent.withValues(
+                                1 => insertAccent.withValues(
                                   alpha: isDark ? 0.16 : 0.12,
                                 ),
-                                DIFF_DELETE => deleteAccent.withValues(
+                                -1 => deleteAccent.withValues(
                                   alpha: isDark ? 0.16 : 0.12,
                                 ),
                                 _ => Colors.transparent,
                               };
                               final gutterColor = switch (dl.op) {
-                                DIFF_INSERT => insertAccent,
-                                DIFF_DELETE => deleteAccent,
+                                1 => insertAccent,
+                                -1 => deleteAccent,
                                 _ => Colors.transparent,
                               };
                               final prefix = switch (dl.op) {
-                                DIFF_INSERT => '+',
-                                DIFF_DELETE => '-',
+                                1 => '+',
+                                -1 => '-',
                                 _ => ' ',
                               };
                               final fg = switch (dl.op) {
-                                DIFF_INSERT => insertFg,
-                                DIFF_DELETE => deleteFg,
+                                1 => insertFg,
+                                -1 => deleteFg,
                                 _ => widget.textColor.withValues(alpha: 0.68),
                               };
                               return Container(
@@ -1713,7 +1762,7 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
           ],
         ],
       ),
-    ).animate().fadeIn(duration: 200.ms);
+    );
   }
 
   Widget _buildHunkBody({
@@ -2001,25 +2050,24 @@ class _RoxumFileDiffCardState extends State<RoxumFileDiffCard> {
   }
 
   List<({int op, String text})> _computeDiffLines(String before, String after) {
-    final dmp = DiffMatchPatch();
-    final diffs = dmp.diff(before, after);
-    dmp.diffCleanupSemantic(diffs);
-
+    final rust = QuantumCoreBridge.instance.lineDiffSync(
+      original: before,
+      current: after,
+      compact: true,
+      maxLines: 200,
+      contextLines: 2,
+    );
+    if (rust != null && rust.ok) {
+      return [
+        for (final l in rust.lines) (op: l.op, text: l.text),
+      ];
+    }
+    final hunks = DiffHunkService.computeHunks(before, after, contextLines: 2);
     final result = <({int op, String text})>[];
-    for (final d in diffs) {
-      final lines = d.text.split('\n');
-      for (int i = 0; i < lines.length; i++) {
-        final line = lines[i];
-        if (i == lines.length - 1 && line.isEmpty) continue;
-        if (d.operation == DIFF_EQUAL && lines.length > 4) {
-          if (i == 0 || i == lines.length - 2) {
-            result.add((op: DIFF_EQUAL, text: line));
-          } else if (i == 1) {
-            result.add((op: DIFF_EQUAL, text: '...'));
-          }
-          continue;
-        }
-        result.add((op: d.operation, text: line));
+    for (var i = 0; i < hunks.length; i++) {
+      if (i > 0) result.add((op: 0, text: '...'));
+      for (final l in hunks[i].lines) {
+        result.add((op: l.op, text: l.text));
       }
     }
     return result;
@@ -2627,11 +2675,6 @@ class _RoxumMcpCallCardState extends State<RoxumMcpCallCard> {
           ],
         ),
       ),
-    ).animate().fadeIn(duration: 200.ms).slideY(
-      begin: 0.08,
-      end: 0,
-      duration: 200.ms,
-      curve: Curves.easeOutCubic,
     );
   }
 }
@@ -2924,11 +2967,6 @@ class _RoxumWebCallCardState extends State<RoxumWebCallCard> {
           ],
         ),
       ),
-    ).animate().fadeIn(duration: 200.ms).slideY(
-      begin: 0.08,
-      end: 0,
-      duration: 200.ms,
-      curve: Curves.easeOutCubic,
     );
   }
 }
@@ -3320,11 +3358,6 @@ class _RoxumUiPreviewCardState extends State<RoxumUiPreviewCard> {
           ],
         ),
       ),
-    ).animate().fadeIn(duration: 220.ms).slideY(
-      begin: 0.06,
-      end: 0,
-      duration: 220.ms,
-      curve: Curves.easeOutCubic,
     );
   }
 }
@@ -3690,6 +3723,6 @@ class _RoxumCollapsiblePlanCardState extends State<RoxumCollapsiblePlanCard> {
           ),
         ],
       ),
-    ).animate().fadeIn(duration: 200.ms);
+    );
   }
 }

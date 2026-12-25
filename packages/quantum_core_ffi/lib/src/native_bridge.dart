@@ -372,6 +372,126 @@ class _PersistentRustWorker {
           args[0] as String,
           (bb, p) => bb.qc_cluster_scan_lan_json(p),
         );
+      case 'kvPut':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_kv_put_json(p),
+        );
+      case 'kvGet':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_kv_get_json(p),
+        );
+      case 'kvDelete':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_kv_delete_json(p),
+        );
+      case 'kvList':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_kv_list_json(p),
+        );
+      case 'listDir':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_list_dir_json(p),
+        );
+      case 'zipCreate':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_zip_create_json(p),
+        );
+      case 'zipExtract':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_zip_extract_json(p),
+        );
+      case 'tarExtract':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_tar_extract_json(p),
+        );
+      case 'sha256File':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_sha256_file_json(p),
+        );
+      case 'gitStatusFull':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_git_status_full_json(p),
+        );
+      case 'gitHeadBlob':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_git_head_blob_json(p),
+        );
+      case 'smartEdit':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_smart_edit_json(p),
+        );
+      case 'lineDiff':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_line_diff_json(p),
+        );
+      case 'applyHunk':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_apply_hunk_json(p),
+        );
+      case 'textPatchMake':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_text_patch_make_json(p),
+        );
+      case 'textPatchApply':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_text_patch_apply_json(p),
+        );
+      case 'ropeOpen':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_rope_open_json(p),
+        );
+      case 'ropeEdit':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_rope_edit_json(p),
+        );
+      case 'ropeSliceLines':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_rope_slice_lines_json(p),
+        );
+      case 'ropeFind':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_rope_find_json(p),
+        );
       default:
         return null;
     }
@@ -1026,5 +1146,458 @@ class QuantumCoreBridge {
     } catch (_) {
       return null;
     }
+  }
+
+  // ── Compressed Atomic KV Storage (.qdb) ───────────────────────────────────
+
+  Future<QcKvPutResult?> kvPut({
+    required String dir,
+    required String key,
+    required String value,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({'dir': dir, 'key': key, 'value': value});
+    try {
+      final raw = await _getComputeWorker().request<String>('kvPut', [payload]);
+      if (raw == null) return null;
+      return QcKvPutResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<QcKvGetResult?> kvGet({
+    required String dir,
+    required String key,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({'dir': dir, 'key': key});
+    try {
+      final raw = await _getComputeWorker().request<String>('kvGet', [payload]);
+      if (raw == null) return null;
+      return QcKvGetResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<QcKvDeleteResult?> kvDelete({
+    required String dir,
+    required String key,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({'dir': dir, 'key': key});
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'kvDelete',
+        [payload],
+      );
+      if (raw == null) return null;
+      return QcKvDeleteResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<QcKvListResult?> kvList(String dir) async {
+    if (!isAvailable) return null;
+    try {
+      final raw = await _getComputeWorker().request<String>('kvList', [dir]);
+      if (raw == null) return null;
+      return QcKvListResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ── Native Archive, Fast Dir Listing & SHA-256 ────────────────────────────
+
+  Future<QcListDirResult?> listDir({
+    required String path,
+    String sortBy = 'name',
+    bool includeHidden = true,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'path': path,
+      'sort_by': sortBy,
+      'include_hidden': includeHidden,
+    });
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'listDir',
+        [payload],
+      );
+      if (raw == null) return null;
+      return QcListDirResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<QcZipCreateResult?> zipCreate({
+    required List<String> sources,
+    required String outputZip,
+    String? baseDir,
+    List<String> excludeDirs = const [],
+    List<String> excludeRelPaths = const [],
+    int? maxSingleFileBytes,
+    int? compressionLevel,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'sources': sources,
+      'output_zip': outputZip,
+      if (baseDir != null) 'base_dir': baseDir,
+      if (excludeDirs.isNotEmpty) 'exclude_dirs': excludeDirs,
+      if (excludeRelPaths.isNotEmpty) 'exclude_rel_paths': excludeRelPaths,
+      if (maxSingleFileBytes != null)
+        'max_single_file_bytes': maxSingleFileBytes,
+      if (compressionLevel != null) 'compression_level': compressionLevel,
+    });
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'zipCreate',
+        [payload],
+      );
+      if (raw == null) return null;
+      return QcZipCreateResult.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<QcZipExtractResult?> zipExtract({
+    required String zipPath,
+    required String targetDir,
+    List<String> stripSingleRootIfMatches = const [],
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'zip_path': zipPath,
+      'target_dir': targetDir,
+      if (stripSingleRootIfMatches.isNotEmpty)
+        'strip_single_root_if_matches': stripSingleRootIfMatches,
+    });
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'zipExtract',
+        [payload],
+      );
+      if (raw == null) return null;
+      return QcZipExtractResult.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<QcTarExtractResult?> tarExtract({
+    required String archivePath,
+    required String targetDir,
+    bool? gzip,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'archive_path': archivePath,
+      'target_dir': targetDir,
+      if (gzip != null) 'gzip': gzip,
+    });
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'tarExtract',
+        [payload],
+      );
+      if (raw == null) return null;
+      return QcTarExtractResult.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<QcSha256Result?> sha256File(String filePath) async {
+    if (!isAvailable) return null;
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'sha256File',
+        [filePath],
+      );
+      if (raw == null) return null;
+      return QcSha256Result.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ── Pure-Rust Git Engine ──────────────────────────────────────────────────
+
+  Future<QcGitStatusFull?> gitStatusFull(String workspacePath) async {
+    if (!isAvailable) return null;
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'gitStatusFull',
+        [workspacePath],
+      );
+      if (raw == null) return null;
+      return QcGitStatusFull.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<QcGitHeadBlob?> gitHeadBlob({
+    required String workspace,
+    required String relPath,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({'workspace': workspace, 'rel_path': relPath});
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'gitHeadBlob',
+        [payload],
+      );
+      if (raw == null) return null;
+      return QcGitHeadBlob.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ── Smart Edit, Line Diff, Hunk Apply & Text Delta Patch ──────────────────
+
+  Future<QcSmartEditResult?> smartEdit({
+    required String content,
+    required List<({String oldText, String newText})> edits,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'content': content,
+      'edits': [
+        for (final e in edits) {'old_text': e.oldText, 'new_text': e.newText},
+      ],
+    });
+    try {
+      final raw = content.length > 32000
+          ? await _getComputeWorker().request<String>('smartEdit', [payload])
+          : _callOneArgSync(payload, (b, p) => b.qc_smart_edit_json(p));
+      if (raw == null) return null;
+      return QcSmartEditResult.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  QcLineDiffResult? lineDiffSync({
+    required String original,
+    required String current,
+    bool compact = false,
+    int maxLines = 50000,
+    int contextLines = 2,
+  }) {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'original': original,
+      'current': current,
+      'compact': compact,
+      'max_lines': maxLines,
+      'context_lines': contextLines,
+    });
+    try {
+      final raw = _callOneArgSync(payload, (b, p) => b.qc_line_diff_json(p));
+      if (raw == null) return null;
+      return QcLineDiffResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<QcLineDiffResult?> lineDiff({
+    required String original,
+    required String current,
+    bool compact = false,
+    int maxLines = 50000,
+    int contextLines = 2,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'original': original,
+      'current': current,
+      'compact': compact,
+      'max_lines': maxLines,
+      'context_lines': contextLines,
+    });
+    try {
+      final raw = (original.length + current.length) > 16000
+          ? await _getComputeWorker().request<String>('lineDiff', [payload])
+          : _callOneArgSync(payload, (b, p) => b.qc_line_diff_json(p));
+      if (raw == null) return null;
+      return QcLineDiffResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  QcApplyHunkResult? applyHunkSync({
+    required String original,
+    required String current,
+    required int hunkIndex,
+    required bool keep,
+  }) {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'original': original,
+      'current': current,
+      'hunk_index': hunkIndex,
+      'keep': keep,
+    });
+    try {
+      final raw = _callOneArgSync(payload, (b, p) => b.qc_apply_hunk_json(p));
+      if (raw == null) return null;
+      return QcApplyHunkResult.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? textPatchMakeSync({
+    required String oldText,
+    required String newText,
+  }) {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({'old_text': oldText, 'new_text': newText});
+    try {
+      final raw = _callOneArgSync(
+        payload,
+        (b, p) => b.qc_text_patch_make_json(p),
+      );
+      if (raw == null) return null;
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      if (j['ok'] != true) return null;
+      return j['patch']?.toString();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  QcTextPatchApplyResult? textPatchApplySync({
+    required String baseText,
+    required String patch,
+  }) {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({'base_text': baseText, 'patch': patch});
+    try {
+      final raw = _callOneArgSync(
+        payload,
+        (b, p) => b.qc_text_patch_apply_json(p),
+      );
+      if (raw == null) return null;
+      return QcTextPatchApplyResult.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ── Ropey Text Buffer Engine ──────────────────────────────────────────────
+
+  QcRopeDocInfo? ropeOpenSync({String? text, String? filePath}) {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      if (text != null) 'text': text,
+      if (filePath != null) 'file_path': filePath,
+    });
+    try {
+      final raw = _callOneArgSync(payload, (b, p) => b.qc_rope_open_json(p));
+      if (raw == null) return null;
+      return QcRopeDocInfo.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  QcRopeDocInfo? ropeEditSync({
+    required int docId,
+    required int startChar,
+    required int endChar,
+    required String replacement,
+  }) {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'doc_id': docId,
+      'start_char': startChar,
+      'end_char': endChar,
+      'replacement': replacement,
+    });
+    try {
+      final raw = _callOneArgSync(payload, (b, p) => b.qc_rope_edit_json(p));
+      if (raw == null) return null;
+      return QcRopeDocInfo.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  QcRopeSliceLinesResult? ropeSliceLinesSync({
+    required int docId,
+    required int startLine,
+    required int lineCount,
+  }) {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'doc_id': docId,
+      'start_line': startLine,
+      'line_count': lineCount,
+    });
+    try {
+      final raw = _callOneArgSync(
+        payload,
+        (b, p) => b.qc_rope_slice_lines_json(p),
+      );
+      if (raw == null) return null;
+      return QcRopeSliceLinesResult.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  QcRopeFindResult? ropeFindSync({
+    required int docId,
+    required String query,
+    bool caseSensitive = false,
+    int maxMatches = 500,
+  }) {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'doc_id': docId,
+      'query': query,
+      'case_sensitive': caseSensitive,
+      'max_matches': maxMatches,
+    });
+    try {
+      final raw = _callOneArgSync(payload, (b, p) => b.qc_rope_find_json(p));
+      if (raw == null) return null;
+      return QcRopeFindResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void ropeClose(int docId) {
+    if (docId <= 0) return;
+    try {
+      _ensureBindings()?.qc_rope_close(docId);
+    } catch (_) {}
   }
 }

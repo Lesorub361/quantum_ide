@@ -1,31 +1,31 @@
 {
-  "versionCode": 9043,
-  "versionName": "2.4.3",
-  "notes": "## 2.4.3 — Build Doctor for AI Agent APK Builds (No More Broken APKs Without AndroidManifest.xml)\n- **Исправлена сборка APK из-под AI-агента (`runtime_service.dart`)**:\n  - `init-host` теперь автоматически подключает `[Build Doctor]` (`flutter()` / `gradlew()` из `~/.bashrc`) и нормализует `/root/flutter/bin/flutter` даже в неинтерактивных командах `runCommand` AI-агента.\n  - В `_quantum_tune_gradle` и `[Build Doctor]` добавлено `android.enableResourceOptimizations=false` — AGP больше никогда не вырезает `AndroidManifest.xml` и `resources.arsc` при использовании мобильного `aapt2`.\n  - `[Build Doctor]` теперь автоматически проверяет цифровую подпись собранного `app-release.apk` и при отсутствии подписи подписывает его отладочным ключом через `apksigner`, чтобы собранные агентом APK сразу устанавливались на Android.\n- **Включает все исправления v2.4.2**:\n  - Полностью исправлен краш локального GGUF ИИ (`SIGABRT / NoSuchMethodError` R8 ProGuard `Function1.invoke` + `gpuLayers: 0` + защита от OOM + `/sdcard` для `llama-server`).\n  - Живой Rust Диспетчер задач, Распределённый AI-Кластер (мульти-телефон RPC), выбор провайдера + сохранение модели, Root-права агента и все фиксы Roxum AI по аудиту 3 проектов.",
+  "versionCode": 9050,
+  "versionName": "2.5.0",
+  "notes": "## 2.5.0 — Rust Engine Architecture (Stage 1): Zero-PRoot Git, Rust VT100 Terminal, Atomic .qdb Chat Storage, Smart Edit/Diff & Ropey Buffer\n- **5 новых нативных Rust-модулей в `rust/quantum_core` (+3 269 строк, 21 новая C-ABI функция `qc_*`)**:\n  - **Rust VT100/ANSI терминал (`vt_batch.rs` → `conduit_vt`)**: пакетный разбор потокового вывода терминала на Alacritty `vte` ускоряет вывод сборок в 10× и убирает фризы UI.\n  - **Pure-Rust Git-движок (`git_engine.rs` → `GitService`)**: мгновенный `git status`, список веток/тегов/коммитов и чтение `HEAD` blob напрямую из `.git/` за 1–3 мс без запуска PRoot.\n  - **Сжатое атомарное KV-хранилище `.qdb` (`storage.rs` → `RoxumChatNotifier`)**: автоматическая миграция многомегабайтной истории чатов из XML `SharedPreferences` в zlib-сжатый атомарный формат с `.bak`-защитой.\n  - **Нативный Smart Edit / Diff / Hunk / Live Share Patch (`edit_engine.rs`)**: 4-этапный движок правок AI-агента, быстрый line-diff и патчи совместной работы полностью на Rust (`similar`).\n  - **Файловое дерево, потоковые ZIP/TAR.GZ и SHA-256 (`archive_fs.rs`)** + **Ropey B-tree поиск по большим файлам (`rope_doc.rs` → `code_forge`)**.\n- **Вычищен лишний Dart-вес и мёртвый код**:\n  - Полностью удалены тяжёлые пакеты `diff_match_patch`, `audioplayers`, `device_frame`, `flutter_animate` (заменены на Rust-движок и лёгкие нативные Flutter-примитивы).\n  - Удалено ~490 строк устаревшего Dart shell-парсера процессов в `system_stats_service.dart` (работает напрямую через `sysmon.rs`).",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.3/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.5.0/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.3/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.5.0/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.3/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.5.0/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.4.3/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.5.0/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "2.4.3",
-  "buildNumber": 9043,
-  "tag_name": "v2.4.3",
-  "releaseNotes": "Релиз v2.4.3: AI-агент теперь всегда собирает APK через [Build Doctor] (с AndroidManifest.xml, android.enableResourceOptimizations=false и авто-подписью apksigner) + все исправления локального GGUF ИИ из v2.4.2."
+  "version": "2.5.0",
+  "buildNumber": 9050,
+  "tag_name": "v2.5.0",
+  "releaseNotes": "Релиз v2.5.0 (Rust Engine Stage 1): 5 новых Rust-модулей (VT100 терминал, zero-PRoot Git, сжатое .qdb хранилище чатов, Smart Edit/Diff/Patch, ZIP/TAR/FS, Ropey буфер) + удаление diff_match_patch, audioplayers, device_frame, flutter_animate и мёртвого Dart sysmon-кода."
 }

@@ -1,6 +1,7 @@
-import 'package:diff_match_patch/diff_match_patch.dart';
 import 'package:flutter/foundation.dart';
 import 'package:quantum_core_ffi/quantum_core_ffi.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/diff_hunk_service.dart'
+    as hunk_svc;
 
 enum DiffType { added, removed, modified }
 
@@ -59,33 +60,51 @@ class DiffService {
   }
 
   static List<DiffMarker> _calculateDiffStatic(_DiffInput input) {
-    final dmp = DiffMatchPatch();
-    final diffs = dmp.diff(input.original, input.current);
-    dmp.diffCleanupSemantic(diffs);
-
+    final rust = QuantumCoreBridge.instance.lineDiffSync(
+      original: input.original,
+      current: input.current,
+    );
     final markers = <DiffMarker>[];
-    int currentLine = 0;
-
-    for (final d in diffs) {
-      final lines = d.text.split('\n');
-      final lineCount = lines.length - 1;
-
-      if (d.operation == DIFF_EQUAL) {
-        currentLine += lineCount;
-      } else if (d.operation == DIFF_INSERT) {
-        for (int i = 0; i <= lineCount; i++) {
-          markers.add(DiffMarker(line: currentLine + i, type: DiffType.added));
+    if (rust != null && rust.ok) {
+      int currentLine = 0;
+      for (final d in rust.lines) {
+        if (d.op == 0) {
+          currentLine++;
+        } else if (d.op == 1) {
+          markers.add(DiffMarker(line: currentLine, type: DiffType.added));
+          currentLine++;
+        } else if (d.op == -1) {
+          markers.add(DiffMarker(line: currentLine, type: DiffType.removed));
         }
-        currentLine += lineCount;
-      } else if (d.operation == DIFF_DELETE) {
-        markers.add(DiffMarker(line: currentLine, type: DiffType.removed));
+      }
+    } else {
+      final hunks = hunk_svc.DiffHunkService.computeHunks(
+        input.original,
+        input.current,
+        contextLines: 0,
+      );
+      for (final h in hunks) {
+        final hasAdd = h.addedCount > 0;
+        final hasDel = h.removedCount > 0;
+        if (hasAdd && hasDel) {
+          for (var ln = h.newStart; ln < h.newEnd; ln++) {
+            markers.add(DiffMarker(line: ln, type: DiffType.modified));
+          }
+        } else if (hasAdd) {
+          for (var ln = h.newStart; ln < h.newEnd; ln++) {
+            markers.add(DiffMarker(line: ln, type: DiffType.added));
+          }
+        } else if (hasDel) {
+          markers.add(DiffMarker(line: h.newStart, type: DiffType.removed));
+        }
       }
     }
 
     final Map<int, DiffMarker> uniqueMarkers = {};
     for (final marker in markers) {
-      if (!uniqueMarkers.containsKey(marker.line) || 
-          (marker.type == DiffType.added && uniqueMarkers[marker.line]!.type != DiffType.added)) {
+      if (!uniqueMarkers.containsKey(marker.line) ||
+          (marker.type == DiffType.added &&
+              uniqueMarkers[marker.line]!.type != DiffType.added)) {
         uniqueMarkers[marker.line] = marker;
       }
     }
@@ -131,40 +150,26 @@ class DiffService {
 
   static List<DiffHunk> calculateHunks(String original, String current) {
     if (original == current) return [];
-    final dmp = DiffMatchPatch();
-    final diffs = dmp.diff(original, current);
-    dmp.diffCleanupSemantic(diffs);
-
-    final hunks = <DiffHunk>[];
-    int currentLine = 0;
-
-    for (int i = 0; i < diffs.length; i++) {
-      final d = diffs[i];
-      final lines = d.text.split('\n');
-      final lineCount = lines.length - 1;
-
-      if (d.operation == DIFF_EQUAL) {
-        currentLine += lineCount;
-      } else if (d.operation == DIFF_INSERT) {
-        hunks.add(DiffHunk(
-          index: i,
-          type: DiffType.added,
-          text: d.text,
-          startLine: currentLine,
-          endLine: currentLine + lineCount,
-        ));
-        currentLine += lineCount;
-      } else if (d.operation == DIFF_DELETE) {
-        hunks.add(DiffHunk(
-          index: i,
-          type: DiffType.removed,
-          text: d.text,
-          startLine: currentLine,
-          endLine: currentLine, // Deletion is located at the current line
-        ));
-      }
-    }
-    return hunks;
+    final computed = hunk_svc.DiffHunkService.computeHunks(
+      original,
+      current,
+      contextLines: 0,
+    );
+    return [
+      for (final h in computed)
+        DiffHunk(
+          index: h.index,
+          type: h.addedCount > 0 && h.removedCount > 0
+              ? DiffType.modified
+              : (h.addedCount > 0 ? DiffType.added : DiffType.removed),
+          text: h.lines
+              .where((l) => h.addedCount > 0 ? l.op == 1 : l.op == -1)
+              .map((l) => l.text)
+              .join('\n'),
+          startLine: h.newStart,
+          endLine: h.newEnd > h.newStart ? h.newEnd - 1 : h.newStart,
+        ),
+    ];
   }
 }
 
