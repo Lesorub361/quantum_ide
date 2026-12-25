@@ -1637,6 +1637,14 @@ _quantum_tune_gradle() {
         /usr/local/bin/quantum-patch-ndk --fast 2>/dev/null || true
     fi
 
+    # Auto-clean broken pub-cache plugin includeBuild entries that break Gradle with ":android > compileSdkVersion is not specified"
+    for _sf in ./android/settings.gradle ./android/settings.gradle.kts; do
+        if [ -f "$_sf" ] && grep -qE 'includeBuild\s*\([^)]*\.pub-cache[^)]*/android' "$_sf" 2>/dev/null; then
+            echo -e "\033[1;33m[Build Doctor]\033[0m Удаляю некорректный includeBuild плагина из $_sf..."
+            sed -i -E '/includeBuild[[:space:]]*\([^)]*\.pub-cache[^)]*\/android/d' "$_sf" 2>/dev/null || true
+        fi
+    done
+
     # Auto-patch legacy AGP <9 plugins (proguard-android.txt -> proguard-android-optimize.txt)
     for _pg_file in /root/.pub-cache/hosted/*/*/android/build.gradle /root/.pub-cache/hosted/*/*/android/build.gradle.kts ./local_plugins/*/android/build.gradle ./local_plugins/*/android/build.gradle.kts ./android/app/build.gradle ./android/app/build.gradle.kts; do
         if [ -f "$_pg_file" ] && grep -q "proguard-android\.txt" "$_pg_file" 2>/dev/null; then
@@ -1649,10 +1657,18 @@ _quantum_tune_gradle() {
         [ -d "$idir" ] || continue
         cat > "$idir/quantum-no-lint.gradle" 2>/dev/null <<'INIT_EOF' || true
 allprojects {
+    plugins.withId("com.android.library") {
+        try {
+            def androidExt = extensions.findByName("android")
+            if (androidExt != null && androidExt.hasProperty("compileSdkVersion") && androidExt.compileSdkVersion == null) {
+                androidExt.compileSdk = 36
+            }
+        } catch (Throwable ignored) {}
+    }
     afterEvaluate { project ->
         project.tasks.configureEach { task ->
             def n = task.name.toLowerCase()
-            if (n.contains("lintvital") || n.contains("lintmodel") || n.contains("lintjarForPublish".toLowerCase()) || n.contains("locallintaar")) {
+            if (n.contains("lintvital") || n.contains("lintmodel") || n.contains("lintjarforpublish") || n.contains("locallintaar")) {
                 task.enabled = false
             }
         }
@@ -2179,6 +2195,13 @@ flutter() {
         /usr/local/bin/quantum-patch-ndk 2>/dev/null || true
         [ "${QUANTUM_NEED_X64_ENGINE:-0}" = "1" ] && /usr/local/bin/quantum-heal-x64 2>/dev/null || true
 
+        # Auto-clean broken pub-cache plugin includeBuild entries that break Gradle with ":android > compileSdkVersion is not specified"
+        for _sf in ./android/settings.gradle ./android/settings.gradle.kts; do
+            if [ -f "$_sf" ] && grep -qE 'includeBuild\s*\([^)]*\.pub-cache[^)]*/android' "$_sf" 2>/dev/null; then
+                sed -i -E '/includeBuild[[:space:]]*\([^)]*\.pub-cache[^)]*\/android/d' "$_sf" 2>/dev/null || true
+            fi
+        done
+
         # Auto-patch legacy AGP <9 plugins (proguard-android.txt -> proguard-android-optimize.txt)
         for _pg_file in /root/.pub-cache/hosted/*/*/android/build.gradle /root/.pub-cache/hosted/*/*/android/build.gradle.kts ./local_plugins/*/android/build.gradle ./local_plugins/*/android/build.gradle.kts ./android/app/build.gradle ./android/app/build.gradle.kts; do
             if [ -f "$_pg_file" ] && grep -q "proguard-android\.txt" "$_pg_file" 2>/dev/null; then
@@ -2191,6 +2214,14 @@ flutter() {
             [ -d "$idir" ] || continue
             cat > "$idir/quantum-no-lint.gradle" 2>/dev/null <<'INIT_EOF' || true
 allprojects {
+    plugins.withId("com.android.library") {
+        try {
+            def androidExt = extensions.findByName("android")
+            if (androidExt != null && androidExt.hasProperty("compileSdkVersion") && androidExt.compileSdkVersion == null) {
+                androidExt.compileSdk = 36
+            }
+        } catch (Throwable ignored) {}
+    }
     afterEvaluate { project ->
         project.tasks.configureEach { task ->
             def n = task.name.toLowerCase()

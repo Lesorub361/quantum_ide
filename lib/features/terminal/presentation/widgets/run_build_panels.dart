@@ -18,6 +18,7 @@ import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/core/utils/ansi_text_parser.dart';
 import 'package:quantum_ide/features/terminal/presentation/widgets/apk_signer_widget.dart';
 import 'package:quantum_ide/features/terminal/presentation/widgets/build_progress_card.dart';
+import 'package:quantum_ide/core/services/build_progress_tracker.dart';
 import 'package:quantum_ide/core/services/android_app_installer_service.dart';
 import 'package:quantum_ide/core/services/android_build_diagnostics_service.dart';
 import 'package:quantum_ide/core/utils/path_mapper.dart';
@@ -486,71 +487,108 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
     final terminalFontSize = ref.watch(settingsProvider).terminalFontSize;
     final terminalThemeName = ref.watch(settingsProvider).terminalTheme;
     final theme = _resolveAppTerminalTheme(terminalThemeName);
+    final isServerRunning = ref.watch(serverRunningProvider);
+    final cs = Theme.of(context).colorScheme;
 
     return Column(
       children: [
-        // Unified top bar: Project Type badge + Terminal/Logs segmented toggle + Copy
+        // Modern Run & Server top header
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.08),
+            color: cs.surfaceContainerLow.withValues(alpha: 0.6),
             border: Border(bottom: BorderSide(color: AppColors.glassBorder)),
           ),
           child: Row(
             children: [
+              // Live server status pill (tappable to open preview) or project type chip
+              InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: isServerRunning
+                    ? () {
+                        ref.read(floatingPreviewVisibleProvider.notifier).state = true;
+                        ref.read(floatingPreviewMinimizedProvider.notifier).state = false;
+                        ref.read(floatingPreviewReloadTokenProvider.notifier).state++;
+                      }
+                    : null,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: (isServerRunning
+                            ? const Color(0xFF10B981)
+                            : const Color(0xFF60A5FA))
+                        .withValues(alpha: 0.13),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: (isServerRunning
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFF60A5FA))
+                          .withValues(alpha: 0.32),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: isServerRunning
+                              ? const Color(0xFF34D399)
+                              : const Color(0xFF60A5FA),
+                          shape: BoxShape.circle,
+                          boxShadow: isServerRunning
+                              ? const [
+                                  BoxShadow(
+                                    color: Color(0xFF34D399),
+                                    blurRadius: 6,
+                                  ),
+                                ]
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        isServerRunning
+                            ? 'ONLINE · :8080'
+                            : title.toUpperCase(),
+                        style: GoogleFonts.inter(
+                          color: isServerRunning
+                              ? const Color(0xFF34D399)
+                              : const Color(0xFF93C5FD),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const Spacer(),
+              // Clean segmented switcher: Terminal | Logs
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.all(2.5),
                 decoration: BoxDecoration(
-                  color: AppColors.accentGreen.withValues(alpha: 0.10),
-                  borderRadius: AppBorderRadius.small,
+                  color: cs.onSurface.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(9),
                   border: Border.all(
-                    color: AppColors.accentGreen.withValues(alpha: 0.25),
+                    color: cs.onSurface.withValues(alpha: 0.08),
                     width: 0.8,
                   ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
-                        color: AppColors.accentGreen,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      title.toUpperCase(),
-                      style: GoogleFonts.inter(
-                        color: AppColors.accentGreen,
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.16),
-                  borderRadius: AppBorderRadius.medium,
-                  border: Border.all(color: AppColors.glassBorderLight, width: 0.8),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
                     _buildLogModeButton(
-                      label: 'Terminal',
+                      label: 'Терминал',
                       isActive: !_showBeautifulLogs,
                       onTap: () => setState(() => _showBeautifulLogs = false),
                       icon: LucideIcons.terminal,
                     ),
                     _buildLogModeButton(
-                      label: 'Logs',
+                      label: 'Логи',
                       isActive: _showBeautifulLogs,
                       onTap: () => setState(() => _showBeautifulLogs = true),
                       icon: LucideIcons.file_text,
@@ -563,15 +601,23 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
                 message: l10n.copy,
                 child: InkWell(
                   onTap: () => _copyTerminalOutput(session, l10n),
-                  borderRadius: AppBorderRadius.small,
+                  borderRadius: BorderRadius.circular(8),
                   child: Container(
-                    padding: const EdgeInsets.all(6),
+                    width: 28,
+                    height: 28,
                     decoration: BoxDecoration(
-                      color: AppColors.glassBackgroundLight,
-                      borderRadius: AppBorderRadius.small,
-                      border: Border.all(color: AppColors.glassBorderLight, width: 0.8),
+                      color: cs.onSurface.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: cs.onSurface.withValues(alpha: 0.08),
+                        width: 0.8,
+                      ),
                     ),
-                    child: const Icon(LucideIcons.copy, size: 13, color: AppColors.textWhite70),
+                    child: Icon(
+                      LucideIcons.copy,
+                      size: 13,
+                      color: cs.onSurface.withValues(alpha: 0.7),
+                    ),
                   ),
                 ),
               ),
@@ -580,7 +626,9 @@ class _SidebarRunPanelState extends ConsumerState<SidebarRunPanel> {
         ),
         // Clean action strip
         _buildActionHeader(actions),
-        const BuildProgressCard(),
+        BuildProgressCard(
+          onInstall: () => _installBuiltApk(workspaceState.currentPath),
+        ),
         Expanded(
           child: Container(
             margin: const EdgeInsets.fromLTRB(10, 8, 10, 10),
@@ -1245,49 +1293,187 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
       ),
     ]);
 
+    final cs = Theme.of(context).colorScheme;
+    final hasApkInstall = projectType == ProjectType.flutter ||
+        projectType == ProjectType.androidKotlin ||
+        projectType == ProjectType.androidJava ||
+        projectType == ProjectType.web ||
+        projectType == ProjectType.nodejs ||
+        projectType == ProjectType.other;
+
+    // Pick crisp primary & secondary quick build actions per project type
+    VoidCallback? primaryBuildTap;
+    String primaryBuildLabel = 'Собрать APK';
+    VoidCallback? secondaryBuildTap;
+    String secondaryBuildLabel = 'Debug';
+
+    switch (projectType) {
+      case ProjectType.flutter:
+        primaryBuildLabel = 'Собрать APK';
+        primaryBuildTap = () => _runDedicatedCommand(
+          workspaceState.currentPath,
+          '${_flutterBuildPrep}QUANTUM_DISABLE_R8=1 flutter build apk --release --no-pub --target-platform android-arm64 --no-tree-shake-icons --android-skip-build-dependency-validation && (cp build/app/outputs/flutter-apk/app-release.apk ./app-release.apk 2>/dev/null || cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk ./app-release.apk 2>/dev/null || true)',
+          displayCmd: 'flutter build apk --release',
+        );
+        secondaryBuildLabel = 'Debug';
+        secondaryBuildTap = () => _runDedicatedCommand(
+          workspaceState.currentPath,
+          '${_flutterBuildPrep}flutter build apk --debug --no-pub --target-platform android-arm64 --no-tree-shake-icons --android-skip-build-dependency-validation && cp build/app/outputs/flutter-apk/app-debug.apk ./app-debug.apk',
+          displayCmd: 'flutter build apk --debug',
+        );
+      case ProjectType.androidKotlin:
+      case ProjectType.androidJava:
+        primaryBuildLabel = 'Собрать APK';
+        primaryBuildTap = () => _runDedicatedCommand(
+          workspaceState.currentPath,
+          '(/usr/local/bin/quantum-patch-ndk 2>/dev/null || true) && chmod +x ./gradlew 2>/dev/null; gradlew assembleRelease && (cp app/build/outputs/apk/release/app-release-unsigned.apk ./app-release.apk 2>/dev/null || cp app/build/outputs/apk/release/app-release.apk ./app-release.apk 2>/dev/null || cp app/build/outputs/apk/release/*.apk ./app-release.apk 2>/dev/null || true) && echo "✓ Release APK: ./app-release.apk"',
+          displayCmd: './gradlew assembleRelease',
+        );
+        secondaryBuildLabel = 'Debug';
+        secondaryBuildTap = () => _runDedicatedCommand(
+          workspaceState.currentPath,
+          '(/usr/local/bin/quantum-patch-ndk 2>/dev/null || true) && chmod +x ./gradlew 2>/dev/null; gradlew assembleDebug && (cp app/build/outputs/apk/debug/app-debug.apk ./app-debug.apk 2>/dev/null || true) && echo "✓ Debug APK: ./app-debug.apk"',
+          displayCmd: './gradlew assembleDebug',
+        );
+      case ProjectType.rust:
+        primaryBuildLabel = 'Cargo Release';
+        primaryBuildTap = () => _runDedicatedCommand(
+          workspaceState.currentPath,
+          'cargo build --release',
+        );
+        secondaryBuildLabel = 'Check';
+        secondaryBuildTap = () => _runDedicatedCommand(
+          workspaceState.currentPath,
+          'cargo check',
+        );
+      case ProjectType.web:
+      case ProjectType.nodejs:
+        primaryBuildLabel = 'Собрать APK';
+        primaryBuildTap = () => _buildWebApkInDedicatedTerminal(
+          workspaceState.currentPath,
+          currentProject.name,
+        );
+        secondaryBuildLabel = projectType == ProjectType.nodejs ? 'npm build' : '';
+        secondaryBuildTap = projectType == ProjectType.nodejs
+            ? () => _runDedicatedCommand(
+                  workspaceState.currentPath,
+                  'npm run build 2>/dev/null || npx tsc 2>/dev/null || echo "No build script found"',
+                )
+            : null;
+      case ProjectType.dart:
+        primaryBuildLabel = 'Собрать Exe';
+        primaryBuildTap = () => _runDedicatedCommand(
+          workspaceState.currentPath,
+          'dart compile exe bin/main.dart',
+        );
+        secondaryBuildLabel = 'Analyze';
+        secondaryBuildTap = () => _runDedicatedCommand(
+          workspaceState.currentPath,
+          'dart analyze',
+        );
+      case ProjectType.python:
+        primaryBuildLabel = 'Собрать APK';
+        primaryBuildTap = () => _runDedicatedCommand(
+          workspaceState.currentPath,
+          'flet build apk 2>/dev/null || buildozer android debug 2>/dev/null || echo "Install flet (pip3 install flet) to build Python app to APK"',
+        );
+        secondaryBuildLabel = 'Зависимости';
+        secondaryBuildTap = () => _runDedicatedCommand(
+          workspaceState.currentPath,
+          'pip3 install -r requirements.txt 2>/dev/null || pip install -r requirements.txt 2>/dev/null || echo "No requirements.txt found"',
+        );
+      default:
+        primaryBuildLabel = 'Собрать APK';
+        primaryBuildTap = () => _runDedicatedCommand(
+          workspaceState.currentPath,
+          BuildResourceOptimizer.generateBuildCommand(target: BuildTargetType.arm64D8),
+          displayCmd: 'flutter build apk --release',
+        );
+        secondaryBuildLabel = 'Debug';
+        secondaryBuildTap = () => _runDedicatedCommand(
+          workspaceState.currentPath,
+          BuildResourceOptimizer.generateBuildCommand(target: BuildTargetType.debug),
+          displayCmd: 'flutter build apk --debug',
+        );
+    }
+
     return Column(
       children: [
-        // Unified top toolbar: [Console | Sign APK] + [Profile] + [Copy]
+        // Clean unified top bar: [Сборка | Подпись APK] + [Copy] + [Параметры]
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.08),
+            color: cs.surfaceContainerLow.withValues(alpha: 0.6),
             border: Border(bottom: BorderSide(color: AppColors.glassBorder)),
           ),
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(2),
+                padding: const EdgeInsets.all(2.5),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.16),
-                  borderRadius: AppBorderRadius.medium,
-                  border: Border.all(color: AppColors.glassBorderLight, width: 0.8),
+                  color: cs.onSurface.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(
+                    color: cs.onSurface.withValues(alpha: 0.08),
+                    width: 0.8,
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _buildSubTabButton(0, l10n.console, LucideIcons.terminal),
-                    _buildSubTabButton(1, l10n.signApk, LucideIcons.pen_tool),
+                    _buildSubTabButton(0, 'Сборка', LucideIcons.hammer),
+                    _buildSubTabButton(1, l10n.signApk, LucideIcons.shield_check),
                   ],
                 ),
               ),
               const Spacer(),
               if (_buildSubTab == 0) ...[
-                _buildProfileDropdown(l10n),
-                const SizedBox(width: 6),
                 Tooltip(
                   message: l10n.copy,
                   child: InkWell(
                     onTap: () => _copyTerminalOutput(session, l10n),
-                    borderRadius: AppBorderRadius.small,
+                    borderRadius: BorderRadius.circular(8),
                     child: Container(
-                      padding: const EdgeInsets.all(6),
+                      width: 28,
+                      height: 28,
                       decoration: BoxDecoration(
-                        color: AppColors.glassBackgroundLight,
-                        borderRadius: AppBorderRadius.small,
-                        border: Border.all(color: AppColors.glassBorderLight, width: 0.8),
+                        color: cs.onSurface.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: cs.onSurface.withValues(alpha: 0.08),
+                          width: 0.8,
+                        ),
                       ),
-                      child: const Icon(LucideIcons.copy, size: 13, color: AppColors.textWhite70),
+                      child: Icon(
+                        LucideIcons.copy,
+                        size: 13,
+                        color: cs.onSurface.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Tooltip(
+                  message: l10n.buildCommandsTitle,
+                  child: InkWell(
+                    onTap: () => _showBuildCommandsSheet(context, buildActions, l10n),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: cs.onSurface.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: cs.onSurface.withValues(alpha: 0.08),
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Icon(
+                        LucideIcons.sliders_horizontal,
+                        size: 13,
+                        color: cs.onSurface.withValues(alpha: 0.72),
+                      ),
                     ),
                   ),
                 ),
@@ -1295,41 +1481,146 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
             ],
           ),
         ),
-        const BuildProgressCard(),
         Expanded(
           child: _buildSubTab == 0
               ? Column(
                   children: [
-                    _buildActionHeader([
-                      if (buildActions.isNotEmpty) buildActions.first,
-                      if (buildActions.length > 1) buildActions[1],
-                      _buildActionButton(
-                        l10n.installApk,
-                        LucideIcons.smartphone,
-                        AppColors.accentGreen,
-                        () => _installBuiltApk(workspaceState.currentPath),
-                      ),
-                      _buildActionButton(
-                        l10n.moreTooltip,
-                        LucideIcons.ellipsis,
-                        Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                        () => _showBuildCommandsSheet(context, buildActions, l10n),
-                      ),
-                      _buildActionButton(
-                        l10n.stop,
-                        LucideIcons.square,
-                        Colors.redAccent,
-                        _stopCommand,
-                      ),
-                    ]),
+                    // Modern reactive primary action deck
+                    ValueListenableBuilder<BuildProgress>(
+                      valueListenable: BuildProgressTracker.instance.progress,
+                      builder: (context, prog, _) {
+                        return Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            border: Border(
+                              bottom: BorderSide(color: AppColors.glassBorder),
+                            ),
+                          ),
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            physics: const BouncingScrollPhysics(),
+                            child: Row(
+                              children: [
+                                // Primary gradient CTA button
+                                Material(
+                                  color: Colors.transparent,
+                                  child: InkWell(
+                                    onTap: prog.active
+                                        ? _stopCommand
+                                        : primaryBuildTap,
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: AnimatedContainer(
+                                      duration: const Duration(milliseconds: 200),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 7.5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          colors: prog.active
+                                              ? const [
+                                                  Color(0xFFEF4444),
+                                                  Color(0xFFDC2626),
+                                                ]
+                                              : const [
+                                                  Color(0xFF10B981),
+                                                  Color(0xFF059669),
+                                                ],
+                                        ),
+                                        borderRadius: BorderRadius.circular(10),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: (prog.active
+                                                    ? const Color(0xFFEF4444)
+                                                    : const Color(0xFF10B981))
+                                                .withValues(alpha: 0.28),
+                                            blurRadius: 10,
+                                            offset: const Offset(0, 3),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            prog.active
+                                                ? LucideIcons.square
+                                                : LucideIcons.rocket,
+                                            size: 13.5,
+                                            color: Colors.white,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            prog.active
+                                                ? 'Остановить'
+                                                : primaryBuildLabel,
+                                            style: GoogleFonts.inter(
+                                              color: Colors.white,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                if (secondaryBuildTap != null &&
+                                    secondaryBuildLabel.isNotEmpty) ...[
+                                  const SizedBox(width: 6),
+                                  _buildActionButton(
+                                    secondaryBuildLabel,
+                                    LucideIcons.bug,
+                                    const Color(0xFFFBBF24),
+                                    secondaryBuildTap,
+                                  ),
+                                ],
+                                if (hasApkInstall) ...[
+                                  const SizedBox(width: 4),
+                                  _buildActionButton(
+                                    'Установить',
+                                    LucideIcons.smartphone,
+                                    const Color(0xFF34D399),
+                                    () => _installBuiltApk(
+                                      workspaceState.currentPath,
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(width: 4),
+                                _buildActionButton(
+                                  'Все опции',
+                                  LucideIcons.layout_grid,
+                                  cs.onSurface.withValues(alpha: 0.72),
+                                  () => _showBuildCommandsSheet(
+                                    context,
+                                    buildActions,
+                                    l10n,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    // Compact sleek live build status card
+                    BuildProgressCard(
+                      onInstall: () => _installBuiltApk(workspaceState.currentPath),
+                    ),
                     Expanded(
                       child: session != null
                           ? Container(
-                              margin: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                              margin: const EdgeInsets.fromLTRB(10, 6, 10, 10),
                               decoration: BoxDecoration(
                                 color: theme.background,
-                                borderRadius: AppBorderRadius.large,
-                                border: Border.all(color: AppColors.glassBorderLight),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: cs.onSurface.withValues(alpha: 0.09),
+                                ),
                               ),
                               clipBehavior: Clip.antiAlias,
                               child: ConduitTerminalSurface(
@@ -1378,7 +1669,14 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
                                 },
                               ),
                             )
-                          : Center(child: Text(l10n.buildLogs, style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.38)))),
+                          : Center(
+                              child: Text(
+                                l10n.buildLogs,
+                                style: TextStyle(
+                                  color: cs.onSurface.withValues(alpha: 0.38),
+                                ),
+                              ),
+                            ),
                     ),
                   ],
                 )
@@ -1388,135 +1686,182 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
     );
   }
 
-  void _showBuildCommandsSheet(BuildContext context, List<Widget> actions, AppLocalizations l10n) {
+  void _showBuildCommandsSheet(
+    BuildContext context,
+    List<Widget> actions,
+    AppLocalizations l10n,
+  ) {
+    final cs = Theme.of(context).colorScheme;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: cs.surfaceContainerHigh,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(LucideIcons.hammer, size: 16, color: AppColors.accentOrange),
-                  const SizedBox(width: 8),
-                  Text(
-                    l10n.buildCommandsTitle,
-                    style: GoogleFonts.inter(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Drag handle
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: cs.onSurface.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                  const Spacer(),
-                  IconButton(
-                    icon: Icon(LucideIcons.x, size: 16, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54)),
-                    onPressed: () => Navigator.of(sheetCtx).pop(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.55,
                 ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: actions.map((w) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Listener(
-                          behavior: HitTestBehavior.translucent,
-                          onPointerUp: (_) => Future.microtask(() {
-                            if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
-                          }),
-                          child: w,
-                        ),
-                      );
-                    }).toList(),
-                  ),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: const Icon(
+                        LucideIcons.hammer,
+                        size: 16,
+                        color: Color(0xFF34D399),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Опции сборки и инструменты',
+                      style: GoogleFonts.inter(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: Icon(
+                        LucideIcons.x,
+                        size: 16,
+                        color: cs.onSurface.withValues(alpha: 0.55),
+                      ),
+                      onPressed: () => Navigator.of(sheetCtx).pop(),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+                const SizedBox(height: 12),
 
-  Widget _buildProfileDropdown(AppLocalizations l10n) {
-    final (label, icon, accent) = switch (_buildProfile) {
-      'turbo' => (l10n.buildProfileTurbo, LucideIcons.zap, AppColors.accentOrange),
-      'safe' => (l10n.buildProfileSafe, LucideIcons.shield, AppColors.accentGreen),
-      _ => (l10n.previewAuto, LucideIcons.cpu, AppColors.accentBlue),
-    };
-    return PopupMenuButton<String>(
-      tooltip: l10n.buildProfileTooltip,
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      onSelected: (val) => setState(() => _buildProfile = val),
-      itemBuilder: (_) => [
-        PopupMenuItem(
-          value: 'auto',
-          child: Row(
-            children: [
-              const Icon(LucideIcons.cpu, size: 14, color: AppColors.accentBlue),
-              const SizedBox(width: 8),
-              Text(l10n.previewAuto, style: GoogleFonts.inter(fontSize: 12, color: Colors.white)),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          value: 'turbo',
-          child: Row(
-            children: [
-              const Icon(LucideIcons.zap, size: 14, color: AppColors.accentOrange),
-              const SizedBox(width: 8),
-              Text(l10n.buildProfileTurboDesc, style: GoogleFonts.inter(fontSize: 12, color: Colors.white)),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          value: 'safe',
-          child: Row(
-            children: [
-              const Icon(LucideIcons.shield, size: 14, color: AppColors.accentGreen),
-              const SizedBox(width: 8),
-              Text(l10n.buildProfileSafeDesc, style: GoogleFonts.inter(fontSize: 12, color: Colors.white)),
-            ],
-          ),
-        ),
-      ],
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-        decoration: BoxDecoration(
-          color: accent.withValues(alpha: 0.12),
-          borderRadius: AppBorderRadius.medium,
-          border: Border.all(color: accent.withValues(alpha: 0.32), width: 0.8),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 12, color: accent),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: GoogleFonts.inter(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
+                // Subtle resource mode switcher (tucked neatly inside sheet, not cluttering header)
+                Text(
+                  'ПРОФИЛЬ НАГРУЗКИ (CPU / RAM)',
+                  style: GoogleFonts.inter(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                    color: cs.onSurface.withValues(alpha: 0.5),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    for (final item in const [
+                      ('auto', 'Авто', LucideIcons.cpu, Color(0xFF60A5FA)),
+                      ('turbo', 'Турбо', LucideIcons.zap, Color(0xFFF59E0B)),
+                      ('safe', 'Эконом', LucideIcons.shield, Color(0xFF34D399)),
+                    ])
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () {
+                              setState(() => _buildProfile = item.$1);
+                              setSheetState(() {});
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              decoration: BoxDecoration(
+                                color: _buildProfile == item.$1
+                                    ? item.$4.withValues(alpha: 0.16)
+                                    : cs.onSurface.withValues(alpha: 0.04),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: _buildProfile == item.$1
+                                      ? item.$4.withValues(alpha: 0.55)
+                                      : cs.onSurface.withValues(alpha: 0.08),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    item.$3,
+                                    size: 13,
+                                    color: _buildProfile == item.$1
+                                        ? item.$4
+                                        : cs.onSurface.withValues(alpha: 0.55),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    item.$2,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 11.5,
+                                      fontWeight: _buildProfile == item.$1
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: _buildProfile == item.$1
+                                          ? cs.onSurface
+                                          : cs.onSurface.withValues(alpha: 0.65),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'ВСЕ КОМАНДЫ СБОРКИ',
+                  style: GoogleFonts.inter(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                    color: cs.onSurface.withValues(alpha: 0.5),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.45,
+                  ),
+                  child: SingleChildScrollView(
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 8,
+                      children: [
+                        for (final w in actions)
+                          Listener(
+                            behavior: HitTestBehavior.translucent,
+                            onPointerUp: (_) => Future.microtask(() {
+                              if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                            }),
+                            child: w,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 2),
-            Icon(LucideIcons.chevron_down, size: 11, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.54)),
-          ],
+          ),
         ),
       ),
     );
@@ -1524,50 +1869,46 @@ class _SidebarBuildPanelState extends ConsumerState<SidebarBuildPanel> {
 
   Widget _buildSubTabButton(int index, String label, IconData icon) {
     final isActive = _buildSubTab == index;
+    final cs = Theme.of(context).colorScheme;
     return GestureDetector(
       onTap: () => setState(() => _buildSubTab = index),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: isActive ? AppColors.accentOrange.withValues(alpha: 0.14) : Colors.transparent,
-          borderRadius: AppBorderRadius.small,
+          color: isActive
+              ? cs.primary.withValues(alpha: 0.16)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(7),
           border: Border.all(
-            color: isActive ? AppColors.accentOrange.withValues(alpha: 0.32) : Colors.transparent,
+            color: isActive
+                ? cs.primary.withValues(alpha: 0.35)
+                : Colors.transparent,
             width: 0.8,
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 12, color: isActive ? AppColors.accentOrange : AppColors.textWhite38),
+            Icon(
+              icon,
+              size: 12,
+              color: isActive
+                  ? cs.primary
+                  : cs.onSurface.withValues(alpha: 0.48),
+            ),
             const SizedBox(width: 5),
             Text(
               label,
               style: GoogleFonts.inter(
-                fontSize: 10.5,
-                color: isActive ? Colors.white : AppColors.textWhite54,
-                fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                fontSize: 11,
+                color: isActive
+                    ? cs.onSurface
+                    : cs.onSurface.withValues(alpha: 0.6),
+                fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildActionHeader(List<Widget> actions) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.transparent,
-        border: Border(bottom: BorderSide(color: AppColors.glassBorder)),
-      ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        child: Row(
-          children: actions,
         ),
       ),
     );
