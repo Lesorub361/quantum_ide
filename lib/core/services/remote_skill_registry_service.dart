@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:archive/archive.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/constants/native_channels.dart';
 import 'package:quantum_ide/core/services/log_service.dart';
 import 'package:quantum_ide/core/services/runtime/resilient_http.dart';
@@ -448,155 +448,177 @@ class RemoteSkillRegistryService {
     required String skillsRootDir,
     String? preferredId,
   }) async {
-    final archive = ZipDecoder().decodeBytes(zipBytes);
-    final entries = <({String relPath, ArchiveFile file})>[];
-    final skillMdCandidates = <String>[];
-
-    for (final file in archive) {
-      if (!file.isFile) continue;
-      final normalized = file.name.replaceAll('\\', '/').replaceFirst(
-        RegExp(r'^/+'),
-        '',
-      );
-      if (normalized.isEmpty) continue;
-      final segs = normalized.split('/');
-      if (segs.any((s) => s == '..' || s.isEmpty)) {
-        throw FormatException('Небезопасный путь в архиве: ${file.name}');
-      }
-      entries.add((relPath: normalized, file: file));
-      if (segs.last == 'SKILL.md') {
-        skillMdCandidates.add(normalized);
-      }
-    }
-
-    if (skillMdCandidates.isEmpty) {
-      throw const FormatException(
-        'В архиве не найден файл SKILL.md (репозиторий не соответствует формату Agent Skill).',
-      );
-    }
-
-    // Prefer the shallowest SKILL.md (supports root SKILL.md, GitHub zipball
-    // `<repo>-<sha>/SKILL.md`, and single-skill subfolder repositories).
-    skillMdCandidates.sort((a, b) {
-      final depthCmp = a.split('/').length.compareTo(b.split('/').length);
-      return depthCmp != 0 ? depthCmp : a.compareTo(b);
-    });
-    final chosenSkillMd = skillMdCandidates.first;
-    final skillPrefix = chosenSkillMd == 'SKILL.md'
-        ? ''
-        : chosenSkillMd.substring(0, chosenSkillMd.length - 'SKILL.md'.length);
-
-    final skillMdEntry =
-        entries.firstWhere((e) => e.relPath == chosenSkillMd).file;
-    final skillMdText = utf8.decode(
-      _archiveBytes(skillMdEntry),
-      allowMalformed: true,
-    );
-    if (skillMdText.trim().isEmpty) {
-      throw const FormatException('Файл SKILL.md в архиве пуст.');
-    }
-
-    final frontmatter = _parseQuickFrontmatter(skillMdText);
-    final rawId = (preferredId != null && preferredId.trim().isNotEmpty)
-        ? preferredId.trim()
-        : (frontmatter.name != null && frontmatter.name!.isNotEmpty
-            ? frontmatter.name!
-            : (skillPrefix.isNotEmpty
-                ? skillPrefix
-                    .substring(0, skillPrefix.length - 1)
-                    .split('/')
-                    .last
-                : 'custom-skill'));
-    final safeId = _sanitizeSkillId(rawId);
-
     final rootDir = Directory(skillsRootDir);
     if (!await rootDir.exists()) {
       await rootDir.create(recursive: true);
     }
 
     final stamp = DateTime.now().microsecondsSinceEpoch;
-    final tmpDir = Directory(p.join(skillsRootDir, '.tmp_${safeId}_$stamp'));
-    final targetDir = Directory(p.join(skillsRootDir, safeId));
-    final backupDir = Directory(p.join(skillsRootDir, '.bak_${safeId}_$stamp'));
-
-    await tmpDir.create(recursive: true);
-    var fileCount = 0;
-    var totalBytes = 0;
+    final tmpZip = File(p.join(skillsRootDir, '.skill_dl_$stamp.zip'));
+    await tmpZip.writeAsBytes(zipBytes, flush: true);
 
     try {
-      for (final item in entries) {
-        if (skillPrefix.isNotEmpty && !item.relPath.startsWith(skillPrefix)) {
-          continue;
-        }
-        final rel = skillPrefix.isEmpty
-            ? item.relPath
-            : item.relPath.substring(skillPrefix.length);
-        if (rel.isEmpty || _shouldSkipArchivePath(rel)) continue;
-
-        final bytes = _archiveBytes(item.file);
-        fileCount++;
-        totalBytes += bytes.length;
-        if (fileCount > _maxExtractedFiles) {
-          throw const FormatException(
-            'Слишком много файлов в архиве скилла (лимит $_maxExtractedFiles).',
-          );
-        }
-        if (totalBytes > _maxExtractedBytes) {
-          throw const FormatException(
-            'Архив скилла превышает безопасный лимит размера (15 МБ).',
-          );
-        }
-
-        final outPath = p.joinAll([tmpDir.path, ...rel.split('/')]);
-        final outFile = File(outPath);
-        await outFile.parent.create(recursive: true);
-        await outFile.writeAsBytes(bytes, flush: false);
+      final listed = await QuantumCoreBridge.instance.zipList(tmpZip.path);
+      if (listed == null || !listed.ok) {
+        throw FormatException(
+          'Не удалось открыть ZIP архив скилла: ${listed?.error ?? "native engine unavailable"}',
+        );
       }
 
-      if (!await File(p.join(tmpDir.path, 'SKILL.md')).exists()) {
-        throw const FormatException('После распаковки отсутствует SKILL.md.');
+      final entries = <({String relPath, String rawName, int size})>[];
+      final skillMdCandidates = <String>[];
+
+      for (final file in listed.entries) {
+        if (file.isDir) continue;
+        final normalized = file.name.replaceAll('\\', '/').replaceFirst(
+          RegExp(r'^/+'),
+          '',
+        );
+        if (normalized.isEmpty) continue;
+        final segs = normalized.split('/');
+        if (segs.any((s) => s == '..' || s.isEmpty)) {
+          throw FormatException('Небезопасный путь в архиве: ${file.name}');
+        }
+        entries.add((relPath: normalized, rawName: file.name, size: file.size));
+        if (segs.last == 'SKILL.md') {
+          skillMdCandidates.add(normalized);
+        }
       }
 
-      // Atomic swap with rollback protection.
-      var movedOldToBackup = false;
-      if (await targetDir.exists()) {
-        await targetDir.rename(backupDir.path);
-        movedOldToBackup = true;
+      if (skillMdCandidates.isEmpty) {
+        throw const FormatException(
+          'В архиве не найден файл SKILL.md (репозиторий не соответствует формату Agent Skill).',
+        );
       }
+
+      skillMdCandidates.sort((a, b) {
+        final depthCmp = a.split('/').length.compareTo(b.split('/').length);
+        return depthCmp != 0 ? depthCmp : a.compareTo(b);
+      });
+      final chosenSkillMd = skillMdCandidates.first;
+      final skillPrefix = chosenSkillMd == 'SKILL.md'
+          ? ''
+          : chosenSkillMd.substring(0, chosenSkillMd.length - 'SKILL.md'.length);
+
+      final chosenRawName = entries
+          .firstWhere((e) => e.relPath == chosenSkillMd)
+          .rawName;
+      final skillMdRead = await QuantumCoreBridge.instance.zipReadEntry(
+        zipPath: tmpZip.path,
+        entryName: chosenRawName,
+      );
+      if (skillMdRead == null || !skillMdRead.ok) {
+        throw const FormatException('Не удалось прочитать SKILL.md из архива.');
+      }
+      final skillMdText = utf8.decode(
+        base64Decode(skillMdRead.base64),
+        allowMalformed: true,
+      );
+      if (skillMdText.trim().isEmpty) {
+        throw const FormatException('Файл SKILL.md в архиве пуст.');
+      }
+
+      final frontmatter = _parseQuickFrontmatter(skillMdText);
+      final rawId = (preferredId != null && preferredId.trim().isNotEmpty)
+          ? preferredId.trim()
+          : (frontmatter.name != null && frontmatter.name!.isNotEmpty
+              ? frontmatter.name!
+              : (skillPrefix.isNotEmpty
+                  ? skillPrefix
+                      .substring(0, skillPrefix.length - 1)
+                      .split('/')
+                      .last
+                  : 'custom-skill'));
+      final safeId = _sanitizeSkillId(rawId);
+
+      final tmpDir = Directory(p.join(skillsRootDir, '.tmp_${safeId}_$stamp'));
+      final targetDir = Directory(p.join(skillsRootDir, safeId));
+      final backupDir = Directory(p.join(skillsRootDir, '.bak_${safeId}_$stamp'));
+
+      await tmpDir.create(recursive: true);
+      var fileCount = 0;
+      var totalBytes = 0;
+
       try {
-        await tmpDir.rename(targetDir.path);
-      } catch (e) {
+        for (final item in entries) {
+          if (skillPrefix.isNotEmpty && !item.relPath.startsWith(skillPrefix)) {
+            continue;
+          }
+          final rel = skillPrefix.isEmpty
+              ? item.relPath
+              : item.relPath.substring(skillPrefix.length);
+          if (rel.isEmpty || _shouldSkipArchivePath(rel)) continue;
+
+          fileCount++;
+          totalBytes += item.size;
+          if (fileCount > _maxExtractedFiles) {
+            throw const FormatException(
+              'Слишком много файлов в архиве скилла (лимит $_maxExtractedFiles).',
+            );
+          }
+          if (totalBytes > _maxExtractedBytes) {
+            throw const FormatException(
+              'Архив скилла превышает безопасный лимит размера (15 МБ).',
+            );
+          }
+
+          final readRes = await QuantumCoreBridge.instance.zipReadEntry(
+            zipPath: tmpZip.path,
+            entryName: item.rawName,
+            maxBytes: _maxExtractedBytes,
+          );
+          if (readRes == null || !readRes.ok) continue;
+          final outPath = p.joinAll([tmpDir.path, ...rel.split('/')]);
+          final outFile = File(outPath);
+          await outFile.parent.create(recursive: true);
+          await outFile.writeAsBytes(base64Decode(readRes.base64), flush: false);
+        }
+
+        if (!await File(p.join(tmpDir.path, 'SKILL.md')).exists()) {
+          throw const FormatException('После распаковки отсутствует SKILL.md.');
+        }
+
+        var movedOldToBackup = false;
+        if (await targetDir.exists()) {
+          await targetDir.rename(backupDir.path);
+          movedOldToBackup = true;
+        }
+        try {
+          await tmpDir.rename(targetDir.path);
+        } catch (e) {
+          if (movedOldToBackup && await backupDir.exists()) {
+            try {
+              await backupDir.rename(targetDir.path);
+            } catch (_) {}
+          }
+          rethrow;
+        }
         if (movedOldToBackup && await backupDir.exists()) {
           try {
-            await backupDir.rename(targetDir.path);
+            await backupDir.delete(recursive: true);
+          } catch (_) {}
+        }
+
+        return ExtractedSkillResult(
+          id: safeId,
+          dirPath: targetDir.path,
+          frontmatterVersion: frontmatter.version,
+          fileCount: fileCount,
+        );
+      } catch (_) {
+        if (await tmpDir.exists()) {
+          try {
+            await tmpDir.delete(recursive: true);
           } catch (_) {}
         }
         rethrow;
       }
-      if (movedOldToBackup && await backupDir.exists()) {
-        try {
-          await backupDir.delete(recursive: true);
-        } catch (_) {}
-      }
-
-      return ExtractedSkillResult(
-        id: safeId,
-        dirPath: targetDir.path,
-        frontmatterVersion: frontmatter.version,
-        fileCount: fileCount,
-      );
-    } catch (_) {
-      if (await tmpDir.exists()) {
-        try {
-          await tmpDir.delete(recursive: true);
-        } catch (_) {}
-      }
-      rethrow;
+    } finally {
+      try {
+        if (await tmpZip.exists()) await tmpZip.delete();
+      } catch (_) {}
     }
   }
-
-  static Uint8List _archiveBytes(ArchiveFile file) =>
-      file.readBytes() ?? Uint8List(0);
 
   static bool _shouldSkipArchivePath(String relPath) {
     final lower = relPath.toLowerCase();

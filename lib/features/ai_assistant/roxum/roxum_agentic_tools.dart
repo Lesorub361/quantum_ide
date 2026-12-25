@@ -12,7 +12,6 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'package:image/image.dart' as img;
 import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/models/code_diagnostic.dart';
 import 'package:quantum_ide/core/services/adb_device_service.dart';
@@ -2623,44 +2622,29 @@ class RoxumAgenticTools {
             'Image not found: ${!await firstFile.exists() ? firstRaw : secondRaw}',
       );
     }
-    final firstBytes = await firstFile.readAsBytes();
-    final secondBytes = await secondFile.readAsBytes();
-    final first = img.decodeImage(firstBytes);
-    var second = img.decodeImage(secondBytes);
-    if (first == null || second == null) {
-      return const RoxumToolExecutionResult(
+    final perChannelTol = (threshold / 3).round().clamp(0, 255);
+    final res = await QuantumCoreBridge.instance.imagePixelDiffFiles(
+      beforePath: firstFile.path,
+      afterPath: secondFile.path,
+      threshold: perChannelTol,
+    );
+    if (res == null || !res.ok) {
+      return RoxumToolExecutionResult(
         success: false,
-        output: 'screenshotDiff: could not decode one of the images.',
+        output:
+            'screenshotDiff: ${res?.error ?? "native Rust image engine is unavailable."}',
       );
     }
-    final sizeNote =
-        (first.width != second.width || first.height != second.height)
-        ? ' (sizes differ: ${first.width}x${first.height} vs ${second.width}x${second.height}; second resized to first)'
+    final sizeNote = res.sizeMismatch
+        ? ' (sizes differ: ${res.originalSize ?? ""}; second resized to first)'
         : '';
-    if (second.width != first.width || second.height != first.height) {
-      second = img.copyResize(second, width: first.width, height: first.height);
-    }
-    var changed = 0;
-    var sumAbs = 0;
-    final total = first.width * first.height;
-    for (var y = 0; y < first.height; y++) {
-      for (var x = 0; x < first.width; x++) {
-        final a = first.getPixel(x, y);
-        final b = second.getPixel(x, y);
-        final d = ((a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs())
-            .toInt();
-        sumAbs += d;
-        if (d > threshold) changed++;
-      }
-    }
-    final pct = total == 0 ? 0.0 : changed * 100.0 / total;
-    final mean = total == 0 ? 0.0 : sumAbs / total;
+    final total = res.width * res.height;
     return RoxumToolExecutionResult(
       success: true,
       output:
-          'screenshotDiff: ${first.width}x${first.height}$sizeNote, '
-          'changed pixels: $changed/$total (${pct.toStringAsFixed(2)}%), '
-          'mean channel-sum difference: ${mean.toStringAsFixed(2)} '
+          'screenshotDiff (Rust): ${res.width}x${res.height}$sizeNote, '
+          'changed pixels: ${res.changedPixels}/$total (${res.changedPercent.toStringAsFixed(2)}%), '
+          'mean channel difference: ${res.meanAbsDelta.toStringAsFixed(2)} '
           '(threshold $threshold).',
     );
   }

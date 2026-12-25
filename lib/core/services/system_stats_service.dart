@@ -8,6 +8,7 @@ import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/services/build_progress_tracker.dart';
 import 'package:quantum_ide/core/services/live_telemetry_service.dart';
 import 'package:quantum_ide/core/services/shizuku_bridge.dart';
+import 'package:quantum_ide/features/local_models/data/local_model_engine.dart';
 
 class SystemProcessItem {
   final int pid;
@@ -328,6 +329,11 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
 
   /// Завершает выбранный процесс (обычный kill с автоматическим fallback через Shizuku / Root)
   Future<bool> killProcess(int targetPid, {bool forceRoot = false}) async {
+    if (targetPid == LocalLlamaNativeService.virtualTaskPid) {
+      await LocalLlamaNativeService.instance.unload();
+      await refreshProcesses();
+      return true;
+    }
     bool killed = false;
     try {
       if (!Platform.isWindows) {
@@ -546,6 +552,41 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
 
     final appCpuPercent =
         processes.where((p) => p.pid == pid).fold<double>(0, (a, p) => a + p.cpuPercent);
+
+    // Inject in-process Android Local GGUF AI engine (llama.cpp JNI) into Task Manager
+    // because JNI weights live inside `com.example.quantum_ide` without a separate OS PID.
+    final loadedModelPath = LocalLlamaNativeService.instance.loadedModelPath;
+    if (loadedModelPath != null && loadedModelPath.isNotEmpty) {
+      final modelName =
+          LocalLlamaNativeService.instance.loadedModelName ?? 'Local GGUF AI';
+      final modelBytes = LocalLlamaNativeService.instance.loadedModelSizeBytes;
+      final generating = LocalLlamaNativeService.instance.isGenerating;
+      final tps = LocalLlamaNativeService.instance.lastTokensPerSec;
+      final statusDesc = generating
+          ? 'Локальный GGUF ИИ · Генерация ответа${tps > 0 ? ' (${tps.toStringAsFixed(1)} tok/s)' : ''}'
+          : 'Локальный GGUF ИИ · Загружен в ОЗУ (llama.cpp JNI)';
+      final aiEntry = SystemProcessItem(
+        pid: LocalLlamaNativeService.virtualTaskPid,
+        ppid: pid,
+        name: 'AI: $modelName',
+        description: statusDesc,
+        category: 'ИИ / Нейросеть',
+        cpuPercent: generating
+            ? double.parse((appCpuPercent > 1.0 ? appCpuPercent : 35.0).toStringAsFixed(1))
+            : 0.1,
+        rssBytes: modelBytes > 0 ? modelBytes : 256 * 1024 * 1024,
+        threads: 4,
+        procState: generating ? 'R' : 'S',
+        command: loadedModelPath,
+      );
+      processes = [
+        aiEntry,
+        ...processes.where(
+          (p) => p.pid != LocalLlamaNativeService.virtualTaskPid,
+        ),
+      ];
+      _cachedProcesses = processes;
+    }
     final baseCpuPercent = cpu * 100.0;
     if (hasProcStatCpu) {
       cpu = (baseCpuPercent / 100.0).clamp(0.01, 1.0);

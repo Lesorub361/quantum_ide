@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
-import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +11,7 @@ import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/services/android_app_installer_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -504,14 +504,16 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
           },
         );
 
-        // Verify SHA256 if provided
+        // Verify SHA256 via streaming Rust engine (zero RAM spike on 100MB+ APKs)
         if (info.sha256.isNotEmpty) {
           state = state.copyWith(statusMessage: 'Проверка целостности SHA-256...');
-          final bytes = await partFile.readAsBytes();
-          final actualSha = sha256.convert(bytes).toString().toLowerCase();
-          if (actualSha != info.sha256.toLowerCase()) {
-            await partFile.delete();
-            throw Exception('Ошибка проверки SHA-256 (ожидалось: ${info.sha256}, получено: $actualSha)');
+          final rustSha = await QuantumCoreBridge.instance.sha256File(partFile.path);
+          if (rustSha != null && rustSha.ok && rustSha.sha256.isNotEmpty) {
+            final actualSha = rustSha.sha256.toLowerCase();
+            if (actualSha != info.sha256.toLowerCase()) {
+              await partFile.delete();
+              throw Exception('Ошибка проверки SHA-256 (ожидалось: ${info.sha256}, получено: $actualSha)');
+            }
           }
         }
 

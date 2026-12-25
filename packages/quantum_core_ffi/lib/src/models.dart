@@ -1635,3 +1635,538 @@ class QcRopeFindResult {
     error: j['error']?.toString(),
   );
 }
+
+// ── Stage 2: Native Image Engine ────────────────────────────────────────────
+
+class QcGeneratedAssetItem {
+  const QcGeneratedAssetItem({
+    required this.relativePath,
+    required this.width,
+    required this.height,
+    required this.bytes,
+  });
+
+  final String relativePath;
+  final int width;
+  final int height;
+  final int bytes;
+
+  factory QcGeneratedAssetItem.fromJson(Map<String, dynamic> j) =>
+      QcGeneratedAssetItem(
+        relativePath: j['relative_path']?.toString() ?? '',
+        width: (j['width'] as num?)?.toInt() ?? 0,
+        height: (j['height'] as num?)?.toInt() ?? 0,
+        bytes: (j['bytes'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class QcGenerateIconsResult {
+  const QcGenerateIconsResult({
+    required this.ok,
+    required this.generated,
+    required this.summary,
+    this.error,
+  });
+
+  final bool ok;
+  final List<QcGeneratedAssetItem> generated;
+  final String summary;
+  final String? error;
+
+  factory QcGenerateIconsResult.fromJson(Map<String, dynamic> j) =>
+      QcGenerateIconsResult(
+        ok: j['ok'] == true,
+        generated: [
+          for (final g in (j['generated'] as List? ?? const []))
+            if (g is Map)
+              QcGeneratedAssetItem.fromJson(Map<String, dynamic>.from(g)),
+        ],
+        summary: j['summary']?.toString() ?? '',
+        error: j['error']?.toString(),
+      );
+}
+
+class QcImageOptimizeItem {
+  const QcImageOptimizeItem({
+    required this.relativePath,
+    required this.beforeBytes,
+    required this.afterBytes,
+    required this.resized,
+  });
+
+  final String relativePath;
+  final int beforeBytes;
+  final int afterBytes;
+  final bool resized;
+
+  factory QcImageOptimizeItem.fromJson(Map<String, dynamic> j) =>
+      QcImageOptimizeItem(
+        relativePath: j['relative_path']?.toString() ?? '',
+        beforeBytes: (j['before_bytes'] as num?)?.toInt() ?? 0,
+        afterBytes: (j['after_bytes'] as num?)?.toInt() ?? 0,
+        resized: j['resized'] == true,
+      );
+}
+
+class QcImageOptimizeDirResult {
+  const QcImageOptimizeDirResult({
+    required this.ok,
+    required this.items,
+    required this.totalBeforeBytes,
+    required this.totalAfterBytes,
+    required this.dryRun,
+    this.error,
+  });
+
+  final bool ok;
+  final List<QcImageOptimizeItem> items;
+  final int totalBeforeBytes;
+  final int totalAfterBytes;
+  final bool dryRun;
+  final String? error;
+
+  factory QcImageOptimizeDirResult.fromJson(Map<String, dynamic> j) =>
+      QcImageOptimizeDirResult(
+        ok: j['ok'] == true,
+        items: [
+          for (final it in (j['items'] as List? ?? const []))
+            if (it is Map)
+              QcImageOptimizeItem.fromJson(Map<String, dynamic>.from(it)),
+        ],
+        totalBeforeBytes: (j['total_before_bytes'] as num?)?.toInt() ?? 0,
+        totalAfterBytes: (j['total_after_bytes'] as num?)?.toInt() ?? 0,
+        dryRun: j['dry_run'] == true,
+        error: j['error']?.toString(),
+      );
+}
+
+class QcPaletteSwatch {
+  const QcPaletteSwatch({
+    required this.hex,
+    required this.r,
+    required this.g,
+    required this.b,
+    required this.ratio,
+  });
+
+  final String hex;
+  final int r;
+  final int g;
+  final int b;
+  final double ratio;
+
+  factory QcPaletteSwatch.fromJson(Map<String, dynamic> j) => QcPaletteSwatch(
+    hex: j['hex']?.toString() ?? '#000000',
+    r: (j['r'] as num?)?.toInt() ?? 0,
+    g: (j['g'] as num?)?.toInt() ?? 0,
+    b: (j['b'] as num?)?.toInt() ?? 0,
+    ratio: (j['ratio'] as num?)?.toDouble() ?? 0.0,
+  );
+}
+
+class QcPaletteResult {
+  const QcPaletteResult({
+    required this.ok,
+    required this.swatches,
+    this.error,
+  });
+
+  final bool ok;
+  final List<QcPaletteSwatch> swatches;
+  final String? error;
+
+  factory QcPaletteResult.fromJson(Map<String, dynamic> j) => QcPaletteResult(
+    ok: j['ok'] == true,
+    swatches: [
+      for (final s in (j['swatches'] as List? ?? const []))
+        if (s is Map) QcPaletteSwatch.fromJson(Map<String, dynamic>.from(s)),
+    ],
+    error: j['error']?.toString(),
+  );
+}
+
+class QcPixelDiffFilesResult {
+  const QcPixelDiffFilesResult({
+    required this.ok,
+    required this.width,
+    required this.height,
+    required this.changedPixels,
+    required this.changedPercent,
+    required this.meanAbsDelta,
+    required this.identical,
+    required this.sizeMismatch,
+    required this.gridPercent,
+    this.originalSize,
+    this.bbox,
+    this.diffOutPath,
+    this.error,
+  });
+
+  final bool ok;
+  final int width;
+  final int height;
+  final int changedPixels;
+  final double changedPercent;
+  final double meanAbsDelta;
+  final bool identical;
+  final bool sizeMismatch;
+  final String? originalSize;
+  final List<int>? bbox;
+  final List<double> gridPercent;
+  final String? diffOutPath;
+  final String? error;
+
+  factory QcPixelDiffFilesResult.fromJson(Map<String, dynamic> j) =>
+      QcPixelDiffFilesResult(
+        ok: j['ok'] == true,
+        width: (j['width'] as num?)?.toInt() ?? 0,
+        height: (j['height'] as num?)?.toInt() ?? 0,
+        changedPixels: (j['changed_pixels'] as num?)?.toInt() ?? 0,
+        changedPercent: (j['changed_percent'] as num?)?.toDouble() ?? 0.0,
+        meanAbsDelta: (j['mean_abs_delta'] as num?)?.toDouble() ?? 0.0,
+        identical: j['identical'] == true,
+        sizeMismatch: j['size_mismatch'] == true,
+        originalSize: j['original_size']?.toString(),
+        bbox: (j['bbox'] as List?)?.map((e) => (e as num).toInt()).toList(),
+        gridPercent: [
+          for (final g in (j['grid_percent'] as List? ?? const []))
+            (g as num).toDouble(),
+        ],
+        diffOutPath: j['diff_out_path']?.toString(),
+        error: j['error']?.toString(),
+      );
+}
+
+class QcGenerateArtworkResult {
+  const QcGenerateArtworkResult({
+    required this.ok,
+    required this.outputPath,
+    required this.width,
+    required this.height,
+    required this.bytes,
+    this.error,
+  });
+
+  final bool ok;
+  final String outputPath;
+  final int width;
+  final int height;
+  final int bytes;
+  final String? error;
+
+  factory QcGenerateArtworkResult.fromJson(Map<String, dynamic> j) =>
+      QcGenerateArtworkResult(
+        ok: j['ok'] == true,
+        outputPath: j['output_path']?.toString() ?? '',
+        width: (j['width'] as num?)?.toInt() ?? 0,
+        height: (j['height'] as num?)?.toInt() ?? 0,
+        bytes: (j['bytes'] as num?)?.toInt() ?? 0,
+        error: j['error']?.toString(),
+      );
+}
+
+// ── Stage 2: ZIP List/Read, XZ/DEB Extract, Text Hashes ─────────────────────
+
+class QcZipEntryInfo {
+  const QcZipEntryInfo({
+    required this.name,
+    required this.size,
+    required this.compressedSize,
+    required this.isDir,
+  });
+
+  final String name;
+  final int size;
+  final int compressedSize;
+  final bool isDir;
+
+  factory QcZipEntryInfo.fromJson(Map<String, dynamic> j) => QcZipEntryInfo(
+    name: j['name']?.toString() ?? '',
+    size: (j['size'] as num?)?.toInt() ?? 0,
+    compressedSize: (j['compressed_size'] as num?)?.toInt() ?? 0,
+    isDir: j['is_dir'] == true,
+  );
+}
+
+class QcZipListResult {
+  const QcZipListResult({
+    required this.ok,
+    required this.entries,
+    required this.totalUncompressed,
+    required this.archiveBytes,
+    this.error,
+  });
+
+  final bool ok;
+  final List<QcZipEntryInfo> entries;
+  final int totalUncompressed;
+  final int archiveBytes;
+  final String? error;
+
+  factory QcZipListResult.fromJson(Map<String, dynamic> j) => QcZipListResult(
+    ok: j['ok'] == true,
+    entries: [
+      for (final e in (j['entries'] as List? ?? const []))
+        if (e is Map) QcZipEntryInfo.fromJson(Map<String, dynamic>.from(e)),
+    ],
+    totalUncompressed: (j['total_uncompressed'] as num?)?.toInt() ?? 0,
+    archiveBytes: (j['archive_bytes'] as num?)?.toInt() ?? 0,
+    error: j['error']?.toString(),
+  );
+}
+
+class QcZipReadEntryResult {
+  const QcZipReadEntryResult({
+    required this.ok,
+    required this.base64,
+    required this.bytes,
+    this.error,
+  });
+
+  final bool ok;
+  final String base64;
+  final int bytes;
+  final String? error;
+
+  factory QcZipReadEntryResult.fromJson(Map<String, dynamic> j) =>
+      QcZipReadEntryResult(
+        ok: j['ok'] == true,
+        base64: j['base64']?.toString() ?? '',
+        bytes: (j['bytes'] as num?)?.toInt() ?? 0,
+        error: j['error']?.toString(),
+      );
+}
+
+class QcTarXzExtractResult {
+  const QcTarXzExtractResult({
+    required this.ok,
+    required this.extractedEntries,
+    required this.extractedBytes,
+    this.error,
+  });
+
+  final bool ok;
+  final int extractedEntries;
+  final int extractedBytes;
+  final String? error;
+
+  factory QcTarXzExtractResult.fromJson(Map<String, dynamic> j) =>
+      QcTarXzExtractResult(
+        ok: j['ok'] == true,
+        extractedEntries: (j['extracted_entries'] as num?)?.toInt() ?? 0,
+        extractedBytes: (j['extracted_bytes'] as num?)?.toInt() ?? 0,
+        error: j['error']?.toString(),
+      );
+}
+
+class QcHashTextResult {
+  const QcHashTextResult({
+    required this.ok,
+    required this.md5,
+    required this.sha1,
+    required this.sha256,
+  });
+
+  final bool ok;
+  final String md5;
+  final String sha1;
+  final String sha256;
+
+  factory QcHashTextResult.fromJson(Map<String, dynamic> j) => QcHashTextResult(
+    ok: j['ok'] == true,
+    md5: j['md5']?.toString() ?? '',
+    sha1: j['sha1']?.toString() ?? '',
+    sha256: j['sha256']?.toString() ?? '',
+  );
+}
+
+// ── Stage 2: SSE Parser & LSP Framer ────────────────────────────────────────
+
+class QcSseToolCallDelta {
+  const QcSseToolCallDelta({
+    required this.index,
+    this.id,
+    this.name,
+    this.argumentsDelta,
+  });
+
+  final int index;
+  final String? id;
+  final String? name;
+  final String? argumentsDelta;
+
+  factory QcSseToolCallDelta.fromJson(Map<String, dynamic> j) =>
+      QcSseToolCallDelta(
+        index: (j['index'] as num?)?.toInt() ?? 0,
+        id: j['id']?.toString(),
+        name: j['name']?.toString(),
+        argumentsDelta: j['arguments_delta']?.toString(),
+      );
+}
+
+class QcSseEvent {
+  const QcSseEvent({
+    required this.kind,
+    this.text,
+    this.toolCall,
+    this.promptTokens,
+    this.completionTokens,
+    this.finishReason,
+  });
+
+  final String kind;
+  final String? text;
+  final QcSseToolCallDelta? toolCall;
+  final int? promptTokens;
+  final int? completionTokens;
+  final String? finishReason;
+
+  factory QcSseEvent.fromJson(Map<String, dynamic> j) => QcSseEvent(
+    kind: j['kind']?.toString() ?? '',
+    text: j['text']?.toString(),
+    toolCall: j['tool_call'] is Map
+        ? QcSseToolCallDelta.fromJson(
+            Map<String, dynamic>.from(j['tool_call'] as Map),
+          )
+        : null,
+    promptTokens: (j['prompt_tokens'] as num?)?.toInt(),
+    completionTokens: (j['completion_tokens'] as num?)?.toInt(),
+    finishReason: j['finish_reason']?.toString(),
+  );
+}
+
+class QcSseParseResult {
+  const QcSseParseResult({
+    required this.ok,
+    required this.events,
+    required this.remainder,
+  });
+
+  final bool ok;
+  final List<QcSseEvent> events;
+  final String remainder;
+
+  factory QcSseParseResult.fromJson(Map<String, dynamic> j) => QcSseParseResult(
+    ok: j['ok'] == true,
+    events: [
+      for (final e in (j['events'] as List? ?? const []))
+        if (e is Map) QcSseEvent.fromJson(Map<String, dynamic>.from(e)),
+    ],
+    remainder: j['remainder']?.toString() ?? '',
+  );
+}
+
+class QcLspFrameResult {
+  const QcLspFrameResult({
+    required this.ok,
+    required this.messages,
+    required this.consumedBytes,
+  });
+
+  final bool ok;
+  final List<String> messages;
+  final int consumedBytes;
+
+  factory QcLspFrameResult.fromJson(Map<String, dynamic> j) => QcLspFrameResult(
+    ok: j['ok'] == true,
+    messages: [
+      for (final m in (j['messages'] as List? ?? const [])) m.toString(),
+    ],
+    consumedBytes: (j['consumed_bytes'] as num?)?.toInt() ?? 0,
+  );
+}
+
+// ── Stage 2: Sandboxed WASM Plugin Runtime ──────────────────────────────────
+
+class QcWasmExportInfo {
+  const QcWasmExportInfo({required this.name, required this.kind});
+
+  final String name;
+  final String kind;
+
+  factory QcWasmExportInfo.fromJson(Map<String, dynamic> j) => QcWasmExportInfo(
+    name: j['name']?.toString() ?? '',
+    kind: j['kind']?.toString() ?? '',
+  );
+}
+
+class QcWasmImportInfo {
+  const QcWasmImportInfo({
+    required this.module,
+    required this.name,
+    required this.kind,
+  });
+
+  final String module;
+  final String name;
+  final String kind;
+
+  factory QcWasmImportInfo.fromJson(Map<String, dynamic> j) => QcWasmImportInfo(
+    module: j['module']?.toString() ?? '',
+    name: j['name']?.toString() ?? '',
+    kind: j['kind']?.toString() ?? '',
+  );
+}
+
+class QcWasmInspectResult {
+  const QcWasmInspectResult({
+    required this.ok,
+    required this.fileBytes,
+    required this.exports,
+    required this.imports,
+    required this.hasQuantumAbi,
+    this.error,
+  });
+
+  final bool ok;
+  final int fileBytes;
+  final List<QcWasmExportInfo> exports;
+  final List<QcWasmImportInfo> imports;
+  final bool hasQuantumAbi;
+  final String? error;
+
+  factory QcWasmInspectResult.fromJson(Map<String, dynamic> j) =>
+      QcWasmInspectResult(
+        ok: j['ok'] == true,
+        fileBytes: (j['file_bytes'] as num?)?.toInt() ?? 0,
+        exports: [
+          for (final e in (j['exports'] as List? ?? const []))
+            if (e is Map)
+              QcWasmExportInfo.fromJson(Map<String, dynamic>.from(e)),
+        ],
+        imports: [
+          for (final i in (j['imports'] as List? ?? const []))
+            if (i is Map)
+              QcWasmImportInfo.fromJson(Map<String, dynamic>.from(i)),
+        ],
+        hasQuantumAbi: j['has_quantum_abi'] == true,
+        error: j['error']?.toString(),
+      );
+}
+
+class QcWasmExecResult {
+  const QcWasmExecResult({
+    required this.ok,
+    required this.output,
+    required this.fuelConsumed,
+    required this.elapsedMs,
+    this.returnI64,
+    this.error,
+  });
+
+  final bool ok;
+  final String output;
+  final int? returnI64;
+  final int fuelConsumed;
+  final int elapsedMs;
+  final String? error;
+
+  factory QcWasmExecResult.fromJson(Map<String, dynamic> j) => QcWasmExecResult(
+    ok: j['ok'] == true,
+    output: j['output']?.toString() ?? '',
+    returnI64: (j['return_i64'] as num?)?.toInt(),
+    fuelConsumed: (j['fuel_consumed'] as num?)?.toInt() ?? 0,
+    elapsedMs: (j['elapsed_ms'] as num?)?.toInt() ?? 0,
+    error: j['error']?.toString(),
+  );
+}

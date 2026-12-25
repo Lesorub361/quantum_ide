@@ -6,6 +6,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:path/path.dart' as p;
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/core/utils/file_icon_helper.dart';
 
@@ -1517,6 +1518,47 @@ class QuantumPluginService extends StateNotifier<QuantumPluginState> {
   List<CustomPluginSnippet> get activeSnippets => state.activeSnippets;
 
   Set<String> get disabledTabIds => state.disabledTabIds;
+
+  // ── Sandboxed WASM Plugin Runtime (Rust `wasmi`) ──────────────────────────
+
+  /// Lists `.wasm` native plugin binaries inside `<workspace>/.quantum/plugins/`.
+  Future<List<String>> listWasmPlugins() async {
+    final ws = _ref.read(workspaceProvider).currentPath;
+    if (ws == null || ws.isEmpty) return const [];
+    final dir = Directory(p.join(ws, '.quantum', 'plugins'));
+    if (!await dir.exists()) return const [];
+    final found = <String>[];
+    await for (final ent in dir.list(followLinks: false)) {
+      if (ent is File && ent.path.toLowerCase().endsWith('.wasm')) {
+        found.add(ent.path);
+      }
+    }
+    found.sort();
+    return found;
+  }
+
+  /// Validates and inspects exports/imports of a `.wasm` plugin module in Rust.
+  Future<QcWasmInspectResult?> inspectWasmPlugin(String wasmPath) {
+    return QuantumCoreBridge.instance.wasmInspect(wasmPath);
+  }
+
+  /// Executes an exported function in a sandboxed `.wasm` plugin with strict
+  /// instruction fuel metering via Rust `wasmi`.
+  Future<QcWasmExecResult?> executeWasmPlugin({
+    required String wasmPath,
+    required String function,
+    String inputJson = '',
+    List<int> argsI32 = const [],
+    int maxFuel = 10000000,
+  }) {
+    return QuantumCoreBridge.instance.wasmExec(
+      wasmPath: wasmPath,
+      function: function,
+      inputJson: inputJson,
+      argsI32: argsI32,
+      maxFuel: maxFuel,
+    );
+  }
 }
 
 /// Static resolver used by FileIconHelper to query user custom icons.

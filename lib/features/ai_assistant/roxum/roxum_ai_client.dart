@@ -3,8 +3,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
-import 'package:dio_smart_retry/dio_smart_retry.dart';
-import 'package:http/http.dart' as http;
 import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/model_metadata_catalog.dart';
@@ -492,10 +490,27 @@ class RoxumAiClient {
       ),
     );
     dio.interceptors.add(
-      RetryInterceptor(
-        dio: dio,
-        retries: 2,
-        retryDelays: const [Duration(milliseconds: 450), Duration(seconds: 1)],
+      InterceptorsWrapper(
+        onError: (err, handler) async {
+          const delays = [
+            Duration(milliseconds: 450),
+            Duration(seconds: 1),
+          ];
+          final attempt = (err.requestOptions.extra['_qc_retry'] as int?) ?? 0;
+          final transient =
+              err.type == DioExceptionType.connectionTimeout ||
+              err.type == DioExceptionType.receiveTimeout ||
+              err.type == DioExceptionType.connectionError;
+          if (transient && attempt < delays.length) {
+            await Future<void>.delayed(delays[attempt]);
+            err.requestOptions.extra['_qc_retry'] = attempt + 1;
+            try {
+              final res = await dio.fetch<dynamic>(err.requestOptions);
+              return handler.resolve(res);
+            } catch (_) {}
+          }
+          handler.next(err);
+        },
       ),
     );
     return dio;

@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 
@@ -158,70 +157,29 @@ class WorkspaceBackupService {
     final wsName = p.basename(workspacePath).replaceAll(RegExp(r'[^\w\-]+'), '_');
     final zipPath = p.join(targetDir.path, '${wsName}_backup_${_timestamp()}.zip');
 
-    if (QuantumCoreBridge.instance.isAvailable) {
-      final rust = await QuantumCoreBridge.instance.zipCreate(
-        sources: [workspacePath],
-        outputZip: zipPath,
-        baseDir: workspacePath,
-        excludeDirs: excludedDirs.toList(),
-        excludeRelPaths: const [
-          '.quantum/backups',
-          '.quantum/checkpoints',
-          '.quantum/previews',
-        ],
-        maxSingleFileBytes: _maxSingleFileBytes,
-        compressionLevel: 5,
+    final rust = await QuantumCoreBridge.instance.zipCreate(
+      sources: [workspacePath],
+      outputZip: zipPath,
+      baseDir: workspacePath,
+      excludeDirs: excludedDirs.toList(),
+      excludeRelPaths: const [
+        '.quantum/backups',
+        '.quantum/checkpoints',
+        '.quantum/previews',
+      ],
+      maxSingleFileBytes: _maxSingleFileBytes,
+      compressionLevel: 5,
+    );
+    if (rust == null || !rust.ok) {
+      throw Exception(
+        rust?.error ?? 'Native Rust ZIP engine is unavailable on this platform',
       );
-      if (rust != null && rust.ok) {
-        return BackupResult(
-          zipPath: zipPath,
-          fileCount: rust.fileCount,
-          sourceBytes: rust.sourceBytes,
-          zipBytes: rust.zipBytes,
-        );
-      }
     }
-
-    final archive = Archive();
-    var fileCount = 0;
-    var sourceBytes = 0;
-
-    Future<void> walk(Directory dir) async {
-      await for (final entity in dir.list(followLinks: false)) {
-        final name = p.basename(entity.path);
-        final rel = p
-            .relative(entity.path, from: workspacePath)
-            .replaceAll('\\', '/');
-        if (entity is Directory) {
-          if (excludedDirs.contains(name)) continue;
-          if (rel == '.quantum/backups' ||
-              rel == '.quantum/checkpoints' ||
-              rel == '.quantum/previews') {
-            continue;
-          }
-          await walk(entity);
-        } else if (entity is File) {
-          try {
-            final stat = await entity.stat();
-            if (stat.size > _maxSingleFileBytes) continue;
-            final bytes = await entity.readAsBytes();
-            archive.addFile(ArchiveFile(rel, bytes.length, bytes));
-            fileCount++;
-            sourceBytes += bytes.length;
-          } catch (_) {}
-        }
-      }
-    }
-
-    await walk(wsDir);
-    final encoded = ZipEncoder().encode(archive);
-    final outFile = File(zipPath);
-    await outFile.writeAsBytes(encoded);
     return BackupResult(
       zipPath: zipPath,
-      fileCount: fileCount,
-      sourceBytes: sourceBytes,
-      zipBytes: encoded.length,
+      fileCount: rust.fileCount,
+      sourceBytes: rust.sourceBytes,
+      zipBytes: rust.zipBytes,
     );
   }
 
@@ -259,39 +217,16 @@ class WorkspaceBackupService {
     final target = Directory(targetDir);
     await target.create(recursive: true);
 
-    if (QuantumCoreBridge.instance.isAvailable) {
-      final rust = await QuantumCoreBridge.instance.zipExtract(
-        zipPath: zipPath,
-        targetDir: target.path,
+    final rust = await QuantumCoreBridge.instance.zipExtract(
+      zipPath: zipPath,
+      targetDir: target.path,
+    );
+    if (rust == null || !rust.ok) {
+      throw Exception(
+        rust?.error ?? 'Native Rust ZIP engine is unavailable on this platform',
       );
-      if (rust != null && rust.ok) {
-        return rust.extractedFiles;
-      }
     }
-
-    final canonicalTarget = p.normalize(p.absolute(target.path));
-    final bytes = await zipFile.readAsBytes();
-    final archive = ZipDecoder().decodeBytes(bytes);
-    var extracted = 0;
-
-    for (final entry in archive) {
-      if (!entry.isFile) continue;
-      final normalizedRel = p.normalize(entry.name.replaceAll('\\', '/'));
-      if (p.isAbsolute(normalizedRel) || normalizedRel.startsWith('..')) {
-        continue;
-      }
-      final outPath = p.normalize(p.join(canonicalTarget, normalizedRel));
-      if (!p.isWithin(canonicalTarget, outPath)) {
-        continue;
-      }
-      final data = entry.readBytes();
-      if (data == null) continue;
-      final outFile = File(outPath);
-      await outFile.parent.create(recursive: true);
-      await outFile.writeAsBytes(data);
-      extracted++;
-    }
-    return extracted;
+    return rust.extractedFiles;
   }
 
   static Future<String> scaffoldProductionTemplate({

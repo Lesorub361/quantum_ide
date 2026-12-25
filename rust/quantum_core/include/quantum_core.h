@@ -220,6 +220,27 @@ char* qc_rope_slice_lines_json(const char* request_json);
 char* qc_rope_find_json(const char* request_json);
 void qc_rope_close(uint64_t doc_id);
 
+/** Native PNG/JPEG/WebP image studio (icons, optimize, palette, pixel diff, artwork). */
+char* qc_image_generate_icons_json(const char* request_json);
+char* qc_image_optimize_dir_json(const char* request_json);
+char* qc_image_palette_json(const char* request_json);
+char* qc_image_pixel_diff_files_json(const char* request_json);
+char* qc_image_generate_artwork_json(const char* request_json);
+
+/** ZIP central directory listing, entry read (base64), pure-Rust XZ/DEB extraction, MD5/SHA1/SHA256 text hashing. */
+char* qc_zip_list_json(const char* zip_path);
+char* qc_zip_read_entry_json(const char* request_json);
+char* qc_tar_xz_extract_json(const char* request_json);
+char* qc_hash_text_json(const char* text);
+
+/** High-throughput multi-provider AI SSE parser & LSP/MCP Content-Length JSON-RPC framer. */
+char* qc_sse_parse_json(const char* request_json);
+char* qc_lsp_frame_extract_json(const uint8_t* data, size_t len);
+
+/** Sandboxed pure-Rust WebAssembly (wasmi) plugin inspector & fuel-metered executor. */
+char* qc_wasm_inspect_json(const char* wasm_path);
+char* qc_wasm_exec_json(const char* request_json);
+
 #ifdef __cplusplus
 }
 #endif

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:re_highlight/languages/all.dart';
 import 'package:re_highlight/re_highlight.dart';
@@ -73,6 +74,77 @@ class ReHighlightCodeView extends StatelessWidget {
   final bool isDark;
   final TextStyle textStyle;
 
+  TextSpan? _highlightWithRust(
+    String rawCode,
+    String? rawLang,
+    Map<String, TextStyle> theme,
+  ) {
+    final lang = rawLang?.trim().toLowerCase() ?? '';
+    if (lang.isEmpty || !QuantumCoreBridge.instance.isAvailable) return null;
+
+    TextStyle resolve(List<String> keys) {
+      for (final k in keys) {
+        final s = theme[k];
+        if (s != null) return textStyle.merge(s);
+      }
+      return textStyle;
+    }
+
+    final styles = <TextStyle>[
+      textStyle,
+      resolve(const ['comment']),
+      resolve(const ['string']),
+      resolve(const ['number']),
+      resolve(const ['keyword']),
+      resolve(const ['type', 'title.class', 'class', 'built_in']),
+      resolve(const ['title.function', 'title', 'section']),
+      resolve(const ['meta', 'symbol', 'decorator']),
+      resolve(const ['literal', 'keyword']),
+      resolve(const ['built_in', 'type', 'keyword']),
+      resolve(const ['attr', 'attribute', 'property', 'variable']),
+    ];
+
+    final lines = rawCode.split('\n');
+    final spans = <InlineSpan>[];
+    for (var li = 0; li < lines.length; li++) {
+      final line = lines[li];
+      if (li > 0) spans.add(const TextSpan(text: '\n'));
+      if (line.isEmpty) continue;
+      final packed = QuantumCoreBridge.instance.highlightLinePackedSync(
+        lang,
+        line,
+      );
+      if (packed == null) return null;
+      if (packed.isEmpty) {
+        spans.add(TextSpan(text: line, style: textStyle));
+        continue;
+      }
+      var cursor = 0;
+      for (var i = 0; i + 2 < packed.length; i += 3) {
+        final start = packed[i];
+        final end = packed[i + 1];
+        final kind = packed[i + 2];
+        if (start < cursor || start >= line.length || end <= start || end > line.length) {
+          continue;
+        }
+        if (start > cursor) {
+          spans.add(TextSpan(text: line.substring(cursor, start), style: textStyle));
+        }
+        spans.add(
+          TextSpan(
+            text: line.substring(start, end),
+            style: kind < styles.length ? styles[kind] : textStyle,
+          ),
+        );
+        cursor = end;
+      }
+      if (cursor < line.length) {
+        spans.add(TextSpan(text: line.substring(cursor), style: textStyle));
+      }
+    }
+    return TextSpan(style: textStyle, children: spans);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = isDark
@@ -82,15 +154,18 @@ class ReHighlightCodeView extends StatelessWidget {
 
     TextSpan? highlighted;
     if (code.isNotEmpty) {
-      try {
-        final result = lang != null
-            ? _ReHighlightEngine.instance.highlight(code: code, language: lang)
-            : _ReHighlightEngine.instance.highlightAuto(code);
-        final renderer = TextSpanRenderer(textStyle, theme);
-        result.render(renderer);
-        highlighted = renderer.span;
-      } catch (_) {
-        highlighted = null;
+      highlighted = _highlightWithRust(code, language ?? lang, theme);
+      if (highlighted == null) {
+        try {
+          final result = lang != null
+              ? _ReHighlightEngine.instance.highlight(code: code, language: lang)
+              : _ReHighlightEngine.instance.highlightAuto(code);
+          final renderer = TextSpanRenderer(textStyle, theme);
+          result.render(renderer);
+          highlighted = renderer.span;
+        } catch (_) {
+          highlighted = null;
+        }
       }
     }
 

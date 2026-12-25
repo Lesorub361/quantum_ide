@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
-import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:quantum_agent/quantum_agent.dart'
     show
@@ -10,7 +8,6 @@ import 'package:quantum_agent/quantum_agent.dart'
         DocsLookup,
         LocalMcpServer,
         McpToolDef,
-        PixelDiff,
         StepCheckpointManager;
 import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 
@@ -102,8 +99,6 @@ class RoxumNextGen {
       if (!await bFile.exists()) return 'pixelDiff: file not found: $beforePath';
       if (!await aFile.exists()) return 'pixelDiff: file not found: $afterPath';
 
-      final bBytes = await bFile.readAsBytes();
-      final aBytes = await aFile.readAsBytes();
       final tol = threshold.clamp(0, 255);
 
       await previews.create(recursive: true);
@@ -112,102 +107,64 @@ class RoxumNextGen {
         'diff_${DateTime.now().millisecondsSinceEpoch}.png',
       ));
 
-      if (QuantumCoreBridge.instance.isAvailable) {
-        final decodedA = img.decodeImage(bBytes);
-        var decodedB = img.decodeImage(aBytes);
-        if (decodedA != null && decodedB != null) {
-          var sizeMismatch = false;
-          String? origSizes;
-          if (decodedB.width != decodedA.width ||
-              decodedB.height != decodedA.height) {
-            sizeMismatch = true;
-            origSizes =
-                '${decodedA.width}x${decodedA.height} vs ${decodedB.width}x${decodedB.height}';
-            decodedB = img.copyResize(
-              decodedB,
-              width: decodedA.width,
-              height: decodedA.height,
-            );
-          }
-          final rgbaA = decodedA
-              .convert(format: img.Format.uint8, numChannels: 4)
-              .getBytes(order: img.ChannelOrder.rgba);
-          final rgbaB = decodedB
-              .convert(format: img.Format.uint8, numChannels: 4)
-              .getBytes(order: img.ChannelOrder.rgba);
-          final native = await QuantumCoreBridge.instance.pixelDiffRgba(
-            beforeRgba: rgbaA,
-            afterRgba: rgbaB,
-            width: decodedA.width,
-            height: decodedA.height,
-            threshold: tol,
-            buildDiffRgba: true,
+      final native = await QuantumCoreBridge.instance.imagePixelDiffFiles(
+        beforePath: bPath,
+        afterPath: aPath,
+        diffOutPath: out.path,
+        threshold: tol,
+      );
+      if (native == null) {
+        return 'pixelDiff: native Rust image engine is unavailable on this platform.';
+      }
+      if (!native.ok) {
+        return 'pixelDiff: ${native.error ?? "failed to compare images"}';
+      }
+
+      final rel = p.relative(out.path, from: workspace);
+      final rep = StringBuffer()
+        ..writeln(
+          'Pixel diff (Rust): ${p.basename(bPath)} → ${p.basename(aPath)} (${native.width}x${native.height})',
+        );
+      if (native.sizeMismatch) {
+        rep.writeln(
+          '⚠ Image sizes differed (${native.originalSize ?? ""}) — "after" was resized to match.',
+        );
+      }
+      if (native.identical) {
+        rep.writeln('Result: IDENTICAL — 0 pixels changed.');
+      } else {
+        rep.writeln(
+          'Changed: ${native.changedPixels} px (${native.changedPercent.toStringAsFixed(2)}%)',
+        );
+        if (native.bbox != null && native.bbox!.length == 4) {
+          rep.writeln(
+            'Changed region bbox: x ${native.bbox![0]}..${native.bbox![2]}, y ${native.bbox![1]}..${native.bbox![3]}',
           );
-          if (native != null && native.stats.ok && native.diffRgba != null) {
-            final diffImg = img.Image.fromBytes(
-              width: decodedA.width,
-              height: decodedA.height,
-              bytes: native.diffRgba!.buffer,
-              order: img.ChannelOrder.rgba,
-              numChannels: 4,
+        }
+        const names = [
+          'top-left',
+          'top-center',
+          'top-right',
+          'middle-left',
+          'center',
+          'middle-right',
+          'bottom-left',
+          'bottom-center',
+          'bottom-right',
+        ];
+        rep.writeln('Change by area:');
+        for (var i = 0; i < 9 && i < native.gridPercent.length; i++) {
+          if (native.gridPercent[i] >= 0.05) {
+            rep.writeln(
+              '- ${names[i]}: ${native.gridPercent[i].toStringAsFixed(1)}%',
             );
-            await out.writeAsBytes(img.encodePng(diffImg));
-            final rel = p.relative(out.path, from: workspace);
-            final s = native.stats;
-            final rep = StringBuffer()
-              ..writeln(
-                'Pixel diff (Rust NEON): ${p.basename(bPath)} → ${p.basename(aPath)} (${s.width}x${s.height})',
-              );
-            if (sizeMismatch) {
-              rep.writeln(
-                '⚠ Image sizes differed ($origSizes) — "after" was resized to match.',
-              );
-            }
-            if (s.identical) {
-              rep.writeln('Result: IDENTICAL — 0 pixels changed.');
-            } else {
-              rep.writeln(
-                'Changed: ${s.changedPixels} px (${s.changedPercent.toStringAsFixed(2)}%)',
-              );
-              if (s.bbox != null && s.bbox!.length == 4) {
-                rep.writeln(
-                  'Changed region bbox: x ${s.bbox![0]}..${s.bbox![2]}, y ${s.bbox![1]}..${s.bbox![3]}',
-                );
-              }
-              const names = [
-                'top-left',
-                'top-center',
-                'top-right',
-                'middle-left',
-                'center',
-                'middle-right',
-                'bottom-left',
-                'bottom-center',
-                'bottom-right',
-              ];
-              rep.writeln('Change by area:');
-              for (var i = 0; i < 9 && i < s.gridPercent.length; i++) {
-                if (s.gridPercent[i] >= 0.05) {
-                  rep.writeln(
-                    '- ${names[i]}: ${s.gridPercent[i].toStringAsFixed(1)}%',
-                  );
-                }
-              }
-            }
-            rep
-              ..writeln('Diff image (changes in red): $rel')
-              ..write('[UI_PREVIEW_FILE:${out.path}]');
-            return rep.toString();
           }
         }
       }
-
-      final result = PixelDiff.compare(bBytes, aBytes, threshold: tol);
-      await out.writeAsBytes(result.diffPng);
-      final rel = p.relative(out.path, from: workspace);
-      return '${result.report(beforeLabel: p.basename(bPath), afterLabel: p.basename(aPath))}\n'
-          'Diff image (changes in red): $rel\n'
-          '[UI_PREVIEW_FILE:${out.path}]';
+      rep
+        ..writeln('Diff image (changes in red): $rel')
+        ..write('[UI_PREVIEW_FILE:${out.path}]');
+      return rep.toString();
     } on FormatException catch (e) {
       return 'pixelDiff: ${e.message}';
     } on FileSystemException catch (e) {

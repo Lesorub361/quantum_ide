@@ -9,12 +9,15 @@ pub mod edit_engine;
 pub mod fuzzy;
 pub mod git_engine;
 pub mod highlight;
+pub mod image_ops;
 pub mod intel;
+pub mod protocol;
 pub mod rope_doc;
 pub mod search;
 pub mod storage;
 pub mod sysmon;
 pub mod vt_batch;
+pub mod wasm_runtime;
 
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
@@ -757,6 +760,184 @@ pub extern "C" fn qc_rope_close(doc_id: u64) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
         rope_doc::run_rope_close(doc_id);
     }));
+}
+
+// ── Stage 2: Native Image Engine (PNG/JPEG/WebP) ────────────────────────────
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_image_generate_icons_json(
+    request_json: *const c_char,
+) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<image_ops::GenerateIconsRequest>(raw) {
+            Ok(req) => json_ok(&image_ops::run_generate_icons(req)),
+            Err(e) => json_err(&format!("Invalid generate icons request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_image_optimize_dir_json(
+    request_json: *const c_char,
+) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<image_ops::OptimizeDirRequest>(raw) {
+            Ok(req) => json_ok(&image_ops::run_optimize_dir(req)),
+            Err(e) => json_err(&format!("Invalid optimize dir request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_image_palette_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<image_ops::PaletteRequest>(raw) {
+            Ok(req) => json_ok(&image_ops::run_extract_palette(req)),
+            Err(e) => json_err(&format!("Invalid palette request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_image_pixel_diff_files_json(
+    request_json: *const c_char,
+) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<image_ops::PixelDiffFilesRequest>(raw) {
+            Ok(req) => json_ok(&image_ops::run_pixel_diff_files(req)),
+            Err(e) => json_err(&format!("Invalid pixel diff files request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_image_generate_artwork_json(
+    request_json: *const c_char,
+) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<image_ops::GenerateArtworkRequest>(raw) {
+            Ok(req) => json_ok(&image_ops::run_generate_artwork(req)),
+            Err(e) => json_err(&format!("Invalid generate artwork request JSON: {e}")),
+        }
+    })
+}
+
+// ── Stage 2: ZIP List/Read, Pure-Rust XZ/DEB, Text Hashes ───────────────────
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_zip_list_json(zip_path: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(path) = cstr_to_str(zip_path) else {
+            return json_err("zip_path is null or invalid UTF-8");
+        };
+        json_ok(&archive_fs::run_zip_list(path))
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_zip_read_entry_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<archive_fs::ZipReadEntryRequest>(raw) {
+            Ok(req) => json_ok(&archive_fs::run_zip_read_entry(req)),
+            Err(e) => json_err(&format!("Invalid zip read entry request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_tar_xz_extract_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<archive_fs::TarXzExtractRequest>(raw) {
+            Ok(req) => json_ok(&archive_fs::run_tar_xz_extract(req)),
+            Err(e) => json_err(&format!("Invalid tar xz extract request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_hash_text_json(text: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(s) = cstr_to_str(text) else {
+            return json_err("text is null or invalid UTF-8");
+        };
+        json_ok(&archive_fs::run_hash_text(s))
+    })
+}
+
+// ── Stage 2: Streaming Protocol Engine (SSE + LSP/MCP Framer) ───────────────
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_sse_parse_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<protocol::SseParseRequest>(raw) {
+            Ok(req) => json_ok(&protocol::run_sse_parse(req)),
+            Err(e) => json_err(&format!("Invalid SSE parse request JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_lsp_frame_extract_json(data: *const u8, len: usize) -> *mut c_char {
+    ffi_guard(|| {
+        if data.is_null() || len == 0 {
+            return json_ok(&protocol::LspFrameExtractResponse {
+                ok: true,
+                messages: Vec::new(),
+                consumed_bytes: 0,
+            });
+        }
+        let bytes = slice::from_raw_parts(data, len);
+        json_ok(&protocol::run_lsp_frame_extract(bytes))
+    })
+}
+
+// ── Stage 2: Sandboxed WASM Plugin Runtime (wasmi) ──────────────────────────
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_wasm_inspect_json(wasm_path: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(path) = cstr_to_str(wasm_path) else {
+            return json_err("wasm_path is null or invalid UTF-8");
+        };
+        json_ok(&wasm_runtime::run_wasm_inspect(path))
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_wasm_exec_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<wasm_runtime::WasmExecRequest>(raw) {
+            Ok(req) => json_ok(&wasm_runtime::run_wasm_exec(req)),
+            Err(e) => json_err(&format!("Invalid WASM exec request JSON: {e}")),
+        }
+    })
 }
 
 #[cfg(test)]

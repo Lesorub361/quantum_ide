@@ -1,9 +1,9 @@
 import 'dart:convert';
-import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/theme/bundled_fonts.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 
@@ -829,11 +829,12 @@ class _Base64HashViewState extends State<_Base64HashView> {
   void _recalculate() {
     final text = _inputController.text;
     final bytes = utf8.encode(text);
+    final hashed = QuantumCoreBridge.instance.hashTextSync(text);
     setState(() {
       _base64Encoded = base64Encode(bytes);
-      _md5Hash = md5.convert(bytes).toString();
-      _sha1Hash = sha1.convert(bytes).toString();
-      _sha256Hash = sha256.convert(bytes).toString();
+      _md5Hash = hashed?.md5 ?? '(native Rust engine required)';
+      _sha1Hash = hashed?.sha1 ?? '(native Rust engine required)';
+      _sha256Hash = hashed?.sha256 ?? '(native Rust engine required)';
     });
   }
 

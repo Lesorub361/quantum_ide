@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'package:archive/archive.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
@@ -639,32 +638,6 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
             await tmpExtractDir.delete(recursive: true);
           }
         } catch (_) {}
-      }
-    }
-
-    if (!found) {
-      final bytes = await tarFile.readAsBytes();
-      final gzipDecoded = const GZipDecoder().decodeBytes(bytes);
-      final tarArchive = TarDecoder().decodeBytes(gzipDecoded);
-
-      for (final file in tarArchive) {
-        final name = file.name.replaceAll(_dotSlashPrefixRe, '');
-        if (file.isFile && (name == 'antigravity' || name == 'agy' || name.endsWith('/antigravity') || name.endsWith('/agy'))) {
-          await destBinary.writeAsBytes(file.content as List<int>);
-          found = true;
-          break;
-        }
-      }
-
-      if (!found) {
-        // Fallback: search for first executable in archive
-        for (final file in tarArchive) {
-          if (file.isFile && file.size > 1000000) {
-            await destBinary.writeAsBytes(file.content as List<int>);
-            found = true;
-            break;
-          }
-        }
       }
     }
 

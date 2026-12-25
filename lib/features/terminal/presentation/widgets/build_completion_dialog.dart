@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +6,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:path/path.dart' as p;
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:quantum_ide/core/services/android_app_installer_service.dart';
 import 'package:quantum_ide/core/services/talker_service.dart';
@@ -60,36 +60,32 @@ class ApkSizeBreakdown {
     int otherBytes = 0;
     final entries = <ApkFileEntry>[];
 
-    InputFileStream? inputStream;
     try {
-      inputStream = InputFileStream(filePath);
-      final archive = ZipDecoder().decodeStream(inputStream);
+      final listed = QuantumCoreBridge.instance.zipListSync(filePath);
+      if (listed != null && listed.ok) {
+        for (final f in listed.entries) {
+          if (f.isDir) continue;
+          final name = f.name;
+          final size = f.size;
+          entries.add(ApkFileEntry(path: name, size: size));
 
-      for (final f in archive.files) {
-        final name = f.name;
-        final size = f.size.toInt();
-        entries.add(ApkFileEntry(path: name, size: size));
-
-        if (name.startsWith('lib/')) {
-          nativeBytes += size;
-        } else if (name.endsWith('.dex')) {
-          dexBytes += size;
-        } else if (name.startsWith('assets/')) {
-          assetBytes += size;
-        } else if (name.startsWith('res/') ||
-            name.contains('resources.arsc') ||
-            name.contains('resources.pb')) {
-          resBytes += size;
-        } else {
-          otherBytes += size;
+          if (name.startsWith('lib/')) {
+            nativeBytes += size;
+          } else if (name.endsWith('.dex')) {
+            dexBytes += size;
+          } else if (name.startsWith('assets/')) {
+            assetBytes += size;
+          } else if (name.startsWith('res/') ||
+              name.contains('resources.arsc') ||
+              name.contains('resources.pb')) {
+            resBytes += size;
+          } else {
+            otherBytes += size;
+          }
         }
       }
     } catch (e, st) {
       TalkerService.error('Failed to parse APK/AAB archive: $e', e, st);
-    } finally {
-      try {
-        inputStream?.close();
-      } catch (_) {}
     }
 
     entries.sort((a, b) => b.size.compareTo(a.size));

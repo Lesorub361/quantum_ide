@@ -1,7 +1,7 @@
 name: quantum_ide
 description: "QuantumIDE - Next-generation AI-powered mobile & desktop IDE with OpenCode-grade autonomous agent and embedded PocketStrike AI workstation (offline GGUF models, MCP, Hermes memory, Telegram relay). Built with Flutter."
 publish_to: 'none'
-version: 2.5.0+9050
+version: 2.6.0+9060
 
 environment:
   sdk: ^3.11.0
@@ -28,7 +28,6 @@ dependencies:
     path: packages/quantum_agent
   quantum_core_ffi:
     path: packages/quantum_core_ffi
-  http: ^1.4.0
   flutter_pty: ^0.4.2
   google_fonts: ^6.3.3
   shared_preferences: ^2.5.5
@@ -39,7 +38,6 @@ dependencies:
   drift: ^2.34.3
   drift_flutter: ^0.3.1
   dio: ^5.8.0+1
-  archive: ^4.5.2
   url_launcher: ^6.3.2
   open_filex: ^4.5.0
   desktop_drop: ^0.8.0
@@ -51,7 +49,6 @@ dependencies:
   share_plus: ^13.3.1
   dartssh2: ^4.4.1
   wakelock_plus: ">=1.6.1 <1.8.1"
-  crypto: ^3.0.6
   sqflite: ^2.4.4+2
   sqflite_common_ffi: ^2.4.4
   qr_flutter: ^4.1.0
@@ -59,10 +56,8 @@ dependencies:
   flutter_colorpicker: ^1.1.0
   talker_flutter: ^5.2.0
   gpt_markdown: ^1.4.0
-  dio_smart_retry: ^7.0.1
   llama_flutter_android: ^0.2.6
   flutter_background_service: ^5.1.0
-  image: ^4.9.2
 
 dev_dependencies:
   flutter_test:

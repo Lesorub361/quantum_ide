@@ -592,7 +592,9 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text(
-                                'Процесс ${proc.name} (PID ${proc.pid}) остановлен',
+                                proc.pid < 0
+                                    ? '${proc.name} выгружена из ОЗУ'
+                                    : 'Процесс ${proc.name} (PID ${proc.pid}) остановлен',
                               ),
                               duration: const Duration(seconds: 2),
                             ),
@@ -1521,36 +1523,62 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                                                   ),
                                                 ),
                                               ),
-                                              if (isSelf) ...[
-                                                const SizedBox(width: 4),
-                                                Container(
-                                                  padding: const EdgeInsets
-                                                      .symmetric(
-                                                    horizontal: 4,
-                                                    vertical: 1,
-                                                  ),
-                                                  decoration: BoxDecoration(
-                                                    color: Colors.cyanAccent
-                                                        .withValues(alpha: 0.16),
-                                                    borderRadius:
-                                                        BorderRadius.circular(3),
-                                                  ),
-                                                  child: Text(
-                                                    'IDE',
-                                                    style: GoogleFonts.inter(
-                                                      fontSize: 8.5,
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      color: Colors.cyanAccent,
+                                                if (isSelf) ...[
+                                                  const SizedBox(width: 4),
+                                                  Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 4,
+                                                      vertical: 1,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: Colors.cyanAccent
+                                                          .withValues(alpha: 0.16),
+                                                      borderRadius:
+                                                          BorderRadius.circular(3),
+                                                    ),
+                                                    child: Text(
+                                                      'IDE',
+                                                      style: GoogleFonts.inter(
+                                                        fontSize: 8.5,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        color: Colors.cyanAccent,
+                                                      ),
                                                     ),
                                                   ),
-                                                ),
+                                                ] else if (proc.pid < 0) ...[
+                                                  const SizedBox(width: 4),
+                                                  Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 4,
+                                                      vertical: 1,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: Colors.purpleAccent
+                                                          .withValues(alpha: 0.18),
+                                                      borderRadius:
+                                                          BorderRadius.circular(3),
+                                                    ),
+                                                    child: Text(
+                                                      'RAM',
+                                                      style: GoogleFonts.inter(
+                                                        fontSize: 8.5,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                        color: Colors.purpleAccent,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
                                               ],
-                                            ],
-                                          ),
-                                          const SizedBox(height: 1),
-                                          Text(
-                                            'PID ${proc.pid} · ${proc.threads}T · ${proc.description}',
+                                            ),
+                                            const SizedBox(height: 1),
+                                            Text(
+                                              proc.pid < 0
+                                                  ? 'JNI · ${proc.threads}T · ${proc.description}'
+                                                  : 'PID ${proc.pid} · ${proc.threads}T · ${proc.description}',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: GoogleFonts.inter(
@@ -1624,7 +1652,9 @@ class _SystemSheetState extends ConsumerState<_SystemSheet> {
                                                 .showSnackBar(
                                               SnackBar(
                                                 content: Text(
-                                                  'Процесс ${proc.name} (PID: ${proc.pid}) завершён',
+                                                  proc.pid < 0
+                                                      ? '${proc.name} выгружена из ОЗУ'
+                                                      : 'Процесс ${proc.name} (PID: ${proc.pid}) завершён',
                                                 ),
                                                 duration: const Duration(
                                                   seconds: 1,

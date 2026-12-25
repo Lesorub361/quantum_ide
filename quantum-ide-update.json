@@ -1,31 +1,31 @@
 {
-  "versionCode": 9050,
-  "versionName": "2.5.0",
-  "notes": "## 2.5.0 — Rust Engine Architecture (Stage 1) + llama.cpp ggml-rpc-server Fix\n- **5 новых нативных Rust-модулей в `rust/quantum_core` (+3 269 строк, 21 новая C-ABI функция `qc_*`)**:\n  - **Rust VT100/ANSI терминал (`vt_batch.rs` → `conduit_vt`)**: пакетный разбор потокового вывода терминала на Alacritty `vte` ускоряет вывод сборок в 10× и убирает фризы UI.\n  - **Pure-Rust Git-движок (`git_engine.rs` → `GitService`)**: мгновенный `git status`, список веток/тегов/коммитов и чтение `HEAD` blob напрямую из `.git/` за 1–3 мс без запуска PRoot.\n  - **Сжатое атомарное KV-хранилище `.qdb` (`storage.rs` → `RoxumChatNotifier`)**: автоматическая миграция многомегабайтной истории чатов из XML `SharedPreferences` в zlib-сжатый атомарный формат с `.bak`-защитой.\n  - **Нативный Smart Edit / Diff / Hunk / Live Share Patch (`edit_engine.rs`)**: 4-этапный движок правок AI-агента, быстрый line-diff и патчи совместной работы полностью на Rust (`similar`).\n  - **Файловое дерево, потоковые ZIP/TAR.GZ и SHA-256 (`archive_fs.rs`)** + **Ropey B-tree поиск по большим файлам (`rope_doc.rs` → `code_forge`)**.\n- **Исправлена сборка и запуск AI-Кластера (`llama.cpp + ggml-rpc-server`)**:\n  - Поддержано новое имя CMake-таргета `ggml-rpc-server` (с авто-симлинком `rpc-server`), установка `glslc`/`glslang-tools` с безопасным откатом Vulkan и строгая проверка бинарников.\n- **Вычищен лишний Dart-вес и мёртвый код**:\n  - Удалены тяжёлые пакеты `diff_match_patch`, `audioplayers`, `device_frame`, `flutter_animate` и ~490 строк старого Dart-парсера процессов в `system_stats_service.dart`.",
+  "versionCode": 9060,
+  "versionName": "2.6.0",
+  "notes": "## 2.6.0 — Rust Engine Architecture (Stage 2) + Local GGUF AI & Task Manager Fixes\n- **13 новых нативных Rust C-ABI функций (всего 58 функций `qc_*` в `libquantum_core`)**:\n  - **Нативный Image Studio (`image_ops.rs`)**: генерация Android mipmaps / Web favicons / OG-изображений, многопоточная Rayon-оптимизация PNG/JPEG, извлечение цветовой палитры, файловый визуальный Pixel Diff и офлайн-арт полностью на Rust (`image` crate).\n  - **Полная замена `archive` и `crypto` (`archive_fs.rs`)**: мгновенный анализ APK/ZIP по центральному каталогу, выборочное чтение записей (AXML/сертификаты/SKILL.md), распаковка `.tar.xz` и Debian `.deb` (`lzma-rs`), потоковый SHA-256 без скачков ОЗУ и MD5/SHA-1/SHA-256 для DevTools.\n  - **Подсветка синтаксиса на Rust для 24 языков (`highlight.rs`)**: добавлены HTML/XML/SVG/Vue, Markdown, PHP, Ruby, Swift, C#, TOML, Dockerfile, INI/Env, Groovy/Gradle, GraphQL + ускорены блоки кода в AI-чате (`code_block.dart`).\n  - **Нативный потоковый протокол (`protocol.rs`)**: Rust-парсер SSE (OpenAI/Anthropic/Gemini) и LSP/MCP Content-Length фреймер.\n  - **Песочница WASM-плагинов (`wasm_runtime.rs`)**: выполнение `.wasm`-плагинов на pure-Rust `wasmi` со строгим лимитом fuel.\n- **Исправления локального ИИ и Диспетчера задач на Android**:\n  - **Локальный GGUF ИИ (`LocalModelEngine`)**: удаляются теги `<turn_context>` и тяжёлый системный агент-промпт, история обрезается под `n_ctx=2048` — малые модели (SmolLM2-360M и др.) больше не повторяют `Active editor file:` и отвечают чётко на русском.\n  - **Диспетчер задач (`SystemStatsNotifier` + `status_bar.dart`)**: загруженная в ОЗУ JNI-модель отображается сверху списка процессов (`AI: <модель>`, бейдж `RAM`, реальный размер в МБ, статус генерации `tok/s`, выгрузка из ОЗУ одной кнопкой).\n- **Удалено ещё 5 тяжёлых Dart-пакетов из `pubspec.yaml`**: `image`, `archive`, `crypto`, `dio_smart_retry`, `http` (всего удалено 9 тяжёлых пакетов за этапы 1–2).",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.5.0/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.6.0/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.5.0/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.6.0/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.5.0/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.6.0/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.5.0/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.6.0/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
   },
-  "version": "2.5.0",
-  "buildNumber": 9050,
-  "tag_name": "v2.5.0",
-  "releaseNotes": "Релиз v2.5.0 (Rust Engine Stage 1): 5 новых Rust-модулей (VT100 терминал, zero-PRoot Git, сжатое .qdb хранилище чатов, Smart Edit/Diff/Patch, ZIP/TAR/FS, Ropey буфер) + удаление diff_match_patch, audioplayers, device_frame, flutter_animate и мёртвого Dart sysmon-кода."
+  "version": "2.6.0",
+  "buildNumber": 9060,
+  "tag_name": "v2.6.0",
+  "releaseNotes": "Релиз v2.6.0 (Rust Engine Stage 2): нативный Rust Image Studio, полная миграция archive+xz+crypto на Rust, 24 языка подсветки, SSE/LSP парсер, WASM-песочница wasmi, фикс ответов локального GGUF ИИ (<turn_context>) и отображение локальной нейросети в Диспетчере задач."
 }

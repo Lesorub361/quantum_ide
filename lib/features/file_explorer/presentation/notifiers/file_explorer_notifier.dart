@@ -5,7 +5,6 @@ import 'package:quantum_ide/features/file_explorer/domain/file_node.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/file_tree_node.dart';
 import 'package:path/path.dart' as p;
-import 'package:archive/archive_io.dart';
 import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 
 class FileExplorerState {
@@ -165,34 +164,20 @@ class FileExplorerNotifier extends StateNotifier<FileExplorerState> {
 
   Future<void> compressToZip(List<String> paths, String zipName) async {
     try {
-      final zipFilePath = p.join(state.currentPath, zipName.endsWith('.zip') ? zipName : '$zipName.zip');
-      if (QuantumCoreBridge.instance.isAvailable) {
-        final res = await QuantumCoreBridge.instance.zipCreate(
-          sources: paths,
-          outputZip: zipFilePath,
-          baseDir: state.currentPath,
+      final zipFilePath = p.join(
+        state.currentPath,
+        zipName.endsWith('.zip') ? zipName : '$zipName.zip',
+      );
+      final res = await QuantumCoreBridge.instance.zipCreate(
+        sources: paths,
+        outputZip: zipFilePath,
+        baseDir: state.currentPath,
+      );
+      if (res == null || !res.ok) {
+        throw Exception(
+          res?.error ?? 'Native Rust ZIP engine is unavailable on this platform',
         );
-        if (res != null && res.ok) {
-          await scanDirectory(state.currentPath);
-          return;
-        }
       }
-      final encoder = ZipFileEncoder();
-      encoder.create(zipFilePath);
-      
-      for (final path in paths) {
-        final file = File(path);
-        if (await file.exists()) {
-          await encoder.addFile(file);
-        } else {
-          final dir = Directory(path);
-          if (await dir.exists()) {
-            await encoder.addDirectory(dir);
-          }
-        }
-      }
-      encoder.close();
-
       await scanDirectory(state.currentPath);
     } catch (e) {
       rethrow;
@@ -203,57 +188,16 @@ class FileExplorerNotifier extends StateNotifier<FileExplorerState> {
     try {
       final currentFolder = p.basename(state.currentPath);
       final zipBase = p.basenameWithoutExtension(zipPath);
-      if (QuantumCoreBridge.instance.isAvailable) {
-        final res = await QuantumCoreBridge.instance.zipExtract(
-          zipPath: zipPath,
-          targetDir: state.currentPath,
-          stripSingleRootIfMatches: [currentFolder, zipBase],
+      final res = await QuantumCoreBridge.instance.zipExtract(
+        zipPath: zipPath,
+        targetDir: state.currentPath,
+        stripSingleRootIfMatches: [currentFolder, zipBase],
+      );
+      if (res == null || !res.ok) {
+        throw Exception(
+          res?.error ?? 'Native Rust ZIP engine is unavailable on this platform',
         );
-        if (res != null && res.ok) {
-          await scanDirectory(state.currentPath);
-          return;
-        }
       }
-
-      final bytes = await File(zipPath).readAsBytes();
-      final archive = ZipDecoder().decodeBytes(bytes);
-      
-      // Detect if all archive entries share a single common root directory
-      String? singleRootDir;
-      for (final file in archive) {
-        final cleanName = file.name.replaceAll('\\', '/').trim();
-        final parts = cleanName.split('/').where((s) => s.isNotEmpty && s != '.').toList();
-        if (parts.isEmpty) continue;
-        final root = parts.first;
-        if (singleRootDir == null) {
-          singleRootDir = root;
-        } else if (singleRootDir != root) {
-          singleRootDir = null;
-          break;
-        }
-      }
-
-      final shouldStrip = singleRootDir != null && (currentFolder == singleRootDir || currentFolder == zipBase);
-
-      for (final file in archive) {
-        var filename = file.name.replaceAll('\\', '/');
-        if (shouldStrip && filename.startsWith('$singleRootDir/')) {
-          filename = filename.substring(singleRootDir.length + 1);
-        }
-        if (filename.isEmpty || filename == '.') continue;
-
-        final destPath = p.join(state.currentPath, filename);
-        if (file.isFile) {
-          final data = file.content as List<int>;
-          final outFile = File(destPath);
-          await outFile.create(recursive: true);
-          await outFile.writeAsBytes(data);
-        } else {
-          final outDir = Directory(destPath);
-          await outDir.create(recursive: true);
-        }
-      }
-      
       await scanDirectory(state.currentPath);
     } catch (e) {
       rethrow;

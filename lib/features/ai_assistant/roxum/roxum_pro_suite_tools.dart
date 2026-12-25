@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_agent/quantum_agent.dart'
     show HashedEmbedder, reciprocalRankFusion;
@@ -167,14 +166,14 @@ class RoxumProSuite {
     if (!await file.exists()) {
       return 'Error: APK file not found: $apkPath';
     }
-    final bytes = await file.readAsBytes();
-    final Archive archive;
-    try {
-      archive = ZipDecoder().decodeBytes(bytes);
-    } catch (e) {
-      return 'Error: could not decode APK archive "$apkPath": $e';
+    final listed = await QuantumCoreBridge.instance.zipList(apkPath);
+    if (listed == null || !listed.ok) {
+      return 'Error: could not decode APK archive "$apkPath": ${listed?.error ?? "native archive engine unavailable"}';
     }
 
+    final fileLength = listed.archiveBytes > 0
+        ? listed.archiveBytes
+        : await file.length();
     var uncompressedTotal = 0;
     final abis = <String>{};
     var dexCount = 0;
@@ -184,11 +183,14 @@ class RoxumProSuite {
     var wwwCount = 0;
     var certCount = 0;
     var hasDebugCert = false;
+    var fileCount = 0;
     List<int>? manifestBytes;
+    final certEntryNames = <String>[];
     final largeEntries = <({String name, int size})>[];
 
-    for (final entry in archive.files) {
-      if (!entry.isFile) continue;
+    for (final entry in listed.entries) {
+      if (entry.isDir) continue;
+      fileCount++;
       final size = entry.size;
       uncompressedTotal += size;
       final name = entry.name;
@@ -196,9 +198,6 @@ class RoxumProSuite {
 
       if (name == 'AndroidManifest.xml') {
         hasManifest = true;
-        try {
-          manifestBytes = entry.content as List<int>;
-        } catch (_) {}
       }
       if (name == 'resources.arsc') hasResources = true;
       if (name.startsWith('assets/www/')) wwwCount++;
@@ -216,11 +215,33 @@ class RoxumProSuite {
               upper.endsWith('.DSA') ||
               upper.endsWith('.EC'))) {
         certCount++;
+        certEntryNames.add(name);
+      }
+    }
+
+    if (hasManifest) {
+      final res = await QuantumCoreBridge.instance.zipReadEntry(
+        zipPath: apkPath,
+        entryName: 'AndroidManifest.xml',
+      );
+      if (res != null && res.ok && res.base64.isNotEmpty) {
         try {
-          final certBytes = entry.content as List<int>;
-          final ascii = latin1.decode(certBytes, allowInvalid: true);
+          manifestBytes = base64Decode(res.base64);
+        } catch (_) {}
+      }
+    }
+    for (final certName in certEntryNames) {
+      final res = await QuantumCoreBridge.instance.zipReadEntry(
+        zipPath: apkPath,
+        entryName: certName,
+        maxBytes: 256 * 1024,
+      );
+      if (res != null && res.ok && res.base64.isNotEmpty) {
+        try {
+          final ascii = latin1.decode(base64Decode(res.base64), allowInvalid: true);
           if (ascii.contains('Android Debug')) {
             hasDebugCert = true;
+            break;
           }
         } catch (_) {}
       }
@@ -238,7 +259,7 @@ class RoxumProSuite {
       ..writeln('=== APK Inspect: ${p.basename(apkPath)} ===')
       ..writeln('Path: $apkPath')
       ..writeln(
-        'Size: ${formatBytes(bytes.length)} compressed / ${formatBytes(uncompressedTotal)} uncompressed (${archive.files.where((e) => e.isFile).length} files)',
+        'Size: ${formatBytes(fileLength)} compressed / ${formatBytes(uncompressedTotal)} uncompressed ($fileCount files)',
       )
       ..writeln(
         'ABIs: ${abis.isEmpty ? '(none — pure Java/Kotlin/assets)' : (abis.toList()..sort()).join(', ')}',

@@ -597,4 +597,131 @@ class QuantumCoreBindings {
   >('qc_rope_close');
   late final _qc_rope_close = _qc_rope_closePtr
       .asFunction<void Function(int)>();
+
+  // ── Stage 2: Native Image Engine ──────────────────────────────────────────
+
+  ffi.Pointer<ffi.Char> qc_image_generate_icons_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_image_generate_icons_json(request_json);
+  late final _qc_image_generate_icons_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_image_generate_icons_json');
+  late final _qc_image_generate_icons_json = _qc_image_generate_icons_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_image_optimize_dir_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_image_optimize_dir_json(request_json);
+  late final _qc_image_optimize_dir_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_image_optimize_dir_json');
+  late final _qc_image_optimize_dir_json = _qc_image_optimize_dir_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_image_palette_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_image_palette_json(request_json);
+  late final _qc_image_palette_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_image_palette_json');
+  late final _qc_image_palette_json = _qc_image_palette_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_image_pixel_diff_files_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_image_pixel_diff_files_json(request_json);
+  late final _qc_image_pixel_diff_files_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_image_pixel_diff_files_json');
+  late final _qc_image_pixel_diff_files_json =
+      _qc_image_pixel_diff_files_jsonPtr
+          .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_image_generate_artwork_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_image_generate_artwork_json(request_json);
+  late final _qc_image_generate_artwork_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_image_generate_artwork_json');
+  late final _qc_image_generate_artwork_json =
+      _qc_image_generate_artwork_jsonPtr
+          .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  // ── Stage 2: ZIP List/Read, XZ/DEB Extract, Text Hashes ───────────────────
+
+  ffi.Pointer<ffi.Char> qc_zip_list_json(ffi.Pointer<ffi.Char> zip_path) =>
+      _qc_zip_list_json(zip_path);
+  late final _qc_zip_list_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_zip_list_json');
+  late final _qc_zip_list_json = _qc_zip_list_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_zip_read_entry_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_zip_read_entry_json(request_json);
+  late final _qc_zip_read_entry_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_zip_read_entry_json');
+  late final _qc_zip_read_entry_json = _qc_zip_read_entry_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_tar_xz_extract_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_tar_xz_extract_json(request_json);
+  late final _qc_tar_xz_extract_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_tar_xz_extract_json');
+  late final _qc_tar_xz_extract_json = _qc_tar_xz_extract_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_hash_text_json(ffi.Pointer<ffi.Char> text) =>
+      _qc_hash_text_json(text);
+  late final _qc_hash_text_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_hash_text_json');
+  late final _qc_hash_text_json = _qc_hash_text_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  // ── Stage 2: Protocol Parsers (SSE + LSP/MCP Framer) ──────────────────────
+
+  ffi.Pointer<ffi.Char> qc_sse_parse_json(ffi.Pointer<ffi.Char> request_json) =>
+      _qc_sse_parse_json(request_json);
+  late final _qc_sse_parse_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_sse_parse_json');
+  late final _qc_sse_parse_json = _qc_sse_parse_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_lsp_frame_extract_json(
+    ffi.Pointer<ffi.Uint8> data,
+    int len,
+  ) => _qc_lsp_frame_extract_json(data, len);
+  late final _qc_lsp_frame_extract_jsonPtr = _lookup<
+    ffi.NativeFunction<
+      ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Uint8>, ffi.Size)
+    >
+  >('qc_lsp_frame_extract_json');
+  late final _qc_lsp_frame_extract_json = _qc_lsp_frame_extract_jsonPtr
+      .asFunction<
+        ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Uint8>, int)
+      >();
+
+  // ── Stage 2: Sandboxed WASM Plugin Runtime ────────────────────────────────
+
+  ffi.Pointer<ffi.Char> qc_wasm_inspect_json(ffi.Pointer<ffi.Char> wasm_path) =>
+      _qc_wasm_inspect_json(wasm_path);
+  late final _qc_wasm_inspect_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_wasm_inspect_json');
+  late final _qc_wasm_inspect_json = _qc_wasm_inspect_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_wasm_exec_json(ffi.Pointer<ffi.Char> request_json) =>
+      _qc_wasm_exec_json(request_json);
+  late final _qc_wasm_exec_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_wasm_exec_json');
+  late final _qc_wasm_exec_json = _qc_wasm_exec_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
 }

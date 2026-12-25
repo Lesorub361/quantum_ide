@@ -492,6 +492,66 @@ class _PersistentRustWorker {
           args[0] as String,
           (bb, p) => bb.qc_rope_find_json(p),
         );
+      case 'imageGenerateIcons':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_image_generate_icons_json(p),
+        );
+      case 'imageOptimizeDir':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_image_optimize_dir_json(p),
+        );
+      case 'imagePalette':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_image_palette_json(p),
+        );
+      case 'imagePixelDiffFiles':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_image_pixel_diff_files_json(p),
+        );
+      case 'imageGenerateArtwork':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_image_generate_artwork_json(p),
+        );
+      case 'zipList':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_zip_list_json(p),
+        );
+      case 'zipReadEntry':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_zip_read_entry_json(p),
+        );
+      case 'tarXzExtract':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_tar_xz_extract_json(p),
+        );
+      case 'wasmInspect':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_wasm_inspect_json(p),
+        );
+      case 'wasmExec':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_wasm_exec_json(p),
+        );
       default:
         return null;
     }
@@ -1599,5 +1659,306 @@ class QuantumCoreBridge {
     try {
       _ensureBindings()?.qc_rope_close(docId);
     } catch (_) {}
+  }
+
+  // ── Stage 2: Native Image Engine ──────────────────────────────────────────
+
+  Future<QcGenerateIconsResult?> imageGenerateIcons({
+    required String sourceImagePath,
+    required String workspacePath,
+    bool androidMipmaps = true,
+    bool webFavicons = true,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'source_image_path': sourceImagePath,
+      'workspace_path': workspacePath,
+      'android_mipmaps': androidMipmaps,
+      'web_favicons': webFavicons,
+    });
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'imageGenerateIcons',
+        [payload],
+      );
+      if (raw == null) return null;
+      return QcGenerateIconsResult.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<QcImageOptimizeDirResult?> imageOptimizeDir({
+    required String workspacePath,
+    int jpegQuality = 82,
+    int maxDimension = 1920,
+    bool dryRun = false,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'workspace_path': workspacePath,
+      'jpeg_quality': jpegQuality,
+      'max_dimension': maxDimension,
+      'dry_run': dryRun,
+    });
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'imageOptimizeDir',
+        [payload],
+      );
+      if (raw == null) return null;
+      return QcImageOptimizeDirResult.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<QcPaletteResult?> imagePalette({
+    required String imagePath,
+    int maxColors = 6,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'image_path': imagePath,
+      'max_colors': maxColors,
+    });
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'imagePalette',
+        [payload],
+      );
+      if (raw == null) return null;
+      return QcPaletteResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<QcPixelDiffFilesResult?> imagePixelDiffFiles({
+    required String beforePath,
+    required String afterPath,
+    String? diffOutPath,
+    int threshold = 24,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'before_path': beforePath,
+      'after_path': afterPath,
+      if (diffOutPath != null) 'diff_out_path': diffOutPath,
+      'threshold': threshold.clamp(0, 255),
+    });
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'imagePixelDiffFiles',
+        [payload],
+      );
+      if (raw == null) return null;
+      return QcPixelDiffFilesResult.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<QcGenerateArtworkResult?> imageGenerateArtwork({
+    required String prompt,
+    String aspectRatio = '1:1',
+    required String outputPath,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'prompt': prompt,
+      'aspect_ratio': aspectRatio,
+      'output_path': outputPath,
+    });
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'imageGenerateArtwork',
+        [payload],
+      );
+      if (raw == null) return null;
+      return QcGenerateArtworkResult.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ── Stage 2: ZIP List/Read, XZ/DEB Extract, Text Hashes ───────────────────
+
+  Future<QcZipListResult?> zipList(String zipPath) async {
+    if (!isAvailable) return null;
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'zipList',
+        [zipPath],
+      );
+      if (raw == null) return null;
+      return QcZipListResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  QcZipListResult? zipListSync(String zipPath) {
+    if (!isAvailable) return null;
+    try {
+      final raw = _callOneArgSync(zipPath, (b, p) => b.qc_zip_list_json(p));
+      if (raw == null) return null;
+      return QcZipListResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<QcZipReadEntryResult?> zipReadEntry({
+    required String zipPath,
+    required String entryName,
+    int maxBytes = 8 * 1024 * 1024,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'zip_path': zipPath,
+      'entry_name': entryName,
+      'max_bytes': maxBytes,
+    });
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'zipReadEntry',
+        [payload],
+      );
+      if (raw == null) return null;
+      return QcZipReadEntryResult.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<QcTarXzExtractResult?> tarXzExtract({
+    required String archivePath,
+    required String targetDir,
+    String? prefixFilter,
+    String? prependPrefix,
+    bool isDeb = false,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'archive_path': archivePath,
+      'target_dir': targetDir,
+      if (prefixFilter != null) 'prefix_filter': prefixFilter,
+      if (prependPrefix != null) 'prepend_prefix': prependPrefix,
+      'is_deb': isDeb,
+    });
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'tarXzExtract',
+        [payload],
+      );
+      if (raw == null) return null;
+      return QcTarXzExtractResult.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  QcHashTextResult? hashTextSync(String text) {
+    if (!isAvailable) return null;
+    try {
+      final raw = _callOneArgSync(text, (b, p) => b.qc_hash_text_json(p));
+      if (raw == null) return null;
+      return QcHashTextResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ── Stage 2: Protocol Parsers (SSE + LSP/MCP Framer) ──────────────────────
+
+  QcSseParseResult? sseParseSync({
+    required String chunk,
+    String carry = '',
+  }) {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({'chunk': chunk, 'carry': carry});
+    try {
+      final raw = _callOneArgSync(payload, (b, p) => b.qc_sse_parse_json(p));
+      if (raw == null) return null;
+      return QcSseParseResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  QcLspFrameResult? lspFrameExtractSync(Uint8List bytes) {
+    final b = _ensureBindings();
+    if (b == null || bytes.isEmpty) return null;
+    final ptr = calloc<ffi.Uint8>(bytes.length);
+    try {
+      ptr.asTypedList(bytes.length).setAll(0, bytes);
+      final outPtr = b.qc_lsp_frame_extract_json(ptr, bytes.length);
+      if (outPtr == ffi.nullptr) return null;
+      final raw = outPtr.cast<Utf8>().toDartString();
+      b.qc_free_string(outPtr);
+      return QcLspFrameResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    } finally {
+      calloc.free(ptr);
+    }
+  }
+
+  // ── Stage 2: Sandboxed WASM Plugin Runtime ────────────────────────────────
+
+  Future<QcWasmInspectResult?> wasmInspect(String wasmPath) async {
+    if (!isAvailable) return null;
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'wasmInspect',
+        [wasmPath],
+      );
+      if (raw == null) return null;
+      return QcWasmInspectResult.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<QcWasmExecResult?> wasmExec({
+    required String wasmPath,
+    required String function,
+    String inputJson = '',
+    List<int> argsI32 = const [],
+    int maxFuel = 10000000,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'wasm_path': wasmPath,
+      'function': function,
+      'input_json': inputJson,
+      'args_i32': argsI32,
+      'max_fuel': maxFuel,
+    });
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'wasmExec',
+        [payload],
+      );
+      if (raw == null) return null;
+      return QcWasmExecResult.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
   }
 }

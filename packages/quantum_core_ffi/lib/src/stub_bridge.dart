@@ -317,4 +317,81 @@ class QuantumCoreBridge {
   }) => null;
 
   void ropeClose(int docId) {}
+
+  // ── Stage 2: Native Image Engine ──────────────────────────────────────────
+
+  Future<QcGenerateIconsResult?> imageGenerateIcons({
+    required String sourceImagePath,
+    required String workspacePath,
+    bool androidMipmaps = true,
+    bool webFavicons = true,
+  }) async => null;
+
+  Future<QcImageOptimizeDirResult?> imageOptimizeDir({
+    required String workspacePath,
+    int jpegQuality = 82,
+    int maxDimension = 1920,
+    bool dryRun = false,
+  }) async => null;
+
+  Future<QcPaletteResult?> imagePalette({
+    required String imagePath,
+    int maxColors = 6,
+  }) async => null;
+
+  Future<QcPixelDiffFilesResult?> imagePixelDiffFiles({
+    required String beforePath,
+    required String afterPath,
+    String? diffOutPath,
+    int threshold = 24,
+  }) async => null;
+
+  Future<QcGenerateArtworkResult?> imageGenerateArtwork({
+    required String prompt,
+    String aspectRatio = '1:1',
+    required String outputPath,
+  }) async => null;
+
+  // ── Stage 2: ZIP List/Read, XZ/DEB Extract, Text Hashes ───────────────────
+
+  Future<QcZipListResult?> zipList(String zipPath) async => null;
+
+  QcZipListResult? zipListSync(String zipPath) => null;
+
+  Future<QcZipReadEntryResult?> zipReadEntry({
+    required String zipPath,
+    required String entryName,
+    int maxBytes = 8 * 1024 * 1024,
+  }) async => null;
+
+  Future<QcTarXzExtractResult?> tarXzExtract({
+    required String archivePath,
+    required String targetDir,
+    String? prefixFilter,
+    String? prependPrefix,
+    bool isDeb = false,
+  }) async => null;
+
+  QcHashTextResult? hashTextSync(String text) => null;
+
+  // ── Stage 2: Protocol Parsers (SSE + LSP/MCP Framer) ──────────────────────
+
+  QcSseParseResult? sseParseSync({
+    required String chunk,
+    String carry = '',
+  }) => null;
+
+  QcLspFrameResult? lspFrameExtractSync(Uint8List bytes) => null;
+
+  // ── Stage 2: Sandboxed WASM Plugin Runtime ────────────────────────────────
+
+  Future<QcWasmInspectResult?> wasmInspect(String wasmPath) async => null;
+
+  Future<QcWasmExecResult?> wasmExec({
+    required String wasmPath,
+    required String function,
+    String inputJson = '',
+    List<int> argsI32 = const [],
+    int maxFuel = 10000000,
+  }) async => null;
 }

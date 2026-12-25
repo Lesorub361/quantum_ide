@@ -30,6 +30,17 @@ enum Lang {
     Shell,
     Sql,
     Css,
+    HtmlXml,
+    Markdown,
+    Php,
+    Ruby,
+    Swift,
+    CSharp,
+    Toml,
+    Dockerfile,
+    Ini,
+    Groovy,
+    GraphQl,
 }
 
 fn parse_lang(raw: &str) -> Option<Lang> {
@@ -38,15 +49,30 @@ fn parse_lang(raw: &str) -> Option<Lang> {
         "rust" | "rs" => Some(Lang::Rust),
         "kotlin" | "kt" | "kts" => Some(Lang::Kotlin),
         "java" => Some(Lang::Java),
-        "javascript" | "js" | "jsx" | "typescript" | "ts" | "tsx" => Some(Lang::JsTs),
-        "python" | "py" => Some(Lang::Python),
-        "c" | "cpp" | "c++" | "cc" | "cxx" | "h" | "hpp" => Some(Lang::CCpp),
+        "javascript" | "js" | "jsx" | "typescript" | "ts" | "tsx" | "mjs" | "cjs" => {
+            Some(Lang::JsTs)
+        }
+        "python" | "py" | "pyw" => Some(Lang::Python),
+        "c" | "cpp" | "c++" | "cc" | "cxx" | "h" | "hpp" | "hh" => Some(Lang::CCpp),
         "go" | "golang" => Some(Lang::Go),
-        "json" | "jsonc" => Some(Lang::Json),
+        "json" | "jsonc" | "arb" => Some(Lang::Json),
         "yaml" | "yml" => Some(Lang::Yaml),
-        "sh" | "bash" | "zsh" | "shell" => Some(Lang::Shell),
-        "sql" => Some(Lang::Sql),
-        "css" | "scss" => Some(Lang::Css),
+        "sh" | "bash" | "zsh" | "shell" | "fish" => Some(Lang::Shell),
+        "sql" | "sqlite" | "pgsql" => Some(Lang::Sql),
+        "css" | "scss" | "sass" | "less" => Some(Lang::Css),
+        "html" | "htm" | "xml" | "svg" | "xhtml" | "plist" | "xaml" | "vue" | "svelte" => {
+            Some(Lang::HtmlXml)
+        }
+        "md" | "markdown" | "mdx" => Some(Lang::Markdown),
+        "php" => Some(Lang::Php),
+        "ruby" | "rb" => Some(Lang::Ruby),
+        "swift" => Some(Lang::Swift),
+        "cs" | "csharp" | "c#" => Some(Lang::CSharp),
+        "toml" => Some(Lang::Toml),
+        "dockerfile" | "docker" => Some(Lang::Dockerfile),
+        "ini" | "env" | "properties" | "cfg" | "conf" | "dotenv" => Some(Lang::Ini),
+        "groovy" | "gradle" => Some(Lang::Groovy),
+        "graphql" | "gql" => Some(Lang::GraphQl),
         _ => None,
     }
 }
@@ -167,7 +193,79 @@ fn is_keyword(lang: Lang, w: &str) -> bool {
             w,
             "important" | "from" | "to" | "and" | "not" | "only" | "screen" | "print"
         ),
-        Lang::Json | Lang::Yaml => false,
+        Lang::Php => matches!(
+            w,
+            "abstract" | "and" | "array" | "as" | "break" | "callable" | "case" | "catch"
+                | "class" | "clone" | "const" | "continue" | "declare" | "default" | "do"
+                | "echo" | "else" | "elseif" | "empty" | "enddeclare" | "endfor" | "endforeach"
+                | "endif" | "endswitch" | "endwhile" | "enum" | "extends" | "final" | "finally"
+                | "fn" | "for" | "foreach" | "function" | "global" | "goto" | "if"
+                | "implements" | "include" | "include_once" | "instanceof" | "interface"
+                | "isset" | "list" | "match" | "namespace" | "new" | "or" | "print" | "private"
+                | "protected" | "public" | "readonly" | "require" | "require_once" | "return"
+                | "static" | "switch" | "throw" | "trait" | "try" | "unset" | "use" | "var"
+                | "while" | "xor" | "yield"
+        ),
+        Lang::Ruby => matches!(
+            w,
+            "alias" | "and" | "begin" | "break" | "case" | "class" | "def" | "defined?"
+                | "do" | "else" | "elsif" | "end" | "ensure" | "for" | "if" | "in" | "module"
+                | "next" | "not" | "or" | "redo" | "rescue" | "retry" | "return" | "self"
+                | "super" | "then" | "undef" | "unless" | "until" | "when" | "while" | "yield"
+                | "require" | "require_relative" | "include" | "extend" | "attr_reader"
+                | "attr_writer" | "attr_accessor"
+        ),
+        Lang::Swift => matches!(
+            w,
+            "actor" | "any" | "as" | "associatedtype" | "async" | "await" | "break" | "case"
+                | "catch" | "class" | "continue" | "default" | "defer" | "deinit" | "do"
+                | "else" | "enum" | "extension" | "fallthrough" | "fileprivate" | "for"
+                | "func" | "guard" | "if" | "import" | "in" | "indirect" | "infix" | "init"
+                | "inout" | "internal" | "is" | "let" | "mutating" | "nonmutating" | "open"
+                | "operator" | "override" | "private" | "protocol" | "public" | "repeat"
+                | "required" | "rethrows" | "return" | "self" | "Self" | "some" | "static"
+                | "struct" | "subscript" | "super" | "switch" | "throw" | "throws" | "try"
+                | "typealias" | "var" | "weak" | "where" | "while"
+        ),
+        Lang::CSharp => matches!(
+            w,
+            "abstract" | "as" | "async" | "await" | "base" | "bool" | "break" | "byte" | "case"
+                | "catch" | "char" | "checked" | "class" | "const" | "continue" | "decimal"
+                | "default" | "delegate" | "do" | "double" | "else" | "enum" | "event"
+                | "explicit" | "extern" | "finally" | "fixed" | "float" | "for" | "foreach"
+                | "get" | "goto" | "if" | "implicit" | "in" | "init" | "int" | "interface"
+                | "internal" | "is" | "lock" | "long" | "namespace" | "new" | "object"
+                | "operator" | "out" | "override" | "params" | "partial" | "private"
+                | "protected" | "public" | "readonly" | "record" | "ref" | "required"
+                | "return" | "sbyte" | "sealed" | "set" | "short" | "sizeof" | "stackalloc"
+                | "static" | "string" | "struct" | "switch" | "this" | "throw" | "try"
+                | "typeof" | "uint" | "ulong" | "unchecked" | "unsafe" | "ushort" | "using"
+                | "var" | "virtual" | "void" | "volatile" | "when" | "where" | "while" | "yield"
+        ),
+        Lang::Dockerfile => matches!(
+            w.to_ascii_uppercase().as_str(),
+            "FROM" | "RUN" | "CMD" | "LABEL" | "MAINTAINER" | "EXPOSE" | "ENV" | "ADD" | "COPY"
+                | "ENTRYPOINT" | "VOLUME" | "USER" | "WORKDIR" | "ARG" | "ONBUILD"
+                | "STOPSIGNAL" | "HEALTHCHECK" | "SHELL" | "AS"
+        ),
+        Lang::Groovy => matches!(
+            w,
+            "abstract" | "as" | "assert" | "boolean" | "break" | "byte" | "case" | "catch"
+                | "char" | "class" | "const" | "continue" | "def" | "default" | "do" | "double"
+                | "else" | "enum" | "extends" | "final" | "finally" | "float" | "for" | "if"
+                | "implements" | "import" | "in" | "instanceof" | "int" | "interface" | "long"
+                | "new" | "package" | "private" | "protected" | "public" | "return" | "short"
+                | "static" | "super" | "switch" | "this" | "throw" | "throws" | "trait" | "try"
+                | "var" | "void" | "while" | "plugins" | "dependencies" | "android"
+                | "repositories" | "implementation" | "api" | "testImplementation"
+        ),
+        Lang::GraphQl => matches!(
+            w,
+            "query" | "mutation" | "subscription" | "fragment" | "on" | "type" | "interface"
+                | "union" | "enum" | "input" | "extend" | "scalar" | "schema" | "directive"
+                | "implements" | "repeatable"
+        ),
+        Lang::Json | Lang::Yaml | Lang::HtmlXml | Lang::Markdown | Lang::Toml | Lang::Ini => false,
     }
 }
 
@@ -275,9 +373,172 @@ pub fn highlight_line_packed(lang_id: &str, line: &str) -> Option<Vec<u32>> {
     };
 
     let mut i = 0usize;
-    let hash_comment = matches!(lang, Lang::Python | Lang::Yaml | Lang::Shell);
+
+    // Fast specialized pass for Markdown lines
+    if lang == Lang::Markdown {
+        let trimmed_start = chars.iter().position(|(_, _, c)| !c.is_whitespace()).unwrap_or(n);
+        if trimmed_start < n {
+            let first = chars[trimmed_start].2;
+            // Headings (# ...)
+            if first == '#' {
+                push_tok(&mut out, chars[trimmed_start].1, total_u16, TOK_KEYWORD);
+                return Some(out);
+            }
+            // Code fence (```...)
+            if first == '`'
+                && trimmed_start + 2 < n
+                && chars[trimmed_start + 1].2 == '`'
+                && chars[trimmed_start + 2].2 == '`'
+            {
+                push_tok(&mut out, chars[trimmed_start].1, total_u16, TOK_META);
+                return Some(out);
+            }
+            // Blockquote (> ...)
+            if first == '>' {
+                push_tok(&mut out, chars[trimmed_start].1, total_u16, TOK_COMMENT);
+                return Some(out);
+            }
+        }
+        // Inline backticks, bold **...**, links [...]
+        while i < n {
+            let (_, u16_s, ch) = chars[i];
+            if ch == '`' {
+                let mut j = i + 1;
+                while j < n && chars[j].2 != '`' {
+                    j += 1;
+                }
+                if j < n {
+                    j += 1;
+                }
+                let end_u16 = if j < n { chars[j].1 } else { total_u16 };
+                push_tok(&mut out, u16_s, end_u16, TOK_STRING);
+                i = j;
+                continue;
+            }
+            if ch == '*' && i + 1 < n && chars[i + 1].2 == '*' {
+                let mut j = i + 2;
+                while j + 1 < n && !(chars[j].2 == '*' && chars[j + 1].2 == '*') {
+                    j += 1;
+                }
+                if j + 1 < n {
+                    j += 2;
+                    let end_u16 = if j < n { chars[j].1 } else { total_u16 };
+                    push_tok(&mut out, u16_s, end_u16, TOK_KEYWORD);
+                    i = j;
+                    continue;
+                }
+            }
+            if ch == '[' {
+                let mut j = i + 1;
+                while j < n && chars[j].2 != ']' {
+                    j += 1;
+                }
+                if j < n {
+                    j += 1;
+                    let end_u16 = if j < n { chars[j].1 } else { total_u16 };
+                    push_tok(&mut out, u16_s, end_u16, TOK_FUNCTION);
+                    i = j;
+                    continue;
+                }
+            }
+            i += 1;
+        }
+        return Some(out);
+    }
+
+    // Fast specialized pass for HTML / XML / SVG / Vue / Svelte lines
+    if lang == Lang::HtmlXml {
+        while i < n {
+            let (_, u16_s, ch) = chars[i];
+            if ch == '<' {
+                // HTML comment <!-- ... -->
+                if i + 3 < n && chars[i + 1].2 == '!' && chars[i + 2].2 == '-' && chars[i + 3].2 == '-' {
+                    let mut j = i + 4;
+                    while j + 2 < n && !(chars[j].2 == '-' && chars[j + 1].2 == '-' && chars[j + 2].2 == '>') {
+                        j += 1;
+                    }
+                    let end_i = if j + 2 < n { j + 3 } else { n };
+                    let end_u16 = if end_i < n { chars[end_i].1 } else { total_u16 };
+                    push_tok(&mut out, u16_s, end_u16, TOK_COMMENT);
+                    i = end_i;
+                    continue;
+                }
+                // Opening/closing tag name: <div, </div, <!DOCTYPE, <?xml
+                let mut j = i + 1;
+                if j < n && matches!(chars[j].2, '/' | '!' | '?') {
+                    j += 1;
+                }
+                let tag_start_i = j;
+                while j < n && (chars[j].2.is_ascii_alphanumeric() || matches!(chars[j].2, '-' | '_' | ':')) {
+                    j += 1;
+                }
+                if j > tag_start_i {
+                    let end_u16 = if j < n { chars[j].1 } else { total_u16 };
+                    push_tok(&mut out, chars[tag_start_i].1, end_u16, TOK_KEYWORD);
+                }
+                // Scan attributes inside tag until '>'
+                while j < n && chars[j].2 != '>' {
+                    let (_, au, ac) = chars[j];
+                    if ac == '"' || ac == '\'' {
+                        let q = ac;
+                        let mut k = j + 1;
+                        while k < n && chars[k].2 != q {
+                            k += 1;
+                        }
+                        if k < n {
+                            k += 1;
+                        }
+                        let end_u16 = if k < n { chars[k].1 } else { total_u16 };
+                        push_tok(&mut out, au, end_u16, TOK_STRING);
+                        j = k;
+                        continue;
+                    }
+                    if ac.is_ascii_alphabetic() || ac == '_' || ac == ':' || ac == '@' {
+                        let mut k = j + 1;
+                        while k < n && (chars[k].2.is_ascii_alphanumeric() || matches!(chars[k].2, '-' | '_' | ':' | '.')) {
+                            k += 1;
+                        }
+                        let end_u16 = if k < n { chars[k].1 } else { total_u16 };
+                        push_tok(&mut out, au, end_u16, TOK_ATTR);
+                        j = k;
+                        continue;
+                    }
+                    j += 1;
+                }
+                i = if j < n { j + 1 } else { n };
+                continue;
+            }
+            i += 1;
+        }
+        return Some(out);
+    }
+
+    let hash_comment = matches!(
+        lang,
+        Lang::Python
+            | Lang::Yaml
+            | Lang::Shell
+            | Lang::Ruby
+            | Lang::Toml
+            | Lang::Dockerfile
+            | Lang::Ini
+            | Lang::GraphQl
+            | Lang::Php
+    );
     let dash_comment = lang == Lang::Sql;
-    let slash_comment = !matches!(lang, Lang::Python | Lang::Yaml | Lang::Shell | Lang::Sql);
+    let semi_comment = lang == Lang::Ini;
+    let slash_comment = !matches!(
+        lang,
+        Lang::Python
+            | Lang::Yaml
+            | Lang::Shell
+            | Lang::Sql
+            | Lang::Ruby
+            | Lang::Toml
+            | Lang::Dockerfile
+            | Lang::Ini
+            | Lang::GraphQl
+    );
 
     while i < n {
         let (bi, u16_start, ch) = chars[i];
@@ -286,6 +547,30 @@ pub fn highlight_line_packed(lang_id: &str, line: &str) -> Option<Vec<u32>> {
         if ch.is_whitespace() {
             i += 1;
             continue;
+        }
+
+        // TOML / INI [section] header
+        if matches!(lang, Lang::Toml | Lang::Ini) && ch == '[' {
+            let mut j = i + 1;
+            while j < n && chars[j].2 != ']' {
+                j += 1;
+            }
+            if j < n {
+                j += 1;
+                if j < n && chars[j].2 == ']' {
+                    j += 1;
+                }
+            }
+            let end_u16 = if j < n { chars[j].1 } else { total_u16 };
+            push_tok(&mut out, u16_start, end_u16, TOK_META);
+            i = j;
+            continue;
+        }
+
+        // INI ; comment
+        if semi_comment && ch == ';' {
+            push_tok(&mut out, u16_start, total_u16, TOK_COMMENT);
+            break;
         }
 
         // Line comments: //
@@ -465,8 +750,16 @@ pub fn highlight_line_packed(lang_id: &str, line: &str) -> Option<Vec<u32>> {
             let end_u16 = if j < n { chars[j].1 } else { total_u16 };
             let word = &line[bi..byte_end];
 
-            // YAML key: identifier followed by ':'
-            if lang == Lang::Yaml && j < n && chars[j].2 == ':' {
+            // YAML / TOML / INI key: identifier followed by ':' or '='
+            if (lang == Lang::Yaml && j < n && chars[j].2 == ':')
+                || (matches!(lang, Lang::Toml | Lang::Ini) && {
+                    let mut k = j;
+                    while k < n && chars[k].2 == ' ' {
+                        k += 1;
+                    }
+                    k < n && chars[k].2 == '='
+                })
+            {
                 push_tok(&mut out, u16_start, end_u16, TOK_ATTR);
                 i = j;
                 continue;
@@ -546,6 +839,30 @@ mod tests {
         assert!(kinds.contains(&TOK_KEYWORD));
         assert!(kinds.contains(&TOK_FUNCTION));
         assert!(kinds.contains(&TOK_TYPE));
+    }
+
+    #[test]
+    fn highlights_html_markdown_toml_and_swift() {
+        let html = highlight_line_packed("html", r#"<div class="card"><!-- hi --></div>"#).unwrap();
+        let hk: Vec<u32> = html.chunks_exact(3).map(|c| c[2]).collect();
+        assert!(hk.contains(&TOK_KEYWORD));
+        assert!(hk.contains(&TOK_ATTR));
+        assert!(hk.contains(&TOK_STRING));
+        assert!(hk.contains(&TOK_COMMENT));
+
+        let md = highlight_line_packed("markdown", "## Hello **world** `code`").unwrap();
+        assert!(!md.is_empty());
+
+        let toml = highlight_line_packed("toml", r#"version = "0.3.0" # comment"#).unwrap();
+        let tk: Vec<u32> = toml.chunks_exact(3).map(|c| c[2]).collect();
+        assert!(tk.contains(&TOK_ATTR));
+        assert!(tk.contains(&TOK_STRING));
+        assert!(tk.contains(&TOK_COMMENT));
+
+        let swift = highlight_line_packed("swift", "public struct App: View {}").unwrap();
+        let sk: Vec<u32> = swift.chunks_exact(3).map(|c| c[2]).collect();
+        assert!(sk.contains(&TOK_KEYWORD));
+        assert!(sk.contains(&TOK_TYPE));
     }
 
     #[test]

@@ -1,13 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:archive/archive.dart' show TarDecoder, XZDecoder;
-import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'dart:io';
 import 'package:quantum_ide/core/constants/native_channels.dart';
 import 'package:quantum_ide/core/services/runtime/cleanup_category.dart';
@@ -1235,55 +1234,28 @@ class RuntimeService extends ChangeNotifier {
         return false;
       }
 
-      // .deb = `ar` archive: "!<arch>\n" + [60-byte header + body (+1 pad byte if odd)]…
-      List<int>? dataTarXz;
-      var pos = 8;
-      while (pos + 60 <= deb.length) {
-        final name = ascii.decode(deb.sublist(pos, pos + 16), allowInvalid: true).trim();
-        final size = int.parse(ascii.decode(deb.sublist(pos + 48, pos + 58)).trim());
-        pos += 60;
-        if (name.startsWith('data.tar.xz')) {
-          dataTarXz = deb.sublist(pos, pos + size);
-          break;
-        }
-        pos += size + (size & 1);
-      }
-      if (dataTarXz == null) {
-        debugPrint('RuntimeService: data.tar.xz not found in $debName');
-        return false;
-      }
-
-      final archive = TarDecoder().decodeBytes(XZDecoder().decodeBytes(dataTarXz));
       final libIsSymlink = FileSystemEntity.typeSync(libEntry, followLinks: false) == FileSystemEntityType.link;
+      final tmpDeb = File(p.join(_filesDir, 'tmp', 'libc6_repair_${DateTime.now().millisecondsSinceEpoch}.deb'));
+      await tmpDeb.parent.create(recursive: true);
+      await tmpDeb.writeAsBytes(deb, flush: true);
       var restored = 0;
-      for (final entry in archive) {
-        var rel = entry.name.replaceFirst(RegExp(r'^\./'), '');
-        if (!rel.startsWith('lib/') || rel.contains('..')) continue;
-        if (libIsSymlink) {
-          rel = 'usr/$rel';
+      try {
+        final rust = await QuantumCoreBridge.instance.tarXzExtract(
+          archivePath: tmpDeb.path,
+          targetDir: rootfs,
+          prefixFilter: 'lib/',
+          prependPrefix: libIsSymlink ? 'usr/' : null,
+          isDeb: true,
+        );
+        if (rust == null || !rust.ok) {
+          debugPrint('RuntimeService: Rust .deb extract failed: ${rust?.error}');
+          return false;
         }
-        final dest = p.join(rootfs, rel);
-        if (!entry.isFile && !entry.isSymbolicLink) {
-          await Directory(dest).create(recursive: true);
-          continue;
-        }
-        await Directory(p.dirname(dest)).create(recursive: true);
-        if (entry.isSymbolicLink) {
-          final existing = FileSystemEntity.typeSync(dest, followLinks: false);
-          if (existing == FileSystemEntityType.link) {
-            await Link(dest).delete();
-          } else if (existing == FileSystemEntityType.file) {
-            await File(dest).delete();
-          }
-          await Link(dest).create(entry.symbolicLink!);
-        } else {
-          if (FileSystemEntity.typeSync(dest, followLinks: false) == FileSystemEntityType.link) {
-            await Link(dest).delete();
-          }
-          await File(dest).writeAsBytes(entry.content as List<int>, flush: true);
-          await Process.run('chmod', [(entry.mode & 0x40) != 0 ? '755' : '644', dest]);
-        }
-        restored++;
+        restored = rust.extractedEntries;
+      } finally {
+        try {
+          if (await tmpDeb.exists()) await tmpDeb.delete();
+        } catch (_) {}
       }
       debugPrint('RuntimeService: restored $restored glibc entries');
       final ok = !isGuestLibcBroken();
@@ -3426,8 +3398,11 @@ fi
   }
 
   Future<String> _fileSha256(File file) async {
-    final digest = await sha256.bind(file.openRead()).first;
-    return digest.toString();
+    final rust = await QuantumCoreBridge.instance.sha256File(file.path);
+    if (rust != null && rust.ok && rust.sha256.isNotEmpty) {
+      return rust.sha256.toLowerCase();
+    }
+    throw Exception('Native SHA-256 verification failed for ${file.path}: ${rust?.error ?? "unavailable"}');
   }
 
   Future<void> _bootstrapRootfs() async {
