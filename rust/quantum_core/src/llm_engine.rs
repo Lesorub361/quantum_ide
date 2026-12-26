@@ -804,7 +804,7 @@ fn run_generation(
     let started = Instant::now();
     let mut generated: u64 = 0;
     let mut emitted_any_text = false;
-    let mut first_token_diag: Option<String> = None;
+    let mut first_tokens_diag: Vec<String> = Vec::with_capacity(3);
     let mut pending_utf8: Vec<u8> = Vec::with_capacity(16);
     let mut tail_window = String::new();
     let mut finish_reason = "stop";
@@ -819,11 +819,11 @@ fn run_generation(
         let token = sampler.sample(ctx, last_idx);
         sampler.accept(token);
 
-        if step == 0 && first_token_diag.is_none() {
+        if step < 3 && !emitted_any_text {
             let dbg_piece = String::from_utf8_lossy(&vocab.token_to_piece(token, true, None))
                 .replace('\n', "\\n");
-            first_token_diag = Some(format!(
-                "token={token:?} eog={} piece=\"{}\"",
+            first_tokens_diag.push(format!(
+                "{token:?}(eog={},\"{}\")",
                 vocab.is_eog(token),
                 dbg_piece
             ));
@@ -863,7 +863,9 @@ fn run_generation(
                 }
                 tail_window.drain(..cut);
             }
-            emitted_any_text = true;
+            if !text.trim().is_empty() {
+                emitted_any_text = true;
+            }
             session.push_delta(&text, generated, prompt_tokens, tps);
         }
 
@@ -910,9 +912,13 @@ fn run_generation(
     let elapsed_secs = started.elapsed().as_secs_f64().max(0.001);
     let final_tps = generated as f64 / elapsed_secs;
     if !emitted_any_text && finish_reason == "stop" {
-        let diag = first_token_diag.unwrap_or_else(|| "no tokens sampled".to_string());
+        let diag = if first_tokens_diag.is_empty() {
+            "no tokens sampled".to_string()
+        } else {
+            first_tokens_diag.join(", ")
+        };
         let msg = format!(
-            "⚠️ Модель остановилась без текста ({diag}). Если это Vision/M-RoPE модель (например, Qwen2.5-VL) — попробуйте KV Q8_0/F16, отключите FlashAttention или используйте текстовую Qwen2.5-Coder для офлайн-кодинга."
+            "⚠️ Модель завершила ответ без текста [{diag}]. Если это Vision-модель (Qwen2.5-VL), для офлайн-кодинга на телефоне лучше скачать **qwen2.5-coder-1.5b** (1.04 ГБ)."
         );
         session.push_delta(&msg, generated, prompt_tokens, final_tps);
     }

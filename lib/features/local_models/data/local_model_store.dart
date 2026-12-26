@@ -723,7 +723,7 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
               lastNotifUpdate = now;
               notifService.showDownloadProgress(
                 id: notifId,
-                title: 'PocketStrike: ${model.name}',
+                title: 'Quantum IDE: ${model.name}',
                 body: statusStr,
                 progress: (overallFraction * 100).toInt(),
                 maxProgress: 100,
@@ -781,7 +781,7 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
               lastNotifUpdate = now;
               notifService.showDownloadProgress(
                 id: notifId,
-                title: 'PocketStrike: ${model.mmprojFileName}',
+                title: 'Quantum IDE: ${model.mmprojFileName}',
                 body: statusStr,
                 progress: (overallFraction * 100).toInt(),
                 maxProgress: 100,

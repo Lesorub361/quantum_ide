@@ -40,7 +40,7 @@ class LocalPromptFormatter {
 
     if (systemPrompt.isEmpty) {
       systemPrompt = fallbackSystemPrompt ??
-          'You are PocketStrike AI, a helpful, intelligent, and direct assistant.';
+          'You are Quantum IDE AI, a helpful offline coding assistant.';
     }
 
     // 2. Llama 3 / 3.1 / 3.2 / 3.3
@@ -577,7 +577,7 @@ class LocalAIProvider implements AIProvider {
     if (model == null) {
       yield const TextDeltaEvent(
         '⚠️ **No Local Model Selected**\n\n'
-        'Please select or import a `.gguf` model in **Settings > Local & Offline Models**.',
+        'Please select or import a `.gguf` model in **Настройки → Локальные модели**.',
       );
       yield const StreamDoneEvent();
       return;
@@ -590,9 +590,9 @@ class LocalAIProvider implements AIProvider {
         '⚠️ **No Offline Model Downloaded on Storage**\n\n'
         'You have selected **${model.name}**, but its model weights are not downloaded on device storage yet.\n\n'
         '### 🚀 Quick Start (1-Tap Download):\n'
-        '1. Go to **Settings > Local & Offline Models**.\n'
-        '2. Tap **"⬇ Download Model"** on **${model.name}** (or lightweight models like **LFM 2.5 230M** or **SmolLM2 135M**).\n'
-        '3. Once downloaded, tap **"Load into RAM"** and start chatting 100% offline!',
+        '1. Откройте **Настройки → Локальные модели**.\n'
+        '2. Скачайте **qwen2.5-coder-1.5b-instruct-q4_k_m.gguf** (`1.04 ГБ` — оптимально для кода на телефоне).\n'
+        '3. Нажмите **«Загрузить в ОЗУ»** и пишите код офлайн!',
       );
       yield const StreamDoneEvent();
       return;
@@ -801,6 +801,14 @@ class LocalAIProvider implements AIProvider {
     } finally {
       native.setGeneratingState(false);
       stopwatch.stop();
+    }
+
+    if (tokenCount == 0 && !(request.cancelToken?.isCancelled ?? false)) {
+      yield TextDeltaEvent(
+        '⚠️ Локальная модель **${model.name}** не вернула текст (токенов: $realCompletionTokens). '
+        'Для офлайн-кодинга на телефоне лучше использовать **`qwen2.5-coder-1.5b-instruct-q4_k_m.gguf`** (`1.04 ГБ`, KV Q8_0, 4 потока).',
+      );
+      tokenCount = 1;
     }
 
     final finalTokens = realCompletionTokens > 0 ? realCompletionTokens : tokenCount;

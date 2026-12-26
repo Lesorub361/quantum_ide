@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/app/theme/glass_tokens.dart';
+import 'package:quantum_ide/core/services/system_stats_service.dart';
 import 'package:quantum_ide/features/local_models/data/local_cluster_service.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_engine.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_store.dart';
 import 'package:quantum_ide/features/local_models/ui/ai_cluster_screen.dart';
 import 'package:quantum_ide/shared/widgets/app_icons.dart';
-import 'package:quantum_ide/shared/widgets/glass_card.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 
 class LocalModelsScreen extends ConsumerStatefulWidget {
@@ -20,11 +20,31 @@ class LocalModelsScreen extends ConsumerStatefulWidget {
 
 class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
   String? _expandedModelId;
-  int _selectedFilterIndex = 0; // 0: All, 1: Chat, 2: Image
+  int _selectedFilterIndex = 2; // Default: Для кода
+  bool _showServerAndGuide = false;
   bool _rustServerRunning = false;
   int _rustServerPort = 8089;
   String _rustServerUrl = '';
   bool _rustServerBusy = false;
+
+  Widget _ideCard({
+    required BuildContext context,
+    required Widget child,
+    EdgeInsetsGeometry padding = const EdgeInsets.all(14),
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.45),
+        ),
+      ),
+      child: child,
+    );
+  }
 
   @override
   void initState() {
@@ -84,14 +104,18 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
     final state = ref.watch(localModelStoreProvider);
     final notifier = ref.read(localModelStoreProvider.notifier);
 
+    final sysStats = ref.watch(systemStatsProvider);
     final liveLoadedId = LocalLlamaNativeService.instance.loadedModelId;
     final liveLoadedModel = liveLoadedId != null
         ? state.models.where((m) => m.id == liveLoadedId).firstOrNull
         : null;
-    final totalRamGb = state.totalDeviceRamGb;
-    final allocatedRamGb = (state.totalAllocatedRamMb > 0
-            ? state.totalAllocatedRamMb
-            : (liveLoadedModel?.ramUsageMb ?? 0.0)) /
+    final hasAnyLoaded =
+        liveLoadedId != null || state.models.any((m) => m.isLoadedInRam);
+    final totalRamGb =
+        sysStats.ramTotalGB > 1.0 ? sysStats.ramTotalGB : state.totalDeviceRamGb;
+    final allocatedRamGb = (liveLoadedModel != null
+            ? liveLoadedModel.ramUsageMb
+            : state.totalAllocatedRamMb) /
         1024.0;
     final ramUsagePercent = (allocatedRamGb / totalRamGb).clamp(0.0, 1.0);
 
@@ -117,7 +141,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text(
-          'Local & Offline Models',
+          'Локальные модели',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
@@ -125,14 +149,14 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
         actions: [
           IconButton(
             icon: const Icon(AppIcons.plus, size: 20),
-            tooltip: AppLocalizations.of(context)!.scrImportGgufModel49311e,
+            tooltip: 'Импортировать .GGUF',
             onPressed: () async {
               HapticFeedback.lightImpact();
               final imported = await notifier.importModelFromFile();
               if (imported != null && context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('Imported "${imported.name}" successfully!'),
+                    content: Text('Импортирована «${imported.name}»'),
                   ),
                 );
               }
@@ -178,27 +202,28 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
             ),
             const SizedBox(height: 12),
           ],
-          GlassCard(
-            padding: const EdgeInsets.all(16),
+          _ideCard(
+            context: context,
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Icon(AppIcons.cpu, size: 18, color: tokens.accent),
+                    Icon(AppIcons.cpu, size: 17, color: tokens.accent),
                     const SizedBox(width: 8),
                     Text(
-                      'DEVICE RAM ALLOCATION',
+                      'ПАМЯТЬ УСТРОЙСТВА',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        letterSpacing: 0.8,
+                        letterSpacing: 0.7,
                         color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const Spacer(),
                     Text(
-                      '${allocatedRamGb.toStringAsFixed(2)} / ${totalRamGb.toStringAsFixed(1)} GB',
+                      '${allocatedRamGb.toStringAsFixed(2)} / ${totalRamGb.toStringAsFixed(1)} ГБ',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
@@ -207,13 +232,16 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(6),
                   child: LinearProgressIndicator(
                     value: ramUsagePercent,
-                    minHeight: 8,
-                    backgroundColor: tokens.glassBorder,
+                    minHeight: 7,
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .outlineVariant
+                        .withValues(alpha: 0.4),
                     valueColor: AlwaysStoppedAnimation<Color>(
                       ramUsagePercent > 0.85
                           ? Colors.orangeAccent
@@ -223,9 +251,9 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  state.models.any((m) => m.isLoadedInRam)
-                      ? '⚡ Active models are loaded into RAM for zero-latency, 100% private execution.'
-                      : '⚪ No models currently loaded in RAM. Tap "Load into RAM" on any model below.',
+                  hasAnyLoaded
+                      ? 'В ОЗУ: ${liveLoadedModel?.name ?? LocalLlamaNativeService.instance.loadedModelName ?? 'модель загружена'}'
+                      : 'В ОЗУ ничего не загружено. Для кода на телефоне рекомендуем Qwen2.5-Coder 1.5B (1.04 ГБ).',
                   style: TextStyle(
                     fontSize: 11,
                     color: tokens.textSecondary,
@@ -234,165 +262,11 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 14),
-
-          // 1B. Embedded Quantum Rust LLM Engine & Zero-Ollama OpenAI Server Card
-          Builder(
-            builder: (context) {
-              final native = LocalLlamaNativeService.instance;
-              final engineOk = native.isSupported;
-              final loadedName = native.loadedModelName;
-              final loadedCtx = native.loadedContextSize;
-              final loadedKv = native.loadedKvCacheType.toUpperCase();
-              return GlassCard(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(AppIcons.zap, size: 17, color: const Color(0xFFF59E0B)),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            '⚡ RUST AI-ДВИЖОК (QUANTUM_LLM · БЕЗ OLLAMA)',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.6,
-                              color: Theme.of(context).colorScheme.onSurface,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: engineOk
-                                ? const Color(0xFF10B981).withValues(alpha: 0.18)
-                                : tokens.glassBorder,
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                          child: Text(
-                            engineOk ? 'RUST NATIVE' : 'UNAVAILABLE',
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.bold,
-                              color: engineOk
-                                  ? const Color(0xFF10B981)
-                                  : tokens.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      loadedName != null
-                          ? 'Активна: $loadedName · ${loadedCtx >= 1024 ? '${(loadedCtx / 1024).toStringAsFixed(0)}K' : '$loadedCtx'} ctx · KV $loadedKv${native.loadedUseMmap ? ' · mmap (ОЗУ+Диск)' : ''}${native.loadedFlashAttention ? ' · FlashAttn' : ''}'
-                          : 'Встроенный Rust-движок запускает GGUF-модели напрямую без Ollama: гибридная память mmap (ОЗУ + накопитель), сжатие KV-кэша Q8_0/Q4_0, контекст до 32K и ответы до 8K токенов для больших проектов.',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        height: 1.35,
-                        color: tokens.textSecondary,
-                      ),
-                    ),
-                    if (_rustServerRunning && _rustServerUrl.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF10B981).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.4),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              AppIcons.globe,
-                              size: 13,
-                              color: Color(0xFF10B981),
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                'OpenAI API: $_rustServerUrl',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF10B981),
-                                ),
-                              ),
-                            ),
-                            GestureDetector(
-                              onTap: () {
-                                Clipboard.setData(
-                                  ClipboardData(text: _rustServerUrl),
-                                );
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('URL скопирован'),
-                                    duration: Duration(seconds: 1),
-                                  ),
-                                );
-                              },
-                              child: const Icon(
-                                AppIcons.copy,
-                                size: 13,
-                                color: Color(0xFF10B981),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.tonalIcon(
-                        icon: _rustServerBusy
-                            ? const SizedBox(
-                                width: 13,
-                                height: 13,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : Icon(
-                                _rustServerRunning
-                                    ? AppIcons.stop
-                                    : AppIcons.play,
-                                size: 14,
-                              ),
-                        label: Text(
-                          _rustServerRunning
-                              ? 'Остановить встроенный OpenAI-сервер (:$_rustServerPort)'
-                              : 'Запустить встроенный OpenAI-сервер (:$_rustServerPort · без Ollama)',
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        onPressed: engineOk && !_rustServerBusy
-                            ? _toggleRustLocalServer
-                            : null,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
           const SizedBox(height: 12),
 
           // 1C. Multi-threaded parallel model download selector
-          GlassCard(
+          _ideCard(
+            context: context,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             child: Row(
               children: [
@@ -463,109 +337,27 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
           ),
           const SizedBox(height: 12),
 
-          // 2. Multi-Phone AI Cluster & Linux Server Card
-          GlassCard(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(AppIcons.globe, size: 17, color: tokens.accent),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'AI-КЛАСТЕР (МУЛЬТИ-ТЕЛЕФОН / LINUX)',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.7,
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: (clusterState.masterServerRunning ||
-                                clusterState.rpcWorkerRunning)
-                            ? Colors.greenAccent.withValues(alpha: 0.18)
-                            : tokens.glassBorder,
-                        borderRadius: BorderRadius.circular(5),
-                      ),
-                      child: Text(
-                        clusterState.masterServerRunning
-                            ? 'ONLINE'
-                            : (clusterState.rpcWorkerRunning
-                                ? 'RPC WORKER'
-                                : 'RPC'),
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.bold,
-                          color: (clusterState.masterServerRunning ||
-                                  clusterState.rpcWorkerRunning)
-                              ? Colors.greenAccent
-                              : tokens.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Запускай тяжёлые 7B / 14B / 32B и Vision-модели на Linux или распредели их веса по Wi-Fi между всеми своими телефонами (llama.cpp RPC).',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    height: 1.35,
-                    color: tokens.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.tonalIcon(
-                    icon: const Icon(AppIcons.cpu, size: 15),
-                    label: const Text(
-                      'Открыть AI-Кластер и Локальный сервер',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const AiClusterScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
           const SizedBox(height: 12),
 
-          // 3. Import Button
+          // 3. Import Button + clean category tabs (coding models first!)
           OutlinedButton.icon(
             icon: Icon(AppIcons.upload, size: 16, color: tokens.accent),
             label: const Text(
-              'Import .GGUF / Model from Storage',
+              'Импортировать .GGUF с устройства',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
             ),
             style: OutlinedButton.styleFrom(
-              backgroundColor: tokens.glassColor,
+              backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
               foregroundColor: Theme.of(context).colorScheme.onSurface,
               side: BorderSide(
-                color: tokens.accent.withValues(alpha: 0.4),
-                width: 0.8,
+                color: Theme.of(context)
+                    .colorScheme
+                    .outlineVariant
+                    .withValues(alpha: 0.55),
               ),
               padding: const EdgeInsets.symmetric(vertical: 12),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(tokens.radiusSm),
+                borderRadius: BorderRadius.circular(14),
               ),
             ),
             onPressed: () async {
@@ -574,20 +366,24 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
               if (imported != null && context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('Imported "${imported.name}" successfully!'),
+                    content: Text('Импортирована «${imported.name}»'),
                   ),
                 );
               }
             },
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
 
-          // 3. Category Filter Tabs (All / Uncensored / Standard Chat / Image Models)
           Container(
             decoration: BoxDecoration(
-              color: tokens.glassColor,
+              color: Theme.of(context).colorScheme.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: tokens.glassBorder, width: 0.8),
+              border: Border.all(
+                color: Theme.of(context)
+                    .colorScheme
+                    .outlineVariant
+                    .withValues(alpha: 0.45),
+              ),
             ),
             padding: const EdgeInsets.all(4),
             child: SingleChildScrollView(
@@ -595,36 +391,36 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
               child: Row(
                 children: [
                   _buildFilterTab(
+                    index: 2,
+                    label: 'Для кода (${standardChatModels.length})',
+                    icon: AppIcons.code,
+                    tokens: tokens,
+                  ),
+                  const SizedBox(width: 4),
+                  _buildFilterTab(
                     index: 0,
-                    label: 'All (${state.models.length})',
+                    label: 'Все (${state.models.length})',
                     icon: AppIcons.layers,
                     tokens: tokens,
                   ),
                   const SizedBox(width: 4),
                   _buildFilterTab(
                     index: 4,
-                    label: '🌐 Vision & Big (${clusterAndVisionModels.length})',
+                    label: 'Vision / Большие (${clusterAndVisionModels.length})',
                     icon: AppIcons.globe,
                     tokens: tokens,
                   ),
                   const SizedBox(width: 4),
                   _buildFilterTab(
-                    index: 2,
-                    label: '💻 Coding (${standardChatModels.length})',
-                    icon: AppIcons.code,
-                    tokens: tokens,
-                  ),
-                  const SizedBox(width: 4),
-                  _buildFilterTab(
                     index: 1,
-                    label: '🔥 Uncensored (${uncensoredModels.length})',
+                    label: 'Без цензуры (${uncensoredModels.length})',
                     icon: AppIcons.zap,
                     tokens: tokens,
                   ),
                   const SizedBox(width: 4),
                   _buildFilterTab(
                     index: 3,
-                    label: '🎨 Image (${imageModels.length})',
+                    label: 'Картинки (${imageModels.length})',
                     icon: AppIcons.image,
                     tokens: tokens,
                   ),
@@ -634,11 +430,32 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
           ),
           const SizedBox(height: 14),
 
-          // 4A. 🌐 Vision & Big Cluster Models Section (7B–32B / VL)
+          // Coding Models Section (first!)
+          if (_selectedFilterIndex == 0 || _selectedFilterIndex == 2) ...[
+            _buildSectionHeader(
+              title: 'ДЛЯ КОДИНГА И ЧАТА (${standardChatModels.length})',
+              subtitle: 'Оптимально для телефона: Qwen2.5-Coder 1.5B (1.04 ГБ, KV Q8_0, 4 потока).',
+              icon: AppIcons.code,
+              color: tokens.accent,
+              tokens: tokens,
+            ),
+            if (standardChatModels.isEmpty)
+              _buildEmptyCategoryCard(
+                title: 'Модели не найдены',
+                subtitle: 'Импортируйте .gguf (например, Qwen2.5-Coder) для офлайн-кодинга.',
+                icon: AppIcons.cpu,
+                tokens: tokens,
+              )
+            else
+              ...standardChatModels.map((m) => _buildModelCard(m, tokens, state, notifier)),
+            const SizedBox(height: 14),
+          ],
+
+          // Vision & Big Cluster Models Section (7B–32B / VL)
           if (_selectedFilterIndex == 0 || _selectedFilterIndex == 4) ...[
             _buildSectionHeader(
-              title: '🌐 BIG CODING, VISION & CLUSTER (${clusterAndVisionModels.length})',
-              subtitle: '7B / 14B / 32B coding & Qwen2.5-VL Vision models for Linux or multi-phone RPC cluster.',
+              title: 'БОЛЬШИЕ, VISION И КЛАСТЕР (${clusterAndVisionModels.length})',
+              subtitle: '7B–32B и Qwen2.5-VL. Для анализа фото нужен локальный сервер с --mmproj.',
               icon: AppIcons.globe,
               color: const Color(0xFF38BDF8),
               tokens: tokens,
@@ -648,19 +465,19 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
             const SizedBox(height: 14),
           ],
 
-          // 4B. 🔥 Uncensored Models Section
+          // Uncensored Models Section
           if (_selectedFilterIndex == 0 || _selectedFilterIndex == 1) ...[
             _buildSectionHeader(
-              title: '🔥 UNCENSORED & ABLITERATED SLMS (${uncensoredModels.length})',
-              subtitle: 'Zero alignment refusals & abliterated weights for unrestricted edge tasks.',
+              title: 'БЕЗ ЦЕНЗУРЫ (${uncensoredModels.length})',
+              subtitle: 'Облегчённые модели без ограничений для локального чата.',
               icon: AppIcons.zap,
               color: Colors.deepOrangeAccent,
               tokens: tokens,
             ),
             if (uncensoredModels.isEmpty)
               _buildEmptyCategoryCard(
-                title: 'No Uncensored Models Found',
-                subtitle: 'Download or import abliterated / heretic GGUFs for unrestricted local generation.',
+                title: 'Модели не найдены',
+                subtitle: 'Скачайте или импортируйте .gguf модель.',
                 icon: AppIcons.zap,
                 tokens: tokens,
               )
@@ -669,40 +486,19 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
             const SizedBox(height: 14),
           ],
 
-          // 5. 💬 Standard Chat Models Section
-          if (_selectedFilterIndex == 0 || _selectedFilterIndex == 2) ...[
-            _buildSectionHeader(
-              title: '💬 STANDARD CHAT & REASONING (${standardChatModels.length})',
-              subtitle: 'GGUF LLM models for offline intelligence, text generation & agents.',
-              icon: AppIcons.messageSquare,
-              color: tokens.accent,
-              tokens: tokens,
-            ),
-            if (standardChatModels.isEmpty)
-              _buildEmptyCategoryCard(
-                title: 'No Standard Chat Models Found',
-                subtitle: 'Import .gguf files (e.g. Qwen, Llama, DeepSeek) to chat 100% offline.',
-                icon: AppIcons.cpu,
-                tokens: tokens,
-              )
-            else
-              ...standardChatModels.map((m) => _buildModelCard(m, tokens, state, notifier)),
-            const SizedBox(height: 14),
-          ],
-
-          // 6. 🎨 Image Models Section
+          // Image Models Section
           if (_selectedFilterIndex == 0 || _selectedFilterIndex == 3) ...[
             _buildSectionHeader(
-              title: '🎨 IMAGE & DIFFUSION MODELS (${imageModels.length})',
-              subtitle: 'Neural diffusion models for generating images & visual artwork.',
+              title: 'ГЕНЕРАЦИЯ ИЗОБРАЖЕНИЙ (${imageModels.length})',
+              subtitle: 'Модели для локального создания картинок.',
               icon: AppIcons.image,
               color: Colors.purpleAccent,
               tokens: tokens,
             ),
             if (imageModels.isEmpty)
               _buildEmptyCategoryCard(
-                title: 'No Image Models Found',
-                subtitle: 'Import .safetensors or diffusion checkpoints for on-device image generation.',
+                title: 'Модели не найдены',
+                subtitle: 'Импортируйте .safetensors или .gguf модель.',
                 icon: AppIcons.image,
                 tokens: tokens,
               )
@@ -711,46 +507,172 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
             const SizedBox(height: 14),
           ],
 
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
 
-          // 6. Recommended Models Guide Card
-          GlassCard(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(AppIcons.info, size: 16, color: tokens.accent),
-                    const SizedBox(width: 6),
-                    Text(
-                      'HOW TO DOWNLOAD GGUF MODELS',
+          // Collapsible server, cluster & guide section (keeps catalog clean!)
+          InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => setState(() => _showServerAndGuide = !_showServerAndGuide),
+            child: _ideCard(
+              context: context,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              child: Row(
+                children: [
+                  Icon(
+                    _showServerAndGuide
+                        ? AppIcons.chevronUp
+                        : AppIcons.chevronDown,
+                    size: 16,
+                    color: tokens.textSecondary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Сервер (:8089), AI-кластер и подсказка по выбору',
                       style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.8,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
                         color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '1. Download any quantized GGUF or image model from Hugging Face:\n'
-                  '   • Llama-3.2-3B-Instruct.Q4_K_M.gguf\n'
-                  '   • DeepSeek-R1-Distill-Qwen-1.5B.Q4_K_M.gguf\n'
-                  '   • SD-Turbo-Image-Gen.gguf (for image generation)\n'
-                  '2. Tap "Import .GGUF / Model from Storage" above.\n'
-                  '3. Set model role (Chat LLM or Image Gen), tap "Load into RAM", and enjoy 100% offline generation!',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    height: 1.45,
-                    color: tokens.textSecondary,
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
+          if (_showServerAndGuide) ...[
+            const SizedBox(height: 10),
+            Builder(
+              builder: (context) {
+                final native = LocalLlamaNativeService.instance;
+                final engineOk = native.isSupported;
+                final loadedName = native.loadedModelName;
+                final loadedCtx = native.loadedContextSize;
+                final loadedKv = native.loadedKvCacheType.toUpperCase();
+                return _ideCard(
+                  context: context,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(AppIcons.zap, size: 16, color: Color(0xFFF59E0B)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'ВСТРОЕННЫЙ RUST-СЕРВЕР (БЕЗ OLLAMA)',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            engineOk ? 'ГОТОВ' : 'НЕТ',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: engineOk
+                                  ? const Color(0xFF10B981)
+                                  : tokens.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        loadedName != null
+                            ? 'В ОЗУ: $loadedName · ${loadedCtx >= 1024 ? '${(loadedCtx / 1024).toStringAsFixed(0)}K' : '$loadedCtx'} ctx · KV $loadedKv'
+                            : 'Поднимает локальный OpenAI-совместимый API на 127.0.0.1:$_rustServerPort без Ollama.',
+                        style: TextStyle(fontSize: 11, color: tokens.textSecondary),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.tonalIcon(
+                          icon: _rustServerBusy
+                              ? const SizedBox(
+                                  width: 13,
+                                  height: 13,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : Icon(
+                                  _rustServerRunning ? AppIcons.stop : AppIcons.play,
+                                  size: 14,
+                                ),
+                          label: Text(
+                            _rustServerRunning
+                                ? 'Остановить сервер (:$_rustServerPort)'
+                                : 'Запустить сервер (:$_rustServerPort)',
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                          ),
+                          onPressed: engineOk && !_rustServerBusy
+                              ? _toggleRustLocalServer
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          icon: const Icon(AppIcons.globe, size: 14),
+                          label: Text(
+                            clusterState.masterServerRunning
+                                ? 'AI-кластер (онлайн)'
+                                : 'Открыть AI-кластер (мульти-телефон RPC)',
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
+                          ),
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const AiClusterScreen(),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+            _ideCard(
+              context: context,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(AppIcons.info, size: 15, color: tokens.accent),
+                      const SizedBox(width: 6),
+                      Text(
+                        'КАК КОДИТЬ ОФЛАЙН НА ТЕЛЕФОНЕ',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '1. Скачай qwen2.5-coder-1.5b-instruct-q4_k_m.gguf (1.04 ГБ) — лучшее сочетание скорости и качества кода для 5–6 ГБ ОЗУ.\n'
+                    '2. Поставь 4 потока, контекст 4K–8K и KV-кэш Q8_0.\n'
+                    '3. Выбери модель в чате — она сама умеет читать и править файлы проекта через <tool_call>.\n'
+                    '4. Vision-модели (Qwen2.5-VL) предназначены для скриншотов через сервер с --mmproj.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.45,
+                      color: tokens.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 24),
         ],
       ),
@@ -868,7 +790,8 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
     required IconData icon,
     required GlassTokens tokens,
   }) {
-    return GlassCard(
+    return _ideCard(
+      context: context,
       padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
       child: Center(
         child: Column(
@@ -907,6 +830,8 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
     final isExpanded = _expandedModelId == model.id;
     final isActive = state.activeModelId == model.id;
     final isDownloaded = model.isDownloaded;
+    final isLoaded = model.isLoadedInRam ||
+        LocalLlamaNativeService.instance.loadedModelId == model.id;
     final needsMmproj = isDownloaded && model.needsMmprojDownload;
     final isDownloading = state.isDownloading(model.id);
     final downloadProgress = state.getProgress(model.id);
@@ -914,7 +839,8 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: GlassCard(
+      child: _ideCard(
+        context: context,
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -996,7 +922,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: model.isLoadedInRam
+                    color: isLoaded
                         ? const Color(0xFF10B981).withValues(alpha: 0.18)
                         : isDownloading
                             ? tokens.accent.withValues(alpha: 0.18)
@@ -1005,7 +931,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                                 : tokens.glassBorder.withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: model.isLoadedInRam
+                      color: isLoaded
                           ? const Color(0xFF10B981).withValues(alpha: 0.6)
                           : isDownloading
                               ? tokens.accent.withValues(alpha: 0.6)
@@ -1023,12 +949,12 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                         height: 7,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: model.isLoadedInRam || isDownloaded
+                          color: isLoaded || isDownloaded
                               ? const Color(0xFF10B981)
                               : isDownloading
                                   ? tokens.accent
                                   : tokens.textSecondary,
-                          boxShadow: model.isLoadedInRam
+                          boxShadow: isLoaded
                               ? [
                                   const BoxShadow(
                                     color: Color(0xFF10B981),
@@ -1041,19 +967,19 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                       ),
                       const SizedBox(width: 5),
                       Text(
-                        model.isLoadedInRam
-                            ? 'In RAM (${model.formattedRamUsage})'
+                        isLoaded
+                            ? 'В ОЗУ (${model.formattedRamUsage.replaceAll(' RAM', '')})'
                             : isDownloading
-                                ? 'Downloading ${(downloadProgress * 100).toStringAsFixed(0)}%'
+                                ? 'Загрузка ${(downloadProgress * 100).toStringAsFixed(0)}%'
                                 : needsMmproj
                                     ? '✓ Модель · нужен mmproj'
                                     : isDownloaded
-                                        ? '✓ Downloaded'
-                                        : 'Cloud Preset',
+                                        ? '✓ Скачана'
+                                        : 'Не скачана',
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: model.isLoadedInRam || isDownloaded
+                          color: isLoaded || isDownloaded
                               ? const Color(0xFF10B981)
                               : isDownloading
                                   ? tokens.accent
@@ -1259,24 +1185,22 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                                 ),
                               )
                             : Icon(
-                                model.isLoadedInRam
-                                    ? AppIcons.stop
-                                    : AppIcons.play,
+                                isLoaded ? AppIcons.stop : AppIcons.play,
                                 size: 12,
-                                color: model.isLoadedInRam
+                                color: isLoaded
                                     ? Colors.orangeAccent
                                     : tokens.accent,
                               ),
                         label: Text(
                           state.loadingModelId == model.id
-                              ? 'Loading RAM…'
-                              : (model.isLoadedInRam
-                                  ? 'Unload from RAM'
-                                  : 'Load into RAM'),
+                              ? 'Загрузка в ОЗУ…'
+                              : (isLoaded
+                                  ? 'Выгрузить из ОЗУ'
+                                  : 'Загрузить в ОЗУ'),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: model.isLoadedInRam
+                            color: isLoaded
                                 ? Colors.orangeAccent
                                 : Theme.of(context).colorScheme.onSurface,
                           ),
@@ -1284,7 +1208,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                         style: OutlinedButton.styleFrom(
                           backgroundColor: tokens.glassColor,
                           side: BorderSide(
-                            color: model.isLoadedInRam
+                            color: isLoaded
                                 ? Colors.orangeAccent.withValues(alpha: 0.4)
                                 : tokens.accent.withValues(alpha: 0.4),
                             width: 0.8,
@@ -1299,12 +1223,13 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                             ? null
                             : () async {
                                 HapticFeedback.mediumImpact();
-                                if (model.isLoadedInRam) {
+                                if (isLoaded) {
                                   await notifier.unloadModelFromRam(model.id);
                                   if (mounted) {
+                                    setState(() {});
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
-                                        content: Text('ℹ️ ${model.name} unloaded from RAM.'),
+                                        content: Text('${model.name} выгружена из ОЗУ.'),
                                         duration: const Duration(seconds: 2),
                                       ),
                                     );
@@ -1312,11 +1237,12 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                                 } else {
                                   await notifier.loadModelIntoRam(model.id);
                                   if (mounted) {
+                                    setState(() {});
                                     final err = ref.read(localModelStoreProvider).errorMessage;
                                     if (err == null) {
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         SnackBar(
-                                          content: Text('✅ ${model.name} loaded into RAM! Ready to use.'),
+                                          content: Text('${model.name} загружена в ОЗУ.'),
                                           backgroundColor: const Color(0xFF10B981),
                                           duration: const Duration(seconds: 2),
                                         ),
@@ -1366,7 +1292,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                         notifier.setActiveModel(model.id);
                       },
                       child: Text(
-                        isActive ? 'Active' : 'Select',
+                        isActive ? 'Активна' : 'Выбрать',
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
@@ -1424,7 +1350,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
               Row(
                 children: [
                   Text(
-                    'Model Role:',
+                    'Режим:',
                     style: TextStyle(
                       fontSize: 11.5,
                       color: tokens.textSecondary,
@@ -1589,7 +1515,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                 Row(
                   children: [
                     Text(
-                      'CPU Threads: ${model.threads}',
+                      'Потоки CPU: ${model.threads}',
                       style: TextStyle(
                         fontSize: 11.5,
                         color: tokens.textSecondary,
@@ -1603,11 +1529,11 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                       isDense: true,
                       dropdownColor: Theme.of(context).colorScheme.surface,
                       underline: const SizedBox.shrink(),
-                      items: [
-                        DropdownMenuItem(value: 2, child: Text(AppLocalizations.of(context)!.scr2Threadsf113dd)),
-                        DropdownMenuItem(value: 4, child: Text(AppLocalizations.of(context)!.scr4Threadsa924fa)),
-                        DropdownMenuItem(value: 6, child: Text(AppLocalizations.of(context)!.scr6Threadsf8fb37)),
-                        DropdownMenuItem(value: 8, child: Text(AppLocalizations.of(context)!.scr8Threads5795d5)),
+                      items: const [
+                        DropdownMenuItem(value: 2, child: Text('2 потока')),
+                        DropdownMenuItem(value: 4, child: Text('4 потока (рек.)')),
+                        DropdownMenuItem(value: 6, child: Text('6 потоков')),
+                        DropdownMenuItem(value: 8, child: Text('8 потоков')),
                       ],
                       onChanged: (val) {
                         if (val != null) {
@@ -1811,7 +1737,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                   icon: Icon(AppIcons.trash,
                       size: 13, color: Colors.redAccent),
                   label: const Text(
-                    'Remove Model',
+                    'Удалить из списка',
                     style: TextStyle(
                       fontSize: 11,
                       color: Colors.redAccent,
