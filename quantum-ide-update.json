@@ -1,25 +1,25 @@
 {
-  "versionCode": 9090,
-  "versionName": "2.9.0",
-  "notes": "## 2.9.0 — Все 3 локальных ИИ-движка: Rust GGUF + Google LiteRT-LM (Gemma 4 E2B) + Gemini Nano\n- **Добавлен Google LiteRT-LM (`flutter_edge_ai_litertlm`)**: запуск `.litertlm`-моделей с автовыбором ускорителя (**GPU OpenCL** → мягкий fallback на CPU), поддержкой **Vision, thinking и нативного tool calling**. В каталоге вкладка **«Google AI Edge»**: `gemma-4-E2B-it.litertlm` (`2.31 ГБ`), `Qwen2.5-1.5B-Instruct` (`1.49 ГБ`), `Qwen3-0.6B` (`585 МБ`), `DeepSeek-R1-Distill-Qwen-1.5B` (`1.71 ГБ`).\n- **Добавлен встроенный системный ИИ (`flutter_edge_ai_builtin_ai`)**: **Gemini Nano** через Android AICore / ML Kit GenAI (0 МБ скачивания на Pixel/флагманах), Apple Foundation Models (iOS/macOS), Phi Silica (Windows), Prompt API (Chrome) — с автоматической безопасной проверкой доступности.\n- **Сохранён встроенный Rust LLM (`llama-cpp-2`)**: для всех GGUF-моделей (`Qwen2.5-Coder 0.5B/1.5B/3B` и др.).\n- На каждой карточке теперь отображается значок движка (**`RUST GGUF`** / **`LITERT-LM`** / **`GEMINI NANO`**) и активный ускоритель (`GPU` / `CPU` / `OS / NPU`). `minSdk` поднят до `30` (Android 11+, требование LiteRT-LM).",
+  "versionCode": 9091,
+  "versionName": "2.9.1",
+  "notes": "## 2.9.1 — Все 3 локальных ИИ-движка: Rust GGUF + Google LiteRT-LM (Gemma 4 E2B) + Gemini Nano\n- **Добавлен Google LiteRT-LM (`flutter_edge_ai_litertlm`)**: запуск `.litertlm`-моделей с автовыбором ускорителя (**GPU OpenCL** → мягкий fallback на CPU), поддержкой **Vision, thinking и нативного tool calling**. В каталоге вкладка **«Google AI Edge»**: `gemma-4-E2B-it.litertlm` (`2.31 ГБ`), `Qwen2.5-1.5B-Instruct` (`1.49 ГБ`), `Qwen3-0.6B` (`585 МБ`), `DeepSeek-R1-Distill-Qwen-1.5B` (`1.71 ГБ`).\n- **Добавлен встроенный системный ИИ (`flutter_edge_ai_builtin_ai`)**: **Gemini Nano** через Android AICore / ML Kit GenAI (0 МБ скачивания на Pixel/флагманах), Apple Foundation Models (iOS/macOS), Phi Silica (Windows), Prompt API (Chrome) — с автоматической безопасной проверкой доступности.\n- **Сохранён встроенный Rust LLM (`llama-cpp-2`)**: для всех GGUF-моделей (`Qwen2.5-Coder 0.5B/1.5B/3B` и др.).\n- На каждой карточке теперь отображается значок движка (**`RUST GGUF`** / **`LITERT-LM`** / **`GEMINI NANO`**) и активный ускоритель (`GPU` / `CPU` / `OS / NPU`). `minSdk` поднят до `30` (Android 11+, требование LiteRT-LM).",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.0/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.1/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.0/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.1/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.0/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.1/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.0/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.1/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }

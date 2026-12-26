@@ -289,9 +289,18 @@ class LocalLlamaNativeService {
       return false;
     }
 
-    if (model.isBuiltInAi || model.isLiteRtLm) {
-      yield* EdgeAiService.instance.streamChat(model, request);
-      return;
+    if (model.isBuiltInAi) {
+      final ok = await EdgeAiService.instance.loadBuiltInAi(model);
+      if (!ok) _lastLoadError = EdgeAiService.instance.lastLoadError;
+      return ok;
+    }
+    if (model.isLiteRtLm) {
+      final ok = await EdgeAiService.instance.loadLiteRtModel(
+        model,
+        preferGpu: model.gpuLayers > 0,
+      );
+      if (!ok) _lastLoadError = EdgeAiService.instance.lastLoadError;
+      return ok;
     }
 
     final effectivePath = model.effectiveFilePath;
