@@ -1,25 +1,25 @@
 {
-  "versionCode": 9089,
-  "versionName": "2.8.9",
-  "notes": "## 2.8.9 — Родной экран «Локальные модели», живой статус ОЗУ и диагностика ответов\n- **Дизайн в стиле Quantum IDE (`local_models_screen.dart`)**: убраны чужие `GlassCard`, упоминания `PocketStrike` и английская мешанина. Экран использует родные Material 3 карточки, русский интерфейс и открывается сразу на вкладке **«Для кода»** (`qwen2.5-coder-0.5b / 1.5b / 3b`), а сервер (:8089), AI-кластер и справка свёрнуты вниз.\n- **Починен рассинхрон ОЗУ**: и верхняя шкала (с реальным объёмом ОЗУ устройства, например `5.5 ГБ` вместо `8.0 ГБ`), и каждая карточка модели читают живой статус Rust-движка — если модель загрузилась из чата, на карточке сразу видно **«В ОЗУ»** и кнопку **«Выгрузить из ОЗУ»**.\n- **Исправлен перевод настроек** (`Потоки CPU: 4 потока (рек.)` вместо `4 темы`) и убраны лишние двойные эмодзи.\n- **Локальный движок (`llm_engine.rs`, `local_model_engine.dart`)**: выводятся первые 3 токена при остановке без видимого текста (пробелы больше не скрывают диагностику), а пустой ответ всегда сопровождается подсказкой выбрать `qwen2.5-coder-1.5b`.",
+  "versionCode": 9090,
+  "versionName": "2.9.0",
+  "notes": "## 2.9.0 — Все 3 локальных ИИ-движка: Rust GGUF + Google LiteRT-LM (Gemma 4 E2B) + Gemini Nano\n- **Добавлен Google LiteRT-LM (`flutter_edge_ai_litertlm`)**: запуск `.litertlm`-моделей с автовыбором ускорителя (**GPU OpenCL** → мягкий fallback на CPU), поддержкой **Vision, thinking и нативного tool calling**. В каталоге вкладка **«Google AI Edge»**: `gemma-4-E2B-it.litertlm` (`2.31 ГБ`), `Qwen2.5-1.5B-Instruct` (`1.49 ГБ`), `Qwen3-0.6B` (`585 МБ`), `DeepSeek-R1-Distill-Qwen-1.5B` (`1.71 ГБ`).\n- **Добавлен встроенный системный ИИ (`flutter_edge_ai_builtin_ai`)**: **Gemini Nano** через Android AICore / ML Kit GenAI (0 МБ скачивания на Pixel/флагманах), Apple Foundation Models (iOS/macOS), Phi Silica (Windows), Prompt API (Chrome) — с автоматической безопасной проверкой доступности.\n- **Сохранён встроенный Rust LLM (`llama-cpp-2`)**: для всех GGUF-моделей (`Qwen2.5-Coder 0.5B/1.5B/3B` и др.).\n- На каждой карточке теперь отображается значок движка (**`RUST GGUF`** / **`LITERT-LM`** / **`GEMINI NANO`**) и активный ускоритель (`GPU` / `CPU` / `OS / NPU`). `minSdk` поднят до `30` (Android 11+, требование LiteRT-LM).",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.9/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.0/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.9/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.0/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.9/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.0/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.8.9/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.0/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }

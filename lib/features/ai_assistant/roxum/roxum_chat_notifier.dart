@@ -46,6 +46,7 @@ import 'package:quantum_ide/features/ai_assistant/roxum/roxum_tool_catalog.dart'
 import 'package:quantum_ide/features/ai_assistant/roxum/smart_model_router.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/worktree_subagent_tool.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
+import 'package:quantum_ide/features/local_models/data/edge_ai_service.dart';
 import 'package:quantum_ide/features/local_models/data/local_cluster_service.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_engine.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
@@ -2200,14 +2201,21 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     try {
       final localModels = ref.read(localModelStoreProvider).models;
       for (final lm in localModels) {
-        if (lm.type == LocalModelType.imageModel || !lm.isDownloaded) continue;
+        final readyBuiltIn =
+            lm.isBuiltInAi && EdgeAiService.instance.isBuiltInReady;
+        if (lm.type == LocalModelType.imageModel ||
+            (!lm.isDownloaded && !readyBuiltIn)) continue;
         final optId = 'local-gguf:${lm.id}';
         if (!seen.add(optId)) continue;
         out.add(
           RoxumModelOption(
             id: optId,
-            name: '${lm.name} (Offline)',
-            provider: 'Local GGUF',
+            name: lm.isBuiltInAi
+                ? '${lm.name} (OS AI)'
+                : (lm.isLiteRtLm ? '${lm.name} (LiteRT-LM)' : '${lm.name} (Offline)'),
+            provider: lm.isBuiltInAi
+                ? 'Gemini Nano / OS'
+                : (lm.isLiteRtLm ? 'Google LiteRT-LM' : 'Local GGUF'),
             url: lm.effectiveFilePath,
             apiKey: '',
             model: lm.name,

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:quantum_ide/core/services/notification_service.dart';
 import 'package:quantum_ide/core/storage/prefs_provider.dart';
+import 'package:quantum_ide/features/local_models/data/edge_ai_service.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_engine.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
 import 'package:quantum_ide/features/local_models/data/parallel_downloader.dart';
@@ -106,6 +107,113 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
   final Map<String, CancelToken> _cancelTokens = {};
 
   static List<LocalModelInfo> get defaultPresetModels => [
+        // ==================== ✨ GOOGLE AI EDGE (LITERT-LM & GEMINI NANO) ====================
+        LocalModelInfo(
+          id: 'preset_builtin_gemini_nano',
+          name: 'Gemini Nano (AICore · 0 MB)',
+          filePath: 'builtin://gemini-nano',
+          fileSizeBytes: 0,
+          type: LocalModelType.chatGguf,
+          quantization: 'OS AI',
+          isLoadedInRam: false,
+          ramUsageMb: 0,
+          contextSize: 2048,
+          maxOutputTokens: 1024,
+          threads: 4,
+          gpuLayers: 99,
+          description:
+              'Встроенная системная модель ОС без скачивания: Gemini Nano (Android AICore), Apple Intelligence (iOS/macOS), Phi Silica (Windows), Prompt API (Chrome).',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
+        LocalModelInfo(
+          id: 'preset_litert_gemma4_e2b',
+          name: 'gemma-4-E2B-it.litertlm',
+          filePath: '/storage/emulated/0/Download/gemma-4-E2B-it.litertlm',
+          downloadUrl:
+              'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm',
+          fileSizeBytes: 2481831936, // ~2.31 GB
+          type: LocalModelType.chatGguf,
+          quantization: 'LiteRT INT4',
+          isLoadedInRam: false,
+          ramUsageMb: 2800,
+          contextSize: 4096,
+          maxOutputTokens: 2048,
+          threads: 4,
+          gpuLayers: 99,
+          description:
+              'Официальная Gemma 4 E2B (Google LiteRT-LM): текст, Vision, thinking и нативный tool calling. Пробует GPU (OpenCL), при отказе падает на CPU.',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
+        LocalModelInfo(
+          id: 'preset_litert_qwen25_15b',
+          name: 'Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm',
+          filePath:
+              '/storage/emulated/0/Download/Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm',
+          downloadUrl:
+              'https://huggingface.co/litert-community/Qwen2.5-1.5B-Instruct/resolve/main/Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm',
+          fileSizeBytes: 1597922856, // ~1.49 GB
+          type: LocalModelType.chatGguf,
+          quantization: 'LiteRT Q8',
+          isLoadedInRam: false,
+          ramUsageMb: 1950,
+          contextSize: 4096,
+          maxOutputTokens: 2048,
+          threads: 4,
+          gpuLayers: 99,
+          description:
+              'Qwen2.5 1.5B в формате Google LiteRT-LM (4K ctx, OpenCL GPU / CPU). Быстрый локальный чат и помощь с кодом.',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
+        LocalModelInfo(
+          id: 'preset_litert_qwen3_06b',
+          name: 'Qwen3-0.6B.litertlm',
+          filePath: '/storage/emulated/0/Download/Qwen3-0.6B.litertlm',
+          downloadUrl:
+              'https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B.litertlm',
+          fileSizeBytes: 613722264, // ~585 MB
+          type: LocalModelType.chatGguf,
+          quantization: 'LiteRT INT4',
+          isLoadedInRam: false,
+          ramUsageMb: 850,
+          contextSize: 4096,
+          maxOutputTokens: 2048,
+          threads: 4,
+          gpuLayers: 99,
+          description:
+              'Сверхлёгкая Qwen3 0.6B для движка LiteRT-LM (585 МБ) — быстрая с режимом thinking даже на 4–6 ГБ ОЗУ.',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
+        LocalModelInfo(
+          id: 'preset_litert_deepseek_r1_15b',
+          name:
+              'DeepSeek-R1-Distill-Qwen-1.5B_multi-prefill-seq_q8_ekv4096.litertlm',
+          filePath:
+              '/storage/emulated/0/Download/DeepSeek-R1-Distill-Qwen-1.5B_multi-prefill-seq_q8_ekv4096.litertlm',
+          downloadUrl:
+              'https://huggingface.co/litert-community/DeepSeek-R1-Distill-Qwen-1.5B/resolve/main/DeepSeek-R1-Distill-Qwen-1.5B_multi-prefill-seq_q8_ekv4096.litertlm',
+          fileSizeBytes: 1833451520, // ~1.71 GB
+          type: LocalModelType.chatGguf,
+          quantization: 'LiteRT Q8',
+          isLoadedInRam: false,
+          ramUsageMb: 2150,
+          contextSize: 4096,
+          maxOutputTokens: 2048,
+          threads: 4,
+          gpuLayers: 99,
+          description:
+              'DeepSeek-R1 1.5B (рассуждения + код) в контейнере Google LiteRT-LM (OpenCL GPU / CPU).',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
         // ==================== 💻 CODING SLMS (OFFLINE IDE) ====================
         LocalModelInfo(
           id: 'preset_qwen25_coder_05b',
@@ -447,7 +555,8 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
     }
 
     // Auto-update presets with working download URLs and reconcile live RAM state
-    final loadedId = LocalLlamaNativeService.instance.loadedModelId;
+    final loadedId = LocalLlamaNativeService.instance.loadedModelId ??
+        EdgeAiService.instance.loadedModelId;
     final presetMap = {for (final p in defaultPresetModels) p.id: p};
     models = models.map((m) {
       final isActuallyLoaded = loadedId != null && loadedId == m.id;
@@ -885,7 +994,42 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           effectivePath.toLowerCase().contains('realistic') ||
           effectivePath.toLowerCase().contains('diffusion');
 
-      if (!isImageFile &&
+      if (targetModel.isBuiltInAi) {
+        final success = await EdgeAiService.instance.loadBuiltInAi(targetModel);
+        if (!success) {
+          state = state.copyWith(
+            isLoadingModel: false,
+            clearLoadingModelId: true,
+            errorMessage: EdgeAiService.instance.lastLoadError ??
+                'Gemini Nano недоступен на этом устройстве.',
+          );
+          return;
+        }
+      } else if (targetModel.isLiteRtLm) {
+        final file = File(effectivePath);
+        if (!file.existsSync()) {
+          state = state.copyWith(
+            isLoadingModel: false,
+            clearLoadingModelId: true,
+            errorMessage:
+                'Файл .litertlm не найден: "$effectivePath". Сначала скачайте модель.',
+          );
+          return;
+        }
+        final success = await EdgeAiService.instance.loadLiteRtModel(
+          targetModel.copyWith(filePath: effectivePath),
+          preferGpu: targetModel.gpuLayers > 0,
+        );
+        if (!success) {
+          state = state.copyWith(
+            isLoadingModel: false,
+            clearLoadingModelId: true,
+            errorMessage: EdgeAiService.instance.lastLoadError ??
+                'Не удалось загрузить .litertlm через LiteRT-LM.',
+          );
+          return;
+        }
+      } else if (!isImageFile &&
           (targetModel.type == LocalModelType.chatGguf ||
               targetModel.type == LocalModelType.visionGguf ||
               targetModel.type == LocalModelType.uncensoredGguf)) {
@@ -978,7 +1122,11 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
   /// Unloads the model from RAM memory.
   Future<void> unloadModelFromRam(String modelId) async {
     try {
-      await LocalLlamaNativeService.instance.unload();
+      if (EdgeAiService.instance.loadedModelId == modelId) {
+        await EdgeAiService.instance.unload();
+      } else {
+        await LocalLlamaNativeService.instance.unload();
+      }
     } catch (_) {}
 
     final updated = state.models.map((m) {

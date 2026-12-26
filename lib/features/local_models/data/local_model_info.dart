@@ -73,10 +73,22 @@ class LocalModelInfo {
   final bool isDefault;
   final DateTime importedAt;
 
+  bool get isLiteRtLm =>
+      name.toLowerCase().endsWith('.litertlm') ||
+      filePath.toLowerCase().endsWith('.litertlm');
+
+  bool get isBuiltInAi =>
+      id == 'preset_builtin_gemini_nano' || filePath.startsWith('builtin://');
+
+  String get engineBadge => isBuiltInAi
+      ? 'GEMINI NANO'
+      : (isLiteRtLm ? 'LITERT-LM' : 'RUST GGUF');
+
   bool get isVision =>
       type == LocalModelType.visionGguf ||
       (mmprojFileName != null && mmprojFileName!.isNotEmpty) ||
-      name.toLowerCase().contains('-vl-');
+      name.toLowerCase().contains('-vl-') ||
+      name.toLowerCase().contains('gemma-4');
 
   bool get isUncensored =>
       type == LocalModelType.uncensoredGguf ||
@@ -94,7 +106,7 @@ class LocalModelInfo {
   }
 
   bool get isDownloaded {
-    if (kIsWeb) return false;
+    if (kIsWeb || isBuiltInAi) return false;
     try {
       final f = File(filePath);
       if (f.existsSync() && f.lengthSync() > 0) return true;

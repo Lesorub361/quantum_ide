@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/app/theme/glass_tokens.dart';
+import 'package:flutter_edge_ai_builtin_ai/flutter_edge_ai_builtin_ai.dart';
 import 'package:quantum_ide/core/services/system_stats_service.dart';
+import 'package:quantum_ide/features/local_models/data/edge_ai_service.dart';
 import 'package:quantum_ide/features/local_models/data/local_cluster_service.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_engine.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
@@ -20,8 +22,10 @@ class LocalModelsScreen extends ConsumerStatefulWidget {
 
 class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
   String? _expandedModelId;
-  int _selectedFilterIndex = 2; // Default: Для кода
+  int _selectedFilterIndex = 2; // Default: Для кода (Rust GGUF)
   bool _showServerAndGuide = false;
+  BuiltInAiAvailability? _builtInAvailability;
+  bool _probingBuiltIn = false;
   bool _rustServerRunning = false;
   int _rustServerPort = 8089;
   String _rustServerUrl = '';
@@ -57,6 +61,21 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
           ? 'http://127.0.0.1:${st.serverPort}/v1'
           : '';
     }
+    _builtInAvailability = EdgeAiService.instance.lastBuiltInAvailability;
+    if (_builtInAvailability == null) {
+      _refreshBuiltInStatus();
+    }
+  }
+
+  Future<void> _refreshBuiltInStatus() async {
+    if (_probingBuiltIn) return;
+    setState(() => _probingBuiltIn = true);
+    final res = await EdgeAiService.instance.probeBuiltInAi();
+    if (!mounted) return;
+    setState(() {
+      _builtInAvailability = res;
+      _probingBuiltIn = false;
+    });
   }
 
   Future<void> _toggleRustLocalServer() async {
@@ -105,7 +124,8 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
     final notifier = ref.read(localModelStoreProvider.notifier);
 
     final sysStats = ref.watch(systemStatsProvider);
-    final liveLoadedId = LocalLlamaNativeService.instance.loadedModelId;
+    final liveLoadedId = LocalLlamaNativeService.instance.loadedModelId ??
+        EdgeAiService.instance.loadedModelId;
     final liveLoadedModel = liveLoadedId != null
         ? state.models.where((m) => m.id == liveLoadedId).firstOrNull
         : null;
@@ -119,16 +139,27 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
         1024.0;
     final ramUsagePercent = (allocatedRamGb / totalRamGb).clamp(0.0, 1.0);
 
+    final edgeAiModels = state.models
+        .where((m) => m.isBuiltInAi || m.isLiteRtLm)
+        .toList();
     final clusterAndVisionModels = state.models
         .where((m) =>
-            m.type == LocalModelType.visionGguf ||
-            (m.isClusterModel && m.type != LocalModelType.imageModel))
+            !m.isLiteRtLm &&
+            !m.isBuiltInAi &&
+            (m.type == LocalModelType.visionGguf ||
+                (m.isClusterModel && m.type != LocalModelType.imageModel)))
         .toList();
     final uncensoredModels = state.models
-        .where((m) => m.isUncensored && !m.isClusterModel)
+        .where((m) =>
+            !m.isLiteRtLm &&
+            !m.isBuiltInAi &&
+            m.isUncensored &&
+            !m.isClusterModel)
         .toList();
     final standardChatModels = state.models
         .where((m) =>
+            !m.isLiteRtLm &&
+            !m.isBuiltInAi &&
             m.type == LocalModelType.chatGguf &&
             !m.isUncensored &&
             !m.isClusterModel)
@@ -398,6 +429,13 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                   ),
                   const SizedBox(width: 4),
                   _buildFilterTab(
+                    index: 5,
+                    label: 'Google AI Edge (${edgeAiModels.length})',
+                    icon: AppIcons.zap,
+                    tokens: tokens,
+                  ),
+                  const SizedBox(width: 4),
+                  _buildFilterTab(
                     index: 0,
                     label: 'Все (${state.models.length})',
                     icon: AppIcons.layers,
@@ -429,6 +467,49 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
             ),
           ),
           const SizedBox(height: 14),
+
+          // Google AI Edge (LiteRT-LM + Gemini Nano) Section
+          if (_selectedFilterIndex == 0 || _selectedFilterIndex == 5) ...[
+            _buildSectionHeader(
+              title: 'GOOGLE AI EDGE: LITERT-LM И GEMINI NANO (${edgeAiModels.length})',
+              subtitle: 'Gemma 4 E2B (Vision + Thinking + Tool Calling), Qwen3 и встроенный Gemini Nano (AICore).',
+              icon: AppIcons.zap,
+              color: const Color(0xFF34D399),
+              tokens: tokens,
+            ),
+            _ideCard(
+              context: context,
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  const Icon(AppIcons.cpu, size: 16, color: Color(0xFF34D399)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _probingBuiltIn
+                          ? 'Проверяю встроенный Gemini Nano (AICore)…'
+                          : 'Gemini Nano / OS AI: ${EdgeAiService.instance.describeBuiltInAvailability(_builtInAvailability)}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        height: 1.35,
+                        color: tokens.textSecondary,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(AppIcons.zap, size: 16),
+                    tooltip: 'Проверить снова',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _probingBuiltIn ? null : _refreshBuiltInStatus,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            ...edgeAiModels
+                .map((m) => _buildModelCard(m, tokens, state, notifier)),
+            const SizedBox(height: 14),
+          ],
 
           // Coding Models Section (first!)
           if (_selectedFilterIndex == 0 || _selectedFilterIndex == 2) ...[
@@ -829,9 +910,16 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
   ) {
     final isExpanded = _expandedModelId == model.id;
     final isActive = state.activeModelId == model.id;
-    final isDownloaded = model.isDownloaded;
+    final isDownloaded = model.isBuiltInAi
+        ? (_builtInAvailability == BuiltInAiAvailability.available ||
+            _builtInAvailability == BuiltInAiAvailability.downloadable)
+        : model.isDownloaded;
     final isLoaded = model.isLoadedInRam ||
-        LocalLlamaNativeService.instance.loadedModelId == model.id;
+        LocalLlamaNativeService.instance.loadedModelId == model.id ||
+        EdgeAiService.instance.loadedModelId == model.id;
+    final activeBackend = EdgeAiService.instance.loadedModelId == model.id
+        ? EdgeAiService.instance.activeBackendLabel
+        : null;
     final needsMmproj = isDownloaded && model.needsMmprojDownload;
     final isDownloading = state.isDownloading(model.id);
     final downloadProgress = state.getProgress(model.id);
@@ -874,6 +962,29 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                         spacing: 4,
                         runSpacing: 2,
                         children: [
+                          _buildTag(
+                            model.engineBadge,
+                            tokens,
+                            color: model.isBuiltInAi
+                                ? const Color(0xFF34D399)
+                                : (model.isLiteRtLm
+                                    ? const Color(0xFFA78BFA)
+                                    : const Color(0xFF38BDF8)),
+                            bgColor: (model.isBuiltInAi
+                                    ? const Color(0xFF34D399)
+                                    : (model.isLiteRtLm
+                                        ? const Color(0xFFA78BFA)
+                                        : const Color(0xFF38BDF8)))
+                                .withValues(alpha: 0.14),
+                          ),
+                          if (activeBackend != null)
+                            _buildTag(
+                              activeBackend,
+                              tokens,
+                              color: const Color(0xFF10B981),
+                              bgColor: const Color(0xFF10B981)
+                                  .withValues(alpha: 0.14),
+                            ),
                           if (model.isUncensored)
                             _buildTag(
                               '🔥 UNCENSORED',
@@ -1054,7 +1165,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
             ],
 
             // Download Button (When not yet downloaded on storage)
-            if (!isDownloaded && !isDownloading) ...[
+            if (!isDownloaded && !isDownloading && !model.isBuiltInAi) ...[
               SizedBox(
                 width: double.infinity,
                 height: 36,

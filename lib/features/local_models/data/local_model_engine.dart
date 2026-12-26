@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/models/chat_models.dart';
 import 'package:quantum_ide/core/services/log_service.dart';
+import 'package:quantum_ide/features/local_models/data/edge_ai_service.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
 import 'package:quantum_ide/features/providers/data/openai_compatible_provider.dart';
 import 'package:quantum_ide/features/providers/domain/ai_provider.dart';
@@ -288,6 +289,11 @@ class LocalLlamaNativeService {
       return false;
     }
 
+    if (model.isBuiltInAi || model.isLiteRtLm) {
+      yield* EdgeAiService.instance.streamChat(model, request);
+      return;
+    }
+
     final effectivePath = model.effectiveFilePath;
     final file = File(effectivePath);
     if (!file.existsSync()) {
@@ -516,7 +522,8 @@ class LocalAIProvider implements AIProvider {
   bool get supportsTools => true;
 
   @override
-  bool get supportsVision => false;
+  bool get supportsVision =>
+      activeModel != null && activeModel!.isLiteRtLm && activeModel!.isVision;
 
   @override
   Future<List<String>> listModels() async {
@@ -580,6 +587,11 @@ class LocalAIProvider implements AIProvider {
         'Please select or import a `.gguf` model in **Настройки → Локальные модели**.',
       );
       yield const StreamDoneEvent();
+      return;
+    }
+
+    if (model.isBuiltInAi || model.isLiteRtLm) {
+      yield* EdgeAiService.instance.streamChat(model, request);
       return;
     }
 

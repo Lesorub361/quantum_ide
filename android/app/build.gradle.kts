@@ -40,8 +40,8 @@ android {
 
     defaultConfig {
         applicationId = "com.example.quantum_ide"
-        // libghostty (flterm) требует shm_open из libc — в Bionic с Android 8 (API 26).
-        minSdk = 26
+        // LiteRT-LM (.litertlm) требует Android 11 (API 30); libghostty — API 26.
+        minSdk = 30
         targetSdk = 36 // Современный стандарт
         versionCode = flutter.versionCode
         versionName = flutter.versionName
