@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:quantum_ide/features/local_models/data/model_backend_spec.dart';
 
 enum LocalModelType { chatGguf, uncensoredGguf, visionGguf, imageModel }
 
@@ -26,6 +27,21 @@ class LocalModelInfo {
     this.useMmap = true,
     this.flashAttention = true,
     this.cpuMoe = false,
+    this.preferredAccelerator = 'auto',
+    this.visionAccelerator,
+    this.audioAccelerator,
+    this.temperature = 0.7,
+    this.topK = 40,
+    this.topP = 0.95,
+    this.enableThinking = true,
+    this.enableMtp = true,
+    this.minDeviceRamGb = 0,
+    this.capabilities = const [],
+    this.commitHash,
+    this.updateUrl,
+    this.updateCommitHash,
+    this.updateSizeBytes,
+    this.updateInfo,
     this.steps = 20,
     this.cfgScale = 7.0,
     this.aspectRatio = '1:1',
@@ -63,6 +79,27 @@ class LocalModelInfo {
   /// Offload sparse MoE expert tensors to CPU RAM/mmap (for 30B-A3B style models).
   final bool cpuMoe;
 
+  // Edge Gallery-aligned backend & sampling specs
+  /// `'auto'` (GPU -> CPU fallback), `'gpu'`, `'cpu'`, or `'npu'`.
+  final String preferredAccelerator;
+  final String? visionAccelerator;
+  final String? audioAccelerator;
+  final double temperature;
+  final int topK;
+  final double topP;
+  final bool enableThinking;
+  /// Multi-Token Prediction / speculative decoding hint for Gemma 4 MTP artifacts.
+  final bool enableMtp;
+  /// Official minimum RAM requirement in GB (0 = unspecified).
+  final int minDeviceRamGb;
+  /// Capability tags (`vision`, `audio`, `thinking`, `toolCalling`, `speculativeDecoding`, `embedding`).
+  final List<String> capabilities;
+  final String? commitHash;
+  final String? updateUrl;
+  final String? updateCommitHash;
+  final int? updateSizeBytes;
+  final String? updateInfo;
+
   // Local Image Model parameters
   final int steps;
   final double cfgScale;
@@ -80,9 +117,79 @@ class LocalModelInfo {
   bool get isBuiltInAi =>
       id == 'preset_builtin_gemini_nano' || filePath.startsWith('builtin://');
 
+  bool get isEmbeddingModel =>
+      capabilities.contains('embedding') ||
+      name.toLowerCase().contains('embeddinggemma');
+
+  ModelBackendSpec get backendSpec {
+    final runtime = isBuiltInAi
+        ? ModelRuntimeType.builtInSystemAi
+        : isEmbeddingModel
+            ? ModelRuntimeType.liteRtEmbedding
+            : isLiteRtLm
+                ? ModelRuntimeType.liteRtLm
+                : type == LocalModelType.imageModel
+                    ? ModelRuntimeType.imageDiffuser
+                    : ModelRuntimeType.rustGguf;
+    final parsedCaps = <ModelCapability>[
+      for (final raw in capabilities)
+        for (final c in ModelCapability.values)
+          if (c.name == raw) c,
+    ];
+    final pref = ModelAccelerator.fromString(preferredAccelerator);
+    final accels = switch (pref) {
+      ModelAccelerator.cpu => const [ModelAccelerator.cpu],
+      ModelAccelerator.gpu => const [ModelAccelerator.gpu, ModelAccelerator.cpu],
+      ModelAccelerator.npu => const [ModelAccelerator.npu, ModelAccelerator.gpu, ModelAccelerator.cpu],
+      ModelAccelerator.auto => isLiteRtLm || isBuiltInAi
+          ? const [ModelAccelerator.gpu, ModelAccelerator.cpu]
+          : const [ModelAccelerator.cpu],
+    };
+    return ModelBackendSpec(
+      runtimeType: runtime,
+      accelerators: accels,
+      visionAccelerator: visionAccelerator != null
+          ? ModelAccelerator.fromString(visionAccelerator)
+          : null,
+      audioAccelerator: audioAccelerator != null
+          ? ModelAccelerator.fromString(audioAccelerator)
+          : null,
+      minDeviceRamGb: minDeviceRamGb,
+      capabilities: parsedCaps,
+      defaultTemperature: temperature,
+      defaultTopK: topK,
+      defaultTopP: topP,
+      defaultMaxContextLength: contextSize,
+      defaultMaxOutputTokens: maxOutputTokens,
+      commitHash: commitHash,
+      update: (updateUrl != null && updateSizeBytes != null)
+          ? ModelUpdateSpec(
+              commitHash: updateCommitHash ?? 'main',
+              downloadUrl: updateUrl!,
+              fileSizeBytes: updateSizeBytes!,
+              notes: updateInfo,
+            )
+          : null,
+    );
+  }
+
+  bool get hasNewerArtifactAvailable =>
+      !isBuiltInAi && isDownloaded && backendSpec.hasNewerArtifactOnDisk(effectiveFilePath);
+
   String get engineBadge => isBuiltInAi
       ? 'GEMINI NANO'
-      : (isLiteRtLm ? 'LITERT-LM' : 'RUST GGUF');
+      : isEmbeddingModel
+          ? 'LITERT RAG'
+          : (isLiteRtLm ? 'LITERT-LM' : 'RUST GGUF');
+
+  bool get supportsThinking =>
+      capabilities.contains('thinking') ||
+      (isLiteRtLm &&
+          (name.toLowerCase().contains('gemma-4') ||
+              name.toLowerCase().contains('deepseek') ||
+              name.toLowerCase().contains('qwen3')));
+
+  bool get supportsMtp => capabilities.contains('speculativeDecoding');
 
   bool get isVision =>
       type == LocalModelType.visionGguf ||
@@ -217,6 +324,21 @@ class LocalModelInfo {
     bool? useMmap,
     bool? flashAttention,
     bool? cpuMoe,
+    String? preferredAccelerator,
+    String? visionAccelerator,
+    String? audioAccelerator,
+    double? temperature,
+    int? topK,
+    double? topP,
+    bool? enableThinking,
+    bool? enableMtp,
+    int? minDeviceRamGb,
+    List<String>? capabilities,
+    String? commitHash,
+    String? updateUrl,
+    String? updateCommitHash,
+    int? updateSizeBytes,
+    String? updateInfo,
     int? steps,
     double? cfgScale,
     String? aspectRatio,
@@ -247,6 +369,21 @@ class LocalModelInfo {
         useMmap: useMmap ?? this.useMmap,
         flashAttention: flashAttention ?? this.flashAttention,
         cpuMoe: cpuMoe ?? this.cpuMoe,
+        preferredAccelerator: preferredAccelerator ?? this.preferredAccelerator,
+        visionAccelerator: visionAccelerator ?? this.visionAccelerator,
+        audioAccelerator: audioAccelerator ?? this.audioAccelerator,
+        temperature: temperature ?? this.temperature,
+        topK: topK ?? this.topK,
+        topP: topP ?? this.topP,
+        enableThinking: enableThinking ?? this.enableThinking,
+        enableMtp: enableMtp ?? this.enableMtp,
+        minDeviceRamGb: minDeviceRamGb ?? this.minDeviceRamGb,
+        capabilities: capabilities ?? this.capabilities,
+        commitHash: commitHash ?? this.commitHash,
+        updateUrl: updateUrl ?? this.updateUrl,
+        updateCommitHash: updateCommitHash ?? this.updateCommitHash,
+        updateSizeBytes: updateSizeBytes ?? this.updateSizeBytes,
+        updateInfo: updateInfo ?? this.updateInfo,
         steps: steps ?? this.steps,
         cfgScale: cfgScale ?? this.cfgScale,
         aspectRatio: aspectRatio ?? this.aspectRatio,
@@ -278,6 +415,21 @@ class LocalModelInfo {
         'useMmap': useMmap,
         'flashAttention': flashAttention,
         'cpuMoe': cpuMoe,
+        'preferredAccelerator': preferredAccelerator,
+        'visionAccelerator': visionAccelerator,
+        'audioAccelerator': audioAccelerator,
+        'temperature': temperature,
+        'topK': topK,
+        'topP': topP,
+        'enableThinking': enableThinking,
+        'enableMtp': enableMtp,
+        'minDeviceRamGb': minDeviceRamGb,
+        'capabilities': capabilities,
+        'commitHash': commitHash,
+        'updateUrl': updateUrl,
+        'updateCommitHash': updateCommitHash,
+        'updateSizeBytes': updateSizeBytes,
+        'updateInfo': updateInfo,
         'steps': steps,
         'cfgScale': cfgScale,
         'aspectRatio': aspectRatio,
@@ -312,6 +464,24 @@ class LocalModelInfo {
         useMmap: json['useMmap'] as bool? ?? true,
         flashAttention: json['flashAttention'] as bool? ?? true,
         cpuMoe: json['cpuMoe'] as bool? ?? false,
+        preferredAccelerator: json['preferredAccelerator'] as String? ?? 'auto',
+        visionAccelerator: json['visionAccelerator'] as String?,
+        audioAccelerator: json['audioAccelerator'] as String?,
+        temperature: (json['temperature'] as num?)?.toDouble() ?? 0.7,
+        topK: (json['topK'] as num?)?.toInt() ?? 40,
+        topP: (json['topP'] as num?)?.toDouble() ?? 0.95,
+        enableThinking: json['enableThinking'] as bool? ?? true,
+        enableMtp: json['enableMtp'] as bool? ?? true,
+        minDeviceRamGb: (json['minDeviceRamGb'] as num?)?.toInt() ?? 0,
+        capabilities: (json['capabilities'] as List?)
+                ?.map((e) => e.toString())
+                .toList(growable: false) ??
+            const [],
+        commitHash: json['commitHash'] as String?,
+        updateUrl: json['updateUrl'] as String?,
+        updateCommitHash: json['updateCommitHash'] as String?,
+        updateSizeBytes: (json['updateSizeBytes'] as num?)?.toInt(),
+        updateInfo: json['updateInfo'] as String?,
         steps: json['steps'] as int? ?? 20,
         cfgScale: (json['cfgScale'] as num?)?.toDouble() ?? 7.0,
         aspectRatio: json['aspectRatio'] as String? ?? '1:1',

@@ -13,6 +13,7 @@ import '../../../core/services/workspace_service.dart';
 import '../../../core/storage/prefs_provider.dart';
 import '../../../core/storage/secure_keys.dart';
 import '../data/mcp_connection_manager.dart';
+import '../data/mcp_permission_service.dart';
 
 /// Persisted server configs.
 final mcpServersProvider = StreamProvider<List<McpServer>>((ref) {
@@ -129,6 +130,20 @@ class McpConnectionsNotifier extends Notifier<Map<String, McpConnection>> {
         final guest = ref.read(runtimeServiceProvider).toProotPath(ws);
         return [Root(uri: Uri.file(guest).toString(), name: 'workspace')];
       },
+      confirmToolCall: ({
+        required server,
+        required toolName,
+        required arguments,
+      }) =>
+          ref.read(mcpPermissionProvider.notifier).checkOrPrompt(
+                McpToolCallRequestInfo(
+                  serverId: server.id,
+                  serverName: server.name,
+                  serverUrl: server.url,
+                  toolName: toolName,
+                  arguments: arguments,
+                ),
+              ),
     );
     try {
       _alwaysLoadServerIds =

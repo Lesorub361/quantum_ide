@@ -55,4 +55,5 @@ abstract final class AppIcons {
   static const IconData trash = Icons.delete_outline_rounded;
   static const IconData grid = Icons.grid_view_rounded;
   static const IconData layers = Icons.layers_outlined;
+  static const IconData close = Icons.close_rounded;
 }

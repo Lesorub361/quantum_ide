@@ -3455,6 +3455,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             params: GenerationParams(
               systemPrompt: systemPrompt,
               temperature: isToolMode ? 0.2 : 0.5,
+              topK: isToolMode ? 1 : null,
               maxTokens: () {
                 final desired = isToolMode ? 16384 : 8192;
                 final cap = model.maxOutputTokens;

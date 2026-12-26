@@ -10,6 +10,7 @@ import 'package:quantum_ide/core/storage/prefs_provider.dart';
 import 'package:quantum_ide/features/local_models/data/edge_ai_service.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_engine.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
+import 'package:quantum_ide/features/local_models/data/model_backend_spec.dart';
 import 'package:quantum_ide/features/local_models/data/parallel_downloader.dart';
 import 'package:uuid/uuid.dart';
 
@@ -107,7 +108,7 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
   final Map<String, CancelToken> _cancelTokens = {};
 
   static List<LocalModelInfo> get defaultPresetModels => [
-        // ==================== ✨ GOOGLE AI EDGE (LITERT-LM & GEMINI NANO) ====================
+        // ==================== ✨ GOOGLE AI EDGE (LITERT-LM & GEMINI NANO · allowlist 1.0.25) ====================
         LocalModelInfo(
           id: 'preset_builtin_gemini_nano',
           name: 'Gemini Nano (AICore · 0 MB)',
@@ -121,6 +122,9 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           maxOutputTokens: 1024,
           threads: 4,
           gpuLayers: 99,
+          preferredAccelerator: 'npu',
+          minDeviceRamGb: 8,
+          capabilities: const ['toolCalling'],
           description:
               'Встроенная системная модель ОС без скачивания: Gemini Nano (Android AICore), Apple Intelligence (iOS/macOS), Phi Silica (Windows), Prompt API (Chrome).',
           isDefault: false,
@@ -132,18 +136,65 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           name: 'gemma-4-E2B-it.litertlm',
           filePath: '/storage/emulated/0/Download/gemma-4-E2B-it.litertlm',
           downloadUrl:
-              'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm',
-          fileSizeBytes: 2481831936, // ~2.31 GB
+              'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/7fa1d78473894f7e736a21d920c3aa80f950c0db/gemma-4-E2B-it.litertlm',
+          fileSizeBytes: 2583085056, // ~2.41 GB (MTP commit 7fa1d784)
           type: LocalModelType.chatGguf,
-          quantization: 'LiteRT INT4',
+          quantization: 'LiteRT INT4 · MTP',
           isLoadedInRam: false,
           ramUsageMb: 2800,
           contextSize: 4096,
           maxOutputTokens: 2048,
           threads: 4,
           gpuLayers: 99,
+          preferredAccelerator: 'auto',
+          visionAccelerator: 'gpu',
+          temperature: 1.0,
+          topK: 64,
+          topP: 0.95,
+          enableThinking: true,
+          enableMtp: true,
+          minDeviceRamGb: 8,
+          capabilities: const [
+            'vision',
+            'audio',
+            'thinking',
+            'toolCalling',
+            'speculativeDecoding',
+          ],
+          commitHash: '7fa1d78473894f7e736a21d920c3aa80f950c0db',
+          updateUrl:
+              'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/7fa1d78473894f7e736a21d920c3aa80f950c0db/gemma-4-E2B-it.litertlm',
+          updateCommitHash: '7fa1d78473894f7e736a21d920c3aa80f950c0db',
+          updateSizeBytes: 2583085056,
+          updateInfo:
+              'Обновление Gemma 4 E2B с Multi-Token Prediction (MTP) из Edge Gallery 1.0.25.',
           description:
-              'Официальная Gemma 4 E2B (Google LiteRT-LM): текст, Vision, thinking и нативный tool calling. Пробует GPU (OpenCL), при отказе падает на CPU.',
+              'Официальная Gemma 4 E2B (LiteRT-LM + MTP): текст, Vision, аудио, Thinking и tool calling. Пробует GPU (OpenCL), при отказе падает на CPU.',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
+        LocalModelInfo(
+          id: 'preset_litert_embeddinggemma2',
+          name: 'embeddinggemma-2-740m.litertlm',
+          filePath: '/storage/emulated/0/Download/embeddinggemma-2-740m.litertlm',
+          downloadUrl:
+              'https://huggingface.co/litert-community/embeddinggemma-2-740m-litert-lm/resolve/86b903a293f96d042bb92e1b7af333d94114458f/embeddinggemma-2-740m.litertlm',
+          fileSizeBytes: 484622336, // ~462 MB
+          type: LocalModelType.chatGguf,
+          quantization: 'LiteRT INT4',
+          isLoadedInRam: false,
+          ramUsageMb: 700,
+          contextSize: 2048,
+          maxOutputTokens: 256,
+          threads: 4,
+          gpuLayers: 99,
+          preferredAccelerator: 'auto',
+          minDeviceRamGb: 4,
+          capabilities: const ['embedding', 'vision', 'audio'],
+          commitHash: '86b903a293f96d042bb92e1b7af333d94114458f',
+          description:
+              'EmbeddingGemma-2 (740M, 462 МБ) — локальные мультимодальные эмбеддинги (текст/фото/аудио) для офлайн-RAG и семантического поиска.',
           isDefault: false,
           importedAt: DateTime.now(),
         ),
@@ -164,6 +215,13 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           maxOutputTokens: 2048,
           threads: 4,
           gpuLayers: 99,
+          preferredAccelerator: 'auto',
+          temperature: 0.4,
+          topK: 40,
+          topP: 0.95,
+          enableThinking: false,
+          minDeviceRamGb: 6,
+          capabilities: const ['toolCalling'],
           description:
               'Qwen2.5 1.5B в формате Google LiteRT-LM (4K ctx, OpenCL GPU / CPU). Быстрый локальный чат и помощь с кодом.',
           isDefault: false,
@@ -185,6 +243,13 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           maxOutputTokens: 2048,
           threads: 4,
           gpuLayers: 99,
+          preferredAccelerator: 'auto',
+          temperature: 0.6,
+          topK: 40,
+          topP: 0.95,
+          enableThinking: true,
+          minDeviceRamGb: 4,
+          capabilities: const ['thinking', 'toolCalling'],
           description:
               'Сверхлёгкая Qwen3 0.6B для движка LiteRT-LM (585 МБ) — быстрая с режимом thinking даже на 4–6 ГБ ОЗУ.',
           isDefault: false,
@@ -208,6 +273,13 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           maxOutputTokens: 2048,
           threads: 4,
           gpuLayers: 99,
+          preferredAccelerator: 'auto',
+          temperature: 0.6,
+          topK: 40,
+          topP: 0.95,
+          enableThinking: true,
+          minDeviceRamGb: 6,
+          capabilities: const ['thinking'],
           description:
               'DeepSeek-R1 1.5B (рассуждения + код) в контейнере Google LiteRT-LM (OpenCL GPU / CPU).',
           isDefault: false,
@@ -572,6 +644,15 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           quantization: preset.quantization,
           description: preset.description,
           type: preset.type,
+          minDeviceRamGb: preset.minDeviceRamGb,
+          capabilities: preset.capabilities,
+          commitHash: preset.commitHash,
+          updateUrl: preset.updateUrl,
+          updateCommitHash: preset.updateCommitHash,
+          updateSizeBytes: preset.updateSizeBytes,
+          updateInfo: preset.updateInfo,
+          visionAccelerator: preset.visionAccelerator,
+          audioAccelerator: preset.audioAccelerator,
           isLoadedInRam: isActuallyLoaded,
         );
       }
@@ -1016,9 +1097,13 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           );
           return;
         }
+        final preferGpu = targetModel.preferredAccelerator != 'cpu' &&
+            (targetModel.preferredAccelerator == 'gpu' ||
+                targetModel.preferredAccelerator == 'auto' ||
+                targetModel.gpuLayers > 0);
         final success = await EdgeAiService.instance.loadLiteRtModel(
           targetModel.copyWith(filePath: effectivePath),
-          preferGpu: targetModel.gpuLayers > 0,
+          preferGpu: preferGpu,
         );
         if (!success) {
           state = state.copyWith(
@@ -1161,7 +1246,29 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
     await _saveModels(updated);
   }
 
-  /// Updates parameters for a model (Context size, max output, KV cache, mmap, FlashAttention, CPU threads, GPU layers).
+  /// Replaces a downloaded `.litertlm` artifact with its newer updatable commit
+  /// (for example Gemma 4 E2B MTP).
+  Future<void> downloadModelUpdate(LocalModelInfo model) async {
+    final updUrl = model.updateUrl;
+    if (updUrl == null || updUrl.isEmpty) return;
+    if (EdgeAiService.instance.loadedModelId == model.id) {
+      await unloadModelFromRam(model.id);
+    }
+    try {
+      final f = File(model.effectiveFilePath);
+      if (f.existsSync()) {
+        await f.delete();
+      }
+    } catch (_) {}
+    await downloadModel(
+      model.copyWith(
+        downloadUrl: HuggingFaceUrl.normalizeDirectUrl(updUrl),
+        fileSizeBytes: model.updateSizeBytes ?? model.fileSizeBytes,
+      ),
+    );
+  }
+
+  /// Updates parameters for a model (Context size, max output, KV cache, mmap, FlashAttention, CPU threads, GPU layers, LiteRT-LM accelerator/sampling/thinking/MTP).
   Future<void> updateModelConfig(
     String modelId, {
     int? contextSize,
@@ -1172,6 +1279,12 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
     bool? useMmap,
     bool? flashAttention,
     bool? cpuMoe,
+    String? preferredAccelerator,
+    double? temperature,
+    int? topK,
+    double? topP,
+    bool? enableThinking,
+    bool? enableMtp,
   }) async {
     final updated = state.models.map((m) {
       if (m.id == modelId) {
@@ -1184,6 +1297,12 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           useMmap: useMmap ?? m.useMmap,
           flashAttention: flashAttention ?? m.flashAttention,
           cpuMoe: cpuMoe ?? m.cpuMoe,
+          preferredAccelerator: preferredAccelerator ?? m.preferredAccelerator,
+          temperature: temperature ?? m.temperature,
+          topK: topK ?? m.topK,
+          topP: topP ?? m.topP,
+          enableThinking: enableThinking ?? m.enableThinking,
+          enableMtp: enableMtp ?? m.enableMtp,
         );
       }
       return m;

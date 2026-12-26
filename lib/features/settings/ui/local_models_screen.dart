@@ -4,12 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/app/theme/glass_tokens.dart';
 import 'package:flutter_edge_ai_builtin_ai/flutter_edge_ai_builtin_ai.dart';
 import 'package:quantum_ide/core/services/system_stats_service.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/skill_import_tester_sheet.dart';
 import 'package:quantum_ide/features/local_models/data/edge_ai_service.dart';
 import 'package:quantum_ide/features/local_models/data/local_cluster_service.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_engine.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_store.dart';
+import 'package:quantum_ide/features/local_models/data/model_backend_spec.dart';
 import 'package:quantum_ide/features/local_models/ui/ai_cluster_screen.dart';
+import 'package:quantum_ide/features/mcp/data/mcp_permission_service.dart';
+import 'package:quantum_ide/features/settings/ui/model_benchmark_sheet.dart';
+import 'package:quantum_ide/features/settings/ui/prompt_lab_sheet.dart';
 import 'package:quantum_ide/shared/widgets/app_icons.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 
@@ -295,6 +300,75 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
           ),
           const SizedBox(height: 12),
 
+          // 1B. Edge Gallery-style AI Suite Bar (Benchmark, Prompt Lab, Agent Skills, MCP Guard)
+          _ideCard(
+            context: context,
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    ActionChip(
+                      avatar: Icon(AppIcons.zap, size: 14, color: tokens.accent),
+                      label: const Text(
+                        'Бенчмарк',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => showModelBenchmarkSheet(context),
+                    ),
+                    ActionChip(
+                      avatar: Icon(AppIcons.code, size: 14, color: tokens.accent),
+                      label: const Text(
+                        'Prompt Lab',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => showPromptLabSheet(context),
+                    ),
+                    ActionChip(
+                      avatar: Icon(AppIcons.layers, size: 14, color: tokens.accent),
+                      label: const Text(
+                        'Agent Skills',
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => showSkillImportTesterSheet(context),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Consumer(
+                  builder: (context, cRef, _) {
+                    final perm = cRef.watch(mcpPermissionProvider);
+                    return SwitchListTile.adaptive(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'Подтверждать вызовы MCP-инструментов',
+                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        perm.requireApproval
+                            ? 'Разрешённых: ${perm.allowedTools.length} инстр. / ${perm.allowedServers.length} серв.'
+                            : 'Автовыполнение включено (рекомендуется вкл. для внешних серверов)',
+                        style: TextStyle(fontSize: 10, color: tokens.textSecondary),
+                      ),
+                      value: perm.requireApproval,
+                      onChanged: (v) => cRef
+                          .read(mcpPermissionProvider.notifier)
+                          .setRequireApproval(v),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
           // 1C. Multi-threaded parallel model download selector
           _ideCard(
             context: context,
@@ -374,7 +448,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
           OutlinedButton.icon(
             icon: Icon(AppIcons.upload, size: 16, color: tokens.accent),
             label: const Text(
-              'Импортировать .GGUF с устройства',
+              'Импортировать .GGUF / .LITERTLM с устройства',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
             ),
             style: OutlinedButton.styleFrom(
@@ -507,7 +581,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
             ),
             const SizedBox(height: 8),
             ...edgeAiModels
-                .map((m) => _buildModelCard(m, tokens, state, notifier)),
+                .map((m) => _buildModelCard(m, tokens, state, notifier, totalRamGb)),
             const SizedBox(height: 14),
           ],
 
@@ -528,7 +602,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                 tokens: tokens,
               )
             else
-              ...standardChatModels.map((m) => _buildModelCard(m, tokens, state, notifier)),
+              ...standardChatModels.map((m) => _buildModelCard(m, tokens, state, notifier, totalRamGb)),
             const SizedBox(height: 14),
           ],
 
@@ -542,7 +616,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
               tokens: tokens,
             ),
             ...clusterAndVisionModels
-                .map((m) => _buildModelCard(m, tokens, state, notifier)),
+                .map((m) => _buildModelCard(m, tokens, state, notifier, totalRamGb)),
             const SizedBox(height: 14),
           ],
 
@@ -563,7 +637,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                 tokens: tokens,
               )
             else
-              ...uncensoredModels.map((m) => _buildModelCard(m, tokens, state, notifier)),
+              ...uncensoredModels.map((m) => _buildModelCard(m, tokens, state, notifier, totalRamGb)),
             const SizedBox(height: 14),
           ],
 
@@ -584,7 +658,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                 tokens: tokens,
               )
             else
-              ...imageModels.map((m) => _buildModelCard(m, tokens, state, notifier)),
+              ...imageModels.map((m) => _buildModelCard(m, tokens, state, notifier, totalRamGb)),
             const SizedBox(height: 14),
           ],
 
@@ -906,8 +980,9 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
     LocalModelInfo model,
     GlassTokens tokens,
     LocalModelState state,
-    LocalModelStoreNotifier notifier,
-  ) {
+    LocalModelStoreNotifier notifier, [
+    double deviceRamGb = 8.0,
+  ]) {
     final isExpanded = _expandedModelId == model.id;
     final isActive = state.activeModelId == model.id;
     final isDownloaded = model.isBuiltInAi
@@ -920,6 +995,11 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
     final activeBackend = EdgeAiService.instance.loadedModelId == model.id
         ? EdgeAiService.instance.activeBackendLabel
         : null;
+    final spec = model.backendSpec;
+    final ramVerdict = spec.minDeviceRamGb > 0
+        ? spec.evaluateRam(deviceRamGb)
+        : DeviceRamCompatibility.optimal;
+    final hasUpdate = model.hasNewerArtifactAvailable;
     final needsMmproj = isDownloaded && model.needsMmprojDownload;
     final isDownloading = state.isDownloading(model.id);
     final downloadProgress = state.getProgress(model.id);
@@ -1002,23 +1082,50 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                             ),
                           _buildTag(model.quantization, tokens),
                           _buildTag(model.formattedSize, tokens),
-                          if (model.type != LocalModelType.imageModel) ...[
+                          if (spec.minDeviceRamGb > 0)
+                            _buildTag(
+                              spec.compatibilityLabel(deviceRamGb),
+                              tokens,
+                              color: ramVerdict == DeviceRamCompatibility.optimal
+                                  ? const Color(0xFF10B981)
+                                  : (ramVerdict == DeviceRamCompatibility.tight
+                                      ? Colors.amberAccent
+                                      : Colors.redAccent),
+                              bgColor: (ramVerdict == DeviceRamCompatibility.optimal
+                                      ? const Color(0xFF10B981)
+                                      : (ramVerdict == DeviceRamCompatibility.tight
+                                          ? Colors.amberAccent
+                                          : Colors.redAccent))
+                                  .withValues(alpha: 0.14),
+                            ),
+                          for (final cap in spec.capabilities)
+                            _buildTag(
+                              cap.label,
+                              tokens,
+                              color: const Color(0xFFA78BFA),
+                              bgColor: const Color(0xFFA78BFA)
+                                  .withValues(alpha: 0.14),
+                            ),
+                          if (model.type != LocalModelType.imageModel &&
+                              !model.isEmbeddingModel) ...[
                             _buildTag(
                               '${model.contextSize >= 1024 ? '${model.contextSize ~/ 1024}K' : model.contextSize} ctx',
                               tokens,
                             ),
-                            _buildTag(
-                              'KV ${model.kvCacheType.toUpperCase()}',
-                              tokens,
-                            ),
-                            if (model.useMmap)
+                            if (!model.isLiteRtLm && !model.isBuiltInAi) ...[
                               _buildTag(
-                                'mmap',
+                                'KV ${model.kvCacheType.toUpperCase()}',
                                 tokens,
-                                color: const Color(0xFF38BDF8),
-                                bgColor: const Color(0xFF38BDF8)
-                                    .withValues(alpha: 0.14),
                               ),
+                              if (model.useMmap)
+                                _buildTag(
+                                  'mmap',
+                                  tokens,
+                                  color: const Color(0xFF38BDF8),
+                                  bgColor: const Color(0xFF38BDF8)
+                                      .withValues(alpha: 0.14),
+                                ),
+                            ],
                           ],
                         ],
                       ),
@@ -1082,11 +1189,13 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                             ? 'В ОЗУ (${model.formattedRamUsage.replaceAll(' RAM', '')})'
                             : isDownloading
                                 ? 'Загрузка ${(downloadProgress * 100).toStringAsFixed(0)}%'
-                                : needsMmproj
-                                    ? '✓ Модель · нужен mmproj'
-                                    : isDownloaded
-                                        ? '✓ Скачана'
-                                        : 'Не скачана',
+                                : model.isBuiltInAi
+                                    ? (isDownloaded ? '✓ Готов (OS AI)' : 'Недоступна')
+                                    : needsMmproj
+                                        ? '✓ Модель · нужен mmproj'
+                                        : isDownloaded
+                                            ? '✓ Скачана'
+                                            : 'Не скачана',
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
@@ -1151,7 +1260,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                       notifier.cancelDownload(model.id);
                     },
                     child: Text(
-                      'Cancel',
+                      'Отмена',
                       style: TextStyle(
                         fontSize: 11,
                         color: Colors.redAccent.shade100,
@@ -1271,6 +1380,40 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                         ),
                       );
                     }
+                  },
+                ),
+              ),
+              const SizedBox(height: 6),
+            ],
+
+            // Updatable artifact banner (e.g. Gemma 4 E2B -> MTP build)
+            if (hasUpdate && !isDownloading) ...[
+              SizedBox(
+                width: double.infinity,
+                height: 32,
+                child: OutlinedButton.icon(
+                  icon: const Icon(AppIcons.download, size: 13, color: Color(0xFF34D399)),
+                  label: Text(
+                    'Обновить до новой версии (MTP)',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: const Color(0xFF34D399).withValues(alpha: 0.10),
+                    side: BorderSide(
+                      color: const Color(0xFF34D399).withValues(alpha: 0.45),
+                      width: 0.8,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(tokens.radiusSm),
+                    ),
+                  ),
+                  onPressed: () {
+                    HapticFeedback.mediumImpact();
+                    notifier.downloadModelUpdate(model);
                   },
                 ),
               ),
@@ -1502,10 +1645,122 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
               ),
               const SizedBox(height: 10),
 
+              // LiteRT-LM Specific Settings (BackendSpec: Accelerator, Sampling, Thinking, MTP)
+              if (model.isLiteRtLm && !model.isEmbeddingModel) ...[
+                Row(
+                  children: [
+                    Text(
+                      'Ускоритель:',
+                      style: TextStyle(fontSize: 11.5, color: tokens.textSecondary),
+                    ),
+                    const Spacer(),
+                    DropdownButton<String>(
+                      value: const ['auto', 'gpu', 'cpu']
+                              .contains(model.preferredAccelerator)
+                          ? model.preferredAccelerator
+                          : 'auto',
+                      isDense: true,
+                      dropdownColor: Theme.of(context).colorScheme.surface,
+                      underline: const SizedBox.shrink(),
+                      items: const [
+                        DropdownMenuItem(value: 'auto', child: Text('Auto (GPU → CPU)')),
+                        DropdownMenuItem(value: 'gpu', child: Text('GPU (OpenCL)')),
+                        DropdownMenuItem(value: 'cpu', child: Text('CPU')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          notifier.updateModelConfig(
+                            model.id,
+                            preferredAccelerator: val,
+                          );
+                        }
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Temperature: ${model.temperature.toStringAsFixed(2)}  ·  Top-K: ${model.topK}  ·  Top-P: ${model.topP.toStringAsFixed(2)}',
+                  style: TextStyle(fontSize: 11, color: tokens.textSecondary),
+                ),
+                Slider(
+                  value: model.temperature.clamp(0.0, 1.5),
+                  min: 0.0,
+                  max: 1.5,
+                  divisions: 30,
+                  onChanged: (v) => notifier.updateModelConfig(model.id, temperature: v),
+                ),
+                Row(
+                  children: [
+                    Text(
+                      'Top-K (${model.topK == 1 ? "greedy / tools" : "sampling"}):',
+                      style: TextStyle(fontSize: 11.5, color: tokens.textSecondary),
+                    ),
+                    const Spacer(),
+                    DropdownButton<int>(
+                      value: const [1, 16, 40, 64].contains(model.topK) ? model.topK : 40,
+                      isDense: true,
+                      underline: const SizedBox.shrink(),
+                      items: const [
+                        DropdownMenuItem(value: 1, child: Text('1 (Greedy · Tools)')),
+                        DropdownMenuItem(value: 16, child: Text('16')),
+                        DropdownMenuItem(value: 40, child: Text('40')),
+                        DropdownMenuItem(value: 64, child: Text('64')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) notifier.updateModelConfig(model.id, topK: v);
+                      },
+                    ),
+                  ],
+                ),
+                if (model.supportsThinking)
+                  SwitchListTile.adaptive(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Thinking mode (цепочка рассуждений)',
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                    ),
+                    value: model.enableThinking,
+                    onChanged: (v) =>
+                        notifier.updateModelConfig(model.id, enableThinking: v),
+                  ),
+                if (model.supportsMtp)
+                  SwitchListTile.adaptive(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'MTP (Multi-Token Prediction)',
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      model.updateInfo ?? 'Ускорение декодирования на совместимых Gemma 4 артефактах',
+                      style: TextStyle(fontSize: 10, color: tokens.textSecondary),
+                    ),
+                    value: model.enableMtp,
+                    onChanged: (v) =>
+                        notifier.updateModelConfig(model.id, enableMtp: v),
+                  ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    icon: Icon(AppIcons.zap, size: 13, color: tokens.accent),
+                    label: const Text(
+                      'Запустить бенчмарк CPU vs GPU',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                    onPressed: () =>
+                        showModelBenchmarkSheet(context, initialModel: model),
+                  ),
+                ),
+              ],
+
               // Chat Specific Settings (Rust LLM Engine: Context, Max Output, KV Cache, Hybrid mmap)
-              if (model.type == LocalModelType.chatGguf ||
-                  model.type == LocalModelType.visionGguf ||
-                  model.type == LocalModelType.uncensoredGguf) ...[
+              if (!model.isLiteRtLm &&
+                  !model.isBuiltInAi &&
+                  (model.type == LocalModelType.chatGguf ||
+                      model.type == LocalModelType.visionGguf ||
+                      model.type == LocalModelType.uncensoredGguf)) ...[
                 Row(
                   children: [
                     Text(

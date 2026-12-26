@@ -220,15 +220,19 @@ class GenerationParams {
   const GenerationParams({
     this.temperature = 0.7,
     this.topP = 1.0,
+    this.topK,
     this.maxTokens = 8192,
     this.frequencyPenalty = 0.0,
     this.presencePenalty = 0.0,
     this.systemPrompt,
     this.reasoningEffort = 'auto',
+    this.enableThinking,
   });
 
   final double temperature;
   final double topP;
+  /// Optional top-k sampling limit (e.g. `1` for greedy tool calling on edge SLMs).
+  final int? topK;
   final int maxTokens;
   final double frequencyPenalty;
   final double presencePenalty;
@@ -236,43 +240,53 @@ class GenerationParams {
 
   /// off | auto | low | medium | high. auto means the request omits the field.
   final String reasoningEffort;
+  /// Explicit thinking toggle for on-device reasoning models (Gemma 4 / Qwen3 / DeepSeek-R1).
+  final bool? enableThinking;
 
   Map<String, dynamic> toJson() => {
     'temperature': temperature,
     'topP': topP,
+    if (topK != null) 'topK': topK,
     'maxTokens': maxTokens,
     'frequencyPenalty': frequencyPenalty,
     'presencePenalty': presencePenalty,
     'systemPrompt': systemPrompt,
     'reasoningEffort': reasoningEffort,
+    if (enableThinking != null) 'enableThinking': enableThinking,
   };
 
   factory GenerationParams.fromJson(Map<String, dynamic> json) =>
       GenerationParams(
         temperature: (json['temperature'] as num?)?.toDouble() ?? 0.7,
         topP: (json['topP'] as num?)?.toDouble() ?? 1.0,
+        topK: (json['topK'] as num?)?.toInt(),
         maxTokens: (json['maxTokens'] as num?)?.toInt() ?? 8192,
         frequencyPenalty: (json['frequencyPenalty'] as num?)?.toDouble() ?? 0.0,
         presencePenalty: (json['presencePenalty'] as num?)?.toDouble() ?? 0.0,
         systemPrompt: json['systemPrompt'] as String?,
         reasoningEffort: json['reasoningEffort'] as String? ?? 'auto',
+        enableThinking: json['enableThinking'] as bool?,
       );
 
   GenerationParams copyWith({
     double? temperature,
     double? topP,
+    int? topK,
     int? maxTokens,
     double? frequencyPenalty,
     double? presencePenalty,
     String? systemPrompt,
     String? reasoningEffort,
+    bool? enableThinking,
   }) => GenerationParams(
     temperature: temperature ?? this.temperature,
     topP: topP ?? this.topP,
+    topK: topK ?? this.topK,
     maxTokens: maxTokens ?? this.maxTokens,
     frequencyPenalty: frequencyPenalty ?? this.frequencyPenalty,
     presencePenalty: presencePenalty ?? this.presencePenalty,
     systemPrompt: systemPrompt ?? this.systemPrompt,
     reasoningEffort: reasoningEffort ?? this.reasoningEffort,
+    enableThinking: enableThinking ?? this.enableThinking,
   );
 }

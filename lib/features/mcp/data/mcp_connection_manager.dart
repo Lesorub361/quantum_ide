@@ -73,6 +73,7 @@ class McpConnectionManager {
     this.getHeaders,
     this.resolveStdio,
     this.rootsProvider,
+    this.confirmToolCall,
   });
 
   /// Called whenever a server's status/tools change (drives UI dots).
@@ -83,6 +84,14 @@ class McpConnectionManager {
 
   /// Optional async loader for encrypted auth headers (HTTP/SSE) or env vars (stdio).
   final Future<Map<String, String>> Function(String serverId)? getHeaders;
+
+  /// Optional approval hook invoked before executing an external MCP tool call.
+  /// Returns `false` to block execution cleanly with an explanatory error.
+  final Future<bool> Function({
+    required McpServer server,
+    required String toolName,
+    required Map<String, dynamic> arguments,
+  })? confirmToolCall;
 
   /// Optional platform-aware resolver for stdio MCP servers (e.g. Android PRoot vs Desktop).
   final Future<StdioServerParameters> Function(
@@ -476,6 +485,17 @@ class McpConnectionManager {
     final client = _clients[serverId];
     if (client == null) {
       throw StateError('MCP server "$serverId" is not connected.');
+    }
+    final server = _connections[serverId]?.server;
+    if (server != null && confirmToolCall != null) {
+      final allowed = await confirmToolCall!(
+        server: server,
+        toolName: toolName,
+        arguments: args,
+      );
+      if (!allowed) {
+        throw StateError('Вызов MCP-инструмента "$toolName" отклонён пользователем.');
+      }
     }
     final timeout = _connections[serverId]?.server.transport == 'stdio'
         ? _stdioOperationTimeout

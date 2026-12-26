@@ -248,10 +248,20 @@ class EdgeAiService {
     LocalModelInfo model,
     ChatRequest request,
   ) async* {
+    if (model.isEmbeddingModel) {
+      yield const StreamErrorEvent(
+        'EmbeddingGemma-2 — это модель векторных эмбеддингов (RAG), а не чат-LLM. Используйте её для семантического поиска.',
+      );
+      return;
+    }
     if (_loadedModelId != model.id || _activeModel == null) {
+      final preferGpu = model.preferredAccelerator != 'cpu' &&
+          (model.preferredAccelerator == 'gpu' ||
+              model.preferredAccelerator == 'auto' ||
+              model.gpuLayers > 0);
       final ok = model.isBuiltInAi
           ? await loadBuiltInAi(model)
-          : await loadLiteRtModel(model, preferGpu: model.gpuLayers > 0);
+          : await loadLiteRtModel(model, preferGpu: preferGpu);
       if (!ok || _activeModel == null) {
         yield StreamErrorEvent(
           _lastLoadError ?? 'Не удалось загрузить модель ${model.name}.',
@@ -330,17 +340,23 @@ class EdgeAiService {
     _isGenerating = true;
 
     try {
-      final canThink = model.isLiteRtLm &&
-          (model.name.toLowerCase().contains('gemma-4') ||
-              model.name.toLowerCase().contains('deepseek') ||
-              model.name.toLowerCase().contains('qwen3'));
+      final modelSupportsThinking = model.isLiteRtLm && model.supportsThinking;
+      final effectiveThinking = modelSupportsThinking &&
+          (request.params.enableThinking ?? model.enableThinking);
+      // Mirror Edge Gallery's AgentChatSamplingParamsManager: greedy TopK=1
+      // when running tool-calling turns unless explicitly overridden.
+      final effectiveTopK = request.params.topK ??
+          (request.tools.isNotEmpty ? 1 : model.topK);
       chat = await engine.openChat(
-        temperature: request.params.temperature.clamp(0.05, 1.5),
+        temperature: request.params.temperature.clamp(0.0, 1.5),
         topP: request.params.topP.clamp(0.1, 1.0),
-        maxOutputTokens: model.maxOutputTokens.clamp(256, 4096),
+        topK: effectiveTopK.clamp(1, 128),
+        maxOutputTokens:
+            (request.params.maxTokens > 0 ? request.params.maxTokens : model.maxOutputTokens)
+                .clamp(64, 4096),
         systemInstruction: sysParts.isNotEmpty ? sysParts.join('\n\n') : null,
         tools: model.isLiteRtLm ? edgeTools : const [],
-        enableThinking: canThink,
+        enableThinking: effectiveThinking,
         supportImage: model.isLiteRtLm && firstImageBytes != null,
       );
 
