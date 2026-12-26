@@ -10,6 +10,7 @@ import 'package:quantum_ide/core/storage/prefs_provider.dart';
 import 'package:quantum_ide/features/local_models/data/edge_ai_service.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_engine.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
+import 'package:quantum_ide/features/providers/domain/ai_provider.dart';
 
 /// Aggregated statistics for a single benchmark series (min / avg / max).
 class BenchmarkMetricStats {
@@ -324,11 +325,11 @@ class ModelBenchmarkRunner {
                   enableThinking: false,
                 ),
                 req,
+                allowAutoLoad: true,
               )
-            : LocalLlamaNativeService.instance.streamChat(
-                model.copyWith(maxOutputTokens: safeMaxTokens),
-                req,
-              );
+            : LocalAIProvider(
+                activeModel: model.copyWith(maxOutputTokens: safeMaxTokens),
+              ).streamMessage(req);
 
         await for (final ev in stream) {
           if (cancelToken?.isCancelled ?? false) break;

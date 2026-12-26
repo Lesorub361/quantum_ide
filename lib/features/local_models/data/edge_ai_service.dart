@@ -244,10 +244,15 @@ class EdgeAiService {
   }
 
   /// Streams a chat/agent turn using either LiteRT-LM (`.litertlm`) or Built-in OS AI.
+  ///
+  /// When [allowAutoLoad] is `false` (default for Chat), the model MUST already
+  /// be loaded via Settings → Локальные модели so chat never silently allocates
+  /// gigabytes of RAM behind the user's back.
   Stream<ChatStreamEvent> streamChat(
     LocalModelInfo model,
-    ChatRequest request,
-  ) async* {
+    ChatRequest request, {
+    bool allowAutoLoad = false,
+  }) async* {
     if (model.isEmbeddingModel) {
       yield const StreamErrorEvent(
         'EmbeddingGemma-2 — это модель векторных эмбеддингов (RAG), а не чат-LLM. Используйте её для семантического поиска.',
@@ -255,6 +260,12 @@ class EdgeAiService {
       return;
     }
     if (_loadedModelId != model.id || _activeModel == null) {
+      if (!allowAutoLoad) {
+        yield StreamErrorEvent(
+          'Модель «${model.name}» не загружена в ОЗУ. Откройте «Локальные модели», выберите параметры и нажмите «Загрузить в ОЗУ».',
+        );
+        return;
+      }
       final preferGpu = model.preferredAccelerator != 'cpu' &&
           (model.preferredAccelerator == 'gpu' ||
               model.preferredAccelerator == 'auto' ||
@@ -271,12 +282,41 @@ class EdgeAiService {
     }
 
     final engine = _activeModel!;
+    final effectiveCtx = model.contextSize.clamp(512, 8192);
+    final outputReserve =
+        (request.params.maxTokens > 0 ? request.params.maxTokens : model.maxOutputTokens)
+            .clamp(256, (effectiveCtx ~/ 3).clamp(256, 2048));
+    // Compact tool schemas first so we accurately reserve budget for them.
+    final maxTools = effectiveCtx <= 4096 ? 6 : 12;
+    final edgeTools = [
+      for (final t in request.tools.take(maxTools))
+        Tool(
+          name: t.name,
+          description: t.description.length > 140
+              ? '${t.description.substring(0, 140)}…'
+              : t.description,
+          parameters: t.parameters,
+        ),
+    ];
+    final toolsChars = edgeTools.isEmpty
+        ? 0
+        : edgeTools.fold<int>(
+            0,
+            (sum, t) =>
+                sum + t.name.length + t.description.length + jsonEncode(t.parameters).length + 32,
+          );
+    // Conservative ~2.7 chars/token budget for multilingual Russian/code inputs so
+    // LiteRT-LM never throws ContextLimitException (`11180 >= 4096`).
+    final totalInputBudgetChars =
+        (((effectiveCtx - outputReserve) * 2.7).round() - toolsChars)
+            .clamp(1200, 18000);
+
     final sysParts = <String>[];
     if (request.params.systemPrompt != null &&
         request.params.systemPrompt!.trim().isNotEmpty) {
       sysParts.add(request.params.systemPrompt!.trim());
     }
-    final historyBuf = StringBuffer();
+    final historyTurns = <String>[];
     ChatMessage? lastUser;
     for (final m in request.messages) {
       if (m.role == MessageRole.system) {
@@ -284,33 +324,53 @@ class EdgeAiService {
         if (t.isNotEmpty) sysParts.add(t);
       } else if (m.role == MessageRole.user) {
         if (lastUser != null && lastUser.content.trim().isNotEmpty) {
-          historyBuf.writeln('User: ${lastUser.content.trim()}');
+          final txt = lastUser.content.trim();
+          historyTurns.add('User: ${txt.length > 900 ? '${txt.substring(0, 900)}…' : txt}');
         }
         lastUser = m;
       } else if (m.role == MessageRole.assistant) {
         final t = m.content.trim();
         if (t.isNotEmpty) {
-          historyBuf.writeln('Assistant: $t');
+          historyTurns.add('Assistant: ${t.length > 900 ? '${t.substring(0, 900)}…' : t}');
         }
       } else if (m.role == MessageRole.tool) {
         final t = m.content.trim();
         if (t.isNotEmpty) {
-          final clipped = t.length > 1800 ? '${t.substring(0, 1800)}…' : t;
-          historyBuf.writeln('[Tool ${m.toolName ?? 'tool'}]: $clipped');
+          final clipped = t.length > 700 ? '${t.substring(0, 700)}…' : t;
+          historyTurns.add('[Tool ${m.toolName ?? 'tool'}]: $clipped');
         }
       }
     }
-    if (historyBuf.isNotEmpty) {
-      final hist = historyBuf.toString().trim();
-      final capped =
-          hist.length > 4000 ? hist.substring(hist.length - 4000) : hist;
-      sysParts.add('Recent conversation:\n$capped');
-    }
 
-    final promptText = lastUser?.content.trim() ?? '';
+    var promptText = lastUser?.content.trim() ?? '';
     if (promptText.isEmpty) {
       yield const StreamDoneEvent('stop');
       return;
+    }
+    final promptCap = (totalInputBudgetChars * 0.65).round().clamp(600, 10000);
+    if (promptText.length > promptCap) {
+      promptText = '${promptText.substring(0, promptCap)}\n…[truncated for local ctx]';
+    }
+
+    var systemText = sysParts.join('\n\n').trim();
+    final sysCap = (totalInputBudgetChars * 0.35).round().clamp(400, 3200);
+    if (systemText.length > sysCap) {
+      systemText = systemText.substring(0, sysCap);
+    }
+
+    var remainingForHistory =
+        (totalInputBudgetChars - promptText.length - systemText.length)
+            .clamp(0, 6000);
+    final keptHistory = <String>[];
+    for (var i = historyTurns.length - 1; i >= 0; i--) {
+      final line = historyTurns[i];
+      if (line.length + 1 > remainingForHistory) break;
+      keptHistory.insert(0, line);
+      remainingForHistory -= line.length + 1;
+    }
+    if (keptHistory.isNotEmpty) {
+      final block = 'Recent conversation:\n${keptHistory.join('\n')}';
+      systemText = systemText.isEmpty ? block : '$systemText\n\n$block';
     }
 
     Uint8List? firstImageBytes;
@@ -323,15 +383,6 @@ class EdgeAiService {
         } catch (_) {}
       }
     }
-
-    final edgeTools = [
-      for (final t in request.tools.take(16))
-        Tool(
-          name: t.name,
-          description: t.description,
-          parameters: t.parameters,
-        ),
-    ];
 
     InferenceChat? chat;
     final sw = Stopwatch()..start();
@@ -351,10 +402,8 @@ class EdgeAiService {
         temperature: request.params.temperature.clamp(0.0, 1.5),
         topP: request.params.topP.clamp(0.1, 1.0),
         topK: effectiveTopK.clamp(1, 128),
-        maxOutputTokens:
-            (request.params.maxTokens > 0 ? request.params.maxTokens : model.maxOutputTokens)
-                .clamp(64, 4096),
-        systemInstruction: sysParts.isNotEmpty ? sysParts.join('\n\n') : null,
+        maxOutputTokens: outputReserve,
+        systemInstruction: systemText.isNotEmpty ? systemText : null,
         tools: model.isLiteRtLm ? edgeTools : const [],
         enableThinking: effectiveThinking,
         supportImage: model.isLiteRtLm && firstImageBytes != null,

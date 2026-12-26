@@ -2200,19 +2200,24 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     } catch (_) {}
     try {
       final localModels = ref.read(localModelStoreProvider).models;
+      final liveLoadedId = LocalLlamaNativeService.instance.loadedModelId ??
+          EdgeAiService.instance.loadedModelId;
       for (final lm in localModels) {
-        final readyBuiltIn =
-            lm.isBuiltInAi && EdgeAiService.instance.isBuiltInReady;
+        final isActuallyLoaded =
+            (liveLoadedId != null && liveLoadedId == lm.id) || lm.isLoadedInRam;
+        // Chat dropdown intentionally shows ONLY models currently loaded in RAM
+        // via «Локальные модели», never auto-loading unloaded files behind the user's back.
         if (lm.type == LocalModelType.imageModel ||
-            (!lm.isDownloaded && !readyBuiltIn)) continue;
+            lm.isEmbeddingModel ||
+            !isActuallyLoaded) {
+          continue;
+        }
         final optId = 'local-gguf:${lm.id}';
         if (!seen.add(optId)) continue;
         out.add(
           RoxumModelOption(
             id: optId,
-            name: lm.isBuiltInAi
-                ? '${lm.name} (OS AI)'
-                : (lm.isLiteRtLm ? '${lm.name} (LiteRT-LM)' : '${lm.name} (Offline)'),
+            name: '● ${lm.name} (${lm.engineBadge})',
             provider: lm.isBuiltInAi
                 ? 'Gemini Nano / OS'
                 : (lm.isLiteRtLm ? 'Google LiteRT-LM' : 'Local GGUF'),
@@ -2223,13 +2228,15 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             isFree: true,
             metadata: RoxumModelMetadata(
               contextLength: lm.contextSize,
+              maxOutputTokens: lm.maxOutputTokens,
               supportsTools: true,
               supportsVision: lm.isVision,
               supportsCoding: lm.name.toLowerCase().contains('coder') ||
                   lm.name.toLowerCase().contains('deepseek') ||
-                  lm.name.toLowerCase().contains('qwen'),
+                  lm.name.toLowerCase().contains('qwen') ||
+                  lm.name.toLowerCase().contains('gemma-4'),
               isFree: true,
-              displayName: '${lm.name} (Offline)',
+              displayName: '● ${lm.name} (${lm.engineBadge})',
             ),
           ),
         );
@@ -2995,7 +3002,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       // Keep messages[0] byte-identical across turns (including Plan -> Agent
       // transitions) to maximize provider KV prompt caching (85-95% cache hit).
       final sessionId = state.currentSessionId;
-      final promptKind = isToolMode ? 'tool' : 'ask';
+      final isLocalOnDevice = model.method == RoxumToolCallingMethod.localGguf;
+      final promptKind = isToolMode
+          ? (isLocalOnDevice ? 'local_tool' : 'tool')
+          : (isLocalOnDevice ? 'local_ask' : 'ask');
       final activePersonaId = state.activePersonaId;
       CustomAiBotPersona? activePersona;
       if (activePersonaId != null && activePersonaId.isNotEmpty) {
@@ -3014,6 +3024,23 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           '$sessionId::$promptKind::$workspace::$personaKey::$skillsRev::${deferredMcpCatalog.hashCode}';
       var systemPrompt = _sessionFrozenSystemPrompt[promptCacheKey];
       if (systemPrompt == null) {
+        if (isLocalOnDevice) {
+          // Compact ~180-token prompt tailored for 4K–8K on-device models so
+          // cloud-sized `agent_system.md` + repo map never cause ContextLimitException.
+          final wsLine = workspace.isNotEmpty ? 'Workspace: $workspace.' : '';
+          final actLine = (activeFilePath != null && activeFilePath.isNotEmpty)
+              ? 'Active file: $activeFilePath.'
+              : '';
+          systemPrompt = [
+            'You are QuantumIDE offline coding assistant.',
+            wsLine,
+            actLine,
+            isToolMode
+                ? 'Use concise tool calls (readFile, writeFile, editFile, listFiles, grepInFiles, runCommand) when modifying files. Answer briefly and directly.'
+                : 'Answer concisely and directly with clean code.',
+          ].where((s) => s.isNotEmpty).join(' ');
+          _sessionFrozenSystemPrompt[promptCacheKey] = systemPrompt;
+        } else {
         final staticRules = _loadStaticProjectRules(workspace);
         final learnedRules = RoxumLearnedRules.loadGlobalRulesBlock();
         String repoMapBlock = '';
@@ -3058,6 +3085,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         }
         systemPrompt = buf.toString();
         _sessionFrozenSystemPrompt[promptCacheKey] = systemPrompt;
+        }
       }
 
       // Dynamic per-turn context goes into `<turn_context>` inside the current
@@ -3066,13 +3094,14 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       if (activeFilePath != null && activeFilePath.isNotEmpty) {
         turnContextParts.add('Active editor file: $activeFilePath');
       }
-      final matchedSkillsBlock = isToolMode
-          ? RoxumSkillLoader.buildMatchedSkillsBlock(
-              workspace: workspace,
-              userPrompt: trimmed,
-              activeFilePath: activeFilePath,
-            ).trim()
-          : '';
+      final matchedSkillsBlock =
+          (isToolMode && !(isLocalOnDevice && model.contextWindowTokens <= 4096))
+              ? RoxumSkillLoader.buildMatchedSkillsBlock(
+                  workspace: workspace,
+                  userPrompt: trimmed,
+                  activeFilePath: activeFilePath,
+                ).trim()
+              : '';
       if (matchedSkillsBlock.isNotEmpty) {
         turnContextParts.add(matchedSkillsBlock);
       }
@@ -3885,7 +3914,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   int _contextBudgetChars(RoxumModelOption model) {
     final window = model.contextWindowTokens;
     if (model.isLocalModel) {
-      return (window * 2.0).round().clamp(12000, 96000);
+      return (window * 1.9).round().clamp(3000, 96000);
     }
     return (window * 2.4).round().clamp(16000, 600000);
   }
@@ -4098,8 +4127,15 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           'Повторите запрос (агент автоматически сбрасывает несовместимые поля) '
           'или проверьте доступность модели в окне «Лимиты Gemini».';
     }
-    if (lower.contains('resource_exhausted') ||
-        lower.contains('quota exceeded')) {
+    if (lower.contains('contextlimitexception') ||
+        lower.contains('exceeding the maximum number of tokens')) {
+      return '$message\n\nПревышен лимит контекста локальной модели. '
+          'Нажмите «Сжать», создайте новый чат или переключитесь на режим Ask / более короткий промпт.';
+    }
+    if (!lower.contains('litert-lm') &&
+        !lower.contains('contextlimitexception') &&
+        (lower.contains('resource_exhausted') ||
+            lower.contains('quota exceeded'))) {
       return '$message\n\nИсчерпана квота Gemini (429 RESOURCE_EXHAUSTED). '
           'Нажмите на чип «RPM» / «429» в панели контекста, чтобы увидеть '
           'таймер сброса и переключиться на другую доступную модель.';
@@ -4220,11 +4256,21 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       'captureUiPreview',
     };
 
+    final isLocalModel = model.method == RoxumToolCallingMethod.localGguf;
+    const localCoreTools = {
+      'readFile',
+      'writeFile',
+      'editFile',
+      'listFiles',
+      'grepInFiles',
+      'runCommand',
+    };
     for (final spec in openAiSpecs) {
       final fn = spec['function'];
       if (fn is! Map) continue;
       final name = fn['name']?.toString() ?? '';
       if (name.isEmpty) continue;
+      if (isLocalModel && !localCoreTools.contains(name)) continue;
       final isDestructive = isAgenticWriteTool(name) || name == 'runCommand';
       if (readOnlyOnly &&
           (isDestructive || planBlockedTools.contains(name))) {

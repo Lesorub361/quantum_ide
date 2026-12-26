@@ -146,7 +146,7 @@ class LocalModelInfo {
           : const [ModelAccelerator.cpu],
     };
     return ModelBackendSpec(
-      runtimeType: runtime,
+      engineType: runtime,
       accelerators: accels,
       visionAccelerator: visionAccelerator != null
           ? ModelAccelerator.fromString(visionAccelerator)

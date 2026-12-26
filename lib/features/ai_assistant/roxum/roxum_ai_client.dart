@@ -170,7 +170,7 @@ class RoxumModelOption {
 
   /// Exact context window in tokens reported by the provider or reference catalog.
   int get contextWindowTokens =>
-      resolvedMetadata.contextLength ?? (isLocalModel ? 32768 : 131072);
+      resolvedMetadata.contextLength ?? (isLocalModel ? 4096 : 131072);
 
   /// Max output completion tokens reported by the provider or catalog.
   int get maxOutputTokens => resolvedMetadata.maxOutputTokens ?? 16384;

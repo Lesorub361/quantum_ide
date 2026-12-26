@@ -81,7 +81,7 @@ class ModelUpdateSpec {
 /// Unified runtime & hardware specification for a local model.
 class ModelBackendSpec {
   const ModelBackendSpec({
-    required this.runtimeType,
+    required this.engineType,
     this.accelerators = const [ModelAccelerator.cpu],
     this.visionAccelerator,
     this.audioAccelerator,
@@ -96,7 +96,7 @@ class ModelBackendSpec {
     this.update,
   });
 
-  final ModelRuntimeType runtimeType;
+  final ModelRuntimeType engineType;
   final List<ModelAccelerator> accelerators;
   final ModelAccelerator? visionAccelerator;
   final ModelAccelerator? audioAccelerator;

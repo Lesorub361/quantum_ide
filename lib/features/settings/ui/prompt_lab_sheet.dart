@@ -173,6 +173,24 @@ class _PromptLabSheetState extends ConsumerState<PromptLabSheet> {
         cancelToken: token,
       );
 
+      if (!model.isLiteRtLm && !model.isBuiltInAi) {
+        final native = LocalLlamaNativeService.instance;
+        if (native.loadedModelPath != model.effectiveFilePath) {
+          final ok = await native.loadModel(
+            model.copyWith(maxOutputTokens: _maxTokens),
+          );
+          if (!ok) {
+            if (mounted) {
+              setState(() {
+                _error = native.lastLoadError ??
+                    'Не удалось загрузить GGUF в Rust LLM.';
+              });
+            }
+            return;
+          }
+        }
+      }
+
       final stream = (model.isLiteRtLm || model.isBuiltInAi)
           ? EdgeAiService.instance.streamChat(
               model.copyWith(
@@ -183,11 +201,11 @@ class _PromptLabSheetState extends ConsumerState<PromptLabSheet> {
                 enableThinking: _enableThinking,
               ),
               req,
+              allowAutoLoad: true,
             )
-          : LocalLlamaNativeService.instance.streamChat(
-              model.copyWith(maxOutputTokens: _maxTokens),
-              req,
-            );
+          : LocalAIProvider(
+              activeModel: model.copyWith(maxOutputTokens: _maxTokens),
+            ).streamMessage(req);
 
       await for (final ev in stream) {
         if (!mounted || token.isCancelled) break;

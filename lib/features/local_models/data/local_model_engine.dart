@@ -662,31 +662,16 @@ class LocalAIProvider implements AIProvider {
       }
     }
 
-    // Ensure model is loaded into our embedded Rust LLM engine with current config
+    // Ensure model is already loaded via Settings (unless auto-load is explicit).
     final native = LocalLlamaNativeService.instance;
-    final needsReload =
-        native.loadedModelPath != effectivePath ||
-        native.loadedContextSize != model.contextSize.clamp(512, 32768) ||
-        native.loadedKvCacheType != model.kvCacheType ||
-        native.loadedUseMmap != model.useMmap ||
-        native.loadedFlashAttention != model.flashAttention ||
-        native.loadedCpuMoe != model.cpuMoe;
-    if (needsReload) {
-      final success = await native.loadModel(
-        model.copyWith(filePath: effectivePath),
+    final isLoadedHere = native.loadedModelPath == effectivePath;
+    if (!isLoadedHere) {
+      yield StreamErrorEvent(
+        'Модель «${model.name}» не загружена в ОЗУ. Откройте «Локальные модели», настройте контекст / KV-кэш / потоки и нажмите «Загрузить в ОЗУ».',
       );
-      if (!success) {
-        final reason = native.lastLoadError;
-        yield StreamErrorEvent(
-          reason != null && reason.isNotEmpty
-              ? 'Rust LLM не смог загрузить модель: $reason'
-              : 'Failed to load GGUF model into Rust LLM engine. Try lowering Context Window or switching KV Cache to Q4_0.',
-        );
-        return;
-      }
-    } else {
-      await native.clearContext();
+      return;
     }
+    await native.clearContext();
 
     final effectiveCtx = native.loadedContextSize > 0
         ? native.loadedContextSize
