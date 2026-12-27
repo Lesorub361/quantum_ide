@@ -1,25 +1,25 @@
 {
-  "versionCode": 9091,
-  "versionName": "2.9.1",
-  "notes": "## 2.9.1 — Все 3 локальных ИИ-движка: Rust GGUF + Google LiteRT-LM (Gemma 4 E2B) + Gemini Nano\n- **Добавлен Google LiteRT-LM (`flutter_edge_ai_litertlm`)**: запуск `.litertlm`-моделей с автовыбором ускорителя (**GPU OpenCL** → мягкий fallback на CPU), поддержкой **Vision, thinking и нативного tool calling**. В каталоге вкладка **«Google AI Edge»**: `gemma-4-E2B-it.litertlm` (`2.31 ГБ`), `Qwen2.5-1.5B-Instruct` (`1.49 ГБ`), `Qwen3-0.6B` (`585 МБ`), `DeepSeek-R1-Distill-Qwen-1.5B` (`1.71 ГБ`).\n- **Добавлен встроенный системный ИИ (`flutter_edge_ai_builtin_ai`)**: **Gemini Nano** через Android AICore / ML Kit GenAI (0 МБ скачивания на Pixel/флагманах), Apple Foundation Models (iOS/macOS), Phi Silica (Windows), Prompt API (Chrome) — с автоматической безопасной проверкой доступности.\n- **Сохранён встроенный Rust LLM (`llama-cpp-2`)**: для всех GGUF-моделей (`Qwen2.5-Coder 0.5B/1.5B/3B` и др.).\n- На каждой карточке теперь отображается значок движка (**`RUST GGUF`** / **`LITERT-LM`** / **`GEMINI NANO`**) и активный ускоритель (`GPU` / `CPU` / `OS / NPU`). `minSdk` поднят до `30` (Android 11+, требование LiteRT-LM).",
+  "versionCode": 9094,
+  "versionName": "2.9.4",
+  "notes": "## 2.9.4 — Кластер llama.cpp (PrivateLM), OpenAI-сервер и улучшения Google AI Edge\n- **Удалён встроенный Rust LLM-движок** (`quantum_llm` / `llama-cpp-2` / `qc_llm_*`): оставлены **Google AI Edge (LiteRT-LM + Gemini Nano)**, **Ollama** и новый нативный **llama.cpp (`llama_flutter_android`)**.\n- **Интегрирован `llama_flutter_android` v0.3.0 (MIT)** из PrivateLM с **Vulkan GPU**, нативным **Vision (`mtmd`)** и **распределённым инференсом (`GGML_RPC`)** на нескольких устройствах.\n- **Переработаны `LocalClusterService` и экран кластера**: QR-пейринг (`privatelm://worker`), обнаружение по LAN/NSD, фоновый worker-режим, телеметрия и распределение слоёв, сохранена поддержка Desktop/PRoot `llama-server` + `rpc-server`.\n- **Чисто-Dart OpenAI-совместимый HTTP-сервер** (`LocalOpenAiServer`): раздаёт загруженные GGUF или Google AI Edge модели с привязкой к LAN и автогенерируемым Bearer API-ключом.\n- **Порты из Google AI Edge Gallery**: `LocalTokenEstimator` (кириллица/CJK), `LocalContextCompactor` (автосуммаризация 75% и обрезка 90%), `DownloadAuthError` + поддержка HuggingFace-токена и 4 новые модели (`Gemma-4-E4B-it`, `Gemma3-1B-IT`, `Gemma-3n-E2B-it`, `MobileActions-270M`).\n- **CI**: исправлены таргеты macOS (14.0) и iOS (`#available(iOS 16.0, *)` для `recommendedMaxWorkingSetSize`).",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.1/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.4/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.1/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.4/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.1/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.4/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.1/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.4/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
