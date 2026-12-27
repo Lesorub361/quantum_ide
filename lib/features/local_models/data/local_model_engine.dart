@@ -425,7 +425,9 @@ class LocalLlamaNativeService {
               const estTotalLayers = 32;
               final usableBytes = (free * 0.72).round();
               final perLayerBytes = max(1, (fileSizeBytes + visionBytes) ~/ estTotalLayers);
-              final partial = (usableBytes ~/ perLayerBytes).clamp(0, min(model.gpuLayers, gpu.recommendedGpuLayers));
+              final partial = (usableBytes ~/ perLayerBytes)
+                  .clamp(0, min(model.gpuLayers, gpu.recommendedGpuLayers))
+                  .toInt();
               if (partial >= 4) {
                 safeGpuLayers = partial;
                 LogService.log(
@@ -464,7 +466,8 @@ class LocalLlamaNativeService {
                   final perLayerMib = max(1, modelMib / estTotalLayers);
                   final partial = (usableMib / perLayerMib)
                       .floor()
-                      .clamp(0, safeGpuLayers);
+                      .clamp(0, safeGpuLayers)
+                      .toInt();
                   LogService.log(
                     '[LlamaCpp] NVIDIA VRAM planner: free=${freeMib}MiB, need=${neededMib}MiB '
                     '-> splitting $partial layers on GPU and rest in RAM.',

@@ -210,6 +210,16 @@ const _mcpCatalog = <_McpCatalogEntry>[
     tags: ['microsoft', 'docs', 'typescript'],
   ),
   _McpCatalogEntry(
+    id: 'preset_coss_ui_mcp',
+    name: 'coss ui MCP (Design System)',
+    description:
+        'On-demand coss ui components, props, install commands & Tailwind tokens (Zoot01/coss-ui-mcp).',
+    url: 'coss-ui-mcp',
+    transport: 'stdio',
+    category: 'dev',
+    tags: ['ui', 'design', 'coss', 'tailwind', 'local'],
+  ),
+  _McpCatalogEntry(
     id: 'preset_cloudflare_docs',
     name: 'Cloudflare Docs',
     description: '',
@@ -262,6 +272,21 @@ const _mcpComponents = <_McpComponentSpec>[
     packageName: '@modelcontextprotocol/server-github',
     checkCommand: 'npm list -g --depth=0 @modelcontextprotocol/server-github',
     installCommand: 'npm install -g @modelcontextprotocol/server-github',
+  ),
+  _McpComponentSpec(
+    id: 'coss-ui-mcp',
+    catalogId: 'preset_coss_ui_mcp',
+    name: 'coss ui MCP',
+    packageName: 'Zoot01/coss-ui-mcp',
+    checkCommand: 'command -v coss-ui-mcp',
+    installCommand:
+        r'mkdir -p "$HOME/.local/share" "$HOME/.local/bin" && '
+        r'if [ ! -d "$HOME/.local/share/coss-ui-mcp" ]; then '
+        r'git clone --depth 1 https://github.com/Zoot01/coss-ui-mcp.git "$HOME/.local/share/coss-ui-mcp"; '
+        r'else git -C "$HOME/.local/share/coss-ui-mcp" pull --ff-only || true; fi && '
+        r'printf "#!/bin/sh\nexec node \"%s/.local/share/coss-ui-mcp/server.mjs\" \"\$@\"\n" "$HOME" > "$HOME/.local/bin/coss-ui-mcp" && '
+        r'chmod +x "$HOME/.local/bin/coss-ui-mcp" && '
+        r'(ln -sfn "$HOME/.local/bin/coss-ui-mcp" /usr/local/bin/coss-ui-mcp 2>/dev/null || true)',
   ),
   _McpComponentSpec(
     id: 'firebase',
