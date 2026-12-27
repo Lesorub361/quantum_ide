@@ -184,21 +184,50 @@ class CliAgentModelInfo {
       CliAgentModelInfo(id: 'deepseek-v4-flash', label: 'DeepSeek V4 Flash'),
     ],
     AgentKind.geminiCli => const [
+      CliAgentModelInfo(id: 'auto', label: 'Auto (Gemini CLI)'),
       CliAgentModelInfo(id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro'),
-      CliAgentModelInfo(id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash'),
+      CliAgentModelInfo(id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash'),
+      CliAgentModelInfo(
+        id: 'gemini-3.1-flash-lite',
+        label: 'Gemini 3.1 Flash Lite',
+      ),
     ],
     AgentKind.opencode => const [
       CliAgentModelInfo(
-        id: 'anthropic/claude-sonnet-4-5',
-        label: 'Claude Sonnet 4.5 (Anthropic)',
+        id: 'opencode/big-pickle',
+        label: 'Big Pickle (бесплатно)',
       ),
       CliAgentModelInfo(
-        id: 'openai/gpt-5',
-        label: 'GPT-5 (OpenAI)',
+        id: 'opencode/deepseek-v4.1-flash-free',
+        label: 'DeepSeek V4.1 Flash (бесплатно)',
       ),
       CliAgentModelInfo(
-        id: 'deepseek/deepseek-chat',
-        label: 'DeepSeek Chat',
+        id: 'opencode/flint-v1.1-free',
+        label: 'Flint V1.1 (бесплатно)',
+      ),
+      CliAgentModelInfo(
+        id: 'opencode/hy4-flash-free',
+        label: 'HY4 Flash (бесплатно)',
+      ),
+      CliAgentModelInfo(
+        id: 'opencode/iceman-free',
+        label: 'Iceman (бесплатно)',
+      ),
+      CliAgentModelInfo(
+        id: 'opencode/mimo-v2.6-flash-free',
+        label: 'MiMo V2.6 Flash (бесплатно)',
+      ),
+      CliAgentModelInfo(
+        id: 'opencode/muse-ember-1.1-free',
+        label: 'Muse Ember 1.1 (бесплатно)',
+      ),
+      CliAgentModelInfo(
+        id: 'opencode/nemotron-3.5-lightning-free',
+        label: 'Nemotron 3.5 Lightning (бесплатно)',
+      ),
+      CliAgentModelInfo(
+        id: 'opencode/nemotron-3.5-super-vl-free',
+        label: 'Nemotron 3.5 Super VL (бесплатно)',
       ),
     ],
     AgentKind.codex => const [
@@ -253,6 +282,69 @@ class CliAgentModelInfo {
       }
       if (seen.add(id)) {
         result.add(CliAgentModelInfo(id: id, label: label.isEmpty ? id : label));
+      }
+    }
+    return result;
+  }
+
+  /// Parses `opencode models` stdout (`provider/model` lines).
+  static List<CliAgentModelInfo> parseOpencodeModelsOutput(String raw) {
+    final cleaned = CliAgentCommandBuilder.stripAnsi(raw);
+    final result = <CliAgentModelInfo>[];
+    final seen = <String>{};
+    for (final rawLine in const LineSplitter().convert(cleaned)) {
+      final line = rawLine.trim();
+      if (line.isEmpty ||
+          line.startsWith('ERROR:') ||
+          line.startsWith('WARN:') ||
+          line.startsWith('INFO:') ||
+          line.contains(' ') ||
+          !line.contains('/')) {
+        continue;
+      }
+      if (!RegExp(r'^[A-Za-z0-9._~:\-]+/[A-Za-z0-9._~:/\-]+$').hasMatch(line)) {
+        continue;
+      }
+      if (!seen.add(line)) continue;
+      final slash = line.indexOf('/');
+      final provider = line.substring(0, slash);
+      final model = line.substring(slash + 1);
+      final freeTag = model.endsWith('-free') || model == 'big-pickle'
+          ? ' · бесплатно'
+          : '';
+      result.add(CliAgentModelInfo(id: line, label: '$model ($provider$freeTag)'));
+    }
+    return result;
+  }
+
+  /// Parses `gemini --list-models` stdout (`<id> (<Label>)` header lines).
+  static List<CliAgentModelInfo> parseGeminiModelsOutput(String raw) {
+    final cleaned = CliAgentCommandBuilder.stripAnsi(raw);
+    final result = <CliAgentModelInfo>[];
+    final seen = <String>{};
+    final entryRe = RegExp(r'^([A-Za-z0-9._\-]+)(?:\s+\(([^)]+)\))?$');
+    for (final rawLine in const LineSplitter().convert(cleaned)) {
+      if (rawLine.startsWith(' ') || rawLine.startsWith('\t')) continue;
+      final line = rawLine.trim();
+      if (line.isEmpty ||
+          line.startsWith('Available ') ||
+          line.startsWith('ERROR:') ||
+          line.startsWith('WARN:') ||
+          line.startsWith('Ripgrep ')) {
+        continue;
+      }
+      final m = entryRe.firstMatch(line);
+      if (m == null) continue;
+      final id = m.group(1)!.trim();
+      if (id.isEmpty || id.endsWith(':')) continue;
+      final lbl = (m.group(2) ?? '').trim();
+      if (seen.add(id)) {
+        result.add(
+          CliAgentModelInfo(
+            id: id,
+            label: lbl.isEmpty || lbl == id ? id : '$id ($lbl)',
+          ),
+        );
       }
     }
     return result;
@@ -947,6 +1039,42 @@ class CliAgentCommandBuilder {
       'export PATH="\$HOME/.local/bin:/root/.local/bin:/root/.agy/bin:/root/.antigravity/bin:/root/.gemini/antigravity/bin:/usr/local/bin:/usr/bin:/bin:\$PATH:\$(npm prefix -g 2>/dev/null)/bin:/usr/local/lib/nodejs/bin" '
       'IS_SANDBOX=1';
 
+  /// Repairs `opencode` symlinks broken by PRoot `--link2symlink` hardlinks
+  /// (where `opencode.exe` points to a host-only `/data/data/.../.l2s.*` path).
+  static const String opencodeHealShell =
+      'if ! command -v opencode >/dev/null 2>&1 || [ ! -e "\$(command -v opencode)" ] || [ ! -x "\$(command -v opencode)" ]; then '
+      '_oc_real=\$(find /usr/lib/node_modules/opencode-ai/node_modules /usr/local/lib/node_modules/opencode-ai/node_modules "\$(npm prefix -g 2>/dev/null)/lib/node_modules/opencode-ai/node_modules" -maxdepth 3 -type f \\( -name opencode -o -name \'.l2s.opencode*\' \\) -size +10M 2>/dev/null | head -n 1); '
+      'if [ -n "\$_oc_real" ]; then chmod +x "\$_oc_real" 2>/dev/null || true; ln -sfn "\$_oc_real" /usr/local/bin/opencode 2>/dev/null || true; hash -r; fi; '
+      'fi';
+
+  static bool supportsModelDiscovery(AgentKind kind) =>
+      kind == AgentKind.antigravity ||
+      kind == AgentKind.opencode ||
+      kind == AgentKind.geminiCli;
+
+  /// Qualifies a model ID with OpenCode's expected `<provider>/<model>` prefix
+  /// when binding a QuantumIDE [AiConnection].
+  static String qualifyOpencodeModel(String model, AiConnection? conn) {
+    final trimmed = model.trim();
+    if (trimmed.isEmpty || conn == null) return trimmed;
+    final lowerBase = conn.baseUrl.toLowerCase();
+    String? prefix;
+    if (isOpenRouterConnection(conn)) {
+      prefix = 'openrouter';
+    } else if (lowerBase.contains('deepseek')) {
+      prefix = 'deepseek';
+    } else if (conn.kind == 'anthropic' || lowerBase.contains('anthropic')) {
+      prefix = 'anthropic';
+    } else if (conn.kind == 'gemini' || lowerBase.contains('googleapis.com')) {
+      prefix = 'google';
+    } else if (lowerBase.contains('api.openai.com') || conn.kind == 'openai') {
+      prefix = 'openai';
+    }
+    if (prefix == null) return trimmed;
+    if (trimmed.startsWith('$prefix/')) return trimmed;
+    return '$prefix/$trimmed';
+  }
+
   /// Materializes attachments to files under [workspace] (or temp dir) so
   /// external CLI agents can inspect attached text/images instead of dropping them.
   static Future<String> appendAttachmentsToPrompt({
@@ -1098,28 +1226,28 @@ class CliAgentCommandBuilder {
       note: 'Google-аккаунт Antigravity (5ч и недельный лимит).',
     ),
     AgentKind.claudeCode => (
-      loginCmd: 'claude login',
+      loginCmd: 'claude auth login',
       statusCmd: 'claude auth status',
-      logoutCmd: 'claude logout',
-      note: 'Подписка Claude Pro/Max через `claude login` или подключённый API-провайдер выше.',
+      logoutCmd: 'claude auth logout',
+      note: 'Подписка Claude Pro/Max через `claude auth login` или подключённый API-провайдер выше.',
     ),
     AgentKind.codex => (
-      loginCmd: 'codex login',
+      loginCmd: 'codex login --device-auth',
       statusCmd: 'codex login status',
       logoutCmd: 'codex logout',
-      note: 'Подписка ChatGPT Plus/Pro через `codex login` или подключённый OpenAI-совместимый провайдер.',
+      note: 'Подписка ChatGPT Plus/Pro по коду (`codex login --device-auth`) или подключённый OpenAI-совместимый провайдер.',
     ),
     AgentKind.geminiCli => (
-      loginCmd: 'gemini',
-      statusCmd: null,
+      loginCmd: 'NO_BROWSER=true gemini --skip-trust',
+      statusCmd: 'gemini --list-models',
       logoutCmd: null,
-      note: 'Отдельный Google-вход (своя суточная бесплатная квота) или подключённый Gemini API-ключ.',
+      note: 'Отдельный Google-вход с URL/кодом (NO_BROWSER=true, своя бесплатная квота) или подключённый Gemini API-ключ.',
     ),
     AgentKind.opencode => (
-      loginCmd: 'opencode auth login',
-      statusCmd: 'opencode auth list',
+      loginCmd: '$opencodeHealShell; opencode auth login',
+      statusCmd: '$opencodeHealShell; opencode auth list',
       logoutCmd: null,
-      note: 'Свой вход OpenCode (`opencode auth login`) или любой подключённый провайдер выше.',
+      note: 'Бесплатные модели `opencode/*-free` работают без входа. Для своих ключей — `opencode auth login` или подключённый провайдер выше.',
     ),
     AgentKind.deepseekHarness => (
       loginCmd: null,
@@ -1328,7 +1456,7 @@ class CliAgentCommandBuilder {
     required String extra,
     required bool minimalFallback,
   }) {
-    final args = <String>[];
+    final args = <String>['--skip-trust'];
     if (minimalFallback) {
       if (config.permissionMode == CliPermissionMode.bypass) {
         args.add('--yolo');
@@ -1366,7 +1494,7 @@ class CliAgentCommandBuilder {
     final args = <String>['run'];
     if (!minimalFallback) {
       if (config.useStreamJson) {
-        args.add('--format json');
+        args.add('--format json --thinking');
       }
       args.addAll(config.permissionMode.toOpencodeFlags());
       if (config.model.trim().isNotEmpty) {
@@ -1380,7 +1508,8 @@ class CliAgentCommandBuilder {
       if (extra.isNotEmpty) args.add(extra);
     }
     args.add(quotedPrompt);
-    return 'if ! command -v opencode >/dev/null 2>&1; then echo "OpenCode CLI не найден. Установите его в Пакеты → AI Tools."; exit 1; fi; '
+    return '$opencodeHealShell; '
+        'if ! command -v opencode >/dev/null 2>&1 || [ ! -x "\$(command -v opencode)" ]; then echo "OpenCode CLI не найден. Установите его в Пакеты → AI Tools."; exit 1; fi; '
         'opencode ${args.join(' ')} </dev/null';
   }
 
@@ -1400,6 +1529,7 @@ class CliAgentCommandBuilder {
       args.add('resume');
       args.add(shellQuote(sessionId.trim()));
     }
+    args.add('--skip-git-repo-check');
     if (!minimalFallback) {
       if (config.useStreamJson) {
         args.add('--json');
@@ -1449,12 +1579,14 @@ class CliAgentCommandBuilder {
 /// token telemetry, while falling back cleanly to plain text for non-JSON lines.
 class CliStreamParser {
   final AgentKind kind;
-  CliStreamParser(this.kind);
+  final bool expectJson;
+  CliStreamParser(this.kind, {this.expectJson = false});
 
   String? sessionId;
   String? resolvedModel;
   String? statusHint;
   bool sawJson = false;
+  bool _finalized = false;
   bool resultIsError = false;
   String? resultText;
   String? resultErrorText;
@@ -1481,7 +1613,11 @@ class CliStreamParser {
       if (resultErrorText != null && resultErrorText!.trim().isNotEmpty) {
         return resultErrorText!.trim();
       }
+      return '';
     }
+    // Avoid flashing raw startup warnings or unhandled JSON lines in chat
+    // while waiting for the first structured event.
+    if (expectJson && !_finalized) return '';
     return _plainFallback.toString().trim();
   }
 
@@ -1500,6 +1636,10 @@ class CliStreamParser {
           if (_handleJsonEvent(map)) {
             sawJson = true;
             return true;
+          }
+          // Ignore unrecognized JSON events rather than leaking raw JSON into chat.
+          if (expectJson) {
+            return false;
           }
         }
       } catch (_) {}
@@ -1848,14 +1988,26 @@ class CliStreamParser {
   bool _handleDshEvent(String type, Map<String, dynamic> map) {
     switch (type) {
       case 'session':
-        final sid = map['session_id']?.toString() ?? map['id']?.toString();
+        final sid =
+            map['sessionId']?.toString() ??
+            map['session_id']?.toString() ??
+            map['id']?.toString();
         if (sid != null && sid.isNotEmpty) sessionId = sid;
         statusHint = 'dsh…';
         return true;
 
       case 'status':
-        final s = _extractString(map, const ['status', 'message', 'text']);
+        final s = _extractString(map, const ['phase', 'status', 'message', 'text']);
         if (s != null && s.isNotEmpty) statusHint = 'dsh: $s';
+        final reason = map['reason'];
+        if (reason is Map) {
+          final rMap = Map<String, dynamic>.from(reason);
+          if (rMap['kind']?.toString().toLowerCase() == 'error') {
+            resultIsError = true;
+            final err = _extractString(rMap, const ['error', 'message', 'detail']);
+            if (err != null && err.isNotEmpty) resultErrorText = err;
+          }
+        }
         return true;
 
       case 'thinking':
@@ -1904,11 +2056,24 @@ class CliStreamParser {
         return true;
 
       case 'final':
+        final sid =
+            map['sessionId']?.toString() ?? map['session_id']?.toString();
+        if (sid != null && sid.isNotEmpty) sessionId = sid;
         final resp = _extractString(map, const ['text', 'response', 'result', 'output']);
         if (resp != null && resp.isNotEmpty) resultText = resp;
-        if (map['ok'] == false || map['error'] != null) {
+        final reason = map['reason'];
+        final reasonErr = reason is Map &&
+            reason['kind']?.toString().toLowerCase() == 'error';
+        if (map['ok'] == false || map['error'] != null || reasonErr) {
           resultIsError = true;
-          final err = _extractString(map, const ['error', 'message']);
+          final err =
+              (reason is Map
+                  ? _extractString(
+                      Map<String, dynamic>.from(reason),
+                      const ['error', 'message', 'detail'],
+                    )
+                  : null) ??
+              _extractString(map, const ['error', 'message', 'detail']);
           if (err != null && err.isNotEmpty) resultErrorText = err;
         }
         _finishAllRunningTools(!resultIsError);
@@ -2358,6 +2523,7 @@ class CliStreamParser {
   }
 
   void finalize(bool exitOk) {
+    _finalized = true;
     _finishAllRunningTools(exitOk && !resultIsError);
   }
 
@@ -2398,7 +2564,25 @@ class CliStreamParser {
   static String? _extractString(Map<String, dynamic> map, List<String> keys) {
     for (final k in keys) {
       final v = map[k];
-      if (v is String && v.isNotEmpty) return v;
+      if (v is String && v.trim().isNotEmpty) return v;
+      if (v is Map) {
+        final nested = Map<String, dynamic>.from(v);
+        final msg = _extractString(
+          nested,
+          const ['message', 'error', 'detail', 'text', 'data'],
+        );
+        if (msg != null && msg.trim().isNotEmpty) {
+          final name = nested['name']?.toString().trim();
+          final code = nested['code']?.toString().trim();
+          if (k == 'error' && name != null && name.isNotEmpty && !msg.contains(name)) {
+            return '$name: $msg';
+          }
+          if (k == 'error' && code != null && code.isNotEmpty && !msg.contains(code)) {
+            return '$code: $msg';
+          }
+          return msg;
+        }
+      }
     }
     return null;
   }

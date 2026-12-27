@@ -745,7 +745,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_cliAgentPrefsKey, kind.stableId);
     } catch (_) {}
-    if (kind == AgentKind.antigravity &&
+    if (CliAgentCommandBuilder.supportsModelDiscovery(kind) &&
         (state.cliDiscoveredModels[kind.stableId]?.isEmpty ?? true)) {
       unawaited(refreshCliModels(kind));
     }
@@ -782,7 +782,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final seen = <String>{};
       final out = <CliAgentModelInfo>[];
       for (final m in provider.models) {
-        final trimmed = m.trim();
+        final trimmed = kind == AgentKind.opencode
+            ? CliAgentCommandBuilder.qualifyOpencodeModel(m, provider)
+            : m.trim();
         if (trimmed.isEmpty || !seen.add(trimmed)) continue;
         out.add(
           CliAgentModelInfo(
@@ -861,7 +863,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   }
 
   Future<List<CliAgentModelInfo>> refreshCliModels(AgentKind kind) async {
-    if (kind != AgentKind.antigravity) {
+    if (!CliAgentCommandBuilder.supportsModelDiscovery(kind)) {
       return CliAgentModelInfo.presetsFor(kind);
     }
     if (state.isLoadingCliModels) {
@@ -870,12 +872,33 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     state = state.copyWith(isLoadingCliModels: true);
     try {
       final runtime = ref.read(runtimeServiceProvider);
+      final boundProvider = cliProviderFor(kind);
+      final providerEnv = CliAgentCommandBuilder.buildProviderEnvExports(
+        kind: kind,
+        connection: boundProvider,
+      );
+      final envPrefix = providerEnv.isNotEmpty
+          ? '${CliAgentCommandBuilder.baseEnvExport} && $providerEnv'
+          : CliAgentCommandBuilder.baseEnvExport;
+      final cmd = switch (kind) {
+        AgentKind.antigravity => '$envPrefix && agy models',
+        AgentKind.opencode =>
+          '$envPrefix && ${CliAgentCommandBuilder.opencodeHealShell}; opencode models 2>&1',
+        AgentKind.geminiCli => '$envPrefix && gemini --list-models 2>&1',
+        _ => '',
+      };
+      if (cmd.isEmpty) return cliModelsFor(kind);
       final out = await runtime.runCommand(
-        '${CliAgentCommandBuilder.baseEnvExport} && agy models',
+        cmd,
         timeout: const Duration(seconds: 25),
         throwOnError: false,
       );
-      final parsed = CliAgentModelInfo.parseAgyModelsOutput(out);
+      final parsed = switch (kind) {
+        AgentKind.antigravity => CliAgentModelInfo.parseAgyModelsOutput(out),
+        AgentKind.opencode => CliAgentModelInfo.parseOpencodeModelsOutput(out),
+        AgentKind.geminiCli => CliAgentModelInfo.parseGeminiModelsOutput(out),
+        _ => const <CliAgentModelInfo>[],
+      };
       if (parsed.isNotEmpty) {
         final next = Map<String, List<CliAgentModelInfo>>.from(
           state.cliDiscoveredModels,
@@ -1051,13 +1074,21 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     }
     if (kind == AgentKind.opencode) {
       try {
-        final modelsRes = await runtime.runCommand(
-          '${CliAgentCommandBuilder.baseEnvExport} && opencode models 2>&1 | head -n 60',
+        final boundProvider = cliProviderFor(kind);
+        final providerEnv = CliAgentCommandBuilder.buildProviderEnvExports(
+          kind: kind,
+          connection: boundProvider,
+        );
+        final envPrefix = providerEnv.isNotEmpty
+            ? '${CliAgentCommandBuilder.baseEnvExport} && $providerEnv'
+            : CliAgentCommandBuilder.baseEnvExport;
+        final authRes = await runtime.runCommand(
+          '$envPrefix && ${CliAgentCommandBuilder.opencodeHealShell}; opencode auth list 2>&1',
           timeout: const Duration(seconds: 15),
           throwOnError: false,
         );
         return CliToolsSnapshot(
-          rawSummary: CliAgentCommandBuilder.stripAnsi(modelsRes),
+          rawSummary: CliAgentCommandBuilder.stripAnsi(authRes),
         );
       } catch (e) {
         return CliToolsSnapshot(error: '$e');
@@ -2893,7 +2924,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     Future<({int code, CliStreamParser parser})> runOnce({
       required bool minimalFallback,
     }) async {
-      final parser = CliStreamParser(kind);
+      final parser = CliStreamParser(
+        kind,
+        expectJson: !minimalFallback && config.useStreamJson,
+      );
       final boundProvider = cliProviderFor(kind);
       final providerEnv = CliAgentCommandBuilder.buildProviderEnvExports(
         kind: kind,
@@ -3067,13 +3101,24 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       return 'DeepSeek Harness не установлен: команды dsh нет. '
           'Галочка в списке была ошибочной. Откройте Инструменты и поставьте пакет заново.';
     }
+    if (lower.contains('please set an auth method') ||
+        lower.contains('manual authorization is required')) {
+      return '$text\n\n💡 Нажмите «Войти (gemini)» в меню «Опции» (запустится с NO_BROWSER=true --skip-trust для входа по ссылке/коду) или подключите Gemini API-ключ.';
+    }
+    if (lower.contains('not running in a trusted directory')) {
+      return '$text\n\n💡 Gemini CLI требует доверия к папке. Повторите запрос — теперь передаётся флаг `--skip-trust`.';
+    }
+    if (lower.contains('missing_credential') ||
+        lower.contains('no api key for provider')) {
+      return '$text\n\n💡 Для dsh выберите подключённый API-провайдер в меню «Опции» или задайте `DEEPSEEK_API_KEY` в `~/.dsh/settings.yaml`.';
+    }
     if (lower.contains('authentication required') ||
         lower.contains('authentication failed') ||
         lower.contains('not logged in') ||
         lower.contains('unauthenticated') ||
         lower.contains('please sign in') ||
         lower.contains('login required')) {
-      return '$text\n\n💡 CLI не авторизован. Откройте терминал приложения, один раз выполните `agy login` (или `agy`) / `claude login`, войдите в аккаунт и повторите сообщение.';
+      return '$text\n\n💡 CLI не авторизован. Откройте «Опции» и нажмите кнопку входа (`agy login`, `claude login`, `NO_BROWSER=true gemini --skip-trust`, `opencode auth login` или `codex login`), затем повторите сообщение.';
     }
     if (text.contains('cannot be used with root')) {
       return 'Claude Code отказался работать от root. Повторите сообщение: запуск теперь идёт с IS_SANDBOX=1.';

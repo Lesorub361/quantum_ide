@@ -902,7 +902,7 @@ final defaultPackages = [
     name: 'OpenCode CLI (opencode)',
     version: 'Latest',
     description: 'Open-source multi-provider coding agent with JSON streaming and local/API model support',
-    command: '${_aptPrefix}$ensureNodeLtsShell (npm install -g opencode-ai || sudo npm install -g opencode-ai) && NPM_BIN=\$(npm prefix -g 2>/dev/null)/bin && ln -sfn "\$NPM_BIN/opencode" /usr/local/bin/opencode 2>/dev/null || true && opencode --version',
+    command: '${_aptPrefix}$ensureNodeLtsShell (npm install -g opencode-ai || sudo npm install -g opencode-ai) && NPM_BIN=\$(npm prefix -g 2>/dev/null)/bin && ln -sfn "\$NPM_BIN/opencode" /usr/local/bin/opencode 2>/dev/null || true; if [ ! -e /usr/local/bin/opencode ] || [ ! -x /usr/local/bin/opencode ]; then _oc_real=\$(find /usr/lib/node_modules/opencode-ai/node_modules /usr/local/lib/node_modules/opencode-ai/node_modules "\$(npm prefix -g 2>/dev/null)/lib/node_modules/opencode-ai/node_modules" -maxdepth 3 -type f \\( -name opencode -o -name \'.l2s.opencode*\' \\) -size +10M 2>/dev/null | head -n 1); if [ -n "\$_oc_real" ]; then chmod +x "\$_oc_real" 2>/dev/null || true; ln -sfn "\$_oc_real" /usr/local/bin/opencode 2>/dev/null || true; hash -r; fi; fi && opencode --version',
     icon: LucideIcons.code,
     category: 'AI Tools',
   ),

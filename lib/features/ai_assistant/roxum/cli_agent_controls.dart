@@ -265,7 +265,9 @@ class CliAgentTopBar extends ConsumerWidget {
                             ),
                           ),
                         ),
-                        if (kind == AgentKind.antigravity &&
+                        if (CliAgentCommandBuilder.supportsModelDiscovery(
+                              kind,
+                            ) &&
                             chatState.isLoadingCliModels) ...[
                           const SizedBox(width: 4),
                           const SizedBox(
@@ -953,7 +955,7 @@ Future<void> showCliModelPickerSheet({
   final customCtrl = TextEditingController(
     text: notifier.cliConfigFor(kind).model,
   );
-  if (kind == AgentKind.antigravity &&
+  if (CliAgentCommandBuilder.supportsModelDiscovery(kind) &&
       (ref.read(roxumChatProvider).cliDiscoveredModels[kind.stableId]?.isEmpty ??
           true)) {
     unawaited(notifier.refreshCliModels(kind));
@@ -1008,9 +1010,11 @@ Future<void> showCliModelPickerSheet({
                                 ),
                               ),
                               Text(
-                                kind == AgentKind.antigravity &&
+                                CliAgentCommandBuilder.supportsModelDiscovery(
+                                          kind,
+                                        ) &&
                                         st.isLoadingCliModels
-                                    ? 'Загружаю список через agy models…'
+                                    ? 'Загружаю список моделей (${kind.command})…'
                                     : (notifier.cliProviderFor(kind) != null
                                           ? 'Провайдер: ${notifier.cliProviderFor(kind)!.name} · моделей: ${models.length}'
                                           : 'Доступно моделей: ${models.length}'),
@@ -1022,9 +1026,9 @@ Future<void> showCliModelPickerSheet({
                             ],
                           ),
                         ),
-                        if (kind == AgentKind.antigravity)
+                        if (CliAgentCommandBuilder.supportsModelDiscovery(kind))
                           IconButton(
-                            tooltip: 'Обновить список (agy models)',
+                            tooltip: 'Обновить список моделей',
                             onPressed: st.isLoadingCliModels
                                 ? null
                                 : () => notifier.refreshCliModels(kind),
@@ -2084,9 +2088,9 @@ class _CliAgentSettingsSheetBodyState
                 const SizedBox(height: 10),
                 Text(
                   kind == AgentKind.geminiCli
-                      ? 'Вход выполняется через `gemini` в терминале (Google-аккаунт или `GEMINI_API_KEY`).'
+                      ? 'Вход выполняется с `NO_BROWSER=true gemini --skip-trust` (ссылка и код прямо в терминале) или через подключённый Gemini API-ключ.'
                       : kind == AgentKind.opencode
-                      ? 'Провайдеры и ключи настраиваются в `~/.config/opencode` или через `opencode auth login`.'
+                      ? 'Бесплатные модели `opencode/*-free` доступны сразу в списке «Модель». Свои ключи добавляются через `opencode auth login` или провайдер выше.'
                       : 'Вход выполняется через `codex login` (аккаунт ChatGPT) или переменную `OPENAI_API_KEY`.',
                   style: TextStyle(
                     fontSize: 11.5,
@@ -2366,10 +2370,19 @@ Future<void> showCliProviderPickerSheet({
                               )
                             : null,
                         onTap: () {
+                          final rawFirst = conn.models.isNotEmpty
+                              ? conn.models.first.trim()
+                              : '';
+                          final firstModel = kind == AgentKind.opencode
+                              ? CliAgentCommandBuilder.qualifyOpencodeModel(
+                                  rawFirst,
+                                  conn,
+                                )
+                              : rawFirst;
                           final nextModel =
                               currentCfg.model.trim().isEmpty &&
-                                      conn.models.isNotEmpty
-                                  ? conn.models.first.trim()
+                                      firstModel.isNotEmpty
+                                  ? firstModel
                                   : currentCfg.model;
                           notifier.updateCliAgentConfig(
                             kind,
@@ -2378,6 +2391,11 @@ Future<void> showCliProviderPickerSheet({
                               model: nextModel,
                             ),
                           );
+                          if (CliAgentCommandBuilder.supportsModelDiscovery(
+                            kind,
+                          )) {
+                            unawaited(notifier.refreshCliModels(kind));
+                          }
                           if (CliAgentCommandBuilder.isOpenRouterConnection(
                             conn,
                           )) {
@@ -2478,12 +2496,21 @@ class _AgyAccountSheetBodyState extends ConsumerState<_AgyAccountSheetBody> {
           if (!mounted) return;
           setState(() {
             _urlScanBuf.writeln(clean);
-            _authUrl ??= AgyAccountInfo.extractAuthUrl(_urlScanBuf.toString());
+            final extracted = AgyAccountInfo.extractAuthUrl(
+              _urlScanBuf.toString(),
+            );
+            final isUrlLine =
+                clean.startsWith('https://') &&
+                (clean.contains('accounts.google.com') ||
+                    clean.contains('oauth'));
+            _authUrl ??= extracted;
+            // Do not repeat the long OAuth URL inside the diagnostic log box.
+            if (isUrlLine && _authUrl != null) return;
             if (replace && _logLines.isNotEmpty) {
               _logLines[_logLines.length - 1] = clean;
             } else {
               _logLines.add(clean);
-              if (_logLines.length > 20) _logLines.removeAt(0);
+              if (_logLines.length > 40) _logLines.removeAt(0);
             }
           });
         },
@@ -2495,6 +2522,14 @@ class _AgyAccountSheetBodyState extends ConsumerState<_AgyAccountSheetBody> {
       final code = await handle.exitCode;
       if (!mounted) return;
       final ok = code == 0;
+      final lastErrLine = _logLines.lastWhere(
+        (l) =>
+            !l.startsWith('https://') &&
+            !l.toLowerCase().startsWith('paste the authorization code') &&
+            !l.toLowerCase().startsWith('open this url') &&
+            !l.toLowerCase().startsWith('signed out of'),
+        orElse: () => '',
+      );
       setState(() {
         _loginHandle = null;
         _sendingCode = false;
@@ -2503,7 +2538,9 @@ class _AgyAccountSheetBodyState extends ConsumerState<_AgyAccountSheetBody> {
             ? 'Вход выполнен успешно! Обновляю аккаунт и квоту…'
             : (code == 130
                   ? 'Вход отменён.'
-                  : 'Процесс входа завершился с кодом $code.');
+                  : (lastErrLine.isNotEmpty
+                        ? 'Ошибка (код $code): $lastErrLine'
+                        : 'Процесс входа завершился с кодом $code.'));
       });
       if (ok) {
         await Future.wait([
@@ -2839,6 +2876,8 @@ class _AgyAccountSheetBodyState extends ConsumerState<_AgyAccountSheetBody> {
                           Expanded(
                             child: TextField(
                               controller: _codeCtrl,
+                              textInputAction: TextInputAction.done,
+                              onSubmitted: (_) => _submitCode(),
                               style: const TextStyle(
                                 fontSize: 12.5,
                                 fontFamily: 'monospace',
@@ -2925,13 +2964,16 @@ class _AgyAccountSheetBodyState extends ConsumerState<_AgyAccountSheetBody> {
                     color: scheme.onSurface.withValues(alpha: 0.05),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Text(
-                    _logLines.join('\n'),
-                    maxLines: 8,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontFamily: 'monospace',
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 160),
+                    child: SingleChildScrollView(
+                      child: SelectableText(
+                        _logLines.join('\n'),
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
                     ),
                   ),
                 ),

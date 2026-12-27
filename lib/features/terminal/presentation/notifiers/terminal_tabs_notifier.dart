@@ -545,9 +545,22 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
     bool createNewTab = false,
   }) async {
     if (state.isEmpty || createNewTab) {
+      final runtime = _ref.read(runtimeServiceProvider);
+      final guestCmd = Platform.isAndroid
+          ? PathMapper.mapToGuest(command, runtime.appDirectory)
+          : command;
+      final wrappedArgs = Platform.isAndroid
+          ? <String>[
+              '/bin/bash',
+              '-c',
+              '$guestCmd; echo ""; exec /bin/bash --rcfile /root/.bashrc -i',
+            ]
+          : Platform.isWindows
+              ? <String>['/k', command]
+              : <String>['-c', '$command; exec "\${SHELL:-bash}" -i'];
       await createNewSession(
         title: command.split(' ').take(3).join(' '),
-        initialArgs: [command],
+        initialArgs: wrappedArgs,
       );
       return; // Command is handled via initialArgs
     }
