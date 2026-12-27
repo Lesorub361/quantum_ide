@@ -37,6 +37,9 @@ import 'package:quantum_ide/features/ai_assistant/roxum/cli_agent_config.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/cli_mcp_importer.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/code_symbol_index.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/diff_hunk_service.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/mission_engine.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/project_graph_index.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/provider_circuit_breaker.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_learned_rules.dart';
@@ -2421,9 +2424,111 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           '- `/mcp import` — импортировать MCP-серверы из Claude, Gemini, OpenCode и Codex прямо в Roxum\n'
           '- `/mcp serve start|stop|status` — раздать инструменты QuantumIDE другим CLI\n'
           '- `/plan <задача>` — режим архитектора и пошаговый план\n'
+          '- `/spec <задача>` — спецификация с критериями приёмки (Agent Skills)\n'
+          '- `/review` — код-ревью текущего `git diff`\n'
+          '- `/verify` — прогон анализатора и тестов проекта\n'
+          '- `/map [запрос | note <текст>]` — карта проекта `.quantum_ide/PROJECT_MAP.md` (кнопки, окна, вкладки, файлы)\n'
+          '- `/router [reset]` — состояние OmniRoute fallback и cooldown провайдеров\n'
+          '- `/mission [pause|clear]` — статус/управление долгоживущей миссией Omega\n'
           '- `/learn <правило>` · `/learn skill <id>: <текст>` — запомнить правило или создать SKILL.md\n'
           '- `/compact` — сжать историю диалога\n'
           '- `/undo` · `/checkpoints` — откат правок и просмотр чекпоинтов',
+        );
+        return true;
+
+      case '/map':
+        final mapWs = ref.read(workspaceProvider).currentPath ?? '';
+        if (mapWs.isEmpty) {
+          _appendInfoTurn(trimmed, 'Сначала откройте папку проекта.');
+          return true;
+        }
+        final mapArg = arg.trim();
+        if (mapArg.toLowerCase().startsWith('note ')) {
+          final noteText = mapArg.substring(5).trim();
+          await ProjectGraphIndex.instance.appendNote(mapWs, noteText);
+          _appendInfoTurn(trimmed, 'Записано в `.quantum_ide/PROJECT_MAP.md`:\n- $noteText');
+          return true;
+        }
+        final mapOut = await ProjectGraphIndex.instance.query(
+          mapWs,
+          search: mapArg.isEmpty ? null : mapArg,
+        );
+        _appendInfoTurn(trimmed, mapOut);
+        return true;
+
+      case '/router':
+        if (arg.trim().toLowerCase() == 'reset') {
+          ProviderCircuitBreaker.instance.resetAll();
+          _appendInfoTurn(trimmed, 'Все cooldown маршрутизатора провайдеров сброшены.');
+          return true;
+        }
+        final report = ProviderCircuitBreaker.instance.formatStatusReport(
+          availableModels(ref.read(settingsProvider)),
+        );
+        _appendInfoTurn(trimmed, report);
+        return true;
+
+      case '/mission':
+        final mWs = ref.read(workspaceProvider).currentPath ?? '';
+        if (mWs.isEmpty) {
+          _appendInfoTurn(trimmed, 'Сначала откройте папку проекта.');
+          return true;
+        }
+        final mSub = arg.trim().toLowerCase();
+        if (mSub == 'clear') {
+          await MissionStore.instance.clear(mWs);
+          _appendInfoTurn(trimmed, 'Чекпоинт миссии удалён.');
+          return true;
+        }
+        if (mSub == 'pause') {
+          final cur = await MissionStore.instance.loadActive(mWs);
+          if (cur != null) {
+            await MissionStore.instance.save(
+              mWs,
+              cur.copyWith(status: 'paused', updatedAt: DateTime.now()),
+            );
+          }
+          _appendInfoTurn(trimmed, cur == null ? 'Активной миссии нет.' : 'Миссия поставлена на паузу.');
+          return true;
+        }
+        final curMission = await MissionStore.instance.loadActive(mWs);
+        _appendInfoTurn(
+          trimmed,
+          curMission == null
+              ? 'Активной миссии нет. Попросите агента запустить многошаговую задачу — он создаст чекпоинт через `missionControl`.'
+              : curMission.formatMarkdown(),
+        );
+        return true;
+
+      case '/spec':
+        if (arg.isEmpty) {
+          _appendInfoTurn(trimmed, 'Использование: `/spec <описание задачи>`');
+          return true;
+        }
+        unawaited(
+          sendPrompt(
+            'Активируй скилл `engineering-workflow` и сначала вызови `getProjectMap`. '
+            'Составь краткую спецификацию задачи (цель, критерии приёмки, точные файлы и границы правок), '
+            'не внося лишних изменений: $arg',
+          ),
+        );
+        return true;
+
+      case '/review':
+        unawaited(
+          sendPrompt(
+            'Активируй скилл `engineering-workflow`. Выполни `git diff` и проведи строгое ревью '
+            '(баги, null-safety, безопасность, лишний код, отсутствующие тесты) с конкретными файлами и строками.',
+          ),
+        );
+        return true;
+
+      case '/verify':
+        unawaited(
+          sendPrompt(
+            'Активируй скилл `engineering-workflow`. Запусти подходящую проверку/анализатор и тесты проекта '
+            '(flutter analyze/test, npm test, pytest или cargo test) и выведи краткий реальный результат.',
+          ),
         );
         return true;
 
@@ -4315,19 +4420,41 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         final staticRules = _loadStaticProjectRules(workspace);
         final learnedRules = RoxumLearnedRules.loadGlobalRulesBlock();
         String repoMapBlock = '';
+        String missionBlock = '';
         if (isToolMode && workspace.isNotEmpty) {
           try {
-            final map = await CodeSymbolIndex.instance.buildRepoMap(workspace);
-            if (map.trim().isNotEmpty) {
+            final pm = await ProjectGraphIndex.instance.buildPromptSummary(
+              workspace,
+            );
+            if (pm.trim().isNotEmpty) {
               repoMapBlock =
-                  '[WORKSPACE REPO MAP (key files, symbols & architecture)]:\n$map';
+                  '[PERSISTENT PROJECT MAP (.quantum_ide/PROJECT_MAP.md — read first to avoid rescanning; update via updateProjectMapNote)]:\n$pm';
+            } else {
+              final map = await CodeSymbolIndex.instance.buildRepoMap(workspace);
+              if (map.trim().isNotEmpty) {
+                repoMapBlock =
+                    '[WORKSPACE REPO MAP (key files, symbols & architecture)]:\n$map';
+              }
             }
           } catch (_) {}
+          try {
+            missionBlock = await MissionStore.instance.buildResumeContextBlock(
+              workspace,
+            );
+          } catch (_) {}
         }
+        const ponytailRule =
+            '[EFFICIENCY & MEMORY RULE (Ponytail + Persistent Map)]:\n'
+            '1) Before searching across folders, call `getProjectMap` with a button/tab/screen/symbol query or inspect the map above.\n'
+            '2) Reuse stdlib, existing helpers, and installed packages — prefer the smallest clean diff.\n'
+            '3) When you discover where a key UI element, button, window, tab, or service lives, save a one-line note via `updateProjectMapNote` so future chats jump straight there.\n'
+            '4) For large multi-step tasks, checkpoint progress with `missionControl` (planner -> coder via `delegateWorktreeAgent` -> reviewer).';
         final combinedProjectBlocks = [
           if (staticRules.trim().isNotEmpty) staticRules.trim(),
           if (learnedRules.trim().isNotEmpty) learnedRules.trim(),
+          if (isToolMode) ponytailRule,
           if (repoMapBlock.isNotEmpty) repoMapBlock,
+          if (missionBlock.isNotEmpty) missionBlock,
         ].join('\n\n');
         final skillsCatalogBlock = isToolMode
             ? RoxumSkillLoader.buildSkillsCatalogBlock(workspace)
@@ -4474,13 +4601,18 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final cancelToken = CancelToken();
       _activeCancelToken = cancelToken;
 
-      // Automatic model fallback chain (rate-limit / overload / safety 503):
-      // switches to a backup model mid-run instead of aborting the turn.
+      // Automatic model fallback chain (OmniRoute circuit breaker: skips
+      // cooling-down 429/5xx/401 providers first, switches mid-run cleanly).
+      final rawFallbacks = FallbackChainBuilder.build(
+        primary: model,
+        available: availableModels(ref.read(settingsProvider)),
+        maxFallbacks: 4,
+      );
+      final orderedFallbacks = ProviderCircuitBreaker.instance.prioritize(
+        rawFallbacks,
+      );
       final fallbackModels = <FallbackModel>[
-        for (final m in FallbackChainBuilder.build(
-          primary: model,
-          available: availableModels(ref.read(settingsProvider)),
-        ))
+        for (final m in orderedFallbacks)
           FallbackModel(
             provider: buildProviderForModel(m),
             model: m.model,
@@ -4603,6 +4735,11 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             resolveShellPath: (hostPath) => runtime.toProotPath(hostPath),
           ),
           qa.UpdatePlanTool(planStore),
+          if (workspace.isNotEmpty) ...[
+            GetProjectMapTool(workspaceHostPath: workspace),
+            UpdateProjectMapNoteTool(workspaceHostPath: workspace),
+            MissionControlTool(workspaceHostPath: workspace),
+          ],
         ]);
         if (isAgentMode && workspace.isNotEmpty) {
           final wtParams = GenerationParams(
@@ -4775,8 +4912,14 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             beforeFinish: isAgentMode ? runZeroErrorGate : null,
             extraCoreTools: extraCoreTools,
             fallbackModels: fallbackModels,
-            onModelSwitch: (from, to, reason) =>
-                setStatus('↪ $from недоступна — переключил на $to'),
+            onModelSwitch: (from, to, reason) {
+              ProviderCircuitBreaker.instance.recordFailure(
+                model.provider,
+                from,
+                reason,
+              );
+              setStatus('↪ $from недоступна ($reason) — переключил на $to');
+            },
             policy: ps.ConfirmationPolicy.autonomous,
             sessionApproved: _sessionApprovedTools,
             forceConfirm: forceConfirmTools,

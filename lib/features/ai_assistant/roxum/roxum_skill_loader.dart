@@ -444,6 +444,70 @@ class RoxumSkillLoader {
           '- Test with a minimal initialize + `tools/list` probe before registering it in MCP Center (`streamableHttp`, `sse`, or `stdio`).\n'
           '- To expose QuantumIDE tools to external CLIs, use `/mcp serve start|stop|status`.',
     ),
+    RoxumSkill(
+      id: 'minimal-change-ladder',
+      name: 'Minimal Change Ladder (Ponytail)',
+      description:
+          'Prevents over-engineering and cuts token bloat by reusing stdlib, existing helpers, and `.quantum_ide/PROJECT_MAP.md` before writing new code.',
+      keywords: [
+        'ponytail',
+        'эконом',
+        'минимум',
+        'minimal',
+        'refactor',
+        'tokens',
+        'токен',
+        'cleanup',
+      ],
+      instructions:
+          '- Always check `.quantum_ide/PROJECT_MAP.md` via `getProjectMap` first instead of rescanning folders or rereading files.\n'
+          '- Follow the ladder before adding code: (1) standard library, (2) existing helper/widget in the repo, (3) already-installed dependency, (4) smallest possible diff.\n'
+          '- Do not create wrapper files, abstractions, or broad refactors that were not requested.\n'
+          '- Whenever you discover where a non-obvious button, tab, window, or service lives, persist a one-line note via `updateProjectMapNote`.',
+    ),
+    RoxumSkill(
+      id: 'engineering-workflow',
+      name: 'Engineering Workflow (Spec → Build → Verify → Review)',
+      description:
+          'Senior-engineer workflow inspired by Addy Osmani Agent Skills: spec-driven planning, tight diffs, automated verification, and diff review.',
+      keywords: [
+        'spec',
+        'спецификация',
+        'review',
+        'ревью',
+        'verify',
+        'проверь',
+        'план',
+        'архитектур',
+      ],
+      instructions:
+          '- **Spec (`/spec`)**: State goal, acceptance criteria, non-goals, and exact target files (located via `getProjectMap`) before editing.\n'
+          '- **Build**: Apply minimal, coherent edits following repository conventions.\n'
+          '- **Verify (`/verify`)**: Run the narrowest relevant check (`dart analyze`, `flutter test`, `npm test`, `pytest`, `cargo test`) and quote real output.\n'
+          '- **Review (`/review`)**: Inspect `git diff` for logic bugs, edge cases, missing null checks, leaked secrets, and unnecessary code.',
+    ),
+    RoxumSkill(
+      id: 'design-system-ui',
+      name: 'Design System UI (coss ui / Tailwind / Flutter M3)',
+      description:
+          'Builds accessible, cohesive UIs from design tokens and composable primitives instead of generic one-off markup.',
+      keywords: [
+        'coss',
+        'shadcn',
+        'tailwind',
+        'дизайн',
+        'интерфейс',
+        'ui',
+        'кнопк',
+        'экран',
+        'верстк',
+      ],
+      instructions:
+          '- Reuse the project design system first (Flutter `Theme.of(context).colorScheme` / `context.glass`; Web Tailwind tokens + accessible primitives like Base UI / `coss ui` / Radix).\n'
+          '- Always handle `loading`, `empty`, `error`, and `disabled` states plus keyboard/focus outlines and contrast.\n'
+          '- Keep spacing on a consistent 4/8px scale, clear typographic hierarchy, and avoid hardcoded magic colors.\n'
+          '- After UI edits, inspect the rendered layout for clipping, overflow, and mobile/desktop responsiveness.',
+    ),
   ];
 
   /// Vendor-specific guide skills that only apply to an external CLI's own UI

@@ -420,14 +420,59 @@ class LocalLlamaNativeService {
             // In cluster mode weights are spread across multiple phones, so skip
             // the single-phone GPU RAM cap check.
             if (usedWorkers == 0 && free > 0 && needed > free) {
-              LogService.log(
-                '[LlamaCpp] Model needs ~${needed ~/ (1024 * 1024)}MB for GPU offload '
-                'but only ${free ~/ (1024 * 1024)}MB free — falling back to CPU.',
-              );
-              safeGpuLayers = 0;
+              // Smart partial VRAM/RAM offload: fit as many layers as safely fit
+              // inside free memory instead of dropping straight to 0 (CPU-only).
+              const estTotalLayers = 32;
+              final usableBytes = (free * 0.72).round();
+              final perLayerBytes = max(1, (fileSizeBytes + visionBytes) ~/ estTotalLayers);
+              final partial = (usableBytes ~/ perLayerBytes).clamp(0, min(model.gpuLayers, gpu.recommendedGpuLayers));
+              if (partial >= 4) {
+                safeGpuLayers = partial;
+                LogService.log(
+                  '[LlamaCpp] Partial VRAM/RAM offload: $safeGpuLayers/$estTotalLayers layers '
+                  '(free=${free ~/ (1024 * 1024)}MB, model=${needed ~/ (1024 * 1024)}MB).',
+                );
+              } else {
+                LogService.log(
+                  '[LlamaCpp] Model needs ~${needed ~/ (1024 * 1024)}MB for GPU offload '
+                  'but only ${free ~/ (1024 * 1024)}MB free — falling back to CPU.',
+                );
+                safeGpuLayers = 0;
+              }
             } else {
               safeGpuLayers = min(model.gpuLayers, gpu.recommendedGpuLayers);
             }
+          }
+          // Desktop NVIDIA VRAM safety planner: avoid OOM on 2-4 GB GPUs (e.g. MX150).
+          if ((Platform.isLinux || Platform.isWindows) &&
+              usedWorkers == 0 &&
+              safeGpuLayers > 0) {
+            try {
+              final nv = await Process.run('nvidia-smi', const [
+                '--query-gpu=memory.free',
+                '--format=csv,noheader,nounits',
+              ]);
+              final freeMib = int.tryParse(
+                nv.stdout.toString().split('\n').first.trim(),
+              );
+              if (nv.exitCode == 0 && freeMib != null && freeMib > 0) {
+                final modelMib = max(1, (fileSizeBytes + visionBytes) ~/ (1024 * 1024));
+                final neededMib = (modelMib * 1.25).round();
+                if (neededMib > freeMib) {
+                  const estTotalLayers = 32;
+                  final usableMib = max(0, freeMib - 320); // reserve KV + display buffers
+                  final perLayerMib = max(1, modelMib / estTotalLayers);
+                  final partial = (usableMib / perLayerMib)
+                      .floor()
+                      .clamp(0, safeGpuLayers);
+                  LogService.log(
+                    '[LlamaCpp] NVIDIA VRAM planner: free=${freeMib}MiB, need=${neededMib}MiB '
+                    '-> splitting $partial layers on GPU and rest in RAM.',
+                  );
+                  safeGpuLayers = partial;
+                }
+              }
+            } catch (_) {}
           }
         } catch (e) {
           LogService.log('[LlamaCpp] GPU detection failed ($e) — using CPU.');
