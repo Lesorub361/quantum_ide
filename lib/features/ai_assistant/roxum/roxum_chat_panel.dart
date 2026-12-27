@@ -94,7 +94,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         (cmd: '/auth', desc: 'Проверить вход / аккаунт CLI', needsArg: false),
         (cmd: '/usage', desc: 'Показать квоту agy или лимиты OpenRouter', needsArg: false),
         (cmd: '/skills', desc: 'Показать скиллы и агенты IDE / CLI', needsArg: false),
-        (cmd: '/mcp', desc: 'Статус MCP-серверов IDE / CLI', needsArg: false),
+        (cmd: '/mcp', desc: 'MCP-серверы IDE/CLI (/mcp import — синхронизировать)', needsArg: false),
         (cmd: '/plugins', desc: 'Плагины и расширения CLI', needsArg: false),
         (cmd: '/mode', desc: 'Режим разрешений CLI (bypass/auto/plan…)', needsArg: true),
         (cmd: '/new', desc: 'Сбросить сессию CLI и начать заново', needsArg: false),

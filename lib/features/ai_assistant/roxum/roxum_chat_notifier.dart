@@ -34,6 +34,7 @@ import 'package:quantum_ide/features/agent/domain/agent_event.dart';
 import 'package:quantum_ide/features/agent/domain/agent_tool.dart' as ps;
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/cli_agent_config.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/cli_mcp_importer.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/code_symbol_index.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/diff_hunk_service.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart';
@@ -2384,9 +2385,11 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               : '';
           final src = s.repo != null && s.repo!.isNotEmpty
               ? 'GitHub: ${s.repo}$ver'
-              : (s.sourcePath != null
-                  ? '${s.scope == 'project' ? 'проект' : 'глобальный'} SKILL.md$ver'
-                  : 'встроенный');
+              : (s.scope == 'cli'
+                  ? 'CLI SKILL.md$ver'
+                  : (s.sourcePath != null
+                      ? '${s.scope == 'project' ? 'проект' : 'глобальный'} SKILL.md$ver'
+                      : 'встроенный'));
           final files =
               s.resources.isNotEmpty ? ', ${s.resources.length} файлов' : '';
           final desc = s.description.isEmpty ? s.name : s.description;
@@ -2399,8 +2402,76 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         _appendInfoTurn(trimmed, b.toString().trimRight());
         return true;
 
+      case '/help':
+        _appendInfoTurn(
+          trimmed,
+          '**Команды встроенного агента Roxum**:\n'
+          '- `/skills` — все скиллы (встроенные, проектные, GitHub и авто-подхваченные из CLI)\n'
+          '- `/skills update` · `/skills install owner/repo`\n'
+          '- `/mcp` — подключённые MCP-серверы IDE\n'
+          '- `/mcp import` — импортировать MCP-серверы из Claude, Gemini, OpenCode и Codex прямо в Roxum\n'
+          '- `/mcp serve start|stop|status` — раздать инструменты QuantumIDE другим CLI\n'
+          '- `/plan <задача>` — режим архитектора и пошаговый план\n'
+          '- `/learn <правило>` · `/learn skill <id>: <текст>` — запомнить правило или создать SKILL.md\n'
+          '- `/compact` — сжать историю диалога\n'
+          '- `/undo` · `/checkpoints` — откат правок и просмотр чекпоинтов',
+        );
+        return true;
+
       case '/mcp':
         final workspaceMcp = ref.read(workspaceProvider).currentPath ?? '';
+        if (arg.toLowerCase().startsWith('import')) {
+          final runtime = ref.read(runtimeServiceProvider);
+          final discovered = CliMcpImporter.discoverAll(
+            workspace: workspaceMcp,
+            androidFilesDir: runtime.filesDir,
+          );
+          if (discovered.isEmpty) {
+            _appendInfoTurn(
+              trimmed,
+              'В конфигах установленных CLI (`~/.claude.json`, `~/.gemini/settings.json`, `~/.config/opencode/opencode.json*`, `~/.codex/config.toml`, `.mcp.json`) MCP-серверы не найдены.',
+            );
+            return true;
+          }
+          final existing = ref.read(mcpServersProvider).value ?? const [];
+          final existingNames = {
+            for (final s in existing) s.name.trim().toLowerCase(),
+          };
+          final added = <String>[];
+          final skipped = <String>[];
+          final actions = ref.read(mcpActionsProvider);
+          for (final srv in discovered) {
+            if (existingNames.contains(srv.name.toLowerCase())) {
+              skipped.add('${srv.name} (${srv.source})');
+              continue;
+            }
+            try {
+              await actions.saveServer(
+                name: srv.name,
+                url: srv.url,
+                transport: srv.transport,
+                headers: srv.headers.isEmpty ? null : srv.headers,
+                connectNow: true,
+              );
+              existingNames.add(srv.name.toLowerCase());
+              added.add('**${srv.name}** (`${srv.transport}`, из `${srv.source}`)');
+            } catch (_) {
+              skipped.add('${srv.name} (ошибка сохранения)');
+            }
+          }
+          final b = StringBuffer('**Импорт MCP-серверов из CLI**:\n');
+          if (added.isNotEmpty) {
+            b.writeln('\nДобавлено (${added.length}):');
+            for (final a in added) {
+              b.writeln('- $a');
+            }
+          }
+          if (skipped.isNotEmpty) {
+            b.writeln('\nПропущено (${skipped.length}): ${skipped.join(', ')}');
+          }
+          _appendInfoTurn(trimmed, b.toString().trimRight());
+          return true;
+        }
         if (arg.toLowerCase().startsWith('serve')) {
           final sub = arg.substring('serve'.length).trim().toLowerCase();
           final action = sub.isEmpty ? 'start' : sub;
@@ -2795,8 +2866,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         return true;
 
       case '/mcp':
-        if (arg.toLowerCase().startsWith('serve')) {
-          return false; // Let IDE handle `/mcp serve`
+        if (arg.toLowerCase().startsWith('serve') ||
+            arg.toLowerCase().startsWith('import')) {
+          return false; // Let IDE handle `/mcp serve` and `/mcp import`
         }
         if (kind == AgentKind.antigravity &&
             (arg.toLowerCase().startsWith('enable ') ||

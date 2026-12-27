@@ -1,25 +1,25 @@
 {
-  "versionCode": 9109,
-  "versionName": "2.9.19",
-  "notes": "## 2.9.19 — Реальные модели из CLI (без хардкода) и все команды прямо в чате\n- **Убраны захардкоженные списки моделей**: модели загружаются **только** из самого CLI (`agy models`, `opencode models`, `gemini --list-models`) и из подключённого провайдера QuantumIDE. При ошибке загрузки показывается точная причина.\n- **Все команды работают прямо в интерфейсе чата (`/`)**: `/help`, `/status`, `/models`, `/model <id|default>`, `/providers` (`/providers bind <имя|none>`), `/auth`, `/usage` (`/quota`), `/mcp` (IDE + CLI, для `agy` — `enable`/`disable`), `/skills` (скиллы и агенты IDE + CLI), `/plugins` (плагины/расширения CLI), `/mode`, `/new`.\n- **Меню «Опции» для всех 6 CLI** показывает структурированные реальные секции: статус входа, MCP-серверы, скиллы, агенты, плагины/расширения (вместо обрезанного сырого текста).\n- Включает все фиксы `v2.9.17`–`v2.9.18`: починенный терминал, обёртка `/bin/bash -c` для новых вкладок, авто-ремонт `.l2s`-симлинка `opencode`, подавление шума в JSON-потоке, `NO_BROWSER=true gemini --skip-trust`, `codex login --device-auth` + `--skip-git-repo-check`, `claude auth login/logout`, `dsh` парсер и прокручиваемый лог входа `agy`.",
+  "versionCode": 9110,
+  "versionName": "2.9.20",
+  "notes": "## 2.9.20 — Встроенный агент Roxum получил скиллы и импорт MCP из всех CLI\n- **Авто-подхват реальных `SKILL.md` из установленных CLI**: `RoxumSkillLoader` теперь автоматически видит скиллы из `~/.claude/skills`, `~/.gemini/skills`, `~/.codex/skills`, `~/.config/opencode/skills`, `~/.agents/skills`, проектных папок, а также переиспользуемые скиллы `dsh` (`office`, `office-docx`, `office-xlsx`, `office-pptx`) и `gemini-cli` (`skill-creator`) — с фильтрацией чужих vendor-гайдов.\n- **4 новых встроенных скилла в Roxum**: `office-documents` (Word/Excel/PowerPoint/PDF), `skill-creator` (создание `SKILL.md`), `generative-ui-dashboard` (`renderInteractiveUi` + HTML-дашборды), `mcp-server-builder` (разработка и подключение MCP-серверов).\n- **Команда `/mcp import`** (работает и в Roxum, и в CLI-режиме): сканирует конфиги `~/.claude.json`, `~/.gemini/settings.json`, `~/.config/opencode/opencode.json*`, `~/.codex/config.toml` и `.mcp.json` и подключает найденные MCP-серверы прямо во встроенный агент Roxum без вывода секретов.\n- **Команда `/help`** добавлена и во встроенный агент Roxum.\n- Включает все возможности `v2.9.17`–`v2.9.19`.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.19/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.20/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.19/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.20/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.19/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.20/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.19/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.20/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
