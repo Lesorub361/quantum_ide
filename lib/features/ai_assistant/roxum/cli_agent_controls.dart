@@ -1,0 +1,1197 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quantum_ide/core/services/cli_installer_service.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/cli_agent_config.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
+import 'package:quantum_ide/features/terminal/presentation/notifiers/terminal_tabs_notifier.dart';
+import 'package:quantum_ide/shared/providers/panel_provider.dart';
+
+/// Top composer bar shown instead of the Roxum API model pill and stale Roxum
+/// context bar whenever an external CLI agent (`agy`, `claude`, `dsh`) is active.
+class CliAgentTopBar extends ConsumerWidget {
+  final Widget modePill;
+  final AgentKind kind;
+  final Color textColor;
+  final Color mutedColor;
+  final Color accentColor;
+  final Color surfaceColor;
+  final bool isDark;
+
+  const CliAgentTopBar({
+    super.key,
+    required this.modePill,
+    required this.kind,
+    required this.textColor,
+    required this.mutedColor,
+    required this.accentColor,
+    required this.surfaceColor,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final chatState = ref.watch(roxumChatProvider);
+    final notifier = ref.read(roxumChatProvider.notifier);
+    final config = notifier.cliConfigFor(kind);
+    final activeSessionId = chatState.currentSession.cliSessionIds[kind.stableId];
+    final hasSession = activeSessionId != null && activeSessionId.isNotEmpty;
+    final shortSession = hasSession
+        ? (activeSessionId.length > 8
+              ? activeSessionId.substring(0, 8)
+              : activeSessionId)
+        : '';
+
+    final lastUsage = chatState.currentSession.turns.reversed
+        .map((t) => t.usage)
+        .where((u) => u.totalTokens > 0)
+        .firstOrNull;
+    final modelLabel = config.model.trim().isEmpty
+        ? 'По умолчанию (${kind.command})'
+        : config.model.trim();
+    final perm = config.permissionMode;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Real CLI session strip (never shows stale Roxum API telemetry).
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 7, 10, 6),
+          decoration: BoxDecoration(
+            color: textColor.withValues(alpha: isDark ? 0.025 : 0.02),
+            border: Border(
+              bottom: BorderSide(color: textColor.withValues(alpha: 0.07)),
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(kind.icon, size: 12.5, color: kind.brandColor),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  [
+                    kind.title,
+                    if (config.effort != 'default' &&
+                        kind != AgentKind.deepseekHarness)
+                      'effort: ${CliAgentConfig.effortLabel(config.effort)}',
+                    if (config.continueSession && hasSession)
+                      'сессия #$shortSession'
+                    else if (config.continueSession)
+                      'новая сессия',
+                    if (lastUsage != null && lastUsage.totalTokens > 0)
+                      '↓${RoxumModelOption.formatTokenCount(lastUsage.promptTokens)} ↑${RoxumModelOption.formatTokenCount(lastUsage.completionTokens)}',
+                  ].join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w500,
+                    color: mutedColor,
+                  ),
+                ),
+              ),
+              if (hasSession && !chatState.isGenerating) ...[
+                const SizedBox(width: 6),
+                InkWell(
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: () => notifier.resetCliSession(kind),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 2,
+                    ),
+                    child: Text(
+                      'Сброс сессии',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: accentColor,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        // Controls strip: [Agent pill] [Model pill] [Permission pill] [Tools]
+        Padding(
+          padding: const EdgeInsets.fromLTRB(9, 6, 9, 4),
+          child: Row(
+            children: [
+              modePill,
+              const SizedBox(width: 6),
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: chatState.isGenerating
+                      ? null
+                      : () => showCliModelPickerSheet(
+                          context: context,
+                          ref: ref,
+                          kind: kind,
+                          accentColor: accentColor,
+                        ),
+                  child: Container(
+                    height: 28,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    decoration: BoxDecoration(
+                      color: textColor.withValues(alpha: 0.055),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: textColor.withValues(alpha: 0.12),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          LucideIcons.cpu,
+                          size: 12.5,
+                          color: kind.brandColor,
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            modelLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500,
+                              color: textColor.withValues(alpha: 0.9),
+                            ),
+                          ),
+                        ),
+                        if (chatState.isLoadingCliModels) ...[
+                          const SizedBox(width: 4),
+                          const SizedBox(
+                            width: 10,
+                            height: 10,
+                            child: CircularProgressIndicator(strokeWidth: 1.5),
+                          ),
+                        ] else ...[
+                          const SizedBox(width: 2),
+                          Icon(
+                            LucideIcons.chevron_down,
+                            size: 12,
+                            color: mutedColor,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Tooltip(
+                message: 'Режим разрешений CLI: ${perm.title}',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: chatState.isGenerating
+                      ? null
+                      : () => showCliPermissionPickerSheet(
+                          context: context,
+                          ref: ref,
+                          kind: kind,
+                        ),
+                  child: Container(
+                    height: 28,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    decoration: BoxDecoration(
+                      color: perm.color.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: perm.color.withValues(alpha: 0.42),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(perm.icon, size: 12, color: perm.color),
+                        const SizedBox(width: 4),
+                        Text(
+                          perm.shortLabel,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: perm.color,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Tooltip(
+                message: 'Настройки, effort и инструменты ${kind.command}',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => showCliAgentSettingsSheet(
+                    context: context,
+                    ref: ref,
+                    kind: kind,
+                    accentColor: accentColor,
+                  ),
+                  child: Container(
+                    height: 28,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    decoration: BoxDecoration(
+                      color: textColor.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: textColor.withValues(alpha: 0.12),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          LucideIcons.wrench,
+                          size: 12.5,
+                          color: textColor.withValues(alpha: 0.85),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Опции',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: textColor.withValues(alpha: 0.85),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+void _openCliInTerminal(WidgetRef ref, AgentKind kind, [String? customCmd]) {
+  final cmd = customCmd ?? kind.command;
+  final panel = ref.read(panelProvider.notifier);
+  panel.selectTab(PanelTab.terminal);
+  panel.openPanel();
+  ref.read(terminalTabsProvider.notifier).sendCommand(cmd);
+}
+
+Future<void> showCliModelPickerSheet({
+  required BuildContext context,
+  required WidgetRef ref,
+  required AgentKind kind,
+  required Color accentColor,
+}) async {
+  final scheme = Theme.of(context).colorScheme;
+  final notifier = ref.read(roxumChatProvider.notifier);
+  final customCtrl = TextEditingController(
+    text: notifier.cliConfigFor(kind).model,
+  );
+  if (kind == AgentKind.antigravity &&
+      (ref.read(roxumChatProvider).cliDiscoveredModels[kind.stableId]?.isEmpty ??
+          true)) {
+    unawaited(notifier.refreshCliModels(kind));
+  }
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: scheme.surfaceContainerHigh,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (ctx) {
+      return Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+        child: Consumer(
+          builder: (context, modalRef, _) {
+            final st = modalRef.watch(roxumChatProvider);
+            final cfg = notifier.cliConfigFor(kind);
+            final models = notifier.cliModelsFor(kind);
+            final height = MediaQuery.sizeOf(ctx).height;
+            return ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: height * 0.72),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 10),
+                  Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: scheme.onSurface.withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+                    child: Row(
+                      children: [
+                        Icon(kind.icon, size: 18, color: kind.brandColor),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Модель ${kind.title}',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (kind == AgentKind.antigravity)
+                          IconButton(
+                            tooltip: 'Обновить список (agy models)',
+                            onPressed: st.isLoadingCliModels
+                                ? null
+                                : () => notifier.refreshCliModels(kind),
+                            icon: st.isLoadingCliModels
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(LucideIcons.refresh_cw, size: 16),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: customCtrl,
+                            style: const TextStyle(fontSize: 13),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              hintText: 'Свой ID модели (или пусто = по умолч.)',
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 9,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          onPressed: () {
+                            notifier.updateCliAgentConfig(
+                              kind,
+                              cfg.copyWith(model: customCtrl.text.trim()),
+                            );
+                            Navigator.pop(ctx);
+                          },
+                          child: const Text('OK'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      children: [
+                        ListTile(
+                          dense: true,
+                          leading: Icon(
+                            LucideIcons.sparkles,
+                            size: 16,
+                            color: kind.brandColor,
+                          ),
+                          title: const Text(
+                            'По умолчанию (выбор самого CLI)',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(
+                            'Не передавать флаг --model',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: scheme.onSurface.withValues(alpha: 0.6),
+                            ),
+                          ),
+                          trailing: cfg.model.isEmpty
+                              ? Icon(
+                                  LucideIcons.circle_check,
+                                  size: 18,
+                                  color: accentColor,
+                                )
+                              : null,
+                          onTap: () {
+                            notifier.updateCliAgentConfig(
+                              kind,
+                              cfg.copyWith(model: ''),
+                            );
+                            Navigator.pop(ctx);
+                          },
+                        ),
+                        for (final m in models)
+                          ListTile(
+                            dense: true,
+                            leading: Icon(
+                              LucideIcons.cpu,
+                              size: 16,
+                              color: scheme.onSurface.withValues(alpha: 0.7),
+                            ),
+                            title: Text(
+                              m.label,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              m.id,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: scheme.onSurface.withValues(alpha: 0.55),
+                              ),
+                            ),
+                            trailing: cfg.model == m.id
+                                ? Icon(
+                                    LucideIcons.circle_check,
+                                    size: 18,
+                                    color: accentColor,
+                                  )
+                                : null,
+                            onTap: () {
+                              notifier.updateCliAgentConfig(
+                                kind,
+                                cfg.copyWith(model: m.id),
+                              );
+                              Navigator.pop(ctx);
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+    },
+  );
+  customCtrl.dispose();
+}
+
+Future<void> showCliPermissionPickerSheet({
+  required BuildContext context,
+  required WidgetRef ref,
+  required AgentKind kind,
+}) async {
+  final scheme = Theme.of(context).colorScheme;
+  final notifier = ref.read(roxumChatProvider.notifier);
+  final current = notifier.cliConfigFor(kind).permissionMode;
+
+  final picked = await showModalBottomSheet<CliPermissionMode>(
+    context: context,
+    useSafeArea: true,
+    backgroundColor: scheme.surfaceContainerHigh,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (ctx) {
+      return SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.onSurface.withValues(alpha: 0.25),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Режим разрешений · ${kind.title}',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                kind == AgentKind.antigravity
+                    ? 'В headless-режиме agy не может показать диалог подтверждения. Для запуска команд выберите «Bypass» или настройте allow-правила в settings.json.'
+                    : kind == AgentKind.claudeCode
+                    ? 'Передаётся как --permission-mode в Claude Code CLI.'
+                    : 'Для dsh разрешения настраиваются в ~/.dsh/settings.yaml или через --patch; режим Plan добавляет инструкцию «только чтение».',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: scheme.onSurface.withValues(alpha: 0.65),
+                ),
+              ),
+              const SizedBox(height: 10),
+              for (final mode in CliPermissionMode.values)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.pop(ctx, mode),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: mode == current
+                            ? mode.color.withValues(alpha: 0.14)
+                            : scheme.onSurface.withValues(alpha: 0.04),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: mode == current
+                              ? mode.color.withValues(alpha: 0.45)
+                              : scheme.onSurface.withValues(alpha: 0.1),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: mode.color.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(mode.icon, size: 17, color: mode.color),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  mode.title,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  mode.subtitle,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: scheme.onSurface.withValues(
+                                      alpha: 0.65,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (mode == current)
+                            Icon(
+                              LucideIcons.circle_check,
+                              size: 18,
+                              color: mode.color,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
+  if (picked != null) {
+    final cfg = notifier.cliConfigFor(kind);
+    await notifier.updateCliAgentConfig(
+      kind,
+      cfg.copyWith(permissionMode: picked),
+    );
+  }
+}
+
+Future<void> showCliAgentSettingsSheet({
+  required BuildContext context,
+  required WidgetRef ref,
+  required AgentKind kind,
+  required Color accentColor,
+}) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (ctx) => _CliAgentSettingsSheetBody(
+      kind: kind,
+      accentColor: accentColor,
+    ),
+  );
+}
+
+class _CliAgentSettingsSheetBody extends ConsumerStatefulWidget {
+  final AgentKind kind;
+  final Color accentColor;
+
+  const _CliAgentSettingsSheetBody({
+    required this.kind,
+    required this.accentColor,
+  });
+
+  @override
+  ConsumerState<_CliAgentSettingsSheetBody> createState() =>
+      _CliAgentSettingsSheetBodyState();
+}
+
+class _CliAgentSettingsSheetBodyState
+    extends ConsumerState<_CliAgentSettingsSheetBody> {
+  late final TextEditingController _extraArgsCtrl;
+  CliToolsSnapshot? _tools;
+  bool _loadingTools = false;
+  String? _version;
+  String? _busyMcp;
+
+  @override
+  void initState() {
+    super.initState();
+    final cfg = ref.read(roxumChatProvider.notifier).cliConfigFor(widget.kind);
+    _extraArgsCtrl = TextEditingController(text: cfg.extraArgs);
+    _loadInfo();
+  }
+
+  @override
+  void dispose() {
+    _extraArgsCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadInfo() async {
+    final notifier = ref.read(roxumChatProvider.notifier);
+    setState(() => _loadingTools = true);
+    try {
+      final ver = await notifier.detectCliVersion(widget.kind);
+      final tools = await notifier.loadCliTools(widget.kind);
+      if (!mounted) return;
+      setState(() {
+        _version = ver.isNotEmpty ? ver : null;
+        _tools = tools;
+      });
+    } finally {
+      if (mounted) setState(() => _loadingTools = false);
+    }
+  }
+
+  Future<void> _toggleMcp(CliMcpServerEntry srv, bool enable) async {
+    setState(() => _busyMcp = srv.name);
+    try {
+      await ref
+          .read(roxumChatProvider.notifier)
+          .toggleAgyMcpServer(srv.name, enable);
+      await _loadInfo();
+    } finally {
+      if (mounted) setState(() => _busyMcp = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final kind = widget.kind;
+    final chatState = ref.watch(roxumChatProvider);
+    final notifier = ref.read(roxumChatProvider.notifier);
+    final cfg = notifier.cliConfigFor(kind);
+    final sessionId = chatState.currentSession.cliSessionIds[kind.stableId];
+    final height = MediaQuery.sizeOf(context).height;
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: height * 0.85),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.onSurface.withValues(alpha: 0.25),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: kind.brandColor.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(kind.icon, size: 18, color: kind.brandColor),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          kind.title,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          _version != null
+                              ? 'Версия: $_version'
+                              : 'Команда: ${kind.command}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: scheme.onSurface.withValues(alpha: 0.6),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Обновить',
+                    onPressed: _loadingTools ? null : _loadInfo,
+                    icon: _loadingTools
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(LucideIcons.refresh_cw, size: 16),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              // Model & permissions summary cards
+              ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(
+                    color: scheme.onSurface.withValues(alpha: 0.1),
+                  ),
+                ),
+                leading: Icon(LucideIcons.cpu, size: 16, color: kind.brandColor),
+                title: const Text(
+                  'Модель',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  cfg.model.isEmpty ? 'По умолчанию (${kind.command})' : cfg.model,
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+                onTap: () => showCliModelPickerSheet(
+                  context: context,
+                  ref: ref,
+                  kind: kind,
+                  accentColor: widget.accentColor,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(
+                    color: cfg.permissionMode.color.withValues(alpha: 0.4),
+                  ),
+                ),
+                tileColor: cfg.permissionMode.color.withValues(alpha: 0.09),
+                leading: Icon(
+                  cfg.permissionMode.icon,
+                  size: 16,
+                  color: cfg.permissionMode.color,
+                ),
+                title: const Text(
+                  'Режим разрешений',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  cfg.permissionMode.title,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: cfg.permissionMode.color,
+                  ),
+                ),
+                trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+                onTap: () => showCliPermissionPickerSheet(
+                  context: context,
+                  ref: ref,
+                  kind: kind,
+                ),
+              ),
+              if (kind != AgentKind.deepseekHarness) ...[
+                const SizedBox(height: 14),
+                Text(
+                  'УРОВЕНЬ РАССУЖДЕНИЙ (EFFORT)',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                    color: scheme.onSurface.withValues(alpha: 0.55),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final e in CliAgentConfig.effortOptions)
+                      ChoiceChip(
+                        label: Text(
+                          CliAgentConfig.effortLabel(e),
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                        selected: cfg.effort == e,
+                        onSelected: (_) => notifier.updateCliAgentConfig(
+                          kind,
+                          cfg.copyWith(effort: e),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Карточки инструментов (stream-json)',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    'Показывать вызовы инструментов, рассуждения и токены в чате',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: scheme.onSurface.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  value: cfg.useStreamJson,
+                  onChanged: (v) => notifier.updateCliAgentConfig(
+                    kind,
+                    cfg.copyWith(useStreamJson: v),
+                  ),
+                ),
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Продолжать сессию в этом чате',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    sessionId != null && sessionId.isNotEmpty
+                        ? 'Текущий ID: $sessionId'
+                        : 'Сохраняет контекст между сообщениями',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: scheme.onSurface.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  value: cfg.continueSession,
+                  onChanged: (v) => notifier.updateCliAgentConfig(
+                    kind,
+                    cfg.copyWith(continueSession: v),
+                  ),
+                ),
+                if (sessionId != null && sessionId.isNotEmpty)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => notifier.resetCliSession(kind),
+                      icon: const Icon(LucideIcons.refresh_cw, size: 14),
+                      label: const Text('Начать новую сессию CLI'),
+                    ),
+                  ),
+              ],
+              if (kind == AgentKind.claudeCode) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'РАЗРЕШЁННЫЕ ИНСТРУМЕНТЫ (--allowedTools)',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                    color: scheme.onSurface.withValues(alpha: 0.55),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final tool in CliAgentConfig.claudeDefaultTools)
+                      FilterChip(
+                        label: Text(tool, style: const TextStyle(fontSize: 11.5)),
+                        selected: cfg.allowedTools.contains(tool),
+                        onSelected: (on) {
+                          final next = List<String>.from(cfg.allowedTools);
+                          if (on) {
+                            if (!next.contains(tool)) next.add(tool);
+                          } else {
+                            next.remove(tool);
+                          }
+                          notifier.updateCliAgentConfig(
+                            kind,
+                            cfg.copyWith(allowedTools: next),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ],
+              if (kind == AgentKind.antigravity) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'MCP-СЕРВЕРЫ, АГЕНТЫ И ПЛАГИНЫ (AGY)',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                    color: scheme.onSurface.withValues(alpha: 0.55),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                if (_loadingTools && _tools == null)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Center(
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  )
+                else if (_tools?.error != null)
+                  Text(
+                    _tools!.error!,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: Colors.redAccent,
+                    ),
+                  )
+                else ...[
+                  if ((_tools?.mcpServers ?? const []).isEmpty)
+                    Text(
+                      'MCP-серверы не настроены (добавьте через `agy mcp add` в терминале).',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: scheme.onSurface.withValues(alpha: 0.6),
+                      ),
+                    )
+                  else
+                    for (final srv in _tools!.mcpServers)
+                      SwitchListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          srv.name,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          srv.detail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        value: srv.enabled,
+                        onChanged: _busyMcp == srv.name
+                            ? null
+                            : (v) => _toggleMcp(srv, v),
+                      ),
+                  if ((_tools?.agents ?? const []).isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Агенты: ${_tools!.agents.join(', ')}',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: scheme.onSurface.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ],
+                  if ((_tools?.plugins ?? const []).isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Плагины: ${_tools!.plugins.join(', ')}',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: scheme.onSurface.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ],
+                ],
+              ],
+              if (kind == AgentKind.deepseekHarness) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'Модели и разрешения dsh читаются из ~/.dsh/settings.yaml и профилей (--patch). '
+                  'Текущий конфиг можно посмотреть ниже или через терминал.',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: scheme.onSurface.withValues(alpha: 0.65),
+                  ),
+                ),
+                if ((_tools?.rawSummary ?? '').trim().isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: scheme.onSurface.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      _tools!.rawSummary.trim(),
+                      maxLines: 8,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontFamily: 'monospace',
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+              const SizedBox(height: 14),
+              Text(
+                'ДОПОЛНИТЕЛЬНЫЕ АРГУМЕНТЫ CLI',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.6,
+                  color: scheme.onSurface.withValues(alpha: 0.55),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _extraArgsCtrl,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontFamily: 'monospace',
+                      ),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        hintText: kind == AgentKind.deepseekHarness
+                            ? 'Напр.: --patch ~/.dsh/patch.yml'
+                            : 'Напр.: --add-dir /root/shared',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 9,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: () {
+                      notifier.updateCliAgentConfig(
+                        kind,
+                        cfg.copyWith(extraArgs: _extraArgsCtrl.text.trim()),
+                      );
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Аргументы сохранены'),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                    child: const Text('Сохр.'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      _openCliInTerminal(ref, kind);
+                      Navigator.pop(context);
+                    },
+                    icon: const Icon(LucideIcons.terminal, size: 14),
+                    label: Text('Открыть ${kind.command} в терминале'),
+                  ),
+                  if (kind == AgentKind.antigravity)
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        _openCliInTerminal(ref, kind, 'agy update');
+                        Navigator.pop(context);
+                      },
+                      icon: const Icon(LucideIcons.refresh_cw, size: 14),
+                      label: const Text('Обновить agy'),
+                    ),
+                  if (kind == AgentKind.deepseekHarness)
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        _openCliInTerminal(
+                          ref,
+                          kind,
+                          'cat ~/.dsh/settings.yaml 2>/dev/null || ls -la ~/.dsh',
+                        );
+                        Navigator.pop(context);
+                      },
+                      icon: const Icon(LucideIcons.settings_2, size: 14),
+                      label: const Text('Открыть settings.yaml'),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

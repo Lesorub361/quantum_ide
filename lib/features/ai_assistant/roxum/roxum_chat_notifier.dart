@@ -33,6 +33,7 @@ import 'package:quantum_ide/features/agent/data/web_agent_tools.dart';
 import 'package:quantum_ide/features/agent/domain/agent_event.dart';
 import 'package:quantum_ide/features/agent/domain/agent_tool.dart' as ps;
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/cli_agent_config.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/code_symbol_index.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/diff_hunk_service.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart';
@@ -356,23 +357,29 @@ class RoxumChatSession {
   final List<RoxumConversationTurn> turns;
   final DateTime updatedAt;
 
+  /// Persisted external CLI conversation/session IDs keyed by [AgentKind.stableId].
+  final Map<String, String> cliSessionIds;
+
   const RoxumChatSession({
     required this.id,
     required this.title,
     required this.turns,
     required this.updatedAt,
+    this.cliSessionIds = const {},
   });
 
   RoxumChatSession copyWith({
     String? title,
     List<RoxumConversationTurn>? turns,
     DateTime? updatedAt,
+    Map<String, String>? cliSessionIds,
   }) {
     return RoxumChatSession(
       id: id,
       title: title ?? this.title,
       turns: turns ?? this.turns,
       updatedAt: updatedAt ?? this.updatedAt,
+      cliSessionIds: cliSessionIds ?? this.cliSessionIds,
     );
   }
 
@@ -381,10 +388,19 @@ class RoxumChatSession {
     'title': title,
     'turns': turns.map((t) => t.toJson()).toList(),
     'updatedAt': updatedAt.toIso8601String(),
+    if (cliSessionIds.isNotEmpty) 'cliSessionIds': cliSessionIds,
   };
 
   factory RoxumChatSession.fromJson(Map<String, dynamic> json) {
     final rawTurns = (json['turns'] as List?) ?? const [];
+    final rawCliSessions = json['cliSessionIds'];
+    final cliSessions = rawCliSessions is Map
+        ? <String, String>{
+            for (final e in rawCliSessions.entries)
+              if (e.value != null && e.value.toString().isNotEmpty)
+                e.key.toString(): e.value.toString(),
+          }
+        : const <String, String>{};
     return RoxumChatSession(
       id: json['id']?.toString() ?? const Uuid().v4(),
       title: json['title']?.toString() ?? 'Новый чат',
@@ -395,6 +411,7 @@ class RoxumChatSession {
       updatedAt:
           DateTime.tryParse(json['updatedAt']?.toString() ?? '') ??
           DateTime.now(),
+      cliSessionIds: cliSessions,
     );
   }
 }
@@ -422,6 +439,9 @@ class RoxumChatState {
   final bool isRefreshingModels;
   final String thinkingEffort;
   final String cliAgentId;
+  final Map<String, CliAgentConfig> cliAgentConfigs;
+  final Map<String, List<CliAgentModelInfo>> cliDiscoveredModels;
+  final bool isLoadingCliModels;
   final List<RoxumQueuedPrompt> queue;
 
   /// Smart Model Router setting for read-only subagents:
@@ -453,6 +473,9 @@ class RoxumChatState {
     this.isRefreshingModels = false,
     this.thinkingEffort = 'auto',
     this.cliAgentId = 'native',
+    this.cliAgentConfigs = const {},
+    this.cliDiscoveredModels = const {},
+    this.isLoadingCliModels = false,
     this.queue = const [],
     this.subagentModelId = 'auto',
     this.metadataRevision = 0,
@@ -481,6 +504,9 @@ class RoxumChatState {
     bool? isRefreshingModels,
     String? thinkingEffort,
     String? cliAgentId,
+    Map<String, CliAgentConfig>? cliAgentConfigs,
+    Map<String, List<CliAgentModelInfo>>? cliDiscoveredModels,
+    bool? isLoadingCliModels,
     List<RoxumQueuedPrompt>? queue,
     String? subagentModelId,
     int? metadataRevision,
@@ -502,6 +528,9 @@ class RoxumChatState {
       isRefreshingModels: isRefreshingModels ?? this.isRefreshingModels,
       thinkingEffort: thinkingEffort ?? this.thinkingEffort,
       cliAgentId: cliAgentId ?? this.cliAgentId,
+      cliAgentConfigs: cliAgentConfigs ?? this.cliAgentConfigs,
+      cliDiscoveredModels: cliDiscoveredModels ?? this.cliDiscoveredModels,
+      isLoadingCliModels: isLoadingCliModels ?? this.isLoadingCliModels,
       queue: queue ?? this.queue,
       subagentModelId: subagentModelId ?? this.subagentModelId,
       metadataRevision: metadataRevision ?? this.metadataRevision,
@@ -622,6 +651,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     Future.microtask(_restoreToolSelections);
     Future.microtask(_restoreThinkingEffort);
     Future.microtask(_restoreCliAgent);
+    Future.microtask(_restoreCliConfigs);
     Future.microtask(_restoreSubagentModel);
     Future.microtask(() => ModelMetadataCatalog.instance.ensureLoaded());
     Future.microtask(refreshAllModels);
@@ -637,6 +667,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   static const String _toolSelectionsPrefsKey = 'roxum_tool_selections_v2';
   static const String _thinkingPrefsKey = 'roxum_thinking_effort';
   static const String _cliAgentPrefsKey = 'roxum_cli_agent';
+  static const String _cliConfigsPrefsKey = 'roxum_cli_agent_configs_v1';
   static const String _subagentModelPrefsKey = 'roxum_subagent_model_id';
   static const String _selectedModelPrefsKey = 'roxum_selected_model_id';
   static const String _chatModePrefsKey = 'roxum_chat_mode';
@@ -684,6 +715,194 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_cliAgentPrefsKey, kind.stableId);
     } catch (_) {}
+    if (kind == AgentKind.antigravity &&
+        (state.cliDiscoveredModels[kind.stableId]?.isEmpty ?? true)) {
+      unawaited(refreshCliModels(kind));
+    }
+  }
+
+  CliAgentConfig cliConfigFor(AgentKind kind) {
+    return state.cliAgentConfigs[kind.stableId] ??
+        CliAgentConfig.defaultsFor(kind);
+  }
+
+  List<CliAgentModelInfo> cliModelsFor(AgentKind kind) {
+    final discovered = state.cliDiscoveredModels[kind.stableId];
+    if (discovered != null && discovered.isNotEmpty) return discovered;
+    return CliAgentModelInfo.presetsFor(kind);
+  }
+
+  Future<void> _restoreCliConfigs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_cliConfigsPrefsKey);
+      final decoded = CliAgentConfig.decodeMap(raw);
+      if (decoded.isNotEmpty) {
+        state = state.copyWith(cliAgentConfigs: decoded);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> updateCliAgentConfig(AgentKind kind, CliAgentConfig config) async {
+    final next = Map<String, CliAgentConfig>.from(state.cliAgentConfigs)
+      ..[kind.stableId] = config;
+    state = state.copyWith(cliAgentConfigs: next);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_cliConfigsPrefsKey, CliAgentConfig.encodeMap(next));
+    } catch (_) {}
+  }
+
+  void resetCliSession(AgentKind kind) {
+    final current = state.currentSession;
+    if (!current.cliSessionIds.containsKey(kind.stableId)) return;
+    final nextIds = Map<String, String>.from(current.cliSessionIds)
+      ..remove(kind.stableId);
+    final nextSessions = state.sessions
+        .map(
+          (s) => s.id == current.id
+              ? s.copyWith(cliSessionIds: nextIds, updatedAt: DateTime.now())
+              : s,
+        )
+        .toList();
+    state = state.copyWith(sessions: nextSessions);
+    _sessionsDirty = true;
+    unawaited(_persistSessions());
+  }
+
+  void _saveCliSessionId(
+    String chatSessionId,
+    AgentKind kind,
+    String cliSessionId,
+  ) {
+    if (cliSessionId.trim().isEmpty) return;
+    final target = state.sessions
+        .where((s) => s.id == chatSessionId)
+        .firstOrNull;
+    if (target == null) return;
+    if (target.cliSessionIds[kind.stableId] == cliSessionId) return;
+    final nextIds = Map<String, String>.from(target.cliSessionIds)
+      ..[kind.stableId] = cliSessionId;
+    final nextSessions = state.sessions
+        .map(
+          (s) => s.id == chatSessionId ? s.copyWith(cliSessionIds: nextIds) : s,
+        )
+        .toList();
+    state = state.copyWith(sessions: nextSessions);
+    _sessionsDirty = true;
+    _schedulePersistSessions();
+  }
+
+  Future<List<CliAgentModelInfo>> refreshCliModels(AgentKind kind) async {
+    if (kind != AgentKind.antigravity) {
+      return CliAgentModelInfo.presetsFor(kind);
+    }
+    if (state.isLoadingCliModels) {
+      return cliModelsFor(kind);
+    }
+    state = state.copyWith(isLoadingCliModels: true);
+    try {
+      final runtime = ref.read(runtimeServiceProvider);
+      final out = await runtime.runCommand(
+        '${CliAgentCommandBuilder.baseEnvExport} && agy models',
+        timeout: const Duration(seconds: 25),
+        throwOnError: false,
+      );
+      final parsed = CliAgentModelInfo.parseAgyModelsOutput(out);
+      if (parsed.isNotEmpty) {
+        final next = Map<String, List<CliAgentModelInfo>>.from(
+          state.cliDiscoveredModels,
+        )..[kind.stableId] = parsed;
+        state = state.copyWith(cliDiscoveredModels: next);
+        return parsed;
+      }
+      return cliModelsFor(kind);
+    } catch (_) {
+      return cliModelsFor(kind);
+    } finally {
+      state = state.copyWith(isLoadingCliModels: false);
+    }
+  }
+
+  Future<CliToolsSnapshot> loadCliTools(AgentKind kind) async {
+    final runtime = ref.read(runtimeServiceProvider);
+    if (kind == AgentKind.antigravity) {
+      try {
+        final mcpRes = await runtime.runCommand(
+          '${CliAgentCommandBuilder.baseEnvExport} && agy mcp list 2>&1',
+          timeout: const Duration(seconds: 15),
+          throwOnError: false,
+        );
+        final agentsRes = await runtime.runCommand(
+          '${CliAgentCommandBuilder.baseEnvExport} && agy agents 2>&1',
+          timeout: const Duration(seconds: 15),
+          throwOnError: false,
+        );
+        final pluginsRes = await runtime.runCommand(
+          '${CliAgentCommandBuilder.baseEnvExport} && agy plugin list 2>&1',
+          timeout: const Duration(seconds: 15),
+          throwOnError: false,
+        );
+        return CliToolsSnapshot(
+          mcpServers: CliToolsSnapshot.parseAgyMcpList(mcpRes),
+          agents: CliToolsSnapshot.parseSimpleList(agentsRes),
+          plugins: CliToolsSnapshot.parseSimpleList(pluginsRes),
+          rawSummary: [
+            if (mcpRes.trim().isNotEmpty) 'MCP:\n${mcpRes.trim()}',
+            if (agentsRes.trim().isNotEmpty) 'Agents:\n${agentsRes.trim()}',
+            if (pluginsRes.trim().isNotEmpty) 'Plugins:\n${pluginsRes.trim()}',
+          ].join('\n\n'),
+        );
+      } catch (e) {
+        return CliToolsSnapshot(error: '$e');
+      }
+    }
+    if (kind == AgentKind.deepseekHarness) {
+      try {
+        final cfg = await runtime.runCommand(
+          '${CliAgentCommandBuilder.baseEnvExport} && dsh --dump-config 2>&1 | head -n 80',
+          timeout: const Duration(seconds: 15),
+          throwOnError: false,
+        );
+        return CliToolsSnapshot(rawSummary: CliAgentCommandBuilder.stripAnsi(cfg));
+      } catch (e) {
+        return CliToolsSnapshot(error: '$e');
+      }
+    }
+    return const CliToolsSnapshot();
+  }
+
+  Future<String> toggleAgyMcpServer(String name, bool enable) async {
+    final runtime = ref.read(runtimeServiceProvider);
+    final action = enable ? 'enable' : 'disable';
+    final out = await runtime.runCommand(
+      '${CliAgentCommandBuilder.baseEnvExport} && agy mcp $action ${shellQuote(name)} 2>&1',
+      timeout: const Duration(seconds: 15),
+      throwOnError: false,
+    );
+    return CliAgentCommandBuilder.stripAnsi(out).trim();
+  }
+
+  Future<String> detectCliVersion(AgentKind kind) async {
+    final runtime = ref.read(runtimeServiceProvider);
+    final cmd = switch (kind) {
+      AgentKind.antigravity => 'agy --version 2>&1',
+      AgentKind.claudeCode => 'claude --version 2>&1',
+      AgentKind.deepseekHarness => 'dsh --version 2>&1',
+      AgentKind.native => '',
+    };
+    if (cmd.isEmpty) return '';
+    final out = await runtime.runCommand(
+      '${CliAgentCommandBuilder.baseEnvExport} && $cmd',
+      timeout: const Duration(seconds: 10),
+      throwOnError: false,
+    );
+    final clean = CliAgentCommandBuilder.stripAnsi(out)
+        .split('\n')
+        .where((l) => !l.trim().startsWith('ERROR: logging before'))
+        .join(' ')
+        .trim();
+    return clean;
   }
 
   void setActivePersona(String? personaId) {
@@ -2442,71 +2661,153 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     required String prompt,
     required String workspace,
     required int runToken,
+    List<RoxumAttachment> attachments = const [],
   }) async {
     final kind = AgentKind.fromStored(state.cliAgentId);
+    final config = cliConfigFor(kind);
+    final chatSessionId = state.currentSessionId;
+    final savedCliSessionId = config.continueSession
+        ? state.currentSession.cliSessionIds[kind.stableId]
+        : null;
     final runtime = ref.read(runtimeServiceProvider);
     final guest = workspace.isEmpty ? '/root' : runtime.toProotPath(workspace);
-    const env =
-        'export PATH="/usr/local/bin:/usr/bin:/bin:\$PATH:\$(npm prefix -g 2>/dev/null)/bin:/usr/local/lib/nodejs/bin" '
-        'IS_SANDBOX=1';
-    final cwd = shellQuote(guest);
-    final quoted = shellQuote(prompt);
-    final bin = switch (kind) {
-      AgentKind.claudeCode =>
-        'if ! command -v claude >/dev/null 2>&1; then echo "Claude Code не найден. Установите его в Инструментах."; exit 1; fi; '
-            'claude -p --permission-mode bypassPermissions $quoted',
-      AgentKind.antigravity =>
-        'if ! command -v agy >/dev/null 2>&1; then echo "Antigravity не найден. Установите его в Инструментах."; exit 1; fi; '
-            'agy -p $quoted',
-      AgentKind.deepseekHarness =>
-        'if ! command -v dsh >/dev/null 2>&1; then '
-            'echo "dsh не найден, ставлю @deepseek-ai/dsh@0.2.2-rc.5"; '
-            'npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@0.2.2-rc.5 '
-            '|| { echo "Не удалось установить dsh. Откройте Диагностику и пришлите лог."; exit 1; }; '
-            'ln -sfn "\$(npm prefix -g)/bin/dsh" /usr/local/bin/dsh 2>/dev/null || true; '
-            'export PATH="\$(npm prefix -g)/bin:\$PATH"; '
-            'fi; '
-            'dsh --profile headless $quoted',
-      AgentKind.native => 'true',
-    };
-    final buf = StringBuffer();
-    var lastFlush = DateTime.fromMillisecondsSinceEpoch(0);
-    void flush(String text, {bool error = false}) {
-      _updateTurn(turnId, (t) => t.copyWith(aiResponse: text, isError: error));
+
+    final fullPrompt = await CliAgentCommandBuilder.appendAttachmentsToPrompt(
+      prompt: prompt,
+      attachments: attachments,
+      workspace: workspace,
+      toGuestPath: (hostPath) => runtime.toProotPath(hostPath),
+    );
+
+    Future<({int code, CliStreamParser parser})> runOnce({
+      required bool minimalFallback,
+    }) async {
+      final parser = CliStreamParser(kind);
+      final command = CliAgentCommandBuilder.buildCommand(
+        kind: kind,
+        config: config,
+        prompt: fullPrompt,
+        guestWorkspace: guest,
+        sessionId: savedCliSessionId,
+        minimalFallback: minimalFallback,
+      );
+      var lastFlush = DateTime.fromMillisecondsSinceEpoch(0);
+      void flush({bool error = false}) {
+        _updateTurn(
+          turnId,
+          (t) => t.copyWith(
+            aiResponse: parser.displayText,
+            reasoningText: parser.reasoningText,
+            toolCalls: parser.toolCalls,
+            timeline: parser.timeline,
+            usage: parser.usage.totalTokens > 0 ? parser.usage : t.usage,
+            isError: error,
+          ),
+        );
+      }
+
+      final modeTag = config.permissionMode.shortLabel;
+      final modelTag = config.model.isNotEmpty ? ' · ${config.model}' : '';
+      state = state.copyWith(statusLine: '${kind.command}$modelTag ($modeTag)…');
+      final handle = runtime.runCommandStream(
+        command,
+        workingDirectory: guest,
+        onLine: (line, {bool isError = false, bool replace = false}) {
+          if (runToken != _activeRunToken) return;
+          final changed = parser.ingestLine(
+            line,
+            isError: isError,
+            replace: replace,
+          );
+          if (!changed) return;
+          if (parser.sessionId != null && parser.sessionId!.isNotEmpty) {
+            _saveCliSessionId(chatSessionId, kind, parser.sessionId!);
+          }
+          if (parser.statusHint != null && parser.statusHint!.isNotEmpty) {
+            state = state.copyWith(statusLine: parser.statusHint);
+          }
+          if (DateTime.now().difference(lastFlush).inMilliseconds >= 120) {
+            lastFlush = DateTime.now();
+            flush();
+          }
+        },
+      );
+      _activeCli = handle;
+      final code = await handle.exitCode;
+      if (identical(_activeCli, handle)) _activeCli = null;
+      parser.finalize(code == 0);
+      if (parser.sessionId != null && parser.sessionId!.isNotEmpty) {
+        _saveCliSessionId(chatSessionId, kind, parser.sessionId!);
+      }
+      return (code: code, parser: parser);
     }
 
-    state = state.copyWith(statusLine: '${kind.title}…');
-    final handle = runtime.runCommandStream(
-      '$env && cd $cwd && $bin',
-      workingDirectory: guest,
-      onLine: (line, {bool isError = false, bool replace = false}) {
-        if (runToken != _activeRunToken) return;
-        if (replace && buf.isNotEmpty) {
-          final raw = buf.toString();
-          final cut = raw.lastIndexOf('\n');
-          buf
-            ..clear()
-            ..write(cut >= 0 ? raw.substring(0, cut + 1) : '');
-        }
-        buf.writeln(line);
-        if (DateTime.now().difference(lastFlush).inMilliseconds >= 120) {
-          lastFlush = DateTime.now();
-          flush(buf.toString());
-        }
-      },
-    );
-    _activeCli = handle;
-    final code = await handle.exitCode;
-    if (identical(_activeCli, handle)) _activeCli = null;
+    var outcome = await runOnce(minimalFallback: false);
     if (runToken != _activeRunToken) return;
-    final text = _humanizeCliOutput(buf.toString().trim());
-    flush(
-      text.isEmpty
-          ? (code == 0
-                ? '${kind.title} завершился без вывода.'
-                : '${kind.title} завершился с кодом $code.')
-          : text,
-      error: code != 0 && code != 130,
+
+    // Older CLI builds (e.g. agy 1.1.27) may reject newer flags like --effort
+    // or --output-format; automatically retry with compatible minimal flags.
+    if (kind != AgentKind.deepseekHarness &&
+        outcome.code != 0 &&
+        outcome.code != 130 &&
+        !outcome.parser.sawJson &&
+        CliAgentCommandBuilder.isUnsupportedFlagOutput(
+          outcome.parser.rawPlainText,
+        )) {
+      state = state.copyWith(
+        statusLine: '${kind.command}: повтор в совместимом режиме…',
+      );
+      outcome = await runOnce(minimalFallback: true);
+      if (runToken != _activeRunToken) return;
+    }
+
+    final parser = outcome.parser;
+    final code = outcome.code;
+    final rawText = parser.displayText;
+    final humanized = _humanizeCliOutput(rawText);
+    final isErr = (code != 0 && code != 130) || parser.resultIsError;
+    final finalText = humanized.isEmpty
+        ? (code == 0
+              ? '${kind.title} завершился без вывода.'
+              : '${kind.title} завершился с кодом $code.')
+        : humanized;
+
+    final finalTimeline = List<RoxumTimelineItem>.from(parser.timeline);
+    if (finalTimeline.isEmpty && finalText.isNotEmpty) {
+      finalTimeline.add(
+        RoxumTimelineItem(
+          id: 'cli_text_final',
+          kind: RoxumTimelineKind.text,
+          text: finalText,
+        ),
+      );
+    } else if (finalTimeline.isNotEmpty &&
+        finalTimeline.last.kind == RoxumTimelineKind.text) {
+      finalTimeline[finalTimeline.length - 1] = RoxumTimelineItem(
+        id: finalTimeline.last.id,
+        kind: RoxumTimelineKind.text,
+        text: finalText,
+      );
+    } else if (finalText.isNotEmpty) {
+      finalTimeline.add(
+        RoxumTimelineItem(
+          id: 'cli_text_final',
+          kind: RoxumTimelineKind.text,
+          text: finalText,
+        ),
+      );
+    }
+
+    _updateTurn(
+      turnId,
+      (t) => t.copyWith(
+        aiResponse: finalText,
+        reasoningText: parser.reasoningText,
+        toolCalls: parser.toolCalls,
+        timeline: finalTimeline,
+        usage: parser.usage.totalTokens > 0 ? parser.usage : t.usage,
+        isError: isErr,
+      ),
     );
     state = state.copyWith(isGenerating: false, statusLine: null);
   }
@@ -2522,6 +2823,13 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     }
     if (text.contains('cannot be used with root')) {
       return 'Claude Code отказался работать от root. Повторите сообщение: запуск теперь идёт с IS_SANDBOX=1.';
+    }
+    if (text.contains('headless mode cannot prompt for') ||
+        text.contains('auto-denied')) {
+      return '$text\n\n💡 Включите режим «Bypass» в настройках CLI-агента над полем ввода (авто-одобрение инструментов для headless-режима).';
+    }
+    if (CliAgentCommandBuilder.isUnsupportedFlagOutput(text)) {
+      return '$text\n\n💡 Установленная версия CLI не поддерживает часть флагов. Нажмите «Обновить» для пакета в разделе Пакеты (или выполните `agy update` в терминале).';
     }
     return text;
   }
@@ -2629,6 +2937,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         prompt: trimmed.isEmpty ? effectiveDisplay : trimmed,
         workspace: workspaceNow,
         runToken: runToken,
+        attachments: attachments,
       );
       _endAgentForeground();
       return;

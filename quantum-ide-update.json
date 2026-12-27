@@ -1,25 +1,25 @@
 {
-  "versionCode": 9094,
-  "versionName": "2.9.4",
-  "notes": "## 2.9.4 — Кластер llama.cpp (PrivateLM), OpenAI-сервер и улучшения Google AI Edge\n- **Удалён встроенный Rust LLM-движок** (`quantum_llm` / `llama-cpp-2` / `qc_llm_*`): оставлены **Google AI Edge (LiteRT-LM + Gemini Nano)**, **Ollama** и новый нативный **llama.cpp (`llama_flutter_android`)**.\n- **Интегрирован `llama_flutter_android` v0.3.0 (MIT)** из PrivateLM с **Vulkan GPU**, нативным **Vision (`mtmd`)** и **распределённым инференсом (`GGML_RPC`)** на нескольких устройствах.\n- **Переработаны `LocalClusterService` и экран кластера**: QR-пейринг (`privatelm://worker`), обнаружение по LAN/NSD, фоновый worker-режим, телеметрия и распределение слоёв, сохранена поддержка Desktop/PRoot `llama-server` + `rpc-server`.\n- **Чисто-Dart OpenAI-совместимый HTTP-сервер** (`LocalOpenAiServer`): раздаёт загруженные GGUF или Google AI Edge модели с привязкой к LAN и автогенерируемым Bearer API-ключом.\n- **Порты из Google AI Edge Gallery**: `LocalTokenEstimator` (кириллица/CJK), `LocalContextCompactor` (автосуммаризация 75% и обрезка 90%), `DownloadAuthError` + поддержка HuggingFace-токена и 4 новые модели (`Gemma-4-E4B-it`, `Gemma3-1B-IT`, `Gemma-3n-E2B-it`, `MobileActions-270M`).\n- **CI**: исправлены таргеты macOS (14.0) и iOS (`#available(iOS 16.0, *)` для `recommendedMaxWorkingSetSize`).",
+  "versionCode": 9095,
+  "versionName": "2.9.5",
+  "notes": "## 2.9.5 — Полноценная интеграция CLI-агентов (agy, Claude Code, dsh) в чате\n- **Исправлена ошибка `agy` в headless-режиме (`auto-denied`)**: добавлен выбор режима разрешений (**Bypass** по умолчанию для `agy`/`claude`, **Auto**, **Accept edits**, **Plan**, **Sandbox**), плюс авто-повтор в совместимом режиме для старых версий `agy` (например, `1.1.27`).\n- **Собственная панель управления CLI-агентом в чате** (вместо чужой модели и контекста Roxum): выбор **модели CLI** (для `agy` — живой список из `agy models`, для `claude`/`dsh` — пресеты + ручной ввод), пикер **разрешений**, **`effort`** (`low`..`max`), **Опции / Инструменты** (MCP-серверы `agy mcp list/enable/disable`, агенты, плагины; `--allowedTools` для `claude`; `--patch` / `settings.yaml` / `--dump-config` для `dsh`).\n- **Память сессии на каждый чат** (`--conversation` для `agy`, `--resume` для `claude`) с кнопкой «Сброс сессии».\n- **Парсинг `stream-json` в нативные карточки чата**: живые шаги вызовов инструментов, рассуждения и реальные токены (с плавным fallback на обычный текст для `dsh` и старых версий `agy`).\n- **Передача вложений** в CLI-агенты вместо игнорирования (сохраняются в `.quantum/cli_attachments/` или вставляются в промпт).\n- **Исправлена версия `agy`** в каталоге пакетов (`1.3.4` → `1.1.27`).",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.4/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.5/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.4/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.5/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.4/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.5/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.4/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.5/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }

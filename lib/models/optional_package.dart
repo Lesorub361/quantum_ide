@@ -380,7 +380,7 @@ final defaultPackages = [
   OptionalPackage(
     id: 'antigravity-cli',
     name: 'Antigravity CLI (agy)',
-    version: '1.3.4',
+    version: '1.1.27',
     description: 'Official CLI tool for Google Antigravity AI models and autonomous agent orchestration',
     command: '${_aptPrefix}apt-get install -y --no-install-recommends curl tar gzip ca-certificates && ARCH=\$(uname -m) && if [ "\$ARCH" = "aarch64" ] || [ "\$ARCH" = "arm64" ]; then URL="https://storage.googleapis.com/antigravity-public/antigravity-cli/1.1.27-5211191891591168/linux-arm/cli_linux_arm64.tar.gz"; else URL="https://storage.googleapis.com/antigravity-public/antigravity-cli/1.1.27-5211191891591168/linux-x64/cli_linux_x64.tar.gz"; fi && mkdir -p /tmp/agy_dl && curl -fL --retry 3 "\$URL" | tar -xz -C /tmp/agy_dl && mkdir -p /usr/local/bin && mv /tmp/agy_dl/antigravity /usr/local/bin/agy && ln -sf /usr/local/bin/agy /usr/local/bin/antigravity && chmod +x /usr/local/bin/agy && rm -rf /tmp/agy_dl && echo "Antigravity CLI installed successfully"',
     icon: LucideIcons.sparkles,

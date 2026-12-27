@@ -76,7 +76,7 @@ extension AgentKindUI on AgentKind {
 
   String get defaultVersion => switch (this) {
     AgentKind.native => '2.0',
-    AgentKind.antigravity => '1.3.4',
+    AgentKind.antigravity => '1.1.27',
     AgentKind.claudeCode => '2.1.296',
     AgentKind.deepseekHarness => '0.2.0-rc.2',
   };

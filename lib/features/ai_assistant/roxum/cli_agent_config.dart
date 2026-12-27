@@ -1,0 +1,1083 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
+import 'package:path/path.dart' as p;
+import 'package:quantum_ide/core/services/cli_installer_service.dart';
+import 'package:quantum_ide/core/utils/shell_utils.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart'
+    show RoxumTimelineItem, RoxumTimelineKind;
+
+/// Permission / execution mode passed to external CLI agents (`agy`, `claude`, `dsh`).
+enum CliPermissionMode {
+  bypass(
+    'bypass',
+    'Bypass',
+    'Полный доступ (Bypass)',
+    'Автоматически одобряет все команды и правки — рекомендуется для headless-чата',
+    Color(0xFFF59E0B),
+  ),
+  auto(
+    'auto',
+    'Auto',
+    'Авто (Auto)',
+    'Агент сам решает, какие безопасные действия запускать (в старых версиях CLI может отклонять команды)',
+    Color(0xFF38BDF8),
+  ),
+  acceptEdits(
+    'accept-edits',
+    'Edits',
+    'Авто-правки (Accept edits)',
+    'Автоматически применяет правки файлов и базовые операции',
+    Color(0xFF22C55E),
+  ),
+  plan(
+    'plan',
+    'Plan',
+    'План (только чтение)',
+    'Анализ проекта и пошаговый план без внесения изменений',
+    Color(0xFFA78BFA),
+  ),
+  sandbox(
+    'sandbox',
+    'Sandbox',
+    'Песочница (Sandbox)',
+    'Строгие ограничения на команды и доступ к системе',
+    Color(0xFF10B981),
+  );
+
+  final String id;
+  final String shortLabel;
+  final String title;
+  final String subtitle;
+  final Color color;
+
+  const CliPermissionMode(
+    this.id,
+    this.shortLabel,
+    this.title,
+    this.subtitle,
+    this.color,
+  );
+
+  IconData get icon => switch (this) {
+    CliPermissionMode.bypass => LucideIcons.shield_alert,
+    CliPermissionMode.auto => LucideIcons.zap,
+    CliPermissionMode.acceptEdits => LucideIcons.file_code,
+    CliPermissionMode.plan => LucideIcons.compass,
+    CliPermissionMode.sandbox => LucideIcons.shield_check,
+  };
+
+  static CliPermissionMode fromId(String? value, CliPermissionMode fallback) {
+    return CliPermissionMode.values.firstWhere(
+      (m) => m.id == value || m.name == value,
+      orElse: () => fallback,
+    );
+  }
+
+  String toAgyFlag() => switch (this) {
+    CliPermissionMode.bypass => '--dangerously-skip-permissions',
+    CliPermissionMode.auto => '--mode auto',
+    CliPermissionMode.acceptEdits => '--mode accept-edits',
+    CliPermissionMode.plan => '--mode plan',
+    CliPermissionMode.sandbox => '--sandbox',
+  };
+
+  String toClaudePermissionMode() => switch (this) {
+    CliPermissionMode.bypass => 'bypassPermissions',
+    CliPermissionMode.auto => 'auto',
+    CliPermissionMode.acceptEdits => 'acceptEdits',
+    CliPermissionMode.plan => 'plan',
+    CliPermissionMode.sandbox => 'dontAsk',
+  };
+}
+
+class CliAgentModelInfo {
+  final String id;
+  final String label;
+
+  const CliAgentModelInfo({required this.id, required this.label});
+
+  static List<CliAgentModelInfo> presetsFor(AgentKind kind) => switch (kind) {
+    AgentKind.antigravity => const [
+      CliAgentModelInfo(id: 'gemini-4-neon-high', label: 'Gemini Neon (High)'),
+      CliAgentModelInfo(
+        id: 'gemini-4-neon-medium',
+        label: 'Gemini Neon (Medium)',
+      ),
+      CliAgentModelInfo(
+        id: 'gemini-4-carbon-high',
+        label: 'Gemini Carbon (High)',
+      ),
+      CliAgentModelInfo(
+        id: 'gemini-4-carbon-medium',
+        label: 'Gemini Carbon (Medium)',
+      ),
+      CliAgentModelInfo(id: 'gemini-helium-high', label: 'Gemini Helium (High)'),
+      CliAgentModelInfo(
+        id: 'gemini-4-hydrogen-high',
+        label: 'Gemini Hydrogen (High)',
+      ),
+      CliAgentModelInfo(
+        id: 'claude-opus-5-5-high',
+        label: 'Claude Opus 5.5 (High)',
+      ),
+      CliAgentModelInfo(
+        id: 'claude-opus-5-5-low',
+        label: 'Claude Opus 5.5 (Low)',
+      ),
+      CliAgentModelInfo(
+        id: 'claude-sonnet-5-5-high',
+        label: 'Claude Sonnet 5.5 (High)',
+      ),
+      CliAgentModelInfo(
+        id: 'claude-sonnet-5-5-medium',
+        label: 'Claude Sonnet 5.5 (Medium)',
+      ),
+    ],
+    AgentKind.claudeCode => const [
+      CliAgentModelInfo(id: 'sonnet', label: 'Claude Sonnet (alias)'),
+      CliAgentModelInfo(id: 'opus', label: 'Claude Opus (alias)'),
+      CliAgentModelInfo(id: 'haiku', label: 'Claude Haiku (alias)'),
+      CliAgentModelInfo(id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5'),
+      CliAgentModelInfo(id: 'claude-opus-4-6', label: 'Claude Opus 4.6'),
+    ],
+    AgentKind.deepseekHarness => const [
+      CliAgentModelInfo(id: 'deepseek-chat', label: 'DeepSeek Chat'),
+      CliAgentModelInfo(id: 'deepseek-reasoner', label: 'DeepSeek Reasoner'),
+      CliAgentModelInfo(id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro'),
+      CliAgentModelInfo(id: 'deepseek-v4-flash', label: 'DeepSeek V4 Flash'),
+    ],
+    AgentKind.native => const [],
+  };
+
+  /// Parses `agy models` stdout (`<id>\t<label>` lines, ignoring Go init logs).
+  static List<CliAgentModelInfo> parseAgyModelsOutput(String raw) {
+    final cleaned = CliAgentCommandBuilder.stripAnsi(raw);
+    final result = <CliAgentModelInfo>[];
+    final seen = <String>{};
+    for (final rawLine in const LineSplitter().convert(cleaned)) {
+      final line = rawLine.trim();
+      if (line.isEmpty) continue;
+      if (line.startsWith('ERROR:') ||
+          line.startsWith('INFO:') ||
+          line.startsWith('WARN:') ||
+          line.startsWith('Fetching ') ||
+          line.startsWith('Usage:')) {
+        continue;
+      }
+      final parts = line.split('\t');
+      String id;
+      String label;
+      if (parts.length >= 2) {
+        id = parts.first.trim();
+        label = parts.sublist(1).join(' ').trim();
+      } else {
+        final ws = line.split(RegExp(r'\s{2,}'));
+        if (ws.length >= 2) {
+          id = ws.first.trim();
+          label = ws.sublist(1).join(' ').trim();
+        } else {
+          final firstSpace = line.indexOf(' ');
+          if (firstSpace > 0) {
+            id = line.substring(0, firstSpace).trim();
+            label = line.substring(firstSpace + 1).trim();
+          } else {
+            id = line;
+            label = line;
+          }
+        }
+      }
+      if (id.isEmpty ||
+          id.contains(':') ||
+          !RegExp(r'^[A-Za-z0-9._/\-]+$').hasMatch(id)) {
+        continue;
+      }
+      if (seen.add(id)) {
+        result.add(CliAgentModelInfo(id: id, label: label.isEmpty ? id : label));
+      }
+    }
+    return result;
+  }
+}
+
+class CliAgentConfig {
+  final String model;
+  final String effort;
+  final CliPermissionMode permissionMode;
+  final bool continueSession;
+  final bool useStreamJson;
+  final List<String> allowedTools;
+  final String extraArgs;
+
+  const CliAgentConfig({
+    this.model = '',
+    this.effort = 'default',
+    this.permissionMode = CliPermissionMode.bypass,
+    this.continueSession = true,
+    this.useStreamJson = true,
+    this.allowedTools = const [],
+    this.extraArgs = '',
+  });
+
+  static const List<String> effortOptions = [
+    'default',
+    'low',
+    'medium',
+    'high',
+    'xhigh',
+    'max',
+  ];
+
+  static const List<String> claudeDefaultTools = [
+    'Read',
+    'Edit',
+    'Write',
+    'Bash',
+    'Glob',
+    'Grep',
+    'WebSearch',
+    'WebFetch',
+  ];
+
+  static String effortLabel(String effort) => switch (effort) {
+    'default' => 'Авто',
+    'low' => 'Low',
+    'medium' => 'Medium',
+    'high' => 'High',
+    'xhigh' => 'XHigh',
+    'max' => 'Max',
+    _ => effort,
+  };
+
+  factory CliAgentConfig.defaultsFor(AgentKind kind) => switch (kind) {
+    AgentKind.antigravity => const CliAgentConfig(
+      permissionMode: CliPermissionMode.bypass,
+      continueSession: true,
+      useStreamJson: true,
+    ),
+    AgentKind.claudeCode => const CliAgentConfig(
+      permissionMode: CliPermissionMode.bypass,
+      continueSession: true,
+      useStreamJson: true,
+    ),
+    AgentKind.deepseekHarness => const CliAgentConfig(
+      permissionMode: CliPermissionMode.auto,
+      continueSession: true,
+      useStreamJson: false,
+    ),
+    AgentKind.native => const CliAgentConfig(),
+  };
+
+  CliAgentConfig copyWith({
+    String? model,
+    String? effort,
+    CliPermissionMode? permissionMode,
+    bool? continueSession,
+    bool? useStreamJson,
+    List<String>? allowedTools,
+    String? extraArgs,
+  }) {
+    return CliAgentConfig(
+      model: model ?? this.model,
+      effort: effort ?? this.effort,
+      permissionMode: permissionMode ?? this.permissionMode,
+      continueSession: continueSession ?? this.continueSession,
+      useStreamJson: useStreamJson ?? this.useStreamJson,
+      allowedTools: allowedTools ?? this.allowedTools,
+      extraArgs: extraArgs ?? this.extraArgs,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'model': model,
+    'effort': effort,
+    'permissionMode': permissionMode.id,
+    'continueSession': continueSession,
+    'useStreamJson': useStreamJson,
+    'allowedTools': allowedTools,
+    'extraArgs': extraArgs,
+  };
+
+  factory CliAgentConfig.fromJson(Map<String, dynamic> json, AgentKind kind) {
+    final def = CliAgentConfig.defaultsFor(kind);
+    final rawTools = (json['allowedTools'] as List?) ?? const [];
+    final eff = json['effort']?.toString() ?? def.effort;
+    return CliAgentConfig(
+      model: json['model']?.toString() ?? def.model,
+      effort: effortOptions.contains(eff) ? eff : def.effort,
+      permissionMode: CliPermissionMode.fromId(
+        json['permissionMode']?.toString(),
+        def.permissionMode,
+      ),
+      continueSession: json['continueSession'] is bool
+          ? json['continueSession'] as bool
+          : def.continueSession,
+      useStreamJson: json['useStreamJson'] is bool
+          ? json['useStreamJson'] as bool
+          : def.useStreamJson,
+      allowedTools: rawTools.map((e) => e.toString()).where((e) => e.isNotEmpty).toList(),
+      extraArgs: json['extraArgs']?.toString() ?? def.extraArgs,
+    );
+  }
+
+  static Map<String, CliAgentConfig> decodeMap(String? raw) {
+    if (raw == null || raw.isEmpty) return const {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return const {};
+      final out = <String, CliAgentConfig>{};
+      for (final entry in decoded.entries) {
+        final key = entry.key.toString();
+        final kind = AgentKind.fromStored(key);
+        if (entry.value is Map) {
+          out[kind.stableId] = CliAgentConfig.fromJson(
+            Map<String, dynamic>.from(entry.value as Map),
+            kind,
+          );
+        }
+      }
+      return out;
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  static String encodeMap(Map<String, CliAgentConfig> map) {
+    final json = <String, dynamic>{
+      for (final e in map.entries) e.key: e.value.toJson(),
+    };
+    return jsonEncode(json);
+  }
+}
+
+class CliMcpServerEntry {
+  final String name;
+  final String detail;
+  final bool enabled;
+
+  const CliMcpServerEntry({
+    required this.name,
+    this.detail = '',
+    this.enabled = true,
+  });
+}
+
+class CliToolsSnapshot {
+  final List<CliMcpServerEntry> mcpServers;
+  final List<String> agents;
+  final List<String> plugins;
+  final String rawSummary;
+  final String? error;
+
+  const CliToolsSnapshot({
+    this.mcpServers = const [],
+    this.agents = const [],
+    this.plugins = const [],
+    this.rawSummary = '',
+    this.error,
+  });
+
+  static List<CliMcpServerEntry> parseAgyMcpList(String raw) {
+    final clean = CliAgentCommandBuilder.stripAnsi(raw);
+    final entries = <CliMcpServerEntry>[];
+    for (final rawLine in const LineSplitter().convert(clean)) {
+      final line = rawLine.trim();
+      if (line.isEmpty ||
+          line.startsWith('ERROR:') ||
+          line.startsWith('INFO:') ||
+          line.startsWith('WARN:') ||
+          line.toLowerCase().startsWith('no mcp') ||
+          line.toLowerCase().startsWith('no servers') ||
+          line.startsWith('NAME') ||
+          line.startsWith('---')) {
+        continue;
+      }
+      final lower = line.toLowerCase();
+      final disabled =
+          lower.contains('disabled') || lower.contains('отключ');
+      final parts = line.split(RegExp(r'\s+|\t+'));
+      if (parts.isEmpty) continue;
+      final name = parts.first.replaceAll(RegExp(r'[:;,\[\]]'), '').trim();
+      if (name.isEmpty) continue;
+      entries.add(
+        CliMcpServerEntry(
+          name: name,
+          detail: line,
+          enabled: !disabled,
+        ),
+      );
+    }
+    return entries;
+  }
+
+  static List<String> parseSimpleList(String raw) {
+    final clean = CliAgentCommandBuilder.stripAnsi(raw);
+    final out = <String>[];
+    for (final rawLine in const LineSplitter().convert(clean)) {
+      final line = rawLine.trim();
+      if (line.isEmpty ||
+          line.startsWith('ERROR:') ||
+          line.startsWith('INFO:') ||
+          line.startsWith('WARN:') ||
+          line.toLowerCase().startsWith('no plugins') ||
+          line.toLowerCase().startsWith('no agents') ||
+          line.startsWith('---')) {
+        continue;
+      }
+      out.add(line);
+    }
+    return out;
+  }
+}
+
+class CliAgentCommandBuilder {
+  static final _ansiRe = RegExp(r'\x1B\[[0-9;?]*[ -/]*[@-~]');
+
+  static String stripAnsi(String input) => input.replaceAll(_ansiRe, '');
+
+  static const String baseEnvExport =
+      'export PATH="/usr/local/bin:/usr/bin:/bin:\$PATH:\$(npm prefix -g 2>/dev/null)/bin:/usr/local/lib/nodejs/bin" '
+      'IS_SANDBOX=1';
+
+  /// Materializes attachments to files under [workspace] (or temp dir) so
+  /// external CLI agents can inspect attached text/images instead of dropping them.
+  static Future<String> appendAttachmentsToPrompt({
+    required String prompt,
+    required List<RoxumAttachment> attachments,
+    required String workspace,
+    required String Function(String hostPath) toGuestPath,
+  }) async {
+    if (attachments.isEmpty) return prompt;
+    final buf = StringBuffer(prompt.trim());
+    final attachDir = workspace.isNotEmpty
+        ? p.join(workspace, '.quantum', 'cli_attachments')
+        : p.join(Directory.systemTemp.path, 'quantum_cli_attachments');
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    var wroteHeader = false;
+    void header() {
+      if (!wroteHeader) {
+        buf.writeln();
+        buf.writeln();
+        buf.writeln('[Прикреплённые файлы:]');
+        wroteHeader = true;
+      }
+    }
+
+    for (var i = 0; i < attachments.length; i++) {
+      final att = attachments[i];
+      final safeName = att.name.replaceAll(RegExp(r'[^A-Za-z0-9._\-]'), '_');
+      if (att.textContent != null && att.textContent!.isNotEmpty) {
+        header();
+        final text = att.textContent!;
+        if (text.length <= 12000) {
+          buf.writeln('--- ${att.name} ---');
+          buf.writeln(text);
+          buf.writeln('--- конец ${att.name} ---');
+          continue;
+        }
+        try {
+          await Directory(attachDir).create(recursive: true);
+          final file = File(p.join(attachDir, '${stamp}_${i}_$safeName'));
+          await file.writeAsString(text);
+          buf.writeln('- ${att.name}: ${toGuestPath(file.path)}');
+        } catch (_) {
+          buf.writeln('--- ${att.name} (обрезано) ---');
+          buf.writeln(text.substring(0, 12000));
+        }
+      } else if (att.base64Data != null && att.base64Data!.isNotEmpty) {
+        header();
+        try {
+          await Directory(attachDir).create(recursive: true);
+          final bytes = base64Decode(att.base64Data!);
+          final file = File(p.join(attachDir, '${stamp}_${i}_$safeName'));
+          await file.writeAsBytes(bytes);
+          buf.writeln('- ${att.name} (${att.mimeType}): ${toGuestPath(file.path)}');
+        } catch (_) {
+          buf.writeln('- ${att.name} (${att.mimeType}, не удалось сохранить)');
+        }
+      } else {
+        header();
+        buf.writeln('- ${att.name}');
+      }
+    }
+    return buf.toString().trim();
+  }
+
+  static String buildCommand({
+    required AgentKind kind,
+    required CliAgentConfig config,
+    required String prompt,
+    required String guestWorkspace,
+    String? sessionId,
+    bool minimalFallback = false,
+  }) {
+    final cwd = shellQuote(guestWorkspace.isEmpty ? '/root' : guestWorkspace);
+    final effectivePrompt =
+        (kind == AgentKind.deepseekHarness &&
+            config.permissionMode == CliPermissionMode.plan)
+        ? '[РЕЖИМ ПЛАНА: только анализируй код и предложи пошаговый план, не изменяй файлы]\n\n$prompt'
+        : prompt;
+    final quoted = shellQuote(effectivePrompt);
+    final extra = config.extraArgs.trim();
+
+    final bin = switch (kind) {
+      AgentKind.claudeCode => _buildClaudeCommand(
+        config: config,
+        quotedPrompt: quoted,
+        sessionId: sessionId,
+        extra: extra,
+        minimalFallback: minimalFallback,
+      ),
+      AgentKind.antigravity => _buildAgyCommand(
+        config: config,
+        quotedPrompt: quoted,
+        sessionId: sessionId,
+        extra: extra,
+        minimalFallback: minimalFallback,
+      ),
+      AgentKind.deepseekHarness => _buildDshCommand(
+        config: config,
+        quotedPrompt: quoted,
+        extra: extra,
+      ),
+      AgentKind.native => 'true',
+    };
+
+    return '$baseEnvExport && cd $cwd && $bin';
+  }
+
+  static String _buildAgyCommand({
+    required CliAgentConfig config,
+    required String quotedPrompt,
+    String? sessionId,
+    required String extra,
+    required bool minimalFallback,
+  }) {
+    final args = <String>[];
+    if (minimalFallback) {
+      // Compatible with older agy builds (e.g. 1.1.27) that reject newer flags.
+      if (config.permissionMode == CliPermissionMode.bypass) {
+        args.add('--dangerously-skip-permissions');
+      }
+      args.add('-p');
+      args.add(quotedPrompt);
+    } else {
+      if (config.useStreamJson) {
+        args.add('--output-format stream-json');
+      }
+      if (config.model.trim().isNotEmpty) {
+        args.add('--model ${shellQuote(config.model.trim())}');
+      }
+      if (config.effort != 'default' && config.effort.trim().isNotEmpty) {
+        args.add('--effort ${shellQuote(config.effort.trim())}');
+      }
+      args.add(config.permissionMode.toAgyFlag());
+      if (config.continueSession &&
+          sessionId != null &&
+          sessionId.trim().isNotEmpty) {
+        args.add('--conversation ${shellQuote(sessionId.trim())}');
+      }
+      if (extra.isNotEmpty) args.add(extra);
+      args.add('-p');
+      args.add(quotedPrompt);
+    }
+    return 'if ! command -v agy >/dev/null 2>&1; then echo "Antigravity не найден. Установите его в Инструментах."; exit 1; fi; '
+        'agy ${args.join(' ')}';
+  }
+
+  static String _buildClaudeCommand({
+    required CliAgentConfig config,
+    required String quotedPrompt,
+    String? sessionId,
+    required String extra,
+    required bool minimalFallback,
+  }) {
+    final args = <String>[
+      '-p',
+      '--permission-mode ${config.permissionMode.toClaudePermissionMode()}',
+    ];
+    if (!minimalFallback) {
+      if (config.useStreamJson) {
+        args.add('--output-format stream-json --verbose');
+      }
+      if (config.model.trim().isNotEmpty) {
+        args.add('--model ${shellQuote(config.model.trim())}');
+      }
+      if (config.effort != 'default' && config.effort.trim().isNotEmpty) {
+        args.add('--effort ${shellQuote(config.effort.trim())}');
+      }
+      if (config.continueSession &&
+          sessionId != null &&
+          sessionId.trim().isNotEmpty) {
+        args.add('--resume ${shellQuote(sessionId.trim())}');
+      }
+      if (config.allowedTools.isNotEmpty) {
+        args.add('--allowedTools ${shellQuote(config.allowedTools.join(','))}');
+      }
+      if (extra.isNotEmpty) args.add(extra);
+    }
+    args.add(quotedPrompt);
+    return 'if ! command -v claude >/dev/null 2>&1; then echo "Claude Code не найден. Установите его в Инструментах."; exit 1; fi; '
+        'claude ${args.join(' ')}';
+  }
+
+  static String _buildDshCommand({
+    required CliAgentConfig config,
+    required String quotedPrompt,
+    required String extra,
+  }) {
+    // Launcher flags (--profile / --patch) must appear BEFORE inner app args.
+    final hasProfile = RegExp(r'(^|\s)--profile(\s|=)').hasMatch(extra);
+    final args = <String>[
+      if (!hasProfile) '--profile headless',
+      if (extra.isNotEmpty) extra,
+      if (config.model.trim().isNotEmpty)
+        '--model ${shellQuote(config.model.trim())}',
+      quotedPrompt,
+    ];
+    return 'if ! command -v dsh >/dev/null 2>&1; then '
+        'echo "dsh не найден, ставлю @deepseek-ai/dsh@0.2.2-rc.5"; '
+        'npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@0.2.2-rc.5 '
+        '|| { echo "Не удалось установить dsh. Откройте Диагностику и пришлите лог."; exit 1; }; '
+        'ln -sfn "\$(npm prefix -g)/bin/dsh" /usr/local/bin/dsh 2>/dev/null || true; '
+        'export PATH="\$(npm prefix -g)/bin:\$PATH"; '
+        'fi; '
+        'dsh ${args.join(' ')}';
+  }
+
+  static bool isUnsupportedFlagOutput(String text) {
+    final lower = text.toLowerCase();
+    return lower.contains('flag provided but not defined') ||
+        lower.contains('unknown option') ||
+        lower.contains('unknown flag') ||
+        lower.contains('unrecognized option');
+  }
+}
+
+/// Parses newline-delimited JSON (`--output-format stream-json`) from `agy` and
+/// `claude` into native Roxum timeline items, tool call cards, reasoning, and
+/// token telemetry, while falling back cleanly to plain text for non-JSON lines.
+class CliStreamParser {
+  final AgentKind kind;
+  CliStreamParser(this.kind);
+
+  String? sessionId;
+  String? resolvedModel;
+  String? statusHint;
+  bool sawJson = false;
+  bool resultIsError = false;
+  String? resultText;
+  String? resultErrorText;
+  RoxumUsageStats usage = const RoxumUsageStats();
+
+  final StringBuffer _reasoning = StringBuffer();
+  final StringBuffer _streamedText = StringBuffer();
+  final StringBuffer _plainFallback = StringBuffer();
+  final List<RoxumToolCallRecord> _toolCalls = [];
+  final List<RoxumTimelineItem> _timeline = [];
+  final Map<String, int> _toolIndexById = {};
+  int _seq = 0;
+
+  String get reasoningText => _reasoning.toString().trim();
+  List<RoxumToolCallRecord> get toolCalls => List.unmodifiable(_toolCalls);
+  List<RoxumTimelineItem> get timeline => _buildSnapshotTimeline();
+
+  String get displayText {
+    if (sawJson) {
+      final finalRes = (resultText ?? '').trim();
+      if (finalRes.isNotEmpty) return finalRes;
+      final streamed = _streamedText.toString().trim();
+      if (streamed.isNotEmpty) return streamed;
+      if (resultErrorText != null && resultErrorText!.trim().isNotEmpty) {
+        return resultErrorText!.trim();
+      }
+    }
+    return _plainFallback.toString().trim();
+  }
+
+  String get rawPlainText => _plainFallback.toString();
+
+  bool ingestLine(String rawLine, {bool isError = false, bool replace = false}) {
+    final line = CliAgentCommandBuilder.stripAnsi(rawLine).trim();
+    if (line.isEmpty) return false;
+    if (line.startsWith('ERROR: logging before google.Init:')) return false;
+
+    if (line.startsWith('{') && line.endsWith('}')) {
+      try {
+        final decoded = jsonDecode(line);
+        if (decoded is Map) {
+          final map = Map<String, dynamic>.from(decoded);
+          if (_handleJsonEvent(map)) {
+            sawJson = true;
+            return true;
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (replace && _plainFallback.isNotEmpty) {
+      final raw = _plainFallback.toString();
+      final cut = raw.lastIndexOf('\n');
+      _plainFallback
+        ..clear()
+        ..write(cut >= 0 ? raw.substring(0, cut + 1) : '');
+    }
+    _plainFallback.writeln(line);
+    return true;
+  }
+
+  bool _handleJsonEvent(Map<String, dynamic> map) {
+    final agyEvent = map['event']?.toString();
+    if (agyEvent != null) {
+      return _handleAgyEvent(agyEvent, map);
+    }
+    final claudeType = map['type']?.toString();
+    if (claudeType != null) {
+      return _handleClaudeEvent(claudeType, map);
+    }
+    return false;
+  }
+
+  bool _handleAgyEvent(String event, Map<String, dynamic> map) {
+    switch (event) {
+      case 'init':
+        final sid = map['session_id']?.toString() ??
+            map['conversation_id']?.toString();
+        if (sid != null && sid.isNotEmpty) sessionId = sid;
+        final model = map['model']?.toString();
+        if (model != null && model.isNotEmpty) resolvedModel = model;
+        statusHint = 'agy${resolvedModel != null ? ' · $resolvedModel' : ''}…';
+        return true;
+
+      case 'step_update':
+        final stepType = (map['step_type'] ?? map['kind'] ?? '').toString().toLowerCase();
+        final status = (map['status'] ?? '').toString().toLowerCase();
+        final details = map['details'] is Map
+            ? Map<String, dynamic>.from(map['details'] as Map)
+            : const <String, dynamic>{};
+
+        if (stepType.contains('reason') || stepType.contains('think')) {
+          final chunk = _extractString(details, const ['text', 'delta', 'content', 'thinking']) ??
+              _extractString(map, const ['text', 'delta', 'content', 'thinking']);
+          if (chunk != null && chunk.isNotEmpty) {
+            if (_reasoning.isNotEmpty && !chunk.startsWith('\n')) {
+              _reasoning.write('\n');
+            }
+            _reasoning.write(chunk);
+            statusHint = 'agy думает…';
+          }
+          return true;
+        }
+
+        if (stepType.contains('tool')) {
+          final callId = (details['call_id'] ??
+                  details['id'] ??
+                  map['id'] ??
+                  map['step_id'] ??
+                  'agy_tool_${++_seq}')
+              .toString();
+          final toolName = (details['tool'] ??
+                  details['tool_name'] ??
+                  details['name'] ??
+                  map['tool'] ??
+                  'tool')
+              .toString();
+          final rawArgs = details['arguments'] ?? details['args'] ?? details['input'];
+          final args = rawArgs is Map
+              ? Map<String, dynamic>.from(rawArgs)
+              : <String, dynamic>{
+                  if (rawArgs != null) 'input': rawArgs.toString(),
+                };
+          final done = status == 'completed' ||
+              status == 'done' ||
+              status == 'success' ||
+              status == 'failed' ||
+              status == 'error' ||
+              status == 'denied';
+          final ok = status != 'failed' && status != 'error' && status != 'denied';
+          final out = _extractString(details, const ['output', 'result', 'error', 'message']) ??
+              _extractString(map, const ['output', 'result', 'error']);
+          _upsertToolCall(
+            id: callId,
+            name: toolName,
+            arguments: args,
+            isRunning: !done,
+            success: ok,
+            output: out ?? '',
+          );
+          statusHint = done ? 'agy…' : 'agy: $toolName…';
+          return true;
+        }
+
+        if (stepType.contains('text') ||
+            stepType.contains('message') ||
+            stepType.contains('response') ||
+            stepType.contains('assistant')) {
+          final chunk = _extractString(details, const ['delta', 'text', 'content', 'response']) ??
+              _extractString(map, const ['delta', 'text', 'content', 'response']);
+          if (chunk != null && chunk.isNotEmpty) {
+            _streamedText.write(chunk);
+          }
+          return true;
+        }
+
+        // Ignore unknown step_update gracefully as handled JSON.
+        return true;
+
+      case 'result':
+        final cid = map['conversation_id']?.toString() ??
+            map['session_id']?.toString();
+        if (cid != null && cid.isNotEmpty) sessionId = cid;
+        final status = (map['status'] ?? '').toString().toUpperCase();
+        resultIsError = status.isNotEmpty &&
+            status != 'SUCCESS' &&
+            status != 'OK' &&
+            status != 'COMPLETED';
+        final resp = map['response']?.toString();
+        if (resp != null && resp.isNotEmpty) {
+          resultText = resp;
+        }
+        final err = map['error']?.toString();
+        if (err != null && err.isNotEmpty) {
+          resultErrorText = err;
+        }
+        final rawUsage = map['usage'];
+        if (rawUsage is Map) {
+          final u = Map<String, dynamic>.from(rawUsage);
+          final pTok = (u['input_tokens'] as num?)?.toInt() ?? 0;
+          final cTok = (u['output_tokens'] as num?)?.toInt() ?? 0;
+          final rTok = (u['thinking_tokens'] as num?)?.toInt() ?? 0;
+          final cacheTok = (u['cache_read_tokens'] as num?)?.toInt() ?? 0;
+          final tot = (u['total_tokens'] as num?)?.toInt() ?? (pTok + cTok);
+          usage = RoxumUsageStats(
+            promptTokens: pTok,
+            completionTokens: cTok,
+            totalTokens: tot,
+            reasoningTokens: rTok,
+            cachedTokens: cacheTok,
+            lastContextTokens: pTok + cTok,
+          );
+        }
+        // Close any still-running tool calls.
+        _finishAllRunningTools(!resultIsError);
+        return true;
+
+      default:
+        return false;
+    }
+  }
+
+  bool _handleClaudeEvent(String type, Map<String, dynamic> map) {
+    switch (type) {
+      case 'system':
+        final sid = map['session_id']?.toString();
+        if (sid != null && sid.isNotEmpty) sessionId = sid;
+        final model = map['model']?.toString();
+        if (model != null && model.isNotEmpty) resolvedModel = model;
+        statusHint = 'Claude${resolvedModel != null ? ' · $resolvedModel' : ''}…';
+        return true;
+
+      case 'assistant':
+        final sid = map['session_id']?.toString();
+        if (sid != null && sid.isNotEmpty) sessionId = sid;
+        final msg = map['message'];
+        if (msg is Map) {
+          final content = msg['content'];
+          if (content is List) {
+            for (final block in content) {
+              if (block is! Map) continue;
+              final b = Map<String, dynamic>.from(block);
+              final bType = b['type']?.toString() ?? '';
+              if (bType == 'thinking') {
+                final t = b['thinking']?.toString() ?? '';
+                if (t.isNotEmpty) {
+                  if (_reasoning.isNotEmpty) _reasoning.write('\n\n');
+                  _reasoning.write(t);
+                  statusHint = 'Claude думает…';
+                }
+              } else if (bType == 'text') {
+                final t = b['text']?.toString() ?? '';
+                if (t.isNotEmpty) {
+                  if (_streamedText.isNotEmpty) _streamedText.write('\n\n');
+                  _streamedText.write(t);
+                }
+              } else if (bType == 'tool_use') {
+                final id = (b['id'] ?? 'claude_tool_${++_seq}').toString();
+                final name = (b['name'] ?? 'tool').toString();
+                final input = b['input'] is Map
+                    ? Map<String, dynamic>.from(b['input'] as Map)
+                    : const <String, dynamic>{};
+                _upsertToolCall(
+                  id: id,
+                  name: name,
+                  arguments: input,
+                  isRunning: true,
+                  success: true,
+                  output: '',
+                );
+                statusHint = 'Claude: $name…';
+              }
+            }
+          }
+        }
+        return true;
+
+      case 'user':
+        final msg = map['message'];
+        if (msg is Map) {
+          final content = msg['content'];
+          if (content is List) {
+            for (final block in content) {
+              if (block is! Map) continue;
+              final b = Map<String, dynamic>.from(block);
+              if (b['type']?.toString() != 'tool_result') continue;
+              final id = b['tool_use_id']?.toString() ?? '';
+              final isErr = b['is_error'] == true;
+              final rawContent = b['content'];
+              String out = '';
+              if (rawContent is String) {
+                out = rawContent;
+              } else if (rawContent is List) {
+                out = rawContent
+                    .map((e) => e is Map ? (e['text'] ?? e.toString()) : e.toString())
+                    .join('\n');
+              } else if (rawContent != null) {
+                out = rawContent.toString();
+              }
+              if (id.isNotEmpty && _toolIndexById.containsKey(id)) {
+                final idx = _toolIndexById[id]!;
+                _toolCalls[idx] = _toolCalls[idx].copyWith(
+                  isRunning: false,
+                  success: !isErr,
+                  output: out,
+                );
+              }
+            }
+          }
+        }
+        return true;
+
+      case 'result':
+        final sid = map['session_id']?.toString();
+        if (sid != null && sid.isNotEmpty) sessionId = sid;
+        resultIsError = map['is_error'] == true;
+        final res = map['result']?.toString();
+        if (res != null && res.isNotEmpty) {
+          resultText = res;
+          if (resultIsError) resultErrorText = res;
+        }
+        final rawUsage = map['usage'];
+        if (rawUsage is Map) {
+          final u = Map<String, dynamic>.from(rawUsage);
+          final pTok = (u['input_tokens'] as num?)?.toInt() ?? 0;
+          final cTok = (u['output_tokens'] as num?)?.toInt() ?? 0;
+          final cacheTok = (u['cache_read_input_tokens'] as num?)?.toInt() ?? 0;
+          final cost = (map['total_cost_usd'] as num?)?.toDouble() ?? 0.0;
+          usage = RoxumUsageStats(
+            promptTokens: pTok,
+            completionTokens: cTok,
+            totalTokens: pTok + cTok,
+            cachedTokens: cacheTok,
+            lastContextTokens: pTok + cTok,
+            costUsd: cost,
+          );
+        }
+        _finishAllRunningTools(!resultIsError);
+        return true;
+
+      default:
+        return false;
+    }
+  }
+
+  void _upsertToolCall({
+    required String id,
+    required String name,
+    required Map<String, dynamic> arguments,
+    required bool isRunning,
+    required bool success,
+    required String output,
+  }) {
+    final existingIdx = _toolIndexById[id];
+    if (existingIdx != null) {
+      final prev = _toolCalls[existingIdx];
+      _toolCalls[existingIdx] = prev.copyWith(
+        isRunning: isRunning,
+        success: success,
+        output: output.isNotEmpty ? output : prev.output,
+      );
+      return;
+    }
+    _toolIndexById[id] = _toolCalls.length;
+    _toolCalls.add(
+      RoxumToolCallRecord(
+        id: id,
+        name: name,
+        arguments: arguments,
+        isRunning: isRunning,
+        success: success,
+        output: output,
+      ),
+    );
+  }
+
+  void _finishAllRunningTools(bool success) {
+    for (var i = 0; i < _toolCalls.length; i++) {
+      if (_toolCalls[i].isRunning) {
+        _toolCalls[i] = _toolCalls[i].copyWith(
+          isRunning: false,
+          success: success,
+        );
+      }
+    }
+  }
+
+  void finalize(bool exitOk) {
+    _finishAllRunningTools(exitOk && !resultIsError);
+  }
+
+  List<RoxumTimelineItem> _buildSnapshotTimeline() {
+    _timeline.clear();
+    final reason = _reasoning.toString().trim();
+    if (reason.isNotEmpty) {
+      _timeline.add(
+        RoxumTimelineItem(
+          id: 'cli_reasoning',
+          kind: RoxumTimelineKind.reasoning,
+          text: reason,
+        ),
+      );
+    }
+    for (final tc in _toolCalls) {
+      _timeline.add(
+        RoxumTimelineItem(
+          id: 'cli_tool_${tc.id}',
+          kind: RoxumTimelineKind.toolCall,
+          toolCall: tc,
+        ),
+      );
+    }
+    final answer = displayText;
+    if (answer.isNotEmpty) {
+      _timeline.add(
+        RoxumTimelineItem(
+          id: 'cli_text',
+          kind: RoxumTimelineKind.text,
+          text: answer,
+        ),
+      );
+    }
+    return List.of(_timeline);
+  }
+
+  static String? _extractString(Map<String, dynamic> map, List<String> keys) {
+    for (final k in keys) {
+      final v = map[k];
+      if (v is String && v.isNotEmpty) return v;
+    }
+    return null;
+  }
+}

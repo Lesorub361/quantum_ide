@@ -23,6 +23,7 @@ import 'package:quantum_ide/core/theme/conduit_palette.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_brand_icon.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connections_sheet.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/cli_agent_controls.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/gemini_status_sheet.dart';
 import 'package:quantum_ide/features/providers/data/gemini_quota_service.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/diff_hunk_service.dart';
@@ -2331,73 +2332,104 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                                   ),
                                 ),
                               ],
-                              const SizedBox(width: 4),
-                              Builder(
-                                builder: (_) {
-                                  final internetOn =
-                                      (chatState.toolSelections['webSearch'] ??
-                                          true) ||
-                                      (chatState.toolSelections['fetchWebPage'] ??
-                                          true);
-                                  const webBlue = Color(0xFF0EA5E9);
-                                  return Tooltip(
-                                    message: internetOn
-                                        ? 'Интернет включён (поиск и чтение веб-страниц)'
-                                        : 'Интернет выключен (нажмите, чтобы включить)',
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(10),
-                                      onTap: chatState.isGenerating
-                                          ? null
-                                          : () => ref
-                                                .read(roxumChatProvider.notifier)
-                                                .toggleInternetAccess(!internetOn),
-                                      child: Container(
-                                        height: 30,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: internetOn
-                                              ? webBlue.withValues(alpha: 0.14)
-                                              : textColor.withValues(alpha: 0.04),
-                                          borderRadius: BorderRadius.circular(10),
-                                          border: Border.all(
+                              if (chatState.chatMode != RoxumChatMode.agent ||
+                                  chatState.cliAgentId ==
+                                      AgentKind.native.stableId) ...[
+                                const SizedBox(width: 4),
+                                Builder(
+                                  builder: (_) {
+                                    final internetOn =
+                                        (chatState.toolSelections['webSearch'] ??
+                                            true) ||
+                                        (chatState
+                                                .toolSelections['fetchWebPage'] ??
+                                            true);
+                                    const webBlue = Color(0xFF0EA5E9);
+                                    return Tooltip(
+                                      message: internetOn
+                                          ? 'Интернет включён (поиск и чтение веб-страниц)'
+                                          : 'Интернет выключен (нажмите, чтобы включить)',
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(10),
+                                        onTap: chatState.isGenerating
+                                            ? null
+                                            : () => ref
+                                                  .read(
+                                                    roxumChatProvider.notifier,
+                                                  )
+                                                  .toggleInternetAccess(
+                                                    !internetOn,
+                                                  ),
+                                        child: Container(
+                                          height: 30,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                          ),
+                                          decoration: BoxDecoration(
                                             color: internetOn
-                                                ? webBlue.withValues(alpha: 0.35)
-                                                : textColor.withValues(alpha: 0.08),
+                                                ? webBlue.withValues(
+                                                    alpha: 0.14,
+                                                  )
+                                                : textColor.withValues(
+                                                    alpha: 0.04,
+                                                  ),
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
+                                            border: Border.all(
+                                              color: internetOn
+                                                  ? webBlue.withValues(
+                                                      alpha: 0.35,
+                                                    )
+                                                  : textColor.withValues(
+                                                      alpha: 0.08,
+                                                    ),
+                                            ),
+                                          ),
+                                          alignment: Alignment.center,
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                LucideIcons.globe,
+                                                size: 14,
+                                                color: chatState.isGenerating
+                                                    ? (internetOn
+                                                              ? webBlue
+                                                              : mutedColor)
+                                                          .withValues(
+                                                            alpha: 0.4,
+                                                          )
+                                                    : (internetOn
+                                                          ? webBlue
+                                                          : mutedColor),
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                'Web',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: chatState.isGenerating
+                                                      ? (internetOn
+                                                                ? webBlue
+                                                                : mutedColor)
+                                                            .withValues(
+                                                              alpha: 0.4,
+                                                            )
+                                                      : (internetOn
+                                                            ? webBlue
+                                                            : mutedColor),
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
-                                        alignment: Alignment.center,
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              LucideIcons.globe,
-                                              size: 14,
-                                              color: chatState.isGenerating
-                                                  ? (internetOn ? webBlue : mutedColor)
-                                                        .withValues(alpha: 0.4)
-                                                  : (internetOn ? webBlue : mutedColor),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              'Web',
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                                color: chatState.isGenerating
-                                                    ? (internetOn ? webBlue : mutedColor)
-                                                          .withValues(alpha: 0.4)
-                                                    : (internetOn ? webBlue : mutedColor),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
                                       ),
-                                    ),
-                                  );
-                                },
-                              ),
+                                    );
+                                  },
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -3413,6 +3445,27 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     required bool isDark,
     required AppLocalizations l10n,
   }) {
+    final activeCliKind = chatState.chatMode == RoxumChatMode.agent
+        ? AgentKind.fromStored(chatState.cliAgentId)
+        : AgentKind.native;
+    if (activeCliKind != AgentKind.native) {
+      return CliAgentTopBar(
+        modePill: _buildCompactModePill(
+          mode: chatState.chatMode,
+          textColor: textColor,
+          accentColor: accentColor,
+          isDark: isDark,
+          l10n: l10n,
+        ),
+        kind: activeCliKind,
+        textColor: textColor,
+        mutedColor: mutedColor,
+        accentColor: accentColor,
+        surfaceColor: surfaceColor,
+        isDark: isDark,
+      );
+    }
+
     final turns = chatState.currentSession.turns;
     RoxumConversationTurn? last;
     for (final t in turns.reversed) {
