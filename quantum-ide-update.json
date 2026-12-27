@@ -1,35 +1,35 @@
 {
-  "versionCode": 9118,
-  "versionName": "2.9.28",
+  "versionCode": 9119,
+  "versionName": "2.9.29",
   "notes": "## 2.9.28 — Фикс запуска на гибридных Linux GPU + правильный порядок PATH/NVM\n- **Linux Desktop (`build-linux.yml`)**: убран принудительный `__GLX_VENDOR_LIBRARY_NAME=nvidia` из `quantum-ide-launch`, из-за которого на ноутбуках Intel + NVIDIA в X11 окна зависали скрытыми (`Failed to create OpenGL context`). Vulkan/NVIDIA compute по-прежнему маршрутизируется через `VK_ICD_FILENAMES` / `VK_DRIVER_FILES`.\n- **Поиск инструментов и Node/NVM (`runtime_service.dart`)**: пользовательские каталоги (`~/.local/bin`, NVM, FVM) теперь идут перед `/usr/bin`, а версии Node/NVM сортируются численно (semver), чтобы на Linux использовалась новая версия (например `v24.24.0`), а не системная `v20.15.1`.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.28/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.29/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.28/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.29/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.28/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.29/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.28/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.29/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "linux-x64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.28/quantum_ide-linux-x64.tar.gz",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.29/quantum_ide-linux-x64.tar.gz",
       "sha256": "",
       "sizeBytes": 0
     },
     "linux-arm64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.28/quantum_ide-linux-arm64.tar.gz",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.29/quantum_ide-linux-arm64.tar.gz",
       "sha256": "",
       "sizeBytes": 0
     }

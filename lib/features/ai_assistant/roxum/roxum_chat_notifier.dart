@@ -4378,7 +4378,13 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       // Keep messages[0] byte-identical across turns (including Plan -> Agent
       // transitions) to maximize provider KV prompt caching (85-95% cache hit).
       final sessionId = state.currentSessionId;
-      final isLocalOnDevice = model.method == RoxumToolCallingMethod.localGguf;
+      // On-device GGUF *and* local/LAN OpenAI-compatible servers (llama-server,
+      // LM Studio, Ollama) are slow at prompt prefill, so they get the compact
+      // prompt + core tools instead of the cloud-sized 20K-token agent prompt.
+      final isLocalOnDevice = model.method == RoxumToolCallingMethod.localGguf ||
+          model.isLocalModel;
+      final isLocalServer = model.method != RoxumToolCallingMethod.localGguf &&
+          model.isLocalModel;
       final promptKind = isToolMode
           ? (isLocalOnDevice ? 'local_tool' : 'tool')
           : (isLocalOnDevice ? 'local_ask' : 'ask');
@@ -4407,14 +4413,27 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           final actLine = (activeFilePath != null && activeFilePath.isNotEmpty)
               ? 'Active file: $activeFilePath.'
               : '';
+          var localMapBlock = '';
+          if (isLocalServer && isToolMode && workspace.isNotEmpty) {
+            try {
+              final pm = await ProjectGraphIndex.instance.buildPromptSummary(
+                workspace,
+                maxChars: 1800,
+              );
+              if (pm.trim().isNotEmpty) {
+                localMapBlock =
+                    '\n[PROJECT MAP (.quantum_ide/PROJECT_MAP.md) — use it to find files/buttons/tabs; call getProjectMap for details instead of scanning the project]:\n$pm';
+              }
+            } catch (_) {}
+          }
           systemPrompt = [
             'You are QuantumIDE offline coding assistant.',
             wsLine,
             actLine,
             isToolMode
-                ? 'Use concise tool calls (readFile, writeFile, editFile, listFiles, grepInFiles, runCommand) when modifying files. Answer briefly and directly.'
+                ? 'Use concise tool calls (readFile, writeFile, editFile, listFiles, grepInFiles, runCommand, getProjectMap) when modifying files. Answer briefly and directly.'
                 : 'Answer concisely and directly with clean code.',
-          ].where((s) => s.isNotEmpty).join(' ');
+          ].where((s) => s.isNotEmpty).join(' ') + localMapBlock;
           _sessionFrozenSystemPrompt[promptCacheKey] = systemPrompt;
         } else {
         final staticRules = _loadStaticProjectRules(workspace);
@@ -5348,7 +5367,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   int _contextBudgetChars(RoxumModelOption model) {
     final window = model.contextWindowTokens;
     if (model.isLocalModel) {
-      return (window * 1.9).round().clamp(3000, 96000);
+      // ~10K tokens max: local prefill is ~200 tok/s, so a 24K-token history
+      // meant 100+ s before the first reply. The project map + searchable
+      // tools replace raw history.
+      return (window * 1.9).round().clamp(3000, 32000);
     }
     return (window * 2.4).round().clamp(16000, 600000);
   }
@@ -5709,7 +5731,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       'captureUiPreview',
     };
 
-    final isLocalModel = model.method == RoxumToolCallingMethod.localGguf;
+    final isLocalModel = model.method == RoxumToolCallingMethod.localGguf ||
+        model.isLocalModel;
     const localCoreTools = {
       'readFile',
       'writeFile',

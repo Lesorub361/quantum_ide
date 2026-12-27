@@ -126,6 +126,9 @@ class RoxumModelOption {
         u.contains('localhost') ||
         u.contains('127.0.0.1') ||
         u.contains('192.168.') ||
+        RegExp(r'//(10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)[:/]')
+            .hasMatch(u) ||
+        RegExp(r'//[^/:]+\.local[:/]').hasMatch(u) ||
         u.contains(':11434') ||
         u.contains(':1234') ||
         u.contains(':8080');
@@ -170,7 +173,10 @@ class RoxumModelOption {
 
   /// Exact context window in tokens reported by the provider or reference catalog.
   int get contextWindowTokens =>
-      resolvedMetadata.contextLength ?? (isLocalModel ? 4096 : 131072);
+      resolvedMetadata.contextLength ??
+      (method == RoxumToolCallingMethod.localGguf
+          ? 4096
+          : (isLocalModel ? 16384 : 131072));
 
   /// Max output completion tokens reported by the provider or catalog.
   int get maxOutputTokens => resolvedMetadata.maxOutputTokens ?? 16384;

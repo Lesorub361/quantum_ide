@@ -63,6 +63,10 @@ class OpenAiCompatibleProvider implements AIProvider {
     return '$clean/models';
   }
 
+  bool get _isLocalServer => RegExp(
+        r'//(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[^/:]+\.local)[:/]',
+      ).hasMatch('${_cleanBaseUrl}/');
+
   bool get _isOpenRouter =>
       type == ProviderType.openrouter ||
       _cleanBaseUrl.contains('openrouter.ai');
@@ -194,6 +198,10 @@ class OpenAiCompatibleProvider implements AIProvider {
       },
       'max_tokens': request.params.maxTokens,
       if (thinkingOn) 'reasoning_effort': request.params.reasoningEffort,
+      // Local llama-server / LM Studio: switch Gemma/Qwen3 "thinking" off for
+      // normal coding turns (2-4x faster replies, no hidden reasoning tokens).
+      if (!thinkingOn && _isLocalServer)
+        'chat_template_kwargs': {'enable_thinking': false},
       if (type == ProviderType.openai ||
           type == ProviderType.openrouter ||
           type == ProviderType.groq ||
@@ -241,6 +249,7 @@ class OpenAiCompatibleProvider implements AIProvider {
         if (paramIncorrect && !strippedThinking) {
           strippedThinking = true;
           body.remove('reasoning_effort');
+          body.remove('chat_template_kwargs');
           body.remove('temperature');
           body.remove('top_p');
           body.remove('frequency_penalty');

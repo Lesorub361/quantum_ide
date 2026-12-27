@@ -119,22 +119,8 @@ class PlatformUtils {
       dirs.add(p.join(programFiles, 'Git', 'bin'));
       dirs.add(p.join(programFiles, 'Git', 'usr', 'bin'));
     } else {
-      // Linux & macOS
-      dirs.addAll([
-        '/usr/local/sbin',
-        '/usr/local/bin',
-        '/usr/sbin',
-        '/usr/bin',
-        '/sbin',
-        '/bin',
-        '/snap/bin',
-        '/var/lib/flatpak/exports/bin',
-        '/opt/homebrew/bin',
-        '/opt/homebrew/sbin',
-        '/opt/flutter/bin',
-        '/opt/antigravity/bin',
-        '/opt/agy/bin',
-      ]);
+      // Linux & macOS: prioritize user-installed toolchains (NVM, ~/.local/bin,
+      // FVM, Cargo, etc.) ahead of /usr/bin so newer user versions win.
       for (final h in candidateHomeDirs) {
         dirs.addAll([
           p.join(h, '.local', 'bin'),
@@ -155,6 +141,21 @@ class PlatformUtils {
           p.join(h, '.local', 'share', 'flatpak', 'exports', 'bin'),
         ]);
       }
+      dirs.addAll([
+        '/opt/homebrew/bin',
+        '/opt/homebrew/sbin',
+        '/opt/flutter/bin',
+        '/opt/antigravity/bin',
+        '/opt/agy/bin',
+        '/snap/bin',
+        '/var/lib/flatpak/exports/bin',
+        '/usr/local/sbin',
+        '/usr/local/bin',
+        '/usr/sbin',
+        '/usr/bin',
+        '/sbin',
+        '/bin',
+      ]);
     }
     return dirs;
   }
