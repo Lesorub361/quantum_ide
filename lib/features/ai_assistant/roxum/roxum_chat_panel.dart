@@ -70,6 +70,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
   // with an error widget whenever this panel unmounted (close/expand/copy).
   RoxumChatNotifier? _roxumNotifier;
   bool _pendingExpanded = false;
+  bool _showAllPendingEdits = false;
   int? _editingTurnIndex;
   final List<RoxumAttachment> _attachments = [];
   bool _isInputFocused = false;
@@ -4202,7 +4203,18 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     Color accentColor,
   ) {
     final l10n = AppLocalizations.of(context)!;
-    final edits = chatState.pendingEdits.values.toList();
+    final currentSessionPaths = <String>{
+      for (final t in chatState.currentSession.turns)
+        for (final e in t.fileEdits) e.filePath,
+    };
+    final allEdits = chatState.pendingEdits.values.toList();
+    final sessionEdits = allEdits
+        .where((e) => currentSessionPaths.contains(e.filePath))
+        .toList();
+    final hasForeignEdits = sessionEdits.length < allEdits.length;
+    final showScoped =
+        hasForeignEdits && !_showAllPendingEdits && sessionEdits.isNotEmpty;
+    final edits = showScoped ? sessionEdits : allEdits;
     final totalAdded = edits.fold<int>(0, (s, e) => s + e.addedLines);
     final totalRemoved = edits.fold<int>(0, (s, e) => s + e.removedLines);
 
@@ -4266,6 +4278,55 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
+                      if (hasForeignEdits) ...[
+                        const SizedBox(width: 6),
+                        if (sessionEdits.isEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: textColor.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'другой чат',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                color: textColor.withValues(alpha: 0.72),
+                              ),
+                            ),
+                          )
+                        else
+                          InkWell(
+                            borderRadius: BorderRadius.circular(6),
+                            onTap: () => setState(
+                              () => _showAllPendingEdits =
+                                  !_showAllPendingEdits,
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: accentColor.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                showScoped
+                                    ? 'Этот чат (${sessionEdits.length}/${allEdits.length})'
+                                    : 'Все (${allEdits.length})',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: accentColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ],
                   ),
                 ),
@@ -4274,8 +4335,16 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextButton(
-                    onPressed: () =>
-                        ref.read(roxumChatProvider.notifier).undoAllEdits(),
+                    onPressed: () {
+                      final notifier = ref.read(roxumChatProvider.notifier);
+                      if (showScoped) {
+                        for (final e in edits) {
+                          notifier.undoEdit(e.filePath);
+                        }
+                      } else {
+                        notifier.undoAllEdits();
+                      }
+                    },
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       minimumSize: const Size(0, 30),
@@ -4290,8 +4359,16 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                     ),
                   ),
                   TextButton(
-                    onPressed: () =>
-                        ref.read(roxumChatProvider.notifier).keepAllEdits(),
+                    onPressed: () {
+                      final notifier = ref.read(roxumChatProvider.notifier);
+                      if (showScoped) {
+                        for (final e in edits) {
+                          notifier.keepEdit(e.filePath);
+                        }
+                      } else {
+                        notifier.keepAllEdits();
+                      }
+                    },
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       minimumSize: const Size(0, 30),

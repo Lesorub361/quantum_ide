@@ -309,7 +309,11 @@ class AiConnection {
         .mergeWith(RoxumModelMetadata.fallbackHeuristics(model, provider: kind));
     final reasoning = kind == 'responses' || (merged.supportsReasoning ?? false);
     final images =
-        merged.supportsVision ?? (kind == 'anthropic' || kind == 'gemini');
+        !ModelMetadataCatalog.instance.isMarkedNoVision(
+          model,
+          provider: kind,
+        ) &&
+        (merged.supportsVision ?? (kind == 'anthropic' || kind == 'gemini'));
     final tools = merged.supportsTools ?? true;
     return (images: images, tools: tools, reasoning: reasoning);
   }

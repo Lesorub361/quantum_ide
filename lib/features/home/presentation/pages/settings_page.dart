@@ -17,7 +17,11 @@ import 'package:quantum_ide/features/ai_assistant/roxum/ai_brand_icon.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
 import 'package:quantum_ide/features/local_models/ui/ai_cluster_screen.dart';
+import 'package:quantum_ide/features/rest_client/presentation/pages/rest_client_page.dart';
 import 'package:quantum_ide/features/settings/ui/local_models_screen.dart';
+import 'package:quantum_ide/features/workstation/device_hub_panel.dart';
+import 'package:quantum_ide/features/workstation/github_ci_panel.dart';
+import 'package:quantum_ide/features/workstation/ssh_remote_panel.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connections_sheet.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/ui_customizer_modal.dart';
 import 'package:quantum_ide/core/theme/bundled_fonts.dart';
@@ -629,6 +633,71 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const AiClusterScreen(),
+              ),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 24),
+      ]);
+    }
+
+    if (showAll || _selectedCategory == 'terminal' || _selectedCategory == 'dsh') {
+      widgets.addAll([
+        _sectionHeader(context, isRu ? 'Рабочая станция' : 'Workstation'),
+        _settingsGroup(context, [
+          _tile(
+            context,
+            icon: LucideIcons.git_pull_request,
+            title: 'GitHub Actions / CI',
+            subtitle: isRu
+                ? 'Сборки, логи ошибок, перезапуск и отправка лога в ИИ'
+                : 'Workflow runs, failed logs, rerun, and AI auto-fix',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const GitHubCiPanel(),
+              ),
+            ),
+          ),
+          _tile(
+            context,
+            icon: LucideIcons.server,
+            title: isRu
+                ? 'SSH & Удалённая сборка'
+                : 'SSH & Remote Build',
+            subtitle: isRu
+                ? 'Хосты Linux/Mac, быстрые команды сборки и синхронизация rsync'
+                : 'Saved SSH hosts, build presets, and rsync sync',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SshRemotePanel(),
+              ),
+            ),
+          ),
+          _tile(
+            context,
+            icon: LucideIcons.smartphone,
+            title: isRu
+                ? 'Устройство (Shizuku / ADB)'
+                : 'Device Hub (Shizuku / ADB)',
+            subtitle: isRu
+                ? 'Живой скриншот, UI-дерево, logcat и отправка в чат ИИ'
+                : 'Live screenshot, UI tree, logcat, and send to AI chat',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const DeviceHubPanel(),
+              ),
+            ),
+          ),
+          _tile(
+            context,
+            icon: LucideIcons.globe,
+            title: isRu ? 'HTTP / REST клиент' : 'HTTP / REST Client',
+            subtitle: isRu
+                ? 'Тестирование API, заголовки, JSON-ответы и локальный сервер'
+                : 'API testing, headers, JSON responses, and local server',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const RestClientPage(),
               ),
             ),
           ),

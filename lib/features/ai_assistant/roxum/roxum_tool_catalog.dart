@@ -150,27 +150,30 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     requiresWriteAccess: true,
     deferredByDefault: true,
   ),
-  // Дополнительные инструменты (можно включить вручную, всегда поддерживаются при вызове)
+  // Дополнительные инструменты (включены по требованию для экономии контекста)
   AgenticToolSpec(
     name: 'readFilesBatch',
     label: 'Пакетное чтение',
     description: 'Читает несколько файлов за один вызов.',
     requiresWriteAccess: false,
-    defaultEnabled: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'replaceAllInFile',
     label: 'Замена всех вхождений',
     description: 'Заменяет все вхождения строки в файле.',
     requiresWriteAccess: true,
-    defaultEnabled: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'insertAtLine',
     label: 'Вставка в строку',
     description: 'Вставляет текст перед или после указанной строки.',
     requiresWriteAccess: true,
-    defaultEnabled: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'replaceInProject',

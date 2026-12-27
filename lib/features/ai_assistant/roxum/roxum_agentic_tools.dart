@@ -39,6 +39,7 @@ import 'package:quantum_ide/features/ai_assistant/roxum/roxum_learned_rules.dart
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_next_gen_tools.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_pro_suite_tools.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_tool_catalog.dart';
+import 'package:quantum_ide/features/git/data/secret_scanner.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/features/file_explorer/presentation/notifiers/file_explorer_notifier.dart';
 import 'package:quantum_ide/features/terminal/presentation/notifiers/dedicated_terminal_notifier.dart';
@@ -660,6 +661,11 @@ class RoxumAgenticTools {
           'addAll': {
             'type': 'boolean',
             'description': 'Stage all changes first (default true).',
+          },
+          'allowSecrets': {
+            'type': 'boolean',
+            'description':
+                'Bypass pre-commit secret scanner only after explicit user confirmation (default false).',
           },
         },
         required: ['message'],
@@ -1798,6 +1804,7 @@ class RoxumAgenticTools {
           return await _gitCommit(
             message: args['message']?.toString() ?? '',
             addAll: _parseBool(args['addAll'], defaultValue: true),
+            allowSecrets: _parseBool(args['allowSecrets'], defaultValue: false),
           );
         case 'httpRequest':
           return await _httpRequest(args);
@@ -2577,6 +2584,7 @@ class RoxumAgenticTools {
   Future<RoxumToolExecutionResult> _gitCommit({
     required String message,
     required bool addAll,
+    bool allowSecrets = false,
   }) async {
     final msg = message.trim();
     if (msg.isEmpty) {
@@ -2592,6 +2600,22 @@ class RoxumAgenticTools {
         success: false,
         output: 'Nothing to commit: working tree is clean.',
       );
+    }
+    if (!allowSecrets) {
+      final findings = SecretScanner.scanFiles(
+        workspacePath,
+        SecretScanner.pathsFromGitStatus(status.output),
+      );
+      if (findings.isNotEmpty) {
+        final report = findings.map((f) => '• ${f.formatLine()}').join('\n');
+        return RoxumToolExecutionResult(
+          success: false,
+          output:
+              'Коммит заблокирован: найдены возможные секреты/токены (${findings.length}):\n$report\n'
+              'Удалите ключи или вынесите их в переменные окружения/.env (в .gitignore). '
+              'Если это ложное срабатывание и пользователь явно подтвердил, повторите gitCommit с allowSecrets: true.',
+        );
+      }
     }
     final escaped = msg.replaceAll("'", "'\\''");
     final command = addAll

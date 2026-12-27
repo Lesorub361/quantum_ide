@@ -1,25 +1,25 @@
 {
-  "versionCode": 9097,
-  "versionName": "2.9.7",
-  "notes": "## 2.9.7 — Исправления инструментов по результатам живого теста с NVIDIA Nemotron\n- **Включён `gitLog`**: раньше инструмент был `defaultEnabled: false` и падал с `Unknown tool \"gitLog\"`, теперь доступен по требованию (`deferredByDefault: true`) и добавлен в каталог промпта.\n- **Алиасы параметров для `docsLookup` и `renderInteractiveUi`**: `docsLookup` теперь принимает `ecosystem`/`registry` и `package`/`pkg`/`query` помимо `source`/`name`; `renderInteractiveUi` принимает `type`/`component` и `heading`/`label`/`content` помимо `kind`/`title`.\n- **Исправлен статус карточек инструментов**: вместо «Выполнено <tool>» во время работы или при ошибке теперь честно показывается «Выполняется <tool>» / «Ошибка <tool>» (и красная иконка при ошибке).\n- Включает все фиксы `v2.9.6` (миниатюры и просмотр картинок, Retry с фото, фикс кеша `404`, компактный бюджет для локальных 1B-моделей, `PATH`/`stdin`/fallback для `agy` на других устройствах).",
+  "versionCode": 9098,
+  "versionName": "2.9.8",
+  "notes": "## 2.9.8 — Инструменты, защита от утечки секретов, 8 CLI-пакетов и Workstation-панели\n- **Пакетные и точечные инструменты агента**: включены `readFilesBatch`, `replaceAllInFile` и `insertAtLine` (`deferredByDefault: true`) + добавлены в каталог промпта.\n- **Pre-commit Secret Scanner**: `gitCommit` теперь проверяет изменённые файлы на токены/ключи (GitHub PAT, HF, Google AIza, OpenAI/OpenRouter, Yandex OAuth, AWS, приватные ключи) и блокирует коммит с маскированным отчётом (обход только при явном `allowSecrets: true`).\n- **Честная проверка Vision**: при HTTP `404` «image input unsupported» модель запоминается как non-vision (`markNoVision`) в `SharedPreferences`, а для `:free`-маршрутов убрано слепое предположение Vision для `muse-*`.\n- **Контекстный баннер `pendingEdits`**: переключатель «Этот чат / Все» и метка «другой чат», чтобы не путать правки между сессиями.\n- **8 новых опциональных пакетов**: `cli-essentials` (`jq, fd, fzf, bat, tree, tmux, htop`), `openssh-rsync`, `cloudflared`, `biome`, `ruff`, `ffmpeg-imagemagick`, `postgres-redis-cli`, `gemini-cli`.\n- **Workstation-панели в Настройках → Рабочая станция**: `GitHub Actions / CI` (логи падений, перезапуск, «Починить ИИ»), `SSH & Удалённая сборка` (хосты, пресеты, `rsync`), `Устройство (Shizuku / ADB)` (живой скриншот, UI-дерево, logcat, отправка в ИИ) и быстрая ссылка на `HTTP / REST клиент`.\n- Примечание: интерактивный протокол `agy acp` оставлен отдельной задачей.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.7/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.8/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.7/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.8/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.7/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.8/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.7/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.8/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }

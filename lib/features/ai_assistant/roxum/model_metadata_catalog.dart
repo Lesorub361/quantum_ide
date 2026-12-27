@@ -594,6 +594,7 @@ class RoxumModelMetadata {
       context = isLocal ? 32768 : 131072;
     }
 
+    final isFreeRoute = m.contains(':free');
     final vision = const [
       'vl',
       'vision',
@@ -609,16 +610,19 @@ class RoxumModelMetadata {
       'gemma-4',
       'molmo',
       'internvl',
-      'muse-ember',
-      'muse-spark',
-      'muse-wonder',
-      'muse-glimmer',
       'grok-2',
       'grok-3',
       'grok-4',
       'kimi-k2.5',
       'kimi-k3',
-    ].any(m.contains);
+    ].any(m.contains) ||
+        (!isFreeRoute &&
+            const [
+              'muse-ember',
+              'muse-spark',
+              'muse-wonder',
+              'muse-glimmer',
+            ].any(m.contains));
 
     final reasoning = const [
       'reasoner',
@@ -700,12 +704,17 @@ class ModelMetadataCatalog {
 
   static const _prefsDataKey = 'roxum_model_metadata_catalog_v1';
   static const _prefsFetchedAtKey = 'roxum_model_metadata_catalog_ts_v1';
+  static const _prefsNoVisionKey = 'roxum_model_no_vision_v1';
   static const _cacheTtl = Duration(hours: 12);
 
   /// Indexed by canonical lowercase model IDs (both full `vendor/model` and
   /// short `model` keys).
   final Map<String, RoxumModelMetadata> _byExactId = {};
   final Map<String, RoxumModelMetadata> _byShortId = {};
+
+  /// Runtime overrides populated when a provider explicitly rejects image
+  /// input (e.g. HTTP 404 "No endpoints found that support image input").
+  final Set<String> _noVisionIds = {};
 
   bool _loadedFromPrefs = false;
   Future<bool>? _inFlight;
@@ -802,6 +811,10 @@ class ModelMetadataCatalog {
 
     if (!_loadedFromPrefs && prefs != null) {
       _loadedFromPrefs = true;
+      final savedNoVision = prefs.getStringList(_prefsNoVisionKey);
+      if (savedNoVision != null && savedNoVision.isNotEmpty) {
+        _noVisionIds.addAll(savedNoVision.where((e) => e.trim().isNotEmpty));
+      }
       final raw = prefs.getString(_prefsDataKey);
       if (raw != null && raw.isNotEmpty) {
         try {
@@ -872,24 +885,59 @@ class ModelMetadataCatalog {
     } catch (_) {}
   }
 
+  /// Returns true if a previous runtime request proved [modelId] rejects images.
+  bool isMarkedNoVision(String modelId, {String provider = ''}) {
+    if (_noVisionIds.isEmpty) return false;
+    final clean = _cleanKey(modelId);
+    if (clean.isEmpty) return false;
+    final p = provider.trim().toLowerCase();
+    if (p.isNotEmpty && _noVisionIds.contains('$p|$clean')) return true;
+    return _noVisionIds.contains(clean);
+  }
+
+  /// Persists a runtime override marking [modelId] as non-vision after a
+  /// provider rejects image input (overrides stale catalog/heuristic flags).
+  void markNoVision(String modelId, {String provider = ''}) {
+    final clean = _cleanKey(modelId);
+    if (clean.isEmpty) return;
+    final p = provider.trim().toLowerCase();
+    final key = p.isNotEmpty ? '$p|$clean' : clean;
+    if (_noVisionIds.add(key)) {
+      _notify();
+      unawaited(_saveNoVisionToPrefs());
+    }
+  }
+
+  Future<void> _saveNoVisionToPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_prefsNoVisionKey, _noVisionIds.toList());
+    } catch (_) {}
+  }
+
   /// Looks up rich metadata for [modelId] from any provider using exact match,
   /// variant stripping (`:free`, `:beta`, `:thinking`, ...), provider prefix
   /// mapping (`gpt-4.1` -> `openai/gpt-4.1`), dot/dash normalization
   /// (`claude-sonnet-4-6` <-> `claude-sonnet-4.6`), and date/version stripping.
   RoxumModelMetadata? lookup(String modelId, {String provider = ''}) {
-    if (_byExactId.isEmpty && _byShortId.isEmpty) return null;
+    final blockedVision = isMarkedNoVision(modelId, provider: provider);
+    if (_byExactId.isEmpty && _byShortId.isEmpty && !blockedVision) return null;
+    RoxumModelMetadata? wrap(RoxumModelMetadata? hit) => blockedVision
+        ? const RoxumModelMetadata(supportsVision: false).mergeWith(hit)
+        : hit;
+
     final clean = _cleanKey(modelId);
-    if (clean.isEmpty) return null;
+    if (clean.isEmpty) return wrap(null);
 
     // 1. Exact ID match.
     final exact = _byExactId[clean];
-    if (exact != null) return exact;
+    if (exact != null) return wrap(exact);
 
     // 2. Strip OpenRouter routing/tier suffix (:free, :beta, :extended, :batch, etc.)
     final noVariant = _stripVariantSuffix(clean);
     if (noVariant != clean) {
       final hit = _byExactId[noVariant];
-      if (hit != null) return hit;
+      if (hit != null) return wrap(hit);
     }
 
     // 3. Try canonical provider prefixes when modelId is bare (e.g. `gpt-4.1`).
@@ -910,11 +958,11 @@ class ModelMetadataCatalog {
     final vendorPrefixes = _inferVendorPrefixes(clean, provider);
     for (final c in candidates) {
       final direct = _byExactId[c];
-      if (direct != null) return direct;
+      if (direct != null) return wrap(direct);
       if (!c.contains('/')) {
         for (final vp in vendorPrefixes) {
           final prefixed = _byExactId['$vp/$c'];
-          if (prefixed != null) return prefixed;
+          if (prefixed != null) return wrap(prefixed);
         }
       }
     }
@@ -923,16 +971,17 @@ class ModelMetadataCatalog {
     for (final c in candidates) {
       final short = _shortId(c);
       final hit = _byShortId[short];
-      if (hit != null) return hit;
+      if (hit != null) return wrap(hit);
     }
 
-    return null;
+    return wrap(null);
   }
 
   /// Clears in-memory entries (for unit tests).
   void clearForTesting() {
     _byExactId.clear();
     _byShortId.clear();
+    _noVisionIds.clear();
     _loadedFromPrefs = false;
   }
 

@@ -175,7 +175,12 @@ class RoxumModelOption {
   /// Max output completion tokens reported by the provider or catalog.
   int get maxOutputTokens => resolvedMetadata.maxOutputTokens ?? 16384;
 
-  bool get supportsVision => resolvedMetadata.supportsVision ?? false;
+  bool get supportsVision =>
+      !ModelMetadataCatalog.instance.isMarkedNoVision(
+        model,
+        provider: provider,
+      ) &&
+      (resolvedMetadata.supportsVision ?? false);
   bool get supportsAudio => resolvedMetadata.supportsAudio ?? false;
   bool get supportsVideo => resolvedMetadata.supportsVideo ?? false;
   bool get supportsFiles => resolvedMetadata.supportsFiles ?? false;

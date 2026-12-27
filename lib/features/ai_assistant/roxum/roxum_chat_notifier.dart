@@ -3422,7 +3422,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           '- Visual previews, Web QA & Android device: captureWebPreview (local HTML `filePath`!), webInteract (click/type/scroll/evalJs/console+404 check), webAuditAllScreens (multi-page × 4 viewport matrix audit), captureUiPreview, installAndLaunchApk (auto-find latest APK + install ADB/Shizuku/Root + launch + logcat + screenshot), deviceAppControl (launch/stop/clearData/grantPermission/currentFocus/listPackages), androidUiTree (UIAutomator tree via ADB/Shizuku/Root), tapElement (tap by text/contentDesc/resourceId), deviceRunFlow (Maestro-style multi-step flow + saveAs/flowName replay), captureDeviceScreen, apkInspect, syncWebToAndroid, inspectImage, screenshotDiff, inspectAppLogs, hotReloadApp, deviceTap, deviceSwipe, deviceText, deviceKeyEvent\n'
           '- Semantic Search, Call Hierarchy & GitHub CI: semanticSearch (offline hybrid BM25 + embeddings, RU/EN), lspCallHierarchy (incoming/outgoing), githubCi (runs, failedLogs, releases, issues, prs), backgroundProcess, httpRequest, inspectSqlite, inspectPackage, installPackages, checkEnvironment, registerProject\n'
           '- Repo intelligence, docs, QA & crash triage: repoMap (ranked architecture map, pass `focus`), docsLookup (REAL versions/docs: pub, npm, maven, gmaven, crates, pypi, url — use before adding or bumping any dependency), pixelDiff (before/after screenshot diff), crashAnalyze (logcat/ANR/native/Flutter/WebView root cause), mcpServe (local read-only MCP server), stepCheckpoints (list/diff/rollback to step N), debugInspect (DAP debugger: breakpoints, step, stackTrace, variables), replaceSymbol (Rust AST structural replacement by symbol name), generateAppIcons (offline Android mipmap + Web favicon/OG generator), backupWorkspace (clean ZIP workspace backup)\n'
-          '- DevSecOps, Refactoring, Git & Memory: securityAudit, dependencyAudit, sizeDiff, formatCode, lspCodeActions, lspRenameSymbol, createCheckpoint, gitRestoreCheckpoint, gitCommit, gitBranch, gitLog, gitBlame, deleteFile, renamePath, saveMemory, recallMemory\n'
+          '- DevSecOps, Refactoring, Git & Memory: readFilesBatch, replaceAllInFile, insertAtLine, securityAudit, dependencyAudit, sizeDiff, formatCode, lspCodeActions, lspRenameSymbol, createCheckpoint, gitRestoreCheckpoint, gitCommit, gitBranch, gitLog, gitBlame, deleteFile, renamePath, saveMemory, recallMemory\n'
           '- IDE plugins & GenUI: listPlugins, getPluginSchema, upsertPlugin, togglePlugin, deletePlugin, renderInteractiveUi',
         );
       }
@@ -4111,6 +4111,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                 lowerErr.contains('multimodal')) {
               turnHadImageError = true;
               _stripWireImages(sessionId);
+              ModelMetadataCatalog.instance.markNoVision(
+                model.model,
+                provider: model.provider,
+              );
             }
             final errText = '❌ ${_humanizeAgentError(message)}';
             stepTextBuffer
