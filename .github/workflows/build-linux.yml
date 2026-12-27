@@ -76,7 +76,7 @@ jobs:
       - name: Build Linux release (${{ matrix.arch }})
         run: flutter build linux --release --no-tree-shake-icons
 
-      - name: Package Linux Bundle
+      - name: Package Linux Bundle (.tar.gz + .deb)
         run: |
           if [ -d "build/linux/${{ matrix.arch }}/release/bundle" ]; then
             BUNDLE_DIR="build/linux/${{ matrix.arch }}/release/bundle"
@@ -85,20 +85,122 @@ jobs:
           fi
           mkdir -p "$BUNDLE_DIR/lib"
           cp rust/quantum_core/target/release/libquantum_core.so "$BUNDLE_DIR/lib/"
-          cd "$BUNDLE_DIR"
-          tar -czvf /tmp/${{ matrix.artifact }}.tar.gz .
+          (cd "$BUNDLE_DIR" && tar -czvf /tmp/${{ matrix.artifact }}.tar.gz .)
+
+          # Build a proper installable .deb package (desktop icon + GPU launcher)
+          APP_VER="$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)"
+          if [ "${{ matrix.arch }}" = "arm64" ]; then
+            DEB_ARCH="arm64"
+          else
+            DEB_ARCH="amd64"
+          fi
+          PKG_DIR="/tmp/deb_quantum_ide"
+          rm -rf "$PKG_DIR"
+          mkdir -p "$PKG_DIR/DEBIAN" \
+                   "$PKG_DIR/opt/quantum_ide" \
+                   "$PKG_DIR/usr/bin" \
+                   "$PKG_DIR/usr/share/applications" \
+                   "$PKG_DIR/usr/share/pixmaps"
+          cp -a "$BUNDLE_DIR/." "$PKG_DIR/opt/quantum_ide/"
+
+          cat > "$PKG_DIR/opt/quantum_ide/quantum-ide-launch" <<'LAUNCH'
+          #!/usr/bin/env bash
+          set -e
+          APP_DIR="/opt/quantum_ide"
+          for d in "$HOME/.local/bin" "$HOME/flutter/bin" "/persistent/home/$USER/flutter-3.50/bin"; do
+            [ -d "$d" ] && PATH="$d:$PATH"
+          done
+          if [ -d "$HOME/.config/nvm/versions/node" ]; then
+            LATEST_NODE="$(ls -1d "$HOME/.config/nvm/versions/node/"*/bin 2>/dev/null | sort -V | tail -n1 || true)"
+            [ -n "$LATEST_NODE" ] && PATH="$LATEST_NODE:$PATH"
+          fi
+          export PATH
+          if [ "${QUANTUM_IDE_GPU:-auto}" != "intel" ] && [ -f /usr/share/vulkan/icd.d/nvidia_icd.json ]; then
+            export __NV_PRIME_RENDER_OFFLOAD=1
+            export __GLX_VENDOR_LIBRARY_NAME=nvidia
+            export __VK_LAYER_NV_optimus=NVIDIA_only
+            export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json
+            export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json
+          elif [ "${QUANTUM_IDE_GPU:-auto}" = "intel" ] && [ -f /usr/share/vulkan/icd.d/intel_icd.x86_64.json ]; then
+            export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/intel_icd.x86_64.json
+            export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/intel_icd.x86_64.json
+          fi
+          exec "$APP_DIR/quantum_ide" "$@"
+          LAUNCH
+          chmod 0755 "$PKG_DIR/opt/quantum_ide/quantum-ide-launch"
+          ln -sf /opt/quantum_ide/quantum-ide-launch "$PKG_DIR/usr/bin/quantum_ide"
+          ln -sf /opt/quantum_ide/quantum-ide-launch "$PKG_DIR/usr/bin/quantum-ide"
+
+          if [ -f linux/runner/quantum_ide.png ]; then
+            ICON_SIZE="$(python3 -c 'import struct; d=open("linux/runner/quantum_ide.png","rb").read(24); w,h=struct.unpack(">II",d[16:24]); print(f"{w}x{h}")' 2>/dev/null || echo 512x512)"
+            mkdir -p "$PKG_DIR/usr/share/icons/hicolor/$ICON_SIZE/apps"
+            cp linux/runner/quantum_ide.png "$PKG_DIR/usr/share/icons/hicolor/$ICON_SIZE/apps/com.example.quantum_ide.png"
+            cp linux/runner/quantum_ide.png "$PKG_DIR/usr/share/pixmaps/com.example.quantum_ide.png"
+          fi
+
+          cat > "$PKG_DIR/usr/share/applications/com.example.quantum_ide.desktop" <<'DESKTOP'
+          [Desktop Entry]
+          Version=1.0
+          Type=Application
+          Name=Quantum IDE
+          Comment=AI-powered IDE with local LLMs and CLI agents
+          Exec=/usr/bin/quantum_ide %U
+          Icon=com.example.quantum_ide
+          Terminal=false
+          Categories=Development;IDE;
+          StartupNotify=true
+          StartupWMClass=com.example.quantum_ide
+          Actions=intel-gpu;
+
+          [Desktop Action intel-gpu]
+          Name=Запуск на встроенной GPU (Intel / большие модели)
+          Exec=env QUANTUM_IDE_GPU=intel /usr/bin/quantum_ide %U
+          DESKTOP
+
+          cat > "$PKG_DIR/DEBIAN/control" <<CONTROL
+          Package: quantum-ide
+          Version: ${APP_VER}
+          Section: devel
+          Priority: optional
+          Architecture: ${DEB_ARCH}
+          Maintainer: Lesorub361 <lesorub361@users.noreply.github.com>
+          Depends: libgtk-3-0, libglib2.0-0, libsecret-1-0, libgstreamer1.0-0, libgstreamer-plugins-base1.0-0
+          Description: Quantum IDE - AI-powered development environment
+           Desktop IDE with terminal, Git, CLI agents, MCP, and local LLM inference.
+          CONTROL
+
+          cat > "$PKG_DIR/DEBIAN/postinst" <<'POSTINST'
+          #!/bin/sh
+          set -e
+          rm -f /usr/share/applications/quantum-ide.desktop
+          if command -v update-desktop-database >/dev/null 2>&1; then
+            update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+          fi
+          if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+            gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
+          fi
+          exit 0
+          POSTINST
+          chmod 0755 "$PKG_DIR/DEBIAN/postinst"
+
+          dpkg-deb --build "$PKG_DIR" "/tmp/${{ matrix.artifact }}.deb"
+          ls -lh "/tmp/${{ matrix.artifact }}.tar.gz" "/tmp/${{ matrix.artifact }}.deb"
 
       - name: Upload Linux artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: /tmp/${{ matrix.artifact }}.tar.gz
+          path: |
+            /tmp/${{ matrix.artifact }}.tar.gz
+            /tmp/${{ matrix.artifact }}.deb
           retention-days: 14
 
       - name: Attach to GitHub Release
         if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
         uses: softprops/action-gh-release@v2
         with:
-          files: /tmp/${{ matrix.artifact }}.tar.gz
+          files: |
+            /tmp/${{ matrix.artifact }}.tar.gz
+            /tmp/${{ matrix.artifact }}.deb
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

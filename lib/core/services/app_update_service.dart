@@ -171,7 +171,26 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
 
   /// The ABI-specific APK published in GitHub releases (arm64-v8a,
   /// armeabi-v7a, x86_64). Never offer an arm64 APK to a 32-bit/x86 device.
+  String? _cachedLinuxArch;
+
+  String _linuxArch() {
+    if (_cachedLinuxArch != null) return _cachedLinuxArch!;
+    try {
+      final res = Process.runSync('uname', const ['-m']);
+      final out = res.stdout.toString().trim().toLowerCase();
+      if (out.contains('aarch64') || out.contains('arm64')) {
+        _cachedLinuxArch = 'arm64';
+      } else {
+        _cachedLinuxArch = 'x64';
+      }
+    } catch (_) {
+      _cachedLinuxArch = 'x64';
+    }
+    return _cachedLinuxArch!;
+  }
+
   Future<String> _deviceAbi() async {
+    if (Platform.isLinux) return 'linux-${_linuxArch()}';
     if (!Platform.isAndroid) return 'universal';
     try {
       final abi = await _platform.invokeMethod<String>('getAbi');
@@ -180,9 +199,47 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
     return 'arm64-v8a';
   }
 
+  bool _isSystemDebInstall() {
+    if (!Platform.isLinux) return false;
+    try {
+      if (!Platform.resolvedExecutable.startsWith('/opt/quantum_ide/')) {
+        return false;
+      }
+      if (!File('/var/lib/dpkg/info/quantum-ide.list').existsSync()) {
+        return false;
+      }
+      final mounts = File('/proc/mounts').readAsStringSync();
+      for (final line in mounts.split('\n')) {
+        final parts = line.split(' ');
+        if (parts.length >= 4 && (parts[1] == '/usr' || parts[1] == '/')) {
+          final opts = parts[3].split(',');
+          if (opts.contains('ro')) return false;
+        }
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<String> _apkNameForAbi() async {
+    if (Platform.isLinux) {
+      final arch = _linuxArch();
+      return _isSystemDebInstall()
+          ? 'quantum_ide-linux-$arch.deb'
+          : 'quantum_ide-linux-$arch.tar.gz';
+    }
     final abi = await _deviceAbi();
     return abi == 'universal' ? 'app-release.apk' : 'app-$abi-release.apk';
+  }
+
+  bool _isFallbackAssetForPlatform(String name) {
+    if (Platform.isLinux) {
+      final arch = _linuxArch();
+      return name == 'quantum_ide-linux-$arch.tar.gz' ||
+          name == 'quantum_ide-linux-$arch.deb';
+    }
+    return name.endsWith('.apk');
   }
 
   /// Extracts a verified SHA-256 from the GitHub release asset `digest`
@@ -308,7 +365,7 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
                   }
                 }
                 matched ??= assets.whereType<Map<String, dynamic>>().firstWhere(
-                      (a) => a['name']?.toString().endsWith('.apk') == true,
+                      (a) => _isFallbackAssetForPlatform(a['name']?.toString() ?? ''),
                       orElse: () => <String, dynamic>{},
                     );
                 if (matched.isNotEmpty) {
@@ -370,7 +427,9 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
             }
           }
           selected ??= assets.whereType<Map<String, dynamic>>().firstWhere(
-                (a) => a['name']?.toString() == 'app-release.apk',
+                (a) => Platform.isLinux
+                    ? _isFallbackAssetForPlatform(a['name']?.toString() ?? '')
+                    : a['name']?.toString() == 'app-release.apk',
                 orElse: () => <String, dynamic>{},
               );
           if (selected.isNotEmpty) {
@@ -463,7 +522,11 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
         await updatesDir.create(recursive: true);
       }
 
-      final targetFile = File(p.join(updatesDir.path, 'quantum-ide-${info.versionName}.apk'));
+      final lowerUrl = info.apkUrl.toLowerCase();
+      final ext = Platform.isLinux
+          ? (lowerUrl.endsWith('.tar.gz') ? '.tar.gz' : '.deb')
+          : '.apk';
+      final targetFile = File(p.join(updatesDir.path, 'quantum-ide-${info.versionName}$ext'));
       final partFile = File('${targetFile.path}.part');
 
       final alreadyDownloaded = await targetFile.exists() &&
@@ -530,7 +593,7 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
         statusMessage: 'Обновление загружено. Открытие установщика...',
       );
 
-      // 1. First attempt native direct install on Android
+      // 1. First attempt native direct install on Android or .deb install on Linux
       if (Platform.isAndroid) {
         final installResult = await AndroidAppInstallerService().installApk(
           targetFile.path,
@@ -546,6 +609,128 @@ class AppUpdateService extends StateNotifier<AppUpdateState> {
             await OpenFilex.open(targetFile.path);
           }
         }
+      } else if (Platform.isLinux && targetFile.path.endsWith('.deb')) {
+        state = state.copyWith(
+          statusMessage: 'Установка пакета ${p.basename(targetFile.path)}…',
+        );
+        final res = await Process.run(
+          'pkexec',
+          ['dpkg', '-i', targetFile.path],
+        );
+        if (res.exitCode == 0) {
+          state = state.copyWith(
+            statusMessage: 'Обновление установлено! Перезапуск Quantum IDE…',
+          );
+          final launcher = File('/usr/bin/quantum_ide');
+          if (await launcher.exists()) {
+            await Process.start(
+              launcher.path,
+              const [],
+              mode: ProcessStartMode.detached,
+            );
+            await Future<void>.delayed(const Duration(milliseconds: 400));
+            exit(0);
+          }
+        } else if (res.exitCode == 126 || res.exitCode == 127) {
+          state = state.copyWith(
+            errorMessage: 'Установка отменена пользователем или нет pkexec.',
+            statusMessage: null,
+          );
+        } else {
+          final stderrText = res.stderr.toString().trim();
+          state = state.copyWith(
+            errorMessage: stderrText.isNotEmpty
+                ? 'Ошибка dpkg: $stderrText'
+                : 'Открытие установщика пакета…',
+          );
+          await OpenFilex.open(targetFile.path);
+        }
+      } else if (Platform.isLinux && targetFile.path.endsWith('.tar.gz')) {
+        state = state.copyWith(
+          statusMessage: 'Установка обновления в ~/.local/share/quantum_ide…',
+        );
+        final home = Platform.environment['HOME'] ?? '';
+        if (home.isEmpty) {
+          throw Exception('HOME не задан — не удалось установить обновление.');
+        }
+        final installDir = p.join(home, '.local', 'share', 'quantum_ide');
+        final newDir = '$installDir.new';
+        final oldDir = '$installDir.old';
+        final binDir = p.join(home, '.local', 'bin');
+        final appsDir = p.join(home, '.local', 'share', 'applications');
+        final launcherPath = p.join(installDir, 'quantum-ide-launch');
+
+        final script = '''
+set -e
+rm -rf "$newDir" "$oldDir"
+mkdir -p "$newDir" "$binDir" "$appsDir"
+tar -xzf "${targetFile.path}" -C "$newDir"
+cat > "$newDir/quantum-ide-launch" <<'LAUNCH'
+#!/usr/bin/env bash
+set -e
+APP_DIR="\$HOME/.local/share/quantum_ide"
+for d in "\$HOME/.local/bin" "\$HOME/flutter/bin" "/persistent/home/\$USER/flutter-3.50/bin"; do
+  [ -d "\$d" ] && PATH="\$d:\$PATH"
+done
+if [ -d "\$HOME/.config/nvm/versions/node" ]; then
+  LATEST_NODE="\$(ls -1d "\$HOME/.config/nvm/versions/node/"*/bin 2>/dev/null | sort -V | tail -n1 || true)"
+  [ -n "\$LATEST_NODE" ] && PATH="\$LATEST_NODE:\$PATH"
+fi
+export PATH
+if [ "\${QUANTUM_IDE_GPU:-auto}" != "intel" ] && [ -f /usr/share/vulkan/icd.d/nvidia_icd.json ]; then
+  export __NV_PRIME_RENDER_OFFLOAD=1
+  export __GLX_VENDOR_LIBRARY_NAME=nvidia
+  export __VK_LAYER_NV_optimus=NVIDIA_only
+  export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json
+  export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json
+elif [ "\${QUANTUM_IDE_GPU:-auto}" = "intel" ] && [ -f /usr/share/vulkan/icd.d/intel_icd.x86_64.json ]; then
+  export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/intel_icd.x86_64.json
+  export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/intel_icd.x86_64.json
+fi
+exec "\$APP_DIR/quantum_ide" "\$@"
+LAUNCH
+chmod 0755 "$newDir/quantum-ide-launch" "$newDir/quantum_ide"
+[ -d "$installDir" ] && mv "$installDir" "$oldDir"
+mv "$newDir" "$installDir"
+rm -rf "$oldDir"
+ln -sf "$launcherPath" "$binDir/quantum_ide"
+ln -sf "$launcherPath" "$binDir/quantum-ide"
+cat > "$appsDir/com.example.quantum_ide.desktop" <<DESKTOP
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Quantum IDE
+Comment=AI-powered IDE with local LLMs and CLI agents
+Exec=$launcherPath %U
+Icon=com.example.quantum_ide
+Terminal=false
+Categories=Development;IDE;
+StartupNotify=true
+StartupWMClass=com.example.quantum_ide
+Actions=intel-gpu;
+
+[Desktop Action intel-gpu]
+Name=Запуск на встроенной GPU (Intel / большие модели)
+Exec=env QUANTUM_IDE_GPU=intel $launcherPath %U
+DESKTOP
+if command -v update-desktop-database >/dev/null 2>&1; then
+  update-desktop-database "$appsDir" >/dev/null 2>&1 || true
+fi
+''';
+        final res = await Process.run('bash', ['-c', script]);
+        if (res.exitCode != 0) {
+          throw Exception('Ошибка распаковки обновления: ${res.stderr}');
+        }
+        state = state.copyWith(
+          statusMessage: 'Обновление установлено! Перезапуск Quantum IDE…',
+        );
+        await Process.start(
+          launcherPath,
+          const [],
+          mode: ProcessStartMode.detached,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        exit(0);
       } else {
         await OpenFilex.open(targetFile.path);
       }

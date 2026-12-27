@@ -319,6 +319,8 @@ class ModelBenchmarkRunner {
         double? ttft;
         var outChunks = 0;
         var outChars = 0;
+        var thoughtChunks = 0;
+        var thoughtChars = 0;
 
         final stream = (model.isLiteRtLm || model.isBuiltInAi)
             ? EdgeAiService.instance.streamChat(
@@ -340,6 +342,13 @@ class ModelBenchmarkRunner {
             ttft ??= sw.elapsedMilliseconds.toDouble();
             outChunks++;
             outChars += ev.text.length;
+          } else if (ev is ReasoningDeltaEvent && ev.text.isNotEmpty) {
+            // Thinking models (DeepSeek-R1 / Qwen3) often spend the entire
+            // decode budget inside reasoning tokens; count them so decode
+            // throughput does not falsely report 0.0 tok/s.
+            ttft ??= sw.elapsedMilliseconds.toDouble();
+            thoughtChunks++;
+            thoughtChars += ev.text.length;
           } else if (ev is StreamErrorEvent) {
             throw StateError(ev.message);
           }
@@ -349,8 +358,10 @@ class ModelBenchmarkRunner {
 
         final totalMs = sw.elapsedMilliseconds.toDouble();
         final resolvedTtft = ttft ?? totalMs;
+        final totalChunks = outChunks + thoughtChunks;
+        final totalChars = outChars + thoughtChars;
         final estTokens =
-            math.max(outChunks, (outChars / 3.8).round());
+            math.max(totalChunks, (totalChars / 3.8).round());
         final decodeMs = math.max(1.0, totalMs - resolvedTtft);
         final prefillTps =
             resolvedTtft > 1.0 ? promptTokens / (resolvedTtft / 1000.0) : 0.0;

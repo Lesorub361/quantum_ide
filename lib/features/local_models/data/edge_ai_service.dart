@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter_edge_ai/flutter_edge_ai.dart';
 import 'package:flutter_edge_ai_builtin_ai/flutter_edge_ai_builtin_ai.dart';
 import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart';
@@ -33,6 +33,7 @@ class EdgeAiService {
 
   BuiltInAiAvailability? _lastBuiltInAvailability;
   String? _lastLoadError;
+  String? _lastGpuFallbackReason;
 
   String? get initError => _initError;
   LocalModelInfo? get loadedModelInfo => _loadedModelInfo;
@@ -42,6 +43,7 @@ class EdgeAiService {
   String? get activeBackendLabel => _activeBackendLabel;
   bool get isGenerating => _isGenerating;
   String? get lastLoadError => _lastLoadError;
+  String? get lastGpuFallbackReason => _lastGpuFallbackReason;
   BuiltInAiAvailability? get lastBuiltInAvailability => _lastBuiltInAvailability;
   bool get isBuiltInReady =>
       _lastBuiltInAvailability == BuiltInAiAvailability.available;
@@ -128,13 +130,35 @@ class EdgeAiService {
         null => 'Auto',
       };
 
+  String _summarizeGpuFallback(String rawError) {
+    final lower = rawError.toLowerCase();
+    if (lower.contains('out of gpu memory') ||
+        lower.contains('out_of_device_memory') ||
+        lower.contains('resource_exhausted') ||
+        lower.contains('out of memory')) {
+      return 'нехватка VRAM';
+    }
+    if (lower.contains('opencl')) {
+      return 'ошибка OpenCL';
+    }
+    if (lower.contains('vulkan')) {
+      return 'ошибка Vulkan';
+    }
+    final firstLine = rawError
+        .split('\n')
+        .map((l) => l.trim())
+        .firstWhere((l) => l.isNotEmpty, orElse: () => 'ошибка GPU');
+    return firstLine.length > 72 ? '${firstLine.substring(0, 72)}…' : firstLine;
+  }
+
   /// Loads a `.litertlm` model file (tries GPU first when [preferGpu] is true,
-  /// then safely falls back to CPU if the mobile OpenCL driver refuses it).
+  /// then safely falls back to CPU if the GPU driver refuses it).
   Future<bool> loadLiteRtModel(
     LocalModelInfo model, {
     bool preferGpu = true,
   }) async {
     _lastLoadError = null;
+    _lastGpuFallbackReason = null;
     if (kIsWeb) {
       _lastLoadError = 'Локальные файлы .litertlm поддерживаются на Android и Desktop.';
       return false;
@@ -166,8 +190,10 @@ class EdgeAiService {
             preferredBackend: PreferredBackend.gpu,
             supportImage: supportImage,
           );
-        } catch (_) {
-          // Graceful CPU fallback on MediaTek/mid-range devices where OpenCL fails.
+        } catch (gpuError) {
+          // Graceful CPU fallback when OpenCL/Vulkan fails (e.g. VRAM OOM on 2 GB GPUs).
+          _lastGpuFallbackReason = gpuError.toString();
+          debugPrint('[EdgeAiService] GPU load failed, falling back to CPU: $gpuError');
           loaded = await FlutterEdgeAi.getActiveModel(
             maxTokens: maxTokens,
             preferredBackend: PreferredBackend.cpu,
@@ -187,7 +213,10 @@ class EdgeAiService {
       _loadedModelId = model.id;
       _loadedModelName = model.name;
       _loadedEngineLabel = 'LiteRT-LM';
-      _activeBackendLabel = _formatBackend(loaded.activeBackend);
+      _activeBackendLabel = _lastGpuFallbackReason != null &&
+              loaded.activeBackend == PreferredBackend.cpu
+          ? 'CPU (GPU: ${_summarizeGpuFallback(_lastGpuFallbackReason!)})'
+          : _formatBackend(loaded.activeBackend);
       return true;
     } catch (e) {
       _lastLoadError = 'Ошибка загрузки LiteRT-LM: $e';
@@ -242,6 +271,7 @@ class EdgeAiService {
     _loadedModelName = null;
     _loadedEngineLabel = null;
     _activeBackendLabel = null;
+    _lastGpuFallbackReason = null;
     _isGenerating = false;
     if (prev != null) {
       try {

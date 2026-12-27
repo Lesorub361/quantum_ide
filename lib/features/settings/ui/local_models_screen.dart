@@ -713,7 +713,9 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                     ? (native.activeBackendLabel.isNotEmpty
                         ? native.activeBackendLabel
                         : 'llama.cpp')
-                    : (edge.loadedEngineLabel ?? '');
+                    : (edge.activeBackendLabel != null
+                        ? '${edge.loadedEngineLabel ?? 'LiteRT-LM'} · ${edge.activeBackendLabel}'
+                        : (edge.loadedEngineLabel ?? ''));
                 final loadedCtx = native.loadedContextSize;
                 return _ideCard(
                   context: context,
