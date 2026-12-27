@@ -1,25 +1,25 @@
 {
-  "versionCode": 9100,
-  "versionName": "2.9.10",
-  "notes": "## 2.9.10 — Новый интерфейс терминала, удобная клавиатура и фикс Ctrl/Alt\n- **Фикс `Ctrl`/`Alt` с экранной клавиатурой (Gboard)**: символы из `textInput()` теперь перехватываются в `onOutput` (`_applyStickyModifiers`) и превращаются в реальные control/ESC-байты (`^C`, `^D`, `^L`, `^R`, `^Z`, `Alt+<key>`) — работает и в новых, и в перезапущенных сессиях. Также исправлена потеря `keyboardController` при `restartSession` и `_markSessionAsExited`.\n- **Редизайн `ConduitKeyboardBar`**: 2-режимная панель (кнопка `⌃`/`⌄` раскрывает выделенный ряд символов и хоткеев `^D`, `^Z`, `^L`, `/ \\ - _ | ~ : ; \" ' = + { } [ ] ( ) < > & $ * ?`), сгруппированный блок стрелок `← ↓ ↑ →`, цветовая иерархия ролей (модификаторы, опасный `^C`, управляющие, моноширинные символы), видимый `Paste` и плавное затухание (`ShaderMask`) по краям — клавиши больше не обрезаются пополам.\n- **Инфо-полоска и вкладки сессий**: вкладки всех открытых сессий в 1 тап прямо в шапке + живая строка информации под шапкой (`live`/`exit`, активный бейдж `CTRL`/`ALT`, окружение `Ubuntu 24.04`, копируемый `cwd`, git-ветка, `cols×rows`, быстрый размер шрифта `− / +`, номер сессии).\n- **Поиск по выводу терминала**: кнопка лупы в шапке открывает панель поиска по буферу со счётчиком совпадений, номерами строк и копированием строки по тапу.\n- **Темы и полезная площадь**: шапка и элементы переведены на `AppPalette` (работают на светлых и тёмных темах), убраны лишние внешние отступы экрана терминала.",
+  "versionCode": 9101,
+  "versionName": "2.9.11",
+  "notes": "## 2.9.11 — Фикс ответов agy 1.6.4, списка моделей, токенов и загрузки опций\n- **Парсер `agy 1.6.4` (`stream-json`)**: поддержка вложенного формата событий `init`, `step_update` и `result` (`state`, `text_delta`, `thinking_delta`, `agent_response`, `usage`, Map/String `error`) — убрана ошибка «Antigravity CLI завершился без вывода» и добавлен фолбэк на `rawPlainText`.\n- **Точные токены CLI-агента**: в `RoxumConversationTurn` добавлен `cliAgentId`; верхняя полоска `CliAgentTopBar` больше не показывает старые токены Roxum API (`↓65.5k ↑729`) вместо расхода выбранного CLI.\n- **Список моделей**: выбранная модель закрепляется вверху и подсвечивается, добавлен подзаголовок со статусом загрузки (`Загружаю список через agy models…`) или количеством моделей; индикатор загрузки ограничен именно `agy`.\n- **Быстрая загрузка опций**: `detectCliVersion`, `agy mcp list`, `agy agents` и `agy plugin list` теперь выполняются параллельно через `Future.wait`, а рядом со спиннером добавлена понятная подпись «Читаю MCP, агенты и плагины…».",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.10/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.11/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.10/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.11/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.10/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.11/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.10/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.11/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }

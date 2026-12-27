@@ -46,8 +46,8 @@ class CliAgentTopBar extends ConsumerWidget {
         : '';
 
     final lastUsage = chatState.currentSession.turns.reversed
+        .where((t) => t.cliAgentId == kind.stableId && t.usage.totalTokens > 0)
         .map((t) => t.usage)
-        .where((u) => u.totalTokens > 0)
         .firstOrNull;
     final modelLabel = config.model.trim().isEmpty
         ? 'По умолчанию (${kind.command})'
@@ -166,7 +166,8 @@ class CliAgentTopBar extends ConsumerWidget {
                             ),
                           ),
                         ),
-                        if (chatState.isLoadingCliModels) ...[
+                        if (kind == AgentKind.antigravity &&
+                            chatState.isLoadingCliModels) ...[
                           const SizedBox(width: 4),
                           const SizedBox(
                             width: 10,
@@ -340,12 +341,27 @@ Future<void> showCliModelPickerSheet({
                         Icon(kind.icon, size: 18, color: kind.brandColor),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Text(
-                            'Модель ${kind.title}',
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Модель ${kind.title}',
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                kind == AgentKind.antigravity &&
+                                        st.isLoadingCliModels
+                                    ? 'Загружаю список через agy models…'
+                                    : 'Доступно моделей: ${models.length}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: scheme.onSurface.withValues(alpha: 0.6),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         if (kind == AgentKind.antigravity)
@@ -441,9 +457,14 @@ Future<void> showCliModelPickerSheet({
                             Navigator.pop(ctx);
                           },
                         ),
-                        for (final m in models)
+                        for (final m in [
+                          ...models.where((x) => x.id == cfg.model),
+                          ...models.where((x) => x.id != cfg.model),
+                        ])
                           ListTile(
                             dense: true,
+                            selected: cfg.model == m.id,
+                            selectedTileColor: accentColor.withValues(alpha: 0.08),
                             leading: Icon(
                               LucideIcons.cpu,
                               size: 16,
@@ -695,13 +716,17 @@ class _CliAgentSettingsSheetBodyState
     final notifier = ref.read(roxumChatProvider.notifier);
     setState(() => _loadingTools = true);
     try {
-      final ver = await notifier.detectCliVersion(widget.kind);
-      final tools = await notifier.loadCliTools(widget.kind);
-      if (!mounted) return;
-      setState(() {
-        _version = ver.isNotEmpty ? ver : null;
-        _tools = tools;
+      final verFuture = notifier.detectCliVersion(widget.kind).then((ver) {
+        if (mounted && ver.isNotEmpty) {
+          setState(() => _version = ver);
+        }
       });
+      final toolsFuture = notifier.loadCliTools(widget.kind).then((tools) {
+        if (mounted) {
+          setState(() => _tools = tools);
+        }
+      });
+      await Future.wait([verFuture, toolsFuture]);
     } finally {
       if (mounted) setState(() => _loadingTools = false);
     }
@@ -995,14 +1020,24 @@ class _CliAgentSettingsSheetBodyState
                 ),
                 const SizedBox(height: 6),
                 if (_loadingTools && _tools == null)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8),
-                    child: Center(
-                      child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Читаю MCP, агенты и плагины…',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: scheme.onSurface.withValues(alpha: 0.65),
+                          ),
+                        ),
+                      ],
                     ),
                   )
                 else if (_tools?.error != null)

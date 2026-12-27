@@ -206,6 +206,7 @@ class RoxumConversationTurn {
   final List<String> attachmentNames;
   final List<String> attachmentPaths;
   final RoxumUsageStats usage;
+  final String? cliAgentId;
   final bool isError;
   final bool budgetExhausted;
   final DateTime timestamp;
@@ -223,6 +224,7 @@ class RoxumConversationTurn {
     this.attachmentNames = const [],
     this.attachmentPaths = const [],
     this.usage = const RoxumUsageStats(),
+    this.cliAgentId,
     this.isError = false,
     this.budgetExhausted = false,
     required this.timestamp,
@@ -240,6 +242,7 @@ class RoxumConversationTurn {
     List<String>? attachmentNames,
     List<String>? attachmentPaths,
     RoxumUsageStats? usage,
+    String? cliAgentId,
     bool? isError,
     bool? budgetExhausted,
   }) {
@@ -256,6 +259,7 @@ class RoxumConversationTurn {
       attachmentNames: attachmentNames ?? this.attachmentNames,
       attachmentPaths: attachmentPaths ?? this.attachmentPaths,
       usage: usage ?? this.usage,
+      cliAgentId: cliAgentId ?? this.cliAgentId,
       isError: isError ?? this.isError,
       budgetExhausted: budgetExhausted ?? this.budgetExhausted,
       timestamp: timestamp,
@@ -284,6 +288,7 @@ class RoxumConversationTurn {
     'estimatedToolsTokens': usage.estimatedToolsTokens,
     'estimatedHistoryTokens': usage.estimatedHistoryTokens,
     'costUsd': usage.costUsd,
+    if (cliAgentId != null && cliAgentId!.isNotEmpty) 'cliAgentId': cliAgentId,
     'isError': isError,
     'budgetExhausted': budgetExhausted,
     'timestamp': timestamp.toIso8601String(),
@@ -349,6 +354,7 @@ class RoxumConversationTurn {
             (json['estimatedHistoryTokens'] as num?)?.toInt() ?? 0,
         costUsd: cost,
       ),
+      cliAgentId: json['cliAgentId']?.toString(),
       isError: json['isError'] == true,
       budgetExhausted: json['budgetExhausted'] == true,
       timestamp:
@@ -835,21 +841,26 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     final runtime = ref.read(runtimeServiceProvider);
     if (kind == AgentKind.antigravity) {
       try {
-        final mcpRes = await runtime.runCommand(
-          '${CliAgentCommandBuilder.baseEnvExport} && agy mcp list 2>&1',
-          timeout: const Duration(seconds: 15),
-          throwOnError: false,
-        );
-        final agentsRes = await runtime.runCommand(
-          '${CliAgentCommandBuilder.baseEnvExport} && agy agents 2>&1',
-          timeout: const Duration(seconds: 15),
-          throwOnError: false,
-        );
-        final pluginsRes = await runtime.runCommand(
-          '${CliAgentCommandBuilder.baseEnvExport} && agy plugin list 2>&1',
-          timeout: const Duration(seconds: 15),
-          throwOnError: false,
-        );
+        final results = await Future.wait([
+          runtime.runCommand(
+            '${CliAgentCommandBuilder.baseEnvExport} && agy mcp list 2>&1',
+            timeout: const Duration(seconds: 15),
+            throwOnError: false,
+          ),
+          runtime.runCommand(
+            '${CliAgentCommandBuilder.baseEnvExport} && agy agents 2>&1',
+            timeout: const Duration(seconds: 15),
+            throwOnError: false,
+          ),
+          runtime.runCommand(
+            '${CliAgentCommandBuilder.baseEnvExport} && agy plugin list 2>&1',
+            timeout: const Duration(seconds: 15),
+            throwOnError: false,
+          ),
+        ]);
+        final mcpRes = results[0];
+        final agentsRes = results[1];
+        final pluginsRes = results[2];
         return CliToolsSnapshot(
           mcpServers: CliToolsSnapshot.parseAgyMcpList(mcpRes),
           agents: CliToolsSnapshot.parseSimpleList(agentsRes),
@@ -2708,6 +2719,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             toolCalls: parser.toolCalls,
             timeline: parser.timeline,
             usage: parser.usage.totalTokens > 0 ? parser.usage : t.usage,
+            cliAgentId: kind.stableId,
             isError: error,
           ),
         );
@@ -2790,9 +2802,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     final rawText = parser.displayText;
     final humanized = _humanizeCliOutput(rawText);
     final isErr = (code != 0 && code != 130) || parser.resultIsError;
+    final rawPlain = parser.rawPlainText.trim();
     final finalText = humanized.isEmpty
         ? (code == 0
-              ? '${kind.title} завершился без вывода.'
+              ? (rawPlain.isNotEmpty
+                    ? rawPlain
+                    : '${kind.title} завершился без текстового ответа.')
               : '${kind.title} завершился с кодом $code.')
         : humanized;
 
@@ -2830,6 +2845,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         toolCalls: parser.toolCalls,
         timeline: finalTimeline,
         usage: parser.usage.totalTokens > 0 ? parser.usage : t.usage,
+        cliAgentId: kind.stableId,
         isError: isErr,
       ),
     );

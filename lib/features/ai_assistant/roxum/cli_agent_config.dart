@@ -757,24 +757,77 @@ class CliStreamParser {
   bool _handleAgyEvent(String event, Map<String, dynamic> map) {
     switch (event) {
       case 'init':
-        final sid = map['session_id']?.toString() ??
-            map['conversation_id']?.toString();
+        final initMap = map['init'] is Map
+            ? Map<String, dynamic>.from(map['init'] as Map)
+            : map;
+        final sid = map['conversation_id']?.toString() ??
+            map['session_id']?.toString() ??
+            initMap['conversation_id']?.toString() ??
+            initMap['session_id']?.toString();
         if (sid != null && sid.isNotEmpty) sessionId = sid;
-        final model = map['model']?.toString();
+        final model = initMap['model']?.toString() ?? map['model']?.toString();
         if (model != null && model.isNotEmpty) resolvedModel = model;
         statusHint = 'agy${resolvedModel != null ? ' · $resolvedModel' : ''}…';
         return true;
 
       case 'step_update':
-        final stepType = (map['step_type'] ?? map['kind'] ?? '').toString().toLowerCase();
-        final status = (map['status'] ?? '').toString().toLowerCase();
-        final details = map['details'] is Map
-            ? Map<String, dynamic>.from(map['details'] as Map)
-            : const <String, dynamic>{};
+        // agy 1.6.4 nests fields under `map['step_update']` (legacy builds were flat).
+        final payload = map['step_update'] is Map
+            ? Map<String, dynamic>.from(map['step_update'] as Map)
+            : map;
+        final sid = payload['conversation_id']?.toString() ??
+            payload['session_id']?.toString() ??
+            map['conversation_id']?.toString() ??
+            map['session_id']?.toString();
+        if (sid != null && sid.isNotEmpty) sessionId = sid;
+
+        final stepType = (payload['step_type'] ??
+                payload['kind'] ??
+                map['step_type'] ??
+                map['kind'] ??
+                '')
+            .toString()
+            .toLowerCase();
+        final status = (payload['state'] ??
+                payload['status'] ??
+                map['state'] ??
+                map['status'] ??
+                '')
+            .toString()
+            .toLowerCase();
+        final details = payload['details'] is Map
+            ? Map<String, dynamic>.from(payload['details'] as Map)
+            : (map['details'] is Map
+                  ? Map<String, dynamic>.from(map['details'] as Map)
+                  : payload);
+
+        final rawStepUsage = payload['usage'] ?? map['usage'];
+        if (rawStepUsage is Map) {
+          _applyAgyUsage(Map<String, dynamic>.from(rawStepUsage));
+        }
+
+        if (stepType == 'user_input') {
+          return true;
+        }
 
         if (stepType.contains('reason') || stepType.contains('think')) {
-          final chunk = _extractString(details, const ['text', 'delta', 'content', 'thinking']) ??
-              _extractString(map, const ['text', 'delta', 'content', 'thinking']);
+          final chunk = _extractString(payload, const [
+                'text_delta',
+                'thinking_delta',
+                'delta',
+                'text',
+                'content',
+                'thinking',
+              ]) ??
+              _extractString(details, const [
+                'text_delta',
+                'thinking_delta',
+                'text',
+                'delta',
+                'content',
+                'thinking',
+              ]) ??
+              _extractString(map, const ['text_delta', 'text', 'delta', 'thinking']);
           if (chunk != null && chunk.isNotEmpty) {
             if (_reasoning.isNotEmpty && !chunk.startsWith('\n')) {
               _reasoning.write('\n');
@@ -785,9 +838,13 @@ class CliStreamParser {
           return true;
         }
 
-        if (stepType.contains('tool')) {
+        if (stepType.contains('tool') ||
+            details['tool_name'] != null ||
+            details['tool'] != null) {
           final callId = (details['call_id'] ??
                   details['id'] ??
+                  payload['step_index'] ??
+                  payload['id'] ??
                   map['id'] ??
                   map['step_id'] ??
                   'agy_tool_${++_seq}')
@@ -795,10 +852,12 @@ class CliStreamParser {
           final toolName = (details['tool'] ??
                   details['tool_name'] ??
                   details['name'] ??
+                  payload['tool'] ??
                   map['tool'] ??
                   'tool')
               .toString();
-          final rawArgs = details['arguments'] ?? details['args'] ?? details['input'];
+          final rawArgs =
+              details['arguments'] ?? details['args'] ?? details['input'];
           final args = rawArgs is Map
               ? Map<String, dynamic>.from(rawArgs)
               : <String, dynamic>{
@@ -810,8 +869,20 @@ class CliStreamParser {
               status == 'failed' ||
               status == 'error' ||
               status == 'denied';
-          final ok = status != 'failed' && status != 'error' && status != 'denied';
-          final out = _extractString(details, const ['output', 'result', 'error', 'message']) ??
+          final ok =
+              status != 'failed' && status != 'error' && status != 'denied';
+          final out = _extractString(details, const [
+                'output',
+                'result',
+                'error',
+                'message',
+              ]) ??
+              _extractString(payload, const [
+                'output',
+                'result',
+                'error',
+                'message',
+              ]) ??
               _extractString(map, const ['output', 'result', 'error']);
           _upsertToolCall(
             id: callId,
@@ -828,61 +899,93 @@ class CliStreamParser {
         if (stepType.contains('text') ||
             stepType.contains('message') ||
             stepType.contains('response') ||
-            stepType.contains('assistant')) {
-          final chunk = _extractString(details, const ['delta', 'text', 'content', 'response']) ??
-              _extractString(map, const ['delta', 'text', 'content', 'response']);
+            stepType.contains('assistant') ||
+            payload['text_delta'] is String) {
+          final chunk = _extractString(payload, const [
+                'text_delta',
+                'delta',
+                'text',
+                'content',
+                'response',
+              ]) ??
+              _extractString(details, const [
+                'text_delta',
+                'delta',
+                'text',
+                'content',
+                'response',
+              ]) ??
+              _extractString(map, const [
+                'text_delta',
+                'delta',
+                'text',
+                'content',
+                'response',
+              ]);
           if (chunk != null && chunk.isNotEmpty) {
             _streamedText.write(chunk);
           }
           return true;
         }
 
-        // Ignore unknown step_update gracefully as handled JSON.
         return true;
 
       case 'result':
-        final cid = map['conversation_id']?.toString() ??
+        // agy 1.6.4 nests fields under `map['result']` (legacy builds were flat).
+        final resMap = map['result'] is Map
+            ? Map<String, dynamic>.from(map['result'] as Map)
+            : map;
+        final cid = resMap['conversation_id']?.toString() ??
+            resMap['session_id']?.toString() ??
+            map['conversation_id']?.toString() ??
             map['session_id']?.toString();
         if (cid != null && cid.isNotEmpty) sessionId = cid;
-        final status = (map['status'] ?? '').toString().toUpperCase();
+        final status = (resMap['status'] ?? map['status'] ?? '')
+            .toString()
+            .toUpperCase();
         resultIsError = status.isNotEmpty &&
             status != 'SUCCESS' &&
             status != 'OK' &&
             status != 'COMPLETED';
-        final resp = map['response']?.toString();
+        final resp = _extractString(resMap, const [
+              'response',
+              'text',
+              'output',
+              'message',
+            ]) ??
+            _extractString(map, const ['response', 'text', 'output']);
         if (resp != null && resp.isNotEmpty) {
           resultText = resp;
         }
-        final err = map['error']?.toString();
-        if (err != null && err.isNotEmpty) {
-          resultErrorText = err;
-        }
-        final rawUsage = map['usage'];
-        if (rawUsage is Map) {
-          final u = Map<String, dynamic>.from(rawUsage);
-          final pTok = (u['input_tokens'] as num?)?.toInt() ?? 0;
-          final cTok = (u['output_tokens'] as num?)?.toInt() ?? 0;
-          final rTok = (u['thinking_tokens'] as num?)?.toInt() ?? 0;
-          final cacheTok = (u['cache_read_tokens'] as num?)?.toInt() ?? 0;
-          final tot = (u['total_tokens'] as num?)?.toInt() ?? (pTok + cTok);
-          usage = RoxumUsageStats(
-            promptTokens: pTok,
-            completionTokens: cTok,
-            totalTokens: tot,
-            reasoningTokens: rTok,
-            cachedTokens: cacheTok,
-            lastContextTokens: pTok + cTok,
+        final errRaw = resMap['error'] ?? map['error'];
+        if (errRaw is Map) {
+          final errMsg = _extractString(
+            Map<String, dynamic>.from(errRaw),
+            const ['message', 'error', 'detail'],
           );
+          if (errMsg != null && errMsg.isNotEmpty) resultErrorText = errMsg;
+        } else if (errRaw != null && errRaw.toString().trim().isNotEmpty) {
+          resultErrorText = errRaw.toString();
         }
-        // Close any still-running tool calls.
+        final rawUsage = resMap['usage'] ?? map['usage'];
+        if (rawUsage is Map) {
+          _applyAgyUsage(Map<String, dynamic>.from(rawUsage));
+        }
         _finishAllRunningTools(!resultIsError);
         return true;
 
       case 'error':
         resultIsError = true;
-        final err = _extractString(map, const ['error', 'message', 'detail']);
-        if (err != null && err.isNotEmpty) {
-          resultErrorText = err;
+        final errRaw = map['error'];
+        if (errRaw is Map) {
+          final errMsg = _extractString(
+            Map<String, dynamic>.from(errRaw),
+            const ['message', 'error', 'detail'],
+          );
+          if (errMsg != null && errMsg.isNotEmpty) resultErrorText = errMsg;
+        } else {
+          final err = _extractString(map, const ['error', 'message', 'detail']);
+          if (err != null && err.isNotEmpty) resultErrorText = err;
         }
         _finishAllRunningTools(false);
         return true;
@@ -890,6 +993,23 @@ class CliStreamParser {
       default:
         return false;
     }
+  }
+
+  void _applyAgyUsage(Map<String, dynamic> u) {
+    final pTok = (u['input_tokens'] as num?)?.toInt() ?? 0;
+    final cTok = (u['output_tokens'] as num?)?.toInt() ?? 0;
+    final rTok = (u['thinking_tokens'] as num?)?.toInt() ?? 0;
+    final cacheTok = (u['cache_read_tokens'] as num?)?.toInt() ?? 0;
+    final tot = (u['total_tokens'] as num?)?.toInt() ?? (pTok + cTok);
+    if (tot <= 0 && pTok <= 0 && cTok <= 0) return;
+    usage = RoxumUsageStats(
+      promptTokens: pTok,
+      completionTokens: cTok,
+      totalTokens: tot,
+      reasoningTokens: rTok,
+      cachedTokens: cacheTok,
+      lastContextTokens: pTok + cTok,
+    );
   }
 
   bool _handleClaudeEvent(String type, Map<String, dynamic> map) {
