@@ -75,7 +75,8 @@ class CliAgentTopBar extends ConsumerWidget {
                   [
                     kind.title,
                     if (config.effort != 'default' &&
-                        kind != AgentKind.deepseekHarness)
+                        (kind == AgentKind.antigravity ||
+                            kind == AgentKind.claudeCode))
                       'effort: ${CliAgentConfig.effortLabel(config.effort)}',
                     if (config.continueSession && hasSession)
                       'сессия #$shortSession'
@@ -1115,11 +1116,21 @@ Future<void> showCliPermissionPickerSheet({
               ),
               const SizedBox(height: 4),
               Text(
-                kind == AgentKind.antigravity
-                    ? 'В headless-режиме agy не может показать диалог подтверждения. Для запуска команд выберите «Bypass» или настройте allow-правила в settings.json.'
-                    : kind == AgentKind.claudeCode
-                    ? 'Передаётся как --permission-mode в Claude Code CLI.'
-                    : 'Для dsh разрешения настраиваются в ~/.dsh/settings.yaml или через --patch; режим Plan добавляет инструкцию «только чтение».',
+                switch (kind) {
+                  AgentKind.antigravity =>
+                    'В headless-режиме agy не может показать диалог подтверждения. Для запуска команд выберите «Bypass» или настройте allow-правила в settings.json.',
+                  AgentKind.claudeCode =>
+                    'Передаётся как --permission-mode в Claude Code CLI.',
+                  AgentKind.deepseekHarness =>
+                    'Передаётся как --mode (danger-full-access / workspace-write / read-only) в dsh --profile headless; при отказе старой сборки сработает фолбэк.',
+                  AgentKind.geminiCli =>
+                    'Передаётся как --yolo / --approval-mode auto_edit / --approval-mode plan / --sandbox в Gemini CLI.',
+                  AgentKind.opencode =>
+                    'Режимы Bypass/Auto/Edits передают --auto в opencode run; режим Plan добавляет инструкцию «только чтение».',
+                  AgentKind.codex =>
+                    'Bypass передаёт --dangerously-bypass-approvals-and-sandbox; Auto/Edits используют -s workspace-write; Plan/Sandbox используют -s read-only.',
+                  AgentKind.native => '',
+                },
                 style: TextStyle(
                   fontSize: 11.5,
                   color: scheme.onSurface.withValues(alpha: 0.65),
@@ -1509,7 +1520,8 @@ class _CliAgentSettingsSheetBodyState
                   },
                 ),
               ],
-              if (kind != AgentKind.deepseekHarness) ...[
+              if (kind == AgentKind.antigravity ||
+                  kind == AgentKind.claudeCode) ...[
                 const SizedBox(height: 14),
                 Text(
                   'УРОВЕНЬ РАССУЖДЕНИЙ (EFFORT)',
@@ -1540,11 +1552,14 @@ class _CliAgentSettingsSheetBodyState
                   ],
                 ),
                 const SizedBox(height: 8),
+              ],
+              if (kind != AgentKind.native) ...[
+                const SizedBox(height: 6),
                 SwitchListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
-                    'Карточки инструментов (stream-json)',
+                    'Карточки инструментов (JSON-поток)',
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
@@ -1730,6 +1745,42 @@ class _CliAgentSettingsSheetBodyState
                 Text(
                   'Модели и разрешения dsh читаются из ~/.dsh/settings.yaml и профилей (--patch). '
                   'Текущий конфиг можно посмотреть ниже или через терминал.',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: scheme.onSurface.withValues(alpha: 0.65),
+                  ),
+                ),
+                if ((_tools?.rawSummary ?? '').trim().isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: scheme.onSurface.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      _tools!.rawSummary.trim(),
+                      maxLines: 8,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontFamily: 'monospace',
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+              if (kind == AgentKind.geminiCli ||
+                  kind == AgentKind.opencode ||
+                  kind == AgentKind.codex) ...[
+                const SizedBox(height: 10),
+                Text(
+                  kind == AgentKind.geminiCli
+                      ? 'Вход выполняется через `gemini` в терминале (Google-аккаунт или `GEMINI_API_KEY`).'
+                      : kind == AgentKind.opencode
+                      ? 'Провайдеры и ключи настраиваются в `~/.config/opencode` или через `opencode auth login`.'
+                      : 'Вход выполняется через `codex login` (аккаунт ChatGPT) или переменную `OPENAI_API_KEY`.',
                   style: TextStyle(
                     fontSize: 11.5,
                     color: scheme.onSurface.withValues(alpha: 0.65),

@@ -1627,6 +1627,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       AgentKind.claudeCode => 'Agent · Claude Code CLI',
       AgentKind.antigravity => 'Agent · Antigravity CLI (agy)',
       AgentKind.deepseekHarness => 'Agent · DeepSeek Harness (dsh)',
+      AgentKind.geminiCli => 'Agent · Gemini CLI (gemini)',
+      AgentKind.opencode => 'Agent · OpenCode CLI (opencode)',
+      AgentKind.codex => 'Agent · Codex CLI (codex)',
     };
   }
 
@@ -1677,6 +1680,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ('claude-code', AgentKind.claudeCode, 'Claude Code CLI'),
             ('antigravity-cli', AgentKind.antigravity, 'Antigravity CLI (agy)'),
             ('deepseek-harness', AgentKind.deepseekHarness, 'DeepSeek Harness (dsh)'),
+            ('gemini-cli', AgentKind.geminiCli, 'Gemini CLI (gemini)'),
+            ('opencode-ai', AgentKind.opencode, 'OpenCode CLI (opencode)'),
+            ('codex-cli', AgentKind.codex, 'Codex CLI (codex)'),
           ])
             SimpleDialogOption(
               onPressed: ready(item.$1, item.$2)

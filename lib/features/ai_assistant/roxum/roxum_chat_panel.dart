@@ -2773,6 +2773,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         AgentKind.claudeCode => 'Claude',
         AgentKind.antigravity => 'agy',
         AgentKind.deepseekHarness => 'dsh',
+        AgentKind.geminiCli => 'Gemini',
+        AgentKind.opencode => 'OpenCode',
+        AgentKind.codex => 'Codex',
       },
     };
     final icon = switch (mode) {
@@ -3030,6 +3033,27 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                     'DeepSeek Harness (dsh)',
                     'Автономный CLI-агент DeepSeek Harness',
                     Color(0xFF6366F1),
+                  ),
+                  (
+                    'gemini-cli',
+                    AgentKind.geminiCli,
+                    'Gemini CLI (gemini)',
+                    'Опенсорс CLI-агент Google Gemini в терминале',
+                    Color(0xFF3B82F6),
+                  ),
+                  (
+                    'opencode-ai',
+                    AgentKind.opencode,
+                    'OpenCode CLI (opencode)',
+                    'Мультипровайдерный CLI-агент с JSON-потоком',
+                    Color(0xFF14B8A6),
+                  ),
+                  (
+                    'codex-cli',
+                    AgentKind.codex,
+                    'Codex CLI (codex)',
+                    'Автономный CLI-агент OpenAI Codex',
+                    Color(0xFF10B981),
                   ),
                 ])
                   modeCard(

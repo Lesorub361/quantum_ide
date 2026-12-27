@@ -1,25 +1,25 @@
 {
-  "versionCode": 9102,
-  "versionName": "2.9.12",
-  "notes": "## 2.9.12 — Квота Antigravity CLI (5 часов и недельный лимит)\n- **Живая полоска квоты в чате `agy`**: прямо под строкой сессии отображается активная группа (`Gemini` или `Claude / GPT`) с мини-прогресс-барами остатка, процентами и обратным отсчётом сброса (например, `5ч 67% · 2ч 55м` и `Нед 19% · 4д 4ч`), плюс кнопка ручного обновления.\n- **Подробная шторка «Квота Antigravity CLI»**: по нажатию на полоску квоты или на карточку в «Опциях» открывается панель в стиле Antigravity на ПК со всеми группами (`Gemini Models`, `Claude and GPT models`), цветными индикаторами остатка, локальным временем сброса (`DD.MM HH:mm`), обратным отсчётом и кнопкой `agy usage` в терминале.\n- **Парсер `agy usage --json` + автообновление**: парсит реальный JSON `command.data.groups` с фолбэком на текстовый/TSV-вывод старых сборок и автоматически обновляет лимиты после каждого ответа `agy` и при открытии «Опций».",
+  "versionCode": 9103,
+  "versionName": "2.9.13",
+  "notes": "## 2.9.13 — Фикс сборки CI, баги установщика CLI, обновление dsh + Gemini/OpenCode/Codex\n- **Фикс сборки CI (Web/Linux/Android/Desktop)**: исправлен `GitStatus.branch` → `GitStatus.currentBranch` в `terminal_panel_content.dart` (ошибка пришла из `v2.9.10`).\n- **Новые CLI-агенты в чате и Пакетах**: добавлены **Gemini CLI (`gemini`)**, **OpenCode CLI (`opencode`)** и **Codex CLI (`codex`)** с поддержкой `stream-json`/`--format json`/`--json`, карточек инструментов, продолжения сессий, режимов разрешений и npm-обновлений.\n- **Фиксы `cli_installer_service.dart`**: убрана ложная пометка неустановленных CLI как установленных в PRoot; исправлен устаревший маркер Claude `'0.2.32'` (теперь определяется реальная версия с фолбэком `2.1.296`); выровнена версия `dsh` (`0.2.2-rc.5`).\n- **Улучшения `dsh` (DeepSeek Harness)**: добавлены `--mode`, `--session-id`, `--json` (с авто-фолбэком при отказе старой сборки) и исправлен `dsh --profile headless --dump-config`.\n- Включает все изменения `v2.9.11` (парсер `agy 1.6.4`) и `v2.9.12` (живая полоска и шторка квоты `agy usage --json`).",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.12/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.13/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.12/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.13/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.12/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.13/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.12/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.13/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }

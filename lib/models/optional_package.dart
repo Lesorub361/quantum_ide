@@ -874,4 +874,22 @@ final defaultPackages = [
     icon: LucideIcons.sparkles,
     category: 'AI Tools',
   ),
+  OptionalPackage(
+    id: 'opencode-ai',
+    name: 'OpenCode CLI (opencode)',
+    version: 'Latest',
+    description: 'Open-source multi-provider coding agent with JSON streaming and local/API model support',
+    command: '${_aptPrefix}$ensureNodeLtsShell (npm install -g opencode-ai || sudo npm install -g opencode-ai) && NPM_BIN=\$(npm prefix -g 2>/dev/null)/bin && ln -sfn "\$NPM_BIN/opencode" /usr/local/bin/opencode 2>/dev/null || true && opencode --version',
+    icon: LucideIcons.code,
+    category: 'AI Tools',
+  ),
+  OptionalPackage(
+    id: 'codex-cli',
+    name: 'OpenAI Codex CLI (codex)',
+    version: 'Latest',
+    description: 'OpenAI autonomous terminal coding agent powered by ChatGPT account or OpenAI API key',
+    command: '${_aptPrefix}$ensureNodeLtsShell (npm install -g @openai/codex || sudo npm install -g @openai/codex) && NPM_BIN=\$(npm prefix -g 2>/dev/null)/bin && ln -sfn "\$NPM_BIN/codex" /usr/local/bin/codex 2>/dev/null || true && codex --version',
+    icon: LucideIcons.terminal,
+    category: 'AI Tools',
+  ),
 ];

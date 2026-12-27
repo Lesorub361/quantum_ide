@@ -1143,7 +1143,7 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
     Brightness brightness,
   ) {
     final settings = ref.watch(settingsProvider);
-    final gitBranch = ref.watch(gitProvider).status?.branch ?? '';
+    final gitBranch = ref.watch(gitProvider).status?.currentBranch ?? '';
     final fg = palette.foregroundFor(brightness);
     final muted = palette.mutedForegroundFor(brightness);
     final hairline = palette.hairlineFor(brightness);

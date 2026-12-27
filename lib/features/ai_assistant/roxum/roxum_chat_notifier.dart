@@ -925,11 +925,53 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     if (kind == AgentKind.deepseekHarness) {
       try {
         final cfg = await runtime.runCommand(
-          '${CliAgentCommandBuilder.baseEnvExport} && dsh --dump-config 2>&1 | head -n 80',
+          '${CliAgentCommandBuilder.baseEnvExport} && dsh --profile headless --dump-config 2>&1 | head -n 80',
           timeout: const Duration(seconds: 15),
           throwOnError: false,
         );
         return CliToolsSnapshot(rawSummary: CliAgentCommandBuilder.stripAnsi(cfg));
+      } catch (e) {
+        return CliToolsSnapshot(error: '$e');
+      }
+    }
+    if (kind == AgentKind.geminiCli) {
+      try {
+        final mcpRes = await runtime.runCommand(
+          '${CliAgentCommandBuilder.baseEnvExport} && gemini mcp list 2>&1',
+          timeout: const Duration(seconds: 15),
+          throwOnError: false,
+        );
+        return CliToolsSnapshot(
+          rawSummary: CliAgentCommandBuilder.stripAnsi(mcpRes),
+        );
+      } catch (e) {
+        return CliToolsSnapshot(error: '$e');
+      }
+    }
+    if (kind == AgentKind.opencode) {
+      try {
+        final modelsRes = await runtime.runCommand(
+          '${CliAgentCommandBuilder.baseEnvExport} && opencode models 2>&1 | head -n 60',
+          timeout: const Duration(seconds: 15),
+          throwOnError: false,
+        );
+        return CliToolsSnapshot(
+          rawSummary: CliAgentCommandBuilder.stripAnsi(modelsRes),
+        );
+      } catch (e) {
+        return CliToolsSnapshot(error: '$e');
+      }
+    }
+    if (kind == AgentKind.codex) {
+      try {
+        final helpRes = await runtime.runCommand(
+          '${CliAgentCommandBuilder.baseEnvExport} && codex --help 2>&1 | head -n 40',
+          timeout: const Duration(seconds: 15),
+          throwOnError: false,
+        );
+        return CliToolsSnapshot(
+          rawSummary: CliAgentCommandBuilder.stripAnsi(helpRes),
+        );
       } catch (e) {
         return CliToolsSnapshot(error: '$e');
       }
@@ -954,6 +996,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       AgentKind.antigravity => 'agy --version 2>&1',
       AgentKind.claudeCode => 'claude --version 2>&1',
       AgentKind.deepseekHarness => 'dsh --version 2>&1',
+      AgentKind.geminiCli => 'gemini --version 2>&1',
+      AgentKind.opencode => 'opencode --version 2>&1',
+      AgentKind.codex => 'codex --version 2>&1',
       AgentKind.native => '',
     };
     if (cmd.isEmpty) return '';
@@ -2811,8 +2856,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     var outcome = await runOnce(minimalFallback: false);
     if (runToken != _activeRunToken) return;
 
-    // Clear stale --conversation/--resume session ID and retry once if CLI rejects it.
-    if (kind != AgentKind.deepseekHarness &&
+    // Clear stale session ID and retry once if CLI rejects it.
+    if (kind != AgentKind.native &&
         savedCliSessionId != null &&
         savedCliSessionId.isNotEmpty &&
         outcome.code != 0 &&
@@ -2828,9 +2873,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       if (runToken != _activeRunToken) return;
     }
 
-    // Older CLI builds (e.g. agy 1.1.27) may reject newer flags like --effort
-    // or --output-format; automatically retry with compatible minimal flags.
-    if (kind != AgentKind.deepseekHarness &&
+    // Older CLI builds may reject newer flags (--effort, --output-format, --json,
+    // --mode); automatically retry with compatible minimal flags.
+    if (kind != AgentKind.native &&
         outcome.code != 0 &&
         outcome.code != 130 &&
         !outcome.parser.sawJson &&

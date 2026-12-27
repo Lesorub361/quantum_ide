@@ -35,6 +35,24 @@ enum AgentKind {
     'DeepSeek Harness',
     'Official DeepSeek coding agent · API-key providers',
     '26.5 MB',
+  ),
+  geminiCli(
+    'gemini-cli',
+    'Gemini CLI',
+    'Google open-source coding agent · Gemini / Google account',
+    'npm · @google/gemini-cli',
+  ),
+  opencode(
+    'opencode',
+    'OpenCode CLI',
+    'Open-source multi-provider coding agent',
+    'npm · opencode-ai',
+  ),
+  codex(
+    'codex',
+    'Codex CLI',
+    'OpenAI coding agent · ChatGPT / API key',
+    'npm · @openai/codex',
   );
 
   final String stableId;
@@ -58,6 +76,9 @@ extension AgentKindUI on AgentKind {
     AgentKind.antigravity => LucideIcons.wand,
     AgentKind.claudeCode => LucideIcons.bot,
     AgentKind.deepseekHarness => LucideIcons.brain_circuit,
+    AgentKind.geminiCli => LucideIcons.sparkles,
+    AgentKind.opencode => LucideIcons.code,
+    AgentKind.codex => LucideIcons.terminal,
   };
 
   Color get brandColor => switch (this) {
@@ -65,6 +86,9 @@ extension AgentKindUI on AgentKind {
     AgentKind.antigravity => const Color(0xFF9C27B0),
     AgentKind.claudeCode => const Color(0xFFD97706),
     AgentKind.deepseekHarness => const Color(0xFF0284C7),
+    AgentKind.geminiCli => const Color(0xFF3B82F6),
+    AgentKind.opencode => const Color(0xFF14B8A6),
+    AgentKind.codex => const Color(0xFF10B981),
   };
 
   String get command => switch (this) {
@@ -72,13 +96,19 @@ extension AgentKindUI on AgentKind {
     AgentKind.antigravity => 'agy',
     AgentKind.claudeCode => 'claude',
     AgentKind.deepseekHarness => 'dsh',
+    AgentKind.geminiCli => 'gemini',
+    AgentKind.opencode => 'opencode',
+    AgentKind.codex => 'codex',
   };
 
   String get defaultVersion => switch (this) {
     AgentKind.native => '2.0',
     AgentKind.antigravity => '1.1.27',
     AgentKind.claudeCode => '2.1.296',
-    AgentKind.deepseekHarness => '0.2.0-rc.2',
+    AgentKind.deepseekHarness => '0.2.2-rc.5',
+    AgentKind.geminiCli => '0.1.0',
+    AgentKind.opencode => '0.1.0',
+    AgentKind.codex => '0.1.0',
   };
 }
 
@@ -219,6 +249,30 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
     );
     if (dshVersion != null) detected[AgentKind.deepseekHarness] = dshVersion;
 
+    // 4. Gemini CLI
+    final geminiVersion = await _detectAgentVersion(
+      AgentKind.geminiCli,
+      commandNames: ['gemini'],
+      markerName: 'gemini-version',
+    );
+    if (geminiVersion != null) detected[AgentKind.geminiCli] = geminiVersion;
+
+    // 5. OpenCode CLI
+    final opencodeVersion = await _detectAgentVersion(
+      AgentKind.opencode,
+      commandNames: ['opencode', 'opencode-ai'],
+      markerName: 'opencode-version',
+    );
+    if (opencodeVersion != null) detected[AgentKind.opencode] = opencodeVersion;
+
+    // 6. Codex CLI
+    final codexVersion = await _detectAgentVersion(
+      AgentKind.codex,
+      commandNames: ['codex'],
+      markerName: 'codex-version',
+    );
+    if (codexVersion != null) detected[AgentKind.codex] = codexVersion;
+
     state = state.copyWith(installedVersions: detected);
   }
 
@@ -239,12 +293,20 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
     if (kind == AgentKind.antigravity) packageId = 'antigravity-cli';
     if (kind == AgentKind.claudeCode) packageId = 'claude-code';
     if (kind == AgentKind.deepseekHarness) packageId = 'deepseek-harness';
+    if (kind == AgentKind.geminiCli) packageId = 'gemini-cli';
+    if (kind == AgentKind.opencode) packageId = 'opencode-ai';
+    if (kind == AgentKind.codex) packageId = 'codex-cli';
 
     final bool isPkgInstalled = packageId != null && installedPackages.contains(packageId);
 
+    // Ignore the legacy hardcoded Claude marker from older builds.
+    final usableSavedMarker = (kind == AgentKind.claudeCode && savedMarker == '0.2.32')
+        ? null
+        : savedMarker;
+
     // If marker or package was previously confirmed, keep it as reliable base
-    if (savedMarker != null && savedMarker.isNotEmpty) {
-      return savedMarker;
+    if (usableSavedMarker != null && usableSavedMarker.isNotEmpty) {
+      return usableSavedMarker;
     }
     if (isPkgInstalled) {
       final defaultVer = 'v${kind.defaultVersion}';
@@ -255,7 +317,7 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
     // 1. On Android proot (filesystem and runtime commands)
     if (Platform.isAndroid || Platform.isIOS) {
       if (!_runtime.isInitialized) {
-        return 'v${kind.defaultVersion}';
+        return null;
       }
       final filesDirs = <String>{
         if (_runtime.filesDir.isNotEmpty) _runtime.filesDir,
@@ -308,8 +370,29 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
             final dshDir = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'nodejs', 'lib', 'node_modules', '@deepseek-ai', 'dsh'));
             final altDir = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'node_modules', '@deepseek-ai', 'dsh'));
             if (dshDir.existsSync() || altDir.existsSync()) {
-              await prefs.setString('cli_$markerName', '0.2.0-rc.2');
-              return '0.2.0-rc.2';
+              await prefs.setString('cli_$markerName', '0.2.2-rc.5');
+              return '0.2.2-rc.5';
+            }
+          } else if (kind == AgentKind.geminiCli) {
+            final g1 = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'nodejs', 'lib', 'node_modules', '@google', 'gemini-cli'));
+            final g2 = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'node_modules', '@google', 'gemini-cli'));
+            if (g1.existsSync() || g2.existsSync()) {
+              await prefs.setString('cli_$markerName', kind.defaultVersion);
+              return kind.defaultVersion;
+            }
+          } else if (kind == AgentKind.opencode) {
+            final o1 = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'nodejs', 'lib', 'node_modules', 'opencode-ai'));
+            final o2 = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'node_modules', 'opencode-ai'));
+            if (o1.existsSync() || o2.existsSync()) {
+              await prefs.setString('cli_$markerName', kind.defaultVersion);
+              return kind.defaultVersion;
+            }
+          } else if (kind == AgentKind.codex) {
+            final c1 = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'nodejs', 'lib', 'node_modules', '@openai', 'codex'));
+            final c2 = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'node_modules', '@openai', 'codex'));
+            if (c1.existsSync() || c2.existsSync()) {
+              await prefs.setString('cli_$markerName', kind.defaultVersion);
+              return kind.defaultVersion;
             }
           }
         }
@@ -337,10 +420,8 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
         } catch (_) {}
       }
 
-      // Guest fallback: inside PRoot these agents are pre-bundled in Ubuntu rootfs
-      final defaultVer = kind.defaultVersion;
-      await prefs.setString('cli_$markerName', defaultVer);
-      return defaultVer;
+      // Do not falsely mark uninstalled CLIs as installed inside PRoot.
+      return null;
     }
 
     // 2. Desktop / Linux host checks
@@ -403,8 +484,8 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
         final d1 = Directory('/usr/local/lib/nodejs/lib/node_modules/@deepseek-ai/dsh');
         final d2 = Directory('/usr/local/lib/node_modules/@deepseek-ai/dsh');
         if (d1.existsSync() || d2.existsSync()) {
-          await prefs.setString('cli_$markerName', '0.2.0-rc.2');
-          return '0.2.0-rc.2';
+          await prefs.setString('cli_$markerName', '0.2.2-rc.5');
+          return '0.2.2-rc.5';
         }
       }
     }
@@ -455,7 +536,7 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
     // 2. Claude Code
     try {
       final current = state.installedVersions[AgentKind.claudeCode] ?? '';
-      String latest = '2.1.294';
+      String latest = '2.1.296';
       try {
         final res = await _dio.get(
           'https://registry.npmjs.org/@anthropic-ai/claude-code/latest',
@@ -477,7 +558,7 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
     // 3. DeepSeek Harness
     try {
       final current = state.installedVersions[AgentKind.deepseekHarness] ?? '';
-      String latest = '0.2.0-rc.2';
+      String latest = '0.2.2-rc.5';
       try {
         final res = await _dio.get(
           'https://registry.npmjs.org/@deepseek-ai/dsh/latest',
@@ -495,6 +576,32 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
         hasUpdate: hasUpdate,
       );
     } catch (_) {}
+
+    // 4-6. npm-based CLIs (Gemini CLI, OpenCode, Codex)
+    for (final entry in const [
+      (AgentKind.geminiCli, '@google/gemini-cli'),
+      (AgentKind.opencode, 'opencode-ai'),
+      (AgentKind.codex, '@openai/codex'),
+    ]) {
+      try {
+        final current = state.installedVersions[entry.$1] ?? '';
+        String latest = current.isNotEmpty ? current : entry.$1.defaultVersion;
+        try {
+          final res = await _dio.get(
+            'https://registry.npmjs.org/${entry.$2}/latest',
+            options: Options(receiveTimeout: const Duration(seconds: 4)),
+          );
+          if (res.statusCode == 200 && res.data is Map) {
+            latest = res.data['version']?.toString() ?? latest;
+          }
+        } catch (_) {}
+        updates[entry.$1] = CliUpdateInfo(
+          currentVersion: current,
+          latestVersion: latest,
+          hasUpdate: current.isNotEmpty && _isNewer(latest, current),
+        );
+      } catch (_) {}
+    }
 
     state = state.copyWith(
       isCheckingUpdates: false,
@@ -540,6 +647,30 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
           break;
         case AgentKind.deepseekHarness:
           await _installDeepSeekHarness();
+          break;
+        case AgentKind.geminiCli:
+          await _installNpmCli(
+            kind: AgentKind.geminiCli,
+            npmPackage: '@google/gemini-cli',
+            binaryName: 'gemini',
+            markerName: 'gemini-version',
+          );
+          break;
+        case AgentKind.opencode:
+          await _installNpmCli(
+            kind: AgentKind.opencode,
+            npmPackage: 'opencode-ai',
+            binaryName: 'opencode',
+            markerName: 'opencode-version',
+          );
+          break;
+        case AgentKind.codex:
+          await _installNpmCli(
+            kind: AgentKind.codex,
+            npmPackage: '@openai/codex',
+            binaryName: 'codex',
+            markerName: 'codex-version',
+          );
           break;
       }
 
@@ -682,7 +813,60 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
     }
 
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('cli_claude-version', '0.2.32');
+    String detected = AgentKind.claudeCode.defaultVersion;
+    try {
+      final raw = Platform.isAndroid
+          ? await _runtime.runCommand('claude --version 2>&1')
+          : (await Process.run('claude', ['--version'])).stdout.toString();
+      final v = _semverRe.firstMatch(raw)?.group(0);
+      if (v != null && v.isNotEmpty) detected = v;
+    } catch (_) {}
+    await prefs.setString('cli_claude-version', detected);
+  }
+
+  Future<void> _installNpmCli({
+    required AgentKind kind,
+    required String npmPackage,
+    required String binaryName,
+    required String markerName,
+  }) async {
+    state = state.copyWith(
+      installProgress: 0.3,
+      statusMessage: 'Установка ${kind.title} ($npmPackage) через npm...',
+    );
+
+    if (Platform.isAndroid) {
+      await _runtime.runCommand(
+        'npm install -g $npmPackage && NPM_BIN=\$(npm prefix -g 2>/dev/null)/bin && ln -sfn "\$NPM_BIN/$binaryName" /usr/local/bin/$binaryName 2>/dev/null || true',
+      );
+    } else {
+      final res = await Process.run('npm', ['install', '-g', npmPackage]);
+      if (res.exitCode != 0) {
+        await Process.run('npm', [
+          'install',
+          '-g',
+          '--prefix',
+          p.join(_homeDir, '.local'),
+          npmPackage,
+        ]);
+      }
+      try {
+        final prefix = await Process.run('npm', ['prefix', '-g']);
+        final bin = p.join((prefix.stdout as String).trim(), 'bin', binaryName);
+        await Process.run('ln', ['-sfn', bin, '/usr/local/bin/$binaryName']);
+      } catch (_) {}
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    String detected = kind.defaultVersion;
+    try {
+      final raw = Platform.isAndroid
+          ? await _runtime.runCommand('$binaryName --version 2>&1')
+          : (await Process.run(binaryName, ['--version'])).stdout.toString();
+      final v = _semverRe.firstMatch(raw)?.group(0);
+      if (v != null && v.isNotEmpty) detected = v;
+    } catch (_) {}
+    await prefs.setString('cli_$markerName', detected);
   }
 
   Future<void> _installDeepSeekHarness() async {

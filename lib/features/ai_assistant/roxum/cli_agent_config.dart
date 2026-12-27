@@ -92,6 +92,38 @@ enum CliPermissionMode {
     CliPermissionMode.plan => 'plan',
     CliPermissionMode.sandbox => 'dontAsk',
   };
+
+  String toDshMode() => switch (this) {
+    CliPermissionMode.bypass => 'danger-full-access',
+    CliPermissionMode.auto => 'workspace-write',
+    CliPermissionMode.acceptEdits => 'workspace-write',
+    CliPermissionMode.plan => 'read-only',
+    CliPermissionMode.sandbox => 'read-only',
+  };
+
+  List<String> toGeminiFlags() => switch (this) {
+    CliPermissionMode.bypass => const ['--yolo'],
+    CliPermissionMode.auto => const ['--approval-mode auto_edit'],
+    CliPermissionMode.acceptEdits => const ['--approval-mode auto_edit'],
+    CliPermissionMode.plan => const ['--approval-mode plan'],
+    CliPermissionMode.sandbox => const ['--sandbox'],
+  };
+
+  List<String> toOpencodeFlags() => switch (this) {
+    CliPermissionMode.bypass => const ['--auto'],
+    CliPermissionMode.auto => const ['--auto'],
+    CliPermissionMode.acceptEdits => const ['--auto'],
+    CliPermissionMode.plan => const [],
+    CliPermissionMode.sandbox => const [],
+  };
+
+  List<String> toCodexFlags() => switch (this) {
+    CliPermissionMode.bypass => const ['--dangerously-bypass-approvals-and-sandbox'],
+    CliPermissionMode.auto => const ['-s workspace-write'],
+    CliPermissionMode.acceptEdits => const ['-s workspace-write'],
+    CliPermissionMode.plan => const ['-s read-only'],
+    CliPermissionMode.sandbox => const ['-s read-only'],
+  };
 }
 
 class CliAgentModelInfo {
@@ -149,6 +181,29 @@ class CliAgentModelInfo {
       CliAgentModelInfo(id: 'deepseek-reasoner', label: 'DeepSeek Reasoner'),
       CliAgentModelInfo(id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro'),
       CliAgentModelInfo(id: 'deepseek-v4-flash', label: 'DeepSeek V4 Flash'),
+    ],
+    AgentKind.geminiCli => const [
+      CliAgentModelInfo(id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro'),
+      CliAgentModelInfo(id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash'),
+    ],
+    AgentKind.opencode => const [
+      CliAgentModelInfo(
+        id: 'anthropic/claude-sonnet-4-5',
+        label: 'Claude Sonnet 4.5 (Anthropic)',
+      ),
+      CliAgentModelInfo(
+        id: 'openai/gpt-5',
+        label: 'GPT-5 (OpenAI)',
+      ),
+      CliAgentModelInfo(
+        id: 'deepseek/deepseek-chat',
+        label: 'DeepSeek Chat',
+      ),
+    ],
+    AgentKind.codex => const [
+      CliAgentModelInfo(id: 'o3', label: 'OpenAI o3'),
+      CliAgentModelInfo(id: 'gpt-5-codex', label: 'GPT-5 Codex'),
+      CliAgentModelInfo(id: 'codex-mini-latest', label: 'Codex Mini'),
     ],
     AgentKind.native => const [],
   };
@@ -266,7 +321,22 @@ class CliAgentConfig {
     AgentKind.deepseekHarness => const CliAgentConfig(
       permissionMode: CliPermissionMode.auto,
       continueSession: true,
-      useStreamJson: false,
+      useStreamJson: true,
+    ),
+    AgentKind.geminiCli => const CliAgentConfig(
+      permissionMode: CliPermissionMode.bypass,
+      continueSession: true,
+      useStreamJson: true,
+    ),
+    AgentKind.opencode => const CliAgentConfig(
+      permissionMode: CliPermissionMode.bypass,
+      continueSession: true,
+      useStreamJson: true,
+    ),
+    AgentKind.codex => const CliAgentConfig(
+      permissionMode: CliPermissionMode.bypass,
+      continueSession: true,
+      useStreamJson: true,
     ),
     AgentKind.native => const CliAgentConfig(),
   };
@@ -866,7 +936,7 @@ class CliAgentCommandBuilder {
   }) {
     final cwd = shellQuote(guestWorkspace.isEmpty ? '/root' : guestWorkspace);
     final effectivePrompt =
-        (kind == AgentKind.deepseekHarness &&
+        ((kind == AgentKind.deepseekHarness || kind == AgentKind.opencode) &&
             config.permissionMode == CliPermissionMode.plan)
         ? '[РЕЖИМ ПЛАНА: только анализируй код и предложи пошаговый план, не изменяй файлы]\n\n$prompt'
         : prompt;
@@ -891,7 +961,30 @@ class CliAgentCommandBuilder {
       AgentKind.deepseekHarness => _buildDshCommand(
         config: config,
         quotedPrompt: quoted,
+        sessionId: sessionId,
         extra: extra,
+        minimalFallback: minimalFallback,
+      ),
+      AgentKind.geminiCli => _buildGeminiCommand(
+        config: config,
+        quotedPrompt: quoted,
+        sessionId: sessionId,
+        extra: extra,
+        minimalFallback: minimalFallback,
+      ),
+      AgentKind.opencode => _buildOpencodeCommand(
+        config: config,
+        quotedPrompt: quoted,
+        sessionId: sessionId,
+        extra: extra,
+        minimalFallback: minimalFallback,
+      ),
+      AgentKind.codex => _buildCodexCommand(
+        config: config,
+        quotedPrompt: quoted,
+        sessionId: sessionId,
+        extra: extra,
+        minimalFallback: minimalFallback,
       ),
       AgentKind.native => 'true',
     };
@@ -977,15 +1070,25 @@ class CliAgentCommandBuilder {
   static String _buildDshCommand({
     required CliAgentConfig config,
     required String quotedPrompt,
+    String? sessionId,
     required String extra,
+    required bool minimalFallback,
   }) {
     // Launcher flags (--profile / --patch) must appear BEFORE inner app args.
     final hasProfile = RegExp(r'(^|\s)--profile(\s|=)').hasMatch(extra);
     final args = <String>[
       if (!hasProfile) '--profile headless',
       if (extra.isNotEmpty) extra,
-      if (config.model.trim().isNotEmpty)
-        '--model ${shellQuote(config.model.trim())}',
+      if (!minimalFallback) ...[
+        if (config.useStreamJson) '--json',
+        '--mode ${config.permissionMode.toDshMode()}',
+        if (config.continueSession &&
+            sessionId != null &&
+            sessionId.trim().isNotEmpty)
+          '--session-id ${shellQuote(sessionId.trim())}',
+        if (config.model.trim().isNotEmpty)
+          '--model ${shellQuote(config.model.trim())}',
+      ],
       quotedPrompt,
     ];
     return 'if ! command -v dsh >/dev/null 2>&1; then '
@@ -998,6 +1101,102 @@ class CliAgentCommandBuilder {
         'dsh ${args.join(' ')} </dev/null';
   }
 
+  static String _buildGeminiCommand({
+    required CliAgentConfig config,
+    required String quotedPrompt,
+    String? sessionId,
+    required String extra,
+    required bool minimalFallback,
+  }) {
+    final args = <String>[];
+    if (minimalFallback) {
+      if (config.permissionMode == CliPermissionMode.bypass) {
+        args.add('--yolo');
+      }
+      args.add('-p');
+      args.add(quotedPrompt);
+    } else {
+      if (config.useStreamJson) {
+        args.add('--output-format stream-json');
+      }
+      if (config.model.trim().isNotEmpty) {
+        args.add('--model ${shellQuote(config.model.trim())}');
+      }
+      args.addAll(config.permissionMode.toGeminiFlags());
+      if (config.continueSession &&
+          sessionId != null &&
+          sessionId.trim().isNotEmpty) {
+        args.add('--resume ${shellQuote(sessionId.trim())}');
+      }
+      if (extra.isNotEmpty) args.add(extra);
+      args.add('-p');
+      args.add(quotedPrompt);
+    }
+    return 'if ! command -v gemini >/dev/null 2>&1; then echo "Gemini CLI не найден. Установите его в Пакеты → AI Tools."; exit 1; fi; '
+        'gemini ${args.join(' ')} </dev/null';
+  }
+
+  static String _buildOpencodeCommand({
+    required CliAgentConfig config,
+    required String quotedPrompt,
+    String? sessionId,
+    required String extra,
+    required bool minimalFallback,
+  }) {
+    final args = <String>['run'];
+    if (!minimalFallback) {
+      if (config.useStreamJson) {
+        args.add('--format json');
+      }
+      args.addAll(config.permissionMode.toOpencodeFlags());
+      if (config.model.trim().isNotEmpty) {
+        args.add('--model ${shellQuote(config.model.trim())}');
+      }
+      if (config.continueSession &&
+          sessionId != null &&
+          sessionId.trim().isNotEmpty) {
+        args.add('--session ${shellQuote(sessionId.trim())}');
+      }
+      if (extra.isNotEmpty) args.add(extra);
+    }
+    args.add(quotedPrompt);
+    return 'if ! command -v opencode >/dev/null 2>&1; then echo "OpenCode CLI не найден. Установите его в Пакеты → AI Tools."; exit 1; fi; '
+        'opencode ${args.join(' ')} </dev/null';
+  }
+
+  static String _buildCodexCommand({
+    required CliAgentConfig config,
+    required String quotedPrompt,
+    String? sessionId,
+    required String extra,
+    required bool minimalFallback,
+  }) {
+    final canResume = !minimalFallback &&
+        config.continueSession &&
+        sessionId != null &&
+        sessionId.trim().isNotEmpty;
+    final args = <String>['exec'];
+    if (canResume) {
+      args.add('resume');
+      args.add(shellQuote(sessionId.trim()));
+    }
+    if (!minimalFallback) {
+      if (config.useStreamJson) {
+        args.add('--json');
+      }
+      if (config.model.trim().isNotEmpty) {
+        args.add('--model ${shellQuote(config.model.trim())}');
+      }
+      args.addAll(config.permissionMode.toCodexFlags());
+      if (extra.isNotEmpty) args.add(extra);
+    } else if (config.permissionMode == CliPermissionMode.bypass) {
+      args.add('--dangerously-bypass-approvals-and-sandbox');
+    }
+    args.add(quotedPrompt);
+    return 'if ! command -v codex >/dev/null 2>&1; then echo "Codex CLI не найден. Установите его в Пакеты → AI Tools."; exit 1; fi; '
+        'codex ${args.join(' ')} </dev/null';
+  }
+
   static bool isUnsupportedFlagOutput(String text) {
     final lower = text.toLowerCase();
     return lower.contains('flag provided but not defined') ||
@@ -1007,7 +1206,11 @@ class CliAgentCommandBuilder {
         lower.contains('unknown option') ||
         lower.contains('unknown flag') ||
         lower.contains('unrecognized option') ||
-        lower.contains('usage of agy');
+        lower.contains('unexpected argument') ||
+        lower.contains('usage of agy') ||
+        lower.contains('usage: gemini') ||
+        lower.contains('usage: codex') ||
+        lower.contains('usage: opencode');
   }
 
   static bool isStaleSessionOutput(String text) {
@@ -1093,6 +1296,22 @@ class CliStreamParser {
   }
 
   bool _handleJsonEvent(Map<String, dynamic> map) {
+    if (kind == AgentKind.geminiCli) {
+      final t = map['type']?.toString();
+      if (t != null) return _handleGeminiEvent(t, map);
+    }
+    if (kind == AgentKind.opencode) {
+      final t = map['type']?.toString();
+      if (t != null) return _handleOpencodeEvent(t, map);
+    }
+    if (kind == AgentKind.codex) {
+      final t = map['type']?.toString();
+      if (t != null) return _handleCodexEvent(t, map);
+    }
+    if (kind == AgentKind.deepseekHarness) {
+      final t = map['type']?.toString();
+      if (t != null) return _handleDshEvent(t, map);
+    }
     final agyEvent = map['event']?.toString();
     if (agyEvent != null) {
       return _handleAgyEvent(agyEvent, map);
@@ -1102,6 +1321,388 @@ class CliStreamParser {
       return _handleClaudeEvent(claudeType, map);
     }
     return false;
+  }
+
+  bool _handleGeminiEvent(String type, Map<String, dynamic> map) {
+    switch (type) {
+      case 'init':
+        final sid = map['session_id']?.toString();
+        if (sid != null && sid.isNotEmpty) sessionId = sid;
+        final model = map['model']?.toString();
+        if (model != null && model.isNotEmpty) resolvedModel = model;
+        statusHint = 'gemini${resolvedModel != null ? ' · $resolvedModel' : ''}…';
+        return true;
+
+      case 'message':
+        final role = map['role']?.toString().toLowerCase() ?? '';
+        if (role == 'user') return true;
+        final content = map['content']?.toString() ?? '';
+        if (content.isNotEmpty) {
+          if (map['delta'] == true) {
+            _streamedText.write(content);
+          } else {
+            if (_streamedText.isNotEmpty && !content.startsWith('\n')) {
+              _streamedText.write('\n\n');
+            }
+            _streamedText.write(content);
+          }
+        }
+        return true;
+
+      case 'tool_use':
+        final id = (map['tool_id'] ?? map['id'] ?? 'gemini_tool_${++_seq}').toString();
+        final name = (map['tool_name'] ?? map['name'] ?? 'tool').toString();
+        final rawParams = map['parameters'] ?? map['args'] ?? map['input'];
+        final args = rawParams is Map
+            ? Map<String, dynamic>.from(rawParams)
+            : <String, dynamic>{if (rawParams != null) 'input': rawParams.toString()};
+        _upsertToolCall(
+          id: id,
+          name: name,
+          arguments: args,
+          isRunning: true,
+          success: true,
+          output: '',
+        );
+        statusHint = 'gemini: $name…';
+        return true;
+
+      case 'tool_result':
+        final id = (map['tool_id'] ?? map['id'] ?? '').toString();
+        final st = (map['status'] ?? '').toString().toLowerCase();
+        final ok = st.isEmpty || st == 'success' || st == 'ok' || st == 'completed';
+        final out = map['output']?.toString() ?? map['result']?.toString() ?? '';
+        if (id.isNotEmpty && _toolIndexById.containsKey(id)) {
+          final idx = _toolIndexById[id]!;
+          _toolCalls[idx] = _toolCalls[idx].copyWith(
+            isRunning: false,
+            success: ok,
+            output: out,
+          );
+        }
+        return true;
+
+      case 'error':
+        resultIsError = true;
+        final err = _extractString(map, const ['message', 'error', 'detail']);
+        if (err != null && err.isNotEmpty) resultErrorText = err;
+        _finishAllRunningTools(false);
+        return true;
+
+      case 'result':
+        final st = (map['status'] ?? '').toString().toLowerCase();
+        resultIsError = st.isNotEmpty && st != 'success' && st != 'ok' && st != 'completed';
+        final rawStats = map['stats'];
+        if (rawStats is Map) {
+          final s = Map<String, dynamic>.from(rawStats);
+          final pTok = (s['input_tokens'] as num?)?.toInt() ?? 0;
+          final cTok = (s['output_tokens'] as num?)?.toInt() ?? 0;
+          final cost = (s['total_cost_usd'] as num?)?.toDouble() ?? 0.0;
+          if (pTok > 0 || cTok > 0 || cost > 0) {
+            usage = RoxumUsageStats(
+              promptTokens: pTok,
+              completionTokens: cTok,
+              totalTokens: pTok + cTok,
+              lastContextTokens: pTok + cTok,
+              costUsd: cost,
+            );
+          }
+        }
+        final resp = _extractString(map, const ['response', 'result', 'text']);
+        if (resp != null && resp.isNotEmpty) resultText = resp;
+        _finishAllRunningTools(!resultIsError);
+        return true;
+
+      default:
+        return false;
+    }
+  }
+
+  bool _handleOpencodeEvent(String type, Map<String, dynamic> map) {
+    final sid = map['sessionID']?.toString() ?? map['session_id']?.toString();
+    if (sid != null && sid.isNotEmpty) sessionId = sid;
+    final part = map['part'] is Map
+        ? Map<String, dynamic>.from(map['part'] as Map)
+        : const <String, dynamic>{};
+
+    switch (type) {
+      case 'step_start':
+        statusHint = 'opencode…';
+        return true;
+
+      case 'text':
+        final t = part['text']?.toString() ?? map['text']?.toString() ?? '';
+        if (t.isNotEmpty) {
+          if (_streamedText.isNotEmpty && !t.startsWith('\n')) {
+            _streamedText.write('\n\n');
+          }
+          _streamedText.write(t);
+        }
+        return true;
+
+      case 'reasoning':
+        final r = part['text']?.toString() ?? map['text']?.toString() ?? '';
+        if (r.isNotEmpty) {
+          if (_reasoning.isNotEmpty) _reasoning.write('\n');
+          _reasoning.write(r);
+          statusHint = 'opencode думает…';
+        }
+        return true;
+
+      case 'tool_use':
+        final stateMap = part['state'] is Map
+            ? Map<String, dynamic>.from(part['state'] as Map)
+            : const <String, dynamic>{};
+        final id = (part['callID'] ?? part['id'] ?? 'opencode_tool_${++_seq}').toString();
+        final name = (part['tool'] ?? part['name'] ?? 'tool').toString();
+        final rawInput = stateMap['input'] ?? part['input'];
+        final args = rawInput is Map
+            ? Map<String, dynamic>.from(rawInput)
+            : <String, dynamic>{if (rawInput != null) 'input': rawInput.toString()};
+        final st = (stateMap['status'] ?? '').toString().toLowerCase();
+        final done = st == 'completed' || st == 'error' || st == 'failed' || st.isEmpty;
+        final ok = st != 'error' && st != 'failed';
+        final out = stateMap['output']?.toString() ?? stateMap['error']?.toString() ?? '';
+        _upsertToolCall(
+          id: id,
+          name: name,
+          arguments: args,
+          isRunning: !done,
+          success: ok,
+          output: out,
+        );
+        statusHint = done ? 'opencode…' : 'opencode: $name…';
+        return true;
+
+      case 'step_finish':
+        final rawTok = part['tokens'];
+        if (rawTok is Map) {
+          final t = Map<String, dynamic>.from(rawTok);
+          final pTok = (t['input'] as num?)?.toInt() ?? 0;
+          final cTok = (t['output'] as num?)?.toInt() ?? 0;
+          final rTok = (t['reasoning'] as num?)?.toInt() ?? 0;
+          final tot = (t['total'] as num?)?.toInt() ?? (pTok + cTok);
+          final cache = t['cache'] is Map
+              ? Map<String, dynamic>.from(t['cache'] as Map)
+              : const <String, dynamic>{};
+          final cacheRead = (cache['read'] as num?)?.toInt() ?? 0;
+          final cost = (part['cost'] as num?)?.toDouble() ?? 0.0;
+          if (tot > 0 || pTok > 0 || cTok > 0) {
+            usage = RoxumUsageStats(
+              promptTokens: pTok,
+              completionTokens: cTok,
+              totalTokens: tot,
+              reasoningTokens: rTok,
+              cachedTokens: cacheRead,
+              lastContextTokens: pTok + cTok,
+              costUsd: cost,
+            );
+          }
+        }
+        return true;
+
+      case 'error':
+        resultIsError = true;
+        final err = _extractString(map, const ['error', 'message']) ??
+            _extractString(part, const ['error', 'message', 'text']);
+        if (err != null && err.isNotEmpty) resultErrorText = err;
+        _finishAllRunningTools(false);
+        return true;
+
+      default:
+        return false;
+    }
+  }
+
+  bool _handleCodexEvent(String type, Map<String, dynamic> map) {
+    switch (type) {
+      case 'thread.started':
+        final tid = map['thread_id']?.toString();
+        if (tid != null && tid.isNotEmpty) sessionId = tid;
+        statusHint = 'codex…';
+        return true;
+
+      case 'turn.started':
+        statusHint = 'codex работает…';
+        return true;
+
+      case 'item.started':
+      case 'item.updated':
+      case 'item.completed':
+        final item = map['item'] is Map
+            ? Map<String, dynamic>.from(map['item'] as Map)
+            : const <String, dynamic>{};
+        final itemType = (item['type'] ?? '').toString().toLowerCase();
+        final id = (item['id'] ?? 'codex_item_${++_seq}').toString();
+        final done = type == 'item.completed';
+
+        if (itemType == 'agent_message') {
+          if (done) {
+            final t = item['text']?.toString() ?? '';
+            if (t.isNotEmpty) {
+              if (_streamedText.isNotEmpty && !t.startsWith('\n')) {
+                _streamedText.write('\n\n');
+              }
+              _streamedText.write(t);
+            }
+          }
+          return true;
+        }
+        if (itemType == 'reasoning') {
+          if (done) {
+            final r = item['text']?.toString() ?? '';
+            if (r.isNotEmpty) {
+              if (_reasoning.isNotEmpty) _reasoning.write('\n');
+              _reasoning.write(r);
+              statusHint = 'codex думает…';
+            }
+          }
+          return true;
+        }
+        if (itemType == 'command_execution') {
+          final cmd = item['command']?.toString() ?? '';
+          final exitCode = (item['exit_code'] as num?)?.toInt();
+          final out = item['aggregated_output']?.toString() ?? '';
+          _upsertToolCall(
+            id: id,
+            name: 'shell',
+            arguments: {'command': cmd},
+            isRunning: !done,
+            success: !done || exitCode == null || exitCode == 0,
+            output: out,
+          );
+          statusHint = done ? 'codex…' : 'codex: shell…';
+          return true;
+        }
+        if (itemType == 'file_change') {
+          final changes = item['changes'];
+          _upsertToolCall(
+            id: id,
+            name: 'file_change',
+            arguments: changes is List ? {'changes': changes} : const {},
+            isRunning: !done,
+            success: (item['status']?.toString().toLowerCase() ?? 'completed') != 'failed',
+            output: changes?.toString() ?? '',
+          );
+          return true;
+        }
+        return true;
+
+      case 'turn.completed':
+        final rawUsage = map['usage'];
+        if (rawUsage is Map) {
+          final u = Map<String, dynamic>.from(rawUsage);
+          final pTok = (u['input_tokens'] as num?)?.toInt() ?? 0;
+          final cTok = (u['output_tokens'] as num?)?.toInt() ?? 0;
+          final cacheTok = (u['cached_input_tokens'] as num?)?.toInt() ?? 0;
+          if (pTok > 0 || cTok > 0) {
+            usage = RoxumUsageStats(
+              promptTokens: pTok,
+              completionTokens: cTok,
+              totalTokens: pTok + cTok,
+              cachedTokens: cacheTok,
+              lastContextTokens: pTok + cTok,
+            );
+          }
+        }
+        _finishAllRunningTools(true);
+        return true;
+
+      case 'turn.failed':
+      case 'error':
+        resultIsError = true;
+        final errRaw = map['error'];
+        final err = errRaw is Map
+            ? _extractString(Map<String, dynamic>.from(errRaw), const ['message', 'error'])
+            : _extractString(map, const ['message', 'error']);
+        if (err != null && err.isNotEmpty) resultErrorText = err;
+        _finishAllRunningTools(false);
+        return true;
+
+      default:
+        return false;
+    }
+  }
+
+  bool _handleDshEvent(String type, Map<String, dynamic> map) {
+    switch (type) {
+      case 'session':
+        final sid = map['session_id']?.toString() ?? map['id']?.toString();
+        if (sid != null && sid.isNotEmpty) sessionId = sid;
+        statusHint = 'dsh…';
+        return true;
+
+      case 'status':
+        final s = _extractString(map, const ['status', 'message', 'text']);
+        if (s != null && s.isNotEmpty) statusHint = 'dsh: $s';
+        return true;
+
+      case 'thinking':
+        final r = _extractString(map, const ['delta', 'text', 'content', 'thinking']);
+        if (r != null && r.isNotEmpty) {
+          _reasoning.write(r);
+          statusHint = 'dsh думает…';
+        }
+        return true;
+
+      case 'text':
+        final t = _extractString(map, const ['delta', 'text', 'content']);
+        if (t != null && t.isNotEmpty) _streamedText.write(t);
+        return true;
+
+      case 'tool_call':
+        final id = (map['id'] ?? map['call_id'] ?? 'dsh_tool_${++_seq}').toString();
+        final name = (map['name'] ?? map['tool'] ?? 'tool').toString();
+        final rawArgs = map['arguments'] ?? map['args'] ?? map['input'];
+        final args = rawArgs is Map
+            ? Map<String, dynamic>.from(rawArgs)
+            : <String, dynamic>{if (rawArgs != null) 'input': rawArgs.toString()};
+        _upsertToolCall(
+          id: id,
+          name: name,
+          arguments: args,
+          isRunning: true,
+          success: true,
+          output: '',
+        );
+        statusHint = 'dsh: $name…';
+        return true;
+
+      case 'tool_result':
+        final id = (map['id'] ?? map['call_id'] ?? '').toString();
+        final ok = map['is_error'] != true && map['error'] == null;
+        final out = map['output']?.toString() ?? map['result']?.toString() ?? '';
+        if (id.isNotEmpty && _toolIndexById.containsKey(id)) {
+          final idx = _toolIndexById[id]!;
+          _toolCalls[idx] = _toolCalls[idx].copyWith(
+            isRunning: false,
+            success: ok,
+            output: out,
+          );
+        }
+        return true;
+
+      case 'final':
+        final resp = _extractString(map, const ['text', 'response', 'result', 'output']);
+        if (resp != null && resp.isNotEmpty) resultText = resp;
+        if (map['ok'] == false || map['error'] != null) {
+          resultIsError = true;
+          final err = _extractString(map, const ['error', 'message']);
+          if (err != null && err.isNotEmpty) resultErrorText = err;
+        }
+        _finishAllRunningTools(!resultIsError);
+        return true;
+
+      case 'error':
+        resultIsError = true;
+        final err = _extractString(map, const ['error', 'message', 'detail']);
+        if (err != null && err.isNotEmpty) resultErrorText = err;
+        _finishAllRunningTools(false);
+        return true;
+
+      default:
+        return false;
+    }
   }
 
   bool _handleAgyEvent(String event, Map<String, dynamic> map) {

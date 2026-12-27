@@ -1213,11 +1213,20 @@ class _PackagePageState extends ConsumerState<PackagePage> {
         defaultPackages.firstWhere((p) => p.id == 'claude-code');
     final dshPkg = allPackages.where((p) => p.id == 'deepseek-harness').firstOrNull ??
         defaultPackages.firstWhere((p) => p.id == 'deepseek-harness');
+    final geminiPkg = allPackages.where((p) => p.id == 'gemini-cli').firstOrNull ??
+        defaultPackages.firstWhere((p) => p.id == 'gemini-cli');
+    final opencodePkg = allPackages.where((p) => p.id == 'opencode-ai').firstOrNull ??
+        defaultPackages.firstWhere((p) => p.id == 'opencode-ai');
+    final codexPkg = allPackages.where((p) => p.id == 'codex-cli').firstOrNull ??
+        defaultPackages.firstWhere((p) => p.id == 'codex-cli');
 
     final agents = [
       (pkg: agyPkg, kind: AgentKind.antigravity),
       (pkg: claudePkg, kind: AgentKind.claudeCode),
       (pkg: dshPkg, kind: AgentKind.deepseekHarness),
+      (pkg: geminiPkg, kind: AgentKind.geminiCli),
+      (pkg: opencodePkg, kind: AgentKind.opencode),
+      (pkg: codexPkg, kind: AgentKind.codex),
     ];
 
     return Container(

@@ -280,6 +280,9 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
       if (id == 'antigravity-cli') await prefs.setString('cli_antigravity-version', '1.1.27');
       if (id == 'claude-code') await prefs.setString('cli_claude-version', '2.1.296');
       if (id == 'deepseek-harness') await prefs.setString('cli_dsh-version', '0.2.2-rc.5');
+      if (id == 'gemini-cli') await prefs.setString('cli_gemini-version', '0.1.0');
+      if (id == 'opencode-ai') await prefs.setString('cli_opencode-version', '0.1.0');
+      if (id == 'codex-cli') await prefs.setString('cli_codex-version', '0.1.0');
       _ref.read(cliInstallerProvider.notifier).refreshInstalledAgents();
     } catch (_) {}
 
@@ -450,7 +453,20 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
               exists = await hasCmd('kilocode');
               break;
             case 'opencode-ai':
-              exists = await hasCmd('opencode-ai') || await hasCmd('opencode');
+              exists = await hasCmd('opencode-ai') ||
+                  await hasCmd('opencode') ||
+                  await Directory('/usr/local/lib/nodejs/lib/node_modules/opencode-ai').exists() ||
+                  await Directory('/usr/local/lib/node_modules/opencode-ai').exists();
+              break;
+            case 'gemini-cli':
+              exists = await hasCmd('gemini') ||
+                  await Directory('/usr/local/lib/nodejs/lib/node_modules/@google/gemini-cli').exists() ||
+                  await Directory('/usr/local/lib/node_modules/@google/gemini-cli').exists();
+              break;
+            case 'codex-cli':
+              exists = await hasCmd('codex') ||
+                  await Directory('/usr/local/lib/nodejs/lib/node_modules/@openai/codex').exists() ||
+                  await Directory('/usr/local/lib/node_modules/@openai/codex').exists();
               break;
             case 'build-essential':
               exists = await hasCmd('gcc') || await hasCmd('g++');
@@ -632,7 +648,20 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
               exists = await hasRootfsBin('kilocode');
               break;
             case 'opencode-ai':
-              exists = await hasRootfsBin('opencode-ai') || await hasRootfsBin('opencode');
+              exists = await hasRootfsBin('opencode-ai') ||
+                  await hasRootfsBin('opencode') ||
+                  await Directory(p.join(rootfsPath, 'usr', 'local', 'lib', 'nodejs', 'lib', 'node_modules', 'opencode-ai')).exists() ||
+                  await Directory(p.join(rootfsPath, 'usr', 'local', 'lib', 'node_modules', 'opencode-ai')).exists();
+              break;
+            case 'gemini-cli':
+              exists = await hasRootfsBin('gemini') ||
+                  await Directory(p.join(rootfsPath, 'usr', 'local', 'lib', 'nodejs', 'lib', 'node_modules', '@google', 'gemini-cli')).exists() ||
+                  await Directory(p.join(rootfsPath, 'usr', 'local', 'lib', 'node_modules', '@google', 'gemini-cli')).exists();
+              break;
+            case 'codex-cli':
+              exists = await hasRootfsBin('codex') ||
+                  await Directory(p.join(rootfsPath, 'usr', 'local', 'lib', 'nodejs', 'lib', 'node_modules', '@openai', 'codex')).exists() ||
+                  await Directory(p.join(rootfsPath, 'usr', 'local', 'lib', 'node_modules', '@openai', 'codex')).exists();
               break;
             case 'build-essential':
               exists = await hasRootfsBin('gcc') || await hasRootfsBin('g++');
