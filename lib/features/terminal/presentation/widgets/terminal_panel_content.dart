@@ -2341,7 +2341,7 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
           children: [
             Expanded(
               child: Container(
-                color: theme.background,
+                decoration: BoxDecoration(color: theme.background),
                 clipBehavior: Clip.antiAlias,
                 child: Actions(
                   actions: <Type, Action<Intent>>{

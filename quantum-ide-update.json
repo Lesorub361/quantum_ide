@@ -1,25 +1,25 @@
 {
-  "versionCode": 9106,
-  "versionName": "2.9.16",
-  "notes": "## 2.9.16 — Живой фикс флагов DeepSeek Harness (dsh 0.3.0-rc.5)\n- Проверен реальный вывод `dsh 0.3.0-rc.5 --profile headless --help` на планшете (с Node `v24.24.0`).\n- Исправлен флаг `--mode` → **`--permission-mode <preset>`**.\n- Добавлен **`--approval-policy never`** для headless-режима без зависаний на подтверждении.\n- Убран неподдерживаемый inline-флаг `--model` у `dsh` (модель берётся из `~/.dsh/settings.yaml`), добавлено распознавание `unknown session` для `--session-id`.\n- Включает все возможности `v2.9.11`–`v2.9.15`: фикс `agy 1.6.4`, квота `agy`, вход/смена аккаунта по ссылке и коду, мост подключённых провайдеров в CLI, Gemini/OpenCode/Codex и авто-установка Node 24 LTS + `dsh 0.3.0-rc.5`.",
+  "versionCode": 9107,
+  "versionName": "2.9.17",
+  "notes": "## 2.9.17 — Срочный фикс серого экрана терминала!\n- **Исправлен баг терминала из `v2.9.10`–`v2.9.16`**: убрали `decoration:` у `Container`, оставив `clipBehavior: Clip.antiAlias`, из-за чего в release-сборке срабатывал `Null check operator used on a null value` (`decoration!`) и вместо терминала рисовался серый прямоугольник `ErrorWidget`. Вернули `decoration: BoxDecoration(color: theme.background)`.\n- Включает все возможности `v2.9.11`–`v2.9.16`: парсер `agy 1.6.4`, квота `agy` (5ч / неделя), показ аккаунта и вход по ссылке/коду, мост подключённых провайдеров чата в CLI, подписки/квоты, Gemini/OpenCode/Codex, авто-Node 24 LTS + `dsh 0.3.0-rc.5` и живые флаги `dsh`.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.16/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.17/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.16/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.17/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.16/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.17/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.16/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.17/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
