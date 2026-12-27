@@ -117,6 +117,23 @@ class CliAgentTopBar extends ConsumerWidget {
             ],
           ),
         ),
+        if (kind == AgentKind.antigravity)
+          _AgyQuotaStrip(
+            quota: chatState.agyQuota,
+            isLoading: chatState.isLoadingAgyQuota,
+            activeModelId: config.model,
+            textColor: textColor,
+            mutedColor: mutedColor,
+            accentColor: accentColor,
+            isDark: isDark,
+            onTap: () => showAgyQuotaSheet(
+              context: context,
+              ref: ref,
+              accentColor: accentColor,
+            ),
+            onRefresh: () =>
+                notifier.refreshAgyQuota(force: true),
+          ),
         // Controls strip: [Agent pill] [Model pill] [Permission pill] [Tools]
         Padding(
           padding: const EdgeInsets.fromLTRB(9, 6, 9, 4),
@@ -284,6 +301,546 @@ void _openCliInTerminal(WidgetRef ref, AgentKind kind, [String? customCmd]) {
   panel.selectTab(PanelTab.terminal);
   panel.openPanel();
   ref.read(terminalTabsProvider.notifier).sendCommand(cmd);
+}
+
+class _AgyQuotaStrip extends StatelessWidget {
+  final AgyQuotaSnapshot? quota;
+  final bool isLoading;
+  final String activeModelId;
+  final Color textColor;
+  final Color mutedColor;
+  final Color accentColor;
+  final bool isDark;
+  final VoidCallback onTap;
+  final VoidCallback onRefresh;
+
+  const _AgyQuotaStrip({
+    required this.quota,
+    required this.isLoading,
+    required this.activeModelId,
+    required this.textColor,
+    required this.mutedColor,
+    required this.accentColor,
+    required this.isDark,
+    required this.onTap,
+    required this.onRefresh,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final group = quota?.groupForModel(activeModelId);
+    final fiveH = group?.fiveHourBucket;
+    final weekly = group?.weeklyBucket;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: textColor.withValues(alpha: isDark ? 0.018 : 0.015),
+        border: Border(
+          bottom: BorderSide(color: textColor.withValues(alpha: 0.06)),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 5, 6, 5),
+                child: group != null && (fiveH != null || weekly != null)
+                    ? Row(
+                        children: [
+                          Icon(
+                            LucideIcons.gauge,
+                            size: 12,
+                            color: (weekly ?? fiveH)!.statusColor,
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    group.shortName,
+                                    style: TextStyle(
+                                      fontSize: 10.2,
+                                      fontWeight: FontWeight.w700,
+                                      color: textColor.withValues(alpha: 0.78),
+                                    ),
+                                  ),
+                                  if (fiveH != null) ...[
+                                    const SizedBox(width: 8),
+                                    _QuotaMiniChip(
+                                      bucket: fiveH,
+                                      textColor: textColor,
+                                      mutedColor: mutedColor,
+                                    ),
+                                  ],
+                                  if (weekly != null) ...[
+                                    const SizedBox(width: 8),
+                                    _QuotaMiniChip(
+                                      bucket: weekly,
+                                      textColor: textColor,
+                                      mutedColor: mutedColor,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          if (isLoading)
+                            const SizedBox(
+                              width: 11,
+                              height: 11,
+                              child: CircularProgressIndicator(strokeWidth: 1.6),
+                            )
+                          else
+                            Icon(
+                              LucideIcons.gauge,
+                              size: 12,
+                              color: quota?.error != null
+                                  ? const Color(0xFFF59E0B)
+                                  : mutedColor,
+                            ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              isLoading
+                                  ? 'Загружаю квоту agy…'
+                                  : (quota?.error != null
+                                        ? 'Квота: ошибка загрузки (нажмите)'
+                                        : 'Квота agy (5ч / неделя) — нажмите'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10.2,
+                                fontWeight: FontWeight.w500,
+                                color: quota?.error != null
+                                    ? const Color(0xFFF59E0B)
+                                    : mutedColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+          ),
+          InkWell(
+            onTap: isLoading ? null : onRefresh,
+            borderRadius: BorderRadius.circular(6),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(6, 5, 10, 5),
+              child: isLoading && group != null
+                  ? const SizedBox(
+                      width: 11,
+                      height: 11,
+                      child: CircularProgressIndicator(strokeWidth: 1.5),
+                    )
+                  : Icon(
+                      LucideIcons.refresh_cw,
+                      size: 11.5,
+                      color: mutedColor,
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuotaMiniChip extends StatelessWidget {
+  final AgyQuotaBucket bucket;
+  final Color textColor;
+  final Color mutedColor;
+
+  const _QuotaMiniChip({
+    required this.bucket,
+    required this.textColor,
+    required this.mutedColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = bucket.statusColor;
+    final reset = bucket.formatResetCountdownShort();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          bucket.shortLabel,
+          style: TextStyle(
+            fontSize: 10,
+            color: mutedColor,
+          ),
+        ),
+        const SizedBox(width: 4),
+        SizedBox(
+          width: 30,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: bucket.remainingFraction,
+              minHeight: 4.5,
+              backgroundColor: textColor.withValues(alpha: 0.12),
+              valueColor: AlwaysStoppedAnimation<Color>(c),
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          '${bucket.remainingPercent}%',
+          style: TextStyle(
+            fontSize: 10.2,
+            fontWeight: FontWeight.w700,
+            color: c,
+          ),
+        ),
+        if (reset.isNotEmpty) ...[
+          const SizedBox(width: 3),
+          Text(
+            '· $reset',
+            style: TextStyle(
+              fontSize: 9.6,
+              color: mutedColor,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+Future<void> showAgyQuotaSheet({
+  required BuildContext context,
+  required WidgetRef ref,
+  required Color accentColor,
+}) async {
+  final scheme = Theme.of(context).colorScheme;
+  final notifier = ref.read(roxumChatProvider.notifier);
+  unawaited(notifier.refreshAgyQuota());
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: scheme.surfaceContainerHigh,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (ctx) {
+      return Consumer(
+        builder: (context, modalRef, _) {
+          final st = modalRef.watch(roxumChatProvider);
+          final quota = st.agyQuota;
+          final loading = st.isLoadingAgyQuota;
+          final activeModel = notifier.cliConfigFor(AgentKind.antigravity).model;
+          final activeGroup = quota?.groupForModel(activeModel);
+          final height = MediaQuery.sizeOf(ctx).height;
+          String two(int v) => v.toString().padLeft(2, '0');
+          final updatedLabel = quota != null
+              ? 'Обновлено ${two(quota.fetchedAt.toLocal().hour)}:${two(quota.fetchedAt.toLocal().minute)}'
+              : 'Лимит за 5 часов и недельный лимит';
+
+          return ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: height * 0.8),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: scheme.onSurface.withValues(alpha: 0.25),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: AgentKind.antigravity.brandColor
+                              .withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          LucideIcons.gauge,
+                          size: 18,
+                          color: AgentKind.antigravity.brandColor,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Квота Antigravity CLI',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              loading ? 'Обновляю через agy usage…' : updatedLabel,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: scheme.onSurface.withValues(alpha: 0.6),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Обновить (agy usage)',
+                        onPressed: loading
+                            ? null
+                            : () => notifier.refreshAgyQuota(force: true),
+                        icon: loading
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(LucideIcons.refresh_cw, size: 16),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (loading && (quota == null || quota.isEmpty))
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Запрашиваю лимиты аккаунта…',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: scheme.onSurface.withValues(alpha: 0.7),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (quota == null || quota.isEmpty)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF59E0B).withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Text(
+                        quota?.error ?? 'Нет данных о квоте. Нажмите обновить.',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    )
+                  else ...[
+                    for (final g in quota.groups) ...[
+                      Builder(
+                        builder: (_) {
+                          final isActive = identical(g, activeGroup);
+                          return Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: scheme.onSurface.withValues(alpha: 0.04),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: isActive
+                                    ? accentColor.withValues(alpha: 0.45)
+                                    : scheme.onSurface.withValues(alpha: 0.1),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        g.name,
+                                        style: const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    if (isActive)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 7,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: accentColor
+                                              .withValues(alpha: 0.15),
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          'Активная',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            color: accentColor,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                if (g.description.isNotEmpty) ...[
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    g.description,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      color: scheme.onSurface
+                                          .withValues(alpha: 0.58),
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 10),
+                                for (var i = 0; i < g.buckets.length; i++) ...[
+                                  if (i > 0) const SizedBox(height: 10),
+                                  _QuotaBucketTile(bucket: g.buckets[i]),
+                                ],
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                    if (quota.description.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        '5-часовой лимит сглаживает нагрузку по окну, а недельный привязан к тарифу аккаунта и тратится пропорционально стоимости токенов.',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: scheme.onSurface.withValues(alpha: 0.6),
+                        ),
+                      ),
+                    ],
+                  ],
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          _openCliInTerminal(
+                            ref,
+                            AgentKind.antigravity,
+                            'agy usage',
+                          );
+                          Navigator.pop(ctx);
+                        },
+                        icon: const Icon(LucideIcons.terminal, size: 14),
+                        label: const Text('Открыть agy usage'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
+}
+
+class _QuotaBucketTile extends StatelessWidget {
+  final AgyQuotaBucket bucket;
+
+  const _QuotaBucketTile({required this.bucket});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final c = bucket.statusColor;
+    final countdown = bucket.formatResetCountdown();
+    final localAt = bucket.formatResetLocal();
+    final resetSummary = localAt.isNotEmpty
+        ? 'Сброс: $localAt · $countdown'
+        : (bucket.remainingPercent >= 100
+              ? 'Лимит полностью свободен'
+              : '');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                bucket.title,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Text(
+              '${bucket.remainingPercent}%',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: c,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: LinearProgressIndicator(
+            value: bucket.remainingFraction,
+            minHeight: 7,
+            backgroundColor: scheme.onSurface.withValues(alpha: 0.12),
+            valueColor: AlwaysStoppedAnimation<Color>(c),
+          ),
+        ),
+        if (resetSummary.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            resetSummary,
+            style: TextStyle(
+              fontSize: 10.5,
+              color: scheme.onSurface.withValues(alpha: 0.62),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 Future<void> showCliModelPickerSheet({
@@ -726,7 +1283,11 @@ class _CliAgentSettingsSheetBodyState
           setState(() => _tools = tools);
         }
       });
-      await Future.wait([verFuture, toolsFuture]);
+      await Future.wait([
+        verFuture,
+        toolsFuture,
+        if (widget.kind == AgentKind.antigravity) notifier.refreshAgyQuota(),
+      ]);
     } finally {
       if (mounted) setState(() => _loadingTools = false);
     }
@@ -886,6 +1447,68 @@ class _CliAgentSettingsSheetBodyState
                   kind: kind,
                 ),
               ),
+              if (kind == AgentKind.antigravity) ...[
+                const SizedBox(height: 8),
+                Builder(
+                  builder: (_) {
+                    final quota = chatState.agyQuota;
+                    final grp = quota?.groupForModel(cfg.model);
+                    final fiveH = grp?.fiveHourBucket;
+                    final weekly = grp?.weeklyBucket;
+                    final summaryColor = (weekly ?? fiveH)?.statusColor ??
+                        kind.brandColor;
+                    final subtitle = chatState.isLoadingAgyQuota && grp == null
+                        ? 'Загружаю через agy usage…'
+                        : grp != null
+                        ? [
+                            grp.shortName,
+                            if (fiveH != null)
+                              '5ч: ${fiveH.remainingPercent}%',
+                            if (weekly != null)
+                              'Нед: ${weekly.remainingPercent}%${weekly.formatResetCountdownShort().isNotEmpty ? ' (${weekly.formatResetCountdownShort()})' : ''}',
+                          ].join(' · ')
+                        : (quota?.error ?? 'Нажмите, чтобы посмотреть лимиты');
+                    return ListTile(
+                      dense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(
+                          color: summaryColor.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      tileColor: summaryColor.withValues(alpha: 0.08),
+                      leading: Icon(
+                        LucideIcons.gauge,
+                        size: 16,
+                        color: summaryColor,
+                      ),
+                      title: const Text(
+                        'Квота аккаунта',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: grp != null ? summaryColor : null,
+                        ),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+                      onTap: () => showAgyQuotaSheet(
+                        context: context,
+                        ref: ref,
+                        accentColor: widget.accentColor,
+                      ),
+                    );
+                  },
+                ),
+              ],
               if (kind != AgentKind.deepseekHarness) ...[
                 const SizedBox(height: 14),
                 Text(

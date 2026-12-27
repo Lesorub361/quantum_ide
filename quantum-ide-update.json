@@ -1,25 +1,25 @@
 {
-  "versionCode": 9101,
-  "versionName": "2.9.11",
-  "notes": "## 2.9.11 — Фикс ответов agy 1.6.4, списка моделей, токенов и загрузки опций\n- **Парсер `agy 1.6.4` (`stream-json`)**: поддержка вложенного формата событий `init`, `step_update` и `result` (`state`, `text_delta`, `thinking_delta`, `agent_response`, `usage`, Map/String `error`) — убрана ошибка «Antigravity CLI завершился без вывода» и добавлен фолбэк на `rawPlainText`.\n- **Точные токены CLI-агента**: в `RoxumConversationTurn` добавлен `cliAgentId`; верхняя полоска `CliAgentTopBar` больше не показывает старые токены Roxum API (`↓65.5k ↑729`) вместо расхода выбранного CLI.\n- **Список моделей**: выбранная модель закрепляется вверху и подсвечивается, добавлен подзаголовок со статусом загрузки (`Загружаю список через agy models…`) или количеством моделей; индикатор загрузки ограничен именно `agy`.\n- **Быстрая загрузка опций**: `detectCliVersion`, `agy mcp list`, `agy agents` и `agy plugin list` теперь выполняются параллельно через `Future.wait`, а рядом со спиннером добавлена понятная подпись «Читаю MCP, агенты и плагины…».",
+  "versionCode": 9102,
+  "versionName": "2.9.12",
+  "notes": "## 2.9.12 — Квота Antigravity CLI (5 часов и недельный лимит)\n- **Живая полоска квоты в чате `agy`**: прямо под строкой сессии отображается активная группа (`Gemini` или `Claude / GPT`) с мини-прогресс-барами остатка, процентами и обратным отсчётом сброса (например, `5ч 67% · 2ч 55м` и `Нед 19% · 4д 4ч`), плюс кнопка ручного обновления.\n- **Подробная шторка «Квота Antigravity CLI»**: по нажатию на полоску квоты или на карточку в «Опциях» открывается панель в стиле Antigravity на ПК со всеми группами (`Gemini Models`, `Claude and GPT models`), цветными индикаторами остатка, локальным временем сброса (`DD.MM HH:mm`), обратным отсчётом и кнопкой `agy usage` в терминале.\n- **Парсер `agy usage --json` + автообновление**: парсит реальный JSON `command.data.groups` с фолбэком на текстовый/TSV-вывод старых сборок и автоматически обновляет лимиты после каждого ответа `agy` и при открытии «Опций».",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.11/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.12/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.11/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.12/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.11/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.12/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.11/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.12/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }

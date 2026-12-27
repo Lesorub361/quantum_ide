@@ -433,6 +433,356 @@ class CliToolsSnapshot {
   }
 }
 
+/// Single quota bucket returned by `agy usage --json` (e.g. 5-hour or weekly window).
+class AgyQuotaBucket {
+  final String id;
+  final String name;
+  final String description;
+  final String window;
+  final double remainingFraction;
+  final DateTime? resetTime;
+
+  const AgyQuotaBucket({
+    required this.id,
+    required this.name,
+    this.description = '',
+    this.window = '',
+    required this.remainingFraction,
+    this.resetTime,
+  });
+
+  int get remainingPercent => (remainingFraction * 100).round().clamp(0, 100);
+
+  bool get isWeekly =>
+      window == 'weekly' ||
+      id.contains('weekly') ||
+      name.toLowerCase().contains('weekly');
+
+  bool get isFiveHour =>
+      window == '5h' ||
+      id.contains('5h') ||
+      name.toLowerCase().contains('five hour') ||
+      name.toLowerCase().contains('5-hour');
+
+  String get shortLabel => isWeekly
+      ? 'Нед'
+      : (isFiveHour ? '5ч' : (window.isNotEmpty ? window : name));
+
+  String get title => isWeekly
+      ? 'Недельный лимит'
+      : (isFiveHour ? 'Лимит за 5 часов' : name);
+
+  Color get statusColor {
+    if (remainingFraction < 0.20) return const Color(0xFFEF4444);
+    if (remainingFraction < 0.45) return const Color(0xFFF59E0B);
+    return const Color(0xFF22C55E);
+  }
+
+  String formatResetCountdown({DateTime? now}) {
+    final rt = resetTime;
+    if (rt == null) return '';
+    final diff = rt.difference(now ?? DateTime.now());
+    if (diff <= Duration.zero) return 'скоро сброс';
+    final days = diff.inDays;
+    final hours = diff.inHours % 24;
+    final minutes = diff.inMinutes % 60;
+    if (days > 0) return 'через $days д $hours ч';
+    if (hours > 0) return 'через $hours ч $minutes м';
+    return 'через ${minutes < 1 ? 1 : minutes} м';
+  }
+
+  String formatResetCountdownShort({DateTime? now}) {
+    final rt = resetTime;
+    if (rt == null) return '';
+    final diff = rt.difference(now ?? DateTime.now());
+    if (diff <= Duration.zero) return 'сейчас';
+    final days = diff.inDays;
+    final hours = diff.inHours % 24;
+    final minutes = diff.inMinutes % 60;
+    if (days > 0) return '${days}д ${hours}ч';
+    if (hours > 0) return '${hours}ч ${minutes}м';
+    return '${minutes < 1 ? 1 : minutes}м';
+  }
+
+  String formatResetLocal() {
+    final rt = resetTime;
+    if (rt == null) return '';
+    final l = rt.toLocal();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(l.day)}.${two(l.month)} ${two(l.hour)}:${two(l.minute)}';
+  }
+}
+
+/// Model group in `agy usage --json` (e.g. `Gemini Models`, `Claude and GPT models`).
+class AgyQuotaGroup {
+  final String name;
+  final String description;
+  final List<AgyQuotaBucket> buckets;
+
+  const AgyQuotaGroup({
+    required this.name,
+    this.description = '',
+    this.buckets = const [],
+  });
+
+  String get shortName {
+    final lower = name.toLowerCase();
+    if (lower.contains('gemini')) return 'Gemini';
+    if (lower.contains('claude') || lower.contains('gpt')) return 'Claude / GPT';
+    return name;
+  }
+
+  bool matchesModel(String modelId) {
+    final m = modelId.trim().toLowerCase();
+    final lower = name.toLowerCase();
+    final is3pModel = m.contains('claude') ||
+        m.contains('gpt') ||
+        m.contains('opus') ||
+        m.contains('sonnet') ||
+        m.startsWith('o1') ||
+        m.startsWith('o3');
+    if (is3pModel) {
+      return lower.contains('claude') || lower.contains('gpt');
+    }
+    return lower.contains('gemini');
+  }
+
+  AgyQuotaBucket? get weeklyBucket {
+    for (final b in buckets) {
+      if (b.isWeekly) return b;
+    }
+    return null;
+  }
+
+  AgyQuotaBucket? get fiveHourBucket {
+    for (final b in buckets) {
+      if (b.isFiveHour) return b;
+    }
+    return null;
+  }
+}
+
+/// Parsed account quota snapshot from `agy usage --json` (with text/TSV fallback).
+class AgyQuotaSnapshot {
+  final List<AgyQuotaGroup> groups;
+  final String description;
+  final DateTime fetchedAt;
+  final String? error;
+
+  const AgyQuotaSnapshot({
+    this.groups = const [],
+    this.description = '',
+    required this.fetchedAt,
+    this.error,
+  });
+
+  bool get isEmpty => groups.isEmpty;
+
+  AgyQuotaGroup? groupForModel(String modelId) {
+    if (groups.isEmpty) return null;
+    for (final g in groups) {
+      if (g.matchesModel(modelId)) return g;
+    }
+    return groups.first;
+  }
+
+  static final _tsvQuotaRe = RegExp(
+    r'^(.+?)\t(.+?)\t(\d+(?:\.\d+)?)%(?:\t(.*))?$',
+  );
+  static final _tableQuotaRe = RegExp(
+    r'^(.+?)\s{2,}(.+?)\s{2,}(\d+(?:\.\d+)?)%\s*(.*)$',
+  );
+  static final _localDateRe = RegExp(
+    r'^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})(?::(\d{2}))?(?:\s*([+-]\d{2})(?::?(\d{2}))?)?$',
+  );
+
+  static DateTime? _parseResetTime(String? raw) {
+    final s = (raw ?? '').trim();
+    if (s.isEmpty) return null;
+    final iso = DateTime.tryParse(s);
+    if (iso != null) return iso;
+    final m = _localDateRe.firstMatch(s);
+    if (m == null) return null;
+    final year = int.tryParse(m.group(1)!) ?? 0;
+    final month = int.tryParse(m.group(2)!) ?? 1;
+    final day = int.tryParse(m.group(3)!) ?? 1;
+    final hour = int.tryParse(m.group(4)!) ?? 0;
+    final minute = int.tryParse(m.group(5)!) ?? 0;
+    final second = int.tryParse(m.group(6) ?? '0') ?? 0;
+    final tzHStr = m.group(7);
+    if (tzHStr != null) {
+      final tzH = int.tryParse(tzHStr) ?? 0;
+      final tzM = int.tryParse(m.group(8) ?? '0') ?? 0;
+      final sign = tzH < 0 ? -1 : 1;
+      final offset = Duration(hours: tzH.abs(), minutes: tzM) * sign;
+      return DateTime.utc(year, month, day, hour, minute, second).subtract(offset);
+    }
+    return DateTime(year, month, day, hour, minute, second);
+  }
+
+  static List<AgyQuotaGroup> _parseTextLines(List<String> lines) {
+    final byGroup = <String, List<AgyQuotaBucket>>{};
+    for (final line in lines) {
+      if (line.isEmpty ||
+          line == 'Quota:' ||
+          line.startsWith('ERROR:') ||
+          line.startsWith('INFO:') ||
+          line.startsWith('WARN:') ||
+          line.contains('Fetching usage')) {
+        continue;
+      }
+      final match =
+          _tsvQuotaRe.firstMatch(line) ?? _tableQuotaRe.firstMatch(line);
+      if (match == null) continue;
+      final groupName = match.group(1)!.trim();
+      final bucketName = match.group(2)!.trim();
+      final pct = double.tryParse(match.group(3)!) ?? 0;
+      final resetRaw = match.group(4)?.trim();
+      final lowerBucket = bucketName.toLowerCase();
+      final window = lowerBucket.contains('weekly')
+          ? 'weekly'
+          : (lowerBucket.contains('five hour') || lowerBucket.contains('5h')
+                ? '5h'
+                : '');
+      byGroup.putIfAbsent(groupName, () => []).add(
+        AgyQuotaBucket(
+          id: '${groupName.toLowerCase().replaceAll(' ', '_')}_${window.isEmpty ? bucketName : window}',
+          name: bucketName,
+          window: window,
+          remainingFraction: (pct / 100.0).clamp(0.0, 1.0),
+          resetTime: _parseResetTime(resetRaw),
+        ),
+      );
+    }
+    return [
+      for (final e in byGroup.entries)
+        AgyQuotaGroup(name: e.key, buckets: e.value),
+    ];
+  }
+
+  static AgyQuotaSnapshot parse(String raw, {DateTime? now}) {
+    final ts = now ?? DateTime.now();
+    final stripped = CliAgentCommandBuilder.stripAnsi(raw);
+    final lines = <String>[];
+    for (final rawLine in stripped.split('\n')) {
+      final nonEmpty = rawLine
+          .split('\r')
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+      if (nonEmpty.isNotEmpty) lines.add(nonEmpty.last);
+    }
+
+    String description = '';
+    String? responseText;
+    for (final line in lines.reversed) {
+      if (!line.startsWith('{') || !line.endsWith('}')) continue;
+      try {
+        final decoded = jsonDecode(line);
+        if (decoded is! Map) continue;
+        final map = Map<String, dynamic>.from(decoded);
+        final cmd = map['command'] is Map
+            ? Map<String, dynamic>.from(map['command'] as Map)
+            : null;
+        final data = cmd?['data'] is Map
+            ? Map<String, dynamic>.from(cmd!['data'] as Map)
+            : (map['data'] is Map
+                  ? Map<String, dynamic>.from(map['data'] as Map)
+                  : null);
+        if (data != null) {
+          description = data['description']?.toString() ?? '';
+          final rawGroups = data['groups'];
+          if (rawGroups is List) {
+            final groups = <AgyQuotaGroup>[];
+            for (final item in rawGroups) {
+              if (item is! Map) continue;
+              final gm = Map<String, dynamic>.from(item);
+              final rawBuckets = gm['buckets'];
+              final buckets = <AgyQuotaBucket>[];
+              if (rawBuckets is List) {
+                for (final bItem in rawBuckets) {
+                  if (bItem is! Map) continue;
+                  final bm = Map<String, dynamic>.from(bItem);
+                  final frac = (bm['remaining_fraction'] as num?)?.toDouble();
+                  if (frac == null) continue;
+                  buckets.add(
+                    AgyQuotaBucket(
+                      id: bm['id']?.toString() ?? '',
+                      name: bm['name']?.toString() ?? '',
+                      description: bm['description']?.toString() ?? '',
+                      window: bm['window']?.toString() ?? '',
+                      remainingFraction: frac.clamp(0.0, 1.0),
+                      resetTime: _parseResetTime(bm['reset_time']?.toString()),
+                    ),
+                  );
+                }
+              }
+              if (buckets.isNotEmpty) {
+                groups.add(
+                  AgyQuotaGroup(
+                    name: gm['name']?.toString() ?? 'Quota',
+                    description: gm['description']?.toString() ?? '',
+                    buckets: buckets,
+                  ),
+                );
+              }
+            }
+            if (groups.isNotEmpty) {
+              return AgyQuotaSnapshot(
+                groups: groups,
+                description: description,
+                fetchedAt: ts,
+              );
+            }
+          }
+        }
+        final resp = map['response']?.toString();
+        if (resp != null && resp.trim().isNotEmpty) {
+          responseText = resp;
+        }
+      } catch (_) {}
+    }
+
+    final fallbackLines = responseText != null
+        ? responseText
+              .split('\n')
+              .map((l) => l.trim())
+              .where((l) => l.isNotEmpty)
+              .toList()
+        : lines;
+    final parsedText = _parseTextLines(fallbackLines);
+    if (parsedText.isNotEmpty) {
+      return AgyQuotaSnapshot(
+        groups: parsedText,
+        description: description,
+        fetchedAt: ts,
+      );
+    }
+
+    final joined = lines
+        .where((l) => !l.startsWith('ERROR: logging before'))
+        .join(' ')
+        .trim();
+    final lower = joined.toLowerCase();
+    if (lower.contains('not logged in') ||
+        lower.contains('authentication required') ||
+        lower.contains('unauthenticated') ||
+        lower.contains('please sign in') ||
+        lower.contains('login required')) {
+      return AgyQuotaSnapshot(
+        fetchedAt: ts,
+        error: 'CLI не авторизован. Выполните `agy login` в терминале.',
+      );
+    }
+    return AgyQuotaSnapshot(
+      fetchedAt: ts,
+      error: joined.isEmpty
+          ? 'Не удалось получить квоту (`agy usage`).'
+          : (joined.length > 220 ? '${joined.substring(0, 220)}…' : joined),
+    );
+  }
+}
+
 class CliAgentCommandBuilder {
   static final _ansiRe = RegExp(r'\x1B\[[0-9;?]*[ -/]*[@-~]');
 

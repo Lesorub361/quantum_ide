@@ -455,6 +455,8 @@ class RoxumChatState {
   final Map<String, CliAgentConfig> cliAgentConfigs;
   final Map<String, List<CliAgentModelInfo>> cliDiscoveredModels;
   final bool isLoadingCliModels;
+  final AgyQuotaSnapshot? agyQuota;
+  final bool isLoadingAgyQuota;
   final List<RoxumQueuedPrompt> queue;
 
   /// Smart Model Router setting for read-only subagents:
@@ -489,6 +491,8 @@ class RoxumChatState {
     this.cliAgentConfigs = const {},
     this.cliDiscoveredModels = const {},
     this.isLoadingCliModels = false,
+    this.agyQuota,
+    this.isLoadingAgyQuota = false,
     this.queue = const [],
     this.subagentModelId = 'auto',
     this.metadataRevision = 0,
@@ -520,6 +524,8 @@ class RoxumChatState {
     Map<String, CliAgentConfig>? cliAgentConfigs,
     Map<String, List<CliAgentModelInfo>>? cliDiscoveredModels,
     bool? isLoadingCliModels,
+    AgyQuotaSnapshot? agyQuota,
+    bool? isLoadingAgyQuota,
     List<RoxumQueuedPrompt>? queue,
     String? subagentModelId,
     int? metadataRevision,
@@ -544,6 +550,8 @@ class RoxumChatState {
       cliAgentConfigs: cliAgentConfigs ?? this.cliAgentConfigs,
       cliDiscoveredModels: cliDiscoveredModels ?? this.cliDiscoveredModels,
       isLoadingCliModels: isLoadingCliModels ?? this.isLoadingCliModels,
+      agyQuota: agyQuota ?? this.agyQuota,
+      isLoadingAgyQuota: isLoadingAgyQuota ?? this.isLoadingAgyQuota,
       queue: queue ?? this.queue,
       subagentModelId: subagentModelId ?? this.subagentModelId,
       metadataRevision: metadataRevision ?? this.metadataRevision,
@@ -732,6 +740,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         (state.cliDiscoveredModels[kind.stableId]?.isEmpty ?? true)) {
       unawaited(refreshCliModels(kind));
     }
+    if (kind == AgentKind.antigravity) {
+      unawaited(refreshAgyQuota());
+    }
   }
 
   CliAgentConfig cliConfigFor(AgentKind kind) {
@@ -834,6 +845,42 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       return cliModelsFor(kind);
     } finally {
       state = state.copyWith(isLoadingCliModels: false);
+    }
+  }
+
+  Future<AgyQuotaSnapshot?> refreshAgyQuota({bool force = false}) async {
+    if (state.isLoadingAgyQuota) return state.agyQuota;
+    final prev = state.agyQuota;
+    if (!force &&
+        prev != null &&
+        !prev.isEmpty &&
+        DateTime.now().difference(prev.fetchedAt).inSeconds < 90) {
+      return prev;
+    }
+    state = state.copyWith(isLoadingAgyQuota: true);
+    try {
+      final runtime = ref.read(runtimeServiceProvider);
+      final out = await runtime.runCommand(
+        '${CliAgentCommandBuilder.baseEnvExport} && agy usage --json 2>&1',
+        timeout: const Duration(seconds: 25),
+        throwOnError: false,
+      );
+      final parsed = AgyQuotaSnapshot.parse(out);
+      if (!parsed.isEmpty || prev == null || prev.isEmpty) {
+        state = state.copyWith(agyQuota: parsed);
+      }
+      return state.agyQuota;
+    } catch (e) {
+      final errSnap = AgyQuotaSnapshot(
+        fetchedAt: DateTime.now(),
+        error: 'Ошибка чтения квоты: $e',
+      );
+      if (prev == null || prev.isEmpty) {
+        state = state.copyWith(agyQuota: errSnap);
+      }
+      return state.agyQuota;
+    } finally {
+      state = state.copyWith(isLoadingAgyQuota: false);
     }
   }
 
@@ -2850,6 +2897,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       ),
     );
     state = state.copyWith(isGenerating: false, statusLine: null);
+    if (kind == AgentKind.antigravity) {
+      unawaited(refreshAgyQuota(force: true));
+    }
   }
 
   static String _humanizeCliOutput(String text) {
