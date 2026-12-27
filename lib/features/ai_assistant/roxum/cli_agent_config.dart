@@ -853,6 +853,81 @@ class AgyQuotaSnapshot {
   }
 }
 
+/// Account authentication status parsed from `agy login --status`.
+class AgyAccountInfo {
+  final bool signedIn;
+  final String email;
+  final String method;
+  final String rawStatus;
+  final DateTime checkedAt;
+
+  const AgyAccountInfo({
+    required this.signedIn,
+    this.email = '',
+    this.method = '',
+    this.rawStatus = '',
+    required this.checkedAt,
+  });
+
+  static final _signedInRe = RegExp(
+    r'signed in as\s+(\S+?)(?:\s+\(([^)]+)\))?\.?\s*$',
+    caseSensitive: false,
+  );
+  static final _authUrlRe = RegExp(r"""https://[^\s<>"')]+""");
+
+  /// Extracts the OAuth sign-in URL printed by `agy login --no-browser`.
+  static String? extractAuthUrl(String raw) {
+    final clean = CliAgentCommandBuilder.stripAnsi(raw);
+    for (final m in _authUrlRe.allMatches(clean)) {
+      final url = m.group(0)?.trim() ?? '';
+      if (url.contains('accounts.google.com') ||
+          url.contains('oauth') ||
+          url.contains('auth')) {
+        return url;
+      }
+    }
+    return _authUrlRe.firstMatch(clean)?.group(0)?.trim();
+  }
+
+  static AgyAccountInfo parse(String raw, {DateTime? now}) {
+    final ts = now ?? DateTime.now();
+    final clean = CliAgentCommandBuilder.stripAnsi(raw);
+    final lines = clean
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty && !l.startsWith('ERROR: logging before'))
+        .toList();
+    for (final line in lines) {
+      final m = _signedInRe.firstMatch(line);
+      if (m != null) {
+        return AgyAccountInfo(
+          signedIn: true,
+          email: m.group(1)?.trim() ?? '',
+          method: m.group(2)?.trim() ?? '',
+          rawStatus: line,
+          checkedAt: ts,
+        );
+      }
+    }
+    final joined = lines.join(' ').trim();
+    final lower = joined.toLowerCase();
+    if (lower.contains('not signed in') ||
+        lower.contains('not logged in') ||
+        lower.contains('signed out')) {
+      return AgyAccountInfo(
+        signedIn: false,
+        rawStatus: 'Вход не выполнен',
+        checkedAt: ts,
+      );
+    }
+    return AgyAccountInfo(
+      signedIn: false,
+      rawStatus: joined.isEmpty ? 'Статус аккаунта неизвестен' : joined,
+      checkedAt: ts,
+    );
+  }
+}
+
 class CliAgentCommandBuilder {
   static final _ansiRe = RegExp(r'\x1B\[[0-9;?]*[ -/]*[@-~]');
 

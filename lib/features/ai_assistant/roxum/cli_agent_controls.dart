@@ -1,14 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/core/services/cli_installer_service.dart';
+import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/cli_agent_config.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
 import 'package:quantum_ide/features/terminal/presentation/notifiers/terminal_tabs_notifier.dart';
 import 'package:quantum_ide/shared/providers/panel_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Top composer bar shown instead of the Roxum API model pill and stale Roxum
 /// context bar whenever an external CLI agent (`agy`, `claude`, `dsh`) is active.
@@ -74,6 +77,10 @@ class CliAgentTopBar extends ConsumerWidget {
                 child: Text(
                   [
                     kind.title,
+                    if (kind == AgentKind.antigravity &&
+                        chatState.agyAccount?.signedIn == true &&
+                        chatState.agyAccount!.email.isNotEmpty)
+                      chatState.agyAccount!.email,
                     if (config.effort != 'default' &&
                         (kind == AgentKind.antigravity ||
                             kind == AgentKind.claudeCode))
@@ -455,7 +462,6 @@ class _AgyQuotaStrip extends StatelessWidget {
     );
   }
 }
-
 class _QuotaMiniChip extends StatelessWidget {
   final AgyQuotaBucket bucket;
   final Color textColor;
@@ -537,7 +543,7 @@ Future<void> showAgyQuotaSheet({
     ),
     builder: (ctx) {
       return Consumer(
-        builder: (context, modalRef, _) {
+        builder: (modalCtx, modalRef, _) {
           final st = modalRef.watch(roxumChatProvider);
           final quota = st.agyQuota;
           final loading = st.isLoadingAgyQuota;
@@ -754,6 +760,24 @@ Future<void> showAgyQuotaSheet({
                     spacing: 8,
                     runSpacing: 8,
                     children: [
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          if (!context.mounted) return;
+                          showAgyAccountSheet(
+                            context: context,
+                            ref: ref,
+                            accentColor: accentColor,
+                          );
+                        },
+                        icon: const Icon(LucideIcons.user, size: 14),
+                        label: Text(
+                          st.agyAccount?.signedIn == true &&
+                                  st.agyAccount!.email.isNotEmpty
+                              ? st.agyAccount!.email
+                              : 'Аккаунт / Войти',
+                        ),
+                      ),
                       OutlinedButton.icon(
                         onPressed: () {
                           _openCliInTerminal(
@@ -1297,7 +1321,10 @@ class _CliAgentSettingsSheetBodyState
       await Future.wait([
         verFuture,
         toolsFuture,
-        if (widget.kind == AgentKind.antigravity) notifier.refreshAgyQuota(),
+        if (widget.kind == AgentKind.antigravity) ...[
+          notifier.refreshAgyQuota(),
+          notifier.refreshAgyAccount(),
+        ],
       ]);
     } finally {
       if (mounted) setState(() => _loadingTools = false);
@@ -1459,6 +1486,64 @@ class _CliAgentSettingsSheetBodyState
                 ),
               ),
               if (kind == AgentKind.antigravity) ...[
+                const SizedBox(height: 8),
+                Builder(
+                  builder: (_) {
+                    final acc = chatState.agyAccount;
+                    final signedIn = acc?.signedIn == true;
+                    final accColor = signedIn
+                        ? const Color(0xFF22C55E)
+                        : const Color(0xFFF59E0B);
+                    final accSubtitle = chatState.isLoadingAgyAccount && acc == null
+                        ? 'Проверяю статус входа…'
+                        : signedIn
+                        ? [
+                            acc!.email,
+                            if (acc.method.isNotEmpty) acc.method,
+                          ].join(' · ')
+                        : (acc?.rawStatus.isNotEmpty == true
+                              ? acc!.rawStatus
+                              : 'Не выполнен вход — нажмите для входа по коду');
+                    return ListTile(
+                      dense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(
+                          color: accColor.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      tileColor: accColor.withValues(alpha: 0.08),
+                      leading: Icon(
+                        signedIn ? LucideIcons.user : LucideIcons.key_round,
+                        size: 16,
+                        color: accColor,
+                      ),
+                      title: const Text(
+                        'Аккаунт Antigravity (Google)',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        accSubtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: signedIn ? accColor : null,
+                        ),
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+                      onTap: () => showAgyAccountSheet(
+                        context: context,
+                        ref: ref,
+                        accentColor: widget.accentColor,
+                      ),
+                    );
+                  },
+                ),
                 const SizedBox(height: 8),
                 Builder(
                   builder: (_) {
@@ -1896,6 +1981,566 @@ class _CliAgentSettingsSheetBodyState
                       label: const Text('Открыть settings.yaml'),
                     ),
                 ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> showAgyAccountSheet({
+  required BuildContext context,
+  required WidgetRef ref,
+  required Color accentColor,
+}) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (ctx) => _AgyAccountSheetBody(accentColor: accentColor),
+  );
+}
+
+class _AgyAccountSheetBody extends ConsumerStatefulWidget {
+  final Color accentColor;
+
+  const _AgyAccountSheetBody({required this.accentColor});
+
+  @override
+  ConsumerState<_AgyAccountSheetBody> createState() =>
+      _AgyAccountSheetBodyState();
+}
+
+class _AgyAccountSheetBodyState extends ConsumerState<_AgyAccountSheetBody> {
+  final TextEditingController _codeCtrl = TextEditingController();
+  StreamingCommand? _loginHandle;
+  bool _startingLogin = false;
+  bool _sendingCode = false;
+  bool _loggingOut = false;
+  String? _authUrl;
+  String? _loginResult;
+  bool _loginSuccess = false;
+  final List<String> _logLines = [];
+  final StringBuffer _urlScanBuf = StringBuffer();
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(ref.read(roxumChatProvider.notifier).refreshAgyAccount());
+  }
+
+  @override
+  void dispose() {
+    _loginHandle?.cancel();
+    _codeCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _startLoginFlow({required bool logoutFirst}) async {
+    if (_startingLogin || _loginHandle != null) return;
+    final notifier = ref.read(roxumChatProvider.notifier);
+    setState(() {
+      _startingLogin = true;
+      _authUrl = null;
+      _loginResult = null;
+      _loginSuccess = false;
+      _logLines.clear();
+      _urlScanBuf.clear();
+      _codeCtrl.clear();
+    });
+    try {
+      if (logoutFirst) {
+        final msg = await notifier.logoutAgyAccount();
+        if (!mounted) return;
+        if (msg.isNotEmpty) {
+          setState(() => _logLines.add(msg));
+        }
+      }
+      final handle = notifier.startAgyLoginNoBrowser(
+        onLine: (line, {bool isError = false, bool replace = false}) {
+          final clean = CliAgentCommandBuilder.stripAnsi(line).trim();
+          if (clean.isEmpty || clean.startsWith('ERROR: logging before')) {
+            return;
+          }
+          if (!mounted) return;
+          setState(() {
+            _urlScanBuf.writeln(clean);
+            _authUrl ??= AgyAccountInfo.extractAuthUrl(_urlScanBuf.toString());
+            if (replace && _logLines.isNotEmpty) {
+              _logLines[_logLines.length - 1] = clean;
+            } else {
+              _logLines.add(clean);
+              if (_logLines.length > 20) _logLines.removeAt(0);
+            }
+          });
+        },
+      );
+      setState(() {
+        _loginHandle = handle;
+        _startingLogin = false;
+      });
+      final code = await handle.exitCode;
+      if (!mounted) return;
+      final ok = code == 0;
+      setState(() {
+        _loginHandle = null;
+        _sendingCode = false;
+        _loginSuccess = ok;
+        _loginResult = ok
+            ? 'Вход выполнен успешно! Обновляю аккаунт и квоту…'
+            : (code == 130
+                  ? 'Вход отменён.'
+                  : 'Процесс входа завершился с кодом $code.');
+      });
+      if (ok) {
+        await Future.wait([
+          notifier.refreshAgyAccount(),
+          notifier.refreshAgyQuota(force: true),
+          notifier.refreshCliModels(AgentKind.antigravity),
+        ]);
+      } else {
+        unawaited(notifier.refreshAgyAccount());
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _startingLogin = false;
+        _loginHandle = null;
+        _loginSuccess = false;
+        _loginResult = 'Ошибка запуска входа: $e';
+      });
+    }
+  }
+
+  Future<void> _submitCode() async {
+    final handle = _loginHandle;
+    final code = _codeCtrl.text.trim();
+    if (handle == null || code.isEmpty || _sendingCode) return;
+    setState(() => _sendingCode = true);
+    final sent = await handle.writeStdin(code, closeAfter: false);
+    if (!mounted) return;
+    setState(() {
+      _sendingCode = false;
+      if (sent) {
+        _logLines.add('Код отправлен, проверяю авторизацию…');
+      } else {
+        _loginResult = 'Не удалось отправить код в процесс agy.';
+      }
+    });
+  }
+
+  Future<void> _logout() async {
+    if (_loggingOut) return;
+    setState(() {
+      _loggingOut = true;
+      _loginResult = null;
+      _loginSuccess = false;
+    });
+    try {
+      await _loginHandle?.cancel();
+      _loginHandle = null;
+      final msg = await ref.read(roxumChatProvider.notifier).logoutAgyAccount();
+      if (!mounted) return;
+      setState(() {
+        _authUrl = null;
+        _loginResult = msg.isNotEmpty ? msg : 'Выход из аккаунта выполнен.';
+      });
+    } finally {
+      if (mounted) setState(() => _loggingOut = false);
+    }
+  }
+
+  Future<void> _openAuthUrl() async {
+    final raw = _authUrl;
+    if (raw == null || raw.isEmpty) return;
+    final uri = Uri.tryParse(raw);
+    if (uri == null) return;
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Не удалось открыть браузер — скопируйте ссылку вручную'),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final st = ref.watch(roxumChatProvider);
+    final notifier = ref.read(roxumChatProvider.notifier);
+    final acc = st.agyAccount;
+    final signedIn = acc?.signedIn == true;
+    final loginActive = _loginHandle != null;
+    final statusColor = signedIn
+        ? const Color(0xFF22C55E)
+        : const Color(0xFFF59E0B);
+    final height = MediaQuery.sizeOf(context).height;
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: height * 0.85),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.onSurface.withValues(alpha: 0.25),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      signedIn ? LucideIcons.user : LucideIcons.key_round,
+                      size: 18,
+                      color: statusColor,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Аккаунт Antigravity CLI',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          st.isLoadingAgyAccount
+                              ? 'Проверяю agy login --status…'
+                              : (signedIn
+                                    ? 'Вход выполнен'
+                                    : 'Вход не выполнен'),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: scheme.onSurface.withValues(alpha: 0.6),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Проверить статус',
+                    onPressed: st.isLoadingAgyAccount
+                        ? null
+                        : () => notifier.refreshAgyAccount(),
+                    icon: st.isLoadingAgyAccount
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(LucideIcons.refresh_cw, size: 16),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: statusColor.withValues(alpha: 0.35)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      signedIn ? acc!.email : 'Нет активного аккаунта',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: signedIn ? statusColor : scheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      signedIn
+                          ? (acc!.method.isNotEmpty
+                                ? acc.method
+                                : 'Google OAuth')
+                          : (acc?.rawStatus ??
+                                'Войдите через ссылку и код подтверждения.'),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: scheme.onSurface.withValues(alpha: 0.68),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  FilledButton.icon(
+                    onPressed: (_startingLogin || loginActive || _loggingOut)
+                        ? null
+                        : () => _startLoginFlow(logoutFirst: signedIn),
+                    icon: const Icon(LucideIcons.key_round, size: 14),
+                    label: Text(
+                      signedIn
+                          ? 'Сменить аккаунт (по коду)'
+                          : 'Войти по ссылке и коду',
+                    ),
+                  ),
+                  if (signedIn)
+                    OutlinedButton.icon(
+                      onPressed: (_loggingOut || _startingLogin)
+                          ? null
+                          : _logout,
+                      icon: const Icon(LucideIcons.log_out, size: 14),
+                      label: const Text('Выйти'),
+                    ),
+                  if (loginActive)
+                    OutlinedButton(
+                      onPressed: () {
+                        _loginHandle?.cancel();
+                        setState(() {
+                          _loginHandle = null;
+                          _loginResult = 'Вход отменён.';
+                        });
+                      },
+                      child: const Text('Отменить вход'),
+                    ),
+                ],
+              ),
+              if (_startingLogin || loginActive) ...[
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: scheme.onSurface.withValues(alpha: 0.04),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: widget.accentColor.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_authUrl == null) ...[
+                        Row(
+                          children: [
+                            const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Получаю ссылку для входа (agy login --no-browser)…',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: scheme.onSurface.withValues(alpha: 0.72),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ] else ...[
+                        const Text(
+                          '1. Перейдите по ссылке и подтвердите вход:',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        SelectableText(
+                          _authUrl!,
+                          maxLines: 3,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontFamily: 'monospace',
+                            color: widget.accentColor,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            FilledButton.tonalIcon(
+                              onPressed: _openAuthUrl,
+                              icon: const Icon(
+                                LucideIcons.external_link,
+                                size: 14,
+                              ),
+                              label: const Text('Открыть ссылку'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                Clipboard.setData(
+                                  ClipboardData(text: _authUrl!),
+                                );
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Ссылка скопирована'),
+                                    duration: Duration(seconds: 2),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(LucideIcons.copy, size: 14),
+                              label: const Text('Копировать'),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      const Text(
+                        '2. Вставьте код подтверждения из браузера:',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _codeCtrl,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontFamily: 'monospace',
+                              ),
+                              decoration: InputDecoration(
+                                isDense: true,
+                                hintText: 'Код авторизации',
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 9,
+                                ),
+                                suffixIcon: IconButton(
+                                  tooltip: 'Вставить из буфера',
+                                  onPressed: () async {
+                                    final clip = await Clipboard.getData(
+                                      Clipboard.kTextPlain,
+                                    );
+                                    if (clip?.text != null && mounted) {
+                                      _codeCtrl.text = clip!.text!.trim();
+                                    }
+                                  },
+                                  icon: const Icon(
+                                    LucideIcons.clipboard_paste,
+                                    size: 16,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton(
+                            onPressed: (!loginActive || _sendingCode)
+                                ? null
+                                : _submitCode,
+                            child: _sendingCode
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('Войти'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (_loginResult != null) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: (_loginSuccess
+                            ? const Color(0xFF22C55E)
+                            : const Color(0xFFF59E0B))
+                        .withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    _loginResult!,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: _loginSuccess
+                          ? const Color(0xFF22C55E)
+                          : const Color(0xFFF59E0B),
+                    ),
+                  ),
+                ),
+              ],
+              if (_logLines.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: scheme.onSurface.withValues(alpha: 0.05),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    _logLines.join('\n'),
+                    maxLines: 8,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () {
+                  _openCliInTerminal(
+                    ref,
+                    AgentKind.antigravity,
+                    'agy login --no-browser',
+                  );
+                  Navigator.pop(context);
+                },
+                icon: const Icon(LucideIcons.terminal, size: 14),
+                label: const Text('Открыть agy login в терминале'),
               ),
             ],
           ),

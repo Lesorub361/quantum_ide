@@ -457,6 +457,8 @@ class RoxumChatState {
   final bool isLoadingCliModels;
   final AgyQuotaSnapshot? agyQuota;
   final bool isLoadingAgyQuota;
+  final AgyAccountInfo? agyAccount;
+  final bool isLoadingAgyAccount;
   final List<RoxumQueuedPrompt> queue;
 
   /// Smart Model Router setting for read-only subagents:
@@ -493,6 +495,8 @@ class RoxumChatState {
     this.isLoadingCliModels = false,
     this.agyQuota,
     this.isLoadingAgyQuota = false,
+    this.agyAccount,
+    this.isLoadingAgyAccount = false,
     this.queue = const [],
     this.subagentModelId = 'auto',
     this.metadataRevision = 0,
@@ -525,7 +529,10 @@ class RoxumChatState {
     Map<String, List<CliAgentModelInfo>>? cliDiscoveredModels,
     bool? isLoadingCliModels,
     AgyQuotaSnapshot? agyQuota,
+    bool clearAgyQuota = false,
     bool? isLoadingAgyQuota,
+    AgyAccountInfo? agyAccount,
+    bool? isLoadingAgyAccount,
     List<RoxumQueuedPrompt>? queue,
     String? subagentModelId,
     int? metadataRevision,
@@ -550,8 +557,10 @@ class RoxumChatState {
       cliAgentConfigs: cliAgentConfigs ?? this.cliAgentConfigs,
       cliDiscoveredModels: cliDiscoveredModels ?? this.cliDiscoveredModels,
       isLoadingCliModels: isLoadingCliModels ?? this.isLoadingCliModels,
-      agyQuota: agyQuota ?? this.agyQuota,
+      agyQuota: clearAgyQuota ? null : (agyQuota ?? this.agyQuota),
       isLoadingAgyQuota: isLoadingAgyQuota ?? this.isLoadingAgyQuota,
+      agyAccount: agyAccount ?? this.agyAccount,
+      isLoadingAgyAccount: isLoadingAgyAccount ?? this.isLoadingAgyAccount,
       queue: queue ?? this.queue,
       subagentModelId: subagentModelId ?? this.subagentModelId,
       metadataRevision: metadataRevision ?? this.metadataRevision,
@@ -742,6 +751,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     }
     if (kind == AgentKind.antigravity) {
       unawaited(refreshAgyQuota());
+      unawaited(refreshAgyAccount());
     }
   }
 
@@ -882,6 +892,64 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     } finally {
       state = state.copyWith(isLoadingAgyQuota: false);
     }
+  }
+
+  Future<AgyAccountInfo?> refreshAgyAccount() async {
+    if (state.isLoadingAgyAccount) return state.agyAccount;
+    state = state.copyWith(isLoadingAgyAccount: true);
+    try {
+      final runtime = ref.read(runtimeServiceProvider);
+      final out = await runtime.runCommand(
+        '${CliAgentCommandBuilder.baseEnvExport} && agy login --status 2>&1',
+        timeout: const Duration(seconds: 15),
+        throwOnError: false,
+      );
+      final info = AgyAccountInfo.parse(out);
+      state = state.copyWith(agyAccount: info);
+      return info;
+    } catch (e) {
+      final errInfo = AgyAccountInfo(
+        signedIn: false,
+        rawStatus: 'Ошибка проверки аккаунта: $e',
+        checkedAt: DateTime.now(),
+      );
+      state = state.copyWith(agyAccount: errInfo);
+      return errInfo;
+    } finally {
+      state = state.copyWith(isLoadingAgyAccount: false);
+    }
+  }
+
+  Future<String> logoutAgyAccount() async {
+    final runtime = ref.read(runtimeServiceProvider);
+    final out = await runtime.runCommand(
+      '${CliAgentCommandBuilder.baseEnvExport} && agy logout 2>&1',
+      timeout: const Duration(seconds: 15),
+      throwOnError: false,
+    );
+    resetCliSession(AgentKind.antigravity);
+    state = state.copyWith(
+      clearAgyQuota: true,
+      agyAccount: AgyAccountInfo(
+        signedIn: false,
+        rawStatus: 'Выход выполнен',
+        checkedAt: DateTime.now(),
+      ),
+    );
+    return CliAgentCommandBuilder.stripAnsi(out).trim();
+  }
+
+  /// Launches `agy login --no-browser` with stdin kept open so the UI can
+  /// display the OAuth URL and submit the verification code directly.
+  StreamingCommand startAgyLoginNoBrowser({
+    required void Function(String line, {bool isError, bool replace}) onLine,
+  }) {
+    final runtime = ref.read(runtimeServiceProvider);
+    return runtime.runCommandStream(
+      '${CliAgentCommandBuilder.baseEnvExport} && agy login --no-browser',
+      keepStdinOpen: true,
+      onLine: onLine,
+    );
   }
 
   Future<CliToolsSnapshot> loadCliTools(AgentKind kind) async {

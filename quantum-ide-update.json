@@ -1,25 +1,25 @@
 {
-  "versionCode": 9103,
-  "versionName": "2.9.13",
-  "notes": "## 2.9.13 — Фикс сборки CI, баги установщика CLI, обновление dsh + Gemini/OpenCode/Codex\n- **Фикс сборки CI (Web/Linux/Android/Desktop)**: исправлен `GitStatus.branch` → `GitStatus.currentBranch` в `terminal_panel_content.dart` (ошибка пришла из `v2.9.10`).\n- **Новые CLI-агенты в чате и Пакетах**: добавлены **Gemini CLI (`gemini`)**, **OpenCode CLI (`opencode`)** и **Codex CLI (`codex`)** с поддержкой `stream-json`/`--format json`/`--json`, карточек инструментов, продолжения сессий, режимов разрешений и npm-обновлений.\n- **Фиксы `cli_installer_service.dart`**: убрана ложная пометка неустановленных CLI как установленных в PRoot; исправлен устаревший маркер Claude `'0.2.32'` (теперь определяется реальная версия с фолбэком `2.1.296`); выровнена версия `dsh` (`0.2.2-rc.5`).\n- **Улучшения `dsh` (DeepSeek Harness)**: добавлены `--mode`, `--session-id`, `--json` (с авто-фолбэком при отказе старой сборки) и исправлен `dsh --profile headless --dump-config`.\n- Включает все изменения `v2.9.11` (парсер `agy 1.6.4`) и `v2.9.12` (живая полоска и шторка квоты `agy usage --json`).",
+  "versionCode": 9104,
+  "versionName": "2.9.14",
+  "notes": "## 2.9.14 — Аккаунт Antigravity CLI, смена аккаунта и вход по ссылке и коду\n- **Показ активного аккаунта `agy`**: email из `agy login --status` отображается в верхней полоске чата, карточке «Аккаунт Antigravity (Google)» в «Опциях» и в шторке квоты.\n- **Вход и смена аккаунта прямо в интерфейсе**: новая шторка `showAgyAccountSheet` запускает `agy login --no-browser` с открытым `stdin` (`StreamingCommand.writeStdin`), выводит кликабельную ссылку OAuth (`Открыть ссылку` / `Копировать`), поле вставки кода подтверждения из браузера с кнопкой «Вставить» и автоматически обновляет аккаунт, квоту и список моделей после успешного входа.\n- **Выход из аккаунта**: кнопка «Выйти» вызывает `agy logout`, сбрасывает старую квоту и ID сессии CLI.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.13/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.14/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.13/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.14/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.13/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.14/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.13/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.14/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }

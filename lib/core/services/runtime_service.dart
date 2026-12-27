@@ -912,14 +912,24 @@ class RuntimeService extends ChangeNotifier {
   /// true for progress updates (text after a carriage return) that should
   /// overwrite the previous progress line instead of being appended.
   /// [stdinData] (optional) is written to stdin right after start (e.g. sudo password).
+  /// Set [keepStdinOpen] to true when the caller plans to send interactive input
+  /// later via [StreamingCommand.writeStdin] (e.g. `agy login --no-browser`).
   StreamingCommand runCommandStream(
     String command, {
     String? workingDirectory,
     required void Function(String line, {bool isError, bool replace}) onLine,
     String? stdinData,
+    bool keepStdinOpen = false,
   }) {
     final handle = StreamingCommand._();
-    handle._exitCode = _startStreaming(handle, command, workingDirectory, onLine, stdinData);
+    handle._exitCode = _startStreaming(
+      handle,
+      command,
+      workingDirectory,
+      onLine,
+      stdinData,
+      keepStdinOpen: keepStdinOpen,
+    );
     return handle;
   }
 
@@ -928,8 +938,9 @@ class RuntimeService extends ChangeNotifier {
     String command,
     String? workingDirectory,
     void Function(String line, {bool isError, bool replace}) onLine,
-    String? stdinData,
-  ) async {
+    String? stdinData, {
+    bool keepStdinOpen = false,
+  }) async {
     Process process;
     if (Platform.isAndroid || Platform.isIOS) {
       final initHost = p.join(_filesDir, 'bin', 'init-host');
@@ -971,7 +982,9 @@ class RuntimeService extends ChangeNotifier {
     }
     try {
       await process.stdin.flush();
-      await process.stdin.close();
+      if (!keepStdinOpen) {
+        await process.stdin.close();
+      }
     } catch (_) {}
 
     final outDone = _pipeLines(process.stdout, (l, {bool replace = false}) => onLine(l, isError: false, replace: replace));
@@ -5375,6 +5388,22 @@ class StreamingCommand {
 
   /// Alias for cancel()
   Future<void> kill() => cancel();
+
+  /// Sends a single line to the running process's stdin (requires `keepStdinOpen: true`).
+  Future<bool> writeStdin(String line, {bool closeAfter = false}) async {
+    final proc = _process;
+    if (proc == null || _cancelled) return false;
+    try {
+      proc.stdin.writeln(line);
+      await proc.stdin.flush();
+      if (closeAfter) {
+        await proc.stdin.close();
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   /// Stops the command, including child processes (apt, npm, curl…).
   Future<void> cancel() async {
