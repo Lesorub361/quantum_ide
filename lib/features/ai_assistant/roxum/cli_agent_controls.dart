@@ -1222,7 +1222,7 @@ Future<void> showCliPermissionPickerSheet({
                   AgentKind.claudeCode =>
                     'Передаётся как --permission-mode в Claude Code CLI.',
                   AgentKind.deepseekHarness =>
-                    'Передаётся как --mode (danger-full-access / workspace-write / read-only) в dsh --profile headless; при отказе старой сборки сработает фолбэк.',
+                    'Передаётся как --permission-mode <preset> --approval-policy never в dsh 0.3.0-rc.5 (--profile headless). Модель задаётся в ~/.dsh/settings.yaml.',
                   AgentKind.geminiCli =>
                     'Передаётся как --yolo / --approval-mode auto_edit / --approval-mode plan / --sandbox в Gemini CLI.',
                   AgentKind.opencode =>

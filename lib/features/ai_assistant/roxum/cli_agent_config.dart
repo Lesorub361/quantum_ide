@@ -1288,19 +1288,21 @@ class CliAgentCommandBuilder {
     required bool minimalFallback,
   }) {
     // Launcher flags (--profile / --patch) must appear BEFORE inner app args.
+    // Verified against @deepseek-ai/dsh@0.3.0-rc.5 --profile headless --help:
+    // supports --json, --session-id, --permission-mode, --approval-policy, --add-dir
+    // (no inline --model flag).
     final hasProfile = RegExp(r'(^|\s)--profile(\s|=)').hasMatch(extra);
     final args = <String>[
       if (!hasProfile) '--profile headless',
       if (extra.isNotEmpty) extra,
       if (!minimalFallback) ...[
         if (config.useStreamJson) '--json',
-        '--mode ${config.permissionMode.toDshMode()}',
+        '--permission-mode ${config.permissionMode.toDshMode()}',
+        '--approval-policy never',
         if (config.continueSession &&
             sessionId != null &&
             sessionId.trim().isNotEmpty)
           '--session-id ${shellQuote(sessionId.trim())}',
-        if (config.model.trim().isNotEmpty)
-          '--model ${shellQuote(config.model.trim())}',
       ],
       quotedPrompt,
     ];
@@ -1437,7 +1439,8 @@ class CliAgentCommandBuilder {
         lower.contains('session not found') ||
         lower.contains('no such conversation') ||
         lower.contains('failed to resume') ||
-        lower.contains('invalid conversation');
+        lower.contains('invalid conversation') ||
+        lower.contains('unknown session');
   }
 }
 
