@@ -127,11 +127,90 @@ enum CliPermissionMode {
   };
 }
 
+class CliAgentModelVariant {
+  final CliAgentModelInfo model;
+  final String mode;
+
+  const CliAgentModelVariant({required this.model, required this.mode});
+}
+
+class CliAgentModelGroup {
+  final String baseLabel;
+  final List<CliAgentModelVariant> variants;
+
+  const CliAgentModelGroup({required this.baseLabel, required this.variants});
+
+  CliAgentModelInfo get primary => variants.first.model;
+  bool get hasModes => variants.length > 1;
+}
+
 class CliAgentModelInfo {
   final String id;
   final String label;
 
   const CliAgentModelInfo({required this.id, required this.label});
+
+  static final _modeSuffixRe = RegExp(r'^(.+?)\s*\(([^)]+)\)\s*$');
+
+  static int _modeRank(String mode) {
+    switch (mode.trim().toLowerCase()) {
+      case 'low':
+        return 0;
+      case 'medium':
+        return 1;
+      case 'high':
+        return 2;
+      case 'xhigh':
+        return 3;
+      case 'max':
+        return 4;
+      case 'carbon':
+        return 5;
+      case 'neon':
+        return 6;
+      default:
+        return 10;
+    }
+  }
+
+  /// Groups variants sharing the same base model label (e.g.
+  /// `Gemini Neon (Low/Medium/High/XHigh)`) into a single card with mode chips.
+  static List<CliAgentModelGroup> groupModels(List<CliAgentModelInfo> models) {
+    final buckets = <String, List<CliAgentModelVariant>>{};
+    final labels = <String, String>{};
+    for (final m in models) {
+      final match = _modeSuffixRe.firstMatch(m.label.trim());
+      if (match != null) {
+        final base = match.group(1)!.trim();
+        final mode = match.group(2)!.trim();
+        final key = base.toLowerCase();
+        labels.putIfAbsent(key, () => base);
+        buckets.putIfAbsent(key, () => []).add(
+              CliAgentModelVariant(model: m, mode: mode),
+            );
+      } else {
+        final key = m.label.trim().toLowerCase();
+        labels.putIfAbsent(key, () => m.label.trim());
+        buckets.putIfAbsent(key, () => []).add(
+              CliAgentModelVariant(model: m, mode: ''),
+            );
+      }
+    }
+    final groups = <CliAgentModelGroup>[];
+    for (final entry in buckets.entries) {
+      final list = entry.value;
+      if (list.length > 1) {
+        list.sort((a, b) => _modeRank(a.mode).compareTo(_modeRank(b.mode)));
+      }
+      groups.add(
+        CliAgentModelGroup(
+          baseLabel: labels[entry.key] ?? entry.key,
+          variants: list,
+        ),
+      );
+    }
+    return groups;
+  }
 
   /// Returns an empty list so models always come dynamically from the CLI
   /// (`agy models`, `opencode models`, `gemini --list-models`) or from a

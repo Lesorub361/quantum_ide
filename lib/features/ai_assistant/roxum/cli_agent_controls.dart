@@ -7,8 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/core/services/cli_installer_service.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
+import 'package:quantum_ide/core/services/workspace_service.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/ai_brand_icon.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/cli_agent_config.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/cli_builtin_mcp_bridge.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
 import 'package:quantum_ide/features/terminal/presentation/notifiers/terminal_tabs_notifier.dart';
@@ -247,10 +250,18 @@ class CliAgentTopBar extends ConsumerWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          LucideIcons.cpu,
-                          size: 12.5,
-                          color: kind.brandColor,
+                        AiBrandLogo(
+                          spec: AiBrandResolver.resolveModel(
+                            modelId: config.model.isNotEmpty
+                                ? config.model
+                                : kind.command,
+                            name: modelLabel,
+                            provider:
+                                notifier.cliProviderFor(kind)?.kind ??
+                                kind.stableId,
+                          ),
+                          size: 16,
+                          circularFrame: false,
                         ),
                         const SizedBox(width: 5),
                         Flexible(
@@ -1138,48 +1149,191 @@ Future<void> showCliModelPickerSheet({
                               ),
                             ),
                           ),
-                        for (final m in [
-                          ...models.where((x) => x.id == cfg.model),
-                          ...models.where((x) => x.id != cfg.model),
-                        ])
-                          ListTile(
-                            dense: true,
-                            selected: cfg.model == m.id,
-                            selectedTileColor: accentColor.withValues(alpha: 0.08),
-                            leading: Icon(
-                              LucideIcons.cpu,
-                              size: 16,
-                              color: scheme.onSurface.withValues(alpha: 0.7),
+                        for (final grp in () {
+                          final allGroups = CliAgentModelInfo.groupModels(models);
+                          return [
+                            ...allGroups.where(
+                              (g) => g.variants.any((v) => v.model.id == cfg.model),
                             ),
-                            title: Text(
-                              m.label,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
+                            ...allGroups.where(
+                              (g) => !g.variants.any((v) => v.model.id == cfg.model),
+                            ),
+                          ];
+                        }())
+                          if (!grp.hasModes)
+                            ListTile(
+                              dense: true,
+                              selected: cfg.model == grp.primary.id,
+                              selectedTileColor: accentColor.withValues(alpha: 0.08),
+                              leading: AiBrandLogo(
+                                spec: AiBrandResolver.resolveModel(
+                                  modelId: grp.primary.id,
+                                  name: grp.primary.label,
+                                  provider:
+                                      notifier.cliProviderFor(kind)?.kind ??
+                                      kind.stableId,
+                                ),
+                                size: 24,
                               ),
-                            ),
-                            subtitle: Text(
-                              m.id,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: scheme.onSurface.withValues(alpha: 0.55),
+                              title: Text(
+                                grp.primary.label,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
+                              subtitle: Text(
+                                grp.primary.id,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: scheme.onSurface.withValues(alpha: 0.55),
+                                ),
+                              ),
+                              trailing: cfg.model == grp.primary.id
+                                  ? Icon(
+                                      LucideIcons.circle_check,
+                                      size: 18,
+                                      color: accentColor,
+                                    )
+                                  : null,
+                              onTap: () {
+                                notifier.updateCliAgentConfig(
+                                  kind,
+                                  cfg.copyWith(model: grp.primary.id),
+                                );
+                                Navigator.pop(ctx);
+                              },
+                            )
+                          else
+                            Builder(
+                              builder: (_) {
+                                final activeVariant = grp.variants
+                                    .where((v) => v.model.id == cfg.model)
+                                    .firstOrNull;
+                                final isGroupSelected = activeVariant != null;
+                                return Container(
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 4,
+                                  ),
+                                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
+                                  decoration: BoxDecoration(
+                                    color: isGroupSelected
+                                        ? accentColor.withValues(alpha: 0.08)
+                                        : scheme.onSurface.withValues(alpha: 0.03),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: isGroupSelected
+                                          ? accentColor.withValues(alpha: 0.45)
+                                          : scheme.onSurface.withValues(alpha: 0.09),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(8),
+                                        onTap: () {
+                                          final pick =
+                                              activeVariant?.model ??
+                                              grp.variants.first.model;
+                                          notifier.updateCliAgentConfig(
+                                            kind,
+                                            cfg.copyWith(model: pick.id),
+                                          );
+                                          Navigator.pop(ctx);
+                                        },
+                                        child: Row(
+                                          children: [
+                                            AiBrandLogo(
+                                              spec: AiBrandResolver.resolveModel(
+                                                modelId: grp.primary.id,
+                                                name: grp.baseLabel,
+                                                provider:
+                                                    notifier
+                                                        .cliProviderFor(kind)
+                                                        ?.kind ??
+                                                    kind.stableId,
+                                              ),
+                                              size: 24,
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    grp.baseLabel,
+                                                    style: const TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight: FontWeight.w700,
+                                                    ),
+                                                  ),
+                                                  Text(
+                                                    '${grp.variants.length} реж.${isGroupSelected ? ' · активен: ${activeVariant.mode}' : ''}',
+                                                    style: TextStyle(
+                                                      fontSize: 10.5,
+                                                      color: isGroupSelected
+                                                          ? accentColor
+                                                          : scheme.onSurface
+                                                                .withValues(
+                                                                  alpha: 0.55,
+                                                                ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            if (isGroupSelected)
+                                              Icon(
+                                                LucideIcons.circle_check,
+                                                size: 18,
+                                                color: accentColor,
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        children: [
+                                          for (final v in grp.variants)
+                                            ChoiceChip(
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              materialTapTargetSize:
+                                                  MaterialTapTargetSize
+                                                      .shrinkWrap,
+                                              label: Text(
+                                                v.mode.isEmpty
+                                                    ? v.model.id
+                                                    : v.mode,
+                                                style: const TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                              selected:
+                                                  cfg.model == v.model.id,
+                                              onSelected: (_) {
+                                                notifier.updateCliAgentConfig(
+                                                  kind,
+                                                  cfg.copyWith(
+                                                    model: v.model.id,
+                                                  ),
+                                                );
+                                                Navigator.pop(ctx);
+                                              },
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
                             ),
-                            trailing: cfg.model == m.id
-                                ? Icon(
-                                    LucideIcons.circle_check,
-                                    size: 18,
-                                    color: accentColor,
-                                  )
-                                : null,
-                            onTap: () {
-                              notifier.updateCliAgentConfig(
-                                kind,
-                                cfg.copyWith(model: m.id),
-                              );
-                              Navigator.pop(ctx);
-                            },
-                          ),
                       ],
                     ),
                   ),
@@ -1533,7 +1687,15 @@ class _CliAgentSettingsSheetBodyState
                     color: scheme.onSurface.withValues(alpha: 0.1),
                   ),
                 ),
-                leading: Icon(LucideIcons.cpu, size: 16, color: kind.brandColor),
+                leading: AiBrandLogo(
+                  spec: AiBrandResolver.resolveModel(
+                    modelId: cfg.model.isNotEmpty ? cfg.model : kind.command,
+                    name: cfg.model,
+                    provider:
+                        notifier.cliProviderFor(kind)?.kind ?? kind.stableId,
+                  ),
+                  size: 22,
+                ),
                 title: const Text(
                   'Модель',
                   style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
@@ -1904,6 +2066,48 @@ class _CliAgentSettingsSheetBodyState
                     kind,
                     cfg.copyWith(useStreamJson: v),
                   ),
+                ),
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Встроенные инструменты Quantum IDE (MCP)',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    CliBuiltinMcpBridge.instance.isRunning
+                        ? 'Активно: ${CliBuiltinMcpBridge.instance.endpointUrl} (проекты, чтение, поиск, git)'
+                        : 'Подключить MCP-мост (файлы, поиск, git) в конфиги CLI',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: scheme.onSurface.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  value: CliBuiltinMcpBridge.instance.isRunning,
+                  onChanged: (v) async {
+                    if (v) {
+                      final ws = ref.read(workspaceProvider).currentPath ?? '';
+                      final filesDir = ref.read(runtimeServiceProvider).filesDir;
+                      final updated = await CliBuiltinMcpBridge.instance
+                          .exportToCliConfigs(
+                            workspace: ws,
+                            androidFilesDir: filesDir,
+                          );
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            updated.isEmpty
+                                ? 'MCP-мост запущен: ${CliBuiltinMcpBridge.instance.endpointUrl}'
+                                : 'MCP-мост подключён (${updated.length} конфиг.)',
+                          ),
+                        ),
+                      );
+                    } else {
+                      await CliBuiltinMcpBridge.instance.stop();
+                    }
+                    if (mounted) setState(() {});
+                  },
                 ),
                 SwitchListTile(
                   dense: true,

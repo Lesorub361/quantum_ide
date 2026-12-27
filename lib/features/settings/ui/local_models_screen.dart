@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/app/theme/glass_tokens.dart';
 import 'package:flutter_edge_ai_builtin_ai/flutter_edge_ai_builtin_ai.dart';
 import 'package:quantum_ide/core/services/system_stats_service.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/ai_brand_icon.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/skill_import_tester_sheet.dart';
 import 'package:quantum_ide/features/local_models/data/edge_ai_service.dart';
 import 'package:quantum_ide/features/local_models/data/local_cluster_service.dart';
@@ -1190,13 +1191,16 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
             // Header Row
             Row(
               children: [
-                Icon(
-                  model.type == LocalModelType.imageModel
-                      ? AppIcons.image
-                      : AppIcons.cpu,
-                  size: 18,
-                  color: tokens.accent,
-                ),
+                model.type == LocalModelType.imageModel
+                    ? Icon(AppIcons.image, size: 18, color: tokens.accent)
+                    : AiBrandLogo(
+                        spec: AiBrandResolver.resolveModel(
+                          modelId: model.id,
+                          name: model.name,
+                          isLocal: true,
+                        ),
+                        size: 24,
+                      ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(

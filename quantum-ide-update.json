@@ -1,35 +1,35 @@
 {
-  "versionCode": 9114,
-  "versionName": "2.9.24",
-  "notes": "## 2.9.24 — Новый логотип и карточка устройства в терминале, dsh latest (0.4.0-rc.1+), диагностика agy login\n- **Новый `term-fetch`**: компактный (10 строк) геометрический логотип **Quantum IDE** вместо старого оранжевого круга Ubuntu, ровные колонки, динамические цветные шкалы `RAM`/`Disk`, реальная модель устройства (`ro.product.manufacturer`/`model`), чип (`ro.soc.model`) и `GPU` на ПК.\n- **Актуальный `dsh@latest` (`0.4.0-rc.1`+)**: убрана жёсткая привязка к `0.3.0-rc.5` из установщика и каталога пакетов; на Desktop Linux/macOS установщик теперь автоматически подключает Node 24 LTS через NVM.\n- **Вход в `agy`**: понятное сообщение, если установлена сторонняя обёртка/старая версия `agy` без `login --no-browser` (даже при коде выхода `0`).",
+  "versionCode": 9115,
+  "versionName": "2.9.25",
+  "notes": "## 2.9.25 — Логотипы моделей в CLI и локальных, группировка режимов Antigravity, MCP-мост, фикс init-host\n- **Настоящие логотипы моделей** (`AiBrandLogo` / `AiBrandResolver`): убраны иконки-чипы в пикере моделей CLI, верхней панели CLI, «Опциях» и в карточках локальных моделей (`DeepSeek`, `Qwen`, `Gemma`, `Claude`, `Gemini`, `Llama` и др.).\n- **Группировка моделей CLI с режимами**: 23 строки `agy models` теперь свернуты в 7 карточек (`Gemini Neon`, `Gemini Carbon`, `Gemini Helium`, `Gemini Hydrogen`, `Orchestrator`, `Claude Opus 5.5`, `Claude Sonnet 5.5`) с чипами режимов (`Low`, `Medium`, `High`, `XHigh`, `Carbon`, `Neon`) в 1 тап.\n- **Встроенные инструменты Quantum IDE для CLI**: новый loopback MCP-мост (`CliBuiltinMcpBridge` — `quantum_project_info`, `quantum_list_files`, `quantum_read_file`, `quantum_search_code`, `quantum_git_status`) с тумблером в «Опциях» CLI.\n- **Фикс ошибки `init-host[259]: no closing quote` на Android**: экранирован `tr '\\n' ' '` и добавлена атомарная запись `init-host.tmp` + `rename`.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.24/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.25/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.24/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.25/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.24/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.25/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.24/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.25/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "linux-x64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.24/quantum_ide-linux-x64.tar.gz",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.25/quantum_ide-linux-x64.tar.gz",
       "sha256": "",
       "sizeBytes": 0
     },
     "linux-arm64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.24/quantum_ide-linux-arm64.tar.gz",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.25/quantum_ide-linux-arm64.tar.gz",
       "sha256": "",
       "sizeBytes": 0
     }

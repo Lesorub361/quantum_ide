@@ -1365,8 +1365,10 @@ class RuntimeService extends ChangeNotifier {
       }
 
       final file = File(p.join(binDir.path, 'init-host'));
-      await file.writeAsString(_generateInitHostScript().replaceAll('\r', ''));
-      await Process.run('chmod', ['755', file.path]);
+      final tmpFile = File('${file.path}.tmp');
+      await tmpFile.writeAsString(_generateInitHostScript().replaceAll('\r', ''));
+      await Process.run('chmod', ['755', tmpFile.path]);
+      await tmpFile.rename(file.path);
     } catch (e) {
       debugPrint('Warning: Failed to ensure init-host script: $e');
     }
@@ -3250,7 +3252,7 @@ elif [ -d "/storage/emulated/0/QuantumIDE" ]; then
 fi
 
 if [ -f "\$TMPDIR/proot_binds" ]; then
-    BIND_OVERLAYS=\$(cat "\$TMPDIR/proot_binds" | tr '\n' ' ')
+    BIND_OVERLAYS=\$(cat "\$TMPDIR/proot_binds" | tr '\\n' ' ')
     rm -f "\$TMPDIR/proot_binds"
 fi
 
