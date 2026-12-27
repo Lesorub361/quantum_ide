@@ -74,6 +74,43 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
     }
   }
 
+  /// Converts single ASCII characters sent via soft-keyboard `textInput()`
+  /// (which bypasses `TerminalInputHandler`) when sticky Ctrl/Alt is armed.
+  static String _applyStickyModifiers(
+    String data,
+    ConduitKeyboardController controller,
+  ) {
+    if ((!controller.ctrl && !controller.alt) || data.isEmpty) return data;
+    if (data.length != 1) return data;
+    final code = data.codeUnitAt(0);
+    if (code >= 128) return data;
+    var out = data;
+    if (controller.ctrl) {
+      if ((code >= 0x41 && code <= 0x5A) || (code >= 0x61 && code <= 0x7A)) {
+        out = String.fromCharCode(code & 0x1F);
+      } else if (out == '@' || out == ' ') {
+        out = '\x00';
+      } else if (out == '[') {
+        out = '\x1b';
+      } else if (out == '\\') {
+        out = '\x1c';
+      } else if (out == ']') {
+        out = '\x1d';
+      } else if (out == '^') {
+        out = '\x1e';
+      } else if (out == '_') {
+        out = '\x1f';
+      } else if (out == '?') {
+        out = '\x7f';
+      }
+    }
+    if (controller.alt) {
+      out = '\x1b$out';
+    }
+    controller.clearModifiers();
+    return out;
+  }
+
   Future<void> createNewSession({
     String? title,
     String? workingDir,
@@ -193,10 +230,11 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
                         ? xt.TerminalTargetPlatform.windows
                         : xt.TerminalTargetPlatform.linux))),
         onOutput: (data) {
-          if (data.contains('\r') || data.contains('\n')) {
+          final transformed = _applyStickyModifiers(data, keyboardCtrl);
+          if (transformed.contains('\r') || transformed.contains('\n')) {
             hadUserCommandRecently = true;
           }
-          pty.write(Uint8List.fromList(utf8.encode(data)));
+          pty.write(Uint8List.fromList(utf8.encode(transformed)));
         },
         onResize: (cols, rows, int pixelWidth, int pixelHeight) {
           final safeRows = rows.clamp(6, 250);
@@ -297,6 +335,7 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
             workingDir: s.workingDir,
             xtermTerminal: s.xtermTerminal,
             xtermViewController: s.xtermViewController,
+            keyboardController: s.keyboardController,
             ptyOutSubscription: s.ptyOutSubscription,
             isExited: true,
           )
@@ -359,7 +398,11 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
       Timer? restartResizeDebounce;
 
       term.onOutput = (data) {
-        newPty.write(Uint8List.fromList(utf8.encode(data)));
+        final transformed = _applyStickyModifiers(
+          data,
+          oldSession.keyboardController,
+        );
+        newPty.write(Uint8List.fromList(utf8.encode(transformed)));
       };
       term.onResize = (cols, rows, int pixelWidth, int pixelHeight) {
         final safeRows = rows.clamp(6, 250);
@@ -413,6 +456,7 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
         workingDir: oldSession.workingDir,
         xtermTerminal: term,
         xtermViewController: xVc,
+        keyboardController: oldSession.keyboardController,
         ptyOutSubscription: ptyOutSub,
         isExited: false,
       );

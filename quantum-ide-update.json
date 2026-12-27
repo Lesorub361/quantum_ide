@@ -1,25 +1,25 @@
 {
-  "versionCode": 9099,
-  "versionName": "2.9.9",
-  "notes": "## 2.9.9 — Фиксы чтения больших файлов, кэша, субагентов и подписей «обрезано»\n- **`readFile` + `_readCache`**: окно чтения теперь подстраивается под реальный лимит `maxToolOutputChars` (4–18 тыс. симв. в зависимости от окна модели), безопасно обрабатывает бинарные файлы и больше НЕ помечает непрочитанные строки как «ALREADY READ».\n- **`readFilesBatch`**: бюджет делится поровну между файлами с учётом JSON-экранирования, пропущенные файлы честно помечаются для отдельного `readFile` (без ложного кэширования и потери средних файлов).\n- **Масштабирование `AgentLoop._cap`**: `head/tail` в `truncateHeadTail` теперь масштабируется под `maxToolOutputChars` вместо жёстких 2000/6000.\n- **Субагенты (`delegateSubagent` и `WorktreeSubagentTool`)**: теперь получают честные `maxContextChars` и `maxToolOutputChars` под окно выбранной модели (не переполняют локальные 1B–3B модели), а `delegateSubagent` получил `supportsVision: subModel.supportsVision` для QA-скриншотов.\n- **`WorktreeSubagentTool` безопасность и логи**: авто-коммит теперь проходит через `SecretScanner`, а `_WorktreeShellTool` сохраняет длинный вывод в `outputStore` с подсказкой `readOutput`.\n- **Понятные подписи в карточках UI**: при обрезке превью карточки (1600 симв.) показывается «Показаны первые/последние N из M симв. (превью карточки)» и кнопка «Копировать всё».",
+  "versionCode": 9100,
+  "versionName": "2.9.10",
+  "notes": "## 2.9.10 — Новый интерфейс терминала, удобная клавиатура и фикс Ctrl/Alt\n- **Фикс `Ctrl`/`Alt` с экранной клавиатурой (Gboard)**: символы из `textInput()` теперь перехватываются в `onOutput` (`_applyStickyModifiers`) и превращаются в реальные control/ESC-байты (`^C`, `^D`, `^L`, `^R`, `^Z`, `Alt+<key>`) — работает и в новых, и в перезапущенных сессиях. Также исправлена потеря `keyboardController` при `restartSession` и `_markSessionAsExited`.\n- **Редизайн `ConduitKeyboardBar`**: 2-режимная панель (кнопка `⌃`/`⌄` раскрывает выделенный ряд символов и хоткеев `^D`, `^Z`, `^L`, `/ \\ - _ | ~ : ; \" ' = + { } [ ] ( ) < > & $ * ?`), сгруппированный блок стрелок `← ↓ ↑ →`, цветовая иерархия ролей (модификаторы, опасный `^C`, управляющие, моноширинные символы), видимый `Paste` и плавное затухание (`ShaderMask`) по краям — клавиши больше не обрезаются пополам.\n- **Инфо-полоска и вкладки сессий**: вкладки всех открытых сессий в 1 тап прямо в шапке + живая строка информации под шапкой (`live`/`exit`, активный бейдж `CTRL`/`ALT`, окружение `Ubuntu 24.04`, копируемый `cwd`, git-ветка, `cols×rows`, быстрый размер шрифта `− / +`, номер сессии).\n- **Поиск по выводу терминала**: кнопка лупы в шапке открывает панель поиска по буферу со счётчиком совпадений, номерами строк и копированием строки по тапу.\n- **Темы и полезная площадь**: шапка и элементы переведены на `AppPalette` (работают на светлых и тёмных темах), убраны лишние внешние отступы экрана терминала.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.9/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.10/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.9/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.10/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.9/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.10/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.9/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.10/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }

@@ -32,6 +32,7 @@ import 'package:quantum_ide/features/terminal/presentation/notifiers/dedicated_t
 
 import 'package:quantum_ide/l10n/app_localizations.dart';
 
+import 'package:quantum_ide/features/git/presentation/notifiers/git_notifier.dart';
 import 'package:quantum_ide/features/git/presentation/widgets/git_panel.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
 import 'package:quantum_ide/features/terminal/presentation/widgets/quantum_terminal_tools_modal.dart';
@@ -98,6 +99,9 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
   int _problemsSeverityFilter =
       0; // 0: Все, 1: Ошибки, 2: Предупреждения, 3: Инфо
   bool _isWakelockEnabled = false;
+  bool _isSearchOpen = false;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
   final Map<String, GlobalKey> _terminalKeys = {};
   final Map<String, TerminalFocusNode> _terminalFocusNodes = {};
 
@@ -266,6 +270,7 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
     _terminalKeys.clear();
     _suggestionsDebounceTimer?.cancel();
     _suggestionsNotifier.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -1093,7 +1098,19 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
     String tooltip,
     VoidCallback onTap, {
     Color? color,
+    bool active = false,
   }) {
+    final brightness = Theme.of(context).brightness;
+    final palette = resolveConduitPalette(
+      ref.watch(settingsProvider.select((s) => s.terminalTheme)),
+    );
+    final baseFg = color ?? palette.mutedForegroundFor(brightness);
+    final borderColor = active
+        ? (color ?? palette.accent).withValues(alpha: 0.55)
+        : palette.hairlineFor(brightness);
+    final bgColor = active
+        ? (color ?? palette.accent).withValues(alpha: 0.16)
+        : palette.panelElevatedFor(brightness).withValues(alpha: 0.55);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 1.5),
       child: Tooltip(
@@ -1102,21 +1119,342 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
           color: Colors.transparent,
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(6),
             child: Container(
-              padding: const EdgeInsets.all(3),
+              padding: const EdgeInsets.all(5),
               decoration: BoxDecoration(
-                color: (color ?? Colors.white).withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                  color: (color ?? Colors.white).withValues(alpha: 0.08),
-                  width: 0.5,
-                ),
+                color: bgColor,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: borderColor, width: 0.7),
               ),
-              child: Icon(icon, size: 12, color: color ?? Colors.white70),
+              child: Icon(icon, size: 13.5, color: baseFg),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildTerminalInfoStrip(
+    TerminalSession session,
+    List<TerminalSession> sessions,
+    TerminalTabsNotifier notifier,
+    AppPalette palette,
+    Brightness brightness,
+  ) {
+    final settings = ref.watch(settingsProvider);
+    final gitBranch = ref.watch(gitProvider).status?.branch ?? '';
+    final fg = palette.foregroundFor(brightness);
+    final muted = palette.mutedForegroundFor(brightness);
+    final hairline = palette.hairlineFor(brightness);
+    final cols = session.xtermTerminal.viewWidth;
+    final rows = session.xtermTerminal.viewHeight;
+    final cwdParts = session.workingDir
+        .split('/')
+        .where((s) => s.isNotEmpty)
+        .toList();
+    final shortCwd = cwdParts.length > 2
+        ? '…/${cwdParts.sublist(cwdParts.length - 2).join('/')}'
+        : (session.workingDir.isEmpty ? '~' : session.workingDir);
+    final envLabel = Platform.isAndroid ? 'Ubuntu 24.04' : Platform.operatingSystem;
+
+    Widget chip({
+      IconData? icon,
+      required String label,
+      Color? color,
+      Color? bg,
+      VoidCallback? onTap,
+      String? tooltip,
+    }) {
+      final child = Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        margin: const EdgeInsets.only(right: 5),
+        decoration: BoxDecoration(
+          color: bg ?? palette.panelElevatedFor(brightness).withValues(alpha: 0.75),
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(
+            color: (color ?? hairline).withValues(alpha: color != null ? 0.35 : 0.7),
+            width: 0.6,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 10.5, color: color ?? muted),
+              const SizedBox(width: 4),
+            ],
+            Text(
+              label,
+              style: GoogleFonts.jetBrainsMono(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w600,
+                color: color ?? fg.withValues(alpha: 0.82),
+              ),
+            ),
+          ],
+        ),
+      );
+      final wrapped = onTap == null
+          ? child
+          : InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(5),
+              child: child,
+            );
+      return tooltip == null ? wrapped : Tooltip(message: tooltip, child: wrapped);
+    }
+
+    return Container(
+      height: 26,
+      decoration: BoxDecoration(
+        color: palette.canvasFor(brightness),
+        border: Border(bottom: BorderSide(color: hairline, width: 0.7)),
+      ),
+      child: ShaderMask(
+        shaderCallback: (bounds) => const LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [Colors.transparent, Colors.black, Colors.black, Colors.transparent],
+          stops: [0.0, 0.015, 0.96, 1.0],
+        ).createShader(bounds),
+        blendMode: BlendMode.dstIn,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          children: [
+            chip(
+              label: session.isExited ? 'exit' : 'live',
+              color: session.isExited ? palette.danger : palette.success,
+              bg: (session.isExited ? palette.danger : palette.success)
+                  .withValues(alpha: 0.14),
+            ),
+            ListenableBuilder(
+              listenable: session.keyboardController,
+              builder: (_, __) {
+                final c = session.keyboardController.ctrl;
+                final a = session.keyboardController.alt;
+                if (!c && !a) return const SizedBox.shrink();
+                return chip(
+                  label: [if (c) 'CTRL', if (a) 'ALT'].join('+'),
+                  color: palette.accent,
+                  bg: palette.accent.withValues(alpha: 0.18),
+                );
+              },
+            ),
+            chip(icon: LucideIcons.terminal, label: envLabel),
+            chip(
+              icon: LucideIcons.folder,
+              label: shortCwd,
+              tooltip: 'Копировать путь: ${session.workingDir}',
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: session.workingDir));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Путь скопирован: ${session.workingDir}'),
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+              },
+            ),
+            if (gitBranch.isNotEmpty)
+              chip(
+                icon: LucideIcons.git_branch,
+                label: gitBranch,
+                color: palette.accentSecondary,
+              ),
+            chip(label: '${cols}×$rows', tooltip: 'Размер терминала (колонки×строки)'),
+            Container(
+              margin: const EdgeInsets.only(right: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+              decoration: BoxDecoration(
+                color: palette.panelElevatedFor(brightness).withValues(alpha: 0.75),
+                borderRadius: BorderRadius.circular(5),
+                border: Border.all(color: hairline, width: 0.6),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  InkWell(
+                    onTap: () => ref
+                        .read(settingsProvider.notifier)
+                        .setTerminalFontSize(settings.terminalFontSize - 1),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      child: Icon(LucideIcons.minus, size: 10, color: muted),
+                    ),
+                  ),
+                  Text(
+                    '${settings.terminalFontSize.round()}px',
+                    style: GoogleFonts.jetBrainsMono(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w600,
+                      color: fg.withValues(alpha: 0.85),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => ref
+                        .read(settingsProvider.notifier)
+                        .setTerminalFontSize(settings.terminalFontSize + 1),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      child: Icon(LucideIcons.plus, size: 10, color: muted),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            chip(label: '${notifier.currentIndex + 1}/${sessions.length}'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTerminalSearchBar(
+    TerminalSession session,
+    AppPalette palette,
+    Brightness brightness,
+  ) {
+    final fullText = _extractTerminalText(session.xtermTerminal);
+    final query = _searchQuery.trim().toLowerCase();
+    final matches = <({int line, String text})>[];
+    if (query.isNotEmpty) {
+      final lines = fullText.split('\n');
+      for (var i = 0; i < lines.length; i++) {
+        if (lines[i].toLowerCase().contains(query)) {
+          matches.add((line: i + 1, text: lines[i]));
+          if (matches.length >= 60) break;
+        }
+      }
+    }
+    final fg = palette.foregroundFor(brightness);
+    final muted = palette.mutedForegroundFor(brightness);
+    final hairline = palette.hairlineFor(brightness);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: palette.panelFor(brightness),
+        border: Border(bottom: BorderSide(color: hairline)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 5, 6, 5),
+            child: Row(
+              children: [
+                Icon(LucideIcons.search, size: 13, color: palette.accent),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    autofocus: true,
+                    style: GoogleFonts.jetBrainsMono(fontSize: 11.5, color: fg),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      border: InputBorder.none,
+                      hintText: 'Поиск по выводу терминала…',
+                      hintStyle: TextStyle(fontSize: 11.5, color: muted),
+                    ),
+                    onChanged: (v) => setState(() => _searchQuery = v),
+                  ),
+                ),
+                if (query.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(
+                      '${matches.length}${matches.length >= 60 ? '+' : ''}',
+                      style: GoogleFonts.jetBrainsMono(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: matches.isEmpty ? palette.danger : palette.accent,
+                      ),
+                    ),
+                  ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() {
+                      _searchQuery = '';
+                      _isSearchOpen = false;
+                    });
+                  },
+                  icon: Icon(LucideIcons.x, size: 14, color: muted),
+                ),
+              ],
+            ),
+          ),
+          if (query.isNotEmpty)
+            Container(
+              constraints: const BoxConstraints(maxHeight: 110),
+              decoration: BoxDecoration(
+                color: palette.canvasFor(brightness),
+                border: Border(top: BorderSide(color: hairline.withValues(alpha: 0.6))),
+              ),
+              child: matches.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Text(
+                        'Совпадений не найдено',
+                        style: TextStyle(fontSize: 11, color: muted),
+                      ),
+                    )
+                  : ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: matches.length,
+                      itemBuilder: (_, idx) {
+                        final m = matches[idx];
+                        return InkWell(
+                          onTap: () {
+                            Clipboard.setData(ClipboardData(text: m.text));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Строка скопирована'),
+                                duration: Duration(seconds: 1),
+                              ),
+                            );
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(
+                                  width: 34,
+                                  child: Text(
+                                    '${m.line}:',
+                                    style: GoogleFonts.jetBrainsMono(
+                                      fontSize: 10,
+                                      color: palette.accent,
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    m.text,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.jetBrainsMono(
+                                      fontSize: 10,
+                                      color: fg.withValues(alpha: 0.88),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+        ],
       ),
     );
   }
@@ -1397,40 +1735,46 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
       builder: (context, constraints) {
         final isCompact = constraints.maxWidth < 650;
         final l10n = AppLocalizations.of(context)!;
+        final termPalette = resolveConduitPalette(
+          ref.watch(settingsProvider.select((s) => s.terminalTheme)),
+        );
+        final termBrightness = Theme.of(context).brightness;
+        final hdrFg = termPalette.foregroundFor(termBrightness);
+        final hdrMuted = termPalette.mutedForegroundFor(termBrightness);
+        final hdrHairline = termPalette.hairlineFor(termBrightness);
 
         final terminalContent = Column(
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerLow,
-                border: Border(
-                  bottom: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                ),
+                color: termPalette.panelFor(termBrightness),
+                border: Border(bottom: BorderSide(color: hdrHairline)),
               ),
               child: Row(
                 children: [
                   InkWell(
                     onTap: () =>
                         setState(() => _isSidebarOpen = !_isSidebarOpen),
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(6),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 2,
+                        horizontal: 6,
+                        vertical: 4,
                       ),
                       decoration: BoxDecoration(
                         color: _isSidebarOpen
-                            ? Colors.cyanAccent.withValues(alpha: 0.15)
-                            : Colors.white.withValues(alpha: 0.04),
-                        borderRadius: BorderRadius.circular(4),
+                            ? termPalette.accent.withValues(alpha: 0.16)
+                            : termPalette
+                                  .panelElevatedFor(termBrightness)
+                                  .withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(6),
                         border: Border.all(
                           color: _isSidebarOpen
-                              ? Colors.cyanAccent.withValues(alpha: 0.3)
-                              : Colors.white.withValues(alpha: 0.08),
-                          width: 0.5,
+                              ? termPalette.accent.withValues(alpha: 0.45)
+                              : hdrHairline,
+                          width: 0.7,
                         ),
                       ),
                       child: Row(
@@ -1438,80 +1782,109 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                         children: [
                           Icon(
                             LucideIcons.terminal,
-                            size: 12,
+                            size: 13,
                             color: _isSidebarOpen
-                                ? Colors.cyanAccent
-                                : Colors.white70,
+                                ? termPalette.accent
+                                : hdrMuted,
                           ),
-                          if (sessions.length > 1) ...[
-                            const SizedBox(width: 4),
-                            Text(
-                              '${sessions.length}',
-                              style: TextStyle(
-                                color: _isSidebarOpen
-                                    ? Colors.cyanAccent
-                                    : Colors.white60,
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                              ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${sessions.length}',
+                            style: GoogleFonts.jetBrainsMono(
+                              color: _isSidebarOpen
+                                  ? termPalette.accent
+                                  : hdrMuted,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
                             ),
-                          ],
+                          ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: currentSession.isExited
-                          ? Colors.redAccent
-                          : Colors.greenAccent,
-                      boxShadow: [
-                        BoxShadow(
-                          color:
-                              (currentSession.isExited
-                                      ? Colors.redAccent
-                                      : Colors.greenAccent)
-                                  .withValues(alpha: 0.5),
-                          blurRadius: 4,
-                        ),
-                      ],
-                    ),
-                  ),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Text(
-                      currentSession.title,
-                      style: GoogleFonts.inter(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      overflow: TextOverflow.ellipsis,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: sessions.length,
+                      itemBuilder: (_, idx) {
+                        final s = sessions[idx];
+                        final selected = idx == notifier.currentIndex;
+                        final dotColor = s.isExited
+                            ? termPalette.danger
+                            : termPalette.success;
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 2,
+                            vertical: 4,
+                          ),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(6),
+                            onTap: () => notifier.currentIndex = idx,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? termPalette.canvasFor(termBrightness)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: selected
+                                      ? termPalette.accent.withValues(alpha: 0.45)
+                                      : Colors.transparent,
+                                  width: 0.7,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 6,
+                                    height: 6,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: dotColor,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 110,
+                                    ),
+                                    child: Text(
+                                      s.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.inter(
+                                        color: selected ? hdrFg : hdrMuted,
+                                        fontSize: 11,
+                                        fontWeight: selected
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                  if (sessions.length > 1) ...[
+                                    const SizedBox(width: 4),
+                                    InkWell(
+                                      onTap: () => notifier.closeSession(idx),
+                                      child: Icon(
+                                        LucideIcons.x,
+                                        size: 11,
+                                        color: hdrMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
-                  if (!isCompact) ...[
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        ref
-                                .watch(workspaceProvider)
-                                .currentPath
-                                ?.split('/')
-                                .last ??
-                            'workspace',
-                        style: GoogleFonts.jetBrainsMono(
-                          color: Colors.white30,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
                   if (!isCompact) ...[
                     _buildTerminalActionButton(
                       _isTerminalSplit
@@ -1527,7 +1900,6 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                         });
                       },
                     ),
-                    const SizedBox(width: 3),
                     _buildTerminalActionButton(
                       LucideIcons.coffee,
                       _isWakelockEnabled
@@ -1535,59 +1907,52 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                           : l10n.keepScreenOn,
                       _toggleWakelock,
                       color: _isWakelockEnabled
-                          ? Colors.orangeAccent
-                          : Colors.white60,
+                          ? termPalette.warning
+                          : hdrMuted,
+                      active: _isWakelockEnabled,
                     ),
-                    const SizedBox(width: 3),
                   ],
+                  _buildTerminalActionButton(
+                    LucideIcons.search,
+                    'Поиск по выводу',
+                    () => setState(() => _isSearchOpen = !_isSearchOpen),
+                    color: _isSearchOpen ? termPalette.accent : hdrMuted,
+                    active: _isSearchOpen,
+                  ),
+                  _buildTerminalActionButton(
+                    LucideIcons.clipboard_paste,
+                    'Вставить',
+                    () => _pasteToTerminal(currentSession),
+                    color: hdrMuted,
+                  ),
                   _buildTerminalActionButton(
                     LucideIcons.palette,
                     l10n.terminalAppearanceTooltip,
                     () => showConduitAppearanceSheet(context, ref),
-                    color: Colors.cyanAccent,
+                    color: termPalette.accent,
                   ),
-                  const SizedBox(width: 3),
                   _buildTerminalActionButton(
                     LucideIcons.plus,
                     l10n.newSession,
                     () => notifier.createNewSession(),
-                    color: Colors.cyanAccent,
+                    color: termPalette.accent,
                   ),
-                  const SizedBox(width: 3),
                   _buildTerminalActionButton(
                     LucideIcons.sparkles,
                     l10n.terminalHubTooltip,
                     () =>
                         QuantumTerminalToolsModal.show(context, currentSession),
-                    color: const Color(0xFFC084FC),
+                    color: termPalette.accentSecondary,
                   ),
-                  const SizedBox(width: 4),
-                  Material(
-                    color: Colors.white.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(4),
-                    child: InkWell(
-                      onTap: () {
-                        currentSession.xtermTerminal.eraseDisplay();
-                        currentSession.xtermTerminal.eraseScrollbackOnly();
-                      },
-                      borderRadius: BorderRadius.circular(4),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 2,
-                        ),
-                        child: Text(
-                          'CLR',
-                          style: GoogleFonts.jetBrainsMono(
-                            color: Colors.white60,
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
+                  _buildTerminalActionButton(
+                    LucideIcons.trash_2,
+                    'Очистить экран',
+                    () {
+                      currentSession.xtermTerminal.eraseDisplay();
+                      currentSession.xtermTerminal.eraseScrollbackOnly();
+                    },
+                    color: hdrMuted,
                   ),
-                  const SizedBox(width: 2),
                   _buildTerminalActionButton(
                     LucideIcons.ellipsis_vertical,
                     l10n.terminalMenu,
@@ -1597,10 +1962,24 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                       currentSession,
                       fromToolbar: true,
                     ),
+                    color: hdrMuted,
                   ),
                 ],
               ),
             ),
+            _buildTerminalInfoStrip(
+              currentSession,
+              sessions,
+              notifier,
+              termPalette,
+              termBrightness,
+            ),
+            if (_isSearchOpen)
+              _buildTerminalSearchBar(
+                currentSession,
+                termPalette,
+                termBrightness,
+              ),
             Expanded(
               child: (_isTerminalSplit && sessions.length >= 2)
                   ? Row(
@@ -1962,14 +2341,7 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
           children: [
             Expanded(
               child: Container(
-                margin: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: theme.background,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.03),
-                  ),
-                ),
+                color: theme.background,
                 clipBehavior: Clip.antiAlias,
                 child: Actions(
                   actions: <Type, Action<Intent>>{
