@@ -204,6 +204,7 @@ class RoxumConversationTurn {
   final List<RoxumPlanItem> planItems;
   final List<RoxumTimelineItem> timeline;
   final List<String> attachmentNames;
+  final List<String> attachmentPaths;
   final RoxumUsageStats usage;
   final bool isError;
   final bool budgetExhausted;
@@ -220,6 +221,7 @@ class RoxumConversationTurn {
     this.planItems = const [],
     this.timeline = const [],
     this.attachmentNames = const [],
+    this.attachmentPaths = const [],
     this.usage = const RoxumUsageStats(),
     this.isError = false,
     this.budgetExhausted = false,
@@ -236,6 +238,7 @@ class RoxumConversationTurn {
     List<RoxumPlanItem>? planItems,
     List<RoxumTimelineItem>? timeline,
     List<String>? attachmentNames,
+    List<String>? attachmentPaths,
     RoxumUsageStats? usage,
     bool? isError,
     bool? budgetExhausted,
@@ -251,6 +254,7 @@ class RoxumConversationTurn {
       planItems: planItems ?? this.planItems,
       timeline: timeline ?? this.timeline,
       attachmentNames: attachmentNames ?? this.attachmentNames,
+      attachmentPaths: attachmentPaths ?? this.attachmentPaths,
       usage: usage ?? this.usage,
       isError: isError ?? this.isError,
       budgetExhausted: budgetExhausted ?? this.budgetExhausted,
@@ -269,6 +273,7 @@ class RoxumConversationTurn {
     'planItems': planItems.map((e) => e.toJson()).toList(),
     'timeline': timeline.map((e) => e.toJson()).toList(),
     'attachmentNames': attachmentNames,
+    if (attachmentPaths.isNotEmpty) 'attachmentPaths': attachmentPaths,
     'promptTokens': usage.promptTokens,
     'completionTokens': usage.completionTokens,
     'totalTokens': usage.totalTokens,
@@ -295,6 +300,7 @@ class RoxumConversationTurn {
     final rawPlan = (json['planItems'] as List?) ?? const [];
     final rawTimeline = (json['timeline'] as List?) ?? const [];
     final rawAtts = (json['attachmentNames'] as List?) ?? const [];
+    final rawAttPaths = (json['attachmentPaths'] as List?) ?? const [];
     return RoxumConversationTurn(
       id: json['id']?.toString() ?? const Uuid().v4(),
       userRequest: json['userRequest']?.toString() ?? '',
@@ -327,6 +333,7 @@ class RoxumConversationTurn {
           .map((e) => RoxumTimelineItem.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
       attachmentNames: rawAtts.map((e) => e.toString()).toList(),
+      attachmentPaths: rawAttPaths.map((e) => e.toString()).toList(),
       usage: RoxumUsageStats(
         promptTokens: pTok,
         completionTokens: cTok,
@@ -2745,6 +2752,23 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     var outcome = await runOnce(minimalFallback: false);
     if (runToken != _activeRunToken) return;
 
+    // Clear stale --conversation/--resume session ID and retry once if CLI rejects it.
+    if (kind != AgentKind.deepseekHarness &&
+        savedCliSessionId != null &&
+        savedCliSessionId.isNotEmpty &&
+        outcome.code != 0 &&
+        outcome.code != 130 &&
+        CliAgentCommandBuilder.isStaleSessionOutput(
+          outcome.parser.rawPlainText,
+        )) {
+      resetCliSession(kind);
+      state = state.copyWith(
+        statusLine: '${kind.command}: сессия устарела, начинаю заново…',
+      );
+      outcome = await runOnce(minimalFallback: true);
+      if (runToken != _activeRunToken) return;
+    }
+
     // Older CLI builds (e.g. agy 1.1.27) may reject newer flags like --effort
     // or --output-format; automatically retry with compatible minimal flags.
     if (kind != AgentKind.deepseekHarness &&
@@ -2813,13 +2837,18 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   }
 
   static String _humanizeCliOutput(String text) {
+    final lower = text.toLowerCase();
     if (text.contains('dsh: command not found')) {
       return 'DeepSeek Harness не установлен: команды dsh нет. '
           'Галочка в списке была ошибочной. Откройте Инструменты и поставьте пакет заново.';
     }
-    if (text.contains('authentication required') ||
-        text.contains('authentication failed')) {
-      return 'Antigravity не вошёл в аккаунт. Откройте терминал приложения и один раз выполните agy, затем повторите сообщение.';
+    if (lower.contains('authentication required') ||
+        lower.contains('authentication failed') ||
+        lower.contains('not logged in') ||
+        lower.contains('unauthenticated') ||
+        lower.contains('please sign in') ||
+        lower.contains('login required')) {
+      return '$text\n\n💡 CLI не авторизован. Откройте терминал приложения, один раз выполните `agy login` (или `agy`) / `claude login`, войдите в аккаунт и повторите сообщение.';
     }
     if (text.contains('cannot be used with root')) {
       return 'Claude Code отказался работать от root. Повторите сообщение: запуск теперь идёт с IS_SANDBOX=1.';
@@ -2828,10 +2857,118 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         text.contains('auto-denied')) {
       return '$text\n\n💡 Включите режим «Bypass» в настройках CLI-агента над полем ввода (авто-одобрение инструментов для headless-режима).';
     }
+    if (lower.contains('deepseek_api_key') || lower.contains('missing api key')) {
+      return '$text\n\n💡 Для dsh укажите ключ и провайдер в `~/.dsh/settings.yaml` (кнопка «Открыть settings.yaml» в меню «Опции»).';
+    }
     if (CliAgentCommandBuilder.isUnsupportedFlagOutput(text)) {
       return '$text\n\n💡 Установленная версия CLI не поддерживает часть флагов. Нажмите «Обновить» для пакета в разделе Пакеты (или выполните `agy update` в терминале).';
     }
     return text;
+  }
+
+  static Future<List<String>> _persistTurnAttachments(
+    String turnId,
+    String workspace,
+    List<RoxumAttachment> attachments,
+  ) async {
+    if (attachments.isEmpty) return const [];
+    final dirPath = workspace.isNotEmpty
+        ? p.join(workspace, '.quantum', 'chat_attachments')
+        : p.join(Directory.systemTemp.path, 'quantum_chat_attachments');
+    final savedPaths = <String>[];
+    for (var i = 0; i < attachments.length; i++) {
+      final att = attachments[i];
+      final safeName = att.name.replaceAll(RegExp(r'[^A-Za-z0-9._\-]'), '_');
+      if (att.isImage && att.base64Data != null && att.base64Data!.isNotEmpty) {
+        try {
+          await Directory(dirPath).create(recursive: true);
+          final out = File(p.join(dirPath, '${turnId}_${i}_$safeName'));
+          await out.writeAsBytes(base64Decode(att.base64Data!), flush: true);
+          savedPaths.add(out.path);
+          continue;
+        } catch (_) {}
+      } else if (att.textContent != null && att.textContent!.isNotEmpty) {
+        try {
+          await Directory(dirPath).create(recursive: true);
+          final out = File(p.join(dirPath, '${turnId}_${i}_$safeName'));
+          await out.writeAsString(att.textContent!, flush: true);
+          savedPaths.add(out.path);
+          continue;
+        } catch (_) {}
+      }
+      savedPaths.add('');
+    }
+    return savedPaths;
+  }
+
+  Future<void> retryTurn(int index, RoxumConversationTurn turn) async {
+    final restored = <RoxumAttachment>[];
+    for (var i = 0; i < turn.attachmentNames.length; i++) {
+      final name = turn.attachmentNames[i];
+      final path = i < turn.attachmentPaths.length ? turn.attachmentPaths[i] : '';
+      if (path.isEmpty) continue;
+      final file = File(path);
+      if (!file.existsSync()) continue;
+      try {
+        final ext = p.extension(name).toLowerCase();
+        final isImg = const ['.png', '.jpg', '.jpeg', '.webp', '.gif'].contains(ext);
+        if (isImg) {
+          final bytes = await file.readAsBytes();
+          final mime = switch (ext) {
+            '.png' => 'image/png',
+            '.webp' => 'image/webp',
+            '.gif' => 'image/gif',
+            _ => 'image/jpeg',
+          };
+          restored.add(
+            RoxumAttachment(
+              name: name,
+              mimeType: mime,
+              base64Data: base64Encode(bytes),
+              sizeBytes: bytes.length,
+            ),
+          );
+        } else {
+          final content = await file.readAsString();
+          restored.add(
+            RoxumAttachment(
+              name: name,
+              mimeType: 'text/plain',
+              textContent: content,
+              sizeBytes: content.length,
+            ),
+          );
+        }
+      } catch (_) {}
+    }
+    await sendPrompt(
+      turn.userRequest,
+      truncateFromIndex: index,
+      attachments: restored,
+    );
+  }
+
+  void _stripWireImages(String sessionId) {
+    final existing = _sessionWireHistory[sessionId];
+    if (existing == null || existing.isEmpty) return;
+    _sessionWireHistory[sessionId] = [
+      for (final m in existing)
+        if (m.imageDataUrls.isNotEmpty)
+          ChatMessage(
+            id: m.id,
+            role: m.role,
+            content: m.content.isEmpty
+                ? '[Изображение убрано из контекста после ошибки]'
+                : m.content,
+            toolCalls: m.toolCalls,
+            toolCallId: m.toolCallId,
+            toolName: m.toolName,
+            reasoningContent: m.reasoningContent,
+            createdAt: m.createdAt,
+          )
+        else
+          m,
+    ];
   }
 
   void _beginAgentForeground() {
@@ -2906,10 +3043,16 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         ? trimmed
         : 'Вложения (${attachments.map((a) => a.name).join(', ')})';
     final turnId = const Uuid().v4();
+    final savedAttachmentPaths = await _persistTurnAttachments(
+      turnId,
+      workspaceNow,
+      attachments,
+    );
     final newTurn = RoxumConversationTurn(
       id: turnId,
       userRequest: effectiveDisplay,
       attachmentNames: attachments.map((a) => a.name).toList(),
+      attachmentPaths: savedAttachmentPaths,
       timestamp: DateTime.now(),
     );
 
@@ -3589,6 +3732,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       // Text of the last step that produced any: that is the final answer;
       // earlier steps are narration shown on the timeline only.
       var lastNonEmptyStepText = '';
+      var turnHadError = false;
+      var turnHadImageError = false;
       List<ChatMessage> finishedWireMessages = const [];
 
       final extraCoreTools = <qa.Tool>[];
@@ -3957,6 +4102,16 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               );
             }
           case AgentRunErrorEvent(:final message):
+            turnHadError = true;
+            final lowerErr = message.toLowerCase();
+            if (lowerErr.contains('support image input') ||
+                lowerErr.contains('does not support image') ||
+                lowerErr.contains('no endpoints found that support image') ||
+                lowerErr.contains('image_url') ||
+                lowerErr.contains('multimodal')) {
+              turnHadImageError = true;
+              _stripWireImages(sessionId);
+            }
             final errText = '❌ ${_humanizeAgentError(message)}';
             stepTextBuffer
               ..clear()
@@ -3996,10 +4151,11 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       }
 
       if (!_cancelled) {
-        // Persist live wire history for next turn so context never resets and
-        // prompt KV-cache remains warm. Strip heavy base64 visual-preview PNGs
-        // from synthetic follow-up messages so future turns stay compact.
-        if (finishedWireMessages.isNotEmpty) {
+        // Persist live wire history ONLY on successful turns so a failed
+        // turn (e.g. 404 image input unsupported) never poisons future text messages.
+        if (turnHadImageError) {
+          _stripWireImages(sessionId);
+        } else if (!turnHadError && finishedWireMessages.isNotEmpty) {
           _sessionWireHistory[sessionId] = [
             for (final m in finishedWireMessages)
               if (m.role == MessageRole.user &&
@@ -4406,6 +4562,15 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         lower.contains('incorrect api key')) {
       return '$message\n\nПохоже, API-ключ неверный или истёк. Откройте '
           '«Подключить API» и обновите ключ.';
+    }
+    if (lower.contains('support image input') ||
+        lower.contains('does not support image') ||
+        lower.contains('no endpoints found that support image') ||
+        (lower.contains('404') && lower.contains('image'))) {
+      return '$message\n\nВыбранная модель/маршрут не поддерживает отправку изображений '
+          '(image input). Выберите модель с реальной поддержкой Vision '
+          '(например, Gemini 2.5 Flash, Claude 3.5 Sonnet или локальную Vision GGUF / Gemma 4 E2B). '
+          'Изображение автоматически убрано из кеша контекста — следующие текстовые сообщения будут работать.';
     }
     if (lower.contains('404') ||
         lower.contains('model not found') ||

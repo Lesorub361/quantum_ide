@@ -1,25 +1,25 @@
 {
-  "versionCode": 9095,
-  "versionName": "2.9.5",
-  "notes": "## 2.9.5 — Полноценная интеграция CLI-агентов (agy, Claude Code, dsh) в чате\n- **Исправлена ошибка `agy` в headless-режиме (`auto-denied`)**: добавлен выбор режима разрешений (**Bypass** по умолчанию для `agy`/`claude`, **Auto**, **Accept edits**, **Plan**, **Sandbox**), плюс авто-повтор в совместимом режиме для старых версий `agy` (например, `1.1.27`).\n- **Собственная панель управления CLI-агентом в чате** (вместо чужой модели и контекста Roxum): выбор **модели CLI** (для `agy` — живой список из `agy models`, для `claude`/`dsh` — пресеты + ручной ввод), пикер **разрешений**, **`effort`** (`low`..`max`), **Опции / Инструменты** (MCP-серверы `agy mcp list/enable/disable`, агенты, плагины; `--allowedTools` для `claude`; `--patch` / `settings.yaml` / `--dump-config` для `dsh`).\n- **Память сессии на каждый чат** (`--conversation` для `agy`, `--resume` для `claude`) с кнопкой «Сброс сессии».\n- **Парсинг `stream-json` в нативные карточки чата**: живые шаги вызовов инструментов, рассуждения и реальные токены (с плавным fallback на обычный текст для `dsh` и старых версий `agy`).\n- **Передача вложений** в CLI-агенты вместо игнорирования (сохраняются в `.quantum/cli_attachments/` или вставляются в промпт).\n- **Исправлена версия `agy`** в каталоге пакетов (`1.3.4` → `1.1.27`).",
+  "versionCode": 9096,
+  "versionName": "2.9.6",
+  "notes": "## 2.9.6 — Превью изображений, исправление 404/кеша, локальных 1B-моделей и agy на других устройствах\n- **Миниатюры и просмотр изображений в чате**: добавлено превью картинок до и после отправки + полноэкранный просмотр по тапу (`InteractiveViewer`), сохранение в `.quantum/chat_attachments/` и автоматическое прикрепление при «Повторить ответ» (Retry).\n- **Исправлено «отравление» чата после ошибки `404 No endpoints found that support image input`**: неудачные ходы больше не попадают в `_sessionWireHistory`, а `imageDataUrls` автоматически очищаются при ошибке image input.\n- **Точный текст ошибки для неподдерживаемых изображений** вместо ошибочного «Сервер не нашёл выбранную модель», плюс `_blockedImages` больше не блокирует CLI-агентов (`agy`/`claude`/`dsh`) и показывает имя провайдера.\n- **Исправлена работа `agy` / `claude` / `dsh` на других телефонах**: в `PATH` добавлены `$HOME/.local/bin`, `/root/.local/bin`, `/root/.agy/bin`, `/root/.antigravity/bin`, закрыт `stdin` (`</dev/null`), добавлены авто-сброс устаревшей сессии (`--conversation` / `--resume`), расширенный совместимый fallback для старых версий `agy`, обработка JSON-событий `error` и подсказки по авторизации/`DEEPSEEK_API_KEY`.\n- **Компактный бюджет для локальных моделей до 1.4 ГБ** (135M / 0.5B / 1B / 1.2B): `isCompactModel` больше не пропускает 1B-модели с `ctx=8192`, снижая стартовый расход контекста (меньше инструментов и repo map).\n- **Меню режимов**: статус установки CLI-агентов (`Claude Code CLI` и др.) теперь строго синхронизирован с вкладкой «Пакеты».",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.5/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.6/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.5/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.6/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.5/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.6/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.5/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.6/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }

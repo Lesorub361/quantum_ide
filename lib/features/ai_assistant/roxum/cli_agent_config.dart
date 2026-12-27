@@ -439,7 +439,7 @@ class CliAgentCommandBuilder {
   static String stripAnsi(String input) => input.replaceAll(_ansiRe, '');
 
   static const String baseEnvExport =
-      'export PATH="/usr/local/bin:/usr/bin:/bin:\$PATH:\$(npm prefix -g 2>/dev/null)/bin:/usr/local/lib/nodejs/bin" '
+      'export PATH="\$HOME/.local/bin:/root/.local/bin:/root/.agy/bin:/root/.antigravity/bin:/root/.gemini/antigravity/bin:/usr/local/bin:/usr/bin:/bin:\$PATH:\$(npm prefix -g 2>/dev/null)/bin:/usr/local/lib/nodejs/bin" '
       'IS_SANDBOX=1';
 
   /// Materializes attachments to files under [workspace] (or temp dir) so
@@ -585,7 +585,7 @@ class CliAgentCommandBuilder {
       args.add(quotedPrompt);
     }
     return 'if ! command -v agy >/dev/null 2>&1; then echo "Antigravity не найден. Установите его в Инструментах."; exit 1; fi; '
-        'agy ${args.join(' ')}';
+        'agy ${args.join(' ')} </dev/null';
   }
 
   static String _buildClaudeCommand({
@@ -621,7 +621,7 @@ class CliAgentCommandBuilder {
     }
     args.add(quotedPrompt);
     return 'if ! command -v claude >/dev/null 2>&1; then echo "Claude Code не найден. Установите его в Инструментах."; exit 1; fi; '
-        'claude ${args.join(' ')}';
+        'claude ${args.join(' ')} </dev/null';
   }
 
   static String _buildDshCommand({
@@ -645,15 +645,28 @@ class CliAgentCommandBuilder {
         'ln -sfn "\$(npm prefix -g)/bin/dsh" /usr/local/bin/dsh 2>/dev/null || true; '
         'export PATH="\$(npm prefix -g)/bin:\$PATH"; '
         'fi; '
-        'dsh ${args.join(' ')}';
+        'dsh ${args.join(' ')} </dev/null';
   }
 
   static bool isUnsupportedFlagOutput(String text) {
     final lower = text.toLowerCase();
     return lower.contains('flag provided but not defined') ||
+        lower.contains('invalid flag') ||
+        lower.contains('bad flag') ||
+        lower.contains('invalid argument') ||
         lower.contains('unknown option') ||
         lower.contains('unknown flag') ||
-        lower.contains('unrecognized option');
+        lower.contains('unrecognized option') ||
+        lower.contains('usage of agy');
+  }
+
+  static bool isStaleSessionOutput(String text) {
+    final lower = text.toLowerCase();
+    return lower.contains('conversation not found') ||
+        lower.contains('session not found') ||
+        lower.contains('no such conversation') ||
+        lower.contains('failed to resume') ||
+        lower.contains('invalid conversation');
   }
 }
 
@@ -865,6 +878,15 @@ class CliStreamParser {
         _finishAllRunningTools(!resultIsError);
         return true;
 
+      case 'error':
+        resultIsError = true;
+        final err = _extractString(map, const ['error', 'message', 'detail']);
+        if (err != null && err.isNotEmpty) {
+          resultErrorText = err;
+        }
+        _finishAllRunningTools(false);
+        return true;
+
       default:
         return false;
     }
@@ -872,6 +894,14 @@ class CliStreamParser {
 
   bool _handleClaudeEvent(String type, Map<String, dynamic> map) {
     switch (type) {
+      case 'error':
+        resultIsError = true;
+        final err = _extractString(map, const ['error', 'message', 'detail']);
+        if (err != null && err.isNotEmpty) {
+          resultErrorText = err;
+        }
+        _finishAllRunningTools(false);
+        return true;
       case 'system':
         final sid = map['session_id']?.toString();
         if (sid != null && sid.isNotEmpty) sessionId = sid;

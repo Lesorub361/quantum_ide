@@ -982,21 +982,105 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
 
   bool _blockedImages(List<RoxumAttachment> attached) {
     if (!attached.any((a) => a.isImage)) return false;
-    final settings = ref.read(settingsProvider);
     final chat = ref.read(roxumChatProvider);
+    // External CLI agents receive materialized image files on disk and do not
+    // use Roxum's API provider image toggle.
+    if (chat.chatMode == RoxumChatMode.agent &&
+        chat.cliAgentId != AgentKind.native.stableId) {
+      return false;
+    }
+    final settings = ref.read(settingsProvider);
     final connection = AiConnection.findForModelInSettings(
       chat.selectedModelId,
       settings,
     );
     if (connection == null || connection.images) return false;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text(
-          'Этот провайдер без картинок. Включите «Картинки» в его карточке.',
+          'Провайдер «${connection.name}» без картинок. Включите «Картинки» в его карточке.',
         ),
       ),
     );
     return true;
+  }
+
+  Future<void> _showImagePreviewDialog({
+    required String title,
+    Uint8List? bytes,
+    String? filePath,
+  }) async {
+    await showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.88),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(14),
+        child: Stack(
+          children: [
+            Center(
+              child: InteractiveViewer(
+                maxScale: 5.0,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: bytes != null
+                      ? Image.memory(bytes, fit: BoxFit.contain)
+                      : (filePath != null && File(filePath).existsSync()
+                            ? Image.file(File(filePath), fit: BoxFit.contain)
+                            : const Padding(
+                                padding: EdgeInsets.all(24),
+                                child: Text(
+                                  'Файл изображения недоступен',
+                                  style: TextStyle(color: Colors.white70),
+                                ),
+                              )),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    onPressed: () => Navigator.pop(ctx),
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.black.withValues(alpha: 0.65),
+                      foregroundColor: Colors.white,
+                    ),
+                    icon: const Icon(LucideIcons.x, size: 18),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _clearCurrentChat(RoxumChatState chatState) {
@@ -2008,12 +2092,20 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                           ..._attachments.asMap().entries.map((entry) {
                             final idx = entry.key;
                             final att = entry.value;
+                            Uint8List? previewBytes;
+                            if (att.isImage && att.base64Data != null) {
+                              try {
+                                previewBytes = base64Decode(att.base64Data!);
+                              } catch (_) {}
+                            }
                             return Container(
                               margin: const EdgeInsets.only(right: 6),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3.5,
-                              ),
+                              padding: previewBytes != null
+                                  ? const EdgeInsets.fromLTRB(3, 3, 6, 3)
+                                  : const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3.5,
+                                    ),
                               decoration: BoxDecoration(
                                 color: textColor.withValues(alpha: 0.06),
                                 borderRadius: BorderRadius.circular(8),
@@ -2024,24 +2116,51 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(
-                                    att.isImage
-                                        ? LucideIcons.image
-                                        : LucideIcons.paperclip,
-                                    size: 12,
-                                    color: accentColor,
-                                  ),
-                                  const SizedBox(width: 5),
+                                  if (previewBytes != null) ...[
+                                    GestureDetector(
+                                      onTap: () => _showImagePreviewDialog(
+                                        title: att.name,
+                                        bytes: previewBytes,
+                                      ),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(6),
+                                        child: Image.memory(
+                                          previewBytes,
+                                          width: 34,
+                                          height: 34,
+                                          fit: BoxFit.cover,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ] else ...[
+                                    Icon(
+                                      att.isImage
+                                          ? LucideIcons.image
+                                          : LucideIcons.paperclip,
+                                      size: 12,
+                                      color: accentColor,
+                                    ),
+                                    const SizedBox(width: 5),
+                                  ],
                                   ConstrainedBox(
                                     constraints: const BoxConstraints(
                                       maxWidth: 130,
                                     ),
-                                    child: Text(
-                                      att.name,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: textColor,
+                                    child: GestureDetector(
+                                      onTap: previewBytes != null
+                                          ? () => _showImagePreviewDialog(
+                                                title: att.name,
+                                                bytes: previewBytes,
+                                              )
+                                          : null,
+                                      child: Text(
+                                        att.name,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: textColor,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -2727,8 +2846,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     final versions = ref.read(cliInstallerProvider).installedVersions;
     bool cliReady(String packageId, AgentKind kind) {
       if (kind == AgentKind.native) return true;
-      if (versions[kind]?.isNotEmpty == true) return true;
-      return packages.any((p) => p.id == packageId && p.isInstalled);
+      final pkg = packages.where((p) => p.id == packageId).firstOrNull;
+      if (pkg != null) return pkg.isInstalled;
+      return versions[kind]?.isNotEmpty == true;
     }
 
     const planAmber = Color(0xFFF59E0B);
@@ -4558,55 +4678,119 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                         children: [
                           if (turn.attachmentNames.isNotEmpty)
                             Padding(
-                              padding: const EdgeInsets.only(bottom: 5),
+                              padding: const EdgeInsets.only(bottom: 6),
                               child: Wrap(
-                                spacing: 4,
-                                runSpacing: 4,
-                                children: turn.attachmentNames
-                                    .map(
-                                      (name) => Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: textColor.withValues(
-                                            alpha: 0.08,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            6,
-                                          ),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              LucideIcons.paperclip,
-                                              size: 11,
-                                              color: accentColor,
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  for (var i = 0; i < turn.attachmentNames.length; i++)
+                                    Builder(
+                                      builder: (_) {
+                                        final name = turn.attachmentNames[i];
+                                        final path = i < turn.attachmentPaths.length
+                                            ? turn.attachmentPaths[i]
+                                            : '';
+                                        final ext = p.extension(name).toLowerCase();
+                                        final isImg = const [
+                                          '.png',
+                                          '.jpg',
+                                          '.jpeg',
+                                          '.webp',
+                                          '.gif',
+                                        ].contains(ext);
+                                        final exists =
+                                            isImg &&
+                                            path.isNotEmpty &&
+                                            File(path).existsSync();
+                                        if (exists) {
+                                          return GestureDetector(
+                                            onTap: () => _showImagePreviewDialog(
+                                              title: name,
+                                              filePath: path,
                                             ),
-                                            const SizedBox(width: 4),
-                                            ConstrainedBox(
-                                              constraints: const BoxConstraints(
-                                                maxWidth: 150,
+                                            child: Stack(
+                                              children: [
+                                                ClipRRect(
+                                                  borderRadius: BorderRadius.circular(10),
+                                                  child: Image.file(
+                                                    File(path),
+                                                    width: 84,
+                                                    height: 84,
+                                                    fit: BoxFit.cover,
+                                                  ),
+                                                ),
+                                                Positioned(
+                                                  left: 4,
+                                                  right: 4,
+                                                  bottom: 4,
+                                                  child: Container(
+                                                    padding: const EdgeInsets.symmetric(
+                                                      horizontal: 4,
+                                                      vertical: 1.5,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: Colors.black.withValues(
+                                                        alpha: 0.62,
+                                                      ),
+                                                      borderRadius: BorderRadius.circular(5),
+                                                    ),
+                                                    child: Text(
+                                                      name,
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                        fontSize: 9,
+                                                        color: Colors.white,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                        }
+                                        return Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: textColor.withValues(alpha: 0.08),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                isImg
+                                                    ? LucideIcons.image
+                                                    : LucideIcons.paperclip,
+                                                size: 11,
+                                                color: accentColor,
                                               ),
-                                              child: Text(
-                                                name,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontSize: 10.5,
-                                                  color: textColor.withValues(
-                                                    alpha: 0.85,
+                                              const SizedBox(width: 4),
+                                              ConstrainedBox(
+                                                constraints: const BoxConstraints(
+                                                  maxWidth: 150,
+                                                ),
+                                                child: Text(
+                                                  name,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 10.5,
+                                                    color: textColor.withValues(
+                                                      alpha: 0.85,
+                                                    ),
                                                   ),
                                                 ),
                                               ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    )
-                                    .toList(),
+                                            ],
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                ],
                               ),
                             ),
                           SelectableText(
@@ -5573,9 +5757,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 tooltip: l10n.retryResponseTooltip,
                 icon: LucideIcons.refresh_cw,
                 onTap: () {
-                  ref
-                      .read(roxumChatProvider.notifier)
-                      .sendPrompt(turn.userRequest, truncateFromIndex: index);
+                  unawaited(
+                    ref.read(roxumChatProvider.notifier).retryTurn(index, turn),
+                  );
                 },
               ),
               const SizedBox(width: 5),

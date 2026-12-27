@@ -925,9 +925,7 @@ class LocalAIProvider implements AIProvider {
         ? native.loadedModelSizeBytes
         : model.fileSizeBytes;
     final isCompactModel =
-        effectiveSizeBytes > 0 &&
-        effectiveSizeBytes < 700 * 1024 * 1024 &&
-        effectiveCtx <= 4096;
+        effectiveSizeBytes > 0 && effectiveSizeBytes <= 1400 * 1024 * 1024;
 
     final maxAllowedByCtx = (effectiveCtx - 256).clamp(256, 8192);
     final desiredOutput = model.maxOutputTokens.clamp(256, 8192);
@@ -1420,11 +1418,13 @@ class LocalAIProvider implements AIProvider {
 
     final projectCtx = _extractProjectContext(
       messages,
-      maxRepoMapChars: effectiveCtx >= 8192 ? 2600 : 750,
+      maxRepoMapChars: !codingProjectMode
+          ? 400
+          : (effectiveCtx >= 8192 ? 2000 : 750),
     );
     final toolBlock = _buildCompactToolInstructions(
       tools,
-      maxTools: effectiveCtx >= 8192 ? 16 : 9,
+      maxTools: !codingProjectMode ? 6 : (effectiveCtx >= 8192 ? 12 : 8),
     );
 
     final sysBuf = StringBuffer();
