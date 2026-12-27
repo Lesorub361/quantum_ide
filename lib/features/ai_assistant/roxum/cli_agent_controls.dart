@@ -2597,7 +2597,10 @@ class _AgyAccountSheetBodyState extends ConsumerState<_AgyAccountSheetBody> {
       });
       final code = await handle.exitCode;
       if (!mounted) return;
-      final ok = code == 0;
+      final unsupportedLogin = _logLines.any(
+        (l) => l.toLowerCase().contains('unexpected argument "login"'),
+      );
+      final ok = code == 0 && !unsupportedLogin;
       final lastErrLine = _logLines.lastWhere(
         (l) =>
             !l.startsWith('https://') &&
@@ -2612,11 +2615,13 @@ class _AgyAccountSheetBodyState extends ConsumerState<_AgyAccountSheetBody> {
         _loginSuccess = ok;
         _loginResult = ok
             ? 'Вход выполнен успешно! Обновляю аккаунт и квоту…'
-            : (code == 130
-                  ? 'Вход отменён.'
-                  : (lastErrLine.isNotEmpty
-                        ? 'Ошибка (код $code): $lastErrLine'
-                        : 'Процесс входа завершился с кодом $code.'));
+            : (unsupportedLogin
+                  ? 'Ваша версия agy (или обёртка) не поддерживает `agy login --no-browser`. Обновите официальный CLI (antigravity.google/cli/install.sh) или запустите `agy` без аргументов в терминале.'
+                  : (code == 130
+                        ? 'Вход отменён.'
+                        : (lastErrLine.isNotEmpty
+                              ? 'Ошибка (код $code): $lastErrLine'
+                              : 'Процесс входа завершился с кодом $code.')));
       });
       if (ok) {
         await Future.wait([

@@ -1424,13 +1424,13 @@ class CliAgentCommandBuilder {
       quotedPrompt,
     ];
     return 'if ! command -v dsh >/dev/null 2>&1; then '
-        'echo "dsh не найден, проверяю Node 24 LTS и ставлю @deepseek-ai/dsh@0.3.0-rc.5"; '
+        'echo "dsh не найден, проверяю Node 24 LTS и ставлю @deepseek-ai/dsh@latest"; '
         'ver=\$(node -v 2>/dev/null | tr -d v); major=\$(printf %s "\$ver" | cut -d. -f1); minor=\$(printf %s "\$ver" | cut -d. -f2); patch=\$(printf %s "\$ver" | cut -d. -f3); '
         'if [ "\$major" != 24 ] || [ "\${minor:-0}" -lt 22 ] || { [ "\${minor:-0}" -eq 22 ] && [ "\${patch:-0}" -lt 3 ]; }; then '
         '  if ! command -v n >/dev/null 2>&1; then npm install -g n || exit 1; fi; '
         '  N_PREFIX=/usr/local n 24 || exit 1; hash -r; '
         'fi; '
-        'npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@0.3.0-rc.5 '
+        'npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@latest '
         '|| { echo "Не удалось установить dsh. Откройте Пакеты → AI Tools."; exit 1; }; '
         'ln -sfn "\$(npm prefix -g)/bin/dsh" /usr/local/bin/dsh 2>/dev/null || true; '
         'export PATH="\$(npm prefix -g)/bin:\$PATH"; '

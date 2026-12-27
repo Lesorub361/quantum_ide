@@ -1964,6 +1964,7 @@ if ! command -v which > /dev/null 2>&1; then
 fi
 
 # Modern Responsive System Fetch (delegates to /usr/local/bin/term-fetch)
+# TERM_FETCH_V=2
 term_fetch() {
     if [ -x /usr/local/bin/term-fetch ]; then
         /usr/local/bin/term-fetch
@@ -2837,85 +2838,92 @@ fi
   String _generateTermFetchScript() {
     return r'''#!/bin/bash
 # ==============================================================================
-# QuantumIDE Cyberpunk System Fetch (term-fetch)
+# Quantum IDE System Fetch v2 (compact, theme-safe, accurate device info)
 # ==============================================================================
 
 COLS=$(stty size 2>/dev/null | awk '{print $2}')
 [ -z "$COLS" ] && COLS=$(tput cols 2>/dev/null)
 [ -z "$COLS" ] && COLS="${COLUMNS}"
-[ -z "$COLS" ] || [ "$COLS" -le 0 ] 2>/dev/null && COLS=50
+[ -z "$COLS" ] || [ "$COLS" -le 0 ] 2>/dev/null && COLS=80
 
-# ANSI Escape Colors
+# Clean, high-contrast palette that stays legible on any dark/tinted theme
 C_RESET="\033[0m"
 C_BOLD="\033[1m"
 C_DIM="\033[2m"
+C_ACC="\033[38;5;117m"    # Sky cyan accent
+C_ACC2="\033[38;5;141m"   # Soft violet accent
+C_WHITE="\033[97m"
+C_GRAY="\033[38;5;248m"
+C_LINE="\033[38;5;240m"
+C_GREEN="\033[38;5;78m"
+C_YELLOW="\033[38;5;221m"
+C_RED="\033[38;5;203m"
+C_BLUE="\033[38;5;75m"
+C_PURPLE="\033[38;5;177m"
+C_CYAN="\033[38;5;80m"
 
-# Cyberpunk Palette
-C_CYAN="\033[38;5;51m"
-C_BLUE="\033[38;5;39m"
-C_PURPLE="\033[38;5;141m"
-C_MAGENTA="\033[38;5;201m"
-C_PINK="\033[38;5;213m"
-C_GREEN="\033[38;5;48m"
-C_YELLOW="\033[38;5;220m"
-C_ORANGE="\033[38;5;208m"
-C_RED="\033[38;5;196m"
-C_WHITE="\033[38;5;255m"
-C_GRAY="\033[38;5;245m"
-C_DARK="\033[38;5;238m"
+get_prop() {
+    if [ -x /system/bin/getprop ]; then
+        /system/bin/getprop "$1" 2>/dev/null | tr -d '\r'
+    elif command -v getprop >/dev/null 2>&1; then
+        getprop "$1" 2>/dev/null | tr -d '\r'
+    fi
+}
 
 # 1. OS & Kernel
-OS_NAME=$(grep -oP '(?<=PRETTY_NAME=")[^"]*' /etc/os-release 2>/dev/null)
+OS_NAME=$(grep -oP '(?<=PRETTY_NAME=")[^"]*' /etc/os-release 2>/dev/null | head -n1)
 [ -z "$OS_NAME" ] && OS_NAME="$(uname -s)"
 ARCH=$(uname -m)
 KERNEL=$(uname -r | cut -d'-' -f1-2)
 
-# 2. Host / Device Model
+# 2. Device / Host model (real manufacturer + model on Android, DMI on PC)
 HOST_MODEL=""
-if command -v getprop >/dev/null 2>&1; then
-    BRAND=$(getprop ro.product.brand 2>/dev/null)
-    MODEL=$(getprop ro.product.model 2>/dev/null)
-    [ -n "$MODEL" ] && HOST_MODEL="$BRAND $MODEL"
+BRAND=$(get_prop ro.product.manufacturer)
+[ -z "$BRAND" ] && BRAND=$(get_prop ro.product.brand)
+MODEL=$(get_prop ro.product.model)
+if [ -n "$MODEL" ]; then
+    case "$MODEL" in
+        "$BRAND"*) HOST_MODEL="$MODEL" ;;
+        *) HOST_MODEL="${BRAND:+$BRAND }$MODEL" ;;
+    esac
 fi
-if [ -z "$HOST_MODEL" ] && [ -f /sys/devices/virtual/dmi/id/product_name ]; then
-    HOST_MODEL=$(cat /sys/devices/virtual/dmi/id/product_name 2>/dev/null)
+if [ -z "$HOST_MODEL" ] && [ -r /sys/devices/virtual/dmi/id/product_name ]; then
+    HOST_MODEL=$(tr -d '\0\r\n' < /sys/devices/virtual/dmi/id/product_name 2>/dev/null)
 fi
-[ -z "$HOST_MODEL" ] && HOST_MODEL="$(hostname 2>/dev/null || echo 'localhost')"
+[ -z "$HOST_MODEL" ] && HOST_MODEL="$(hostname 2>/dev/null || echo 'quantum-ide')"
 
-# 3. Uptime
-if [ -s /proc/uptime ]; then
-    UP_SECS=$(cut -d. -f1 /proc/uptime 2>/dev/null)
-    if [ -n "$UP_SECS" ] && [ "$UP_SECS" -eq "$UP_SECS" ] 2>/dev/null; then
-        DAYS=$((UP_SECS / 86400))
-        HOURS=$(( (UP_SECS % 86400) / 3600 ))
-        MINS=$(( (UP_SECS % 3600) / 60 ))
-        UPTIME_STR=""
-        [ $DAYS -gt 0 ] && UPTIME_STR="${DAYS}d "
-        [ $HOURS -gt 0 ] && UPTIME_STR="${UPTIME_STR}${HOURS}h "
-        UPTIME_STR="${UPTIME_STR}${MINS}m"
-    fi
-else
-    UPTIME_STR="unknown"
-fi
-
-# 4. CPU Info
+# 3. CPU (prefer SoC model on Android when /proc/cpuinfo omits model name)
 CPU_CORES=$(nproc 2>/dev/null || grep -c '^processor' /proc/cpuinfo 2>/dev/null || echo "1")
-CPU_NAME=$(grep -m1 -E 'Hardware|model name|Processor' /proc/cpuinfo 2>/dev/null | cut -d: -f2 | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
-[ -z "$CPU_NAME" ] && CPU_NAME="ARM64 Processor"
+SOC_MODEL=$(get_prop ro.soc.model)
+CPU_NAME=$(grep -m1 -E '^(model name|Hardware|Processor)' /proc/cpuinfo 2>/dev/null | cut -d: -f2 | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/(R)//g' -e 's/(TM)//g' -e 's/  */ /g')
+if [ -n "$SOC_MODEL" ] && { [ -z "$CPU_NAME" ] || [ "$CPU_NAME" = "aarch64" ] || [ "$CPU_NAME" = "ARM64 Processor" ]; }; then
+    SOC_MFG=$(get_prop ro.soc.manufacturer)
+    [ "$SOC_MFG" = "QTI" ] && SOC_MFG="Snapdragon"
+    CPU_NAME="${SOC_MFG:+$SOC_MFG }$SOC_MODEL"
+fi
+[ -z "$CPU_NAME" ] && CPU_NAME="$(uname -m)"
 
-# 5. RAM Usage
-if [ -f /proc/meminfo ]; then
-    MEM_TOTAL_KB=$(grep 'MemTotal:' /proc/meminfo | awk '{print $2}')
-    MEM_AVAIL_KB=$(grep 'MemAvailable:' /proc/meminfo | awk '{print $2}')
-    [ -z "$MEM_AVAIL_KB" ] && MEM_AVAIL_KB=$(grep 'MemFree:' /proc/meminfo | awk '{print $2}')
+# 4. GPU (desktop NVIDIA/AMD/Intel if nvidia-smi is available)
+GPU_NAME=""
+if command -v nvidia-smi >/dev/null 2>&1; then
+    GPU_NAME=$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -n1 | sed 's/NVIDIA GeForce //')
+fi
+
+# 5. RAM Usage (formatted cleanly in GiB when >= 1 GiB)
+MEM_USED_MB=0; MEM_TOTAL_MB=0; MEM_PERCENT=0
+if [ -r /proc/meminfo ]; then
+    MEM_TOTAL_KB=$(awk '/^MemTotal:/{print $2}' /proc/meminfo)
+    MEM_AVAIL_KB=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)
+    [ -z "$MEM_AVAIL_KB" ] && MEM_AVAIL_KB=$(awk '/^MemFree:/{print $2}' /proc/meminfo)
     MEM_USED_KB=$((MEM_TOTAL_KB - MEM_AVAIL_KB))
     MEM_USED_MB=$((MEM_USED_KB / 1024))
     MEM_TOTAL_MB=$((MEM_TOTAL_KB / 1024))
-    [ $MEM_TOTAL_KB -gt 0 ] && MEM_PERCENT=$((MEM_USED_KB * 100 / MEM_TOTAL_KB)) || MEM_PERCENT=0
+    [ "$MEM_TOTAL_KB" -gt 0 ] && MEM_PERCENT=$((MEM_USED_KB * 100 / MEM_TOTAL_KB))
+fi
+if [ "$MEM_TOTAL_MB" -ge 1024 ]; then
+    MEM_STR="$(awk -v u="$MEM_USED_MB" -v t="$MEM_TOTAL_MB" 'BEGIN{printf "%.1f / %.1f GiB", u/1024, t/1024}')"
 else
-    MEM_USED_MB=0
-    MEM_TOTAL_MB=0
-    MEM_PERCENT=0
+    MEM_STR="${MEM_USED_MB} / ${MEM_TOTAL_MB} MiB"
 fi
 
 # 6. Disk Usage
@@ -2925,66 +2933,97 @@ DISK_TOTAL=$(echo "$DISK_INFO" | awk '{print $2}')
 DISK_PERCENT=$(echo "$DISK_INFO" | awk '{print $5}' | tr -d '%')
 [ -z "$DISK_PERCENT" ] && DISK_PERCENT=0
 
-# Progress bar generator
+# 7. Uptime (fallback to uptime command if /proc/uptime is restricted by SELinux)
+UPTIME_STR=""
+if [ -r /proc/uptime ]; then
+    UP_SECS=$(cut -d. -f1 /proc/uptime 2>/dev/null)
+    if [ -n "$UP_SECS" ] && [ "$UP_SECS" -eq "$UP_SECS" ] 2>/dev/null; then
+        DAYS=$((UP_SECS / 86400))
+        HOURS=$(( (UP_SECS % 86400) / 3600 ))
+        MINS=$(( (UP_SECS % 3600) / 60 ))
+        [ "$DAYS" -gt 0 ] && UPTIME_STR="${DAYS}d "
+        [ "$HOURS" -gt 0 ] && UPTIME_STR="${UPTIME_STR}${HOURS}h "
+        UPTIME_STR="${UPTIME_STR}${MINS}m"
+    fi
+fi
+[ -z "$UPTIME_STR" ] && UPTIME_STR=$(uptime -p 2>/dev/null | sed 's/^up //')
+[ -z "$UPTIME_STR" ] && UPTIME_STR="ready"
+
+# Smooth bar + dynamic status color
+bar_color() {
+    local pct=$1
+    if [ "$pct" -ge 85 ]; then printf '%s' "$C_RED"
+    elif [ "$pct" -ge 65 ]; then printf '%s' "$C_YELLOW"
+    else printf '%s' "$C_GREEN"
+    fi
+}
 make_bar() {
     local pct=$1
-    local width=$2
-    [ -z "$width" ] && width=10
+    local width=${2:-10}
     local filled=$((pct * width / 100))
+    [ "$filled" -gt "$width" ] && filled=$width
     local empty=$((width - filled))
-    local bar=""
-    for ((i=0; i<filled; i++)); do bar="${bar}█"; done
-    for ((i=0; i<empty; i++)); do bar="${bar}░"; done
-    echo "$bar"
+    local col=$(bar_color "$pct")
+    local f="" e="" i
+    for ((i=0; i<filled; i++)); do f="${f}━"; done
+    for ((i=0; i<empty; i++)); do e="${e}─"; done
+    printf '%b%s%b%s%b' "$col" "$f" "$C_LINE" "$e" "$C_RESET"
 }
 
-# 7. Detected Runtimes / Tools
-RUNTIMES=""
-command -v flutter >/dev/null 2>&1 && RUNTIMES="${RUNTIMES}Flutter "
-command -v node >/dev/null 2>&1 && RUNTIMES="${RUNTIMES}Node.js "
-command -v bun >/dev/null 2>&1 && RUNTIMES="${RUNTIMES}Bun "
-command -v python3 >/dev/null 2>&1 && RUNTIMES="${RUNTIMES}Python "
-command -v uv >/dev/null 2>&1 && RUNTIMES="${RUNTIMES}uv "
-command -v rustc >/dev/null 2>&1 && RUNTIMES="${RUNTIMES}Rust "
-command -v clang >/dev/null 2>&1 && RUNTIMES="${RUNTIMES}Clang "
-[ -z "$RUNTIMES" ] && RUNTIMES="Linux Core"
+# 8. Detected tools (compact dot-separated)
+TOOLS=()
+command -v flutter >/dev/null 2>&1 && TOOLS+=("Flutter")
+command -v node >/dev/null 2>&1 && TOOLS+=("Node")
+command -v bun >/dev/null 2>&1 && TOOLS+=("Bun")
+command -v python3 >/dev/null 2>&1 && TOOLS+=("Python")
+command -v rustc >/dev/null 2>&1 && TOOLS+=("Rust")
+command -v clang >/dev/null 2>&1 && TOOLS+=("Clang")
+if [ "${#TOOLS[@]}" -eq 0 ]; then
+    STACK="Linux Core"
+else
+    STACK=$(IFS=' '; out=""; for t in "${TOOLS[@]}"; do [ -n "$out" ] && out="$out · "; out="$out$t"; done; echo "$out")
+fi
 
-# RENDER (Authentic Ubuntu Neofetch style: Ubuntu logo left, device info right)
+# Trim helper so lines never wrap awkwardly in split panes
+clip() {
+    local s="$1" max="$2"
+    if [ "${#s}" -gt "$max" ]; then
+        printf '%s…' "${s:0:$((max - 1))}"
+    else
+        printf '%s' "$s"
+    fi
+}
+
 echo
 if [ "$COLS" -ge 58 ]; then
-    RAM_BAR=$(make_bar $MEM_PERCENT 8)
-    DISK_BAR=$(make_bar $DISK_PERCENT 8)
+    MAX_VAL=$((COLS - 30))
+    [ "$MAX_VAL" -lt 22 ] && MAX_VAL=22
+    [ "$MAX_VAL" -gt 48 ] && MAX_VAL=48
+    RAM_BAR=$(make_bar "$MEM_PERCENT" 10)
+    DISK_BAR=$(make_bar "$DISK_PERCENT" 10)
     USER_HOST="${USER:-root}@quantum-ide"
-    C_UBU="\033[38;5;202m"
-    C_UBU2="\033[38;5;208m"
+    SUB_INFO="Quantum IDE"
+    [ -n "$GPU_NAME" ] && SUB_INFO="GPU: $(clip "$GPU_NAME" "$((MAX_VAL - 5))")"
 
-    echo -e "        ${C_UBU}.-/+oooo+/-.${C_RESET}          ${C_BOLD}${C_UBU2}${USER_HOST}${C_RESET}"
-    echo -e "     ${C_UBU}\`:+ssssssssssss+:\`${C_RESET}       ${C_DARK}──────────────────────────────${C_RESET}"
-    echo -e "   ${C_UBU}.+ssssssss${C_WHITE}yy${C_UBU}ssssssss+.${C_RESET}     ${C_BOLD}${C_UBU2}OS${C_RESET}      ${C_WHITE}${OS_NAME}${C_RESET} ${C_DIM}(${ARCH})${C_RESET}"
-    echo -e "  ${C_UBU}/sssssssss${C_WHITE}dMMN${C_UBU}sssssssss/${C_RESET}    ${C_BOLD}${C_UBU2}Host${C_RESET}    ${C_WHITE}${HOST_MODEL}${C_RESET}"
-    echo -e " ${C_UBU}/sssssssh${C_WHITE}NmyNMMMh${C_UBU}ssssssss/${C_RESET}   ${C_BOLD}${C_UBU2}Kernel${C_RESET}  ${C_WHITE}${KERNEL}${C_RESET}"
-    echo -e "${C_UBU}.sssssssd${C_WHITE}MNhsymMMMd${C_UBU}ssssssss.${C_RESET}  ${C_BOLD}${C_UBU2}CPU${C_RESET}     ${C_WHITE}${CPU_NAME}${C_RESET} ${C_DIM}(${CPU_CORES}c)${C_RESET}"
-    echo -e "${C_UBU}+sssshhyd${C_WHITE}MNssssNMMMy${C_UBU}sssssss+${C_RESET}  ${C_BOLD}${C_UBU2}RAM${C_RESET}     ${C_GREEN}${RAM_BAR}${C_RESET} ${C_WHITE}${MEM_USED_MB}M / ${MEM_TOTAL_MB}M${C_RESET} ${C_DIM}(${MEM_PERCENT}%)${C_RESET}"
-    echo -e "${C_UBU}+sssshhyd${C_WHITE}MNssssNMMMy${C_UBU}sssssss+${C_RESET}  ${C_BOLD}${C_UBU2}Disk${C_RESET}    ${C_PURPLE}${DISK_BAR}${C_RESET} ${C_WHITE}${DISK_USED} / ${DISK_TOTAL}${C_RESET} ${C_DIM}(${DISK_PERCENT}%)${C_RESET}"
-    echo -e "${C_UBU}.sssssssd${C_WHITE}MNhsymMMMd${C_UBU}ssssssss.${C_RESET}  ${C_BOLD}${C_UBU2}Uptime${C_RESET}  ${C_WHITE}${UPTIME_STR}${C_RESET}"
-    echo -e " ${C_UBU}/sssssssh${C_WHITE}NmyNMMMh${C_UBU}ssssssss/${C_RESET}   ${C_BOLD}${C_UBU2}Stack${C_RESET}   ${C_CYAN}${RUNTIMES}${C_RESET}"
-    echo -e "  ${C_UBU}/sssssssss${C_WHITE}dMMN${C_UBU}sssssssss/${C_RESET}    ${C_RED}● ${C_ORANGE}● ${C_YELLOW}● ${C_GREEN}● ${C_CYAN}● ${C_BLUE}● ${C_PURPLE}● ${C_MAGENTA}●${C_RESET}"
-    echo -e "   ${C_UBU}.+ssssssss${C_WHITE}yy${C_UBU}ssssssss+.${C_RESET}"
-    echo -e "     ${C_UBU}\`:+ssssssssssss+:\`${C_RESET}"
-    echo -e "        ${C_UBU}.-/+oooo+/-.${C_RESET}"
+    printf '  %b╭──────────╮%b   %b%s%b\n' "$C_ACC" "$C_RESET" "$C_BOLD$C_ACC" "$USER_HOST" "$C_RESET"
+    printf '  %b│   %b╭──╮   %b│%b   %b──────────────────────────────%b\n' "$C_ACC" "$C_ACC2" "$C_ACC" "$C_RESET" "$C_LINE" "$C_RESET"
+    printf '  %b│  %b╭╯  ╰╮  %b│%b   %bOS%b      %b%s%b %b(%s)%b\n' "$C_ACC" "$C_ACC2" "$C_ACC" "$C_RESET" "$C_GRAY" "$C_RESET" "$C_WHITE" "$(clip "$OS_NAME" "$((MAX_VAL - 10))")" "$C_RESET" "$C_DIM$C_GRAY" "$ARCH" "$C_RESET"
+    printf '  %b│  %b│ %b()%b │  %b│%b   %bDevice%b  %b%s%b\n' "$C_ACC" "$C_ACC2" "$C_WHITE" "$C_ACC2" "$C_ACC" "$C_RESET" "$C_GRAY" "$C_RESET" "$C_WHITE" "$(clip "$HOST_MODEL" "$MAX_VAL")" "$C_RESET"
+    printf '  %b│  %b╰╮  ╭╯  %b│%b   %bKernel%b  %b%s%b\n' "$C_ACC" "$C_ACC2" "$C_ACC" "$C_RESET" "$C_GRAY" "$C_RESET" "$C_WHITE" "$(clip "$KERNEL" "$MAX_VAL")" "$C_RESET"
+    printf '  %b│   %b╰──╯%b╲  %b│%b   %bCPU%b     %b%s%b %b· %sc%b\n' "$C_ACC" "$C_ACC2" "$C_WHITE" "$C_ACC" "$C_RESET" "$C_GRAY" "$C_RESET" "$C_WHITE" "$(clip "$CPU_NAME" "$((MAX_VAL - 6))")" "$C_RESET" "$C_DIM$C_GRAY" "$CPU_CORES" "$C_RESET"
+    printf '  %b╰──────────╯%b   %bRAM%b     %s  %b%s%b %b(%s%%)%b\n' "$C_ACC" "$C_RESET" "$C_GRAY" "$C_RESET" "$RAM_BAR" "$C_WHITE" "$MEM_STR" "$C_RESET" "$C_DIM$C_GRAY" "$MEM_PERCENT" "$C_RESET"
+    printf '                 %bDisk%b    %s  %b%s / %s%b %b(%s%%)%b\n' "$C_GRAY" "$C_RESET" "$DISK_BAR" "$C_WHITE" "$DISK_USED" "$DISK_TOTAL" "$C_RESET" "$C_DIM$C_GRAY" "$DISK_PERCENT" "$C_RESET"
+    printf '                 %bStack%b   %b%s%b\n' "$C_GRAY" "$C_RESET" "$C_CYAN" "$(clip "$STACK" "$MAX_VAL")" "$C_RESET"
+    printf '                 %bUp%b      %b%-8s%b %b%s%b  %b● %b● %b● %b● %b● %b●%b\n' "$C_GRAY" "$C_RESET" "$C_WHITE" "$UPTIME_STR" "$C_RESET" "$C_DIM$C_GRAY" "$SUB_INFO" "$C_RESET" "$C_ACC" "$C_ACC2" "$C_GREEN" "$C_YELLOW" "$C_RED" "$C_BLUE" "$C_RESET"
 else
-    RAM_BAR=$(make_bar $MEM_PERCENT 6)
-    DISK_BAR=$(make_bar $DISK_PERCENT 6)
-    C_UBU="\033[38;5;202m"
-    C_UBU2="\033[38;5;208m"
-
-    echo -e "    ${C_UBU}.-/oooo\\-.${C_RESET}    ${C_BOLD}${C_UBU2}root@quantum-ide${C_RESET}"
-    echo -e "  ${C_UBU}.+ssss${C_WHITE}yy${C_UBU}ssss+.${C_RESET}  ${C_UBU2}OS:${C_RESET} ${C_WHITE}${OS_NAME}${C_RESET}"
-    echo -e " ${C_UBU}/ssss${C_WHITE}dMMNd${C_UBU}ssss/${C_RESET}  ${C_UBU2}CPU:${C_RESET} ${C_WHITE}${CPU_CORES} cores${C_RESET}"
-    echo -e "${C_UBU}.sssy${C_WHITE}MNssNM${C_UBU}ysss.${C_RESET}  ${C_UBU2}RAM:${C_RESET} ${C_GREEN}${RAM_BAR}${C_RESET} ${C_WHITE}${MEM_USED_MB}M/${MEM_TOTAL_MB}M${C_RESET}"
-    echo -e " ${C_UBU}\\ssss${C_WHITE}dMMNd${C_UBU}ssss\\${C_RESET}  ${C_UBU2}Disk:${C_RESET} ${C_PURPLE}${DISK_BAR}${C_RESET} ${C_WHITE}${DISK_USED}/${DISK_TOTAL}${C_RESET}"
-    echo -e "  ${C_UBU}\`+ssss${C_WHITE}yy${C_UBU}ssss+'${C_RESET}  ${C_UBU2}Up:${C_RESET} ${C_WHITE}${UPTIME_STR}${C_RESET}"
-    echo -e "    ${C_UBU}\`-\\oooo/-'${C_RESET}    ${C_RED}● ${C_ORANGE}● ${C_YELLOW}● ${C_GREEN}● ${C_CYAN}● ${C_BLUE}● ${C_PURPLE}●${C_RESET}"
+    RAM_BAR=$(make_bar "$MEM_PERCENT" 6)
+    DISK_BAR=$(make_bar "$DISK_PERCENT" 6)
+    printf '  %b╭─────╮%b  %b%s@quantum-ide%b\n' "$C_ACC" "$C_RESET" "$C_BOLD$C_ACC" "${USER:-root}" "$C_RESET"
+    printf '  %b│ %bQ %b│%b  %b%s%b\n' "$C_ACC" "$C_BOLD$C_ACC2" "$C_ACC" "$C_RESET" "$C_WHITE" "$(clip "$HOST_MODEL" "$((COLS - 12))")" "$C_RESET"
+    printf '  %b╰─────╯%b  %bCPU%b %b%s (%sc)%b\n' "$C_ACC" "$C_RESET" "$C_GRAY" "$C_RESET" "$C_WHITE" "$(clip "$CPU_NAME" "$((COLS - 20))")" "$CPU_CORES" "$C_RESET"
+    printf '  %bRAM%b  %s %b%s (%s%%)%b\n' "$C_GRAY" "$C_RESET" "$RAM_BAR" "$C_WHITE" "$MEM_STR" "$MEM_PERCENT" "$C_RESET"
+    printf '  %bDisk%b %s %b%s/%s (%s%%)%b\n' "$C_GRAY" "$C_RESET" "$DISK_BAR" "$C_WHITE" "$DISK_USED" "$DISK_TOTAL" "$DISK_PERCENT" "$C_RESET"
+    printf '  %bUp%b %b%s%b · %b%s%b\n' "$C_GRAY" "$C_RESET" "$C_WHITE" "$UPTIME_STR" "$C_RESET" "$C_CYAN" "$(clip "$STACK" "$((COLS - 18))")" "$C_RESET"
 fi
 echo
 ''';

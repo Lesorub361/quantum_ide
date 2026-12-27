@@ -279,7 +279,8 @@ class PackageService extends StateNotifier<List<OptionalPackage>> {
     try {
       if (id == 'antigravity-cli') await prefs.setString('cli_antigravity-version', '1.1.27');
       if (id == 'claude-code') await prefs.setString('cli_claude-version', '2.1.296');
-      if (id == 'deepseek-harness') await prefs.setString('cli_dsh-version', '0.3.0-rc.5');
+      // Let refreshInstalledAgents() detect the real installed dsh version
+      // instead of overwriting cli_dsh-version with a stale hardcoded number.
       if (id == 'gemini-cli') await prefs.setString('cli_gemini-version', '0.1.0');
       if (id == 'opencode-ai') await prefs.setString('cli_opencode-version', '0.1.0');
       if (id == 'codex-cli') await prefs.setString('cli_codex-version', '0.1.0');

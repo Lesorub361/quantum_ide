@@ -105,7 +105,7 @@ extension AgentKindUI on AgentKind {
     AgentKind.native => '2.0',
     AgentKind.antigravity => '1.1.27',
     AgentKind.claudeCode => '2.1.296',
-    AgentKind.deepseekHarness => '0.3.0-rc.5',
+    AgentKind.deepseekHarness => '0.4.0-rc.1',
     AgentKind.geminiCli => '0.1.0',
     AgentKind.opencode => '0.1.0',
     AgentKind.codex => '0.1.0',
@@ -370,8 +370,8 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
             final dshDir = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'nodejs', 'lib', 'node_modules', '@deepseek-ai', 'dsh'));
             final altDir = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'node_modules', '@deepseek-ai', 'dsh'));
             if (dshDir.existsSync() || altDir.existsSync()) {
-              await prefs.setString('cli_$markerName', '0.3.0-rc.5');
-              return '0.3.0-rc.5';
+              await prefs.setString('cli_$markerName', '0.4.0-rc.1');
+              return '0.4.0-rc.1';
             }
           } else if (kind == AgentKind.geminiCli) {
             final g1 = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'nodejs', 'lib', 'node_modules', '@google', 'gemini-cli'));
@@ -484,8 +484,8 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
         final d1 = Directory('/usr/local/lib/nodejs/lib/node_modules/@deepseek-ai/dsh');
         final d2 = Directory('/usr/local/lib/node_modules/@deepseek-ai/dsh');
         if (d1.existsSync() || d2.existsSync()) {
-          await prefs.setString('cli_$markerName', '0.3.0-rc.5');
-          return '0.3.0-rc.5';
+          await prefs.setString('cli_$markerName', '0.4.0-rc.1');
+          return '0.4.0-rc.1';
         }
       }
     }
@@ -558,7 +558,7 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
     // 3. DeepSeek Harness
     try {
       final current = state.installedVersions[AgentKind.deepseekHarness] ?? '';
-      String latest = '0.3.0-rc.5';
+      String latest = current;
       try {
         final res = await _dio.get(
           'https://registry.npmjs.org/@deepseek-ai/dsh/latest',
@@ -872,7 +872,7 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
   Future<void> _installDeepSeekHarness() async {
     state = state.copyWith(
       installProgress: 0.25,
-      statusMessage: 'Проверка Node.js 24 LTS (>=24.22.3) и установка DeepSeek Harness (@deepseek-ai/dsh@0.3.0-rc.5)...',
+      statusMessage: 'Проверка Node.js 24 LTS (>=24.22.3) и установка последней версии DeepSeek Harness (@deepseek-ai/dsh@latest)...',
     );
 
     if (Platform.isAndroid) {
@@ -895,15 +895,43 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
         '  fi; '
         'fi; '
         'hash -r; '
-        'npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@0.3.0-rc.5 && '
+        'npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@latest && '
         'NPM_BIN=\$(npm prefix -g)/bin && ln -sfn "\$NPM_BIN/dsh" /usr/local/bin/dsh && export PATH="\$NPM_BIN:\$PATH" && dsh --version',
       );
+    } else if (Platform.isLinux || Platform.isMacOS) {
+      // Ensure NVM Node 24 LTS (>=24.22.3) is used when available so @deepseek-ai/dsh@latest installs cleanly.
+      final res = await Process.run('bash', [
+        '-lc',
+        'set -e; '
+        'for nm in "\$HOME/.config/nvm/nvm.sh" "\$HOME/.nvm/nvm.sh"; do '
+        '  if [ -f "\$nm" ]; then . "\$nm" || true; nvm install 24 >/dev/null 2>&1 || true; nvm use 24 >/dev/null 2>&1 || true; break; fi; '
+        'done; '
+        'NPM_BIN="\$(command -v npm || true)"; '
+        '[ -n "\$NPM_BIN" ] || { echo "npm not found" >&2; exit 127; }; '
+        'if ! "\$NPM_BIN" install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@latest; then '
+        '  "\$NPM_BIN" install -g --prefix "\$HOME/.local" --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@latest; '
+        'fi; '
+        'PREFIX="\$("\$NPM_BIN" prefix -g 2>/dev/null || echo "\$HOME/.local")"; '
+        'DSH_JS="\$PREFIX/lib/node_modules/@deepseek-ai/dsh/lib/bin.js"; '
+        'NODE_BIN="\$(command -v node || true)"; '
+        'mkdir -p "\$HOME/.local/bin"; '
+        'if [ -f "\$DSH_JS" ] && [ -n "\$NODE_BIN" ]; then '
+        '  printf "#!/bin/sh\\nexec \\"%s\\" \\"%s\\" \\"\\\$@\\"\\n" "\$NODE_BIN" "\$DSH_JS" > "\$HOME/.local/bin/dsh"; '
+        '  chmod +x "\$HOME/.local/bin/dsh"; '
+        'elif [ -x "\$PREFIX/bin/dsh" ]; then '
+        '  ln -sfn "\$PREFIX/bin/dsh" "\$HOME/.local/bin/dsh"; '
+        'fi; '
+        '"\$HOME/.local/bin/dsh" --version 2>&1 || dsh --version 2>&1 || true',
+      ]);
+      if (res.exitCode != 0) {
+        throw Exception('Не удалось установить @deepseek-ai/dsh@latest: ${res.stderr}');
+      }
     } else {
       final res = await Process.run('npm', [
         'install',
         '-g',
         '--allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs',
-        '@deepseek-ai/dsh@0.3.0-rc.5',
+        '@deepseek-ai/dsh@latest',
       ]);
       if (res.exitCode != 0) {
         await Process.run('npm', [
@@ -912,22 +940,24 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
           '--prefix',
           p.join(_homeDir, '.local'),
           '--allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs',
-          '@deepseek-ai/dsh@0.3.0-rc.5',
+          '@deepseek-ai/dsh@latest',
         ]);
       }
-      try {
-        final prefix = await Process.run('npm', ['prefix', '-g']);
-        final bin = p.join((prefix.stdout as String).trim(), 'bin', 'dsh');
-        await Process.run('ln', ['-sfn', bin, '/usr/local/bin/dsh']);
-      } catch (_) {}
     }
 
     final prefs = await SharedPreferences.getInstance();
-    String detected = '0.3.0-rc.5';
+    String detected = 'latest';
     try {
       final raw = Platform.isAndroid
           ? await _runtime.runCommand('dsh --version 2>&1')
-          : (await Process.run('dsh', ['--version'])).stdout.toString();
+          : (await Process.run(
+              Platform.isLinux || Platform.isMacOS ? 'bash' : 'dsh',
+              Platform.isLinux || Platform.isMacOS
+                  ? ['-lc', 'PATH="\$HOME/.local/bin:\$PATH" dsh --version 2>&1']
+                  : ['--version'],
+            ))
+              .stdout
+              .toString();
       final v = _semverRe.firstMatch(raw)?.group(0);
       if (v != null && v.isNotEmpty) detected = v;
     } catch (_) {}

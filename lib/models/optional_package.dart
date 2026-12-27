@@ -118,7 +118,7 @@ String stripProotAptPrefix(String command) {
 }
 
 /// Node 24 LTS (>=24.22.3) or Node 26 LTS (>=26.13.1).
-/// `@deepseek-ai/dsh@0.3.0-rc.5` requires `^24.22.3 || >=26.13.1`.
+/// `@deepseek-ai/dsh@latest` (`0.4.0-rc.1`+) requires `^24.22.3 || >=26.13.1`.
 /// Automatically installs/upgrades Node 24 via NodeSource (with `n 24` fallback)
 /// so one-click install works cleanly even on older Node 20 images.
 final String ensureNodeLtsShell =
@@ -421,9 +421,9 @@ final defaultPackages = [
   OptionalPackage(
     id: 'deepseek-harness',
     name: 'DeepSeek Harness CLI (dsh)',
-    version: '0.3.0-rc.5',
-    description: 'DeepSeek autonomous agent runner — one-click install upgrades Node.js to 24 LTS (>=24.22.3) automatically',
-    command: '${_aptPrefix}$ensureNodeLtsShell npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@0.3.0-rc.5 && NPM_BIN=\$(npm prefix -g)/bin && ln -sfn "\$NPM_BIN/dsh" /usr/local/bin/dsh && export PATH="\$NPM_BIN:\$PATH" && dsh --version',
+    version: 'latest (0.4.0-rc.1+)',
+    description: 'DeepSeek autonomous agent runner — always installs latest from npm and upgrades Node.js to 24 LTS (>=24.22.3) automatically',
+    command: '${_aptPrefix}$ensureNodeLtsShell npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@latest && NPM_BIN=\$(npm prefix -g)/bin && ln -sfn "\$NPM_BIN/dsh" /usr/local/bin/dsh && export PATH="\$NPM_BIN:\$PATH" && dsh --version',
     icon: LucideIcons.brain_circuit,
     category: 'AI Tools',
   ),
