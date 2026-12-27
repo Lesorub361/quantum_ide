@@ -274,7 +274,7 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
 
   _StepDescriptor _desc(RoxumToolCallRecord tc) {
     return _descCache.putIfAbsent(
-      '${tc.id}:${tc.isRunning}',
+      '${tc.id}:${tc.isRunning}:${tc.success}',
       () => _describeStep(tc),
     );
   }
@@ -290,6 +290,8 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
         'Checked environment' => l10n.roxumVerbCheckedEnvironment,
         'Installed' => l10n.roxumVerbInstalled,
         'Ran' => l10n.roxumVerbRan,
+        'Running' => 'Выполняется',
+        'Failed' => 'Ошибка',
         'Executed' => l10n.roxumVerbExecuted,
         _ => verbKey,
       };
@@ -1252,10 +1254,12 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
           );
         }
         return _StepDescriptor(
-          verb: 'Executed',
+          verb: tc.isRunning ? 'Running' : (!tc.success ? 'Failed' : 'Executed'),
           primaryTarget: base.isNotEmpty ? '${tc.name} · $base' : tc.name,
           icon: LucideIcons.sparkles,
-          iconColor: const Color(0xFF38BDF8),
+          iconColor: tc.isRunning
+              ? const Color(0xFF38BDF8)
+              : (!tc.success ? Colors.redAccent : const Color(0xFF38BDF8)),
         );
     }
   }

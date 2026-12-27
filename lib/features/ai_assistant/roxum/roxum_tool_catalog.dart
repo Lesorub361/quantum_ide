@@ -316,7 +316,8 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     label: 'Git log',
     description: 'Возвращает последние коммиты git.',
     requiresWriteAccess: false,
-    defaultEnabled: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'webSearch',

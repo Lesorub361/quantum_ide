@@ -1,25 +1,25 @@
 {
-  "versionCode": 9096,
-  "versionName": "2.9.6",
-  "notes": "## 2.9.6 — Превью изображений, исправление 404/кеша, локальных 1B-моделей и agy на других устройствах\n- **Миниатюры и просмотр изображений в чате**: добавлено превью картинок до и после отправки + полноэкранный просмотр по тапу (`InteractiveViewer`), сохранение в `.quantum/chat_attachments/` и автоматическое прикрепление при «Повторить ответ» (Retry).\n- **Исправлено «отравление» чата после ошибки `404 No endpoints found that support image input`**: неудачные ходы больше не попадают в `_sessionWireHistory`, а `imageDataUrls` автоматически очищаются при ошибке image input.\n- **Точный текст ошибки для неподдерживаемых изображений** вместо ошибочного «Сервер не нашёл выбранную модель», плюс `_blockedImages` больше не блокирует CLI-агентов (`agy`/`claude`/`dsh`) и показывает имя провайдера.\n- **Исправлена работа `agy` / `claude` / `dsh` на других телефонах**: в `PATH` добавлены `$HOME/.local/bin`, `/root/.local/bin`, `/root/.agy/bin`, `/root/.antigravity/bin`, закрыт `stdin` (`</dev/null`), добавлены авто-сброс устаревшей сессии (`--conversation` / `--resume`), расширенный совместимый fallback для старых версий `agy`, обработка JSON-событий `error` и подсказки по авторизации/`DEEPSEEK_API_KEY`.\n- **Компактный бюджет для локальных моделей до 1.4 ГБ** (135M / 0.5B / 1B / 1.2B): `isCompactModel` больше не пропускает 1B-модели с `ctx=8192`, снижая стартовый расход контекста (меньше инструментов и repo map).\n- **Меню режимов**: статус установки CLI-агентов (`Claude Code CLI` и др.) теперь строго синхронизирован с вкладкой «Пакеты».",
+  "versionCode": 9097,
+  "versionName": "2.9.7",
+  "notes": "## 2.9.7 — Исправления инструментов по результатам живого теста с NVIDIA Nemotron\n- **Включён `gitLog`**: раньше инструмент был `defaultEnabled: false` и падал с `Unknown tool \"gitLog\"`, теперь доступен по требованию (`deferredByDefault: true`) и добавлен в каталог промпта.\n- **Алиасы параметров для `docsLookup` и `renderInteractiveUi`**: `docsLookup` теперь принимает `ecosystem`/`registry` и `package`/`pkg`/`query` помимо `source`/`name`; `renderInteractiveUi` принимает `type`/`component` и `heading`/`label`/`content` помимо `kind`/`title`.\n- **Исправлен статус карточек инструментов**: вместо «Выполнено <tool>» во время работы или при ошибке теперь честно показывается «Выполняется <tool>» / «Ошибка <tool>» (и красная иконка при ошибке).\n- Включает все фиксы `v2.9.6` (миниатюры и просмотр картинок, Retry с фото, фикс кеша `404`, компактный бюджет для локальных 1B-моделей, `PATH`/`stdin`/fallback для `agy` на других устройствах).",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.6/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.7/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.6/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.7/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.6/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.7/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.6/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.7/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }

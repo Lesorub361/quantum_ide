@@ -1977,12 +1977,20 @@ class RoxumAgenticTools {
             ),
           );
         case 'docsLookup':
+          final sourceArg = (args['source'] ??
+                  args['ecosystem'] ??
+                  args['registry'] ??
+                  '')
+              .toString();
+          final nameArg = (args['name'] ??
+                  args['package'] ??
+                  args['pkg'] ??
+                  args['query'] ??
+                  '')
+              .toString();
           return RoxumToolExecutionResult(
             success: true,
-            output: await RoxumNextGen.docsLookup(
-              args['source']?.toString() ?? '',
-              args['name']?.toString() ?? '',
-            ),
+            output: await RoxumNextGen.docsLookup(sourceArg, nameArg),
           );
         case 'pixelDiff':
           return RoxumToolExecutionResult(
@@ -7113,12 +7121,20 @@ void main() {
   }
 
   RoxumToolExecutionResult _renderInteractiveUi(Map<String, dynamic> args) {
-    final kind = args['kind']?.toString().trim() ?? '';
-    final title = args['title']?.toString().trim() ?? '';
+    final kind = (args['kind'] ?? args['type'] ?? args['component'] ?? '')
+        .toString()
+        .trim();
+    final title = (args['title'] ??
+            args['heading'] ??
+            args['label'] ??
+            args['content'] ??
+            '')
+        .toString()
+        .trim();
     if (kind.isEmpty || title.isEmpty) {
       return const RoxumToolExecutionResult(
         success: false,
-        output: 'renderInteractiveUi requires `kind` and `title`.',
+        output: 'renderInteractiveUi requires `kind` and `title` (aliases: `type`/`heading`).',
       );
     }
     final safePayload = <String, dynamic>{
