@@ -115,15 +115,21 @@ jobs:
             [ -n "$LATEST_NODE" ] && PATH="$LATEST_NODE:$PATH"
           fi
           export PATH
-          if [ "${QUANTUM_IDE_GPU:-auto}" != "intel" ] && [ -f /usr/share/vulkan/icd.d/nvidia_icd.json ]; then
+          # Do not force __GLX_VENDOR_LIBRARY_NAME=nvidia on hybrid Intel+NVIDIA X11
+          # systems: Flutter GTK can fail RGBA OpenGL context creation and leave the window unmapped.
+          # Route Vulkan/LiteRT compute via VK_ICD_FILENAMES while keeping GTK on the display server GPU.
+          if [ "${QUANTUM_IDE_GPU:-auto}" = "intel" ] && [ -f /usr/share/vulkan/icd.d/intel_icd.x86_64.json ]; then
+            export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/intel_icd.x86_64.json
+            export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/intel_icd.x86_64.json
+          elif [ "${QUANTUM_IDE_GPU:-auto}" = "nvidia-ui" ] && [ -f /usr/share/vulkan/icd.d/nvidia_icd.json ]; then
             export __NV_PRIME_RENDER_OFFLOAD=1
             export __GLX_VENDOR_LIBRARY_NAME=nvidia
             export __VK_LAYER_NV_optimus=NVIDIA_only
             export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json
             export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json
-          elif [ "${QUANTUM_IDE_GPU:-auto}" = "intel" ] && [ -f /usr/share/vulkan/icd.d/intel_icd.x86_64.json ]; then
-            export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/intel_icd.x86_64.json
-            export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/intel_icd.x86_64.json
+          elif [ -f /usr/share/vulkan/icd.d/nvidia_icd.json ]; then
+            export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json
+            export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json
           fi
           exec "$APP_DIR/quantum_ide" "$@"
           LAUNCH

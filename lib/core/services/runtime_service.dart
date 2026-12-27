@@ -779,12 +779,6 @@ class RuntimeService extends ChangeNotifier {
       '/opt/android-sdk/cmdline-tools/latest/bin',
       '/opt/android-sdk/platform-tools',
       '/usr/local/lib/nodejs/bin',
-      '/usr/local/sbin',
-      '/usr/local/bin',
-      '/usr/sbin',
-      '/usr/bin',
-      '/sbin',
-      '/bin',
     ];
 
     for (final h in homes) {
@@ -841,7 +835,7 @@ class RuntimeService extends ChangeNotifier {
                 .whereType<Directory>()
                 .map((d) => d.path)
                 .toList()
-              ..sort((a, b) => b.compareTo(a));
+              ..sort((a, b) => _compareNodeVersionPaths(b, a));
             for (final v in versions) {
               candidates.add('$v/bin');
               candidates.add('$v/installation/bin');
@@ -873,6 +867,17 @@ class RuntimeService extends ChangeNotifier {
       } catch (_) {}
     }
 
+    // Keep standard system directories after user-installed toolchains (NVM,
+    // ~/.local/bin, FVM, etc.) so modern user versions win over system defaults.
+    candidates.addAll(const [
+      '/usr/local/sbin',
+      '/usr/local/bin',
+      '/usr/sbin',
+      '/usr/bin',
+      '/sbin',
+      '/bin',
+    ]);
+
     final seen = <String>{};
     final existing = <String>[];
     for (final dir in candidates) {
@@ -882,6 +887,28 @@ class RuntimeService extends ChangeNotifier {
     }
     _cachedDiscoveredSdkDirs = existing;
     return existing;
+  }
+
+  static int _compareNodeVersionPaths(String a, String b) {
+    final pa = p
+        .basename(a)
+        .replaceFirst(RegExp(r'^v'), '')
+        .split('.')
+        .map((s) => int.tryParse(s) ?? 0)
+        .toList();
+    final pb = p
+        .basename(b)
+        .replaceFirst(RegExp(r'^v'), '')
+        .split('.')
+        .map((s) => int.tryParse(s) ?? 0)
+        .toList();
+    final len = pa.length > pb.length ? pa.length : pb.length;
+    for (var i = 0; i < len; i++) {
+      final va = i < pa.length ? pa[i] : 0;
+      final vb = i < pb.length ? pb[i] : 0;
+      if (va != vb) return va.compareTo(vb);
+    }
+    return a.compareTo(b);
   }
 
   /// Desktop environment with a PATH that automatically includes all discovered

@@ -1,35 +1,35 @@
 {
-  "versionCode": 9117,
-  "versionName": "2.9.27",
-  "notes": "## 2.9.27 — Фикс компиляции VRAM-планировщика + встроенный пресет `coss-ui-mcp`\n- **Исправлена ошибка сборки `v2.9.26`**: явный `.toInt()` после `.clamp()` в планировщике слоёв GPU/RAM ([local_model_engine.dart]).\n- **Добавлен `coss ui MCP` (`Zoot01/coss-ui-mcp`)** в MCP Center (`dev`): zero-dependency Node.js stdio-сервер (`coss_plan`, `coss_search`, `coss_get_component`, `coss_theme`, `coss_list_components`) с установкой в 1 клик.\n- Включает все возможности `v2.9.26` (`PROJECT_MAP.md`, Ponytail, Agent Skills `/spec`/`/review`/`/verify`, OmniRoute `/router`, Omega `/mission`).",
+  "versionCode": 9118,
+  "versionName": "2.9.28",
+  "notes": "## 2.9.28 — Фикс запуска на гибридных Linux GPU + правильный порядок PATH/NVM\n- **Linux Desktop (`build-linux.yml`)**: убран принудительный `__GLX_VENDOR_LIBRARY_NAME=nvidia` из `quantum-ide-launch`, из-за которого на ноутбуках Intel + NVIDIA в X11 окна зависали скрытыми (`Failed to create OpenGL context`). Vulkan/NVIDIA compute по-прежнему маршрутизируется через `VK_ICD_FILENAMES` / `VK_DRIVER_FILES`.\n- **Поиск инструментов и Node/NVM (`runtime_service.dart`)**: пользовательские каталоги (`~/.local/bin`, NVM, FVM) теперь идут перед `/usr/bin`, а версии Node/NVM сортируются численно (semver), чтобы на Linux использовалась новая версия (например `v24.24.0`), а не системная `v20.15.1`.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.27/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.28/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.27/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.28/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.27/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.28/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.27/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.28/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "linux-x64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.27/quantum_ide-linux-x64.tar.gz",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.28/quantum_ide-linux-x64.tar.gz",
       "sha256": "",
       "sizeBytes": 0
     },
     "linux-arm64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.27/quantum_ide-linux-arm64.tar.gz",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.28/quantum_ide-linux-arm64.tar.gz",
       "sha256": "",
       "sizeBytes": 0
     }
