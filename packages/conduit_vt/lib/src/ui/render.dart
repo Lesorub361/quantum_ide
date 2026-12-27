@@ -185,7 +185,7 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
   int _lastCursorY = -1;
   bool _hasPerformedInitialResize = false;
   Timer? _resizeDebounceTimer;
-  static const Duration _resizeDebounceDuration = Duration(milliseconds: 50);
+  static const Duration _resizeDebounceDuration = Duration(milliseconds: 150);
 
   void _onScroll() {
     if (_isUpdatingLayout) return;

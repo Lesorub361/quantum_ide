@@ -1,25 +1,25 @@
 {
-  "versionCode": 9111,
-  "versionName": "2.9.21",
-  "notes": "## 2.9.21 — Чистый вывод версий, MCP, скиллов и агентов OpenCode / PRoot\n- Отфильтрованы строки `proot warning:` / `cat:` из версий CLI, списков MCP и скиллов/агентов.\n- Добавлены чистые парсеры для `opencode debug skill` (JSON → `имя — описание`) и `opencode agent list` (только заголовки `build (primary)` и др.).\n- Добавлен авто-ремонт `.l2s`-симлинка `opencode` и в `detectCliVersion`.\n- Включает все возможности `v2.9.17`–`v2.9.20`.",
+  "versionCode": 9112,
+  "versionName": "2.9.22",
+  "notes": "## 2.9.22 — Убрано дублирование командной строки при растягивании чата / терминала\n- **Фикс дублей приглашения (`SIGWINCH`) при перетаскивании разделителя**: увеличена задержка resize в `conduit_vt` (50ms → 150ms), добавлен пропуск лишних вызовов `onResize` при неизменных `cols`/`rows`, и добавлен debounce `220ms` перед `pty.resize` в обоих нотификаторах терминала (`terminal_tabs_notifier` и `dedicated_terminal_notifier`). Первый resize при старте по-прежнему применяется мгновенно.\n- Включает все возможности `v2.9.17`–`v2.9.21`.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.21/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.22/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.21/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.22/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.21/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.22/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.21/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.22/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }

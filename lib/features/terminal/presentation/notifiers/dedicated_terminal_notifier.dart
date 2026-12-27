@@ -206,6 +206,7 @@ class DedicatedTerminalNotifier extends StateNotifier<DedicatedTerminalState> {
       final xtermVc = xt.TerminalController();
       int lastCols = -1;
       int lastRows = -1;
+      Timer? ptyResizeTimer;
       final xtermTerm = xt.Terminal(
         maxLines: 10000,
         platform: Platform.isAndroid
@@ -223,13 +224,22 @@ class DedicatedTerminalNotifier extends StateNotifier<DedicatedTerminalState> {
         onResize: (cols, rows, int pixelWidth, int pixelHeight) {
           final safeRows = rows < 6 ? 6 : rows;
           final safeCols = cols < 20 ? 20 : cols;
-          if (safeRows != lastRows || safeCols != lastCols) {
-            lastRows = safeRows;
-            lastCols = safeCols;
+          if (safeRows == lastRows && safeCols == lastCols) return;
+          final isFirst = lastRows == -1 || lastCols == -1;
+          lastRows = safeRows;
+          lastCols = safeCols;
+          if (isFirst) {
             try {
               pty.resize(safeRows, safeCols);
             } catch (_) {}
+            return;
           }
+          ptyResizeTimer?.cancel();
+          ptyResizeTimer = Timer(const Duration(milliseconds: 220), () {
+            try {
+              pty.resize(lastRows, lastCols);
+            } catch (_) {}
+          });
         },
       );
       // ptyOutSub is stored in TerminalSession

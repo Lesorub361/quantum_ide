@@ -214,6 +214,8 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
       final xtermVc = xt.TerminalController();
       int lastCols = -1;
       int lastRows = -1;
+      Timer? ptyResizeTimer;
+      bool ptyClosed = false;
       bool hadUserCommandRecently = false;
 
       final keyboardCtrl = ConduitKeyboardController(xt.defaultInputHandler);
@@ -239,13 +241,25 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
         onResize: (cols, rows, int pixelWidth, int pixelHeight) {
           final safeRows = rows.clamp(6, 250);
           final safeCols = cols.clamp(20, 400);
-          if (safeRows != lastRows || safeCols != lastCols) {
-            lastRows = safeRows;
-            lastCols = safeCols;
+          if (safeRows == lastRows && safeCols == lastCols) return;
+          final isFirst = lastRows == -1 || lastCols == -1;
+          lastRows = safeRows;
+          lastCols = safeCols;
+          if (isFirst) {
             try {
               pty.resize(safeRows, safeCols);
             } catch (_) {}
+            return;
           }
+          // Debounce SIGWINCH while dragging the chat/panel splitter so bash/zsh
+          // does not spam duplicate prompt redraws on every intermediate column.
+          ptyResizeTimer?.cancel();
+          ptyResizeTimer = Timer(const Duration(milliseconds: 220), () {
+            if (ptyClosed) return;
+            try {
+              pty.resize(lastRows, lastCols);
+            } catch (_) {}
+          });
         },
       );
 
@@ -287,6 +301,8 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
           }
         },
         onDone: () {
+          ptyClosed = true;
+          ptyResizeTimer?.cancel();
           _markSessionAsExited(id);
           xtermTerm.write('\r\n\x1b[1;31m[Process exited]\x1b[0m\r\n');
           try {

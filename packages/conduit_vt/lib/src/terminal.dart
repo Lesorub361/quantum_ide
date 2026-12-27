@@ -356,6 +356,8 @@ class Terminal with Observable implements TerminalState, EscapeHandler {
   /// Resize the terminal screen. [newWidth] and [newHeight] should be greater
   /// than 0. Text reflow is currently not implemented and will be avaliable in
   /// the future.
+  bool _hasNotifiedResize = false;
+
   @override
   void resize(
     int newWidth,
@@ -365,6 +367,11 @@ class Terminal with Observable implements TerminalState, EscapeHandler {
   ]) {
     newWidth = max(newWidth, 1);
     newHeight = max(newHeight, 1);
+
+    if (_hasNotifiedResize && newWidth == _viewWidth && newHeight == _viewHeight) {
+      return;
+    }
+    _hasNotifiedResize = true;
 
     onResize?.call(newWidth, newHeight, pixelWidth ?? 0, pixelHeight ?? 0);
 
