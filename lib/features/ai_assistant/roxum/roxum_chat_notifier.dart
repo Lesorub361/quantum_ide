@@ -760,10 +760,43 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         CliAgentConfig.defaultsFor(kind);
   }
 
+  /// Resolves the connected QuantumIDE [AiConnection] bound to [kind], if any.
+  AiConnection? cliProviderFor(AgentKind kind) {
+    if (kind == AgentKind.antigravity || kind == AgentKind.native) return null;
+    final id = cliConfigFor(kind).providerConnectionId.trim();
+    if (id.isEmpty) return null;
+    final all = AiConnection.allFromSettings(ref.read(settingsProvider));
+    for (final conn in all) {
+      if (conn.id == id) return conn;
+    }
+    return null;
+  }
+
   List<CliAgentModelInfo> cliModelsFor(AgentKind kind) {
     final discovered = state.cliDiscoveredModels[kind.stableId];
-    if (discovered != null && discovered.isNotEmpty) return discovered;
-    return CliAgentModelInfo.presetsFor(kind);
+    final base = (discovered != null && discovered.isNotEmpty)
+        ? discovered
+        : CliAgentModelInfo.presetsFor(kind);
+    final provider = cliProviderFor(kind);
+    if (provider != null && provider.models.isNotEmpty) {
+      final seen = <String>{};
+      final out = <CliAgentModelInfo>[];
+      for (final m in provider.models) {
+        final trimmed = m.trim();
+        if (trimmed.isEmpty || !seen.add(trimmed)) continue;
+        out.add(
+          CliAgentModelInfo(
+            id: trimmed,
+            label: '$trimmed (${provider.name})',
+          ),
+        );
+      }
+      for (final b in base) {
+        if (seen.add(b.id)) out.add(b);
+      }
+      return out;
+    }
+    return base;
   }
 
   Future<void> _restoreCliConfigs() async {
@@ -2861,12 +2894,22 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       required bool minimalFallback,
     }) async {
       final parser = CliStreamParser(kind);
+      final boundProvider = cliProviderFor(kind);
+      final providerEnv = CliAgentCommandBuilder.buildProviderEnvExports(
+        kind: kind,
+        connection: boundProvider,
+      );
+      if (boundProvider != null &&
+          CliAgentCommandBuilder.isOpenRouterConnection(boundProvider)) {
+        unawaited(refreshOpenRouterLimits());
+      }
       final command = CliAgentCommandBuilder.buildCommand(
         kind: kind,
         config: config,
         prompt: fullPrompt,
         guestWorkspace: guest,
         sessionId: savedCliSessionId,
+        providerEnvExport: providerEnv,
         minimalFallback: minimalFallback,
       );
       var lastFlush = DateTime.fromMillisecondsSinceEpoch(0);
@@ -3012,6 +3055,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     state = state.copyWith(isGenerating: false, statusLine: null);
     if (kind == AgentKind.antigravity) {
       unawaited(refreshAgyQuota(force: true));
+    } else if (cliProviderFor(kind) != null &&
+        CliAgentCommandBuilder.isOpenRouterConnection(cliProviderFor(kind)!)) {
+      unawaited(refreshOpenRouterLimits());
     }
   }
 

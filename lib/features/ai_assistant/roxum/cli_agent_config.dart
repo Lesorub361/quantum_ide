@@ -6,6 +6,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/services/cli_installer_service.dart';
 import 'package:quantum_ide/core/utils/shell_utils.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart'
     show RoxumTimelineItem, RoxumTimelineKind;
@@ -266,6 +267,9 @@ class CliAgentConfig {
   final bool useStreamJson;
   final List<String> allowedTools;
   final String extraArgs;
+  /// Optional [AiConnection.id] from QuantumIDE's connected AI providers.
+  /// When empty, the CLI uses its own OAuth/subscription login.
+  final String providerConnectionId;
 
   const CliAgentConfig({
     this.model = '',
@@ -275,6 +279,7 @@ class CliAgentConfig {
     this.useStreamJson = true,
     this.allowedTools = const [],
     this.extraArgs = '',
+    this.providerConnectionId = '',
   });
 
   static const List<String> effortOptions = [
@@ -349,6 +354,7 @@ class CliAgentConfig {
     bool? useStreamJson,
     List<String>? allowedTools,
     String? extraArgs,
+    String? providerConnectionId,
   }) {
     return CliAgentConfig(
       model: model ?? this.model,
@@ -358,6 +364,7 @@ class CliAgentConfig {
       useStreamJson: useStreamJson ?? this.useStreamJson,
       allowedTools: allowedTools ?? this.allowedTools,
       extraArgs: extraArgs ?? this.extraArgs,
+      providerConnectionId: providerConnectionId ?? this.providerConnectionId,
     );
   }
 
@@ -369,6 +376,7 @@ class CliAgentConfig {
     'useStreamJson': useStreamJson,
     'allowedTools': allowedTools,
     'extraArgs': extraArgs,
+    'providerConnectionId': providerConnectionId,
   };
 
   factory CliAgentConfig.fromJson(Map<String, dynamic> json, AgentKind kind) {
@@ -390,6 +398,8 @@ class CliAgentConfig {
           : def.useStreamJson,
       allowedTools: rawTools.map((e) => e.toString()).where((e) => e.isNotEmpty).toList(),
       extraArgs: json['extraArgs']?.toString() ?? def.extraArgs,
+      providerConnectionId:
+          json['providerConnectionId']?.toString() ?? def.providerConnectionId,
     );
   }
 
@@ -1001,12 +1011,137 @@ class CliAgentCommandBuilder {
     return buf.toString().trim();
   }
 
+  static bool isOpenRouterConnection(AiConnection conn) =>
+      conn.id == 'legacy-openrouter' ||
+      conn.baseUrl.toLowerCase().contains('openrouter.ai');
+
+  /// Generates `export KEY='...'` statements bridging a connected QuantumIDE
+  /// [AiConnection] into external CLI agents (keys stay in-memory per run).
+  static String buildProviderEnvExports({
+    required AgentKind kind,
+    required AiConnection? connection,
+  }) {
+    if (connection == null || kind == AgentKind.antigravity || kind == AgentKind.native) {
+      return '';
+    }
+    final key = connection.apiKey.trim();
+    final rawBase = connection.baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    final lowerBase = rawBase.toLowerCase();
+    final exports = <String>[];
+
+    void setEnv(String name, String value) {
+      if (value.isNotEmpty) {
+        exports.add('export $name=${shellQuote(value)}');
+      }
+    }
+
+    switch (kind) {
+      case AgentKind.claudeCode:
+        setEnv('ANTHROPIC_API_KEY', key);
+        setEnv('ANTHROPIC_AUTH_TOKEN', key);
+        if (rawBase.isNotEmpty && !lowerBase.contains('api.anthropic.com')) {
+          final anthropicBase = rawBase.endsWith('/v1')
+              ? rawBase.substring(0, rawBase.length - 3)
+              : rawBase;
+          setEnv('ANTHROPIC_BASE_URL', anthropicBase);
+        }
+      case AgentKind.deepseekHarness:
+        if (lowerBase.contains('deepseek')) {
+          setEnv('DEEPSEEK_API_KEY', key);
+          setEnv('DEEPSEEK_BASE_URL', rawBase);
+        }
+        setEnv('OPENAI_API_KEY', key);
+        setEnv('OPENAI_BASE_URL', rawBase);
+        if (isOpenRouterConnection(connection)) {
+          setEnv('OPENROUTER_API_KEY', key);
+        }
+      case AgentKind.geminiCli:
+        setEnv('GEMINI_API_KEY', key);
+        if (rawBase.isNotEmpty &&
+            !lowerBase.contains('generativelanguage.googleapis.com')) {
+          setEnv('GOOGLE_GEMINI_BASE_URL', rawBase);
+        }
+      case AgentKind.opencode:
+        if (isOpenRouterConnection(connection)) {
+          setEnv('OPENROUTER_API_KEY', key);
+        } else if (lowerBase.contains('deepseek')) {
+          setEnv('DEEPSEEK_API_KEY', key);
+        } else if (connection.kind == 'anthropic' ||
+            lowerBase.contains('anthropic')) {
+          setEnv('ANTHROPIC_API_KEY', key);
+        } else if (connection.kind == 'gemini' ||
+            lowerBase.contains('googleapis.com')) {
+          setEnv('GEMINI_API_KEY', key);
+        }
+        setEnv('OPENAI_API_KEY', key);
+        setEnv('OPENAI_BASE_URL', rawBase);
+      case AgentKind.codex:
+        setEnv('OPENAI_API_KEY', key);
+        if (rawBase.isNotEmpty && !lowerBase.contains('api.openai.com')) {
+          setEnv('OPENAI_BASE_URL', rawBase);
+        }
+      case AgentKind.antigravity:
+      case AgentKind.native:
+        break;
+    }
+
+    return exports.join(' && ');
+  }
+
+  /// Auth / subscription helper commands for each external CLI agent.
+  static ({String? loginCmd, String? statusCmd, String? logoutCmd, String note})
+  authCommandsFor(AgentKind kind) => switch (kind) {
+    AgentKind.antigravity => (
+      loginCmd: 'agy login --no-browser',
+      statusCmd: 'agy login --status',
+      logoutCmd: 'agy logout',
+      note: 'Google-аккаунт Antigravity (5ч и недельный лимит).',
+    ),
+    AgentKind.claudeCode => (
+      loginCmd: 'claude login',
+      statusCmd: 'claude auth status',
+      logoutCmd: 'claude logout',
+      note: 'Подписка Claude Pro/Max через `claude login` или подключённый API-провайдер выше.',
+    ),
+    AgentKind.codex => (
+      loginCmd: 'codex login',
+      statusCmd: 'codex login status',
+      logoutCmd: 'codex logout',
+      note: 'Подписка ChatGPT Plus/Pro через `codex login` или подключённый OpenAI-совместимый провайдер.',
+    ),
+    AgentKind.geminiCli => (
+      loginCmd: 'gemini',
+      statusCmd: null,
+      logoutCmd: null,
+      note: 'Отдельный Google-вход (своя суточная бесплатная квота) или подключённый Gemini API-ключ.',
+    ),
+    AgentKind.opencode => (
+      loginCmd: 'opencode auth login',
+      statusCmd: 'opencode auth list',
+      logoutCmd: null,
+      note: 'Свой вход OpenCode (`opencode auth login`) или любой подключённый провайдер выше.',
+    ),
+    AgentKind.deepseekHarness => (
+      loginCmd: null,
+      statusCmd: 'ls -la ~/.dsh',
+      logoutCmd: null,
+      note: 'Работает через подключённый провайдер выше (API-ключ) или `~/.dsh/settings.yaml`.',
+    ),
+    AgentKind.native => (
+      loginCmd: null,
+      statusCmd: null,
+      logoutCmd: null,
+      note: '',
+    ),
+  };
+
   static String buildCommand({
     required AgentKind kind,
     required CliAgentConfig config,
     required String prompt,
     required String guestWorkspace,
     String? sessionId,
+    String providerEnvExport = '',
     bool minimalFallback = false,
   }) {
     final cwd = shellQuote(guestWorkspace.isEmpty ? '/root' : guestWorkspace);
@@ -1064,7 +1199,10 @@ class CliAgentCommandBuilder {
       AgentKind.native => 'true',
     };
 
-    return '$baseEnvExport && cd $cwd && $bin';
+    final envPrefix = providerEnvExport.isNotEmpty
+        ? '$baseEnvExport && $providerEnvExport'
+        : baseEnvExport;
+    return '$envPrefix && cd $cwd && $bin';
   }
 
   static String _buildAgyCommand({
@@ -1167,9 +1305,14 @@ class CliAgentCommandBuilder {
       quotedPrompt,
     ];
     return 'if ! command -v dsh >/dev/null 2>&1; then '
-        'echo "dsh не найден, ставлю @deepseek-ai/dsh@0.2.2-rc.5"; '
-        'npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@0.2.2-rc.5 '
-        '|| { echo "Не удалось установить dsh. Откройте Диагностику и пришлите лог."; exit 1; }; '
+        'echo "dsh не найден, проверяю Node 24 LTS и ставлю @deepseek-ai/dsh@0.3.0-rc.5"; '
+        'ver=\$(node -v 2>/dev/null | tr -d v); major=\$(printf %s "\$ver" | cut -d. -f1); minor=\$(printf %s "\$ver" | cut -d. -f2); patch=\$(printf %s "\$ver" | cut -d. -f3); '
+        'if [ "\$major" != 24 ] || [ "\${minor:-0}" -lt 22 ] || { [ "\${minor:-0}" -eq 22 ] && [ "\${patch:-0}" -lt 3 ]; }; then '
+        '  if ! command -v n >/dev/null 2>&1; then npm install -g n || exit 1; fi; '
+        '  N_PREFIX=/usr/local n 24 || exit 1; hash -r; '
+        'fi; '
+        'npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@0.3.0-rc.5 '
+        '|| { echo "Не удалось установить dsh. Откройте Пакеты → AI Tools."; exit 1; }; '
         'ln -sfn "\$(npm prefix -g)/bin/dsh" /usr/local/bin/dsh 2>/dev/null || true; '
         'export PATH="\$(npm prefix -g)/bin:\$PATH"; '
         'fi; '

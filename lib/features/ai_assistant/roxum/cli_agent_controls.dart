@@ -6,6 +6,8 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/core/services/cli_installer_service.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
+import 'package:quantum_ide/core/services/settings_service.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/cli_agent_config.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
@@ -141,6 +143,78 @@ class CliAgentTopBar extends ConsumerWidget {
             ),
             onRefresh: () =>
                 notifier.refreshAgyQuota(force: true),
+          )
+        else
+          Builder(
+            builder: (_) {
+              final provider = notifier.cliProviderFor(kind);
+              final orLimits = provider != null &&
+                      CliAgentCommandBuilder.isOpenRouterConnection(provider)
+                  ? chatState.openRouterLimits
+                  : null;
+              final limitText = orLimits?.limitRemainingUsd != null
+                  ? '\$${orLimits!.limitRemainingUsd!.toStringAsFixed(2)}'
+                  : (orLimits?.freeDailyRemaining != null &&
+                          orLimits?.freeDailyLimit != null
+                      ? '${orLimits!.freeDailyRemaining}/${orLimits.freeDailyLimit} free'
+                      : '');
+              final label = provider != null
+                  ? 'Провайдер: ${provider.name}${limitText.isNotEmpty ? ' · $limitText' : ''}'
+                  : 'Подписка CLI · Настроить провайдер / вход';
+              final activeColor = provider != null ? accentColor : mutedColor;
+              return Container(
+                decoration: BoxDecoration(
+                  color: textColor.withValues(alpha: isDark ? 0.018 : 0.015),
+                  border: Border(
+                    bottom: BorderSide(
+                      color: textColor.withValues(alpha: 0.06),
+                    ),
+                  ),
+                ),
+                child: InkWell(
+                  onTap: () => showCliAgentSettingsSheet(
+                    context: context,
+                    ref: ref,
+                    kind: kind,
+                    accentColor: accentColor,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 5, 10, 5),
+                    child: Row(
+                      children: [
+                        Icon(
+                          provider != null
+                              ? LucideIcons.key_round
+                              : LucideIcons.user,
+                          size: 11.5,
+                          color: activeColor,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.2,
+                              fontWeight: provider != null
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              color: activeColor,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          LucideIcons.chevron_right,
+                          size: 12,
+                          color: mutedColor,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         // Controls strip: [Agent pill] [Model pill] [Permission pill] [Tools]
         Padding(
@@ -937,7 +1011,9 @@ Future<void> showCliModelPickerSheet({
                                 kind == AgentKind.antigravity &&
                                         st.isLoadingCliModels
                                     ? 'Загружаю список через agy models…'
-                                    : 'Доступно моделей: ${models.length}',
+                                    : (notifier.cliProviderFor(kind) != null
+                                          ? 'Провайдер: ${notifier.cliProviderFor(kind)!.name} · моделей: ${models.length}'
+                                          : 'Доступно моделей: ${models.length}'),
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: scheme.onSurface.withValues(alpha: 0.6),
@@ -1485,6 +1561,152 @@ class _CliAgentSettingsSheetBodyState
                   kind: kind,
                 ),
               ),
+              if (kind != AgentKind.antigravity &&
+                  kind != AgentKind.native) ...[
+                const SizedBox(height: 8),
+                Builder(
+                  builder: (_) {
+                    final bound = notifier.cliProviderFor(kind);
+                    final isOr = bound != null &&
+                        CliAgentCommandBuilder.isOpenRouterConnection(bound);
+                    final orLimits = isOr ? chatState.openRouterLimits : null;
+                    final auth = CliAgentCommandBuilder.authCommandsFor(kind);
+                    final pColor = bound != null
+                        ? widget.accentColor
+                        : kind.brandColor;
+                    final pSub = bound != null
+                        ? [
+                            bound.name,
+                            bound.kindLabel,
+                            bound.maskedApiKey,
+                            if (orLimits?.limitRemainingUsd != null)
+                              'остаток \$${orLimits!.limitRemainingUsd!.toStringAsFixed(2)}',
+                            if (orLimits?.freeDailyRemaining != null &&
+                                orLimits?.freeDailyLimit != null)
+                              'free ${orLimits!.freeDailyRemaining}/${orLimits.freeDailyLimit}',
+                          ].join(' · ')
+                        : 'Используется подписка / вход самого ${kind.command}';
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(
+                              color: pColor.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          tileColor: pColor.withValues(alpha: 0.08),
+                          leading: Icon(
+                            LucideIcons.key_round,
+                            size: 16,
+                            color: pColor,
+                          ),
+                          title: const Text(
+                            'Провайдер ИИ (из подключённых)',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: Text(
+                            pSub,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.2,
+                              color: bound != null ? pColor : null,
+                            ),
+                          ),
+                          trailing: const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                          ),
+                          onTap: () => showCliProviderPickerSheet(
+                            context: context,
+                            ref: ref,
+                            kind: kind,
+                            accentColor: widget.accentColor,
+                          ),
+                        ),
+                        if (auth.note.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            auth.note,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: scheme.onSurface.withValues(alpha: 0.62),
+                            ),
+                          ),
+                        ],
+                        if (auth.loginCmd != null ||
+                            auth.statusCmd != null ||
+                            auth.logoutCmd != null) ...[
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              if (auth.loginCmd != null)
+                                OutlinedButton.icon(
+                                  onPressed: () {
+                                    _openCliInTerminal(
+                                      ref,
+                                      kind,
+                                      auth.loginCmd!,
+                                    );
+                                    Navigator.pop(context);
+                                  },
+                                  icon: const Icon(
+                                    LucideIcons.user,
+                                    size: 13.5,
+                                  ),
+                                  label: Text('Войти (${kind.command})'),
+                                ),
+                              if (auth.statusCmd != null)
+                                OutlinedButton.icon(
+                                  onPressed: () {
+                                    _openCliInTerminal(
+                                      ref,
+                                      kind,
+                                      auth.statusCmd!,
+                                    );
+                                    Navigator.pop(context);
+                                  },
+                                  icon: const Icon(
+                                    LucideIcons.gauge,
+                                    size: 13.5,
+                                  ),
+                                  label: const Text('Статус / квота'),
+                                ),
+                              if (auth.logoutCmd != null)
+                                OutlinedButton.icon(
+                                  onPressed: () {
+                                    _openCliInTerminal(
+                                      ref,
+                                      kind,
+                                      auth.logoutCmd!,
+                                    );
+                                    Navigator.pop(context);
+                                  },
+                                  icon: const Icon(
+                                    LucideIcons.log_out,
+                                    size: 13.5,
+                                  ),
+                                  label: const Text('Выйти'),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    );
+                  },
+                ),
+              ],
               if (kind == AgentKind.antigravity) ...[
                 const SizedBox(height: 8),
                 Builder(
@@ -1988,6 +2210,191 @@ class _CliAgentSettingsSheetBodyState
       ),
     );
   }
+}
+
+Future<void> showCliProviderPickerSheet({
+  required BuildContext context,
+  required WidgetRef ref,
+  required AgentKind kind,
+  required Color accentColor,
+}) async {
+  final scheme = Theme.of(context).colorScheme;
+  final notifier = ref.read(roxumChatProvider.notifier);
+  final connections = AiConnection.allFromSettings(ref.read(settingsProvider));
+  final currentCfg = notifier.cliConfigFor(kind);
+  final currentId = currentCfg.providerConnectionId;
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: scheme.surfaceContainerHigh,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (ctx) {
+      final height = MediaQuery.sizeOf(ctx).height;
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: height * 0.72),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: scheme.onSurface.withValues(alpha: 0.25),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Row(
+                children: [
+                  Icon(LucideIcons.key_round, size: 18, color: accentColor),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Провайдер для ${kind.title}',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          'Подключённые провайдеры чата передаются в CLI через env-переменные',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: scheme.onSurface.withValues(alpha: 0.6),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                children: [
+                  ListTile(
+                    dense: true,
+                    selected: currentId.isEmpty,
+                    selectedTileColor: accentColor.withValues(alpha: 0.08),
+                    leading: Icon(
+                      LucideIcons.user,
+                      size: 16,
+                      color: kind.brandColor,
+                    ),
+                    title: const Text(
+                      'Подписка / вход самого CLI',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle: Text(
+                      'Не подменять ключи — использовать аккаунт ${kind.command}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: scheme.onSurface.withValues(alpha: 0.6),
+                      ),
+                    ),
+                    trailing: currentId.isEmpty
+                        ? Icon(
+                            LucideIcons.circle_check,
+                            size: 18,
+                            color: accentColor,
+                          )
+                        : null,
+                    onTap: () {
+                      notifier.updateCliAgentConfig(
+                        kind,
+                        currentCfg.copyWith(providerConnectionId: ''),
+                      );
+                      Navigator.pop(ctx);
+                    },
+                  ),
+                  if (connections.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        'Пока нет подключённых провайдеров. Добавьте API-ключ в настройках ИИ — он автоматически появится здесь.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurface.withValues(alpha: 0.65),
+                        ),
+                      ),
+                    )
+                  else
+                    for (final conn in connections)
+                      ListTile(
+                        dense: true,
+                        selected: currentId == conn.id,
+                        selectedTileColor: accentColor.withValues(alpha: 0.08),
+                        leading: Icon(
+                          LucideIcons.key_round,
+                          size: 16,
+                          color: scheme.onSurface.withValues(alpha: 0.72),
+                        ),
+                        title: Text(
+                          conn.name,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          '${conn.kindLabel} · ${conn.maskedApiKey}${conn.models.isNotEmpty ? ' · ${conn.models.length} мод.' : ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: scheme.onSurface.withValues(alpha: 0.6),
+                          ),
+                        ),
+                        trailing: currentId == conn.id
+                            ? Icon(
+                                LucideIcons.circle_check,
+                                size: 18,
+                                color: accentColor,
+                              )
+                            : null,
+                        onTap: () {
+                          final nextModel =
+                              currentCfg.model.trim().isEmpty &&
+                                      conn.models.isNotEmpty
+                                  ? conn.models.first.trim()
+                                  : currentCfg.model;
+                          notifier.updateCliAgentConfig(
+                            kind,
+                            currentCfg.copyWith(
+                              providerConnectionId: conn.id,
+                              model: nextModel,
+                            ),
+                          );
+                          if (CliAgentCommandBuilder.isOpenRouterConnection(
+                            conn,
+                          )) {
+                            unawaited(notifier.refreshOpenRouterLimits());
+                          }
+                          Navigator.pop(ctx);
+                        },
+                      ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      );
+    },
+  );
 }
 
 Future<void> showAgyAccountSheet({

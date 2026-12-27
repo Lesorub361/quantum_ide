@@ -117,15 +117,38 @@ String stripProotAptPrefix(String command) {
   return out.trimLeft();
 }
 
-/// Node 24 LTS (>=24.9) or an already installed Node 26 LTS.
-/// dsh 0.2.2-rc.5 engines are `>=24.9.0`, so Node 22 LTS is too old.
-/// Node 20 is EOL. Odd majors are not LTS and get replaced by 24 LTS.
+/// Node 24 LTS (>=24.22.3) or Node 26 LTS (>=26.13.1).
+/// `@deepseek-ai/dsh@0.3.0-rc.5` requires `^24.22.3 || >=26.13.1`.
+/// Automatically installs/upgrades Node 24 via NodeSource (with `n 24` fallback)
+/// so one-click install works cleanly even on older Node 20 images.
 final String ensureNodeLtsShell =
-    'export PATH="\$PATH:/usr/local/bin:/usr/bin"; '
-    'ver=\$(node -v 2>/dev/null | tr -d v); major=\$(printf %s "\$ver" | cut -d. -f1); minor=\$(printf %s "\$ver" | cut -d. -f2); '
-    'if { [ "\$major" != 24 ] && [ "\$major" != 26 ]; } || { [ "\$major" = 24 ] && [ "\${minor:-0}" -lt 9 ]; }; then '
-    'apt-get install -y --no-install-recommends curl ca-certificates 2>/dev/null || true; '
-    '(curl -4 -fsSL https://deb.nodesource.com/setup_24.x || curl -fsSL https://deb.nodesource.com/setup_24.x) | bash - && apt-get install -y --no-install-recommends nodejs || exit 1; '
+    'export PATH="\$PATH:/usr/local/bin:/usr/bin:/usr/local/lib/nodejs/bin"; '
+    'ver=\$(node -v 2>/dev/null | tr -d v); '
+    'major=\$(printf %s "\$ver" | cut -d. -f1); '
+    'minor=\$(printf %s "\$ver" | cut -d. -f2); '
+    'patch=\$(printf %s "\$ver" | cut -d. -f3); '
+    '_need_node=0; '
+    'if [ -z "\$ver" ]; then _need_node=1; '
+    'elif [ "\$major" = 24 ]; then '
+    '  if [ "\${minor:-0}" -lt 22 ] || { [ "\${minor:-0}" -eq 22 ] && [ "\${patch:-0}" -lt 3 ]; }; then _need_node=1; fi; '
+    'elif [ "\$major" = 26 ]; then '
+    '  if [ "\${minor:-0}" -lt 13 ] || { [ "\${minor:-0}" -eq 13 ] && [ "\${patch:-0}" -lt 1 ]; }; then _need_node=1; fi; '
+    'else _need_node=1; fi; '
+    'if [ "\$_need_node" = 1 ]; then '
+    '  echo "Обновляю Node.js до 24 LTS (>=24.22.3), сейчас: \${ver:-нет}..."; '
+    '  apt-get install -y --no-install-recommends curl ca-certificates 2>/dev/null || true; '
+    '  (curl -4 -fsSL https://deb.nodesource.com/setup_24.x || curl -fsSL https://deb.nodesource.com/setup_24.x) | bash - && apt-get install -y --no-install-recommends nodejs || true; '
+    '  hash -r; '
+    '  ver=\$(node -v 2>/dev/null | tr -d v); '
+    '  major=\$(printf %s "\$ver" | cut -d. -f1); '
+    '  minor=\$(printf %s "\$ver" | cut -d. -f2); '
+    '  patch=\$(printf %s "\$ver" | cut -d. -f3); '
+    '  if [ "\$major" != 24 ] || [ "\${minor:-0}" -lt 22 ] || { [ "\${minor:-0}" -eq 22 ] && [ "\${patch:-0}" -lt 3 ]; }; then '
+    '    if ! command -v n >/dev/null 2>&1; then npm install -g n || exit 1; fi; '
+    '    N_PREFIX=/usr/local n 24 || exit 1; '
+    '    hash -r; '
+    '  fi; '
+    '  echo "Node.js готов: \$(node -v)"; '
     'fi; hash -r; ';
 
 final String _ensureCmdlineTools = '(if [ ! -f /root/android-sdk/cmdline-tools/latest/bin/sdkmanager ]; then '
@@ -398,9 +421,9 @@ final defaultPackages = [
   OptionalPackage(
     id: 'deepseek-harness',
     name: 'DeepSeek Harness CLI (dsh)',
-    version: '0.2.2-rc.5',
-    description: 'DeepSeek autonomous agent runner for complex refactoring, reasoning, and test generation',
-    command: '${_aptPrefix}$ensureNodeLtsShell npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@0.2.2-rc.5 && NPM_BIN=\$(npm prefix -g)/bin && ln -sfn "\$NPM_BIN/dsh" /usr/local/bin/dsh && export PATH="\$NPM_BIN:\$PATH" && dsh --version',
+    version: '0.3.0-rc.5',
+    description: 'DeepSeek autonomous agent runner — one-click install upgrades Node.js to 24 LTS (>=24.22.3) automatically',
+    command: '${_aptPrefix}$ensureNodeLtsShell npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@0.3.0-rc.5 && NPM_BIN=\$(npm prefix -g)/bin && ln -sfn "\$NPM_BIN/dsh" /usr/local/bin/dsh && export PATH="\$NPM_BIN:\$PATH" && dsh --version',
     icon: LucideIcons.brain_circuit,
     category: 'AI Tools',
   ),
@@ -869,7 +892,7 @@ final defaultPackages = [
     id: 'gemini-cli',
     name: 'Google Gemini CLI (gemini)',
     version: 'Latest',
-    description: 'Google open-source terminal coding agent powered by Gemini API / Google account',
+    description: 'Optional separate agent (distinct from agy): uses GEMINI_API_KEY or a standalone Google login with its own daily free quota',
     command: '${_aptPrefix}$ensureNodeLtsShell (npm install -g @google/gemini-cli || sudo npm install -g @google/gemini-cli) && NPM_BIN=\$(npm prefix -g 2>/dev/null)/bin && ln -sfn "\$NPM_BIN/gemini" /usr/local/bin/gemini 2>/dev/null || true && gemini --version',
     icon: LucideIcons.sparkles,
     category: 'AI Tools',

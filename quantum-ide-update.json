@@ -1,25 +1,25 @@
 {
-  "versionCode": 9104,
-  "versionName": "2.9.14",
-  "notes": "## 2.9.14 — Аккаунт Antigravity CLI, смена аккаунта и вход по ссылке и коду\n- **Показ активного аккаунта `agy`**: email из `agy login --status` отображается в верхней полоске чата, карточке «Аккаунт Antigravity (Google)» в «Опциях» и в шторке квоты.\n- **Вход и смена аккаунта прямо в интерфейсе**: новая шторка `showAgyAccountSheet` запускает `agy login --no-browser` с открытым `stdin` (`StreamingCommand.writeStdin`), выводит кликабельную ссылку OAuth (`Открыть ссылку` / `Копировать`), поле вставки кода подтверждения из браузера с кнопкой «Вставить» и автоматически обновляет аккаунт, квоту и список моделей после успешного входа.\n- **Выход из аккаунта**: кнопка «Выйти» вызывает `agy logout`, сбрасывает старую квоту и ID сессии CLI.",
+  "versionCode": 9105,
+  "versionName": "2.9.15",
+  "notes": "## 2.9.15 — Подключённые провайдеры ИИ в CLI, подписки/квоты и авто-установка dsh 0.3.0-rc.5\n- **Мост провайдеров чата → CLI-агенты**: в «Опциях» `claude`, `dsh`, `gemini`, `opencode` и `codex` теперь можно выбрать любой уже подключённый `AiConnection` (OpenRouter, DeepSeek, Anthropic, OpenAI, NVIDIA, локальные и др.) либо оставить «Подписка / вход самого CLI». Ключи и `baseUrl` автоматически пробрасываются через env-переменные запуска, а модели подключённого провайдера появляются прямо в списке моделей CLI.\n- **Квоты и вход по подписке для всех CLI**: для OpenRouter-провайдера в полоске CLI и в «Опциях» показывается остаток баланса / дневные free-запросы; добавлены быстрые кнопки `Войти`, `Статус / квота` и `Выйти` для подписок Claude, Codex, Gemini и OpenCode (у `agy` остаётся встроенный вход по ссылке и коду + 5ч/недельная квота).\n- **Авто-обновление Node 24 LTS (>=24.22.3) + `dsh 0.3.0-rc.5` в 1 нажатие**: `ensureNodeLtsShell`, `CliInstallerService` и `optional_package.dart` обновлены под `@deepseek-ai/dsh@0.3.0-rc.5` (`^24.22.3 || >=26.13.1`) с автоматической установкой NodeSource 24.x (и фолбэком `n 24`).\n- Уточнено описание `gemini-cli` в Пакетах: отдельный от `agy` CLI с собственной суточной бесплатной квотой / `GEMINI_API_KEY`.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.14/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.15/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.14/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.15/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.14/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.15/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.14/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.15/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }

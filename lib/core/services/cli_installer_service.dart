@@ -105,7 +105,7 @@ extension AgentKindUI on AgentKind {
     AgentKind.native => '2.0',
     AgentKind.antigravity => '1.1.27',
     AgentKind.claudeCode => '2.1.296',
-    AgentKind.deepseekHarness => '0.2.2-rc.5',
+    AgentKind.deepseekHarness => '0.3.0-rc.5',
     AgentKind.geminiCli => '0.1.0',
     AgentKind.opencode => '0.1.0',
     AgentKind.codex => '0.1.0',
@@ -370,8 +370,8 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
             final dshDir = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'nodejs', 'lib', 'node_modules', '@deepseek-ai', 'dsh'));
             final altDir = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'node_modules', '@deepseek-ai', 'dsh'));
             if (dshDir.existsSync() || altDir.existsSync()) {
-              await prefs.setString('cli_$markerName', '0.2.2-rc.5');
-              return '0.2.2-rc.5';
+              await prefs.setString('cli_$markerName', '0.3.0-rc.5');
+              return '0.3.0-rc.5';
             }
           } else if (kind == AgentKind.geminiCli) {
             final g1 = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'nodejs', 'lib', 'node_modules', '@google', 'gemini-cli'));
@@ -484,8 +484,8 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
         final d1 = Directory('/usr/local/lib/nodejs/lib/node_modules/@deepseek-ai/dsh');
         final d2 = Directory('/usr/local/lib/node_modules/@deepseek-ai/dsh');
         if (d1.existsSync() || d2.existsSync()) {
-          await prefs.setString('cli_$markerName', '0.2.2-rc.5');
-          return '0.2.2-rc.5';
+          await prefs.setString('cli_$markerName', '0.3.0-rc.5');
+          return '0.3.0-rc.5';
         }
       }
     }
@@ -558,7 +558,7 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
     // 3. DeepSeek Harness
     try {
       final current = state.installedVersions[AgentKind.deepseekHarness] ?? '';
-      String latest = '0.2.2-rc.5';
+      String latest = '0.3.0-rc.5';
       try {
         final res = await _dio.get(
           'https://registry.npmjs.org/@deepseek-ai/dsh/latest',
@@ -871,20 +871,39 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
 
   Future<void> _installDeepSeekHarness() async {
     state = state.copyWith(
-      installProgress: 0.3,
-      statusMessage: 'Установка/Обновление DeepSeek Harness (@deepseek-ai/dsh)...',
+      installProgress: 0.25,
+      statusMessage: 'Проверка Node.js 24 LTS (>=24.22.3) и установка DeepSeek Harness (@deepseek-ai/dsh@0.3.0-rc.5)...',
     );
 
     if (Platform.isAndroid) {
       await _runtime.runCommand(
-        'export PATH="\$PATH:/usr/local/bin:/usr/bin"; ver=\$(node -v 2>/dev/null | tr -d v); major=\$(printf %s "\$ver" | cut -d. -f1); minor=\$(printf %s "\$ver" | cut -d. -f2); if { [ "\$major" != 24 ] && [ "\$major" != 26 ]; } || { [ "\$major" = 24 ] && [ "\${minor:-0}" -lt 9 ]; }; then echo "Нужен Node.js 24 LTS или 26 LTS (сейчас: \${ver:-нет}). Сначала установите пакет Node.js LTS."; exit 1; fi; hash -r; npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@0.2.2-rc.5 && NPM_BIN=\$(npm prefix -g)/bin && ln -sfn "\$NPM_BIN/dsh" /usr/local/bin/dsh && export PATH="\$NPM_BIN:\$PATH" && dsh --version',
+        'export PATH="\$PATH:/usr/local/bin:/usr/bin:/usr/local/lib/nodejs/bin"; '
+        'ver=\$(node -v 2>/dev/null | tr -d v); major=\$(printf %s "\$ver" | cut -d. -f1); minor=\$(printf %s "\$ver" | cut -d. -f2); patch=\$(printf %s "\$ver" | cut -d. -f3); '
+        '_need_node=0; '
+        'if [ -z "\$ver" ]; then _need_node=1; '
+        'elif [ "\$major" = 24 ]; then if [ "\${minor:-0}" -lt 22 ] || { [ "\${minor:-0}" -eq 22 ] && [ "\${patch:-0}" -lt 3 ]; }; then _need_node=1; fi; '
+        'elif [ "\$major" = 26 ]; then if [ "\${minor:-0}" -lt 13 ] || { [ "\${minor:-0}" -eq 13 ] && [ "\${patch:-0}" -lt 1 ]; }; then _need_node=1; fi; '
+        'else _need_node=1; fi; '
+        'if [ "\$_need_node" = 1 ]; then '
+        '  apt-get install -y --no-install-recommends curl ca-certificates 2>/dev/null || true; '
+        '  (curl -4 -fsSL https://deb.nodesource.com/setup_24.x || curl -fsSL https://deb.nodesource.com/setup_24.x) | bash - && apt-get install -y --no-install-recommends nodejs || true; '
+        '  hash -r; '
+        '  ver=\$(node -v 2>/dev/null | tr -d v); major=\$(printf %s "\$ver" | cut -d. -f1); minor=\$(printf %s "\$ver" | cut -d. -f2); patch=\$(printf %s "\$ver" | cut -d. -f3); '
+        '  if [ "\$major" != 24 ] || [ "\${minor:-0}" -lt 22 ] || { [ "\${minor:-0}" -eq 22 ] && [ "\${patch:-0}" -lt 3 ]; }; then '
+        '    if ! command -v n >/dev/null 2>&1; then npm install -g n || exit 1; fi; '
+        '    N_PREFIX=/usr/local n 24 || exit 1; hash -r; '
+        '  fi; '
+        'fi; '
+        'hash -r; '
+        'npm install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@0.3.0-rc.5 && '
+        'NPM_BIN=\$(npm prefix -g)/bin && ln -sfn "\$NPM_BIN/dsh" /usr/local/bin/dsh && export PATH="\$NPM_BIN:\$PATH" && dsh --version',
       );
     } else {
       final res = await Process.run('npm', [
         'install',
         '-g',
         '--allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs',
-        '@deepseek-ai/dsh@0.2.2-rc.5',
+        '@deepseek-ai/dsh@0.3.0-rc.5',
       ]);
       if (res.exitCode != 0) {
         await Process.run('npm', [
@@ -893,7 +912,7 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
           '--prefix',
           p.join(_homeDir, '.local'),
           '--allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs',
-          '@deepseek-ai/dsh@0.2.2-rc.5',
+          '@deepseek-ai/dsh@0.3.0-rc.5',
         ]);
       }
       try {
@@ -904,7 +923,15 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
     }
 
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('cli_dsh-version', '0.2.2-rc.5');
+    String detected = '0.3.0-rc.5';
+    try {
+      final raw = Platform.isAndroid
+          ? await _runtime.runCommand('dsh --version 2>&1')
+          : (await Process.run('dsh', ['--version'])).stdout.toString();
+      final v = _semverRe.firstMatch(raw)?.group(0);
+      if (v != null && v.isNotEmpty) detected = v;
+    } catch (_) {}
+    await prefs.setString('cli_dsh-version', detected);
   }
 }
 
