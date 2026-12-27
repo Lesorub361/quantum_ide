@@ -7,7 +7,9 @@ import 'package:flutter_edge_ai/flutter_edge_ai.dart';
 import 'package:flutter_edge_ai_builtin_ai/flutter_edge_ai_builtin_ai.dart';
 import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart';
 import 'package:quantum_ide/core/models/chat_models.dart';
+import 'package:quantum_ide/features/local_models/data/local_context_compactor.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
+import 'package:quantum_ide/features/local_models/data/local_token_estimator.dart';
 import 'package:quantum_ide/features/providers/domain/ai_provider.dart';
 
 /// Unified bridge for Google's on-device AI engines inside Quantum IDE:
@@ -22,6 +24,7 @@ class EdgeAiService {
   String? _initError;
 
   InferenceModel? _activeModel;
+  LocalModelInfo? _loadedModelInfo;
   String? _loadedModelId;
   String? _loadedModelName;
   String? _loadedEngineLabel;
@@ -32,6 +35,7 @@ class EdgeAiService {
   String? _lastLoadError;
 
   String? get initError => _initError;
+  LocalModelInfo? get loadedModelInfo => _loadedModelInfo;
   String? get loadedModelId => _loadedModelId;
   String? get loadedModelName => _loadedModelName;
   String? get loadedEngineLabel => _loadedEngineLabel;
@@ -179,6 +183,7 @@ class EdgeAiService {
       }
 
       _activeModel = loaded;
+      _loadedModelInfo = model;
       _loadedModelId = model.id;
       _loadedModelName = model.name;
       _loadedEngineLabel = 'LiteRT-LM';
@@ -217,6 +222,7 @@ class EdgeAiService {
 
       final loaded = await FlutterEdgeAi.getActiveModel(maxTokens: 2048);
       _activeModel = loaded;
+      _loadedModelInfo = model;
       _loadedModelId = model.id;
       _loadedModelName = 'Gemini Nano (OS)';
       _loadedEngineLabel = 'System AI';
@@ -231,6 +237,7 @@ class EdgeAiService {
   Future<void> unload() async {
     final prev = _activeModel;
     _activeModel = null;
+    _loadedModelInfo = null;
     _loadedModelId = null;
     _loadedModelName = null;
     _loadedEngineLabel = null;
@@ -305,18 +312,19 @@ class EdgeAiService {
             (sum, t) =>
                 sum + t.name.length + t.description.length + jsonEncode(t.parameters).length + 32,
           );
-    // Conservative ~2.7 chars/token budget for multilingual Russian/code inputs so
-    // LiteRT-LM never throws ContextLimitException (`11180 >= 4096`).
-    final totalInputBudgetChars =
-        (((effectiveCtx - outputReserve) * 2.7).round() - toolsChars)
-            .clamp(1200, 18000);
+    final toolTokens = LocalTokenEstimator.estimateToolsTokens(
+      toolCount: edgeTools.length,
+      serializedJsonChars: toolsChars,
+    );
+    final inputTokenBudget =
+        (effectiveCtx - outputReserve - toolTokens).clamp(400, effectiveCtx);
 
     final sysParts = <String>[];
     if (request.params.systemPrompt != null &&
         request.params.systemPrompt!.trim().isNotEmpty) {
       sysParts.add(request.params.systemPrompt!.trim());
     }
-    final historyTurns = <String>[];
+    final historyTurns = <ChatMessage>[];
     ChatMessage? lastUser;
     for (final m in request.messages) {
       if (m.role == MessageRole.system) {
@@ -324,20 +332,23 @@ class EdgeAiService {
         if (t.isNotEmpty) sysParts.add(t);
       } else if (m.role == MessageRole.user) {
         if (lastUser != null && lastUser.content.trim().isNotEmpty) {
-          final txt = lastUser.content.trim();
-          historyTurns.add('User: ${txt.length > 900 ? '${txt.substring(0, 900)}…' : txt}');
+          historyTurns.add(lastUser);
         }
         lastUser = m;
-      } else if (m.role == MessageRole.assistant) {
+      } else if (m.role == MessageRole.assistant || m.role == MessageRole.tool) {
         final t = m.content.trim();
         if (t.isNotEmpty) {
-          historyTurns.add('Assistant: ${t.length > 900 ? '${t.substring(0, 900)}…' : t}');
-        }
-      } else if (m.role == MessageRole.tool) {
-        final t = m.content.trim();
-        if (t.isNotEmpty) {
-          final clipped = t.length > 700 ? '${t.substring(0, 700)}…' : t;
-          historyTurns.add('[Tool ${m.toolName ?? 'tool'}]: $clipped');
+          historyTurns.add(
+            ChatMessage(
+              id: m.id,
+              role: m.role == MessageRole.assistant
+                  ? MessageRole.assistant
+                  : MessageRole.user,
+              content: m.role == MessageRole.tool
+                  ? '[Tool ${m.toolName ?? 'tool'}]: $t'
+                  : t,
+            ),
+          );
         }
       }
     }
@@ -347,29 +358,40 @@ class EdgeAiService {
       yield const StreamDoneEvent('stop');
       return;
     }
-    final promptCap = (totalInputBudgetChars * 0.65).round().clamp(600, 10000);
-    if (promptText.length > promptCap) {
-      promptText = '${promptText.substring(0, promptCap)}\n…[truncated for local ctx]';
+    final promptTokenCap = (inputTokenBudget * 0.60).floor().clamp(220, 4000);
+    if (LocalTokenEstimator.estimateTextTokens(promptText) > promptTokenCap) {
+      final promptCharCap =
+          LocalTokenEstimator.tokensToChars(promptTokenCap).clamp(600, 10000);
+      if (promptText.length > promptCharCap) {
+        promptText = '${promptText.substring(0, promptCharCap)}\n…[truncated for local ctx]';
+      }
     }
 
     var systemText = sysParts.join('\n\n').trim();
-    final sysCap = (totalInputBudgetChars * 0.35).round().clamp(400, 3200);
-    if (systemText.length > sysCap) {
-      systemText = systemText.substring(0, sysCap);
+    final sysTokenCap = (inputTokenBudget * 0.30).floor().clamp(160, 1400);
+    if (LocalTokenEstimator.estimateTextTokens(systemText) > sysTokenCap) {
+      final sysCharCap =
+          LocalTokenEstimator.tokensToChars(sysTokenCap).clamp(400, 3200);
+      if (systemText.length > sysCharCap) {
+        systemText = systemText.substring(0, sysCharCap);
+      }
     }
 
-    var remainingForHistory =
-        (totalInputBudgetChars - promptText.length - systemText.length)
-            .clamp(0, 6000);
-    final keptHistory = <String>[];
-    for (var i = historyTurns.length - 1; i >= 0; i--) {
-      final line = historyTurns[i];
-      if (line.length + 1 > remainingForHistory) break;
-      keptHistory.insert(0, line);
-      remainingForHistory -= line.length + 1;
-    }
-    if (keptHistory.isNotEmpty) {
-      final block = 'Recent conversation:\n${keptHistory.join('\n')}';
+    final systemTokens = LocalTokenEstimator.estimateMessageTokens(systemText);
+    final promptTokens = LocalTokenEstimator.estimateMessageTokens(promptText);
+    final compactedHistory = LocalContextCompactor.instance.truncateHistory(
+      candidateHistory: historyTurns,
+      maxContextTokens: effectiveCtx,
+      systemTokens: systemTokens,
+      toolTokens: toolTokens + promptTokens,
+      reservedOutputTokens: outputReserve,
+    );
+    if (compactedHistory.history.isNotEmpty) {
+      final lines = [
+        for (final m in compactedHistory.history)
+          '${m.role == MessageRole.assistant ? 'Assistant' : 'User'}: ${m.content}',
+      ];
+      final block = 'Recent conversation:\n${lines.join('\n')}';
       systemText = systemText.isEmpty ? block : '$systemText\n\n$block';
     }
 

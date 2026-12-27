@@ -553,8 +553,8 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
     final appCpuPercent =
         processes.where((p) => p.pid == pid).fold<double>(0, (a, p) => a + p.cpuPercent);
 
-    // Inject in-process embedded Rust LLM engine (`quantum_llm`) into Task Manager
-    // because native weights live inside `libquantum_core` without a separate OS PID.
+    // Inject in-process local llama.cpp engine into Task Manager
+    // because native weights live inside the app process without a separate OS PID.
     final nativeLlm = LocalLlamaNativeService.instance;
     final loadedModelPath = nativeLlm.loadedModelPath;
     if (loadedModelPath != null && loadedModelPath.isNotEmpty) {
@@ -564,11 +564,12 @@ class SystemStatsNotifier extends StateNotifier<SystemStats> {
       final tps = nativeLlm.lastTokensPerSec;
       final nCtx = nativeLlm.loadedContextSize;
       final ctxLabel = nCtx >= 1024 ? '${nCtx ~/ 1024}K' : '$nCtx';
-      final kvLabel = nativeLlm.loadedKvCacheType.toUpperCase();
-      final mmapTag = nativeLlm.loadedUseMmap ? ' · mmap' : '';
+      final backendTag = nativeLlm.activeBackendLabel.isNotEmpty
+          ? nativeLlm.activeBackendLabel
+          : 'CPU';
       final statusDesc = generating
-          ? 'Rust LLM · Генерация${tps > 0 ? ' (${tps.toStringAsFixed(1)} tok/s)' : ''} · $ctxLabel · $kvLabel$mmapTag'
-          : 'Rust LLM · $ctxLabel ctx · $kvLabel KV$mmapTag';
+          ? 'llama.cpp · $backendTag · Генерация${tps > 0 ? ' (${tps.toStringAsFixed(1)} tok/s)' : ''} · $ctxLabel'
+          : 'llama.cpp · $backendTag · $ctxLabel ctx';
       final aiEntry = SystemProcessItem(
         pid: LocalLlamaNativeService.virtualTaskPid,
         ppid: pid,

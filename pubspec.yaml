@@ -28,6 +28,8 @@ dependencies:
     path: packages/quantum_agent
   quantum_core_ffi:
     path: packages/quantum_core_ffi
+  llama_flutter_android:
+    path: packages/llama_flutter_android
   flutter_pty: ^0.4.2
   google_fonts: ^6.3.3
   shared_preferences: ^2.5.5

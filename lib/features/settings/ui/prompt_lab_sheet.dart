@@ -183,7 +183,7 @@ class _PromptLabSheetState extends ConsumerState<PromptLabSheet> {
             if (mounted) {
               setState(() {
                 _error = native.lastLoadError ??
-                    'Не удалось загрузить GGUF в Rust LLM.';
+                    'Не удалось загрузить GGUF в llama.cpp.';
               });
             }
             return;

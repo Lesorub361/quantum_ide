@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 /// Runtime backend that executes a local model inside Quantum IDE.
 /// Modeled directly on Google AI Edge Gallery's `BackendSpec.kt`.
 enum ModelRuntimeType {
-  rustGguf,
+  llamaCppGguf,
   liteRtLm,
   builtInSystemAi,
   liteRtEmbedding,

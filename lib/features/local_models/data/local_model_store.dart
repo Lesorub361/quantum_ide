@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:quantum_ide/core/services/notification_service.dart';
 import 'package:quantum_ide/core/storage/prefs_provider.dart';
 import 'package:quantum_ide/features/local_models/data/edge_ai_service.dart';
+import 'package:quantum_ide/features/local_models/data/local_cluster_service.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_engine.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
 import 'package:quantum_ide/features/local_models/data/model_backend_spec.dart';
@@ -104,8 +105,23 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
   static const _kLocalModelsKey = 'pocketstrike_local_models_json';
   static const _kActiveLocalModelIdKey = 'pocketstrike_active_local_model_id';
   static const _kDownloadThreadsKey = 'pocketstrike_download_threads';
+  static const _kHfTokenKey = 'quantum_hf_access_token_v1';
   static const _uuid = Uuid();
   final Map<String, CancelToken> _cancelTokens = {};
+
+  String get hfAccessToken {
+    try {
+      return ref.read(sharedPreferencesProvider).getString(_kHfTokenKey)?.trim() ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Future<void> setHfAccessToken(String token) async {
+    try {
+      await ref.read(sharedPreferencesProvider).setString(_kHfTokenKey, token.trim());
+    } catch (_) {}
+  }
 
   static List<LocalModelInfo> get defaultPresetModels => [
         // ==================== ✨ GOOGLE AI EDGE (LITERT-LM & GEMINI NANO · allowlist 1.0.25) ====================
@@ -170,6 +186,130 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
               'Обновление Gemma 4 E2B с Multi-Token Prediction (MTP) из Edge Gallery 1.0.25.',
           description:
               'Официальная Gemma 4 E2B (LiteRT-LM + MTP): текст, Vision, аудио, Thinking и tool calling. Пробует GPU (OpenCL), при отказе падает на CPU.',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
+        LocalModelInfo(
+          id: 'preset_litert_gemma4_e4b',
+          name: 'gemma-4-E4B-it.litertlm',
+          filePath: '/storage/emulated/0/Download/gemma-4-E4B-it.litertlm',
+          downloadUrl:
+              'https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/9695417f248178c63a9f318c6e0c56cb917cb837/gemma-4-E4B-it.litertlm',
+          fileSizeBytes: 3659530240, // ~3.41 GB (Edge Gallery 1.0.25 MTP)
+          type: LocalModelType.chatGguf,
+          quantization: 'LiteRT INT4 · MTP',
+          isLoadedInRam: false,
+          ramUsageMb: 4200,
+          contextSize: 8192,
+          maxOutputTokens: 4096,
+          threads: 4,
+          gpuLayers: 99,
+          preferredAccelerator: 'auto',
+          visionAccelerator: 'gpu',
+          temperature: 1.0,
+          topK: 64,
+          topP: 0.95,
+          enableThinking: true,
+          enableMtp: true,
+          minDeviceRamGb: 12,
+          capabilities: const [
+            'vision',
+            'audio',
+            'thinking',
+            'toolCalling',
+            'speculativeDecoding',
+          ],
+          commitHash: '9695417f248178c63a9f318c6e0c56cb917cb837',
+          description:
+              'Старшая Gemma 4 E4B (Edge Gallery 1.0.25, LiteRT-LM + MTP): заметно умнее E2B, до 32K контекста, Vision + аудио + Thinking (нужно 12+ ГБ ОЗУ).',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
+        LocalModelInfo(
+          id: 'preset_litert_gemma3_1b',
+          name: 'gemma3-1b-it-int4.litertlm',
+          filePath: '/storage/emulated/0/Download/gemma3-1b-it-int4.litertlm',
+          downloadUrl:
+              'https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/42d538a932e8d5b12e6b3b455f5572560bd60b2c/gemma3-1b-it-int4.litertlm',
+          fileSizeBytes: 584417280, // ~557 MB (Edge Gallery 1.0.25)
+          type: LocalModelType.chatGguf,
+          quantization: 'LiteRT INT4',
+          isLoadedInRam: false,
+          ramUsageMb: 900,
+          contextSize: 4096,
+          maxOutputTokens: 1024,
+          threads: 4,
+          gpuLayers: 99,
+          preferredAccelerator: 'auto',
+          temperature: 1.0,
+          topK: 64,
+          topP: 0.95,
+          enableThinking: false,
+          minDeviceRamGb: 6,
+          capabilities: const ['toolCalling'],
+          commitHash: '42d538a932e8d5b12e6b3b455f5572560bd60b2c',
+          description:
+              'Компактная Google Gemma 3 1B INT4 (557 МБ) из Edge Gallery 1.0.25 — очень быстрый офлайн-чат и Prompt Lab на 6 ГБ ОЗУ.',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
+        LocalModelInfo(
+          id: 'preset_litert_gemma3n_e2b',
+          name: 'gemma-3n-E2B-it-int4.litertlm',
+          filePath: '/storage/emulated/0/Download/gemma-3n-E2B-it-int4.litertlm',
+          downloadUrl:
+              'https://huggingface.co/google/gemma-3n-E2B-it-litert-lm/resolve/ba9ca88da013b537b6ed38108be609b8db1c3a16/gemma-3n-E2B-it-int4.litertlm',
+          fileSizeBytes: 3655827456, // ~3.40 GB (Edge Gallery 1.0.25)
+          type: LocalModelType.chatGguf,
+          quantization: 'LiteRT INT4',
+          isLoadedInRam: false,
+          ramUsageMb: 4100,
+          contextSize: 4096,
+          maxOutputTokens: 2048,
+          threads: 4,
+          gpuLayers: 99,
+          preferredAccelerator: 'auto',
+          temperature: 1.0,
+          topK: 64,
+          topP: 0.95,
+          enableThinking: false,
+          minDeviceRamGb: 8,
+          capabilities: const ['vision', 'audio'],
+          commitHash: 'ba9ca88da013b537b6ed38108be609b8db1c3a16',
+          description:
+              'Gemma 3n E2B (текст + Vision + аудио, 4K ctx). Gated-модель Hugging Face — может потребовать токен и принятие лицензии.',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
+        LocalModelInfo(
+          id: 'preset_litert_mobile_actions_270m',
+          name: 'mobile_actions_q8_ekv1024.litertlm',
+          filePath: '/storage/emulated/0/Download/mobile_actions_q8_ekv1024.litertlm',
+          downloadUrl:
+              'https://huggingface.co/litert-community/functiongemma-270m-ft-mobile-actions/resolve/38942192c9b723af836d489074823ff33d4a3e7a/mobile_actions_q8_ekv1024.litertlm',
+          fileSizeBytes: 288964608, // ~276 MB (Edge Gallery 1.0.25)
+          type: LocalModelType.chatGguf,
+          quantization: 'LiteRT Q8',
+          isLoadedInRam: false,
+          ramUsageMb: 450,
+          contextSize: 1024,
+          maxOutputTokens: 512,
+          threads: 4,
+          gpuLayers: 0,
+          preferredAccelerator: 'cpu',
+          temperature: 0.0,
+          topK: 64,
+          topP: 0.95,
+          enableThinking: false,
+          minDeviceRamGb: 6,
+          capabilities: const ['toolCalling'],
+          commitHash: '38942192c9b723af836d489074823ff33d4a3e7a',
+          description:
+              'Сверхлёгкая FunctionGemma 270M (276 МБ) из Edge Gallery 1.0.25 — быстрый вызов инструментов (tool calling) на CPU.',
           isDefault: false,
           importedAt: DateTime.now(),
         ),
@@ -893,6 +1033,7 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           threads: threads,
           cancelToken: cancelToken,
           fallbackTotalBytes: model.fileSizeBytes,
+          authToken: hfAccessToken,
           onProgress: (prog) {
             final overallFraction = twoStepDownload
                 ? (prog.fraction * step1Weight).clamp(0.0, 1.0)
@@ -949,6 +1090,7 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           threads: threads,
           cancelToken: cancelToken,
           fallbackTotalBytes: mmprojEstBytes,
+          authToken: hfAccessToken,
           onProgress: (prog) {
             final overallFraction = twoStepDownload
                 ? (step1Weight + prog.fraction * (1.0 - step1Weight))
@@ -1023,6 +1165,17 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
         state = state.copyWith(
           clearDownloadingId: true,
           downloadStatus: {...state.downloadStatus, model.id: 'Cancelled'},
+        );
+      } else if (e is DownloadException && e.authError != null) {
+        state = state.copyWith(
+          clearDownloadingId: true,
+          errorMessage: e.message,
+          downloadStatus: {
+            ...state.downloadStatus,
+            model.id: e.authError == DownloadAuthError.needsSignIn
+                ? 'Нужен HF токен'
+                : 'Нужно принять лицензию HF',
+          },
         );
       } else {
         // Keep .part.* chunks so tapping Download again resumes seamlessly
@@ -1130,19 +1283,20 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
         }
 
         final fileSizeNow = file.lengthSync();
-        // Vision GGUFs (e.g. Qwen2.5-VL) can still load into our embedded Rust LLM
-        // engine for offline text/coding prompts; image attachments require `--mmproj`
-        // on `llama-server`. Large GGUFs load directly when `mmap` is enabled!
+        // Ensure LocalClusterNotifier hooks are registered even if the user
+        // hasn't opened AI-Cluster screen yet during this session.
+        final clusterState = ref.read(localClusterProvider);
         if (!kIsWeb &&
             Platform.isAndroid &&
             !targetModel.useMmap &&
+            !clusterState.nativeClusterEnabled &&
             fileSizeNow > 3200 * 1024 * 1024) {
           state = state.copyWith(
             isLoadingModel: false,
             clearLoadingModelId: true,
             errorMessage:
-                'Модель "${targetModel.name}" (${(fileSizeNow / (1024 * 1024 * 1024)).toStringAsFixed(1)} ГБ) слишком велика для полной загрузки в RAM. '
-                'Включите «Гибридная память mmap» в настройках модели (и KV-кэш Q4_0), чтобы подгружать слои прямо с накопителя!',
+                'Модель "${targetModel.name}" (${(fileSizeNow / (1024 * 1024 * 1024)).toStringAsFixed(1)} ГБ) слишком велика для одного устройства. '
+                'Включите «AI-Кластер» (GGML RPC) для распределения по нескольким телефонам или выберите модель поменьше.',
           );
           return;
         }

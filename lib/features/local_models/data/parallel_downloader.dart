@@ -37,8 +37,48 @@ class ParallelDownloadProgress {
   }
 }
 
+/// Hugging Face download authorization error classifier ported from Google AI
+/// Edge Gallery's `DownloadAuthError.kt`.
+enum DownloadAuthError {
+  /// HTTP 401, or HTTP 403 without an access token: sign-in/token required.
+  needsSignIn,
+
+  /// HTTP 403 with an access token: user must accept the gated model license.
+  needsLicenseAcceptance;
+
+  static bool isHuggingFaceUrl(String url) {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null) return false;
+    final host = uri.host.toLowerCase();
+    return host == 'huggingface.co' || host.endsWith('.huggingface.co');
+  }
+
+  static DownloadAuthError? fromResponse({
+    required String url,
+    required int statusCode,
+    required bool sentAccessToken,
+  }) {
+    if (!isHuggingFaceUrl(url)) return null;
+    return switch (statusCode) {
+      HttpStatus.unauthorized => DownloadAuthError.needsSignIn,
+      HttpStatus.forbidden => sentAccessToken
+          ? DownloadAuthError.needsLicenseAcceptance
+          : DownloadAuthError.needsSignIn,
+      _ => null,
+    };
+  }
+
+  String describeRussian() => switch (this) {
+        DownloadAuthError.needsSignIn =>
+          'Требуется токен Hugging Face (модель закрыта — добавьте HF Access Token в настройках).',
+        DownloadAuthError.needsLicenseAcceptance =>
+          'Примите лицензию модели на странице huggingface.co и повторите скачивание.',
+      };
+}
+
 /// High-speed multi-threaded HTTP Range downloader with per-chunk resume,
-/// retries, streaming low-RAM merge, and automatic single-stream fallback.
+/// retries, Hugging Face auth error classification, streaming low-RAM merge,
+/// and automatic single-stream fallback.
 class ParallelFileDownloader {
   const ParallelFileDownloader._();
 
@@ -52,14 +92,32 @@ class ParallelFileDownloader {
     required int threads,
     required CancelToken cancelToken,
     int fallbackTotalBytes = 0,
+    String? authToken,
     void Function(ParallelDownloadProgress progress)? onProgress,
   }) async {
     final safeThreads = threads.clamp(1, 16);
     final tempSinglePath = '$targetPath.part';
+    final cleanToken = authToken?.trim() ?? '';
+    final hasAuthToken =
+        cleanToken.isNotEmpty && DownloadAuthError.isHuggingFaceUrl(url);
+    final authHeaders = hasAuthToken
+        ? <String, dynamic>{'Authorization': 'Bearer $cleanToken'}
+        : const <String, dynamic>{};
 
     // Probe Range support & final content length with a 1-byte GET (works even
     // when CDNs like HuggingFace / Xet omit Accept-Ranges on HEAD).
-    final probe = await _probeRange(dio, url, cancelToken);
+    final probe = await _probeRange(
+      dio,
+      url,
+      cancelToken,
+      headers: authHeaders,
+    );
+    if (probe.authError != null) {
+      throw DownloadException(
+        probe.authError!.describeRussian(),
+        authError: probe.authError,
+      );
+    }
     final totalBytes = probe.totalBytes > 0 ? probe.totalBytes : fallbackTotalBytes;
     final canParallel =
         probe.supportsRange && totalBytes >= _minParallelBytes && safeThreads > 1;
@@ -72,6 +130,7 @@ class ParallelFileDownloader {
         targetPath: targetPath,
         knownTotal: totalBytes,
         cancelToken: cancelToken,
+        headers: authHeaders,
         onProgress: onProgress,
       );
       return;
@@ -140,6 +199,7 @@ class ParallelFileDownloader {
           end: r.end,
           path: r.path,
           cancelToken: cancelToken,
+          headers: authHeaders,
           onBytes: (totalForChunk) {
             chunkProgress[r.index] = totalForChunk;
             emitProgress();
@@ -220,19 +280,29 @@ class ParallelFileDownloader {
     } catch (_) {}
   }
 
-  static Future<({bool supportsRange, int totalBytes, String resolvedUrl})>
-      _probeRange(
+  static Future<
+      ({
+        bool supportsRange,
+        int totalBytes,
+        String resolvedUrl,
+        DownloadAuthError? authError,
+      })> _probeRange(
     Dio dio,
     String url,
-    CancelToken cancelToken,
-  ) async {
+    CancelToken cancelToken, {
+    Map<String, dynamic> headers = const {},
+  }) async {
+    final sentToken = headers.containsKey('Authorization');
     try {
       final res = await dio.get<ResponseBody>(
         url,
         cancelToken: cancelToken,
         options: Options(
           responseType: ResponseType.stream,
-          headers: const {'Range': 'bytes=0-0'},
+          headers: {
+            ...headers,
+            'Range': 'bytes=0-0',
+          },
           validateStatus: (s) => s != null && s >= 200 && s < 400,
         ),
       );
@@ -251,13 +321,37 @@ class ParallelFileDownloader {
             supportsRange: true,
             totalBytes: total,
             resolvedUrl: resolvedUrl,
+            authError: null,
           );
         }
       }
       final cl = int.tryParse(res.headers.value('content-length') ?? '') ?? 0;
-      return (supportsRange: false, totalBytes: cl, resolvedUrl: resolvedUrl);
+      return (
+        supportsRange: false,
+        totalBytes: cl,
+        resolvedUrl: resolvedUrl,
+        authError: null,
+      );
+    } on DioException catch (e) {
+      final code = e.response?.statusCode ?? 0;
+      final authErr = DownloadAuthError.fromResponse(
+        url: url,
+        statusCode: code,
+        sentAccessToken: sentToken,
+      );
+      return (
+        supportsRange: false,
+        totalBytes: 0,
+        resolvedUrl: url,
+        authError: authErr,
+      );
     } catch (_) {
-      return (supportsRange: false, totalBytes: 0, resolvedUrl: url);
+      return (
+        supportsRange: false,
+        totalBytes: 0,
+        resolvedUrl: url,
+        authError: null,
+      );
     }
   }
 
@@ -268,6 +362,7 @@ class ParallelFileDownloader {
     required int end,
     required String path,
     required CancelToken cancelToken,
+    Map<String, dynamic> headers = const {},
     required void Function(int totalForChunk) onBytes,
   }) async {
     final expectedLen = end - start + 1;
@@ -294,7 +389,10 @@ class ParallelFileDownloader {
           cancelToken: cancelToken,
           options: Options(
             responseType: ResponseType.stream,
-            headers: {'Range': 'bytes=$reqStart-$end'},
+            headers: {
+              ...headers,
+              'Range': 'bytes=$reqStart-$end',
+            },
             validateStatus: (s) => s == 206,
           ),
         );
@@ -346,6 +444,7 @@ class ParallelFileDownloader {
     required String targetPath,
     required int knownTotal,
     required CancelToken cancelToken,
+    Map<String, dynamic> headers = const {},
     void Function(ParallelDownloadProgress progress)? onProgress,
   }) async {
     final startMs = DateTime.now().millisecondsSinceEpoch;
@@ -355,6 +454,7 @@ class ParallelFileDownloader {
       url,
       tempPath,
       cancelToken: cancelToken,
+      options: headers.isEmpty ? null : Options(headers: headers),
       onReceiveProgress: (received, total) {
         if (onProgress == null) return;
         final now = DateTime.now().millisecondsSinceEpoch;
@@ -387,8 +487,9 @@ class ParallelFileDownloader {
 }
 
 class DownloadException implements Exception {
-  const DownloadException(this.message);
+  const DownloadException(this.message, {this.authError});
   final String message;
+  final DownloadAuthError? authError;
 
   @override
   String toString() => 'DownloadException: $message';

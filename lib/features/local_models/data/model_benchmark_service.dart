@@ -191,7 +191,7 @@ class ModelBenchmarkHistoryNotifier
 }
 
 /// Executes repeatable on-device LLM benchmarks (init time, TTFT, prefill tok/s,
-/// decode tok/s, peak RAM) across both Google LiteRT-LM (GPU/CPU) and Rust GGUF.
+/// decode tok/s, peak RAM) across Google LiteRT-LM (GPU/CPU) and llama.cpp GGUF.
 class ModelBenchmarkRunner {
   ModelBenchmarkRunner._();
 
@@ -253,7 +253,10 @@ class ModelBenchmarkRunner {
         loaded = await LocalLlamaNativeService.instance.loadModel(
           model.copyWith(maxOutputTokens: safeMaxTokens),
         );
-        resolvedBackend = 'Rust CPU (llama.cpp)';
+        final backend = LocalLlamaNativeService.instance.activeBackendLabel;
+        resolvedBackend = backend.isNotEmpty
+            ? 'llama.cpp ($backend)'
+            : 'llama.cpp (CPU/GPU)';
       }
       initSw.stop();
       initTimeMs = initSw.elapsedMilliseconds.toDouble();

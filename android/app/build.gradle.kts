@@ -57,6 +57,9 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // llama.cpp armv9 (SVE2/SME) CPU variants abort on some phones
+            // (e.g. Pixel 8); the runtime loader skips them, so don't package them.
+            excludes += setOf("**/libggml-cpu-android_armv9*.so")
         }
     }
 

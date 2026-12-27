@@ -10,6 +10,7 @@ import 'package:quantum_ide/features/local_models/data/local_cluster_service.dar
 import 'package:quantum_ide/features/local_models/data/local_model_engine.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_store.dart';
+import 'package:quantum_ide/features/local_models/data/local_openai_server.dart';
 import 'package:quantum_ide/features/local_models/data/model_backend_spec.dart';
 import 'package:quantum_ide/features/local_models/ui/ai_cluster_screen.dart';
 import 'package:quantum_ide/features/mcp/data/mcp_permission_service.dart';
@@ -27,14 +28,16 @@ class LocalModelsScreen extends ConsumerStatefulWidget {
 
 class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
   String? _expandedModelId;
-  int _selectedFilterIndex = 2; // Default: Для кода (Rust GGUF)
+  int _selectedFilterIndex = 2; // Default: Для кода (llama.cpp GGUF)
   bool _showServerAndGuide = false;
   BuiltInAiAvailability? _builtInAvailability;
   bool _probingBuiltIn = false;
-  bool _rustServerRunning = false;
-  int _rustServerPort = 8089;
-  String _rustServerUrl = '';
-  bool _rustServerBusy = false;
+  bool _localServerRunning = false;
+  int _localServerPort = 8089;
+  bool _localServerBindAll = false;
+  String _localServerUrl = '';
+  String? _localServerApiKey;
+  bool _localServerBusy = false;
 
   Widget _ideCard({
     required BuildContext context,
@@ -58,14 +61,12 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
   @override
   void initState() {
     super.initState();
-    final st = LocalLlamaNativeService.instance.getLiveStatusSync();
-    if (st != null && st.ok) {
-      _rustServerRunning = st.serverRunning;
-      _rustServerPort = st.serverPort > 0 ? st.serverPort : 8089;
-      _rustServerUrl = st.serverRunning && st.serverPort > 0
-          ? 'http://127.0.0.1:${st.serverPort}/v1'
-          : '';
-    }
+    final st = LocalOpenAiServer.instance.status;
+    _localServerRunning = st.running;
+    _localServerPort = st.port > 0 ? st.port : 8089;
+    _localServerBindAll = st.bindAll;
+    _localServerUrl = st.baseUrl;
+    _localServerApiKey = st.apiKey;
     _builtInAvailability = EdgeAiService.instance.lastBuiltInAvailability;
     if (_builtInAvailability == null) {
       _refreshBuiltInStatus();
@@ -83,28 +84,33 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
     });
   }
 
-  Future<void> _toggleRustLocalServer() async {
-    if (_rustServerBusy) return;
-    setState(() => _rustServerBusy = true);
+  Future<void> _toggleLocalOpenAiServer() async {
+    if (_localServerBusy) return;
+    setState(() => _localServerBusy = true);
     try {
-      final action = _rustServerRunning ? 'stop' : 'start';
-      final res = await LocalLlamaNativeService.instance.controlLocalServer(
-        action: action,
-        port: _rustServerPort,
-      );
+      final server = LocalOpenAiServer.instance;
+      final res = _localServerRunning
+          ? await server.stop()
+          : await server.start(
+              port: _localServerPort,
+              bindAll: _localServerBindAll,
+              apiKey: _localServerApiKey,
+            );
       if (!mounted) return;
-      if (res != null && res.ok) {
+      if (res.ok) {
         setState(() {
-          _rustServerRunning = res.running;
-          _rustServerPort = res.port > 0 ? res.port : 8089;
-          _rustServerUrl = res.baseUrl;
+          _localServerRunning = res.running;
+          _localServerPort = res.port > 0 ? res.port : 8089;
+          _localServerBindAll = res.bindAll;
+          _localServerUrl = res.baseUrl;
+          _localServerApiKey = res.apiKey;
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               res.running
-                  ? '⚡ Rust OpenAI-сервер запущен: ${res.baseUrl}'
-                  : '⏹️ Встроенный Rust OpenAI-сервер остановлен',
+                  ? '⚡ OpenAI-сервер запущен: ${res.baseUrl}'
+                  : '⏹️ Локальный OpenAI-сервер остановлен',
             ),
             duration: const Duration(seconds: 2),
           ),
@@ -112,13 +118,13 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('⚠️ ${res?.error ?? 'Rust LLM-движок недоступен'}'),
+            content: Text('⚠️ ${res.error ?? 'Не удалось запустить сервер'}'),
             backgroundColor: Colors.redAccent.shade700,
           ),
         );
       }
     } finally {
-      if (mounted) setState(() => _rustServerBusy = false);
+      if (mounted) setState(() => _localServerBusy = false);
     }
   }
 
@@ -610,7 +616,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
           if (_selectedFilterIndex == 0 || _selectedFilterIndex == 4) ...[
             _buildSectionHeader(
               title: 'БОЛЬШИЕ, VISION И КЛАСТЕР (${clusterAndVisionModels.length})',
-              subtitle: '7B–32B и Qwen2.5-VL. Для анализа фото нужен локальный сервер с --mmproj.',
+              subtitle: '7B–32B и Qwen2.5-VL. На Android/iOS поддерживаются кластер RPC и Vision (--mmproj).',
               icon: AppIcons.globe,
               color: const Color(0xFF38BDF8),
               tokens: tokens,
@@ -700,10 +706,15 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
             Builder(
               builder: (context) {
                 final native = LocalLlamaNativeService.instance;
-                final engineOk = native.isSupported;
-                final loadedName = native.loadedModelName;
+                final edge = EdgeAiService.instance;
+                final serverSupported = LocalOpenAiServer.instance.isSupported;
+                final loadedName = native.loadedModelName ?? edge.loadedModelName;
+                final loadedBackend = native.loadedModelName != null
+                    ? (native.activeBackendLabel.isNotEmpty
+                        ? native.activeBackendLabel
+                        : 'llama.cpp')
+                    : (edge.loadedEngineLabel ?? '');
                 final loadedCtx = native.loadedContextSize;
-                final loadedKv = native.loadedKvCacheType.toUpperCase();
                 return _ideCard(
                   context: context,
                   child: Column(
@@ -715,7 +726,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'ВСТРОЕННЫЙ RUST-СЕРВЕР (БЕЗ OLLAMA)',
+                              'ЛОКАЛЬНЫЙ OPENAI-СЕРВЕР (DART · LLAMA.CPP / EDGE AI)',
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
@@ -724,11 +735,13 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                             ),
                           ),
                           Text(
-                            engineOk ? 'ГОТОВ' : 'НЕТ',
+                            _localServerRunning
+                                ? 'ONLINE'
+                                : (serverSupported ? 'ГОТОВ' : 'НЕТ'),
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: engineOk
+                              color: _localServerRunning || serverSupported
                                   ? const Color(0xFF10B981)
                                   : tokens.textSecondary,
                             ),
@@ -738,32 +751,110 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                       const SizedBox(height: 6),
                       Text(
                         loadedName != null
-                            ? 'В ОЗУ: $loadedName · ${loadedCtx >= 1024 ? '${(loadedCtx / 1024).toStringAsFixed(0)}K' : '$loadedCtx'} ctx · KV $loadedKv'
-                            : 'Поднимает локальный OpenAI-совместимый API на 127.0.0.1:$_rustServerPort без Ollama.',
+                            ? 'В ОЗУ: $loadedName ($loadedBackend${loadedCtx > 0 ? ' · ${loadedCtx >= 1024 ? '${(loadedCtx / 1024).toStringAsFixed(0)}K' : '$loadedCtx'} ctx' : ''})'
+                            : 'Раздаёт загруженную .gguf или Google LiteRT-LM / Gemini Nano модель по OpenAI API (:$_localServerPort).',
                         style: TextStyle(fontSize: 11, color: tokens.textSecondary),
                       ),
-                      const SizedBox(height: 8),
+                      if (_localServerRunning && _localServerUrl.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _localServerUrl,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: tokens.accent,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              tooltip: 'Копировать URL',
+                              icon: const Icon(AppIcons.copy, size: 14),
+                              onPressed: () {
+                                Clipboard.setData(ClipboardData(text: _localServerUrl));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('URL сервера скопирован'),
+                                    duration: Duration(seconds: 1),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ],
+                      if (_localServerRunning &&
+                          _localServerBindAll &&
+                          (_localServerApiKey?.isNotEmpty ?? false)) ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'API Key: $_localServerApiKey',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  color: tokens.textSecondary,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              tooltip: 'Копировать ключ',
+                              icon: const Icon(AppIcons.copy, size: 13),
+                              onPressed: () {
+                                Clipboard.setData(
+                                  ClipboardData(text: _localServerApiKey!),
+                                );
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('API-ключ скопирован'),
+                                    duration: Duration(seconds: 1),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ],
+                      SwitchListTile.adaptive(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text(
+                          'Доступ по Wi-Fi / LAN (с API-ключом)',
+                          style: TextStyle(fontSize: 11),
+                        ),
+                        value: _localServerBindAll,
+                        onChanged: _localServerRunning
+                            ? null
+                            : (v) => setState(() => _localServerBindAll = v),
+                      ),
+                      const SizedBox(height: 6),
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton.tonalIcon(
-                          icon: _rustServerBusy
+                          icon: _localServerBusy
                               ? const SizedBox(
                                   width: 13,
                                   height: 13,
                                   child: CircularProgressIndicator(strokeWidth: 2),
                                 )
                               : Icon(
-                                  _rustServerRunning ? AppIcons.stop : AppIcons.play,
+                                  _localServerRunning ? AppIcons.stop : AppIcons.play,
                                   size: 14,
                                 ),
                           label: Text(
-                            _rustServerRunning
-                                ? 'Остановить сервер (:$_rustServerPort)'
-                                : 'Запустить сервер (:$_rustServerPort)',
+                            _localServerRunning
+                                ? 'Остановить сервер (:$_localServerPort)'
+                                : 'Запустить OpenAI-сервер (:$_localServerPort)',
                             style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
                           ),
-                          onPressed: engineOk && !_rustServerBusy
-                              ? _toggleRustLocalServer
+                          onPressed: serverSupported && !_localServerBusy
+                              ? _toggleLocalOpenAiServer
                               : null,
                         ),
                       ),
@@ -773,8 +864,10 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                         child: OutlinedButton.icon(
                           icon: const Icon(AppIcons.globe, size: 14),
                           label: Text(
-                            clusterState.masterServerRunning
-                                ? 'AI-кластер (онлайн)'
+                            clusterState.nativeClusterEnabled ||
+                                    clusterState.masterServerRunning ||
+                                    clusterState.nativeWorkerRunning
+                                ? 'AI-кластер (активен${clusterState.nativeSplitSummary != null ? ' · ${clusterState.nativeSplitSummary}' : ''})'
                                 : 'Открыть AI-кластер (мульти-телефон RPC)',
                             style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
                           ),
@@ -791,6 +884,82 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                   ),
                 );
               },
+            ),
+            const SizedBox(height: 10),
+            _ideCard(
+              context: context,
+              child: Row(
+                children: [
+                  Icon(AppIcons.shieldCheck, size: 16, color: tokens.accent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Hugging Face Token (для закрытых моделей)',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).colorScheme.onSurface,
+                          ),
+                        ),
+                        Text(
+                          notifier.hfAccessToken.isEmpty
+                              ? 'Не задан (нужен для Gemma-3n и gated-репозиториев)'
+                              : 'Токен сохранён (hf_••••)',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: tokens.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      final ctrl = TextEditingController(
+                        text: notifier.hfAccessToken,
+                      );
+                      final saved = await showDialog<String>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Hugging Face Token'),
+                          content: TextField(
+                            controller: ctrl,
+                            obscureText: true,
+                            decoration: const InputDecoration(
+                              hintText: 'hf_...',
+                              helperText:
+                                  'Нужен только для gated-моделей (например, Gemma 3n).',
+                            ),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              child: const Text('Отмена'),
+                            ),
+                            FilledButton(
+                              onPressed: () =>
+                                  Navigator.pop(ctx, ctrl.text.trim()),
+                              child: const Text('Сохранить'),
+                            ),
+                          ],
+                        ),
+                      );
+                      ctrl.dispose();
+                      if (saved != null) {
+                        await notifier.setHfAccessToken(saved);
+                        if (mounted) setState(() {});
+                      }
+                    },
+                    child: Text(
+                      notifier.hfAccessToken.isEmpty ? 'Задать' : 'Изменить',
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 10),
             _ideCard(
@@ -814,10 +983,10 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '1. Скачай qwen2.5-coder-1.5b-instruct-q4_k_m.gguf (1.04 ГБ) — лучшее сочетание скорости и качества кода для 5–6 ГБ ОЗУ.\n'
-                    '2. Поставь 4 потока, контекст 4K–8K и KV-кэш Q8_0.\n'
-                    '3. Выбери модель в чате — она сама умеет читать и править файлы проекта через <tool_call>.\n'
-                    '4. Vision-модели (Qwen2.5-VL) предназначены для скриншотов через сервер с --mmproj.',
+                    '1. Скачай qwen2.5-coder-1.5b-instruct-q4_k_m.gguf (1.04 ГБ) или Gemma 4 E2B / Gemma 3 1B (.litertlm).\n'
+                    '2. Для длинных диалогов автоматически работает сжатие контекста (Edge Gallery Compactor + TokenEstimator).\n'
+                    '3. Для больших GGUF (7B/14B/32B) включи «AI-Кластер» и подключи второй телефон по Wi-Fi / QR.\n'
+                    '4. Vision-модели (Qwen2.5-VL с --mmproj, Gemma 4 E2B/E4B) работают прямо на телефоне.',
                     style: TextStyle(
                       fontSize: 11.5,
                       height: 1.45,
@@ -994,7 +1163,10 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
         EdgeAiService.instance.loadedModelId == model.id;
     final activeBackend = EdgeAiService.instance.loadedModelId == model.id
         ? EdgeAiService.instance.activeBackendLabel
-        : null;
+        : (LocalLlamaNativeService.instance.loadedModelId == model.id &&
+                LocalLlamaNativeService.instance.activeBackendLabel.isNotEmpty
+            ? LocalLlamaNativeService.instance.activeBackendLabel
+            : null);
     final spec = model.backendSpec;
     final ramVerdict = spec.minDeviceRamGb > 0
         ? spec.evaluateRam(deviceRamGb)
@@ -1755,7 +1927,7 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                 ),
               ],
 
-              // Chat Specific Settings (Rust LLM Engine: Context, Max Output, KV Cache, Hybrid mmap)
+              // Chat Specific Settings (llama.cpp: Context, Max Output, Threads, GPU Layers)
               if (!model.isLiteRtLm &&
                   !model.isBuiltInAi &&
                   (model.type == LocalModelType.chatGguf ||

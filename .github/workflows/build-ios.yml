@@ -40,6 +40,12 @@ jobs:
           CMAKE_OSX_DEPLOYMENT_TARGET: "15.0"
         run: cargo build --release --target aarch64-apple-ios --manifest-path rust/quantum_core/Cargo.toml
 
+      - name: Build llama.cpp static library for iOS (CPU + Metal + RPC)
+        run: |
+          command -v cmake >/dev/null 2>&1 || brew install cmake
+          command -v ninja >/dev/null 2>&1 || brew install ninja
+          bash packages/llama_flutter_android/scripts/build_llama_ios.sh
+
       - name: Get dependencies
         run: flutter pub get
 

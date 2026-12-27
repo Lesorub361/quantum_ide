@@ -6,21 +6,26 @@ import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:quantum_ide/core/services/package_service.dart';
 import 'package:quantum_ide/core/services/system_stats_service.dart';
 import 'package:quantum_ide/features/home/presentation/widgets/package_install_dialog.dart';
 import 'package:quantum_ide/features/local_models/data/local_cluster_service.dart';
+import 'package:quantum_ide/features/local_models/data/local_model_engine.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_info.dart';
 import 'package:quantum_ide/features/local_models/data/local_model_store.dart';
+import 'package:quantum_ide/features/local_models/data/local_openai_server.dart';
 import 'package:quantum_ide/features/settings/ui/local_models_screen.dart';
 import 'package:quantum_ide/models/optional_package.dart';
 
-/// Multi-Phone Distributed AI Cluster & Cross-Platform Linux/Android Server UI.
+/// Multi-Phone Distributed AI Cluster & Local OpenAI Server UI.
 ///
-/// Uses `llama.cpp`'s native `rpc-server` + `llama-server --rpc ...` to pool
-/// CPU, GPU (Vulkan), and RAM across multiple Android phones and Linux PCs on
-/// the same Wi-Fi/USB LAN, enabling 14B / 32B / 70B Coding & Vision models
-/// 100% locally.
+/// Supports:
+/// - **Native Android/iOS Phone Cluster** (powered by PrivateLM's
+///   `llama_flutter_android` plugin with Vulkan GPU, `mtmd` Vision, `GGML_RPC`,
+///   NSD auto-discovery, QR pairing & `:cluster` worker service — zero PRoot!).
+/// - **Standalone Desktop / Linux / PRoot `llama-server` + `rpc-server`**.
+/// - **Pure-Dart OpenAI-compatible HTTP server** (`:8089`).
 class AiClusterScreen extends ConsumerStatefulWidget {
   const AiClusterScreen({super.key});
 
@@ -32,6 +37,7 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
   final TextEditingController _peerIpCtrl = TextEditingController();
   final TextEditingController _peerLabelCtrl = TextEditingController();
   String? _selectedModelId;
+  bool _serverBusy = false;
 
   @override
   void dispose() {
@@ -53,6 +59,32 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
     }
   }
 
+  Future<void> _toggleLocalApiServer({required bool lanMode}) async {
+    if (_serverBusy) return;
+    setState(() => _serverBusy = true);
+    try {
+      final server = LocalOpenAiServer.instance;
+      final res = server.isRunning
+          ? await server.stop()
+          : await server.start(port: server.port, bindAll: lanMode);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            res.ok
+                ? (res.running
+                    ? '⚡ OpenAI-сервер запущен: ${res.baseUrl}'
+                    : '⏹️ OpenAI-сервер остановлен')
+                : '⚠️ ${res.error ?? 'Ошибка сервера'}',
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _serverBusy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -60,10 +92,19 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
     final cluster = ref.watch(localClusterProvider);
     final notifier = ref.read(localClusterProvider.notifier);
     final stats = ref.watch(systemStatsProvider);
-    final localModels = ref.watch(localModelStoreProvider).models;
+    final modelStore = ref.watch(localModelStoreProvider);
+    final localModels = modelStore.models;
+    final nativeSupported = LocalClusterNotifier.nativeClusterSupported;
+    final apiServer = LocalOpenAiServer.instance;
 
     final downloadedModels = localModels
-        .where((m) => m.type != LocalModelType.imageModel && m.isDownloaded)
+        .where(
+          (m) =>
+              m.type != LocalModelType.imageModel &&
+              !m.isLiteRtLm &&
+              !m.isBuiltInAi &&
+              m.isDownloaded,
+        )
         .toList();
 
     final selectedModel = downloadedModels
@@ -73,6 +114,10 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
 
     final activeRpcCount = cluster.activeRpcPeers.length;
     final totalDevices = 1 + activeRpcCount;
+    final anyOnline = cluster.masterServerRunning ||
+        cluster.nativeWorkerRunning ||
+        apiServer.isRunning ||
+        cluster.rpcWorkerRunning;
 
     return Scaffold(
       appBar: AppBar(
@@ -82,7 +127,7 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Скачать GGUF / Vision модели',
+            tooltip: 'Скачать GGUF / Vision / LiteRT модели',
             icon: const Icon(LucideIcons.download, size: 19),
             onPressed: () {
               Navigator.of(context).push(
@@ -93,7 +138,7 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
             },
           ),
           IconButton(
-            tooltip: 'Обновить статус и сеть (Rust)',
+            tooltip: 'Обновить статус и сеть (NSD + Rust LAN)',
             icon: cluster.isScanning
                 ? const SizedBox(
                     width: 16,
@@ -104,6 +149,7 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
             onPressed: cluster.isScanning
                 ? null
                 : () async {
+                    await notifier.refreshNativeWorkerStatus();
                     await notifier.checkBinaries();
                     await notifier.scanLan();
                   },
@@ -149,7 +195,7 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
             ),
           ],
 
-          // ── 1. Device & Cluster Engine Overview Card ──
+          // ── 1. Overview Card ──
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -187,23 +233,23 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: (cluster.masterServerRunning ||
-                                cluster.rpcWorkerRunning)
+                        color: anyOnline
                             ? Colors.greenAccent.withValues(alpha: 0.18)
                             : cs.onSurface.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        cluster.masterServerRunning
-                            ? 'MASTER ONLINE'
-                            : (cluster.rpcWorkerRunning
-                                ? 'WORKER ONLINE'
-                                : '$totalDevices УЗЛ.'),
+                        cluster.nativeWorkerRunning
+                            ? 'WORKER :cluster'
+                            : (cluster.masterServerRunning
+                                ? 'MASTER ONLINE'
+                                : (cluster.nativeClusterEnabled
+                                    ? 'RPC $totalDevices УЗЛ.'
+                                    : '$totalDevices УЗЛ.')),
                         style: GoogleFonts.jetBrainsMono(
                           fontSize: 9.5,
                           fontWeight: FontWeight.bold,
-                          color: (cluster.masterServerRunning ||
-                                  cluster.rpcWorkerRunning)
+                          color: anyOnline
                               ? Colors.greenAccent
                               : cs.onSurfaceVariant,
                         ),
@@ -213,8 +259,8 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Объединяй несколько телефонов Android и ПК Linux по Wi-Fi/USB: '
-                  'веса 14B/32B/70B и Vision-моделей автоматически делятся между CPU, GPU (Vulkan) и RAM всех устройств.',
+                  'Объединяй несколько телефонов (Android / iOS / PrivateLM) и ПК Linux по Wi-Fi: '
+                  'слои больших GGUF-моделей (7B / 14B / 32B) автоматически распределяются по свободной ОЗУ, начиная с самого быстрого устройства.',
                   style: GoogleFonts.inter(
                     fontSize: 11.5,
                     height: 1.38,
@@ -235,41 +281,60 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
                     _chip(
                       context,
                       icon: LucideIcons.memory_stick,
-                      label:
-                          'Свободно: ${stats.deviceRamAvailableGB.toStringAsFixed(1)} / ${stats.ramTotalGB.toStringAsFixed(1)} GB',
+                      label: cluster.localFreeRamMb > 0
+                          ? 'Свободно: ${(cluster.localFreeRamMb / 1024).toStringAsFixed(1)} GB'
+                          : 'Свободно: ${stats.deviceRamAvailableGB.toStringAsFixed(1)} / ${stats.ramTotalGB.toStringAsFixed(1)} GB',
                     ),
                     _chip(
                       context,
                       icon: LucideIcons.cpu,
-                      label: '${stats.cpuCores} ядер · ${stats.gpuName}',
+                      label: cluster.localBandwidthGbps != null &&
+                              cluster.localBandwidthGbps! > 0
+                          ? '${stats.cpuCores} ядер · ${cluster.localBandwidthGbps!.toStringAsFixed(1)} GB/s'
+                          : '${stats.cpuCores} ядер · ${stats.gpuName}',
                     ),
                     _chip(
                       context,
-                      icon: cluster.llamaServerInstalled
+                      icon: nativeSupported
                           ? LucideIcons.circle_check
-                          : LucideIcons.circle_x,
-                      label: cluster.llamaServerInstalled &&
-                              cluster.rpcServerInstalled
-                          ? 'llama-server + rpc-server OK'
-                          : 'Движок не установлен',
-                      color: cluster.llamaServerInstalled &&
-                              cluster.rpcServerInstalled
+                          : (cluster.llamaServerInstalled
+                              ? LucideIcons.circle_check
+                              : LucideIcons.circle_x),
+                      label: nativeSupported
+                          ? 'Vulkan + RPC встроен (без PRoot)'
+                          : (cluster.llamaServerInstalled &&
+                                  cluster.rpcServerInstalled
+                              ? 'llama-server + rpc-server OK'
+                              : 'Нужен llama-server'),
+                      color: nativeSupported ||
+                              (cluster.llamaServerInstalled &&
+                                  cluster.rpcServerInstalled)
                           ? Colors.greenAccent
                           : Colors.amberAccent,
                     ),
                   ],
                 ),
-                if (!kIsWeb &&
-                    (!cluster.llamaServerInstalled ||
-                        !cluster.rpcServerInstalled)) ...[
-                  const SizedBox(height: 12),
-                  SizedBox(
+                if (cluster.nativeSplitSummary != null) ...[
+                  const SizedBox(height: 10),
+                  Container(
                     width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () => _installLlamaClusterPackage(context),
-                      icon: const Icon(LucideIcons.download, size: 16),
-                      label: const Text(
-                        'Установить llama.cpp + RPC-кластер (1 клик)',
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.greenAccent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: Colors.greenAccent.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Text(
+                      '📊 Распределение слоёв: ${cluster.nativeSplitSummary}',
+                      style: GoogleFonts.jetBrainsMono(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.greenAccent,
                       ),
                     ),
                   ),
@@ -279,96 +344,192 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
           ),
           const SizedBox(height: 14),
 
-          // ── 2. Worker Node Role (Phone Donor) ──
-          _sectionCard(
-            context,
-            icon: LucideIcons.smartphone,
-            iconColor: Colors.tealAccent,
-            title: 'Режим 1 · Телефон-донор (RPC Worker)',
-            subtitle:
-                'Запусти на дополнительных телефонах — они отдадут свои CPU, GPU и RAM главному устройству по порту :${cluster.rpcPort}.',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (cluster.localIp.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 7,
+          // ── 2. Native Mobile Cluster Controls (Android / iOS, Zero PRoot) ──
+          if (nativeSupported) ...[
+            _sectionCard(
+              context,
+              icon: LucideIcons.smartphone,
+              iconColor: Colors.tealAccent,
+              title: 'Встроенный мобильный кластер (без PRoot)',
+              subtitle:
+                  'Совместим с другими телефонами Quantum IDE и PrivateLM по протоколу llama.cpp GGML_RPC.',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SwitchListTile.adaptive(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Режим Master: распределять большие GGUF',
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                     ),
-                    margin: const EdgeInsets.only(bottom: 10),
-                    decoration: BoxDecoration(
-                      color: cs.onSurface.withValues(alpha: 0.045),
-                      borderRadius: BorderRadius.circular(8),
+                    subtitle: Text(
+                      'При загрузке модели слои автоматически распределятся по выбранным воркерам.',
+                      style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant),
                     ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Адрес этого узла: ${cluster.localIp}:${cluster.rpcPort}',
-                            style: GoogleFonts.jetBrainsMono(
-                              fontSize: 11.5,
-                              color: cs.onSurface,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          tooltip: 'Копировать адрес RPC',
-                          icon: const Icon(LucideIcons.copy, size: 14),
-                          onPressed: () {
-                            Clipboard.setData(
-                              ClipboardData(
-                                text: '${cluster.localIp}:${cluster.rpcPort}',
-                              ),
-                            );
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Адрес RPC-узла скопирован'),
-                                duration: Duration(seconds: 1),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
+                    value: cluster.nativeClusterEnabled,
+                    onChanged: (v) => notifier.setNativeClusterEnabled(v),
+                  ),
+                  if (cluster.nativeClusterEnabled)
+                    SwitchListTile.adaptive(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'Делить даже если модель помещается локально',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                      subtitle: Text(
+                        'Выкл (рекомендуется) = быстрее на одном телефоне без задержек Wi-Fi.',
+                        style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant),
+                      ),
+                      value: cluster.shareEvenIfFits,
+                      onChanged: (v) => notifier.setShareEvenIfFits(v),
+                    ),
+                  const Divider(height: 18),
+                  Text(
+                    'Роль «Телефон-донор» (RPC Worker)',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: cs.onSurface,
                     ),
                   ),
-                SizedBox(
-                  width: double.infinity,
-                  child: cluster.rpcWorkerRunning
-                      ? FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.redAccent,
-                            foregroundColor: Colors.white,
+                  const SizedBox(height: 4),
+                  Text(
+                    'Отдаёт процессор и свободную ОЗУ этого телефона главному устройству по порту :${cluster.rpcPort} (отдельный сервис :cluster).',
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (cluster.nativeWorkerStatus.running) ...[
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      margin: const EdgeInsets.only(bottom: 10),
+                      decoration: BoxDecoration(
+                        color: cs.onSurface.withValues(alpha: 0.045),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Статус: ${cluster.nativeWorkerStatus.peer != null ? 'подключён мастер ${cluster.nativeWorkerStatus.peer}' : 'ожидание мастера…'}',
+                            style: GoogleFonts.jetBrainsMono(
+                              fontSize: 11,
+                              color: Colors.greenAccent,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                          onPressed: () => notifier.stopRpcWorker(),
-                          icon: const Icon(LucideIcons.square, size: 15),
-                          label: const Text('Остановить RPC-узел'),
-                        )
-                      : FilledButton.tonalIcon(
-                          onPressed: kIsWeb
-                              ? null
-                              : () => notifier.startRpcWorker(),
-                          icon: const Icon(LucideIcons.play, size: 15),
-                          label: Text(
-                            'Запустить RPC-узел на этом устройстве (:${cluster.rpcPort})',
+                          const SizedBox(height: 4),
+                          Text(
+                            'Удерживает: ${cluster.nativeWorkerStatus.heldMb} MB · '
+                            'Свободно: ${cluster.nativeWorkerStatus.ramMb} MB · '
+                            'Скорость ОЗУ: ${cluster.nativeWorkerStatus.bandwidth.toStringAsFixed(1)} GB/s',
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              color: cs.onSurfaceVariant,
+                            ),
                           ),
-                        ),
-                ),
-              ],
+                          if (cluster.nativeWorkerStatus.throttled) ...[
+                            const SizedBox(height: 4),
+                            const Text(
+                              '⚠️ Android ограничивает частоты: держите экран включённым и отключите оптимизацию батареи.',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                color: Colors.amberAccent,
+                              ),
+                            ),
+                          ],
+                          if (cluster.nativeWorkerQrData != null) ...[
+                            const SizedBox(height: 10),
+                            Center(
+                              child: Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: QrImageView(
+                                  data: cluster.nativeWorkerQrData!,
+                                  size: 160,
+                                  backgroundColor: Colors.white,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                TextButton.icon(
+                                  icon: const Icon(LucideIcons.copy, size: 13),
+                                  label: const Text(
+                                    'Копировать код воркера',
+                                    style: TextStyle(fontSize: 11),
+                                  ),
+                                  onPressed: () {
+                                    Clipboard.setData(
+                                      ClipboardData(
+                                        text: cluster.nativeWorkerQrData!,
+                                      ),
+                                    );
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Код сопряжения скопирован'),
+                                        duration: Duration(seconds: 1),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                  SizedBox(
+                    width: double.infinity,
+                    child: cluster.nativeWorkerRunning
+                        ? FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.redAccent,
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: LocalClusterNotifier.workerStopsWithApp
+                                ? null
+                                : () => notifier.stopNativeWorker(),
+                            icon: const Icon(LucideIcons.square, size: 15),
+                            label: Text(
+                              LocalClusterNotifier.workerStopsWithApp
+                                  ? 'На iOS закройте приложение для остановки'
+                                  : 'Остановить встроенный RPC-воркер',
+                            ),
+                          )
+                        : FilledButton.tonalIcon(
+                            onPressed: () => notifier.startNativeWorker(),
+                            icon: const Icon(LucideIcons.play, size: 15),
+                            label: Text(
+                              'Запустить встроенный RPC-воркер (:${cluster.rpcPort})',
+                            ),
+                          ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 14),
+            const SizedBox(height: 14),
+          ],
 
-          // ── 3. Discovered & Manual Cluster Peers (Rust Parallel LAN Scanner) ──
+          // ── 3. Discovered & Manual Peers (NSD + Rust Parallel LAN Scanner) ──
           _sectionCard(
             context,
             icon: LucideIcons.wifi,
             iconColor: Colors.cyanAccent,
-            title: 'Устройства в сети Wi-Fi / USB (${cluster.nodes.length})',
+            title: 'Устройства в сети Wi-Fi (${cluster.nodes.length})',
             subtitle: cluster.lastScanElapsedMs > 0
-                ? 'Нативный Rust-сканер просканировал подсеть ${cluster.subnetPrefix}.0/24 за ${cluster.lastScanElapsedMs} мс.'
-                : 'Нажмите «Сканировать Wi-Fi», чтобы автоматически найти телефоны с запущенным RPC-узлом.',
+                ? 'NSD + Rust-сканер проверили ${cluster.subnetPrefix}.0/24 за ${cluster.lastScanElapsedMs} мс.'
+                : 'Нажмите «Сканировать», чтобы найти телефоны с RPC-воркером или вставьте IP / код privatelm://worker.',
             trailing: TextButton.icon(
               onPressed: cluster.isScanning ? null : () => notifier.scanLan(),
               icon: const Icon(LucideIcons.search, size: 14),
@@ -381,7 +542,7 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Text(
-                      'Узлы RPC пока не обнаружены. Запустите «RPC-узел» на других телефонах в той же Wi-Fi сети или добавьте IP вручную ниже.',
+                      'Воркеры пока не обнаружены. Включите RPC-воркер на другом телефоне в той же Wi-Fi сети или добавьте адрес вручную.',
                       style: GoogleFonts.inter(
                         fontSize: 11.5,
                         color: cs.onSurfaceVariant,
@@ -400,7 +561,7 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
                         color: cs.onSurface.withValues(alpha: 0.04),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: (node.rpcOpen || node.llamaHealthy)
+                          color: (node.rpcOpen || node.fromNsd || node.llamaHealthy)
                               ? Colors.greenAccent.withValues(alpha: 0.35)
                               : cs.outlineVariant.withValues(alpha: 0.4),
                         ),
@@ -433,18 +594,27 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
                                 ),
                                 Text(
                                   [
-                                    if (node.rpcOpen)
-                                      'RPC :${node.rpcPort} активен',
+                                    if (node.fromNsd) 'NSD',
+                                    if (node.rpcOpen) 'RPC :${node.rpcPort} OK',
                                     if (node.llamaHealthy)
-                                      'llama-server :${node.llamaPort} OK',
-                                    if (!node.rpcOpen && !node.llamaHealthy)
-                                      'Ожидание подключения :${node.rpcPort}',
+                                      'llama-server :${node.llamaPort}',
+                                    if (node.ramMb != null && node.ramMb! > 0)
+                                      '${(node.ramMb! / 1024).toStringAsFixed(1)} GB',
+                                    if (node.bandwidthGbps != null &&
+                                        node.bandwidthGbps! > 0)
+                                      '${node.bandwidthGbps!.toStringAsFixed(1)} GB/s',
                                     if (node.latencyMs > 0)
                                       '${node.latencyMs} мс',
+                                    if (!node.rpcOpen &&
+                                        !node.fromNsd &&
+                                        !node.llamaHealthy)
+                                      'Ожидание :${node.rpcPort}',
                                   ].join(' · '),
                                   style: GoogleFonts.inter(
                                     fontSize: 10.5,
-                                    color: node.rpcOpen || node.llamaHealthy
+                                    color: node.rpcOpen ||
+                                            node.fromNsd ||
+                                            node.llamaHealthy
                                         ? Colors.greenAccent
                                         : cs.onSurfaceVariant,
                                   ),
@@ -472,10 +642,10 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
                       flex: 3,
                       child: TextField(
                         controller: _peerIpCtrl,
-                        style: GoogleFonts.jetBrainsMono(fontSize: 12),
+                        style: GoogleFonts.jetBrainsMono(fontSize: 11.5),
                         decoration: InputDecoration(
                           isDense: true,
-                          hintText: 'IP телефона (напр. 192.168.1.42)',
+                          hintText: 'IP или privatelm://worker?…',
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -502,12 +672,22 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
                       tooltip: 'Добавить устройство',
                       icon: const Icon(LucideIcons.plus, size: 16),
                       onPressed: () async {
-                        final ip = _peerIpCtrl.text.trim();
-                        if (ip.isEmpty) return;
-                        await notifier.addManualPeer(
-                          ip,
+                        final raw = _peerIpCtrl.text.trim();
+                        if (raw.isEmpty) return;
+                        final err = await notifier.addManualPeer(
+                          raw,
                           label: _peerLabelCtrl.text.trim(),
                         );
+                        if (!mounted) return;
+                        if (err != null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(err),
+                              backgroundColor: Colors.redAccent.shade700,
+                            ),
+                          );
+                          return;
+                        }
                         _peerIpCtrl.clear();
                         _peerLabelCtrl.clear();
                       },
@@ -519,21 +699,23 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
           ),
           const SizedBox(height: 14),
 
-          // ── 4. Master Node Launcher (Single Linux/Android OR Distributed Cluster) ──
+          // ── 4. Load Model on Cluster & Local OpenAI Server ──
           _sectionCard(
             context,
             icon: LucideIcons.rocket,
             iconColor: const Color(0xFFA78BFA),
-            title: 'Режим 2 · Главный узел (Master / Локальный сервер)',
-            subtitle: activeRpcCount > 0
-                ? 'Распределит слои модели на это устройство + $activeRpcCount RPC-телефон(а) и подключится прямо в Roxum AI!'
-                : 'Запустит локальный OpenAI-сервер llama-server (${!kIsWeb && Platform.isAndroid ? 'Android' : 'Linux/Desktop'}) с поддержкой Coding, Tools и Vision.',
+            title: nativeSupported
+                ? 'Запуск модели на кластере + OpenAI API'
+                : 'Режим Master (llama-server)',
+            subtitle: nativeSupported
+                ? 'Загружает выбранную GGUF в ОЗУ с Vulkan GPU, Vision (mmproj) и авто-распределением по RPC-воркерам.'
+                : 'Запускает локальный OpenAI-сервер llama-server (${!kIsWeb && Platform.isAndroid ? 'Android' : 'Linux/Desktop'}).',
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (downloadedModels.isEmpty) ...[
                   Text(
-                    'Нет скачанных GGUF-моделей. Скачайте Qwen2.5-Coder (7B/14B/32B) или Qwen2.5-VL (Vision) на экране локальных моделей.',
+                    'Нет скачанных GGUF-моделей. Скачайте Qwen2.5-Coder или Qwen2.5-VL на экране локальных моделей.',
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       color: cs.onSurfaceVariant,
@@ -549,7 +731,7 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
                       );
                     },
                     icon: const Icon(LucideIcons.download, size: 15),
-                    label: const Text('Открыть каталог GGUF / Vision моделей'),
+                    label: const Text('Открыть каталог моделей'),
                   ),
                 ] else ...[
                   DropdownButtonFormField<String>(
@@ -576,159 +758,214 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
                     ],
                     onChanged: (v) => setState(() => _selectedModelId = v),
                   ),
-                  if (selectedModel != null && selectedModel.isVision) ...[
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Icon(
-                          selectedModel.effectiveMmprojPath != null
-                              ? LucideIcons.eye
-                              : LucideIcons.triangle_alert,
-                          size: 13,
-                          color: selectedModel.effectiveMmprojPath != null
-                              ? Colors.greenAccent
-                              : Colors.amberAccent,
+                  if (nativeSupported && selectedModel != null) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: modelStore.isLoadingModel
+                            ? null
+                            : () async {
+                                await ref
+                                    .read(localModelStoreProvider.notifier)
+                                    .loadModelIntoRam(selectedModel.id);
+                                if (!mounted) return;
+                                final err =
+                                    ref.read(localModelStoreProvider).errorMessage;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      err == null
+                                          ? '✅ Загружено (${LocalLlamaNativeService.instance.activeBackendLabel})'
+                                          : '⚠️ $err',
+                                    ),
+                                    backgroundColor: err == null
+                                        ? null
+                                        : Colors.redAccent.shade700,
+                                  ),
+                                );
+                              },
+                        icon: modelStore.isLoadingModel
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(LucideIcons.rocket, size: 15),
+                        label: Text(
+                          modelStore.isLoadingModel
+                              ? 'Загрузка весов…'
+                              : (cluster.nativeClusterEnabled && activeRpcCount > 0
+                                  ? 'Загрузить на кластере (1 + $activeRpcCount устр.)'
+                                  : 'Загрузить в ОЗУ / Vulkan'),
                         ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            selectedModel.effectiveMmprojPath != null
-                                ? 'Vision mmproj найден — модель сможет видеть скриншоты и UI!'
-                                : 'Vision mmproj ещё не скачан (докачайте модель в каталоге).',
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              color: selectedModel.effectiveMmprojPath != null
-                                  ? Colors.greenAccent
-                                  : Colors.amberAccent,
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ],
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Text(
-                        'Контекст:',
-                        style: GoogleFonts.inter(
-                          fontSize: 11.5,
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      for (final ctx in const [2048, 4096, 8192, 16384])
-                        Padding(
-                          padding: const EdgeInsets.only(right: 5),
-                          child: ChoiceChip(
-                            label: Text(
-                              '${ctx ~/ 1024}K',
-                              style: const TextStyle(fontSize: 11),
-                            ),
-                            selected: cluster.contextSize == ctx,
-                            visualDensity: VisualDensity.compact,
-                            onSelected: (_) => notifier.setContextSize(ctx),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'GPU offload (Vulkan / OpenCL): ${cluster.gpuLayers > 0 ? 'Вкл (-ngl ${cluster.gpuLayers})' : 'Только CPU'}',
-                          style: GoogleFonts.inter(
-                            fontSize: 11.5,
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                      Switch(
-                        value: cluster.gpuLayers > 0,
-                        onChanged: (v) => notifier.setGpuLayers(v ? 99 : 0),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: cluster.masterServerRunning ||
-                            cluster.masterServerStarting
-                        ? FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: Colors.redAccent,
-                              foregroundColor: Colors.white,
-                            ),
-                            onPressed: () => notifier.stopClusterMaster(),
-                            icon: cluster.masterServerStarting
-                                ? const SizedBox(
-                                    width: 14,
-                                    height: 14,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Icon(LucideIcons.square, size: 15),
-                            label: Text(
-                              cluster.masterServerStarting
-                                  ? 'Загрузка весов на кластер… (Отменить)'
-                                  : 'Остановить кластер (${cluster.masterModelName ?? ''})',
-                            ),
-                          )
-                        : FilledButton.icon(
-                            onPressed: selectedModel == null
-                                ? null
-                                : () => notifier.startClusterMaster(
-                                      selectedModel,
-                                    ),
-                            icon: const Icon(LucideIcons.rocket, size: 15),
-                            label: Text(
-                              activeRpcCount > 0
-                                  ? 'Запустить на кластере (1 + $activeRpcCount устройств)'
-                                  : 'Запустить локальный llama-server',
-                            ),
-                          ),
-                  ),
-                  if (cluster.masterServerRunning) ...[
                     const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.greenAccent.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: Colors.greenAccent.withValues(alpha: 0.4),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.tonalIcon(
+                        onPressed: _serverBusy
+                            ? null
+                            : () => _toggleLocalApiServer(lanMode: true),
+                        icon: Icon(
+                          apiServer.isRunning
+                              ? LucideIcons.square
+                              : LucideIcons.radio,
+                          size: 14,
+                        ),
+                        label: Text(
+                          apiServer.isRunning
+                              ? 'Остановить OpenAI API (${apiServer.baseUrl})'
+                              : 'Раздать по Wi-Fi (OpenAI API :${apiServer.port})',
                         ),
                       ),
-                      child: Row(
+                    ),
+                    if (apiServer.isRunning &&
+                        (apiServer.apiKey?.isNotEmpty ?? false)) ...[
+                      const SizedBox(height: 6),
+                      Row(
                         children: [
-                          const Icon(
-                            LucideIcons.circle_check,
-                            size: 15,
-                            color: Colors.greenAccent,
-                          ),
-                          const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Кластер активен и автоматически появился в выборе модели чата Roxum AI (провайдер «AI Cluster (LAN)»)!',
-                              style: GoogleFonts.inter(
-                                fontSize: 11.5,
-                                color: Colors.greenAccent,
+                              'Bearer Key: ${apiServer.apiKey}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.jetBrainsMono(
+                                fontSize: 10.5,
+                                color: cs.onSurfaceVariant,
                               ),
                             ),
                           ),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(LucideIcons.copy, size: 13),
+                            onPressed: () {
+                              Clipboard.setData(
+                                ClipboardData(text: apiServer.apiKey!),
+                              );
+                            },
+                          ),
                         ],
                       ),
-                    ),
+                    ],
                   ],
                 ],
               ],
             ),
           ),
+          const SizedBox(height: 14),
 
-          // ── 5. Live Cluster Console Logs ──
+          // ── 5. Standalone Desktop / PRoot `llama-server` + `rpc-server` ──
+          _sectionCard(
+            context,
+            icon: LucideIcons.terminal,
+            iconColor: Colors.amberAccent,
+            title: 'Desktop / PRoot режим (llama-server + rpc-server)',
+            subtitle:
+                'Для Linux / Windows / macOS или ручной сборки llama.cpp через PRoot.',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!kIsWeb &&
+                    (!cluster.llamaServerInstalled ||
+                        !cluster.rpcServerInstalled)) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _installLlamaClusterPackage(context),
+                      icon: const Icon(LucideIcons.download, size: 15),
+                      label: const Text(
+                        'Установить llama-server + rpc-server (PRoot/Linux)',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                Row(
+                  children: [
+                    Text(
+                      'Контекст:',
+                      style: GoogleFonts.inter(
+                        fontSize: 11.5,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    for (final ctx in const [2048, 4096, 8192, 16384])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 5),
+                        child: ChoiceChip(
+                          label: Text(
+                            '${ctx ~/ 1024}K',
+                            style: const TextStyle(fontSize: 11),
+                          ),
+                          selected: cluster.contextSize == ctx,
+                          visualDensity: VisualDensity.compact,
+                          onSelected: (_) => notifier.setContextSize(ctx),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: kIsWeb
+                            ? null
+                            : () => cluster.rpcWorkerRunning
+                                ? notifier.stopRpcWorker()
+                                : notifier.startRpcWorker(),
+                        icon: Icon(
+                          cluster.rpcWorkerRunning
+                              ? LucideIcons.square
+                              : LucideIcons.play,
+                          size: 13,
+                        ),
+                        label: Text(
+                          cluster.rpcWorkerRunning
+                              ? 'Стоп rpc-server'
+                              : 'Старт rpc-server',
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: selectedModel == null &&
+                                !cluster.masterServerRunning &&
+                                !cluster.masterServerStarting
+                            ? null
+                            : () => (cluster.masterServerRunning ||
+                                    cluster.masterServerStarting)
+                                ? notifier.stopClusterMaster()
+                                : notifier.startClusterMaster(selectedModel!),
+                        icon: Icon(
+                          cluster.masterServerRunning ||
+                                  cluster.masterServerStarting
+                              ? LucideIcons.square
+                              : LucideIcons.rocket,
+                          size: 13,
+                        ),
+                        label: Text(
+                          cluster.masterServerRunning
+                              ? 'Стоп llama-server'
+                              : 'Старт llama-server',
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
           if (cluster.logs.isNotEmpty) ...[
             const SizedBox(height: 14),
             _sectionCard(
@@ -736,7 +973,7 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
               icon: LucideIcons.terminal,
               iconColor: Colors.amberAccent,
               title: 'Лог кластера (${cluster.logs.length})',
-              subtitle: 'Живой вывод rpc-server / llama-server',
+              subtitle: 'События GGML_RPC, NSD, rpc-server и llama-server',
               child: Container(
                 width: double.infinity,
                 constraints: const BoxConstraints(maxHeight: 200),
@@ -810,30 +1047,21 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: cs.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.45),
-        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.45)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(icon, size: 15, color: iconColor),
-              ),
-              const SizedBox(width: 9),
+              Icon(icon, size: 17, color: iconColor),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   title,
                   style: GoogleFonts.inter(
-                    fontSize: 13.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.bold,
                     color: cs.onSurface,
                   ),
@@ -842,11 +1070,11 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
               if (trailing != null) trailing,
             ],
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 4),
           Text(
             subtitle,
             style: GoogleFonts.inter(
-              fontSize: 11.5,
+              fontSize: 11,
               height: 1.35,
               color: cs.onSurfaceVariant,
             ),

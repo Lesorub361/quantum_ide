@@ -130,7 +130,7 @@ class LocalModelInfo {
                 ? ModelRuntimeType.liteRtLm
                 : type == LocalModelType.imageModel
                     ? ModelRuntimeType.imageDiffuser
-                    : ModelRuntimeType.rustGguf;
+                    : ModelRuntimeType.llamaCppGguf;
     final parsedCaps = <ModelCapability>[
       for (final raw in capabilities)
         for (final c in ModelCapability.values)
@@ -141,9 +141,7 @@ class LocalModelInfo {
       ModelAccelerator.cpu => const [ModelAccelerator.cpu],
       ModelAccelerator.gpu => const [ModelAccelerator.gpu, ModelAccelerator.cpu],
       ModelAccelerator.npu => const [ModelAccelerator.npu, ModelAccelerator.gpu, ModelAccelerator.cpu],
-      ModelAccelerator.auto => isLiteRtLm || isBuiltInAi
-          ? const [ModelAccelerator.gpu, ModelAccelerator.cpu]
-          : const [ModelAccelerator.cpu],
+      ModelAccelerator.auto => const [ModelAccelerator.gpu, ModelAccelerator.cpu],
     };
     return ModelBackendSpec(
       engineType: runtime,
@@ -180,7 +178,7 @@ class LocalModelInfo {
       ? 'GEMINI NANO'
       : isEmbeddingModel
           ? 'LITERT RAG'
-          : (isLiteRtLm ? 'LITERT-LM' : 'RUST GGUF');
+          : (isLiteRtLm ? 'LITERT-LM' : 'LLAMA.CPP');
 
   bool get supportsThinking =>
       capabilities.contains('thinking') ||

@@ -37,6 +37,8 @@
 }
 -keep class id.flutter.flutter_background_service.** { *; }
 -dontwarn id.flutter.flutter_background_service.**
+-keep class com.write4me.llama_flutter_android.** { *; }
+-dontwarn com.write4me.llama_flutter_android.**
 
 # Optional / provided dependencies referenced by commons-compress, zstd-jni, and Flutter deferred components
 -dontwarn org.brotli.dec.**
