@@ -1119,6 +1119,25 @@ Future<void> showCliModelPickerSheet({
                             Navigator.pop(ctx);
                           },
                         ),
+                        if (models.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                            child: Text(
+                              CliAgentCommandBuilder.supportsModelDiscovery(kind)
+                                  ? (st.isLoadingCliModels
+                                        ? 'Загружаю реальные модели из `${kind.command}`…'
+                                        : (st.cliModelsErrors[kind.stableId] ??
+                                              'Модели не загружены. Нажмите ↻ выше, подключите провайдера или введите ID вручную.'))
+                                  : '`${kind.command}` не отдаёт список моделей. Выберите «По умолчанию», подключите провайдера или введите ID вручную.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: scheme.onSurface.withValues(alpha: 0.65),
+                              ),
+                            ),
+                          ),
                         for (final m in [
                           ...models.where((x) => x.id == cfg.model),
                           ...models.where((x) => x.id != cfg.model),
@@ -2051,71 +2070,128 @@ class _CliAgentSettingsSheetBodyState
                   ],
                 ],
               ],
-              if (kind == AgentKind.deepseekHarness) ...[
-                const SizedBox(height: 10),
+              if (kind != AgentKind.antigravity &&
+                  kind != AgentKind.native) ...[
+                const SizedBox(height: 12),
                 Text(
-                  'Модели и разрешения dsh читаются из ~/.dsh/settings.yaml и профилей (--patch). '
-                  'Текущий конфиг можно посмотреть ниже или через терминал.',
+                  'MCP, СКИЛЛЫ, АГЕНТЫ И ПЛАГИНЫ (${kind.command.toUpperCase()})',
                   style: TextStyle(
-                    fontSize: 11.5,
-                    color: scheme.onSurface.withValues(alpha: 0.65),
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                    color: scheme.onSurface.withValues(alpha: 0.55),
                   ),
                 ),
-                if ((_tools?.rawSummary ?? '').trim().isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: scheme.onSurface.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(10),
+                const SizedBox(height: 6),
+                if (_loadingTools && _tools == null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Читаю MCP, скиллы, плагины и статус входа…',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: scheme.onSurface.withValues(alpha: 0.65),
+                          ),
+                        ),
+                      ],
                     ),
-                    child: Text(
-                      _tools!.rawSummary.trim(),
-                      maxLines: 8,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontFamily: 'monospace',
+                  )
+                else if (_tools?.error != null)
+                  Text(
+                    _tools!.error!,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: Colors.redAccent,
+                    ),
+                  )
+                else ...[
+                  if ((_tools?.authSummary ?? '').isNotEmpty) ...[
+                    Text(
+                      'Статус входа: ${_tools!.authSummary.replaceAll('\n', ' · ')}',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurface.withValues(alpha: 0.78),
                       ),
                     ),
-                  ),
-                ],
-              ],
-              if (kind == AgentKind.geminiCli ||
-                  kind == AgentKind.opencode ||
-                  kind == AgentKind.codex) ...[
-                const SizedBox(height: 10),
-                Text(
-                  kind == AgentKind.geminiCli
-                      ? 'Вход выполняется с `NO_BROWSER=true gemini --skip-trust` (ссылка и код прямо в терминале) или через подключённый Gemini API-ключ.'
-                      : kind == AgentKind.opencode
-                      ? 'Бесплатные модели `opencode/*-free` доступны сразу в списке «Модель». Свои ключи добавляются через `opencode auth login` или провайдер выше.'
-                      : 'Вход выполняется через `codex login` (аккаунт ChatGPT) или переменную `OPENAI_API_KEY`.',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: scheme.onSurface.withValues(alpha: 0.65),
-                  ),
-                ),
-                if ((_tools?.rawSummary ?? '').trim().isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: scheme.onSurface.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(10),
+                    const SizedBox(height: 6),
+                  ],
+                  Text(
+                    (_tools?.mcpServers ?? const []).isEmpty
+                        ? 'MCP-серверы: нет'
+                        : 'MCP-серверы (${_tools!.mcpServers.length}): ${_tools!.mcpServers.map((s) => s.name).join(', ')}',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: scheme.onSurface.withValues(alpha: 0.72),
                     ),
-                    child: Text(
-                      _tools!.rawSummary.trim(),
-                      maxLines: 8,
+                  ),
+                  if ((_tools?.skills ?? const []).isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Скиллы (${_tools!.skills.length}): ${_tools!.skills.join(', ')}',
+                      maxLines: 4,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 10.5,
-                        fontFamily: 'monospace',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: scheme.onSurface.withValues(alpha: 0.72),
                       ),
                     ),
-                  ),
+                  ],
+                  if ((_tools?.agents ?? const []).isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Агенты (${_tools!.agents.length}): ${_tools!.agents.join(', ')}',
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: scheme.onSurface.withValues(alpha: 0.72),
+                      ),
+                    ),
+                  ],
+                  if ((_tools?.plugins ?? const []).isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Плагины / расширения (${_tools!.plugins.length}): ${_tools!.plugins.join(', ')}',
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: scheme.onSurface.withValues(alpha: 0.72),
+                      ),
+                    ),
+                  ],
+                  if ((_tools?.rawSummary ?? '').trim().isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: scheme.onSurface.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 140),
+                        child: SingleChildScrollView(
+                          child: SelectableText(
+                            _tools!.rawSummary.trim(),
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ],
               const SizedBox(height: 14),

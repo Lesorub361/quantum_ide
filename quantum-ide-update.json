@@ -1,25 +1,25 @@
 {
-  "versionCode": 9108,
-  "versionName": "2.9.18",
-  "notes": "## 2.9.18 — Исправлены OpenCode, Gemini CLI, Codex, Claude, dsh, терминал и лог входа agy\n- **OpenCode (`1.19.6`)**: в селектор моделей теперь подтягиваются ВСЕ реальные модели через `opencode models` (включая 9 бесплатных `opencode/*-free` и модели подключённого провайдера с правильным префиксом `openrouter/`/`openai/`/`deepseek/`/`anthropic/`/`google/`); добавлен авто-ремонт симлинка `.l2s` от PRoot `--link2symlink`; включён `--thinking` и разбор вложенных объектов ошибок.\n- **Убран «мусор» в чате до ответа**: при `useStreamJson` парсер больше не показывает сырые стартовые предупреждения и нераспознанный JSON во время ожидания первого события.\n- **Gemini CLI (`0.74.1`)**: добавлены `--skip-trust`, вход с `NO_BROWSER=true gemini --skip-trust` и живой список моделей `gemini --list-models` (`auto`, `gemini-2.5-pro`, `gemini-3.5-flash`, `gemini-3.1-flash-lite`).\n- **Codex (`0.180.0`) & Claude (`2.1.358`)**: вход `codex login --device-auth`, флаг `--skip-git-repo-check`, официальные команды `claude auth login` / `claude auth logout`.\n- **DeepSeek Harness (`dsh`)**: исправлен парсинг `sessionId`, `phase` и ошибок `reason.error.message` в `--json`.\n- **Терминал и кнопки «Войти»**: при отсутствии открытой вкладки терминала команды с пробелами/переменными окружения теперь оборачиваются в `/bin/bash -c` (не падают с `exec: not found`).\n- **Antigravity (`agy`)**: в окне входа убран дубль OAuth-ссылки из лога, лог сделан прокручиваемым и копируемым (`SelectableText`), текст ошибки выводится прямо в статусе.",
+  "versionCode": 9109,
+  "versionName": "2.9.19",
+  "notes": "## 2.9.19 — Реальные модели из CLI (без хардкода) и все команды прямо в чате\n- **Убраны захардкоженные списки моделей**: модели загружаются **только** из самого CLI (`agy models`, `opencode models`, `gemini --list-models`) и из подключённого провайдера QuantumIDE. При ошибке загрузки показывается точная причина.\n- **Все команды работают прямо в интерфейсе чата (`/`)**: `/help`, `/status`, `/models`, `/model <id|default>`, `/providers` (`/providers bind <имя|none>`), `/auth`, `/usage` (`/quota`), `/mcp` (IDE + CLI, для `agy` — `enable`/`disable`), `/skills` (скиллы и агенты IDE + CLI), `/plugins` (плагины/расширения CLI), `/mode`, `/new`.\n- **Меню «Опции» для всех 6 CLI** показывает структурированные реальные секции: статус входа, MCP-серверы, скиллы, агенты, плагины/расширения (вместо обрезанного сырого текста).\n- Включает все фиксы `v2.9.17`–`v2.9.18`: починенный терминал, обёртка `/bin/bash -c` для новых вкладок, авто-ремонт `.l2s`-симлинка `opencode`, подавление шума в JSON-потоке, `NO_BROWSER=true gemini --skip-trust`, `codex login --device-auth` + `--skip-git-repo-check`, `claude auth login/logout`, `dsh` парсер и прокручиваемый лог входа `agy`.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.18/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.19/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.18/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.19/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.18/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.19/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.18/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.19/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }

@@ -86,6 +86,18 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
 
   static const List<({String cmd, String desc, bool needsArg})> _slashCommands =
       [
+        (cmd: '/help', desc: 'Все команды активного агента / чата', needsArg: false),
+        (cmd: '/status', desc: 'Версия CLI, модель, провайдер, вход и сессия', needsArg: false),
+        (cmd: '/models', desc: 'Загрузить реальный список моделей из CLI', needsArg: false),
+        (cmd: '/model', desc: 'Выбрать модель (/model <id> или default)', needsArg: true),
+        (cmd: '/providers', desc: 'Провайдеры IDE, статус входа CLI и привязка', needsArg: false),
+        (cmd: '/auth', desc: 'Проверить вход / аккаунт CLI', needsArg: false),
+        (cmd: '/usage', desc: 'Показать квоту agy или лимиты OpenRouter', needsArg: false),
+        (cmd: '/skills', desc: 'Показать скиллы и агенты IDE / CLI', needsArg: false),
+        (cmd: '/mcp', desc: 'Статус MCP-серверов IDE / CLI', needsArg: false),
+        (cmd: '/plugins', desc: 'Плагины и расширения CLI', needsArg: false),
+        (cmd: '/mode', desc: 'Режим разрешений CLI (bypass/auto/plan…)', needsArg: true),
+        (cmd: '/new', desc: 'Сбросить сессию CLI и начать заново', needsArg: false),
         (cmd: '/plan', desc: 'Составить и выполнить план задачи', needsArg: true),
         (
           cmd: '/learn',
@@ -93,8 +105,6 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
           needsArg: true,
         ),
         (cmd: '/compact', desc: 'Сжать историю диалога', needsArg: false),
-        (cmd: '/skills', desc: 'Показать доступные скиллы', needsArg: false),
-        (cmd: '/mcp', desc: 'Статус MCP-серверов и инструментов', needsArg: false),
         (cmd: '/undo', desc: 'Откатить правки последнего хода', needsArg: false),
       ];
 
@@ -2203,58 +2213,64 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                             ),
                           ),
                         ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final item in matches)
-                              InkWell(
-                                borderRadius: BorderRadius.circular(8),
-                                onTap: () {
-                                  if (item.needsArg) {
-                                    _promptController.text = '${item.cmd} ';
-                                    _promptController.selection =
-                                        TextSelection.collapsed(
-                                          offset: _promptController.text.length,
-                                        );
-                                    _promptFocusNode.requestFocus();
-                                  } else {
-                                    _promptController.text = item.cmd;
-                                    _sendPrompt();
-                                  }
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 5,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Text(
-                                        item.cmd,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: accentColor,
-                                        ),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 220),
+                          child: SingleChildScrollView(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (final item in matches)
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(8),
+                                    onTap: () {
+                                      if (item.needsArg) {
+                                        _promptController.text = '${item.cmd} ';
+                                        _promptController.selection =
+                                            TextSelection.collapsed(
+                                              offset:
+                                                  _promptController.text.length,
+                                            );
+                                        _promptFocusNode.requestFocus();
+                                      } else {
+                                        _promptController.text = item.cmd;
+                                        _sendPrompt();
+                                      }
+                                    },
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 5,
                                       ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          item.desc,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            color: mutedColor,
+                                      child: Row(
+                                        children: [
+                                          Text(
+                                            item.cmd,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: accentColor,
+                                            ),
                                           ),
-                                        ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              item.desc,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                color: mutedColor,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    ],
+                                    ),
                                   ),
-                                ),
-                              ),
-                          ],
+                              ],
+                            ),
+                          ),
                         ),
                       );
                     },

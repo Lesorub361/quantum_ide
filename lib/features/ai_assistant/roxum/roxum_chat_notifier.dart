@@ -454,6 +454,7 @@ class RoxumChatState {
   final String cliAgentId;
   final Map<String, CliAgentConfig> cliAgentConfigs;
   final Map<String, List<CliAgentModelInfo>> cliDiscoveredModels;
+  final Map<String, String> cliModelsErrors;
   final bool isLoadingCliModels;
   final AgyQuotaSnapshot? agyQuota;
   final bool isLoadingAgyQuota;
@@ -492,6 +493,7 @@ class RoxumChatState {
     this.cliAgentId = 'native',
     this.cliAgentConfigs = const {},
     this.cliDiscoveredModels = const {},
+    this.cliModelsErrors = const {},
     this.isLoadingCliModels = false,
     this.agyQuota,
     this.isLoadingAgyQuota = false,
@@ -527,6 +529,7 @@ class RoxumChatState {
     String? cliAgentId,
     Map<String, CliAgentConfig>? cliAgentConfigs,
     Map<String, List<CliAgentModelInfo>>? cliDiscoveredModels,
+    Map<String, String>? cliModelsErrors,
     bool? isLoadingCliModels,
     AgyQuotaSnapshot? agyQuota,
     bool clearAgyQuota = false,
@@ -556,6 +559,7 @@ class RoxumChatState {
       cliAgentId: cliAgentId ?? this.cliAgentId,
       cliAgentConfigs: cliAgentConfigs ?? this.cliAgentConfigs,
       cliDiscoveredModels: cliDiscoveredModels ?? this.cliDiscoveredModels,
+      cliModelsErrors: cliModelsErrors ?? this.cliModelsErrors,
       isLoadingCliModels: isLoadingCliModels ?? this.isLoadingCliModels,
       agyQuota: clearAgyQuota ? null : (agyQuota ?? this.agyQuota),
       isLoadingAgyQuota: isLoadingAgyQuota ?? this.isLoadingAgyQuota,
@@ -773,10 +777,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   }
 
   List<CliAgentModelInfo> cliModelsFor(AgentKind kind) {
-    final discovered = state.cliDiscoveredModels[kind.stableId];
-    final base = (discovered != null && discovered.isNotEmpty)
-        ? discovered
-        : CliAgentModelInfo.presetsFor(kind);
+    final discovered = state.cliDiscoveredModels[kind.stableId] ?? const [];
     final provider = cliProviderFor(kind);
     if (provider != null && provider.models.isNotEmpty) {
       final seen = <String>{};
@@ -793,12 +794,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           ),
         );
       }
-      for (final b in base) {
+      for (final b in discovered) {
         if (seen.add(b.id)) out.add(b);
       }
       return out;
     }
-    return base;
+    return discovered;
   }
 
   Future<void> _restoreCliConfigs() async {
@@ -903,11 +904,29 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         final next = Map<String, List<CliAgentModelInfo>>.from(
           state.cliDiscoveredModels,
         )..[kind.stableId] = parsed;
-        state = state.copyWith(cliDiscoveredModels: next);
+        final nextErr = Map<String, String>.from(state.cliModelsErrors)
+          ..remove(kind.stableId);
+        state = state.copyWith(
+          cliDiscoveredModels: next,
+          cliModelsErrors: nextErr,
+        );
         return parsed;
       }
+      final reason = CliAgentCommandBuilder.stripAnsi(out)
+          .split('\n')
+          .map((l) => l.trim())
+          .firstWhere(
+            (l) => l.isNotEmpty && !l.startsWith('ERROR: logging before'),
+            orElse: () => 'CLI не вернул список моделей.',
+          );
+      final nextErr = Map<String, String>.from(state.cliModelsErrors)
+        ..[kind.stableId] = reason;
+      state = state.copyWith(cliModelsErrors: nextErr);
       return cliModelsFor(kind);
-    } catch (_) {
+    } catch (e) {
+      final nextErr = Map<String, String>.from(state.cliModelsErrors)
+        ..[kind.stableId] = '$e';
+      state = state.copyWith(cliModelsErrors: nextErr);
       return cliModelsFor(kind);
     } finally {
       state = state.copyWith(isLoadingCliModels: false);
@@ -1010,37 +1029,85 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
 
   Future<CliToolsSnapshot> loadCliTools(AgentKind kind) async {
     final runtime = ref.read(runtimeServiceProvider);
+    final boundProvider = cliProviderFor(kind);
+    final providerEnv = CliAgentCommandBuilder.buildProviderEnvExports(
+      kind: kind,
+      connection: boundProvider,
+    );
+    final envPrefix = providerEnv.isNotEmpty
+        ? '${CliAgentCommandBuilder.baseEnvExport} && $providerEnv'
+        : CliAgentCommandBuilder.baseEnvExport;
+
     if (kind == AgentKind.antigravity) {
       try {
         final results = await Future.wait([
           runtime.runCommand(
-            '${CliAgentCommandBuilder.baseEnvExport} && agy mcp list 2>&1',
+            '$envPrefix && agy mcp list 2>&1',
             timeout: const Duration(seconds: 15),
             throwOnError: false,
           ),
           runtime.runCommand(
-            '${CliAgentCommandBuilder.baseEnvExport} && agy agents 2>&1',
+            '$envPrefix && agy agents 2>&1',
             timeout: const Duration(seconds: 15),
             throwOnError: false,
           ),
           runtime.runCommand(
-            '${CliAgentCommandBuilder.baseEnvExport} && agy plugin list 2>&1',
+            '$envPrefix && agy plugin list 2>&1',
             timeout: const Duration(seconds: 15),
+            throwOnError: false,
+          ),
+          runtime.runCommand(
+            '$envPrefix && agy login --status 2>&1',
+            timeout: const Duration(seconds: 12),
             throwOnError: false,
           ),
         ]);
-        final mcpRes = results[0];
-        final agentsRes = results[1];
-        final pluginsRes = results[2];
+        final acc = AgyAccountInfo.parse(results[3]);
         return CliToolsSnapshot(
-          mcpServers: CliToolsSnapshot.parseAgyMcpList(mcpRes),
-          agents: CliToolsSnapshot.parseSimpleList(agentsRes),
-          plugins: CliToolsSnapshot.parseSimpleList(pluginsRes),
+          mcpServers: CliToolsSnapshot.parseAgyMcpList(results[0]),
+          agents: CliToolsSnapshot.parseSimpleList(results[1]),
+          plugins: CliToolsSnapshot.parseSimpleList(results[2]),
+          authSummary: acc.signedIn ? '${acc.email} (${acc.method})' : acc.rawStatus,
           rawSummary: [
-            if (mcpRes.trim().isNotEmpty) 'MCP:\n${mcpRes.trim()}',
-            if (agentsRes.trim().isNotEmpty) 'Agents:\n${agentsRes.trim()}',
-            if (pluginsRes.trim().isNotEmpty) 'Plugins:\n${pluginsRes.trim()}',
+            if (results[0].trim().isNotEmpty) 'MCP:\n${results[0].trim()}',
+            if (results[1].trim().isNotEmpty) 'Agents:\n${results[1].trim()}',
+            if (results[2].trim().isNotEmpty) 'Plugins:\n${results[2].trim()}',
           ].join('\n\n'),
+        );
+      } catch (e) {
+        return CliToolsSnapshot(error: '$e');
+      }
+    }
+    if (kind == AgentKind.claudeCode) {
+      try {
+        final results = await Future.wait([
+          runtime.runCommand(
+            '$envPrefix && claude mcp list 2>&1',
+            timeout: const Duration(seconds: 15),
+            throwOnError: false,
+          ),
+          runtime.runCommand(
+            '$envPrefix && claude agents 2>&1',
+            timeout: const Duration(seconds: 15),
+            throwOnError: false,
+          ),
+          runtime.runCommand(
+            '$envPrefix && claude plugin list 2>&1',
+            timeout: const Duration(seconds: 15),
+            throwOnError: false,
+          ),
+          runtime.runCommand(
+            '$envPrefix && claude auth status 2>&1',
+            timeout: const Duration(seconds: 12),
+            throwOnError: false,
+          ),
+        ]);
+        return CliToolsSnapshot(
+          mcpServers: CliToolsSnapshot.parseAgyMcpList(results[0]),
+          agents: CliToolsSnapshot.parseSimpleList(results[1]),
+          plugins: CliToolsSnapshot.parseSimpleList(results[2]),
+          authSummary: CliToolsSnapshot.parseClaudeAuthStatus(results[3]),
+          rawSummary: '',
         );
       } catch (e) {
         return CliToolsSnapshot(error: '$e');
@@ -1048,25 +1115,57 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     }
     if (kind == AgentKind.deepseekHarness) {
       try {
-        final cfg = await runtime.runCommand(
-          '${CliAgentCommandBuilder.baseEnvExport} && dsh --profile headless --dump-config 2>&1 | head -n 80',
-          timeout: const Duration(seconds: 15),
-          throwOnError: false,
+        final results = await Future.wait([
+          runtime.runCommand(
+            '$envPrefix && dsh --profile headless --dump-config 2>&1 | head -n 60',
+            timeout: const Duration(seconds: 15),
+            throwOnError: false,
+          ),
+          runtime.runCommand(
+            '$envPrefix && ls -la ~/.dsh 2>&1',
+            timeout: const Duration(seconds: 10),
+            throwOnError: false,
+          ),
+        ]);
+        return CliToolsSnapshot(
+          authSummary: boundProvider != null
+              ? 'Провайдер: ${boundProvider.name}'
+              : 'Через DEEPSEEK_API_KEY или ~/.dsh/settings.yaml',
+          rawSummary: CliAgentCommandBuilder.stripAnsi(
+            '${results[1].trim()}\n\n${results[0].trim()}',
+          ).trim(),
         );
-        return CliToolsSnapshot(rawSummary: CliAgentCommandBuilder.stripAnsi(cfg));
       } catch (e) {
         return CliToolsSnapshot(error: '$e');
       }
     }
     if (kind == AgentKind.geminiCli) {
       try {
-        final mcpRes = await runtime.runCommand(
-          '${CliAgentCommandBuilder.baseEnvExport} && gemini mcp list 2>&1',
-          timeout: const Duration(seconds: 15),
-          throwOnError: false,
-        );
+        final results = await Future.wait([
+          runtime.runCommand(
+            '$envPrefix && gemini mcp list 2>&1',
+            timeout: const Duration(seconds: 15),
+            throwOnError: false,
+          ),
+          runtime.runCommand(
+            '$envPrefix && GEMINI_CLI_TRUST_WORKSPACE=true gemini skills list 2>&1',
+            timeout: const Duration(seconds: 15),
+            throwOnError: false,
+          ),
+          runtime.runCommand(
+            '$envPrefix && gemini extensions list 2>&1',
+            timeout: const Duration(seconds: 15),
+            throwOnError: false,
+          ),
+        ]);
         return CliToolsSnapshot(
-          rawSummary: CliAgentCommandBuilder.stripAnsi(mcpRes),
+          mcpServers: CliToolsSnapshot.parseAgyMcpList(results[0]),
+          skills: CliToolsSnapshot.parseSimpleList(results[1]),
+          plugins: CliToolsSnapshot.parseSimpleList(results[2]),
+          authSummary: boundProvider != null
+              ? 'Провайдер: ${boundProvider.name}'
+              : 'Google-вход (NO_BROWSER=true) или GEMINI_API_KEY',
+          rawSummary: '',
         );
       } catch (e) {
         return CliToolsSnapshot(error: '$e');
@@ -1074,21 +1173,34 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     }
     if (kind == AgentKind.opencode) {
       try {
-        final boundProvider = cliProviderFor(kind);
-        final providerEnv = CliAgentCommandBuilder.buildProviderEnvExports(
-          kind: kind,
-          connection: boundProvider,
-        );
-        final envPrefix = providerEnv.isNotEmpty
-            ? '${CliAgentCommandBuilder.baseEnvExport} && $providerEnv'
-            : CliAgentCommandBuilder.baseEnvExport;
-        final authRes = await runtime.runCommand(
-          '$envPrefix && ${CliAgentCommandBuilder.opencodeHealShell}; opencode auth list 2>&1',
-          timeout: const Duration(seconds: 15),
-          throwOnError: false,
-        );
+        final results = await Future.wait([
+          runtime.runCommand(
+            '$envPrefix && ${CliAgentCommandBuilder.opencodeHealShell}; opencode mcp list 2>&1',
+            timeout: const Duration(seconds: 15),
+            throwOnError: false,
+          ),
+          runtime.runCommand(
+            '$envPrefix && ${CliAgentCommandBuilder.opencodeHealShell}; opencode debug skill 2>&1',
+            timeout: const Duration(seconds: 15),
+            throwOnError: false,
+          ),
+          runtime.runCommand(
+            '$envPrefix && ${CliAgentCommandBuilder.opencodeHealShell}; opencode agent list 2>&1 | head -n 40',
+            timeout: const Duration(seconds: 15),
+            throwOnError: false,
+          ),
+          runtime.runCommand(
+            '$envPrefix && ${CliAgentCommandBuilder.opencodeHealShell}; opencode auth list 2>&1',
+            timeout: const Duration(seconds: 15),
+            throwOnError: false,
+          ),
+        ]);
         return CliToolsSnapshot(
-          rawSummary: CliAgentCommandBuilder.stripAnsi(authRes),
+          mcpServers: CliToolsSnapshot.parseAgyMcpList(results[0]),
+          skills: CliToolsSnapshot.parseSimpleList(results[1]),
+          agents: CliToolsSnapshot.parseSimpleList(results[2]),
+          authSummary: CliAgentCommandBuilder.stripAnsi(results[3]).trim(),
+          rawSummary: '',
         );
       } catch (e) {
         return CliToolsSnapshot(error: '$e');
@@ -1096,13 +1208,28 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     }
     if (kind == AgentKind.codex) {
       try {
-        final helpRes = await runtime.runCommand(
-          '${CliAgentCommandBuilder.baseEnvExport} && codex --help 2>&1 | head -n 40',
-          timeout: const Duration(seconds: 15),
-          throwOnError: false,
-        );
+        final results = await Future.wait([
+          runtime.runCommand(
+            '$envPrefix && codex mcp list 2>&1',
+            timeout: const Duration(seconds: 15),
+            throwOnError: false,
+          ),
+          runtime.runCommand(
+            '$envPrefix && codex plugin list 2>&1',
+            timeout: const Duration(seconds: 15),
+            throwOnError: false,
+          ),
+          runtime.runCommand(
+            '$envPrefix && codex login status 2>&1',
+            timeout: const Duration(seconds: 12),
+            throwOnError: false,
+          ),
+        ]);
         return CliToolsSnapshot(
-          rawSummary: CliAgentCommandBuilder.stripAnsi(helpRes),
+          mcpServers: CliToolsSnapshot.parseAgyMcpList(results[0]),
+          plugins: CliToolsSnapshot.parseSimpleList(results[1]),
+          authSummary: CliAgentCommandBuilder.stripAnsi(results[2]).trim(),
+          rawSummary: '',
         );
       } catch (e) {
         return CliToolsSnapshot(error: '$e');
@@ -2129,6 +2256,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         .toLowerCase();
     final arg = spaceIdx == -1 ? '' : trimmed.substring(spaceIdx + 1).trim();
 
+    final activeKind = AgentKind.fromStored(state.cliAgentId);
+    if (activeKind != AgentKind.native &&
+        await _handleCliSlashCommand(activeKind, cmd, arg, trimmed)) {
+      return true;
+    }
+
     switch (cmd) {
       case '/learn':
         final learnArg = arg.trim();
@@ -2408,6 +2541,341 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         }
         setChatMode(RoxumChatMode.plan);
         unawaited(sendPrompt(arg));
+        return true;
+
+      default:
+        return false;
+    }
+  }
+
+  Future<bool> _handleCliSlashCommand(
+    AgentKind kind,
+    String cmd,
+    String arg,
+    String raw,
+  ) async {
+    final cfg = cliConfigFor(kind);
+    switch (cmd) {
+      case '/help':
+        _appendInfoTurn(
+          raw,
+          '**Команды чата для ${kind.title} (`${kind.command}`)**:\n'
+          '- `/models` — загрузить реальный список моделей из CLI и провайдера\n'
+          '- `/model <id>` — выбрать модель (`/model default` — по умолчанию)\n'
+          '- `/providers` — подключённые провайдеры IDE и статус входа CLI\n'
+          '- `/providers bind <имя|none>` — привязать или отвязать провайдера\n'
+          '- `/mcp` — MCP-серверы IDE и `${kind.command}`'
+          '${kind == AgentKind.antigravity ? ' (`/mcp toggle <имя>`)' : ''}\n'
+          '- `/skills` — скиллы IDE и скиллы/агенты `${kind.command}`\n'
+          '- `/plugins` — плагины и расширения `${kind.command}`\n'
+          '- `/auth` (`/login`, `/account`) — статус входа и команда авторизации\n'
+          '- `/usage` (`/quota`) — квота `agy` или лимиты OpenRouter\n'
+          '- `/mode <bypass|auto|accept-edits|plan|sandbox>` — режим разрешений\n'
+          '- `/status` — версия, модель, провайдер, сессия\n'
+          '- `/new` (`/reset`) — начать новую сессию CLI',
+        );
+        return true;
+
+      case '/models':
+        if (CliAgentCommandBuilder.supportsModelDiscovery(kind)) {
+          await refreshCliModels(kind);
+        }
+        final models = cliModelsFor(kind);
+        final err = state.cliModelsErrors[kind.stableId];
+        final provider = cliProviderFor(kind);
+        final b = StringBuffer('**Модели ${kind.title}**');
+        if (provider != null) b.write(' (провайдер: **${provider.name}**)');
+        b.writeln(':');
+        if (models.isEmpty) {
+          b.writeln(
+            CliAgentCommandBuilder.supportsModelDiscovery(kind)
+                ? (err != null && err.isNotEmpty
+                      ? 'Не удалось загрузить из `${kind.command}`: `$err`'
+                      : 'Список моделей пуст. Проверьте авторизацию или подключите провайдера (`/providers`).')
+                : '`${kind.command}` не предоставляет команду списка моделей. Оставьте модель по умолчанию, подключите провайдера (`/providers`) или задайте вручную (`/model <id>`).',
+          );
+        } else {
+          for (final m in models.take(60)) {
+            final active = cfg.model == m.id ? ' ✓' : '';
+            b.writeln('- `${m.id}` — ${m.label}$active');
+          }
+          if (models.length > 60) {
+            b.writeln('…и ещё ${models.length - 60} (откройте селектор модели вверху).');
+          }
+        }
+        b.writeln('\nВыбрать модель: `/model <id>` или `/model default`.');
+        _appendInfoTurn(raw, b.toString().trimRight());
+        return true;
+
+      case '/model':
+        final target = arg.trim();
+        if (target.isEmpty) {
+          _appendInfoTurn(
+            raw,
+            'Текущая модель `${kind.command}`: ${cfg.model.isEmpty ? '**по умолчанию**' : '`${cfg.model}`'}.\n'
+            'Используйте `/model <id>`, `/model default` или `/models`.',
+          );
+          return true;
+        }
+        final next = (target.toLowerCase() == 'default' || target == '-')
+            ? ''
+            : target;
+        await updateCliAgentConfig(kind, cfg.copyWith(model: next));
+        _appendInfoTurn(
+          raw,
+          next.isEmpty
+              ? 'Модель `${kind.command}` сброшена на **по умолчанию**.'
+              : 'Модель `${kind.command}` изменена на **`$next`**.',
+        );
+        return true;
+
+      case '/mode':
+        final mArg = arg.trim().toLowerCase();
+        if (mArg.isEmpty) {
+          _appendInfoTurn(
+            raw,
+            'Текущий режим `${kind.command}`: **${cfg.permissionMode.title}**.\n'
+            'Доступно: `bypass`, `auto`, `accept-edits`, `plan`, `sandbox`.',
+          );
+          return true;
+        }
+        final nextMode = CliPermissionMode.fromId(mArg, cfg.permissionMode);
+        await updateCliAgentConfig(kind, cfg.copyWith(permissionMode: nextMode));
+        _appendInfoTurn(
+          raw,
+          'Режим `${kind.command}`: **${nextMode.title}** (`${nextMode.id}`).',
+        );
+        return true;
+
+      case '/new':
+      case '/reset':
+        resetCliSession(kind);
+        _appendInfoTurn(raw, 'Сессия `${kind.command}` сброшена. Следующее сообщение начнёт новую.');
+        return true;
+
+      case '/providers':
+        final allConns = AiConnection.allFromSettings(ref.read(settingsProvider));
+        final sub = arg.trim();
+        if (sub.toLowerCase().startsWith('bind ')) {
+          final target = sub.substring(5).trim();
+          if (target.toLowerCase() == 'none' || target == '-') {
+            await updateCliAgentConfig(
+              kind,
+              cfg.copyWith(providerConnectionId: ''),
+            );
+            if (CliAgentCommandBuilder.supportsModelDiscovery(kind)) {
+              unawaited(refreshCliModels(kind));
+            }
+            _appendInfoTurn(raw, 'Провайдер отвязан от `${kind.command}` (используется свой вход CLI).');
+            return true;
+          }
+          AiConnection? matched;
+          for (final c in allConns) {
+            if (c.id == target || c.name.toLowerCase() == target.toLowerCase()) {
+              matched = c;
+              break;
+            }
+          }
+          if (matched == null) {
+            _appendInfoTurn(raw, 'Провайдер `$target` не найден. Проверьте список через `/providers`.');
+            return true;
+          }
+          final firstRaw = matched.models.isNotEmpty ? matched.models.first.trim() : '';
+          final nextModel = cfg.model.isEmpty && firstRaw.isNotEmpty
+              ? (kind == AgentKind.opencode
+                    ? CliAgentCommandBuilder.qualifyOpencodeModel(firstRaw, matched)
+                    : firstRaw)
+              : cfg.model;
+          await updateCliAgentConfig(
+            kind,
+            cfg.copyWith(providerConnectionId: matched.id, model: nextModel),
+          );
+          if (CliAgentCommandBuilder.supportsModelDiscovery(kind)) {
+            unawaited(refreshCliModels(kind));
+          }
+          _appendInfoTurn(
+            raw,
+            'К `${kind.command}` привязан провайдер **${matched.name}** (${matched.kindLabel}).',
+          );
+          return true;
+        }
+        final bound = cliProviderFor(kind);
+        final tools = await loadCliTools(kind);
+        final b = StringBuffer('**Провайдеры для ${kind.title}**:\n');
+        b.writeln('- Активный: ${bound != null ? '**${bound.name}** (${bound.kindLabel})' : 'собственный вход CLI'}');
+        if (tools.authSummary.isNotEmpty) {
+          b.writeln('- Статус входа CLI: `${tools.authSummary.replaceAll('\n', ' · ')}`');
+        }
+        if (allConns.isEmpty) {
+          b.writeln('\nВ QuantumIDE пока нет подключённых API-провайдеров.');
+        } else {
+          b.writeln('\n**Подключённые в QuantumIDE (${allConns.length})**:');
+          for (final c in allConns) {
+            final mark = bound?.id == c.id ? ' ✓' : '';
+            b.writeln('- **${c.name}** (`${c.kindLabel}`, ${c.models.length} мод.)$mark');
+          }
+          b.writeln('\nПривязать: `/providers bind <имя>` · отвязать: `/providers bind none`');
+        }
+        _appendInfoTurn(raw, b.toString().trimRight());
+        return true;
+
+      case '/auth':
+      case '/login':
+      case '/account':
+        final auth = CliAgentCommandBuilder.authCommandsFor(kind);
+        if (kind == AgentKind.antigravity) {
+          final acc = await refreshAgyAccount();
+          final b = StringBuffer('**Аккаунт Antigravity CLI**:\n');
+          b.writeln(
+            acc?.signedIn == true
+                ? '- Активный: **${acc!.email}** (${acc.method})'
+                : '- Не выполнен вход (${acc?.rawStatus ?? 'выполните agy login'})',
+          );
+          b.writeln('\nОткройте «Опции → Аккаунт Antigravity» для входа по ссылке/коду, или запустите `${auth.loginCmd}` в терминале.');
+          _appendInfoTurn(raw, b.toString().trimRight());
+          return true;
+        }
+        final tools = await loadCliTools(kind);
+        final b = StringBuffer('**Авторизация ${kind.title}**:\n');
+        if (tools.authSummary.isNotEmpty) {
+          b.writeln('- Статус: `${tools.authSummary.replaceAll('\n', ' · ')}`');
+        }
+        if (auth.note.isNotEmpty) b.writeln('- ${auth.note}');
+        if (auth.loginCmd != null) b.writeln('\nКоманда входа: `${auth.loginCmd}` (или кнопка «Войти» в «Опции»).');
+        _appendInfoTurn(raw, b.toString().trimRight());
+        return true;
+
+      case '/usage':
+      case '/quota':
+        if (kind == AgentKind.antigravity) {
+          final q = await refreshAgyQuota(force: true);
+          if (q == null || q.isEmpty) {
+            _appendInfoTurn(raw, q?.error ?? 'Не удалось получить квоту (`agy usage`).');
+            return true;
+          }
+          final b = StringBuffer('**Квота Antigravity CLI**:\n');
+          for (final g in q.groups) {
+            b.writeln('\n**${g.name}**:');
+            for (final bk in g.buckets) {
+              final cd = bk.formatResetCountdown();
+              b.writeln('- ${bk.title}: **${bk.remainingPercent}%**${cd.isNotEmpty ? ' (сброс $cd)' : ''}');
+            }
+          }
+          _appendInfoTurn(raw, b.toString().trimRight());
+          return true;
+        }
+        final bound = cliProviderFor(kind);
+        if (bound != null && CliAgentCommandBuilder.isOpenRouterConnection(bound)) {
+          await refreshOpenRouterLimits();
+          final lim = state.openRouterLimits;
+          if (lim != null) {
+            _appendInfoTurn(
+              raw,
+              '**OpenRouter (${bound.name})**:\n'
+              '${lim.limitRemainingUsd != null ? '- Остаток: **\$${lim.limitRemainingUsd!.toStringAsFixed(2)}**\n' : ''}'
+              '${lim.freeDailyRemaining != null && lim.freeDailyLimit != null ? '- Free: **${lim.freeDailyRemaining}/${lim.freeDailyLimit}** сегодня' : ''}',
+            );
+            return true;
+          }
+        }
+        _appendInfoTurn(raw, 'Для `${kind.command}` live-квота не предоставляется CLI (работает для `agy` и подключённого OpenRouter).');
+        return true;
+
+      case '/plugins':
+        final tools = await loadCliTools(kind);
+        final b = StringBuffer('**Плагины и расширения ${kind.title}**:\n');
+        if (tools.plugins.isEmpty) {
+          b.writeln('Плагины/расширения не найдены.');
+        } else {
+          for (final p in tools.plugins) {
+            b.writeln('- $p');
+          }
+        }
+        _appendInfoTurn(raw, b.toString().trimRight());
+        return true;
+
+      case '/mcp':
+        if (arg.toLowerCase().startsWith('serve')) {
+          return false; // Let IDE handle `/mcp serve`
+        }
+        if (kind == AgentKind.antigravity &&
+            (arg.toLowerCase().startsWith('enable ') ||
+                arg.toLowerCase().startsWith('disable '))) {
+          final isEnable = arg.toLowerCase().startsWith('enable ');
+          final name = arg.substring(isEnable ? 7 : 8).trim();
+          final out = await toggleAgyMcpServer(name, isEnable);
+          _appendInfoTurn(raw, out.isEmpty ? 'Готово: $name (${isEnable ? 'вкл' : 'выкл'}).' : out);
+          return true;
+        }
+        final tools = await loadCliTools(kind);
+        final ideServers = ref.read(mcpServersProvider).value ?? const [];
+        final b = StringBuffer('**MCP-серверы ${kind.title}**:\n');
+        if (tools.mcpServers.isEmpty) {
+          b.writeln('В `${kind.command}` MCP-серверы не настроены.');
+        } else {
+          for (final srv in tools.mcpServers) {
+            b.writeln('- **${srv.name}** (${srv.enabled ? 'вкл' : 'выкл'}) — `${srv.detail}`');
+          }
+        }
+        if (ideServers.isNotEmpty) {
+          b.writeln('\n**MCP QuantumIDE (${ideServers.length})**:');
+          for (final s in ideServers) {
+            b.writeln('- **${s.name}** (`${s.transport}`)');
+          }
+        }
+        _appendInfoTurn(raw, b.toString().trimRight());
+        return true;
+
+      case '/skills':
+        if (arg.toLowerCase().startsWith('update') ||
+            arg.toLowerCase().startsWith('check') ||
+            arg.toLowerCase().startsWith('install ')) {
+          return false; // Let IDE manage GitHub skills
+        }
+        final tools = await loadCliTools(kind);
+        final ws = ref.read(workspaceProvider).currentPath ?? '';
+        final ideSkills = RoxumSkillLoader.loadAllSkills(ws);
+        final b = StringBuffer('**Скиллы и агенты ${kind.title}**:\n');
+        if (tools.skills.isNotEmpty) {
+          b.writeln('\n*Скиллы CLI*:');
+          for (final s in tools.skills.take(40)) {
+            b.writeln('- $s');
+          }
+        }
+        if (tools.agents.isNotEmpty) {
+          b.writeln('\n*Агенты CLI*:');
+          for (final a in tools.agents.take(40)) {
+            b.writeln('- $a');
+          }
+        }
+        if (tools.skills.isEmpty && tools.agents.isEmpty) {
+          b.writeln('В `${kind.command}` скиллы/агенты не обнаружены.');
+        }
+        if (ideSkills.isNotEmpty) {
+          b.writeln('\n**Скиллы QuantumIDE (${ideSkills.length})**:');
+          for (final s in ideSkills.take(20)) {
+            b.writeln('- `${s.id}` — ${s.description.isEmpty ? s.name : s.description}');
+          }
+        }
+        _appendInfoTurn(raw, b.toString().trimRight());
+        return true;
+
+      case '/status':
+        final ver = await detectCliVersion(kind);
+        final tools = await loadCliTools(kind);
+        final bound = cliProviderFor(kind);
+        final sid = state.currentSession.cliSessionIds[kind.stableId] ?? '';
+        _appendInfoTurn(
+          raw,
+          '**Статус ${kind.title} (`${kind.command}`)**:\n'
+          '- Версия: `${ver.isEmpty ? 'не определена' : ver}`\n'
+          '- Модель: `${cfg.model.isEmpty ? 'по умолчанию' : cfg.model}`\n'
+          '- Режим: **${cfg.permissionMode.title}**\n'
+          '- Провайдер: ${bound != null ? '**${bound.name}** (${bound.kindLabel})' : 'собственный вход CLI'}\n'
+          '${tools.authSummary.isNotEmpty ? '- Вход: `${tools.authSummary.replaceAll('\n', ' · ')}`\n' : ''}'
+          '- Сессия: `${sid.isEmpty ? 'новая' : sid}`\n'
+          '- MCP: ${tools.mcpServers.length} · Скиллы: ${tools.skills.length} · Агенты: ${tools.agents.length} · Плагины: ${tools.plugins.length}',
+        );
         return true;
 
       default:

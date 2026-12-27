@@ -133,110 +133,10 @@ class CliAgentModelInfo {
 
   const CliAgentModelInfo({required this.id, required this.label});
 
-  static List<CliAgentModelInfo> presetsFor(AgentKind kind) => switch (kind) {
-    AgentKind.antigravity => const [
-      CliAgentModelInfo(id: 'gemini-4-neon-high', label: 'Gemini Neon (High)'),
-      CliAgentModelInfo(
-        id: 'gemini-4-neon-medium',
-        label: 'Gemini Neon (Medium)',
-      ),
-      CliAgentModelInfo(
-        id: 'gemini-4-carbon-high',
-        label: 'Gemini Carbon (High)',
-      ),
-      CliAgentModelInfo(
-        id: 'gemini-4-carbon-medium',
-        label: 'Gemini Carbon (Medium)',
-      ),
-      CliAgentModelInfo(id: 'gemini-helium-high', label: 'Gemini Helium (High)'),
-      CliAgentModelInfo(
-        id: 'gemini-4-hydrogen-high',
-        label: 'Gemini Hydrogen (High)',
-      ),
-      CliAgentModelInfo(
-        id: 'claude-opus-5-5-high',
-        label: 'Claude Opus 5.5 (High)',
-      ),
-      CliAgentModelInfo(
-        id: 'claude-opus-5-5-low',
-        label: 'Claude Opus 5.5 (Low)',
-      ),
-      CliAgentModelInfo(
-        id: 'claude-sonnet-5-5-high',
-        label: 'Claude Sonnet 5.5 (High)',
-      ),
-      CliAgentModelInfo(
-        id: 'claude-sonnet-5-5-medium',
-        label: 'Claude Sonnet 5.5 (Medium)',
-      ),
-    ],
-    AgentKind.claudeCode => const [
-      CliAgentModelInfo(id: 'sonnet', label: 'Claude Sonnet (alias)'),
-      CliAgentModelInfo(id: 'opus', label: 'Claude Opus (alias)'),
-      CliAgentModelInfo(id: 'haiku', label: 'Claude Haiku (alias)'),
-      CliAgentModelInfo(id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5'),
-      CliAgentModelInfo(id: 'claude-opus-4-6', label: 'Claude Opus 4.6'),
-    ],
-    AgentKind.deepseekHarness => const [
-      CliAgentModelInfo(id: 'deepseek-chat', label: 'DeepSeek Chat'),
-      CliAgentModelInfo(id: 'deepseek-reasoner', label: 'DeepSeek Reasoner'),
-      CliAgentModelInfo(id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro'),
-      CliAgentModelInfo(id: 'deepseek-v4-flash', label: 'DeepSeek V4 Flash'),
-    ],
-    AgentKind.geminiCli => const [
-      CliAgentModelInfo(id: 'auto', label: 'Auto (Gemini CLI)'),
-      CliAgentModelInfo(id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro'),
-      CliAgentModelInfo(id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash'),
-      CliAgentModelInfo(
-        id: 'gemini-3.1-flash-lite',
-        label: 'Gemini 3.1 Flash Lite',
-      ),
-    ],
-    AgentKind.opencode => const [
-      CliAgentModelInfo(
-        id: 'opencode/big-pickle',
-        label: 'Big Pickle (бесплатно)',
-      ),
-      CliAgentModelInfo(
-        id: 'opencode/deepseek-v4.1-flash-free',
-        label: 'DeepSeek V4.1 Flash (бесплатно)',
-      ),
-      CliAgentModelInfo(
-        id: 'opencode/flint-v1.1-free',
-        label: 'Flint V1.1 (бесплатно)',
-      ),
-      CliAgentModelInfo(
-        id: 'opencode/hy4-flash-free',
-        label: 'HY4 Flash (бесплатно)',
-      ),
-      CliAgentModelInfo(
-        id: 'opencode/iceman-free',
-        label: 'Iceman (бесплатно)',
-      ),
-      CliAgentModelInfo(
-        id: 'opencode/mimo-v2.6-flash-free',
-        label: 'MiMo V2.6 Flash (бесплатно)',
-      ),
-      CliAgentModelInfo(
-        id: 'opencode/muse-ember-1.1-free',
-        label: 'Muse Ember 1.1 (бесплатно)',
-      ),
-      CliAgentModelInfo(
-        id: 'opencode/nemotron-3.5-lightning-free',
-        label: 'Nemotron 3.5 Lightning (бесплатно)',
-      ),
-      CliAgentModelInfo(
-        id: 'opencode/nemotron-3.5-super-vl-free',
-        label: 'Nemotron 3.5 Super VL (бесплатно)',
-      ),
-    ],
-    AgentKind.codex => const [
-      CliAgentModelInfo(id: 'o3', label: 'OpenAI o3'),
-      CliAgentModelInfo(id: 'gpt-5-codex', label: 'GPT-5 Codex'),
-      CliAgentModelInfo(id: 'codex-mini-latest', label: 'Codex Mini'),
-    ],
-    AgentKind.native => const [],
-  };
+  /// Returns an empty list so models always come dynamically from the CLI
+  /// (`agy models`, `opencode models`, `gemini --list-models`) or from a
+  /// connected QuantumIDE [AiConnection] provider — never hardcoded lists.
+  static List<CliAgentModelInfo> presetsFor(AgentKind kind) => const [];
 
   /// Parses `agy models` stdout (`<id>\t<label>` lines, ignoring Go init logs).
   static List<CliAgentModelInfo> parseAgyModelsOutput(String raw) {
@@ -539,15 +439,19 @@ class CliMcpServerEntry {
 
 class CliToolsSnapshot {
   final List<CliMcpServerEntry> mcpServers;
+  final List<String> skills;
   final List<String> agents;
   final List<String> plugins;
+  final String authSummary;
   final String rawSummary;
   final String? error;
 
   const CliToolsSnapshot({
     this.mcpServers = const [],
+    this.skills = const [],
     this.agents = const [],
     this.plugins = const [],
+    this.authSummary = '',
     this.rawSummary = '',
     this.error,
   });
@@ -557,17 +461,23 @@ class CliToolsSnapshot {
     final entries = <CliMcpServerEntry>[];
     for (final rawLine in const LineSplitter().convert(clean)) {
       final line = rawLine.trim();
+      final lower = line.toLowerCase();
       if (line.isEmpty ||
           line.startsWith('ERROR:') ||
           line.startsWith('INFO:') ||
           line.startsWith('WARN:') ||
-          line.toLowerCase().startsWith('no mcp') ||
-          line.toLowerCase().startsWith('no servers') ||
+          line.startsWith('┌') ||
+          line.startsWith('│') ||
+          line.startsWith('└') ||
+          line.startsWith('▲') ||
+          lower.startsWith('no mcp') ||
+          lower.startsWith('no servers') ||
+          lower.startsWith('add servers with') ||
+          lower.startsWith('try ') ||
           line.startsWith('NAME') ||
           line.startsWith('---')) {
         continue;
       }
-      final lower = line.toLowerCase();
       final disabled =
           lower.contains('disabled') || lower.contains('отключ');
       final parts = line.split(RegExp(r'\s+|\t+'));
@@ -590,18 +500,52 @@ class CliToolsSnapshot {
     final out = <String>[];
     for (final rawLine in const LineSplitter().convert(clean)) {
       final line = rawLine.trim();
+      final lower = line.toLowerCase();
       if (line.isEmpty ||
           line.startsWith('ERROR:') ||
           line.startsWith('INFO:') ||
           line.startsWith('WARN:') ||
-          line.toLowerCase().startsWith('no plugins') ||
-          line.toLowerCase().startsWith('no agents') ||
+          line.startsWith('Ripgrep is not available') ||
+          line.startsWith('Project hooks disabled') ||
+          lower.startsWith('no plugins') ||
+          lower.startsWith('no marketplace plugins') ||
+          lower.startsWith('no agents') ||
+          lower.startsWith('no skills') ||
+          lower.startsWith('no extensions') ||
+          lower.startsWith('no mcp') ||
           line.startsWith('---')) {
         continue;
       }
       out.add(line);
     }
     return out;
+  }
+
+  /// Parses `claude auth status` JSON into a concise human-readable line.
+  static String parseClaudeAuthStatus(String raw) {
+    final clean = CliAgentCommandBuilder.stripAnsi(raw).trim();
+    if (clean.isEmpty) return 'Статус неизвестен';
+    try {
+      final start = clean.indexOf('{');
+      final end = clean.lastIndexOf('}');
+      if (start >= 0 && end > start) {
+        final decoded = jsonDecode(clean.substring(start, end + 1));
+        if (decoded is Map) {
+          final loggedIn = decoded['loggedIn'] == true;
+          final method = decoded['authMethod']?.toString() ?? '';
+          final email = decoded['email']?.toString() ?? '';
+          if (loggedIn) {
+            return [
+              'Вход выполнен',
+              if (email.isNotEmpty) email,
+              if (method.isNotEmpty && method != 'none') method,
+            ].join(' · ');
+          }
+          return 'Не выполнен вход (claude auth login)';
+        }
+      }
+    } catch (_) {}
+    return clean;
   }
 }
 
