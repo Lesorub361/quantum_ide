@@ -1186,7 +1186,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             throwOnError: false,
           ),
           runtime.runCommand(
-            '$envPrefix && ${CliAgentCommandBuilder.opencodeHealShell}; opencode agent list 2>&1 | head -n 40',
+            '$envPrefix && ${CliAgentCommandBuilder.opencodeHealShell}; opencode agent list 2>&1',
             timeout: const Duration(seconds: 15),
             throwOnError: false,
           ),
@@ -1198,9 +1198,13 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         ]);
         return CliToolsSnapshot(
           mcpServers: CliToolsSnapshot.parseAgyMcpList(results[0]),
-          skills: CliToolsSnapshot.parseSimpleList(results[1]),
-          agents: CliToolsSnapshot.parseSimpleList(results[2]),
-          authSummary: CliAgentCommandBuilder.stripAnsi(results[3]).trim(),
+          skills: CliToolsSnapshot.parseOpencodeSkills(results[1]),
+          agents: CliToolsSnapshot.parseOpencodeAgents(results[2]),
+          authSummary: CliAgentCommandBuilder.stripAnsi(results[3])
+              .split('\n')
+              .where((l) => !l.trim().toLowerCase().startsWith('proot warning:'))
+              .join('\n')
+              .trim(),
           rawSummary: '',
         );
       } catch (e) {
@@ -1257,7 +1261,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       AgentKind.claudeCode => 'claude --version 2>&1',
       AgentKind.deepseekHarness => 'dsh --version 2>&1',
       AgentKind.geminiCli => 'gemini --version 2>&1',
-      AgentKind.opencode => 'opencode --version 2>&1',
+      AgentKind.opencode => '${CliAgentCommandBuilder.opencodeHealShell}; opencode --version 2>&1',
       AgentKind.codex => 'codex --version 2>&1',
       AgentKind.native => '',
     };
@@ -1269,7 +1273,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     );
     final clean = CliAgentCommandBuilder.stripAnsi(out)
         .split('\n')
-        .where((l) => !l.trim().startsWith('ERROR: logging before'))
+        .where((l) {
+          final t = l.trim().toLowerCase();
+          return !t.startsWith('error: logging before') &&
+              !t.startsWith('proot warning:') &&
+              !t.startsWith('proot info:');
+        })
         .join(' ')
         .trim();
     return clean;

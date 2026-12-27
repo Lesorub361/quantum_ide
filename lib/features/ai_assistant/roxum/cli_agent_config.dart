@@ -466,6 +466,9 @@ class CliToolsSnapshot {
           line.startsWith('ERROR:') ||
           line.startsWith('INFO:') ||
           line.startsWith('WARN:') ||
+          lower.startsWith('proot warning:') ||
+          lower.startsWith('proot info:') ||
+          lower.startsWith('cat:') ||
           line.startsWith('┌') ||
           line.startsWith('│') ||
           line.startsWith('└') ||
@@ -505,6 +508,8 @@ class CliToolsSnapshot {
           line.startsWith('ERROR:') ||
           line.startsWith('INFO:') ||
           line.startsWith('WARN:') ||
+          lower.startsWith('proot warning:') ||
+          lower.startsWith('proot info:') ||
           line.startsWith('Ripgrep is not available') ||
           line.startsWith('Project hooks disabled') ||
           lower.startsWith('no plugins') ||
@@ -517,6 +522,46 @@ class CliToolsSnapshot {
         continue;
       }
       out.add(line);
+    }
+    return out;
+  }
+
+  /// Parses `opencode debug skill` JSON array into clean `name — description` lines.
+  static List<String> parseOpencodeSkills(String raw) {
+    final clean = CliAgentCommandBuilder.stripAnsi(raw).trim();
+    final start = clean.indexOf('[');
+    final end = clean.lastIndexOf(']');
+    if (start >= 0 && end > start) {
+      try {
+        final decoded = jsonDecode(clean.substring(start, end + 1));
+        if (decoded is List) {
+          final out = <String>[];
+          for (final item in decoded) {
+            if (item is! Map) continue;
+            final name = item['name']?.toString().trim() ?? '';
+            final desc = item['description']?.toString().trim() ?? '';
+            if (name.isEmpty) continue;
+            final shortDesc = desc.length > 100
+                ? '${desc.substring(0, 100)}…'
+                : desc;
+            out.add(shortDesc.isEmpty ? name : '$name — $shortDesc');
+          }
+          return out;
+        }
+      } catch (_) {}
+    }
+    return parseSimpleList(raw);
+  }
+
+  /// Parses `opencode agent list` keeping only `<name> (<role>)` headers.
+  static List<String> parseOpencodeAgents(String raw) {
+    final clean = CliAgentCommandBuilder.stripAnsi(raw);
+    final headerRe = RegExp(r'^([A-Za-z0-9._\-]+)\s+\(([^)]+)\)$');
+    final out = <String>[];
+    for (final rawLine in const LineSplitter().convert(clean)) {
+      if (rawLine.startsWith(' ') || rawLine.startsWith('\t')) continue;
+      final line = rawLine.trim();
+      if (headerRe.hasMatch(line)) out.add(line);
     }
     return out;
   }

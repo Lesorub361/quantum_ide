@@ -1,25 +1,25 @@
 {
-  "versionCode": 9110,
-  "versionName": "2.9.20",
-  "notes": "## 2.9.20 — Встроенный агент Roxum получил скиллы и импорт MCP из всех CLI\n- **Авто-подхват реальных `SKILL.md` из установленных CLI**: `RoxumSkillLoader` теперь автоматически видит скиллы из `~/.claude/skills`, `~/.gemini/skills`, `~/.codex/skills`, `~/.config/opencode/skills`, `~/.agents/skills`, проектных папок, а также переиспользуемые скиллы `dsh` (`office`, `office-docx`, `office-xlsx`, `office-pptx`) и `gemini-cli` (`skill-creator`) — с фильтрацией чужих vendor-гайдов.\n- **4 новых встроенных скилла в Roxum**: `office-documents` (Word/Excel/PowerPoint/PDF), `skill-creator` (создание `SKILL.md`), `generative-ui-dashboard` (`renderInteractiveUi` + HTML-дашборды), `mcp-server-builder` (разработка и подключение MCP-серверов).\n- **Команда `/mcp import`** (работает и в Roxum, и в CLI-режиме): сканирует конфиги `~/.claude.json`, `~/.gemini/settings.json`, `~/.config/opencode/opencode.json*`, `~/.codex/config.toml` и `.mcp.json` и подключает найденные MCP-серверы прямо во встроенный агент Roxum без вывода секретов.\n- **Команда `/help`** добавлена и во встроенный агент Roxum.\n- Включает все возможности `v2.9.17`–`v2.9.19`.",
+  "versionCode": 9111,
+  "versionName": "2.9.21",
+  "notes": "## 2.9.21 — Чистый вывод версий, MCP, скиллов и агентов OpenCode / PRoot\n- Отфильтрованы строки `proot warning:` / `cat:` из версий CLI, списков MCP и скиллов/агентов.\n- Добавлены чистые парсеры для `opencode debug skill` (JSON → `имя — описание`) и `opencode agent list` (только заголовки `build (primary)` и др.).\n- Добавлен авто-ремонт `.l2s`-симлинка `opencode` и в `detectCliVersion`.\n- Включает все возможности `v2.9.17`–`v2.9.20`.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.20/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.21/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.20/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.21/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.20/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.21/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.20/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.21/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }
