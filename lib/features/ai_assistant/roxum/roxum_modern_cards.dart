@@ -819,7 +819,7 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
               ),
               const SizedBox(height: 4),
             ],
-            if (hasOutput)
+            if (hasOutput) ...[
               SelectableText(
                 shown,
                 style: GoogleFonts.jetBrainsMono(
@@ -829,8 +829,51 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
                       ? Colors.redAccent
                       : text.withValues(alpha: 0.8),
                 ),
-              )
-            else if (tc.isRunning)
+              ),
+              if (out.length > limit) ...[
+                const SizedBox(height: 5),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'Показаны ${isCmd ? 'последние' : 'первые'} $limit из ${out.length} симв. (превью карточки)',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: text.withValues(alpha: 0.55),
+                      ),
+                    ),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(4),
+                      onTap: () {
+                        Clipboard.setData(ClipboardData(text: out));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Полный вывод скопирован'),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 2,
+                        ),
+                        child: Text(
+                          'Копировать всё',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: info.iconColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ] else if (tc.isRunning)
               Text(
                 l10n.roxumRunningEllipsis,
                 style: GoogleFonts.jetBrainsMono(

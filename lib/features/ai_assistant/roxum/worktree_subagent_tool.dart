@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:path/path.dart' as p;
 import 'package:quantum_agent/quantum_agent.dart' as qa;
+import 'package:quantum_ide/features/git/data/secret_scanner.dart';
 
 /// Write-capable parallel subagent running inside its own isolated `git worktree`
 /// branch (`delegateWorktreeAgent`).
@@ -18,6 +19,8 @@ class WorktreeSubagentTool extends qa.Tool {
     required this.workspaceHostPath,
     required this.runShellInDir,
     this.maxSteps = 22,
+    this.maxContextChars = 100000,
+    this.maxToolOutputChars = 8000,
     this.reasoningEffort = 'medium',
     this.onProgress,
   });
@@ -38,6 +41,8 @@ class WorktreeSubagentTool extends qa.Tool {
   runShellInDir;
 
   final int maxSteps;
+  final int maxContextChars;
+  final int maxToolOutputChars;
   final String reasoningEffort;
 
   @override
@@ -175,11 +180,16 @@ class WorktreeSubagentTool extends qa.Tool {
         model: model,
         systemPrompt: systemPrompt,
         tools: workerTools,
+        context: qa.ContextManager(
+          maxChars: maxContextChars,
+          preserveCacheUntilBudget: true,
+        ),
         permissions: qa.PermissionPolicy(mode: qa.PermissionMode.autonomous),
         guardrailsFactory: () =>
             qa.Guardrails(stagnationNudgeAt: 4, stagnationBlockAt: 7),
         budget: qa.Budget(maxSteps: maxSteps),
         outputStore: qa.InMemoryOutputStore(),
+        maxToolOutputChars: maxToolOutputChars,
         reasoningEffort: reasoningEffort,
       );
 
@@ -222,23 +232,36 @@ class WorktreeSubagentTool extends qa.Tool {
       var hasChanges = false;
       if (statusRes.output.trim().isNotEmpty) {
         hasChanges = true;
-        final safeMsg = 'agent($slug): automated worktree changes';
-        final commitRes = await runShellInDir(
+        final secretFindings = SecretScanner.scanFiles(
           wtHostPath,
-          'git add -A && git -c user.name="QuantumIDE Agent" -c user.email="agent@quantum-ide.local" commit -m "$safeMsg"',
+          SecretScanner.pathsFromGitStatus(statusRes.output),
         );
-        if (commitRes.exitCode != 0) {
+        if (secretFindings.isNotEmpty) {
           commitFailed = true;
+          final report = secretFindings
+              .map((f) => '• ${f.formatLine()}')
+              .join('\n');
           commitSummary =
-              'WARNING: git commit failed (exit ${commitRes.exitCode}) — worktree preserved at `$wtRel` to avoid losing edits:\n${commitRes.output.trim()}';
+              'BLOCKED: pre-commit SecretScanner found ${secretFindings.length} possible secret(s) — worktree preserved at `$wtRel` (NOT committed):\n$report';
         } else {
-          final diffStat = await runShellInDir(
+          final safeMsg = 'agent($slug): automated worktree changes';
+          final commitRes = await runShellInDir(
             wtHostPath,
-            'git diff --stat HEAD~1..HEAD',
+            'git add -A && git -c user.name="QuantumIDE Agent" -c user.email="agent@quantum-ide.local" commit -m "$safeMsg"',
           );
-          commitSummary = diffStat.output.trim().isEmpty
-              ? 'Committed on branch `$branchName`'
-              : diffStat.output.trim();
+          if (commitRes.exitCode != 0) {
+            commitFailed = true;
+            commitSummary =
+                'WARNING: git commit failed (exit ${commitRes.exitCode}) — worktree preserved at `$wtRel` to avoid losing edits:\n${commitRes.output.trim()}';
+          } else {
+            final diffStat = await runShellInDir(
+              wtHostPath,
+              'git diff --stat HEAD~1..HEAD',
+            );
+            commitSummary = diffStat.output.trim().isEmpty
+                ? 'Committed on branch `$branchName`'
+                : diffStat.output.trim();
+          }
         }
       }
 
@@ -338,7 +361,11 @@ class _WorktreeShellTool extends qa.Tool {
       const head = 1500;
       const tail = 2400;
       final omitted = s.length - head - tail;
-      return '${s.substring(0, head)}\n... [$omitted chars omitted] ...\n${s.substring(s.length - tail)}';
+      final savedId = ctx.outputStore?.save(s);
+      final note = savedId == null
+          ? ''
+          : '\n[full output saved as "$savedId" (${s.length} chars); use readOutput(id: "$savedId") to page through it]';
+      return '${s.substring(0, head)}\n... [$omitted chars omitted] ...\n${s.substring(s.length - tail)}$note';
     }
 
     if (res.exitCode != 0) {

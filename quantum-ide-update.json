@@ -1,25 +1,25 @@
 {
-  "versionCode": 9098,
-  "versionName": "2.9.8",
-  "notes": "## 2.9.8 — Инструменты, защита от утечки секретов, 8 CLI-пакетов и Workstation-панели\n- **Пакетные и точечные инструменты агента**: включены `readFilesBatch`, `replaceAllInFile` и `insertAtLine` (`deferredByDefault: true`) + добавлены в каталог промпта.\n- **Pre-commit Secret Scanner**: `gitCommit` теперь проверяет изменённые файлы на токены/ключи (GitHub PAT, HF, Google AIza, OpenAI/OpenRouter, Yandex OAuth, AWS, приватные ключи) и блокирует коммит с маскированным отчётом (обход только при явном `allowSecrets: true`).\n- **Честная проверка Vision**: при HTTP `404` «image input unsupported» модель запоминается как non-vision (`markNoVision`) в `SharedPreferences`, а для `:free`-маршрутов убрано слепое предположение Vision для `muse-*`.\n- **Контекстный баннер `pendingEdits`**: переключатель «Этот чат / Все» и метка «другой чат», чтобы не путать правки между сессиями.\n- **8 новых опциональных пакетов**: `cli-essentials` (`jq, fd, fzf, bat, tree, tmux, htop`), `openssh-rsync`, `cloudflared`, `biome`, `ruff`, `ffmpeg-imagemagick`, `postgres-redis-cli`, `gemini-cli`.\n- **Workstation-панели в Настройках → Рабочая станция**: `GitHub Actions / CI` (логи падений, перезапуск, «Починить ИИ»), `SSH & Удалённая сборка` (хосты, пресеты, `rsync`), `Устройство (Shizuku / ADB)` (живой скриншот, UI-дерево, logcat, отправка в ИИ) и быстрая ссылка на `HTTP / REST клиент`.\n- Примечание: интерактивный протокол `agy acp` оставлен отдельной задачей.",
+  "versionCode": 9099,
+  "versionName": "2.9.9",
+  "notes": "## 2.9.9 — Фиксы чтения больших файлов, кэша, субагентов и подписей «обрезано»\n- **`readFile` + `_readCache`**: окно чтения теперь подстраивается под реальный лимит `maxToolOutputChars` (4–18 тыс. симв. в зависимости от окна модели), безопасно обрабатывает бинарные файлы и больше НЕ помечает непрочитанные строки как «ALREADY READ».\n- **`readFilesBatch`**: бюджет делится поровну между файлами с учётом JSON-экранирования, пропущенные файлы честно помечаются для отдельного `readFile` (без ложного кэширования и потери средних файлов).\n- **Масштабирование `AgentLoop._cap`**: `head/tail` в `truncateHeadTail` теперь масштабируется под `maxToolOutputChars` вместо жёстких 2000/6000.\n- **Субагенты (`delegateSubagent` и `WorktreeSubagentTool`)**: теперь получают честные `maxContextChars` и `maxToolOutputChars` под окно выбранной модели (не переполняют локальные 1B–3B модели), а `delegateSubagent` получил `supportsVision: subModel.supportsVision` для QA-скриншотов.\n- **`WorktreeSubagentTool` безопасность и логи**: авто-коммит теперь проходит через `SecretScanner`, а `_WorktreeShellTool` сохраняет длинный вывод в `outputStore` с подсказкой `readOutput`.\n- **Понятные подписи в карточках UI**: при обрезке превью карточки (1600 симв.) показывается «Показаны первые/последние N из M симв. (превью карточки)» и кнопка «Копировать всё».",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.8/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.9/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.8/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.9/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.8/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.9/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.8/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.9/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     }

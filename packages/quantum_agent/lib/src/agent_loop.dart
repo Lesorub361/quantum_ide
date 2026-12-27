@@ -871,7 +871,10 @@ class AgentLoop {
     final note = id == null
         ? ''
         : '\n[full output saved as "$id" (${o.output.length} chars); $pageHint]';
-    final shown = truncateHeadTail(o.output) + note;
+    final cap = maxToolOutputChars.clamp(1000, 120000);
+    final head = (cap * 0.25).round().clamp(400, cap - 400);
+    final tail = (cap - head).clamp(400, cap);
+    final shown = truncateHeadTail(o.output, head: head, tail: tail) + note;
     return o.isError
         ? ToolOutcome.error(shown, hint: o.hint)
         : ToolOutcome.ok(shown);

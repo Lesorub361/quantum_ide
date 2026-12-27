@@ -3803,6 +3803,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               provider: AppProviderAdapter(provider, wtParams, cancelToken),
               model: model.model,
               workspaceHostPath: workspace,
+              maxContextChars: _contextBudgetChars(model),
+              maxToolOutputChars: _toolOutputCapChars(model),
               reasoningEffort: effortForModel(model),
               runShellInDir: (hostDir, cmd) async {
                 final res = await runtime.runCommandDetailed(
@@ -3929,6 +3931,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           in AgentEngine(
             maxSteps: null,
             maxContextChars: _contextBudgetChars(model),
+            maxToolOutputChars: _toolOutputCapChars(model),
             hooks: projectHooks,
             preserveCacheUntilBudget: true,
           ).run(
@@ -4388,6 +4391,15 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     return (window * 2.4).round().clamp(16000, 600000);
   }
 
+  /// Max tool output characters passed to the model and matched by `_readFile`
+  /// / `_readFilesBatch` so unseen file content is never silently marked read.
+  int _toolOutputCapChars(RoxumModelOption model) {
+    if (model.isLocalModel) {
+      return (model.contextWindowTokens * 0.5).round().clamp(4000, 12000);
+    }
+    return model.contextWindowTokens >= 64000 ? 18000 : 10000;
+  }
+
   static Map<String, dynamic>? _tryDecodeArgs(String json) {
     if (json.trim().isEmpty) return null;
     try {
@@ -4722,6 +4734,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       onPendingEditsChanged: onPendingEditsChanged,
       onCommandLine: onCommandLine,
       isCancelled: isCancelled,
+      maxReadOutputChars: _toolOutputCapChars(model),
     );
     final openAiSpecs = RoxumAgenticTools.buildOpenAiTools(
       state.toolSelections,
@@ -4910,7 +4923,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             }
 
             String? subError;
-            await for (final ev in AgentEngine(maxSteps: 30).run(
+            await for (final ev in AgentEngine(
+              maxSteps: 30,
+              maxContextChars: _contextBudgetChars(subModel),
+              maxToolOutputChars: _toolOutputCapChars(subModel),
+              preserveCacheUntilBudget: true,
+            ).run(
               provider: subProvider,
               history: [
                 ChatMessage(
@@ -4930,6 +4948,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                 reasoningEffort: effortForModel(subModel),
               ),
               tools: subTools,
+              supportsVision: subModel.supportsVision,
               policy: ps.ConfirmationPolicy.autonomous,
               cancelToken: _activeCancelToken,
               requestConfirmation: (tool, call) async => ConfirmResult.allow,

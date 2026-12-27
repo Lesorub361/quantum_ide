@@ -38,6 +38,7 @@ class AgentEngine {
   AgentEngine({
     this.maxSteps = 30,
     this.maxContextChars = 100000,
+    this.maxToolOutputChars = 8000,
     this.maxTokens,
     this.maxDuration,
     this.hooks,
@@ -48,6 +49,7 @@ class AgentEngine {
   /// Stagnation guardrails and user cancellation always remain active.
   final int? maxSteps;
   final int maxContextChars;
+  final int maxToolOutputChars;
 
   /// Cumulative prompt+completion tokens allowed for one run (null = no cap).
   final int? maxTokens;
@@ -141,6 +143,7 @@ class AgentEngine {
         maxDuration: maxDuration,
       ),
       outputStore: qa.InMemoryOutputStore(),
+      maxToolOutputChars: maxToolOutputChars,
       hooks: hooks,
       followUpMessages: supportsVision
           ? (call, outcome) => _buildVisualFollowUps(call, outcome)

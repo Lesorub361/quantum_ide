@@ -151,12 +151,18 @@ class RoxumAgenticTools {
   /// True while the user pressed Stop: streaming commands are killed.
   final bool Function()? isCancelled;
 
+  /// Character budget matched to [AgentLoop.maxToolOutputChars] so `_readFile`
+  /// and `_readFilesBatch` never return more text than the loop actually sends
+  /// to the model and never mark unseen lines as cached.
+  final int maxReadOutputChars;
+
   RoxumAgenticTools(
     this._ref, {
     required this.pendingEdits,
     this.onPendingEditsChanged,
     this.onCommandLine,
     this.isCancelled,
+    this.maxReadOutputChars = 8000,
   });
 
   String get workspacePath =>
@@ -2288,6 +2294,8 @@ class RoxumAgenticTools {
     String rawPath, {
     int? startLine,
     int? endLine,
+    int? perFileCharBudget,
+    bool recordCache = true,
   }) async {
     if (rawPath.trim().isEmpty) {
       return const RoxumToolExecutionResult(
@@ -2296,77 +2304,152 @@ class RoxumAgenticTools {
       );
     }
     final path = _resolvePath(rawPath);
+    final rel = _relativePath(path);
     final file = File(path);
     if (!await file.exists()) {
       return RoxumToolExecutionResult(
         success: false,
-        output: 'File not found: ${_relativePath(path)}',
+        output: 'File not found: $rel',
       );
     }
-    final lines = await file.readAsLines();
+    final List<String> lines;
+    try {
+      lines = await file.readAsLines();
+    } catch (_) {
+      return RoxumToolExecutionResult(
+        success: false,
+        output: 'Cannot read "$rel" as UTF-8 text (binary or unsupported encoding).',
+      );
+    }
     if (lines.isEmpty) {
       return RoxumToolExecutionResult(
         success: true,
-        output: '[File: ${_relativePath(path)} #L1-1 (empty)]',
+        output: '[File: $rel #L1-1 (empty)]',
       );
     }
     final s = (startLine ?? 1).clamp(1, lines.length);
-    // Keep tool observations small. Dumping a whole 1000+ line file into the
-    // conversation burns the context window and makes the model think for
-    // minutes. The agent should first read diagnostics, then request the exact
-    // line range it needs.
     const maxWindow = 1200;
     final defaultEnd =
         (startLine == null && endLine == null && lines.length > maxWindow)
         ? maxWindow
         : lines.length;
-    final e = (endLine ?? defaultEnd).clamp(s, lines.length);
+    final requestedEnd = (endLine ?? defaultEnd).clamp(s, lines.length);
+    final charBudget = (perFileCharBudget ?? (maxReadOutputChars - 350)).clamp(
+      500,
+      20000,
+    );
+
+    // Pre-compute the exact slice that fits inside [charBudget] so we NEVER
+    // mark unseen lines in `_readCache` when AgentLoop caps tool output.
+    final bodyBuf = StringBuffer();
+    var actualEnd = s;
+    var clippedLine = false;
+    for (int i = s; i <= requestedEnd; i++) {
+      var entry = '$i: ${lines[i - 1]}';
+      if (i == s && entry.length > charBudget) {
+        entry = '${entry.substring(0, charBudget)} … [line clipped]';
+        bodyBuf.writeln(entry);
+        actualEnd = i;
+        clippedLine = true;
+        break;
+      }
+      if (i > s && bodyBuf.length + entry.length + 1 > charBudget) {
+        break;
+      }
+      bodyBuf.writeln(entry);
+      actualEnd = i;
+    }
+
     final stamp = _fileStamp(path);
     final cached = _readCache[path];
     final isExplicitSlice = startLine != null || endLine != null;
     if (!isExplicitSlice &&
         cached != null &&
         cached.stamp == stamp &&
-        cached.covers(s, e)) {
-      // ALWAYS short-circuit repeated full reads. Returning the whole file a
-      // second time burned tens of thousands of tokens and made weak models
-      // re-read the same file indefinitely. A compact declaration outline
-      // keeps enough context to make surgical edits without another dump.
+        cached.covers(s, actualEnd)) {
+      if (cached.covers(1, lines.length)) {
+        return RoxumToolExecutionResult(
+          success: true,
+          output:
+              '[File: $rel #L1-${lines.length} of ${lines.length} lines - '
+              'ALREADY READ in full and unchanged since. Reuse the earlier output '
+              'or pass startLine/endLine for a specific range. Use editFile/multiEditFile '
+              'with 2-3 surrounding lines.\n${_fileOutline(lines)}]',
+        );
+      }
+      final nextStart = (actualEnd + 1).clamp(1, lines.length);
+      final nextEnd = (actualEnd + maxWindow).clamp(nextStart, lines.length);
       return RoxumToolExecutionResult(
         success: true,
         output:
-            '[File: ${_relativePath(path)} #L$s-$e of ${lines.length} lines - '
-            'ALREADY READ in this run and unchanged since. DO NOT re-read this '
-            'file again: reuse the earlier output or pass startLine/endLine for '
-            'a specific range. Use editFile/multiEditFile with 2-3 surrounding '
-            'lines from diagnostics.\n${_fileOutline(lines)}]',
+            '[File: $rel #L$s-$actualEnd of ${lines.length} lines already read; '
+            'lines $nextStart-${lines.length} were NOT shown yet. Call readFile '
+            'with startLine=$nextStart, endLine=$nextEnd to read further.\n${_fileOutline(lines)}]',
       );
     }
-    if (cached == null || cached.stamp != stamp) {
-      _readCache[path] = _ReadCacheEntry(stamp)..add(s, e);
-    } else {
-      cached.add(s, e);
+
+    if (recordCache && !clippedLine) {
+      if (cached == null || cached.stamp != stamp) {
+        _readCache[path] = _ReadCacheEntry(stamp)..add(s, actualEnd);
+      } else {
+        cached.add(s, actualEnd);
+      }
     }
+
     final buf = StringBuffer();
-    buf.writeln(
-      '[File: ${_relativePath(path)} #L$s-$e of ${lines.length} lines]',
-    );
-    for (int i = s; i <= e; i++) {
-      buf.writeln('$i: ${lines[i - 1]}');
-    }
-    if (e < lines.length && endLine == null) {
+    buf.writeln('[File: $rel #L$s-$actualEnd of ${lines.length} lines]');
+    buf.write(bodyBuf.toString());
+    if (actualEnd < lines.length) {
+      final nextStart = actualEnd + 1;
+      final nextEnd = (actualEnd + maxWindow).clamp(nextStart, lines.length);
       buf.writeln(
-        '... [Showing lines $s-$e of ${lines.length}. Call readFile with startLine=${e + 1}, endLine=${(e + maxWindow).clamp(e + 1, lines.length)} to read further.]',
+        '... [Showing lines $s-$actualEnd of ${lines.length}. Call readFile with startLine=$nextStart, endLine=$nextEnd to read further.]',
       );
     }
     return RoxumToolExecutionResult(success: true, output: buf.toString());
   }
 
   Future<RoxumToolExecutionResult> _readFilesBatch(List<String> paths) async {
+    final selected = paths
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .take(12)
+        .toList();
+    if (selected.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'readFilesBatch requires at least one file path.',
+      );
+    }
+    final totalBudget = (maxReadOutputChars - 500).clamp(1500, 20000);
+    final perFileBudget = ((totalBudget - 250) ~/ selected.length).clamp(
+      500,
+      6000,
+    );
     final results = <String, String>{};
-    for (final raw in paths.take(12)) {
-      final res = await _readFile(raw);
+    var usedChars = 2;
+    for (final raw in selected) {
+      final remaining = totalBudget - usedChars;
+      if (remaining < 400) {
+        results[raw] =
+            '[Skipped: batch budget (${maxReadOutputChars} chars) reached — call readFile("$raw") separately.]';
+        continue;
+      }
+      final res = await _readFile(
+        raw,
+        perFileCharBudget: (math.min(perFileBudget, remaining - 120) * 0.72)
+            .round()
+            .clamp(300, 6000),
+        recordCache: false,
+      );
+      final encodedLen = jsonEncode({raw: res.output}).length;
+      if (usedChars + encodedLen > totalBudget && results.isNotEmpty) {
+        results[raw] =
+            '[Skipped: batch budget reached — call readFile("$raw") separately.]';
+        continue;
+      }
       results[raw] = res.output;
+      usedChars += encodedLen;
     }
     return RoxumToolExecutionResult(success: true, output: jsonEncode(results));
   }
