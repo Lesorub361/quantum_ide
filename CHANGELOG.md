@@ -1,3 +1,6 @@
+# 2.9.33
+- Fix CI: удалён неактивированный шаблон `packages/quantum_core_ffi/hook/build.dart`, который Flutter 3.50 автоматически пытался выполнить как build hook (ошибка `output.json not found`).
+
 # 2.9.32
 
 ## Zero-Copy NativeFinalizer, redb ACID DB, HNSW, mmap и полный Rust VtGrid

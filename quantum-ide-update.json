@@ -1,35 +1,35 @@
 {
-  "versionCode": 9122,
-  "versionName": "2.9.32",
-  "notes": "## 2.9.32 — Zero-Copy NativeFinalizer, redb ACID DB, HNSW, mmap и полный Rust VtGrid\n\n### Что добавлено и ускорено\n- **Zero-Copy `NativeFinalizer` FFI (`zerocopy.rs` + `qc_rope_find_packed_zc`)**: передача `Uint32List` из Rust в Dart напрямую без `memcpy` (авто-освобождение через Dart GC, `4 MB` / `100k` `u32`: `2.52 → 1.99 ms`).\n- **`semanticSearch` TTL-снапшот + 4× unrolled SIMD `cosine` (`intel.rs`)**: warm-поиск ускорен с `516.3 ms` до **`38.9 ms` (`13.3×` быстрее оригинала)**.\n- **Embedded pure-Rust ACID B-tree DB (`redb_store.rs`, `redb v2.6.4`)**: транзакционное KV-хранилище без C-зависимостей (`200` ACID-записей за `206 ms`, `200/200` чтений).\n- **OS-level `mmap` Zero-Copy кэш (`mmap_cache.rs`)**: подключён в `project_graph.rs` для чтения `.qbg` напрямую из памяти без `fs::read()`.\n- **Pure-Rust HNSW Vector Index (`hnsw_index.rs`)**: многослойный ANN-граф с 4× unrolled NEON-friendly cosine.\n- **Расширенный `vt_grid.rs` + Dart-адаптер `RustTerminalGrid`**: `scrollback` ring-buffer (2000 строк), alternate screen (`CSI ?1049h/l`), видимость курсора (`CSI ?25h/l`), `snapshot_text`.\n- **Шаблон Dart Native Assets Build Hook** (`packages/quantum_core_ffi/hook/build.dart`) и матрица опциональных тяжёлых движков (`rust/quantum_core/ENGINES_2027.md`).",
+  "versionCode": 9123,
+  "versionName": "2.9.33",
+  "notes": "## 2.9.33 — Фикс CI сборки (Flutter 3.50 build_hooks) + все ускорения v2.9.32\n- Удалён неактивированный шаблон `packages/quantum_core_ffi/hook/build.dart`, который Flutter 3.50 автоматически запускал как Native Assets hook без `output.json`.\n- Включает все ускорения v2.9.32: Zero-Copy `NativeFinalizer` FFI (`qc_rope_find_packed_zc`), `semanticSearch` TTL-снапшот + 4× unrolled SIMD `cosine` (**13.3×**), `redb` ACID B-tree DB, `mmap` zero-copy кэш `.qbg`, pure-Rust HNSW и расширенный `vt_grid.rs` (`scrollback` + alt-screen).",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.32/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.33/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.32/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.33/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.32/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.33/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.32/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.33/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "linux-x64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.32/quantum_ide-linux-x64.tar.gz",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.33/quantum_ide-linux-x64.tar.gz",
       "sha256": "",
       "sizeBytes": 0
     },
     "linux-arm64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.32/quantum_ide-linux-arm64.tar.gz",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.33/quantum_ide-linux-arm64.tar.gz",
       "sha256": "",
       "sizeBytes": 0
     }
