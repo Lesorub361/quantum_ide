@@ -978,10 +978,10 @@ pub fn run_project_graph_refresh(req: ProjectGraphRequest) -> ProjectGraphRespon
     };
 
     if records.is_empty() && !req.force_clear_cache {
-        // Prefer compact zero-JSON binary cache (.qbg), fall back to legacy JSON once.
+        // Prefer OS-level mmap zero-copy binary cache (.qbg), fall back to legacy JSON once.
         if bin_cache_path.is_file() {
-            if let Ok(bytes) = fs::read(&bin_cache_path) {
-                if let Some(decoded) = decode_binary_cache(&bytes) {
+            if let Ok(mapped) = crate::mmap_cache::MmapCache::open(&bin_cache_path) {
+                if let Some(decoded) = decode_binary_cache(mapped.as_bytes()) {
                     records = decoded;
                 }
             }

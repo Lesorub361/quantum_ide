@@ -441,4 +441,43 @@ class QuantumCoreBridge {
   Uint32List? vtGridTakeDirtyPacked(int gridId) => null;
 
   void vtGridFree(int gridId) {}
+
+  String? vtGridSnapshotText(int gridId) => null;
+
+  int vtGridScrollbackLen(int gridId) => 0;
+
+  bool vtGridIsAltScreen(int gridId) => false;
+
+  // ── True Zero-Copy SIMD Rope Search ───────────────────────────────────────
+
+  Uint32List? ropeFindPackedZcSync({
+    required int docId,
+    required String query,
+    bool caseSensitive = false,
+    int maxMatches = 5000,
+  }) => null;
+
+  // ── Embedded Pure-Rust ACID B-tree Database (redb) ────────────────────────
+
+  bool redbPutSync({
+    required String dbPath,
+    required String key,
+    required String value,
+  }) => false;
+
+  String? redbGetSync({
+    required String dbPath,
+    required String key,
+  }) => null;
+
+  bool redbDeleteSync({
+    required String dbPath,
+    required String key,
+  }) => false;
+
+  List<String>? redbListSync({
+    required String dbPath,
+    String prefix = '',
+    int limit = 200,
+  }) => null;
 }

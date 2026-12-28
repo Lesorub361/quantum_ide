@@ -271,6 +271,24 @@ void qc_vt_grid_write(uint64_t grid_id, const uint8_t* data, size_t len);
 void qc_vt_grid_resize(uint64_t grid_id, uint32_t rows, uint32_t cols);
 uint32_t* qc_vt_grid_take_dirty_packed(uint64_t grid_id, size_t* out_len);
 void qc_vt_grid_free(uint64_t grid_id);
+char* qc_vt_grid_snapshot_text(uint64_t grid_id);
+uint32_t qc_vt_grid_scrollback_len(uint64_t grid_id);
+uint8_t qc_vt_grid_is_alt_screen(uint64_t grid_id);
+
+/** Zero-Copy NativeFinalizer destructor & SIMD rope search returning ZC u32 buffer. */
+void qc_zc_free(void* data_ptr);
+uint32_t* qc_rope_find_packed_zc(
+    uint64_t doc_id,
+    const char* query,
+    uint8_t case_sensitive,
+    uint32_t max_matches,
+    size_t* out_len);
+
+/** Embedded pure-Rust ACID B-tree key-value database (redb). */
+char* qc_redb_put_json(const char* request_json);
+char* qc_redb_get_json(const char* request_json);
+char* qc_redb_delete_json(const char* request_json);
+char* qc_redb_list_json(const char* request_json);
 
 #ifdef __cplusplus
 }

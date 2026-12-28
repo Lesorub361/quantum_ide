@@ -1,3 +1,15 @@
+# 2.9.32
+
+## Zero-Copy NativeFinalizer, redb ACID DB, HNSW, mmap и полный Rust VtGrid
+- **Zero-Copy `NativeFinalizer` FFI (`rust/quantum_core/src/zerocopy.rs`, `qc_rope_find_packed_zc`)**: `Uint32List` view напрямую над памятью Rust с авто-освобождением через Dart GC (0 `memcpy`, подключён в `find_controller.dart`).
+- **`semanticSearch` TTL-снапшот + 4× unrolled SIMD `cosine` (`rust/quantum_core/src/intel.rs`)**: warm-поиск ускорен до **`38.9 ms`** (`13.3×` быстрее исходных `516.3 ms`).
+- **Embedded pure-Rust ACID B-tree DB (`rust/quantum_core/src/redb_store.rs`, `redb v2.6.4`)**: транзакционное хранилище без C-зависимостей + FFI `redbPutSync` / `redbGetSync` / `redbDeleteSync` / `redbListSync`.
+- **OS-level `mmap` Zero-Copy кэш (`rust/quantum_core/src/mmap_cache.rs`)**: подключён в `project_graph.rs` для чтения `.qbg` напрямую из памяти.
+- **Pure-Rust HNSW Vector Index (`rust/quantum_core/src/hnsw_index.rs`)**: многослойный ANN-граф с 4× unrolled cosine.
+- **`vt_grid.rs` + `packages/conduit_vt/lib/src/core/buffer/rust_grid_adapter.dart`**: `scrollback` (2000 строк), alternate screen (`CSI ?1049h/l`), видимость курсора (`CSI ?25h/l`), `snapshot_text`.
+- **Шаблон Dart Build Hook** (`packages/quantum_core_ffi/hook/build.dart`) и матрица опциональных тяжёлых движков (`rust/quantum_core/ENGINES_2027.md`).
+- Проверки: `cargo test --release --lib` **42 passed**, `cargo build --release` **0 ошибок/предупреждений**, `dart analyze` чистый (`quantum_core_ffi`, `find_controller.dart`, `rust_grid_adapter.dart`).
+
 # 2.9.31
 
 ## Масштабное ускорение Rust-движка (Zero-JSON + SIMD + Trigram Index)

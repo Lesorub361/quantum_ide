@@ -9,10 +9,13 @@ pub mod edit_engine;
 pub mod fuzzy;
 pub mod git_engine;
 pub mod highlight;
+pub mod hnsw_index;
 pub mod image_ops;
 pub mod intel;
+pub mod mmap_cache;
 pub mod project_graph;
 pub mod protocol;
+pub mod redb_store;
 pub mod rope_doc;
 pub mod search;
 pub mod storage;
@@ -21,6 +24,7 @@ pub mod trigram_index;
 pub mod vt_batch;
 pub mod vt_grid;
 pub mod wasm_runtime;
+pub mod zerocopy;
 
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
@@ -1111,6 +1115,111 @@ pub unsafe extern "C" fn qc_vt_grid_take_dirty_packed(
 #[no_mangle]
 pub extern "C" fn qc_vt_grid_free(grid_id: u64) {
     vt_grid::free_grid(grid_id);
+}
+
+#[no_mangle]
+pub extern "C" fn qc_vt_grid_snapshot_text(grid_id: u64) -> *mut c_char {
+    ffi_guard(|| match vt_grid::snapshot_text(grid_id) {
+        Some(text) => to_c_string(text),
+        None => std::ptr::null_mut(),
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn qc_vt_grid_scrollback_len(grid_id: u64) -> u32 {
+    vt_grid::scrollback_len(grid_id) as u32
+}
+
+#[no_mangle]
+pub extern "C" fn qc_vt_grid_is_alt_screen(grid_id: u64) -> u8 {
+    u8::from(vt_grid::is_alt_screen(grid_id))
+}
+
+/// True Zero-Copy SIMD rope find returning `u32` buffer managed by `qc_zc_free`.
+#[no_mangle]
+pub unsafe extern "C" fn qc_rope_find_packed_zc(
+    doc_id: u64,
+    query: *const c_char,
+    case_sensitive: u8,
+    max_matches: u32,
+    out_len: *mut usize,
+) -> *mut u32 {
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        if !out_len.is_null() {
+            *out_len = 0;
+        }
+        let Some(q) = cstr_to_str(query) else {
+            return std::ptr::null_mut();
+        };
+        let Some(pairs) = rope_doc::run_rope_find_packed(
+            doc_id,
+            q,
+            case_sensitive != 0,
+            max_matches as usize,
+        ) else {
+            return std::ptr::null_mut();
+        };
+        let (ptr, len) = zerocopy::into_zc_u32_ptr(pairs);
+        if !out_len.is_null() {
+            *out_len = len;
+        }
+        ptr
+    }));
+    res.unwrap_or(std::ptr::null_mut())
+}
+
+// ── Embedded ACID B-tree Database (redb) ────────────────────────────────────
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_redb_put_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<redb_store::RedbPutRequest>(raw) {
+            Ok(req) => json_ok(&redb_store::run_redb_put(req)),
+            Err(e) => json_err(&format!("Invalid redb put JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_redb_get_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<redb_store::RedbGetRequest>(raw) {
+            Ok(req) => json_ok(&redb_store::run_redb_get(req)),
+            Err(e) => json_err(&format!("Invalid redb get JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_redb_delete_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<redb_store::RedbGetRequest>(raw) {
+            Ok(req) => json_ok(&redb_store::run_redb_delete(req)),
+            Err(e) => json_err(&format!("Invalid redb delete JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_redb_list_json(request_json: *const c_char) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<redb_store::RedbListRequest>(raw) {
+            Ok(req) => json_ok(&redb_store::run_redb_list(req)),
+            Err(e) => json_err(&format!("Invalid redb list JSON: {e}")),
+        }
+    })
 }
 
 #[cfg(test)]

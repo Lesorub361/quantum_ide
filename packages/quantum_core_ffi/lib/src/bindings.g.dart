@@ -860,4 +860,108 @@ class QuantumCoreBindings {
   >('qc_vt_grid_free');
   late final _qc_vt_grid_free = _qc_vt_grid_freePtr
       .asFunction<void Function(int)>();
+
+  ffi.Pointer<ffi.Char> qc_vt_grid_snapshot_text(int grid_id) =>
+      _qc_vt_grid_snapshot_text(grid_id);
+  late final _qc_vt_grid_snapshot_textPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Uint64)>
+  >('qc_vt_grid_snapshot_text');
+  late final _qc_vt_grid_snapshot_text = _qc_vt_grid_snapshot_textPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(int)>();
+
+  int qc_vt_grid_scrollback_len(int grid_id) =>
+      _qc_vt_grid_scrollback_len(grid_id);
+  late final _qc_vt_grid_scrollback_lenPtr = _lookup<
+    ffi.NativeFunction<ffi.Uint32 Function(ffi.Uint64)>
+  >('qc_vt_grid_scrollback_len');
+  late final _qc_vt_grid_scrollback_len = _qc_vt_grid_scrollback_lenPtr
+      .asFunction<int Function(int)>();
+
+  int qc_vt_grid_is_alt_screen(int grid_id) =>
+      _qc_vt_grid_is_alt_screen(grid_id);
+  late final _qc_vt_grid_is_alt_screenPtr = _lookup<
+    ffi.NativeFunction<ffi.Uint8 Function(ffi.Uint64)>
+  >('qc_vt_grid_is_alt_screen');
+  late final _qc_vt_grid_is_alt_screen = _qc_vt_grid_is_alt_screenPtr
+      .asFunction<int Function(int)>();
+
+  // ── Zero-Copy NativeFinalizer & SIMD Rope Find ZC ─────────────────────────
+
+  late final ffi.Pointer<ffi.NativeFinalizerFunction> qc_zc_freePtr = _lookup<
+    ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>
+  >('qc_zc_free');
+
+  void qc_zc_free(ffi.Pointer<ffi.Void> data_ptr) => _qc_zc_free(data_ptr);
+  late final _qc_zc_free = qc_zc_freePtr
+      .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  ffi.Pointer<ffi.Uint32> qc_rope_find_packed_zc(
+    int doc_id,
+    ffi.Pointer<ffi.Char> query,
+    int case_sensitive,
+    int max_matches,
+    ffi.Pointer<ffi.Size> out_len,
+  ) => _qc_rope_find_packed_zc(
+    doc_id,
+    query,
+    case_sensitive,
+    max_matches,
+    out_len,
+  );
+  late final _qc_rope_find_packed_zcPtr = _lookup<
+    ffi.NativeFunction<
+      ffi.Pointer<ffi.Uint32> Function(
+        ffi.Uint64,
+        ffi.Pointer<ffi.Char>,
+        ffi.Uint8,
+        ffi.Uint32,
+        ffi.Pointer<ffi.Size>,
+      )
+    >
+  >('qc_rope_find_packed_zc');
+  late final _qc_rope_find_packed_zc = _qc_rope_find_packed_zcPtr
+      .asFunction<
+        ffi.Pointer<ffi.Uint32> Function(
+          int,
+          ffi.Pointer<ffi.Char>,
+          int,
+          int,
+          ffi.Pointer<ffi.Size>,
+        )
+      >();
+
+  // ── Embedded ACID B-tree Database (redb) ──────────────────────────────────
+
+  ffi.Pointer<ffi.Char> qc_redb_put_json(ffi.Pointer<ffi.Char> request_json) =>
+      _qc_redb_put_json(request_json);
+  late final _qc_redb_put_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_redb_put_json');
+  late final _qc_redb_put_json = _qc_redb_put_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_redb_get_json(ffi.Pointer<ffi.Char> request_json) =>
+      _qc_redb_get_json(request_json);
+  late final _qc_redb_get_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_redb_get_json');
+  late final _qc_redb_get_json = _qc_redb_get_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_redb_delete_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_redb_delete_json(request_json);
+  late final _qc_redb_delete_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_redb_delete_json');
+  late final _qc_redb_delete_json = _qc_redb_delete_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_redb_list_json(ffi.Pointer<ffi.Char> request_json) =>
+      _qc_redb_list_json(request_json);
+  late final _qc_redb_list_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_redb_list_json');
+  late final _qc_redb_list_json = _qc_redb_list_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
 }

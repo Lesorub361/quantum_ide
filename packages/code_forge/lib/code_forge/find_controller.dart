@@ -223,13 +223,20 @@ class FindController extends ChangeNotifier {
       }
       final docId = _rustRopeDocId;
       if (docId != null) {
-        // Fast zero-JSON SIMD (`memchr::memmem`) packed [startChar, endChar] pairs.
-        final packed = QuantumCoreBridge.instance.ropeFindPackedSync(
-          docId: docId,
-          query: query,
-          caseSensitive: _caseSensitive,
-          maxMatches: 5000,
-        );
+        // Fast true zero-copy SIMD (`memchr::memmem`) packed [startChar, endChar] pairs.
+        final packed =
+            QuantumCoreBridge.instance.ropeFindPackedZcSync(
+              docId: docId,
+              query: query,
+              caseSensitive: _caseSensitive,
+              maxMatches: 5000,
+            ) ??
+            QuantumCoreBridge.instance.ropeFindPackedSync(
+              docId: docId,
+              query: query,
+              caseSensitive: _caseSensitive,
+              maxMatches: 5000,
+            );
         List<Match>? nextMatches;
         if (packed != null) {
           final pairCount = packed.length & ~1;

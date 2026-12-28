@@ -4,11 +4,13 @@
 //! and exports ONLY modified rows as a flat packed `u32` buffer (zero JSON,
 //! zero per-character Dart dispatch).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use vte::{Params, Parser, Perform};
+
+const MAX_SCROLLBACK_ROWS: usize = 2000;
 
 const FLAG_BOLD: u32 = 1 << 0;
 const FLAG_FAINT: u32 = 1 << 1;
@@ -60,12 +62,16 @@ pub struct VtGrid {
     cols: usize,
     cursor_row: usize,
     cursor_col: usize,
+    cursor_visible: bool,
+    alt_screen_active: bool,
     cur_fg: u32,
     cur_bg: u32,
     cur_flags: u32,
     saved_row: usize,
     saved_col: usize,
     cells: Vec<Cell>,
+    main_cells_backup: Option<(Vec<Cell>, usize, usize)>,
+    scrollback: VecDeque<Vec<Cell>>,
     dirty: Vec<bool>,
     parser: Parser,
 }
@@ -79,15 +85,53 @@ impl VtGrid {
             cols,
             cursor_row: 0,
             cursor_col: 0,
+            cursor_visible: true,
+            alt_screen_active: false,
             cur_fg: COLOR_DEFAULT,
             cur_bg: COLOR_DEFAULT,
             cur_flags: 0,
             saved_row: 0,
             saved_col: 0,
             cells: vec![Cell::default(); rows * cols],
+            main_cells_backup: None,
+            scrollback: VecDeque::with_capacity(256),
             dirty: vec![true; rows],
             parser: Parser::new(),
         }
+    }
+
+    pub fn scrollback_len(&self) -> usize {
+        self.scrollback.len()
+    }
+
+    pub fn is_alt_screen(&self) -> bool {
+        self.alt_screen_active
+    }
+
+    pub fn is_cursor_visible(&self) -> bool {
+        self.cursor_visible
+    }
+
+    /// Extracts plain UTF-8 text of the visible grid (trailing spaces trimmed per row).
+    pub fn snapshot_text(&self) -> String {
+        let mut out = String::with_capacity(self.rows * (self.cols + 1));
+        for r in 0..self.rows {
+            let start = r * self.cols;
+            let row_slice = &self.cells[start..start + self.cols];
+            let mut end = self.cols;
+            while end > 0 && row_slice[end - 1].ch == b' ' as u32 {
+                end -= 1;
+            }
+            for c in &row_slice[..end] {
+                if let Some(ch) = char::from_u32(c.ch) {
+                    out.push(ch);
+                }
+            }
+            if r + 1 < self.rows {
+                out.push('\n');
+            }
+        }
+        out
     }
 
     pub fn resize(&mut self, rows: usize, cols: usize) {
@@ -129,6 +173,12 @@ impl VtGrid {
 
     #[inline]
     fn scroll_up(&mut self) {
+        if !self.alt_screen_active && self.cols > 0 {
+            if self.scrollback.len() >= MAX_SCROLLBACK_ROWS {
+                self.scrollback.pop_front();
+            }
+            self.scrollback.push_back(self.cells[..self.cols].to_vec());
+        }
         if self.rows <= 1 {
             self.cells.fill(Cell::default());
             self.dirty[0] = true;
@@ -293,8 +343,45 @@ impl Perform for VtGrid {
         }
     }
 
-    fn csi_dispatch(&mut self, params: &Params, _intermediates: &[u8], ignore: bool, action: char) {
+    fn csi_dispatch(&mut self, params: &Params, intermediates: &[u8], ignore: bool, action: char) {
         if ignore {
+            return;
+        }
+        // Handle DEC private modes (`CSI ? ... h/l`): cursor visibility & alt screen.
+        if intermediates.first() == Some(&b'?') && (action == 'h' || action == 'l') {
+            let enable = action == 'h';
+            for sub in params.iter() {
+                match sub.first().copied().unwrap_or(0) {
+                    25 => self.cursor_visible = enable,
+                    1049 | 1047 | 47 => {
+                        if enable && !self.alt_screen_active {
+                            let backup = std::mem::replace(
+                                &mut self.cells,
+                                vec![Cell::default(); self.rows * self.cols],
+                            );
+                            self.main_cells_backup =
+                                Some((backup, self.cursor_row, self.cursor_col));
+                            self.cursor_row = 0;
+                            self.cursor_col = 0;
+                            self.alt_screen_active = true;
+                            self.mark_all_dirty();
+                        } else if !enable && self.alt_screen_active {
+                            if let Some((backup, sr, sc)) = self.main_cells_backup.take() {
+                                if backup.len() == self.rows * self.cols {
+                                    self.cells = backup;
+                                } else {
+                                    self.cells.fill(Cell::default());
+                                }
+                                self.cursor_row = sr.min(self.rows - 1);
+                                self.cursor_col = sc.min(self.cols - 1);
+                            }
+                            self.alt_screen_active = false;
+                            self.mark_all_dirty();
+                        }
+                    }
+                    _ => {}
+                }
+            }
             return;
         }
         let first_param = |default: usize| -> usize {
@@ -453,6 +540,27 @@ pub fn free_grid(grid_id: u64) {
     }
 }
 
+pub fn snapshot_text(grid_id: u64) -> Option<String> {
+    let guard = grid_store().lock().ok()?;
+    Some(guard.get(&grid_id)?.snapshot_text())
+}
+
+pub fn scrollback_len(grid_id: u64) -> usize {
+    grid_store()
+        .lock()
+        .ok()
+        .and_then(|g| g.get(&grid_id).map(|grid| grid.scrollback_len()))
+        .unwrap_or(0)
+}
+
+pub fn is_alt_screen(grid_id: u64) -> bool {
+    grid_store()
+        .lock()
+        .ok()
+        .and_then(|g| g.get(&grid_id).map(|grid| grid.is_alt_screen()))
+        .unwrap_or(false)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -482,5 +590,19 @@ mod tests {
         let packed3 = grid.take_dirty_packed();
         assert_eq!(packed3[2], 1);
         assert_eq!(packed3[3], 1); // row_idx == 1
+
+        // Alternate screen enter/exit preserves main screen buffer
+        grid.write_bytes(b"\x1b[?1049hALT SCREEN");
+        assert!(grid.is_alt_screen());
+        assert!(grid.snapshot_text().contains("ALT SCREEN"));
+        grid.write_bytes(b"\x1b[?1049l");
+        assert!(!grid.is_alt_screen());
+        assert!(grid.snapshot_text().contains("Next!"));
+
+        // Scrollback records lines scrolled off the top
+        for i in 0..30 {
+            grid.write_bytes(format!("\r\nline{i}").as_bytes());
+        }
+        assert!(grid.scrollback_len() > 0);
     }
 }

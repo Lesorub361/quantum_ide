@@ -19,8 +19,10 @@ ignore = "0.4"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 lzma-rs = "0.3"
 memchr = "2.8"
+memmap2 = "0.9"
 nucleo-matcher = "0.3"
 rayon = "1.10"
+redb = "2.6"
 ropey = "1.6"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

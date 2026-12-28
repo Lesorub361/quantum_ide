@@ -2267,4 +2267,146 @@ class QuantumCoreBridge {
       _ensureBindings()?.qc_vt_grid_free(gridId);
     } catch (_) {}
   }
+
+  String? vtGridSnapshotText(int gridId) {
+    if (gridId <= 0) return null;
+    final b = _ensureBindings();
+    if (b == null) return null;
+    try {
+      final ptr = b.qc_vt_grid_snapshot_text(gridId);
+      if (ptr == ffi.nullptr) return null;
+      final out = ptr.cast<Utf8>().toDartString();
+      b.qc_free_string(ptr);
+      return out;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  int vtGridScrollbackLen(int gridId) {
+    if (gridId <= 0) return 0;
+    try {
+      return _ensureBindings()?.qc_vt_grid_scrollback_len(gridId) ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  bool vtGridIsAltScreen(int gridId) {
+    if (gridId <= 0) return false;
+    try {
+      return (_ensureBindings()?.qc_vt_grid_is_alt_screen(gridId) ?? 0) != 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // ── True Zero-Copy SIMD Rope Search (NativeFinalizer, 0 memcpy!) ──────────
+
+  Uint32List? ropeFindPackedZcSync({
+    required int docId,
+    required String query,
+    bool caseSensitive = false,
+    int maxMatches = 5000,
+  }) {
+    if (docId <= 0 || query.isEmpty) return null;
+    final b = _ensureBindings();
+    if (b == null) return null;
+    final qPtr = query.toNativeUtf8().cast<ffi.Char>();
+    final outLenPtr = calloc<ffi.Size>();
+    try {
+      final outPtr = b.qc_rope_find_packed_zc(
+        docId,
+        qPtr,
+        caseSensitive ? 1 : 0,
+        maxMatches,
+        outLenPtr,
+      );
+      final outLen = outLenPtr.value;
+      if (outPtr == ffi.nullptr || outLen <= 0) {
+        return outLen == 0 ? Uint32List(0) : null;
+      }
+      // True zero-copy view: Dart GC invokes `qc_zc_free` automatically!
+      return outPtr.asTypedList(outLen, finalizer: b.qc_zc_freePtr);
+    } catch (_) {
+      return null;
+    } finally {
+      calloc.free(qPtr);
+      calloc.free(outLenPtr);
+    }
+  }
+
+  // ── Embedded Pure-Rust ACID B-tree Database (redb) ────────────────────────
+
+  bool redbPutSync({
+    required String dbPath,
+    required String key,
+    required String value,
+  }) {
+    if (!isAvailable) return false;
+    try {
+      final payload = jsonEncode({'db_path': dbPath, 'key': key, 'value': value});
+      final raw = _callOneArgSync(payload, (b, p) => b.qc_redb_put_json(p));
+      if (raw == null) return false;
+      return (jsonDecode(raw) as Map<String, dynamic>)['ok'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  String? redbGetSync({
+    required String dbPath,
+    required String key,
+  }) {
+    if (!isAvailable) return null;
+    try {
+      final payload = jsonEncode({'db_path': dbPath, 'key': key});
+      final raw = _callOneArgSync(payload, (b, p) => b.qc_redb_get_json(p));
+      if (raw == null) return null;
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      if (j['ok'] == true && j['found'] == true) {
+        return j['value']?.toString();
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool redbDeleteSync({
+    required String dbPath,
+    required String key,
+  }) {
+    if (!isAvailable) return false;
+    try {
+      final payload = jsonEncode({'db_path': dbPath, 'key': key});
+      final raw = _callOneArgSync(payload, (b, p) => b.qc_redb_delete_json(p));
+      if (raw == null) return false;
+      return (jsonDecode(raw) as Map<String, dynamic>)['ok'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  List<String>? redbListSync({
+    required String dbPath,
+    String prefix = '',
+    int limit = 200,
+  }) {
+    if (!isAvailable) return null;
+    try {
+      final payload = jsonEncode({
+        'db_path': dbPath,
+        'prefix': prefix,
+        'limit': limit,
+      });
+      final raw = _callOneArgSync(payload, (b, p) => b.qc_redb_list_json(p));
+      if (raw == null) return null;
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      if (j['ok'] != true) return null;
+      return [for (final k in (j['keys'] as List? ?? const [])) k.toString()];
+    } catch (_) {
+      return null;
+    }
+  }
 }
