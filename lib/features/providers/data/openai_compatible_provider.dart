@@ -206,6 +206,7 @@ class OpenAiCompatibleProvider implements AIProvider {
           type == ProviderType.openrouter ||
           type == ProviderType.groq ||
           type == ProviderType.nvidia ||
+          _isLocalServer ||
           _isOpenRouter) ...{
         'stream_options': {'include_usage': true},
       },
@@ -314,8 +315,26 @@ class OpenAiCompatibleProvider implements AIProvider {
     String? finishReason;
     final thinkSplitter = ThinkTagSplitter();
 
+    UsageInfo? timingsUsage;
+    var sawUsage = false;
     await for (final json in parseSseJsonStream(body1.stream)) {
       final usage = json['usage'];
+      final timings = json['timings'];
+      if (usage is Map) sawUsage = true;
+      if (timings is Map) {
+        // llama.cpp reports token counts in `timings`; used as a fallback when
+        // the server sends no OpenAI-style `usage` block.
+        final promptN = (timings['prompt_n'] as num?)?.toInt() ?? 0;
+        final cacheN = (timings['cache_n'] as num?)?.toInt() ?? 0;
+        final predN = (timings['predicted_n'] as num?)?.toInt() ?? 0;
+        if (promptN + cacheN + predN > 0) {
+          timingsUsage = UsageInfo(
+            promptTokens: promptN + cacheN,
+            completionTokens: predN,
+            cachedTokens: cacheN,
+          );
+        }
+      }
       if (usage is Map<String, dynamic>) {
         final compDetails = usage['completion_tokens_details'];
         final promptDetails = usage['prompt_tokens_details'];
@@ -387,6 +406,7 @@ class OpenAiCompatibleProvider implements AIProvider {
     }
 
     final tail = thinkSplitter.flush();
+    if (!sawUsage && timingsUsage != null) yield UsageEvent(timingsUsage);
     if (tail.reasoning.isNotEmpty) yield ReasoningDeltaEvent(tail.reasoning);
     if (tail.text.isNotEmpty) yield TextDeltaEvent(tail.text);
 

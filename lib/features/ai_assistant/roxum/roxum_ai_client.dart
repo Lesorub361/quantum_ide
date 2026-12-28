@@ -17,6 +17,44 @@ enum RoxumToolCallingMethod {
   localGguf,
 }
 
+/// Probes a local llama.cpp / LM Studio server for its REAL context size
+/// (`n_ctx`) so the context meter shows the loaded window (e.g. 32K) instead
+/// of the model catalog's theoretical maximum (e.g. 131K).
+class LocalServerProbe {
+  LocalServerProbe._();
+  static final Map<String, int> nCtxByRoot = {};
+
+  static String rootOf(String url) {
+    final u = Uri.tryParse(url.trim());
+    if (u == null || u.host.isEmpty) return url.trim();
+    return '${u.scheme}://${u.host}${u.hasPort ? ':${u.port}' : ''}';
+  }
+
+  static Future<int?> probe(String url) async {
+    final root = rootOf(url);
+    if (root.isEmpty) return null;
+    try {
+      final dio = Dio(
+        BaseOptions(
+          connectTimeout: const Duration(milliseconds: 1500),
+          receiveTimeout: const Duration(milliseconds: 2500),
+        ),
+      );
+      final res = await dio.get<dynamic>('$root/props');
+      final data = res.data;
+      if (data is Map) {
+        final gen = data['default_generation_settings'];
+        final n = (gen is Map ? gen['n_ctx'] : null) ?? data['n_ctx'];
+        if (n is num && n > 0) {
+          nCtxByRoot[root] = n.toInt();
+          return n.toInt();
+        }
+      }
+    } catch (_) {}
+    return nCtxByRoot[root];
+  }
+}
+
 class RoxumModelOption {
   final String id;
   final String name;
@@ -172,11 +210,16 @@ class RoxumModelOption {
   }
 
   /// Exact context window in tokens reported by the provider or reference catalog.
-  int get contextWindowTokens =>
-      resolvedMetadata.contextLength ??
-      (method == RoxumToolCallingMethod.localGguf
-          ? 4096
-          : (isLocalModel ? 16384 : 131072));
+  int get contextWindowTokens {
+    if (method != RoxumToolCallingMethod.localGguf && isLocalModel) {
+      final probed = LocalServerProbe.nCtxByRoot[LocalServerProbe.rootOf(url)];
+      if (probed != null && probed > 0) return probed;
+    }
+    return resolvedMetadata.contextLength ??
+        (method == RoxumToolCallingMethod.localGguf
+            ? 4096
+            : (isLocalModel ? 16384 : 131072));
+  }
 
   /// Max output completion tokens reported by the provider or catalog.
   int get maxOutputTokens => resolvedMetadata.maxOutputTokens ?? 16384;

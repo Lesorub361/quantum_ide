@@ -4209,6 +4209,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     }
 
     try {
+      if (model.method != RoxumToolCallingMethod.localGguf &&
+          model.isLocalModel) {
+        // Learn the server's real n_ctx so the context meter & history budget
+        // use the loaded window instead of the catalog maximum.
+        await LocalServerProbe.probe(model.url);
+      }
       final isPlanMode = state.chatMode == RoxumChatMode.plan;
       final isAgentMode = state.chatMode == RoxumChatMode.agent;
       final isToolMode = isAgentMode || isPlanMode;
