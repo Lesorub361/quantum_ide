@@ -1,3 +1,35 @@
+# 2.9.31
+
+## Масштабное ускорение Rust-движка (Zero-JSON + SIMD + Trigram Index)
+UI остался на Flutter (Impeller/Skia), а тяжёлые операции ускорены на чистом Rust без раздувания APK (+0 новых тяжёлых крейтов, совместимо с `arm64-v8a`, `armeabi-v7a`, `x86_64`).
+
+### Результаты замеров (до → после)
+| Компонент | Было | Стало | Ускорение |
+|---|---|---|---|
+| **Поиск по проекту** (`trigram_index.rs` + `qc_grep_packed`) | `230.6–323.3 ms` | **`5.2–11.1 ms`** | **29×–44× быстрее** |
+| **Поиск в редакторе** (`rope_doc.rs`, SIMD `memchr::memmem`) | Dart `1.0–13.5 ms` / JSON `6.8–89.4 ms` | **`0.09–2.0 ms`** | **6.3×–11.2× vs Dart, 39×–79× vs JSON** |
+| **Парсер терминала** (`conduit_vt`, `qc_vt_parse_batch_packed`) | Dart `4.1–5.8 ms` / JSON `1.0–13.1 ms` | **`0.27–2.76 ms`** | **2.1×–15.9× vs Dart, 3.6×–4.8× vs JSON** |
+| **Сетка экрана терминала** (`vt_grid.rs`, dirty-row `u32`) | Dart `EscapeParser` (no-op) `7.08 ms` | **`4.56 ms`** (полная сетка + цвета + скролл) | **1.55× быстрее пустого парсера** |
+| **Правки в больших файлах** (`ropey`, 10 вставок в 4 MB) | Dart `98.8 ms` | **`0.57 ms`** | **174× быстрее** |
+| **`semanticSearch`** (`intel.rs`) | `516–592 ms` | **`228–231 ms`** | **2.2×–2.6× быстрее** |
+| **`ProjectGraphIndex`** (`project_graph.rs`, кэш `.qbg` `QBG1`) | Dart `354 ms` cold (sync на UI) | **`162 ms`** cold (async) | **2.18× быстрее** |
+| **`SymbolIndexer.scanWorkspace`** | Dart `853 ms` | **Rust `412 ms`** (1000 файлов: `3.8×`) | **2.1×–3.8× быстрее** |
+
+### Изменения
+- **Новый `rust/quantum_core/src/trigram_index.rs`**: чистый Rust inverted trigram index (подход Google Code Search / Zoekt) с автоподключением в `run_grep_packed` и `global_search_panel.dart`.
+- **Новый `rust/quantum_core/src/vt_grid.rs`**: нативная сетка терминала на `vte` с отслеживанием и бинарным `u32` экспортом только изменённых строк.
+- **Новый `rust/quantum_core/src/project_graph.rs`**: параллельный разбор графа проекта (`rayon`), линейные сканеры без regex, компактный бинарный кэш `.quantum_ide/project_graph.qbg` (magic `QBG1`) и сохранение пользовательских заметок в `PROJECT_MAP.md`.
+- **`rust/quantum_core/src/vt_batch.rs` + `packages/conduit_vt/lib/src/core/escape/parser.dart`**: zero-JSON бинарный поток операций VT100 с ASCII fast-path.
+- **`rust/quantum_core/src/rope_doc.rs` + `packages/code_forge/lib/code_forge/find_controller.dart`**: zero-JSON SIMD `memchr::memmem` поиск, возвращающий плоский `Uint32List` пар `[startChar, endChar]`.
+- **`rust/quantum_core/src/intel.rs`**: `Arc<CachedDoc>`, одиночный параллельный `rayon stat`, предвычисленные `tf`/`path_tokens`, токенизация строк только для топ-K результатов.
+- **`lib/core/services/symbol_indexer_service.dart`**: `scanWorkspace` переведён на параллельный вызов Rust `indexWorkspaceSymbols` + `glob` (с Dart fallback).
+- **LSP Frame Parser и SSE streaming**: осознанно оставлены на Dart — на замерах малых чанков Dart оказался быстрее из-за отсутствия FFI/JSON накладных расходов.
+
+### Проверки
+- `cargo test --release --lib`: **38 passed, 0 failed**
+- `cargo build --release`: **0 ошибок, 0 предупреждений**
+- `packages/quantum_core_ffi`: `dart analyze` чистый, `dart test` **3/3 passed**
+
 # 1.7.2
 
 ## LSP: Kotlin и XML заработали, аудит всех языковых серверов

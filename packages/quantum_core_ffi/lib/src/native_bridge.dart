@@ -252,6 +252,24 @@ class _PersistentRustWorker {
           args[0] as String,
           (bb, p) => bb.qc_index_workspace_symbols_json(p),
         );
+      case 'grepPacked': {
+        final reqPtr = (args[0] as String).toNativeUtf8().cast<ffi.Char>();
+        final token = args[1] as int;
+        final outLenPtr = calloc<ffi.Size>();
+        ffi.Pointer<ffi.Uint8> outPtr = ffi.nullptr;
+        try {
+          outPtr = b.qc_grep_packed(reqPtr, token, outLenPtr);
+          final outLen = outLenPtr.value;
+          if (outPtr == ffi.nullptr || outLen <= 0) return null;
+          return Uint8List.fromList(outPtr.asTypedList(outLen));
+        } finally {
+          if (outPtr != ffi.nullptr) {
+            b.qc_free_bytes(outPtr, outLenPtr.value);
+          }
+          calloc.free(reqPtr);
+          calloc.free(outLenPtr);
+        }
+      }
       case 'diff':
         return _callOneArgWith(
           b,
@@ -558,6 +576,12 @@ class _PersistentRustWorker {
           args[0] as String,
           (bb, p) => bb.qc_wasm_exec_json(p),
         );
+      case 'projectGraphRefresh':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_project_graph_refresh_json(p),
+        );
       default:
         return null;
     }
@@ -573,6 +597,8 @@ class QuantumCoreBridge {
   QuantumCoreBindings? _bindings;
   bool _probed = false;
   bool _highlightSymbolMissing = false;
+  bool _vtPackedSymbolMissing = false;
+  bool _ropeFindPackedMissing = false;
 
   _PersistentRustWorker? _computeWorker;
   _PersistentRustWorker? _adbWorker;
@@ -908,6 +934,42 @@ class QuantumCoreBridge {
       ];
     } finally {
       calloc.free(ptr);
+    }
+  }
+
+  /// Zero-JSON binary packed ANSI/VT100 batch parser (`qc_vt_parse_batch_packed`).
+  /// Format:
+  ///   0x01 TEXT: [1, is_utf8_u8, len_u32_le, bytes[len]]
+  ///   0x02 EXEC: [2, byte_u8]
+  ///   0x03 CSI : [3, action_u8, p_count_u8, p_u16_le[p_count], i_count_u8, interm[i_count]]
+  ///   0x04 OSC : [4, p_count_u8, (len_u32_le, bytes[len]) * p_count]
+  ///   0x05 ESC : [5, byte_u8, i_count_u8, interm[i_count]]
+  Uint8List? parseVtBatchPackedSync(Uint8List bytes) {
+    if (_vtPackedSymbolMissing) return null;
+    final b = _ensureBindings();
+    if (b == null || bytes.isEmpty) return null;
+    final inPtr = calloc<ffi.Uint8>(bytes.length);
+    final outLenPtr = calloc<ffi.Size>();
+    ffi.Pointer<ffi.Uint8> outPtr = ffi.nullptr;
+    try {
+      inPtr.asTypedList(bytes.length).setAll(0, bytes);
+      outPtr = b.qc_vt_parse_batch_packed(inPtr, bytes.length, outLenPtr);
+      final outLen = outLenPtr.value;
+      if (outPtr == ffi.nullptr || outLen <= 0) {
+        return outLen == 0 ? Uint8List(0) : null;
+      }
+      return Uint8List.fromList(outPtr.asTypedList(outLen));
+    } on ArgumentError {
+      _vtPackedSymbolMissing = true;
+      return null;
+    } catch (_) {
+      return null;
+    } finally {
+      if (outPtr != ffi.nullptr) {
+        b.qc_free_bytes(outPtr, outLenPtr.value);
+      }
+      calloc.free(inPtr);
+      calloc.free(outLenPtr);
     }
   }
 
@@ -1660,6 +1722,47 @@ class QuantumCoreBridge {
     }
   }
 
+  /// Zero-JSON SIMD (`memchr::memmem`) rope substring search returning packed
+  /// `[startChar, endChar, ...]` pairs.
+  Uint32List? ropeFindPackedSync({
+    required int docId,
+    required String query,
+    bool caseSensitive = false,
+    int maxMatches = 5000,
+  }) {
+    if (_ropeFindPackedMissing || docId <= 0 || query.isEmpty) return null;
+    final b = _ensureBindings();
+    if (b == null) return null;
+    final qPtr = query.toNativeUtf8().cast<ffi.Char>();
+    final outLenPtr = calloc<ffi.Size>();
+    ffi.Pointer<ffi.Uint32> outPtr = ffi.nullptr;
+    try {
+      outPtr = b.qc_rope_find_packed(
+        docId,
+        qPtr,
+        caseSensitive ? 1 : 0,
+        maxMatches,
+        outLenPtr,
+      );
+      final outLen = outLenPtr.value;
+      if (outPtr == ffi.nullptr || outLen <= 0) {
+        return outLen == 0 ? Uint32List(0) : null;
+      }
+      return Uint32List.fromList(outPtr.asTypedList(outLen));
+    } on ArgumentError {
+      _ropeFindPackedMissing = true;
+      return null;
+    } catch (_) {
+      return null;
+    } finally {
+      if (outPtr != ffi.nullptr) {
+        b.qc_free_u32(outPtr, outLenPtr.value);
+      }
+      calloc.free(qPtr);
+      calloc.free(outLenPtr);
+    }
+  }
+
   void ropeClose(int docId) {
     if (docId <= 0) return;
     try {
@@ -1966,5 +2069,202 @@ class QuantumCoreBridge {
     } catch (_) {
       return null;
     }
+  }
+
+  // ── Project Knowledge Graph ───────────────────────────────────────────────
+
+  Future<QcProjectGraphResult?> refreshProjectGraph({
+    required String workspace,
+    int maxFiles = 1200,
+    int maxDepth = 8,
+    bool includeRecords = true,
+    bool persist = true,
+    bool forceClearCache = false,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'workspace': workspace,
+      'max_files': maxFiles,
+      'max_depth': maxDepth,
+      'include_records': includeRecords,
+      'persist': persist,
+      'force_clear_cache': forceClearCache,
+    });
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'projectGraphRefresh',
+        [payload],
+      );
+      if (raw == null) return null;
+      return QcProjectGraphResult.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ── Zero-JSON Binary Grep ─────────────────────────────────────────────────
+
+  Future<QcGrepResult?> grepPacked({
+    required String workspace,
+    required String query,
+    bool isRegex = false,
+    bool caseSensitive = false,
+    bool wholeWord = false,
+    String? directory,
+    String? glob,
+    int maxMatches = 5000,
+    int maxFiles = 500,
+    int cancelTokenId = 0,
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({
+      'workspace': workspace,
+      'query': query,
+      'is_regex': isRegex,
+      'case_sensitive': caseSensitive,
+      'whole_word': wholeWord,
+      if (directory != null) 'directory': directory,
+      if (glob != null) 'glob': glob,
+      'max_matches': maxMatches,
+      'max_files': maxFiles,
+    });
+    try {
+      final bytes = await _getComputeWorker().request<Uint8List>(
+        'grepPacked',
+        [payload, cancelTokenId],
+      );
+      if (bytes == null || bytes.length < 14) return null;
+      return _decodeGrepPacked(bytes, workspace);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static QcGrepResult? _decodeGrepPacked(Uint8List buf, String workspace) {
+    final bd = ByteData.sublistView(buf);
+    final totalLen = buf.length;
+    var pos = 0;
+    final ok = buf[pos++] != 0;
+    final flags = buf[pos++];
+    final cancelled = (flags & 1) != 0;
+    final truncated = (flags & 2) != 0;
+    final filesScanned = bd.getUint32(pos, Endian.little);
+    pos += 4;
+    final totalMatches = bd.getUint32(pos, Endian.little);
+    pos += 4;
+    final groupCount = bd.getUint32(pos, Endian.little);
+    pos += 4;
+
+    final sep = Platform.pathSeparator;
+    final groups = <QcGrepFileGroup>[];
+    for (var g = 0; g < groupCount; g++) {
+      if (pos + 4 > totalLen) return null;
+      final pathLen = bd.getUint32(pos, Endian.little);
+      pos += 4;
+      if (pos + pathLen + 4 > totalLen) return null;
+      final relPath = utf8.decode(
+        Uint8List.sublistView(buf, pos, pos + pathLen),
+        allowMalformed: true,
+      );
+      pos += pathLen;
+      final matchCount = bd.getUint32(pos, Endian.little);
+      pos += 4;
+      final matches = <QcGrepMatch>[];
+      for (var m = 0; m < matchCount; m++) {
+        if (pos + 16 > totalLen) return null;
+        final line = bd.getUint32(pos, Endian.little);
+        final start = bd.getUint32(pos + 4, Endian.little);
+        final end = bd.getUint32(pos + 8, Endian.little);
+        final textLen = bd.getUint32(pos + 12, Endian.little);
+        pos += 16;
+        if (pos + textLen > totalLen) return null;
+        final text = utf8.decode(
+          Uint8List.sublistView(buf, pos, pos + textLen),
+          allowMalformed: true,
+        );
+        pos += textLen;
+        matches.add(QcGrepMatch(line: line, start: start, end: end, text: text));
+      }
+      groups.add(
+        QcGrepFileGroup(
+          path: '$workspace$sep${relPath.replaceAll('/', sep)}',
+          relativePath: relPath,
+          matches: matches,
+        ),
+      );
+    }
+
+    return QcGrepResult(
+      ok: ok,
+      cancelled: cancelled,
+      truncated: truncated,
+      totalMatches: totalMatches,
+      filesScanned: filesScanned,
+      groups: groups,
+    );
+  }
+
+  // ── Native Rust VT100/ANSI Screen Grid ────────────────────────────────────
+
+  int? vtGridCreate({required int rows, required int cols}) {
+    final b = _ensureBindings();
+    if (b == null) return null;
+    try {
+      final id = b.qc_vt_grid_create(rows, cols);
+      return id > 0 ? id : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void vtGridWrite(int gridId, Uint8List bytes) {
+    if (gridId <= 0 || bytes.isEmpty) return;
+    final b = _ensureBindings();
+    if (b == null) return;
+    final ptr = calloc<ffi.Uint8>(bytes.length);
+    try {
+      ptr.asTypedList(bytes.length).setAll(0, bytes);
+      b.qc_vt_grid_write(gridId, ptr, bytes.length);
+    } catch (_) {
+    } finally {
+      calloc.free(ptr);
+    }
+  }
+
+  void vtGridResize(int gridId, {required int rows, required int cols}) {
+    if (gridId <= 0) return;
+    try {
+      _ensureBindings()?.qc_vt_grid_resize(gridId, rows, cols);
+    } catch (_) {}
+  }
+
+  Uint32List? vtGridTakeDirtyPacked(int gridId) {
+    if (gridId <= 0) return null;
+    final b = _ensureBindings();
+    if (b == null) return null;
+    final outLenPtr = calloc<ffi.Size>();
+    ffi.Pointer<ffi.Uint32> outPtr = ffi.nullptr;
+    try {
+      outPtr = b.qc_vt_grid_take_dirty_packed(gridId, outLenPtr);
+      final outLen = outLenPtr.value;
+      if (outPtr == ffi.nullptr || outLen <= 0) return Uint32List(0);
+      return Uint32List.fromList(outPtr.asTypedList(outLen));
+    } catch (_) {
+      return null;
+    } finally {
+      if (outPtr != ffi.nullptr) {
+        b.qc_free_u32(outPtr, outLenPtr.value);
+      }
+      calloc.free(outLenPtr);
+    }
+  }
+
+  void vtGridFree(int gridId) {
+    if (gridId <= 0) return;
+    try {
+      _ensureBindings()?.qc_vt_grid_free(gridId);
+    } catch (_) {}
   }
 }

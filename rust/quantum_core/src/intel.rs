@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::UNIX_EPOCH;
 
 use ignore::WalkBuilder;
@@ -15,19 +15,19 @@ const EMBED_DIM: usize = 384;
 const MAX_INDEX_FILES: usize = 1500;
 const MAX_FILE_BYTES: u64 = 256 * 1024;
 
-#[derive(Clone)]
 struct CachedDoc {
     mtime_nanos: u128,
     byte_len: u64,
     rel_path: String,
     lines: Vec<String>,
-    tokens: Vec<String>,
-    unique: HashSet<String>,
+    token_count: usize,
+    tf: HashMap<String, u32>,
+    path_tokens: Vec<String>,
     vec: Vec<f32>,
 }
 
-fn doc_cache() -> &'static Mutex<HashMap<String, CachedDoc>> {
-    static CACHE: OnceLock<Mutex<HashMap<String, CachedDoc>>> = OnceLock::new();
+fn doc_cache() -> &'static Mutex<HashMap<String, Arc<CachedDoc>>> {
+    static CACHE: OnceLock<Mutex<HashMap<String, Arc<CachedDoc>>>> = OnceLock::new();
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
@@ -63,6 +63,70 @@ fn is_text_source_ext(path: &Path) -> bool {
             | "sh"
             | "gradle"
     )
+}
+
+fn walk_source_files_with_meta(
+    workspace: &str,
+    max_files: usize,
+) -> Vec<(PathBuf, String, u128, u64)> {
+    let root = Path::new(workspace);
+    if !root.is_dir() {
+        return Vec::new();
+    }
+    let mut paths = Vec::new();
+    let walker = WalkBuilder::new(root)
+        .hidden(false)
+        .git_ignore(true)
+        .git_global(false)
+        .git_exclude(true)
+        .filter_entry(|e| {
+            if e.depth() == 0 {
+                return true;
+            }
+            if e.file_type().is_some_and(|ft| ft.is_dir()) {
+                let name = e.file_name().to_string_lossy();
+                return !should_skip_dir_name(&name) && name != ".pub-cache" && name != ".kotlin";
+            }
+            true
+        })
+        .build();
+
+    for entry in walker.flatten() {
+        if paths.len() >= max_files {
+            break;
+        }
+        if !entry.file_type().is_some_and(|ft| ft.is_file()) {
+            continue;
+        }
+        let path = entry.path();
+        if !is_text_source_ext(path) {
+            continue;
+        }
+        let rel = path
+            .strip_prefix(root)
+            .map(|p| p.to_string_lossy().replace('\\', "/"))
+            .unwrap_or_else(|_| path.to_string_lossy().replace('\\', "/"));
+        paths.push((path.to_path_buf(), rel));
+    }
+
+    // Stat all discovered files once in parallel via rayon.
+    paths
+        .into_par_iter()
+        .filter_map(|(path, rel)| {
+            let meta = fs::metadata(&path).ok()?;
+            let len = meta.len();
+            if len == 0 || len > MAX_FILE_BYTES {
+                return None;
+            }
+            let nanos = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .map(|d| d.as_nanos())
+                .unwrap_or(0);
+            Some((path, rel, nanos, len))
+        })
+        .collect()
 }
 
 fn walk_source_files(workspace: &str, max_files: usize) -> Vec<(PathBuf, String)> {
@@ -248,19 +312,6 @@ fn expand_query_terms(query: &str) -> Vec<String> {
     expanded.into_iter().collect()
 }
 
-fn mtime_nanos(path: &Path) -> (u128, u64) {
-    let Ok(meta) = fs::metadata(path) else {
-        return (0, 0);
-    };
-    let nanos = meta
-        .modified()
-        .ok()
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    (nanos, meta.len())
-}
-
 // -----------------------------------------------------------------------------
 // #1 Semantic Search (BM25 + offline hashed embeddings + RRF + mtime cache)
 // -----------------------------------------------------------------------------
@@ -326,7 +377,7 @@ pub fn run_semantic_search(req: SemanticSearchRequest) -> SemanticSearchResponse
             hits: Vec::new(),
         };
     }
-    let candidates = walk_source_files(&req.workspace, MAX_INDEX_FILES);
+    let candidates = walk_source_files_with_meta(&req.workspace, MAX_INDEX_FILES);
     if candidates.is_empty() {
         return SemanticSearchResponse {
             ok: true,
@@ -337,18 +388,17 @@ pub fn run_semantic_search(req: SemanticSearchRequest) -> SemanticSearchResponse
         };
     }
 
-    let mut docs: Vec<CachedDoc> = Vec::with_capacity(candidates.len());
+    let mut docs: Vec<Arc<CachedDoc>> = Vec::with_capacity(candidates.len());
     let mut misses: Vec<(PathBuf, String, u128, u64)> = Vec::new();
     let mut cache_hits = 0usize;
 
     {
         let guard = doc_cache().lock().unwrap_or_else(|e| e.into_inner());
-        for (path, rel) in candidates {
+        for (path, rel, mt, sz) in candidates {
             let key = path.to_string_lossy().to_string();
-            let (mt, sz) = mtime_nanos(&path);
             if let Some(cached) = guard.get(&key) {
                 if cached.mtime_nanos == mt && cached.byte_len == sz {
-                    docs.push(cached.clone());
+                    docs.push(Arc::clone(cached));
                     cache_hits += 1;
                     continue;
                 }
@@ -358,7 +408,7 @@ pub fn run_semantic_search(req: SemanticSearchRequest) -> SemanticSearchResponse
     }
 
     if !misses.is_empty() {
-        let built: Vec<(String, CachedDoc)> = misses
+        let built: Vec<(String, Arc<CachedDoc>)> = misses
             .par_iter()
             .filter_map(|(path, rel, mt, sz)| {
                 let text = fs::read_to_string(path).ok()?;
@@ -371,7 +421,12 @@ pub fn run_semantic_search(req: SemanticSearchRequest) -> SemanticSearchResponse
                 if tokens.is_empty() {
                     return None;
                 }
-                let unique: HashSet<String> = tokens.iter().cloned().collect();
+                let token_count = tokens.len();
+                let mut tf: HashMap<String, u32> = HashMap::with_capacity(token_count / 2 + 1);
+                for tok in tokens {
+                    *tf.entry(tok).or_insert(0) += 1;
+                }
+                let path_tokens = tokenize_code(rel);
                 let embed_slice = if combined.len() > 12000 {
                     let mut end = 12000;
                     while !combined.is_char_boundary(end) && end > 0 {
@@ -385,15 +440,16 @@ pub fn run_semantic_search(req: SemanticSearchRequest) -> SemanticSearchResponse
                 let key = path.to_string_lossy().to_string();
                 Some((
                     key,
-                    CachedDoc {
+                    Arc::new(CachedDoc {
                         mtime_nanos: *mt,
                         byte_len: *sz,
                         rel_path: rel.clone(),
                         lines,
-                        tokens,
-                        unique,
+                        token_count,
+                        tf,
+                        path_tokens,
                         vec,
-                    },
+                    }),
                 ))
             })
             .collect();
@@ -403,7 +459,7 @@ pub fn run_semantic_search(req: SemanticSearchRequest) -> SemanticSearchResponse
             guard.clear();
         }
         for (k, doc) in built {
-            guard.insert(k, doc.clone());
+            guard.insert(k, Arc::clone(&doc));
             docs.push(doc);
         }
     }
@@ -420,12 +476,17 @@ pub fn run_semantic_search(req: SemanticSearchRequest) -> SemanticSearchResponse
     }
 
     let terms = expand_query_terms(query);
-    let avg_dl = (docs.iter().map(|d| d.tokens.len()).sum::<usize>() as f64) / (n_docs as f64).max(1.0);
+    let avg_dl =
+        (docs.iter().map(|d| d.token_count).sum::<usize>() as f64) / (n_docs as f64).max(1.0);
     let mut df: Vec<(String, usize)> = Vec::new();
     for term in &terms {
+        let is_prefix = term.chars().count() >= 4;
         let c = docs
             .iter()
-            .filter(|d| d.unique.iter().any(|t| token_matches_term(t, term)))
+            .filter(|d| {
+                d.tf.contains_key(term)
+                    || (is_prefix && d.tf.keys().any(|t| t.starts_with(term.as_str())))
+            })
             .count();
         if c > 0 {
             df.push((term.clone(), c));
@@ -436,22 +497,31 @@ pub fn run_semantic_search(req: SemanticSearchRequest) -> SemanticSearchResponse
     const K1: f64 = 1.2;
     const B: f64 = 0.75;
 
-    let mut bm25_scored: Vec<(usize, f64, usize)> = docs
+    let mut bm25_scored: Vec<(usize, f64)> = docs
         .par_iter()
         .enumerate()
         .filter_map(|(idx, doc)| {
             let mut score = 0.0f64;
-            let path_tokens = tokenize_code(&doc.rel_path);
             for (term, doc_freq) in &df {
-                let idf = (1.0 + ((n_docs as f64) - (*doc_freq as f64) + 0.5) / ((*doc_freq as f64) + 0.5)).ln();
-                let tf = doc.tokens.iter().filter(|t| token_matches_term(t, term)).count();
-                if tf == 0 {
+                let idf = (1.0
+                    + ((n_docs as f64) - (*doc_freq as f64) + 0.5) / ((*doc_freq as f64) + 0.5))
+                    .ln();
+                let mut tf_val = doc.tf.get(term).copied().unwrap_or(0);
+                if term.chars().count() >= 4 {
+                    for (k, &v) in &doc.tf {
+                        if k != term && k.starts_with(term.as_str()) {
+                            tf_val += v;
+                        }
+                    }
+                }
+                if tf_val == 0 {
                     continue;
                 }
-                let tf_f = tf as f64;
-                let denom = tf_f + K1 * (1.0 - B + B * ((doc.tokens.len() as f64) / avg_dl.max(1.0)));
+                let tf_f = tf_val as f64;
+                let denom =
+                    tf_f + K1 * (1.0 - B + B * ((doc.token_count as f64) / avg_dl.max(1.0)));
                 let mut term_score = idf * ((tf_f * (K1 + 1.0)) / denom);
-                if path_tokens.iter().any(|pt| token_matches_term(pt, term)) {
+                if doc.path_tokens.iter().any(|pt| token_matches_term(pt, term)) {
                     term_score *= 1.8;
                 }
                 score += term_score;
@@ -459,26 +529,7 @@ pub fn run_semantic_search(req: SemanticSearchRequest) -> SemanticSearchResponse
             if score <= 0.0 {
                 return None;
             }
-            let mut best_line_idx = 0usize;
-            let mut best_line_score = -1.0f64;
-            for (li, line) in doc.lines.iter().enumerate() {
-                let lt = tokenize_code(line);
-                if lt.is_empty() {
-                    continue;
-                }
-                let mut ls = df
-                    .iter()
-                    .filter(|(t, _)| lt.iter().any(|tok| token_matches_term(tok, t)))
-                    .count() as f64;
-                if ls > 0.0 && is_decl_line(line) {
-                    ls += 0.6;
-                }
-                if ls > best_line_score {
-                    best_line_score = ls;
-                    best_line_idx = li;
-                }
-            }
-            Some((idx, score, best_line_idx))
+            Some((idx, score))
         })
         .collect();
 
@@ -496,7 +547,7 @@ pub fn run_semantic_search(req: SemanticSearchRequest) -> SemanticSearchResponse
 
     // Reciprocal Rank Fusion
     let mut rrf: HashMap<usize, f64> = HashMap::new();
-    for (rank, (idx, _, _)) in bm25_scored.iter().take(40).enumerate() {
+    for (rank, (idx, _)) in bm25_scored.iter().take(40).enumerate() {
         *rrf.entry(*idx).or_insert(0.0) += 1.0 / (60.0 + (rank as f64) + 1.0);
     }
     for (rank, (idx, _)) in sem_scored.iter().take(40).enumerate() {
@@ -509,18 +560,38 @@ pub fn run_semantic_search(req: SemanticSearchRequest) -> SemanticSearchResponse
             .then_with(|| docs[a.0].rel_path.cmp(&docs[b.0].rel_path))
     });
 
-    let bm25_map: HashMap<usize, (f64, usize)> = bm25_scored
-        .into_iter()
-        .map(|(i, sc, bl)| (i, (sc, bl)))
-        .collect();
+    let bm25_map: HashMap<usize, f64> = bm25_scored.into_iter().collect();
     let sem_map: HashMap<usize, f32> = sem_scored.into_iter().collect();
 
     let limit = req.max_results.clamp(1, 20);
     let mut hits = Vec::new();
     for (idx, _) in fused.into_iter().take(limit) {
         let doc = &docs[idx];
-        let (display_score, best_idx) = if let Some(&(sc, bl)) = bm25_map.get(&idx) {
-            (sc, bl)
+        let (display_score, best_idx) = if let Some(&sc) = bm25_map.get(&idx) {
+            // Only tokenize lines for the final top-K winning documents!
+            let mut best_line_idx = 0usize;
+            let mut best_line_score = -1.0f64;
+            for (li, line) in doc.lines.iter().enumerate() {
+                if line.len() < 2 {
+                    continue;
+                }
+                let lt = tokenize_code(line);
+                if lt.is_empty() {
+                    continue;
+                }
+                let mut ls = df
+                    .iter()
+                    .filter(|(t, _)| lt.iter().any(|tok| token_matches_term(tok, t)))
+                    .count() as f64;
+                if ls > 0.0 && is_decl_line(line) {
+                    ls += 0.6;
+                }
+                if ls > best_line_score {
+                    best_line_score = ls;
+                    best_line_idx = li;
+                }
+            }
+            (sc, best_line_idx)
         } else {
             let mut b_idx = 0usize;
             let mut b_cos = -2.0f32;

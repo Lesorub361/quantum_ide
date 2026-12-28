@@ -223,18 +223,38 @@ class FindController extends ChangeNotifier {
       }
       final docId = _rustRopeDocId;
       if (docId != null) {
-        final rust = QuantumCoreBridge.instance.ropeFindSync(
+        // Fast zero-JSON SIMD (`memchr::memmem`) packed [startChar, endChar] pairs.
+        final packed = QuantumCoreBridge.instance.ropeFindPackedSync(
           docId: docId,
           query: query,
           caseSensitive: _caseSensitive,
           maxMatches: 5000,
         );
-        if (rust != null && rust.ok) {
-          _matches = [
-            for (final m in rust.matches)
-              if (m.startChar >= 0 && m.endChar <= text.length)
-                _RustRopeMatch(text, query, m.startChar, m.endChar),
+        List<Match>? nextMatches;
+        if (packed != null) {
+          final pairCount = packed.length & ~1;
+          nextMatches = [
+            for (var i = 0; i < pairCount; i += 2)
+              if (packed[i] <= text.length && packed[i + 1] <= text.length)
+                _RustRopeMatch(text, query, packed[i], packed[i + 1]),
           ];
+        } else {
+          final rust = QuantumCoreBridge.instance.ropeFindSync(
+            docId: docId,
+            query: query,
+            caseSensitive: _caseSensitive,
+            maxMatches: 5000,
+          );
+          if (rust != null && rust.ok) {
+            nextMatches = [
+              for (final m in rust.matches)
+                if (m.startChar >= 0 && m.endChar <= text.length)
+                  _RustRopeMatch(text, query, m.startChar, m.endChar),
+            ];
+          }
+        }
+        if (nextMatches != null) {
+          _matches = nextMatches;
           if (_matches.isEmpty) {
             _currentMatchIndex = -1;
             _updateHighlights();

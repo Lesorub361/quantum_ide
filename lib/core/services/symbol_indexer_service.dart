@@ -109,7 +109,52 @@ class SymbolIndexerNotifier extends StateNotifier<SymbolIndexerState> {
     state = state.copyWith(isIndexing: true, error: null);
 
     try {
-      final result = await Isolate.run(() => _scanWorkspaceWorker(workspaceRoot));
+      ({List<IndexSymbol> symbols, List<String> files})? result;
+      if (QuantumCoreBridge.instance.isAvailable) {
+        final responses = await Future.wait([
+          QuantumCoreBridge.instance.indexWorkspaceSymbols(
+            workspace: workspaceRoot,
+            query: '',
+            limit: 4000,
+          ),
+          QuantumCoreBridge.instance.glob(
+            workspace: workspaceRoot,
+            pattern: '**/*',
+            maxResults: 1500,
+          ),
+        ]);
+        final rustSymbols = responses[0] as List<QcAstSymbol>?;
+        final rustGlob = responses[1] as QcGlobResult?;
+        if (rustSymbols != null && rustGlob != null && rustGlob.ok) {
+          result = (
+            symbols: [
+              for (final s in rustSymbols)
+                IndexSymbol(
+                  name: s.name,
+                  type: s.kind,
+                  filePath: p.isAbsolute(s.relativePath)
+                      ? s.relativePath
+                      : p.join(workspaceRoot, s.relativePath),
+                  lineNumber: s.startLine,
+                ),
+            ],
+            files: [
+              for (final rel in rustGlob.paths)
+                p.isAbsolute(rel) ? rel : p.join(workspaceRoot, rel),
+            ],
+          );
+        }
+      }
+      final ({List<IndexSymbol> symbols, List<String> files}) resolved;
+      if (result != null) {
+        resolved = result;
+      } else {
+        resolved = await Isolate.run<
+            ({List<IndexSymbol> symbols, List<String> files})>(
+          () => _scanWorkspaceWorker(workspaceRoot),
+        );
+      }
+      if (!mounted) return;
       // Guard against stale results if the user switched/closed the workspace.
       if (ref.read(workspaceProvider).currentPath != workspaceRoot) {
         state = state.copyWith(isIndexing: false);
@@ -117,10 +162,11 @@ class SymbolIndexerNotifier extends StateNotifier<SymbolIndexerState> {
       }
       state = state.copyWith(
         isIndexing: false,
-        symbols: result.symbols,
-        files: result.files,
+        symbols: resolved.symbols,
+        files: resolved.files,
       );
     } catch (e) {
+      if (!mounted) return;
       state = state.copyWith(isIndexing: false, error: 'Indexing error: $e');
     }
   }

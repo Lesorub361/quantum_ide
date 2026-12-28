@@ -62,6 +62,16 @@ class EscapeParser {
     }
 
     final bytes = Uint8List.fromList(utf8.encode(head));
+    final packed = QuantumCoreBridge.instance.parseVtBatchPackedSync(bytes);
+    if (packed != null) {
+      _applyPackedVtOps(packed);
+      if (tail.isNotEmpty) {
+        _queue.add(tail);
+        _process();
+      }
+      return true;
+    }
+
     final ops = QuantumCoreBridge.instance.parseVtBatchSync(bytes);
     if (ops == null) return false;
 
@@ -202,6 +212,182 @@ class EscapeParser {
       _process();
     }
     return true;
+  }
+
+  /// Applies a zero-JSON binary VT op stream returned by Rust
+  /// `qc_vt_parse_batch_packed` with zero per-op Map allocations.
+  void _applyPackedVtOps(Uint8List buf) {
+    final total = buf.length;
+    var i = 0;
+    while (i < total) {
+      final op = buf[i++];
+      switch (op) {
+        case 1: // TEXT: [is_utf8_u8, len_u32_le, bytes[len]]
+          if (i + 5 > total) return;
+          final isUtf8 = buf[i] != 0;
+          final len =
+              buf[i + 1] |
+              (buf[i + 2] << 8) |
+              (buf[i + 3] << 16) |
+              (buf[i + 4] << 24);
+          i += 5;
+          final end = i + len;
+          if (end > total) return;
+          if (!isUtf8) {
+            // Pure ASCII fast path: zero String / runes / utf8.decode allocations.
+            for (var j = i; j < end; j++) {
+              handler.writeChar(buf[j]);
+            }
+          } else {
+            final s = utf8.decode(
+              Uint8List.sublistView(buf, i, end),
+              allowMalformed: true,
+            );
+            for (final rune in s.runes) {
+              handler.writeChar(rune);
+            }
+          }
+          i = end;
+          break;
+        case 2: // EXEC: [byte_u8]
+          if (i >= total) return;
+          _processChar(buf[i++]);
+          break;
+        case 3: // CSI: [action_u8, p_count_u8, p_u16_le..., i_count_u8, interm...]
+          if (i + 2 > total) return;
+          final finalByte = buf[i++];
+          final pCount = buf[i++];
+          if (i + pCount * 2 >= total) return;
+          _csi.finalByte = finalByte;
+          _csi.params.clear();
+          for (var k = 0; k < pCount; k++) {
+            final v = buf[i] | (buf[i + 1] << 8);
+            i += 2;
+            _csi.params.add(v);
+          }
+          if (_csi.params.length == 1 &&
+              _csi.params[0] == 0 &&
+              finalByte != 0x6d && // 'm' SGR
+              finalByte != 0x4a && // 'J' ED
+              finalByte != 0x4b && // 'K' EL
+              finalByte != 0x67 && // 'g' TBC
+              finalByte != 0x6e && // 'n' DSR
+              finalByte != 0x63 && // 'c' DA
+              finalByte != 0x68 && // 'h' SM
+              finalByte != 0x6c) { // 'l' RM
+            _csi.params.clear();
+          }
+          final iCount = buf[i++];
+          if (i + iCount > total) return;
+          _csi.prefix = null;
+          if (iCount > 0) {
+            final first = buf[i];
+            if (first >= Ascii.colon && first <= Ascii.questionMark) {
+              _csi.prefix = first;
+            }
+          }
+          i += iCount;
+          final csiHandler = _csiHandlers[finalByte];
+          if (csiHandler == null) {
+            handler.unknownCSI(finalByte);
+          } else {
+            csiHandler();
+          }
+          break;
+        case 4: // OSC: [p_count_u8, (len_u32_le, bytes[len])...]
+          if (i >= total) return;
+          final pCount = buf[i++];
+          if (pCount == 0) break;
+          final oscList = <String>[];
+          for (var k = 0; k < pCount; k++) {
+            if (i + 4 > total) return;
+            final len =
+                buf[i] |
+                (buf[i + 1] << 8) |
+                (buf[i + 2] << 16) |
+                (buf[i + 3] << 24);
+            i += 4;
+            final end = i + len;
+            if (end > total) return;
+            oscList.add(
+              utf8.decode(
+                Uint8List.sublistView(buf, i, end),
+                allowMalformed: true,
+              ),
+            );
+            i = end;
+          }
+          var oscHandled = false;
+          if (oscList.length >= 2) {
+            final ps = oscList[0];
+            final pt = oscList[1];
+            switch (ps) {
+              case '0':
+                handler.setTitle(pt);
+                handler.setIconName(pt);
+                oscHandled = true;
+                break;
+              case '1':
+                handler.setIconName(pt);
+                oscHandled = true;
+                break;
+              case '2':
+                handler.setTitle(pt);
+                oscHandled = true;
+                break;
+            }
+          }
+          if (!oscHandled) {
+            handler.unknownOSC(oscList[0], oscList.sublist(1));
+          }
+          break;
+        case 5: // ESC: [byte_u8, i_count_u8, interm...]
+          if (i + 2 > total) return;
+          final b = buf[i++];
+          final iCount = buf[i++];
+          if (i + iCount > total) return;
+          final firstInterm = iCount > 0 ? buf[i] : -1;
+          i += iCount;
+          if (firstInterm == 0x28) {
+            handler.designateCharset(0, b);
+            break;
+          } else if (firstInterm == 0x29) {
+            handler.designateCharset(1, b);
+            break;
+          }
+          switch (b) {
+            case 0x37: // '7'
+              handler.saveCursor();
+              break;
+            case 0x38: // '8'
+              handler.restoreCursor();
+              break;
+            case 0x44: // 'D'
+              handler.index();
+              break;
+            case 0x45: // 'E'
+              handler.nextLine();
+              break;
+            case 0x48: // 'H'
+              handler.setTapStop();
+              break;
+            case 0x4d: // 'M'
+              handler.reverseIndex();
+              break;
+            case 0x3d: // '='
+              handler.setAppKeypadMode(true);
+              break;
+            case 0x3e: // '>'
+              handler.setAppKeypadMode(false);
+              break;
+            default:
+              handler.unkownEscape(b);
+          }
+          break;
+        default:
+          return;
+      }
+    }
   }
 
   void _process() {

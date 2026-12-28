@@ -11,12 +11,15 @@ pub mod git_engine;
 pub mod highlight;
 pub mod image_ops;
 pub mod intel;
+pub mod project_graph;
 pub mod protocol;
 pub mod rope_doc;
 pub mod search;
 pub mod storage;
 pub mod sysmon;
+pub mod trigram_index;
 pub mod vt_batch;
+pub mod vt_grid;
 pub mod wasm_runtime;
 
 use std::ffi::{CStr, CString};
@@ -252,6 +255,36 @@ pub unsafe extern "C" fn qc_vt_parse_batch_json(data: *const u8, len: usize) -> 
         let bytes = slice::from_raw_parts(data, len);
         json_ok(&vt_batch::parse_vt_batch(bytes))
     })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_vt_parse_batch_packed(
+    data: *const u8,
+    len: usize,
+    out_len: *mut usize,
+) -> *mut u8 {
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        if !out_len.is_null() {
+            *out_len = 0;
+        }
+        if data.is_null() || len == 0 {
+            return std::ptr::null_mut();
+        }
+        let bytes = slice::from_raw_parts(data, len);
+        let packed = vt_batch::parse_vt_batch_packed(bytes);
+        if packed.is_empty() {
+            return std::ptr::null_mut();
+        }
+        let mut boxed = packed.into_boxed_slice();
+        let ptr = boxed.as_mut_ptr();
+        let n = boxed.len();
+        std::mem::forget(boxed);
+        if !out_len.is_null() {
+            *out_len = n;
+        }
+        ptr
+    }));
+    res.unwrap_or(std::ptr::null_mut())
 }
 
 #[no_mangle]
@@ -755,6 +788,46 @@ pub unsafe extern "C" fn qc_rope_find_json(request_json: *const c_char) -> *mut 
     })
 }
 
+/// Zero-JSON SIMD (`memchr::memmem`) rope substring search returning packed
+/// `u32` pairs `[start_char, end_char, ...]` (free via `qc_free_u32`).
+#[no_mangle]
+pub unsafe extern "C" fn qc_rope_find_packed(
+    doc_id: u64,
+    query: *const c_char,
+    case_sensitive: u8,
+    max_matches: u32,
+    out_len: *mut usize,
+) -> *mut u32 {
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        if !out_len.is_null() {
+            *out_len = 0;
+        }
+        let Some(q) = cstr_to_str(query) else {
+            return std::ptr::null_mut();
+        };
+        let Some(pairs) = rope_doc::run_rope_find_packed(
+            doc_id,
+            q,
+            case_sensitive != 0,
+            max_matches as usize,
+        ) else {
+            return std::ptr::null_mut();
+        };
+        if pairs.is_empty() {
+            return std::ptr::null_mut();
+        }
+        let mut boxed = pairs.into_boxed_slice();
+        let ptr = boxed.as_mut_ptr();
+        let n = boxed.len();
+        std::mem::forget(boxed);
+        if !out_len.is_null() {
+            *out_len = n;
+        }
+        ptr
+    }));
+    res.unwrap_or(std::ptr::null_mut())
+}
+
 #[no_mangle]
 pub extern "C" fn qc_rope_close(doc_id: u64) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
@@ -940,6 +1013,106 @@ pub unsafe extern "C" fn qc_wasm_exec_json(request_json: *const c_char) -> *mut 
     })
 }
 
+#[no_mangle]
+pub unsafe extern "C" fn qc_project_graph_refresh_json(
+    request_json: *const c_char,
+) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<project_graph::ProjectGraphRequest>(raw) {
+            Ok(req) => json_ok(&project_graph::run_project_graph_refresh(req)),
+            Err(e) => json_err(&format!("Invalid project graph request JSON: {e}")),
+        }
+    })
+}
+
+/// Zero-JSON binary packed grep returning match stream (free via `qc_free_bytes`).
+#[no_mangle]
+pub unsafe extern "C" fn qc_grep_packed(
+    request_json: *const c_char,
+    cancel_token_id: u64,
+    out_len: *mut usize,
+) -> *mut u8 {
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        if !out_len.is_null() {
+            *out_len = 0;
+        }
+        let Some(raw) = cstr_to_str(request_json) else {
+            return std::ptr::null_mut();
+        };
+        let Ok(req) = serde_json::from_str::<search::GrepRequest>(raw) else {
+            return std::ptr::null_mut();
+        };
+        let packed = search::run_grep_packed(req, cancel_token_id);
+        let mut boxed = packed.into_boxed_slice();
+        let ptr = boxed.as_mut_ptr();
+        let n = boxed.len();
+        std::mem::forget(boxed);
+        if !out_len.is_null() {
+            *out_len = n;
+        }
+        ptr
+    }));
+    res.unwrap_or(std::ptr::null_mut())
+}
+
+// ── Native Rust VT100/ANSI Screen Grid (Dirty-Row Binary Export) ────────────
+
+#[no_mangle]
+pub extern "C" fn qc_vt_grid_create(rows: u32, cols: u32) -> u64 {
+    vt_grid::create_grid(rows as usize, cols as usize)
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_vt_grid_write(grid_id: u64, data: *const u8, len: usize) {
+    if data.is_null() || len == 0 {
+        return;
+    }
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        let bytes = slice::from_raw_parts(data, len);
+        vt_grid::write_grid(grid_id, bytes);
+    }));
+}
+
+#[no_mangle]
+pub extern "C" fn qc_vt_grid_resize(grid_id: u64, rows: u32, cols: u32) {
+    vt_grid::resize_grid(grid_id, rows as usize, cols as usize);
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_vt_grid_take_dirty_packed(
+    grid_id: u64,
+    out_len: *mut usize,
+) -> *mut u32 {
+    let res = catch_unwind(AssertUnwindSafe(|| {
+        if !out_len.is_null() {
+            *out_len = 0;
+        }
+        let Some(packed) = vt_grid::take_dirty_packed(grid_id) else {
+            return std::ptr::null_mut();
+        };
+        if packed.is_empty() {
+            return std::ptr::null_mut();
+        }
+        let mut boxed = packed.into_boxed_slice();
+        let ptr = boxed.as_mut_ptr();
+        let n = boxed.len();
+        std::mem::forget(boxed);
+        if !out_len.is_null() {
+            *out_len = n;
+        }
+        ptr
+    }));
+    res.unwrap_or(std::ptr::null_mut())
+}
+
+#[no_mangle]
+pub extern "C" fn qc_vt_grid_free(grid_id: u64) {
+    vt_grid::free_grid(grid_id);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -954,6 +1127,124 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("qc_test_{label}_{nanos}"));
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn test_project_graph_incremental_and_notes() {
+        let dir = make_temp_dir("project_graph");
+        let lib = dir.join("lib");
+        fs::create_dir_all(&lib).unwrap();
+        let file = lib.join("home_screen.dart");
+        fs::write(
+            &file,
+            "import 'package:flutter/material.dart';\n\
+             class HomeScreen extends StatelessWidget {\n\
+               Widget build(ctx) => Text('Open Settings');\n\
+             }\n\
+             class HomeController {}\n\
+             final r = GoRoute(path: '/home');\n",
+        )
+        .unwrap();
+
+        let map_path = dir.join(".quantum_ide").join("PROJECT_MAP.md");
+        fs::create_dir_all(map_path.parent().unwrap()).unwrap();
+        fs::write(
+            &map_path,
+            "# old\n<!-- CUSTOM_NOTES_START -->\n- keep me\n<!-- CUSTOM_NOTES_END -->\n",
+        )
+        .unwrap();
+
+        let r1 = project_graph::run_project_graph_refresh(project_graph::ProjectGraphRequest {
+            workspace: dir.to_string_lossy().to_string(),
+            max_files: 1200,
+            max_depth: 8,
+            include_records: true,
+            persist: true,
+            force_clear_cache: true,
+        });
+        assert!(r1.ok);
+        assert!(r1.changed);
+        assert_eq!(r1.files_indexed, 1);
+        let recs = r1.records.unwrap();
+        let rec = recs.get("lib/home_screen.dart").unwrap();
+        assert!(rec.imports.contains(&"package:flutter/material.dart".to_string()));
+        assert!(rec.screens.contains(&"HomeScreen".to_string()));
+        assert!(rec.ui_labels.contains(&"Open Settings".to_string()));
+        assert!(rec.symbols.contains(&"HomeController".to_string()));
+        assert!(rec.routes.contains(&"/home".to_string()));
+
+        let md = fs::read_to_string(&map_path).unwrap();
+        assert!(md.contains("- keep me"));
+
+        // Second call hits cache with changed=false
+        let r2 = project_graph::run_project_graph_refresh(project_graph::ProjectGraphRequest {
+            workspace: dir.to_string_lossy().to_string(),
+            max_files: 1200,
+            max_depth: 8,
+            include_records: false,
+            persist: true,
+            force_clear_cache: false,
+        });
+        assert!(r2.ok);
+        assert!(!r2.changed);
+        assert_eq!(r2.files_indexed, 1);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_project_graph_binary_cache_roundtrip() {
+        let mut map = std::collections::BTreeMap::new();
+        map.insert(
+            "lib/main.dart".to_string(),
+            project_graph::IndexedFileRecord {
+                mtime_ms: 1700000123456,
+                size_bytes: 4096,
+                imports: vec!["package:flutter/material.dart".to_string()],
+                screens: vec!["MainScreen".to_string()],
+                ui_labels: vec!["Запуск".to_string()],
+                symbols: vec!["AppState".to_string()],
+                routes: vec!["/".to_string()],
+            },
+        );
+        let bin = project_graph::encode_binary_cache(&map);
+        let decoded = project_graph::decode_binary_cache(&bin).unwrap();
+        assert_eq!(decoded.len(), 1);
+        let r = decoded.get("lib/main.dart").unwrap();
+        assert_eq!(r.mtime_ms, 1700000123456);
+        assert_eq!(r.size_bytes, 4096);
+        assert_eq!(r.ui_labels, vec!["Запуск".to_string()]);
+    }
+
+    #[test]
+    fn test_rope_find_packed_simd() {
+        let info = rope_doc::run_rope_open(rope_doc::RopeOpenRequest {
+            text: Some("alpha beta ALPHA gamma alpha".to_string()),
+            file_path: None,
+        });
+        assert!(info.ok);
+        let pairs_cs = rope_doc::run_rope_find_packed(info.doc_id, "alpha", true, 100).unwrap();
+        assert_eq!(pairs_cs, vec![0, 5, 23, 28]);
+        let pairs_ci = rope_doc::run_rope_find_packed(info.doc_id, "alpha", false, 100).unwrap();
+        assert_eq!(pairs_ci, vec![0, 5, 11, 16, 23, 28]);
+        rope_doc::run_rope_close(info.doc_id);
+    }
+
+    #[test]
+    fn test_vt_batch_packed_roundtrip() {
+        let sample = b"\x1b[32;1mHello\x1b[0m \xd0\xbc\xd0\xb8\xd1\x80\r\n\x1b]0;Title\x07\x1b(B";
+        let packed = vt_batch::parse_vt_batch_packed(sample);
+        assert!(!packed.is_empty());
+        // First op: CSI 32;1 m
+        assert_eq!(packed[0], 3);
+        assert_eq!(packed[1], b'm');
+        assert_eq!(packed[2], 2);
+        // Verify ASCII "Hello" text op exists with is_utf8 == 0
+        let pos = 3 + 4 + 1;
+        assert_eq!(packed[pos], 1);
+        assert_eq!(packed[pos + 1], 0);
+        let len = u32::from_le_bytes(packed[pos + 2..pos + 6].try_into().unwrap()) as usize;
+        assert_eq!(&packed[pos + 6..pos + 6 + len], b"Hello");
     }
 
     #[test]

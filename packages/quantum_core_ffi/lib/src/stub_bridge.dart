@@ -84,6 +84,8 @@ class QuantumCoreBridge {
 
   List<Map<String, dynamic>>? parseVtBatchSync(Uint8List bytes) => null;
 
+  Uint8List? parseVtBatchPackedSync(Uint8List bytes) => null;
+
   Future<QcSemanticSearchResult?> semanticSearch({
     required String workspace,
     required String query,
@@ -316,6 +318,13 @@ class QuantumCoreBridge {
     int maxMatches = 500,
   }) => null;
 
+  Uint32List? ropeFindPackedSync({
+    required int docId,
+    required String query,
+    bool caseSensitive = false,
+    int maxMatches = 5000,
+  }) => null;
+
   void ropeClose(int docId) {}
 
   // ── Stage 2: Native Image Engine ──────────────────────────────────────────
@@ -394,4 +403,42 @@ class QuantumCoreBridge {
     List<int> argsI32 = const [],
     int maxFuel = 10000000,
   }) async => null;
+
+  // ── Project Knowledge Graph ───────────────────────────────────────────────
+
+  Future<QcProjectGraphResult?> refreshProjectGraph({
+    required String workspace,
+    int maxFiles = 1200,
+    int maxDepth = 8,
+    bool includeRecords = true,
+    bool persist = true,
+    bool forceClearCache = false,
+  }) async => null;
+
+  // ── Zero-JSON Binary Grep ─────────────────────────────────────────────────
+
+  Future<QcGrepResult?> grepPacked({
+    required String workspace,
+    required String query,
+    bool isRegex = false,
+    bool caseSensitive = false,
+    bool wholeWord = false,
+    String? directory,
+    String? glob,
+    int maxMatches = 5000,
+    int maxFiles = 500,
+    int cancelTokenId = 0,
+  }) async => null;
+
+  // ── Native Rust VT100/ANSI Screen Grid ────────────────────────────────────
+
+  int? vtGridCreate({required int rows, required int cols}) => null;
+
+  void vtGridWrite(int gridId, Uint8List bytes) {}
+
+  void vtGridResize(int gridId, {required int rows, required int cols}) {}
+
+  Uint32List? vtGridTakeDirtyPacked(int gridId) => null;
+
+  void vtGridFree(int gridId) {}
 }

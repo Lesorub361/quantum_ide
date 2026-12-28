@@ -194,14 +194,23 @@ class _GlobalSearchPanelState extends ConsumerState<GlobalSearchPanel> {
         final tok = QuantumCoreBridge.instance.createCancelToken();
         _activeRustCancelToken = tok;
         try {
-          final rustRes = await QuantumCoreBridge.instance.grep(
-            workspace: workspacePath,
-            query: query,
-            isRegex: useRegex,
-            caseSensitive: caseSensitive,
-            wholeWord: wholeWord,
-            cancelTokenId: tok,
-          );
+          final rustRes =
+              await QuantumCoreBridge.instance.grepPacked(
+                workspace: workspacePath,
+                query: query,
+                isRegex: useRegex,
+                caseSensitive: caseSensitive,
+                wholeWord: wholeWord,
+                cancelTokenId: tok,
+              ) ??
+              await QuantumCoreBridge.instance.grep(
+                workspace: workspacePath,
+                query: query,
+                isRegex: useRegex,
+                caseSensitive: caseSensitive,
+                wholeWord: wholeWord,
+                cancelTokenId: tok,
+              );
           if (rustRes != null && rustRes.ok && !rustRes.cancelled) {
             searchResults = [
               for (final g in rustRes.groups)

@@ -92,6 +92,15 @@ char* qc_diff_json(const char* request_json);
 char* qc_vt_parse_batch_json(const uint8_t* data, size_t len);
 
 /**
+ * Zero-JSON binary packed ANSI/VT100 batch parser using Alacritty's vte state machine.
+ * Returns heap-allocated byte buffer (free with `qc_free_bytes(ptr, out_len)`), or NULL.
+ */
+uint8_t* qc_vt_parse_batch_packed(
+    const uint8_t* data,
+    size_t len,
+    size_t* out_len);
+
+/**
  * Multi-threaded hybrid BM25 + 384-d hashed-embedding search with mtime cache.
  * Request JSON: { workspace, query, max_results? }
  */
@@ -218,6 +227,12 @@ char* qc_rope_open_json(const char* request_json);
 char* qc_rope_edit_json(const char* request_json);
 char* qc_rope_slice_lines_json(const char* request_json);
 char* qc_rope_find_json(const char* request_json);
+uint32_t* qc_rope_find_packed(
+    uint64_t doc_id,
+    const char* query,
+    uint8_t case_sensitive,
+    uint32_t max_matches,
+    size_t* out_len);
 void qc_rope_close(uint64_t doc_id);
 
 /** Native PNG/JPEG/WebP image studio (icons, optimize, palette, pixel diff, artwork). */
@@ -240,6 +255,22 @@ char* qc_lsp_frame_extract_json(const uint8_t* data, size_t len);
 /** Sandboxed pure-Rust WebAssembly (wasmi) plugin inspector & fuel-metered executor. */
 char* qc_wasm_inspect_json(const char* wasm_path);
 char* qc_wasm_exec_json(const char* request_json);
+
+/** Parallel incremental project knowledge graph & PROJECT_MAP.md generator. */
+char* qc_project_graph_refresh_json(const char* request_json);
+
+/** Zero-JSON binary packed grep stream (free with `qc_free_bytes`). */
+uint8_t* qc_grep_packed(
+    const char* request_json,
+    uint64_t cancel_token_id,
+    size_t* out_len);
+
+/** Native Rust VT100/ANSI screen grid with dirty-row binary u32 export. */
+uint64_t qc_vt_grid_create(uint32_t rows, uint32_t cols);
+void qc_vt_grid_write(uint64_t grid_id, const uint8_t* data, size_t len);
+void qc_vt_grid_resize(uint64_t grid_id, uint32_t rows, uint32_t cols);
+uint32_t* qc_vt_grid_take_dirty_packed(uint64_t grid_id, size_t* out_len);
+void qc_vt_grid_free(uint64_t grid_id);
 
 #ifdef __cplusplus
 }

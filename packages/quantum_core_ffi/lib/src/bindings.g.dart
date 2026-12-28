@@ -209,6 +209,29 @@ class QuantumCoreBindings {
   late final _qc_vt_parse_batch_json = _qc_vt_parse_batch_jsonPtr
       .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Uint8>, int)>();
 
+  ffi.Pointer<ffi.Uint8> qc_vt_parse_batch_packed(
+    ffi.Pointer<ffi.Uint8> data,
+    int len,
+    ffi.Pointer<ffi.Size> out_len,
+  ) => _qc_vt_parse_batch_packed(data, len, out_len);
+  late final _qc_vt_parse_batch_packedPtr = _lookup<
+    ffi.NativeFunction<
+      ffi.Pointer<ffi.Uint8> Function(
+        ffi.Pointer<ffi.Uint8>,
+        ffi.Size,
+        ffi.Pointer<ffi.Size>,
+      )
+    >
+  >('qc_vt_parse_batch_packed');
+  late final _qc_vt_parse_batch_packed = _qc_vt_parse_batch_packedPtr
+      .asFunction<
+        ffi.Pointer<ffi.Uint8> Function(
+          ffi.Pointer<ffi.Uint8>,
+          int,
+          ffi.Pointer<ffi.Size>,
+        )
+      >();
+
   ffi.Pointer<ffi.Char> qc_semantic_search_json(
     ffi.Pointer<ffi.Char> request_json,
   ) => _qc_semantic_search_json(request_json);
@@ -591,6 +614,35 @@ class QuantumCoreBindings {
   late final _qc_rope_find_json = _qc_rope_find_jsonPtr
       .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
 
+  ffi.Pointer<ffi.Uint32> qc_rope_find_packed(
+    int doc_id,
+    ffi.Pointer<ffi.Char> query,
+    int case_sensitive,
+    int max_matches,
+    ffi.Pointer<ffi.Size> out_len,
+  ) => _qc_rope_find_packed(doc_id, query, case_sensitive, max_matches, out_len);
+  late final _qc_rope_find_packedPtr = _lookup<
+    ffi.NativeFunction<
+      ffi.Pointer<ffi.Uint32> Function(
+        ffi.Uint64,
+        ffi.Pointer<ffi.Char>,
+        ffi.Uint8,
+        ffi.Uint32,
+        ffi.Pointer<ffi.Size>,
+      )
+    >
+  >('qc_rope_find_packed');
+  late final _qc_rope_find_packed = _qc_rope_find_packedPtr
+      .asFunction<
+        ffi.Pointer<ffi.Uint32> Function(
+          int,
+          ffi.Pointer<ffi.Char>,
+          int,
+          int,
+          ffi.Pointer<ffi.Size>,
+        )
+      >();
+
   void qc_rope_close(int doc_id) => _qc_rope_close(doc_id);
   late final _qc_rope_closePtr = _lookup<
     ffi.NativeFunction<ffi.Void Function(ffi.Uint64)>
@@ -724,4 +776,88 @@ class QuantumCoreBindings {
   >('qc_wasm_exec_json');
   late final _qc_wasm_exec_json = _qc_wasm_exec_jsonPtr
       .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  // ── Project Knowledge Graph ───────────────────────────────────────────────
+
+  ffi.Pointer<ffi.Char> qc_project_graph_refresh_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_project_graph_refresh_json(request_json);
+  late final _qc_project_graph_refresh_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_project_graph_refresh_json');
+  late final _qc_project_graph_refresh_json = _qc_project_graph_refresh_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  // ── Zero-JSON Binary Grep ─────────────────────────────────────────────────
+
+  ffi.Pointer<ffi.Uint8> qc_grep_packed(
+    ffi.Pointer<ffi.Char> request_json,
+    int cancel_token_id,
+    ffi.Pointer<ffi.Size> out_len,
+  ) => _qc_grep_packed(request_json, cancel_token_id, out_len);
+  late final _qc_grep_packedPtr = _lookup<
+    ffi.NativeFunction<
+      ffi.Pointer<ffi.Uint8> Function(
+        ffi.Pointer<ffi.Char>,
+        ffi.Uint64,
+        ffi.Pointer<ffi.Size>,
+      )
+    >
+  >('qc_grep_packed');
+  late final _qc_grep_packed = _qc_grep_packedPtr
+      .asFunction<
+        ffi.Pointer<ffi.Uint8> Function(
+          ffi.Pointer<ffi.Char>,
+          int,
+          ffi.Pointer<ffi.Size>,
+        )
+      >();
+
+  // ── Native Rust VT100/ANSI Screen Grid ────────────────────────────────────
+
+  int qc_vt_grid_create(int rows, int cols) => _qc_vt_grid_create(rows, cols);
+  late final _qc_vt_grid_createPtr = _lookup<
+    ffi.NativeFunction<ffi.Uint64 Function(ffi.Uint32, ffi.Uint32)>
+  >('qc_vt_grid_create');
+  late final _qc_vt_grid_create = _qc_vt_grid_createPtr
+      .asFunction<int Function(int, int)>();
+
+  void qc_vt_grid_write(int grid_id, ffi.Pointer<ffi.Uint8> data, int len) =>
+      _qc_vt_grid_write(grid_id, data, len);
+  late final _qc_vt_grid_writePtr = _lookup<
+    ffi.NativeFunction<
+      ffi.Void Function(ffi.Uint64, ffi.Pointer<ffi.Uint8>, ffi.Size)
+    >
+  >('qc_vt_grid_write');
+  late final _qc_vt_grid_write = _qc_vt_grid_writePtr
+      .asFunction<void Function(int, ffi.Pointer<ffi.Uint8>, int)>();
+
+  void qc_vt_grid_resize(int grid_id, int rows, int cols) =>
+      _qc_vt_grid_resize(grid_id, rows, cols);
+  late final _qc_vt_grid_resizePtr = _lookup<
+    ffi.NativeFunction<ffi.Void Function(ffi.Uint64, ffi.Uint32, ffi.Uint32)>
+  >('qc_vt_grid_resize');
+  late final _qc_vt_grid_resize = _qc_vt_grid_resizePtr
+      .asFunction<void Function(int, int, int)>();
+
+  ffi.Pointer<ffi.Uint32> qc_vt_grid_take_dirty_packed(
+    int grid_id,
+    ffi.Pointer<ffi.Size> out_len,
+  ) => _qc_vt_grid_take_dirty_packed(grid_id, out_len);
+  late final _qc_vt_grid_take_dirty_packedPtr = _lookup<
+    ffi.NativeFunction<
+      ffi.Pointer<ffi.Uint32> Function(ffi.Uint64, ffi.Pointer<ffi.Size>)
+    >
+  >('qc_vt_grid_take_dirty_packed');
+  late final _qc_vt_grid_take_dirty_packed = _qc_vt_grid_take_dirty_packedPtr
+      .asFunction<
+        ffi.Pointer<ffi.Uint32> Function(int, ffi.Pointer<ffi.Size>)
+      >();
+
+  void qc_vt_grid_free(int grid_id) => _qc_vt_grid_free(grid_id);
+  late final _qc_vt_grid_freePtr = _lookup<
+    ffi.NativeFunction<ffi.Void Function(ffi.Uint64)>
+  >('qc_vt_grid_free');
+  late final _qc_vt_grid_free = _qc_vt_grid_freePtr
+      .asFunction<void Function(int)>();
 }

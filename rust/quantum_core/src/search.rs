@@ -322,6 +322,68 @@ pub fn run_grep(req: GrepRequest, cancel_token_id: u64) -> GrepResponse {
     }
 }
 
+/// Zero-JSON binary packed grep response.
+///
+/// Layout (all integers little-endian):
+///   [ok_u8, flags_u8 (bit0=cancelled, bit1=truncated),
+///    files_scanned_u32, total_matches_u32, group_count_u32,
+///    for each group:
+///      rel_path_len_u32, rel_path_utf8, match_count_u32,
+///      for each match:
+///        line_u32, start_u32, end_u32, text_len_u32, text_utf8]
+pub fn run_grep_packed(req: GrepRequest, cancel_token_id: u64) -> Vec<u8> {
+    // Fast path: pure-Rust Trigram Inverted Index for literal workspace-wide queries!
+    let resp = if cancel_token_id == 0 || !is_cancelled(&lookup_cancel_flag(cancel_token_id)) {
+        if let Some((files_scanned, total_matches, truncated, groups)) =
+            crate::trigram_index::search_literal(&req)
+        {
+            GrepResponse {
+                ok: true,
+                error: None,
+                cancelled: false,
+                truncated,
+                total_matches,
+                files_scanned,
+                groups,
+            }
+        } else {
+            run_grep(req, cancel_token_id)
+        }
+    } else {
+        GrepResponse {
+            ok: true,
+            error: None,
+            cancelled: true,
+            truncated: false,
+            total_matches: 0,
+            files_scanned: 0,
+            groups: Vec::new(),
+        }
+    };
+    let mut out = Vec::with_capacity(14 + resp.total_matches * 48);
+    out.push(u8::from(resp.ok));
+    let flags = u8::from(resp.cancelled) | (u8::from(resp.truncated) << 1);
+    out.push(flags);
+    out.extend_from_slice(&(resp.files_scanned as u32).to_le_bytes());
+    out.extend_from_slice(&(resp.total_matches as u32).to_le_bytes());
+    out.extend_from_slice(&(resp.groups.len() as u32).to_le_bytes());
+    for g in &resp.groups {
+        let pb = g.relative_path.as_bytes();
+        out.extend_from_slice(&(pb.len() as u32).to_le_bytes());
+        out.extend_from_slice(pb);
+        out.extend_from_slice(&(g.matches.len() as u32).to_le_bytes());
+        for m in &g.matches {
+            out.extend_from_slice(&(m.line as u32).to_le_bytes());
+            out.extend_from_slice(&(m.start as u32).to_le_bytes());
+            out.extend_from_slice(&(m.end as u32).to_le_bytes());
+            let tb = m.text.as_bytes();
+            out.extend_from_slice(&(tb.len() as u32).to_le_bytes());
+            out.extend_from_slice(tb);
+        }
+    }
+    out
+}
+
 fn collect_walk_files(
     search_root: &Path,
     workspace: &Path,

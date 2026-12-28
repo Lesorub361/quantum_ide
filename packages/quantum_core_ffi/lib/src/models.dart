@@ -2170,3 +2170,83 @@ class QcWasmExecResult {
     error: j['error']?.toString(),
   );
 }
+
+// ── Project Knowledge Graph ─────────────────────────────────────────────────
+
+class QcProjectGraphFileRecord {
+  const QcProjectGraphFileRecord({
+    required this.mtimeMs,
+    required this.sizeBytes,
+    required this.imports,
+    required this.screens,
+    required this.uiLabels,
+    required this.symbols,
+    required this.routes,
+  });
+
+  final int mtimeMs;
+  final int sizeBytes;
+  final List<String> imports;
+  final List<String> screens;
+  final List<String> uiLabels;
+  final List<String> symbols;
+  final List<String> routes;
+
+  factory QcProjectGraphFileRecord.fromJson(Map<String, dynamic> j) =>
+      QcProjectGraphFileRecord(
+        mtimeMs: (j['mtimeMs'] as num?)?.toInt() ?? 0,
+        sizeBytes: (j['sizeBytes'] as num?)?.toInt() ?? 0,
+        imports: [
+          for (final e in (j['imports'] as List? ?? const [])) e.toString(),
+        ],
+        screens: [
+          for (final e in (j['screens'] as List? ?? const [])) e.toString(),
+        ],
+        uiLabels: [
+          for (final e in (j['uiLabels'] as List? ?? const [])) e.toString(),
+        ],
+        symbols: [
+          for (final e in (j['symbols'] as List? ?? const [])) e.toString(),
+        ],
+        routes: [
+          for (final e in (j['routes'] as List? ?? const [])) e.toString(),
+        ],
+      );
+}
+
+class QcProjectGraphResult {
+  const QcProjectGraphResult({
+    required this.ok,
+    required this.filesIndexed,
+    required this.changed,
+    this.records,
+    this.error,
+  });
+
+  final bool ok;
+  final int filesIndexed;
+  final bool changed;
+  final Map<String, QcProjectGraphFileRecord>? records;
+  final String? error;
+
+  factory QcProjectGraphResult.fromJson(Map<String, dynamic> j) {
+    final rawRecords = j['records'];
+    Map<String, QcProjectGraphFileRecord>? records;
+    if (rawRecords is Map) {
+      records = {
+        for (final entry in rawRecords.entries)
+          if (entry.value is Map)
+            entry.key.toString(): QcProjectGraphFileRecord.fromJson(
+              Map<String, dynamic>.from(entry.value as Map),
+            ),
+      };
+    }
+    return QcProjectGraphResult(
+      ok: j['ok'] == true,
+      filesIndexed: (j['files_indexed'] as num?)?.toInt() ?? 0,
+      changed: j['changed'] == true,
+      records: records,
+      error: j['error']?.toString(),
+    );
+  }
+}

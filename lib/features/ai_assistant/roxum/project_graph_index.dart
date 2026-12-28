@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:quantum_agent/quantum_agent.dart' as qa;
+import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 
 class _IndexedFileRecord {
   final int mtimeMs;
@@ -135,13 +136,47 @@ class ProjectGraphIndex {
 
   final Map<String, Map<String, _IndexedFileRecord>> _memCache = {};
 
+  /// Clears the in-memory cache (used when switching workspaces or benchmarking).
+  void clearCache() => _memCache.clear();
+
   /// Ensures `.quantum_ide/project_graph.json` and `.quantum_ide/PROJECT_MAP.md`
   /// exist and are up to date (incremental by `mtime` + `sizeBytes`).
+  ///
+  /// Uses the parallel Rust engine (`QuantumCoreBridge.refreshProjectGraph`)
+  /// when available, falling back to pure Dart otherwise.
   Future<Map<String, _IndexedFileRecord>> refreshWorkspace(
-    String workspace,
-  ) async {
+    String workspace, {
+    bool forceClearCache = false,
+  }) async {
     final root = workspace.trim();
     if (root.isEmpty || !Directory(root).existsSync()) return const {};
+
+    if (QuantumCoreBridge.instance.isAvailable) {
+      final native = await QuantumCoreBridge.instance.refreshProjectGraph(
+        workspace: root,
+        includeRecords: true,
+        persist: true,
+        forceClearCache: forceClearCache,
+      );
+      if (native != null && native.ok && native.records != null) {
+        final mapped = <String, _IndexedFileRecord>{
+          for (final e in native.records!.entries)
+            e.key: _IndexedFileRecord(
+              mtimeMs: e.value.mtimeMs,
+              sizeBytes: e.value.sizeBytes,
+              imports: e.value.imports,
+              screens: e.value.screens,
+              uiLabels: e.value.uiLabels,
+              symbols: e.value.symbols,
+              routes: e.value.routes,
+            ),
+        };
+        _memCache[root] = mapped;
+        return mapped;
+      }
+    }
+
+    if (forceClearCache) _memCache.remove(root);
 
     final metaDir = Directory(p.join(root, metaDirName));
     final graphFile = File(p.join(metaDir.path, graphFileName));
@@ -461,8 +496,21 @@ class ProjectGraphIndex {
     String workspace, {
     int maxChars = 3200,
   }) async {
-    await refreshWorkspace(workspace);
-    final mapFile = File(p.join(workspace, metaDirName, mapFileName));
+    final root = workspace.trim();
+    if (root.isEmpty || !Directory(root).existsSync()) return '';
+    var refreshedByRust = false;
+    if (QuantumCoreBridge.instance.isAvailable) {
+      final native = await QuantumCoreBridge.instance.refreshProjectGraph(
+        workspace: root,
+        includeRecords: false,
+        persist: true,
+      );
+      refreshedByRust = native != null && native.ok;
+    }
+    if (!refreshedByRust) {
+      await refreshWorkspace(root);
+    }
+    final mapFile = File(p.join(root, metaDirName, mapFileName));
     if (!mapFile.existsSync()) return '';
     try {
       final text = await mapFile.readAsString();

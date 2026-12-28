@@ -254,44 +254,60 @@ pub fn run_rope_find(req: RopeFindRequest) -> RopeFindResponse {
     } else {
         req.query.to_lowercase()
     };
+    let needle_bytes = needle.as_bytes();
+    let needle_len = needle_bytes.len().max(1);
     let needle_chars = needle.chars().count();
     let mut matches = Vec::new();
     let mut total_matches = 0usize;
 
-    for line_idx in 0..rope.len_lines() {
-        let mut raw = rope.line(line_idx).to_string();
-        if raw.ends_with('\n') {
-            raw.pop();
-            if raw.ends_with('\r') {
-                raw.pop();
-            }
-        }
-        let hay = if req.case_sensitive {
-            raw.clone()
-        } else {
-            raw.to_lowercase()
+    // Flatten once instead of allocating 2x String per line across 100k+ lines.
+    let full = rope.to_string();
+    let hay = if req.case_sensitive {
+        full
+    } else {
+        full.to_lowercase()
+    };
+    let hay_bytes = hay.as_bytes();
+    let mut search_from = 0usize;
+    let mut current_byte = 0usize;
+    let mut current_line = 0usize;
+    let mut line_start_byte = 0usize;
+    let is_ascii_only = hay.is_ascii() && needle.is_ascii();
+
+    while search_from + needle_len <= hay_bytes.len() {
+        let Some(rel_byte) = hay[search_from..].find(&needle) else {
+            break;
         };
-        let line_start_char = rope.line_to_char(line_idx);
-        let mut search_from = 0usize;
-        while let Some(rel_byte) = hay[search_from..].find(&needle) {
-            let abs_byte = search_from + rel_byte;
-            let col = hay[..abs_byte].chars().count();
-            total_matches += 1;
-            if matches.len() < req.max_matches {
-                let start_char = line_start_char + col;
-                matches.push(RopeFindMatch {
-                    line: line_idx + 1,
-                    col,
-                    start_char,
-                    end_char: start_char + needle_chars,
-                    line_text: raw.chars().take(200).collect(),
-                });
+        let abs_byte = search_from + rel_byte;
+        total_matches += 1;
+        if matches.len() < req.max_matches {
+            // Advance line counter incrementally (O(1) amortized instead of O(log N) per hit).
+            for (offset, &b) in hay_bytes[current_byte..abs_byte].iter().enumerate() {
+                if b == b'\n' {
+                    current_line += 1;
+                    line_start_byte = current_byte + offset + 1;
+                }
             }
-            search_from = abs_byte + needle.len().max(1);
-            if search_from >= hay.len() {
-                break;
-            }
+            current_byte = abs_byte;
+            let start_char = if is_ascii_only {
+                abs_byte
+            } else {
+                rope.byte_to_char(abs_byte.min(rope.len_bytes()))
+            };
+            let col = if is_ascii_only {
+                abs_byte - line_start_byte
+            } else {
+                hay[line_start_byte..abs_byte].chars().count()
+            };
+            matches.push(RopeFindMatch {
+                line: current_line + 1,
+                col,
+                start_char,
+                end_char: start_char + needle_chars,
+                line_text: String::new(),
+            });
         }
+        search_from = abs_byte + needle_len;
     }
 
     RopeFindResponse {
@@ -300,6 +316,72 @@ pub fn run_rope_find(req: RopeFindRequest) -> RopeFindResponse {
         total_matches,
         error: None,
     }
+}
+
+pub fn run_rope_find_packed(
+    doc_id: u64,
+    query: &str,
+    case_sensitive: bool,
+    max_matches: usize,
+) -> Option<Vec<u32>> {
+    if query.is_empty() || max_matches == 0 {
+        return Some(Vec::new());
+    }
+    let Ok(map) = doc_store().lock() else {
+        return None;
+    };
+    let rope = map.get(&doc_id)?;
+
+    let needle = if case_sensitive {
+        query.to_string()
+    } else {
+        query.to_lowercase()
+    };
+    let needle_bytes = needle.as_bytes();
+    if needle_bytes.is_empty() {
+        return Some(Vec::new());
+    }
+    let needle_chars = needle.chars().count();
+    let finder = memchr::memmem::Finder::new(needle_bytes);
+
+    let full = rope.to_string();
+    let hay = if case_sensitive {
+        full
+    } else {
+        full.to_lowercase()
+    };
+    let hay_bytes = hay.as_bytes();
+    let is_ascii_only = hay.is_ascii() && needle.is_ascii();
+
+    let mut out = Vec::<u32>::with_capacity(64.min(max_matches * 2));
+    let mut last_byte = 0usize;
+    let mut last_char = 0usize;
+    let mut pos = 0usize;
+
+    while pos + needle_bytes.len() <= hay_bytes.len() {
+        let Some(rel) = finder.find(&hay_bytes[pos..]) else {
+            break;
+        };
+        let abs = pos + rel;
+        let start_char = if is_ascii_only {
+            abs
+        } else {
+            last_char += hay[last_byte..abs].chars().count();
+            last_byte = abs;
+            last_char
+        };
+        let end_char = start_char + needle_chars;
+        if start_char <= u32::MAX as usize && end_char <= u32::MAX as usize {
+            out.push(start_char as u32);
+            out.push(end_char as u32);
+            if out.len() >= max_matches * 2 {
+                break;
+            }
+        }
+        pos = abs + needle_bytes.len();
+    }
+
+    Some(out)
 }
 
 pub fn run_rope_close(doc_id: u64) {
