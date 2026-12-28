@@ -1,5 +1,7 @@
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 
 use ignore::WalkBuilder;
 use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
@@ -8,6 +10,33 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::search::should_skip_dir_name;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct SourceStamp {
+    size: u64,
+    modified_nanos: u128,
+}
+
+#[derive(Default)]
+struct IndexedSource {
+    stamp: SourceStamp,
+    symbols: Vec<AstSymbol>,
+}
+
+impl Default for SourceStamp {
+    fn default() -> Self {
+        Self {
+            size: 0,
+            modified_nanos: 0,
+        }
+    }
+}
+
+fn workspace_symbol_cache() -> &'static Mutex<HashMap<PathBuf, HashMap<String, IndexedSource>>> {
+    static CACHE: OnceLock<Mutex<HashMap<PathBuf, HashMap<String, IndexedSource>>>> =
+        OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct AstSymbol {
@@ -792,7 +821,8 @@ pub fn run_index_workspace_symbols(req: WorkspaceSymbolRequest) -> WorkspaceSymb
         };
     }
 
-    let files: Vec<(PathBuf, String)> = WalkBuilder::new(&root)
+    let root = fs::canonicalize(&root).unwrap_or(root);
+    let files: Vec<(PathBuf, String, SourceStamp)> = WalkBuilder::new(&root)
         .hidden(false)
         .git_ignore(true)
         .git_global(false)
@@ -822,7 +852,21 @@ pub fn run_index_workspace_symbols(req: WorkspaceSymbolRequest) -> WorkspaceSymb
                 .to_string_lossy()
                 .replace('\\', "/");
             if Lang::from_path(&rel).is_source_for_indexing() {
-                Some((p, rel))
+                let metadata = fs::metadata(&p).ok()?;
+                let modified_nanos = metadata
+                    .modified()
+                    .ok()?
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .ok()?
+                    .as_nanos();
+                Some((
+                    p,
+                    rel,
+                    SourceStamp {
+                        size: metadata.len(),
+                        modified_nanos,
+                    },
+                ))
             } else {
                 None
             }
@@ -830,18 +874,60 @@ pub fn run_index_workspace_symbols(req: WorkspaceSymbolRequest) -> WorkspaceSymb
         .collect();
 
     let files_indexed = files.len();
-    let all_symbols: Vec<AstSymbol> = files
-        .par_iter()
-        .filter_map(|(path, rel)| {
-            if fs::metadata(path).ok()?.len() > 512 * 1024 {
-                return None;
-            }
-            let content = fs::read_to_string(path).ok()?;
-            let (_, _, syms) = extract_ast_symbols(rel, &content);
-            Some(syms)
+    let Ok(mut cache) = workspace_symbol_cache().lock() else {
+        return WorkspaceSymbolResponse {
+            ok: false,
+            error: Some("workspace symbol cache lock poisoned".into()),
+            files_indexed,
+            total_symbols: 0,
+            symbols: Vec::new(),
+        };
+    };
+    if !cache.contains_key(&root) && cache.len() >= 4 {
+        cache.clear();
+    }
+    let indexed = cache.entry(root.clone()).or_default();
+    let refresh: Vec<_> = files
+        .iter()
+        .filter(|(_, rel, stamp)| {
+            indexed
+                .get(rel)
+                .map_or(true, |cached| cached.stamp != *stamp)
         })
-        .flatten()
+        .cloned()
         .collect();
+    let refreshed: Vec<(String, IndexedSource)> = refresh
+        .par_iter()
+        .map(|(path, rel, stamp)| {
+            let symbols = if stamp.size <= 512 * 1024 {
+                fs::read_to_string(path)
+                    .map(|content| extract_ast_symbols(rel, &content).2)
+                    .unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            (
+                rel.clone(),
+                IndexedSource {
+                    stamp: *stamp,
+                    symbols,
+                },
+            )
+        })
+        .collect();
+    for (rel, source) in refreshed {
+        indexed.insert(rel, source);
+    }
+
+    let current_files: std::collections::HashSet<&str> =
+        files.iter().map(|(_, rel, _)| rel.as_str()).collect();
+    indexed.retain(|rel, _| current_files.contains(rel.as_str()));
+    let mut all_symbols: Vec<AstSymbol> = Vec::new();
+    for (_, rel, _) in &files {
+        if let Some(source) = indexed.get(rel) {
+            all_symbols.extend(source.symbols.iter().cloned());
+        }
+    }
 
     let total_symbols = all_symbols.len();
     let kind_filter = req.kind.as_deref().map(|k| k.trim().to_ascii_lowercase());

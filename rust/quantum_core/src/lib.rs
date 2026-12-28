@@ -1114,6 +1114,64 @@ final myServiceProvider = Provider((ref) => MyService());
     }
 
     #[test]
+    fn test_workspace_symbol_index_scale_and_incremental_updates() {
+        for file_count in [100, 1_000] {
+            let dir = make_temp_dir(&format!("symbol-scale-{file_count}"));
+            for idx in 0..file_count {
+                let path = dir.join(format!("src_{idx:05}.dart"));
+                fs::write(
+                    path,
+                    format!("class ScaleSymbol{idx} {{\n  void execute() {{}}\n}}\n"),
+                )
+                .unwrap();
+            }
+
+            let request = || ast::WorkspaceSymbolRequest {
+                workspace: dir.to_string_lossy().to_string(),
+                query: "Symbol".into(),
+                kind: Some("class".into()),
+                limit: 1_100,
+            };
+            let cold_started = Instant::now();
+            let cold = ast::run_index_workspace_symbols(request());
+            let cold_elapsed = cold_started.elapsed();
+            let warm_started = Instant::now();
+            let warm = ast::run_index_workspace_symbols(request());
+            let warm_elapsed = warm_started.elapsed();
+
+            assert!(cold.ok, "{:?}", cold.error);
+            assert_eq!(cold.files_indexed, file_count);
+            assert_eq!(cold.total_symbols, file_count * 2);
+            assert_eq!(warm.total_symbols, file_count * 2);
+            assert_eq!(warm.symbols.len(), file_count);
+
+            let changed = dir.join("src_00000.dart");
+            fs::write(
+                &changed,
+                "class IncrementallyUpdatedSymbol {\n  void execute() {}\n}\n",
+            )
+            .unwrap();
+            let updated = ast::run_index_workspace_symbols(request());
+            assert!(updated
+                .symbols
+                .iter()
+                .any(|s| s.name == "IncrementallyUpdatedSymbol"));
+
+            fs::remove_file(dir.join(format!("src_{:05}.dart", file_count - 1))).unwrap();
+            let removed = ast::run_index_workspace_symbols(request());
+            assert_eq!(removed.files_indexed, file_count - 1);
+            assert_eq!(removed.total_symbols, (file_count - 1) * 2);
+
+            eprintln!(
+                "[SCALE BENCH] symbol index {file_count} files: cold={}ms warm={}ms",
+                cold_elapsed.as_millis(),
+                warm_elapsed.as_millis(),
+            );
+            fs::remove_dir_all(dir).unwrap();
+        }
+    }
+
+    #[test]
     fn test_intel_semantic_search_repo_map_and_replace_symbol() {
         let dir = make_temp_dir("intel");
         fs::create_dir_all(dir.join("lib")).unwrap();
