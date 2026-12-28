@@ -118,8 +118,7 @@ class LocalOpenAiServer {
     }
 
     final safePort = port.clamp(1024, 65535);
-    final effectiveKey =
-        bindAll ? ensureApiKey(apiKey) : ((apiKey?.trim().isNotEmpty ?? false) ? apiKey!.trim() : null);
+    final effectiveKey = ensureApiKey(apiKey);
 
     try {
       final host = bindAll ? await _reachableIpv4Address() : null;
@@ -174,7 +173,8 @@ class LocalOpenAiServer {
 
   Future<void> _handle(HttpRequest request) async {
     try {
-      _addCorsHeaders(request.response);
+      // Do not expose browser CORS. The loopback/LAN API is intended for
+      // native clients and requires Authorization for protected /v1 routes.
       if (request.method == 'OPTIONS') {
         request.response.statusCode = HttpStatus.noContent;
         await request.response.close();
@@ -744,15 +744,6 @@ class LocalOpenAiServer {
     request.response.headers.contentType = ContentType.json;
     request.response.write(jsonEncode(body));
     await request.response.close();
-  }
-
-  void _addCorsHeaders(HttpResponse response) {
-    response.headers.set('Access-Control-Allow-Origin', '*');
-    response.headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    response.headers.set(
-      'Access-Control-Allow-Headers',
-      'Authorization, Content-Type',
-    );
   }
 
   Future<void> _deleteFiles(List<File> files) async {

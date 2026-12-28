@@ -29,6 +29,7 @@ import 'package:quantum_ide/features/providers/data/gemini_quota_service.dart';
 import 'package:quantum_ide/features/providers/data/sse_parser.dart';
 import 'package:quantum_ide/features/providers/data/openai_responses_provider.dart';
 import 'package:quantum_ide/features/providers/domain/ai_provider.dart';
+import 'package:quantum_ide/features/local_models/data/local_openai_server_io.dart';
 
 class _FakeSseAdapter implements HttpClientAdapter {
   _FakeSseAdapter(this.ssePayload);
@@ -192,6 +193,19 @@ void main() {
         ),
         isTrue,
       );
+    });
+  });
+
+  group('LocalOpenAiServer security', () {
+    test('always generates or preserves an API key', () {
+      final server = LocalOpenAiServer.instance;
+      server.updateApiKey(null);
+      final generated = server.ensureApiKey();
+      expect(generated, startsWith('qide-'));
+      expect(server.ensureApiKey(), generated);
+      server.updateApiKey(' test-key ');
+      expect(server.ensureApiKey('test-key'), 'test-key');
+      server.updateApiKey(null);
     });
   });
 

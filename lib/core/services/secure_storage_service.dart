@@ -26,11 +26,12 @@ class SecureStorageService {
   final Map<String, String> _memoryCache = {};
 
   Future<void> store(String key, String value) async {
-    _memoryCache[key] = value;
     try {
       await _storage.write(key: key, value: value);
+      _memoryCache[key] = value;
     } catch (e) {
-      debugPrint('SecureStorageService write error: $e');
+      _memoryCache.remove(key);
+      throw Exception('Failed to store secret "$key" in secure storage: $e');
     }
   }
 

@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
+import 'package:quantum_ide/core/services/workspace_path_resolver.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/features/editor/utils/forge_controller_ext.dart';
 
@@ -161,6 +162,7 @@ class CollaborationService extends StateNotifier<CollaborationState> {
   HttpServer? _server;
   final Map<String, WebSocket> _clientSockets = {}; // Host mode: clientId -> socket
   WebSocket? _socketToHost; // Client mode
+  String? _sessionToken;
 
   // Cursor and layout notification triggers
   final CollaborationRepaintNotifier cursorRepaintNotifier = CollaborationRepaintNotifier();
@@ -259,11 +261,16 @@ class CollaborationService extends StateNotifier<CollaborationState> {
     
     try {
       _server = await HttpServer.bind(InternetAddress.anyIPv4, port);
+      final tokenBytes = List<int>.generate(
+        24,
+        (_) => Random.secure().nextInt(256),
+      );
+      _sessionToken = base64Url.encode(tokenBytes).replaceAll('=', '');
       state = state.copyWith(
         isHosting: true,
         isConnected: true,
         myId: 'host',
-        hostAddress: 'ws://127.0.0.1:$port',
+        hostAddress: 'ws://127.0.0.1:$port?token=$_sessionToken',
       );
 
       _server!.listen((HttpRequest request) {
@@ -271,6 +278,10 @@ class CollaborationService extends StateNotifier<CollaborationState> {
           WebSocketTransformer.upgrade(request).then((socket) {
             _handleHostIncomingClient(socket);
           });
+        } else {
+          request.response
+            ..statusCode = HttpStatus.notFound
+            ..close();
         }
       });
       
@@ -284,19 +295,32 @@ class CollaborationService extends StateNotifier<CollaborationState> {
 
   void _handleHostIncomingClient(WebSocket socket) {
     final clientId = _uuid.v4();
-    _clientSockets[clientId] = socket;
+    var authenticated = false;
 
     socket.listen(
       (data) {
         try {
           final message = jsonDecode(data as String) as Map<String, dynamic>;
+          if (!authenticated) {
+            if (message['type'] != 'join' ||
+                message['token'] != _sessionToken) {
+              socket.close();
+              return;
+            }
+            authenticated = true;
+            _clientSockets[clientId] = socket;
+          }
           _processMessageAsHost(clientId, message);
         } catch (e) {
           debugPrint('Host failed parsing client message: $e');
         }
       },
-      onDone: () => _handleHostClientDisconnect(clientId),
-      onError: (e) => _handleHostClientDisconnect(clientId),
+      onDone: () {
+        if (authenticated) _handleHostClientDisconnect(clientId);
+      },
+      onError: (Object _) {
+        if (authenticated) _handleHostClientDisconnect(clientId);
+      },
     );
   }
 
@@ -326,11 +350,30 @@ class CollaborationService extends StateNotifier<CollaborationState> {
     
     // Address cleanup
     String wsUrl = address.trim();
+    String? sessionToken;
+    Uri? uri;
+    try {
+      uri = Uri.parse(wsUrl.startsWith('ws://') || wsUrl.startsWith('wss://')
+          ? wsUrl
+          : 'ws://$wsUrl');
+      sessionToken = uri.queryParameters['token'];
+      if (!uri.hasPort) {
+        uri = uri.replace(port: 9090);
+      }
+      wsUrl = uri.toString();
+    } catch (_) {}
     if (!wsUrl.startsWith('ws://') && !wsUrl.startsWith('wss://')) {
       wsUrl = 'ws://$wsUrl';
     }
-    if (!wsUrl.contains(':')) {
+    if (uri == null && !wsUrl.contains(':')) {
       wsUrl = '$wsUrl:9090';
+    }
+    if (sessionToken == null || sessionToken.isEmpty) {
+      _addSystemChat(
+        'Session token is missing.',
+        translationKey: 'collabConnectError',
+      );
+      return;
     }
 
     try {
@@ -357,6 +400,7 @@ class CollaborationService extends StateNotifier<CollaborationState> {
       // Send initial handshake
       _socketToHost!.add(jsonEncode({
         'type': 'join',
+        'token': sessionToken,
         'name': state.localUserName,
         'color': state.localUserColor.toARGB32().toString(),
       }));
@@ -378,6 +422,7 @@ class CollaborationService extends StateNotifier<CollaborationState> {
   Future<void> stopAll() async {
     _server?.close(force: true);
     _server = null;
+    _sessionToken = null;
 
     for (final socket in _clientSockets.values) {
       socket.close();
@@ -407,7 +452,8 @@ class CollaborationService extends StateNotifier<CollaborationState> {
   void initializeFileSync(String absolutePath, String content) {
     final workspacePath = ref.read(workspaceProvider).currentPath;
     if (workspacePath == null) return;
-    final relativePath = p.relative(absolutePath, from: workspacePath);
+    final relativePath = _safeRelativePath(workspacePath, absolutePath);
+    if (relativePath == null) return;
 
     _lastSyncedText[relativePath] = content;
 
@@ -426,7 +472,8 @@ class CollaborationService extends StateNotifier<CollaborationState> {
 
     final workspacePath = ref.read(workspaceProvider).currentPath;
     if (workspacePath == null) return;
-    final relativePath = p.relative(absolutePath, from: workspacePath);
+    final relativePath = _safeRelativePath(workspacePath, absolutePath);
+    if (relativePath == null) return;
 
     final lastText = _lastSyncedText[relativePath] ?? '';
     if (lastText == currentText) return;
@@ -456,7 +503,8 @@ class CollaborationService extends StateNotifier<CollaborationState> {
 
     final workspacePath = ref.read(workspaceProvider).currentPath;
     if (workspacePath == null) return;
-    final relativePath = p.relative(absolutePath, from: workspacePath);
+    final relativePath = _safeRelativePath(workspacePath, absolutePath);
+    if (relativePath == null) return;
 
     _sendBroadcast({
       'type': 'cursor',
@@ -821,10 +869,25 @@ class CollaborationService extends StateNotifier<CollaborationState> {
 
   // --- Document Application & Sync Actions ---
 
+  String? _safeRelativePath(String workspacePath, String absolutePath) {
+    try {
+      final resolver = WorkspacePathResolver(workspacePath);
+      final safeAbsolute = resolver.toHostPath(absolutePath);
+      return resolver.toRelativePath(safeAbsolute);
+    } on WorkspacePathException {
+      return null;
+    }
+  }
+
   Future<void> _sendHostFileSync(String clientId, String relativePath) async {
     final workspacePath = ref.read(workspaceProvider).currentPath;
     if (workspacePath == null) return;
-    final absolutePath = p.join(workspacePath, relativePath);
+    String absolutePath;
+    try {
+      absolutePath = WorkspacePathResolver(workspacePath).toHostPath(relativePath);
+    } on WorkspacePathException {
+      return;
+    }
 
     String content = '';
     // Check if open in host editor
@@ -849,7 +912,12 @@ class CollaborationService extends StateNotifier<CollaborationState> {
   void _applyFullFileSync(String relativePath, String content) {
     final workspacePath = ref.read(workspaceProvider).currentPath;
     if (workspacePath == null) return;
-    final absolutePath = p.join(workspacePath, relativePath);
+    String absolutePath;
+    try {
+      absolutePath = WorkspacePathResolver(workspacePath).toHostPath(relativePath);
+    } on WorkspacePathException {
+      return;
+    }
 
     _isApplyingRemoteChange = true;
     _lastSyncedText[relativePath] = content;
@@ -954,7 +1022,12 @@ class CollaborationService extends StateNotifier<CollaborationState> {
   void _applyTextPatch(String relativePath, String patchText) {
     final workspacePath = ref.read(workspaceProvider).currentPath;
     if (workspacePath == null) return;
-    final absolutePath = p.join(workspacePath, relativePath);
+    String absolutePath;
+    try {
+      absolutePath = WorkspacePathResolver(workspacePath).toHostPath(relativePath);
+    } on WorkspacePathException {
+      return;
+    }
 
     _isApplyingRemoteChange = true;
     

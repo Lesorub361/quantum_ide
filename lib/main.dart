@@ -32,7 +32,14 @@ void main() {
 
       // One SharedPreferences instance for QuantumIDE and the embedded
       // PocketStrike workstation (both read it through sharedPreferencesProvider).
-      final prefs = await SharedPreferences.getInstance();
+      SharedPreferences prefs;
+      try {
+        prefs = await SharedPreferences.getInstance();
+      } catch (error, stack) {
+        _recordError(error, stack, 'SharedPreferences init');
+        SharedPreferences.setMockInitialValues(const {});
+        prefs = await SharedPreferences.getInstance();
+      }
 
       // Global error handlers
       FlutterError.onError = (FlutterErrorDetails details) {
