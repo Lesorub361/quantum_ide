@@ -32,8 +32,7 @@ class CrashReport {
   bool get hasCrash => findings.isNotEmpty;
 
   String format({int maxFindings = 4}) {
-    final b = StringBuffer()
-      ..writeln('Crash analysis ($totalLines log lines, $errorLines error-level).');
+    final b = StringBuffer()..writeln('Crash analysis ($totalLines log lines, $errorLines error-level).');
     if (findings.isEmpty) {
       b.writeln('No crash, ANR or fatal error found in this log.');
       return b.toString().trimRight();
@@ -148,17 +147,14 @@ class CrashAnalyzer {
         final block = <String>[];
         for (var j = i + 1; j < lines.length && block.length < 80; j++) {
           final l = _strip(lines[j]);
-          if (l.contains('FATAL EXCEPTION') ||
-              (l.isEmpty && block.isNotEmpty && block.length > 3)) {
+          if (l.contains('FATAL EXCEPTION') || (l.isEmpty && block.isNotEmpty && block.length > 3)) {
             break;
           }
           block.add(l);
         }
         final text = block.join('\n');
         final excLine = block.firstWhere(
-          (l) => RegExp(r'^[\w.$]+(Exception|Error)\b').hasMatch(l) ||
-              l.contains('Exception:') ||
-              l.contains('Error:'),
+          (l) => RegExp(r'^[\w.$]+(Exception|Error)\b').hasMatch(l) || l.contains('Exception:') || l.contains('Error:'),
           orElse: () => block.isEmpty ? 'Unknown fatal exception' : block.first,
         );
         final causedBy = block.where((l) => l.startsWith('Caused by:')).toList();
@@ -223,12 +219,12 @@ class CrashAnalyzer {
           block.add(_strip(lines[j]));
         }
         final msg = block.skip(1).firstWhere(
-          (l) => l.trim().isNotEmpty && !l.startsWith('═'),
-          orElse: () => '',
-        );
+              (l) => l.trim().isNotEmpty && !l.startsWith('═'),
+              orElse: () => '',
+            );
         final frames = [
           for (final l in block)
-            if (RegExp(r'^#\d+\s').hasMatch(l) && !l.contains('dart:') && !l.contains('package:flutter/'))
+            if (RegExp(r'^#\d+\s').hasMatch(l) && !RegExp(r'\((?:dart:|package:flutter/)').hasMatch(l))
               l.replaceFirst(RegExp(r'^#\d+\s+'), ''),
         ];
         findings.add(CrashFinding(

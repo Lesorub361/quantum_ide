@@ -48,8 +48,7 @@ class LocalMcpServer {
   bool get isRunning => _server != null;
   String? get token => _token;
   int? get port => _server?.port;
-  Uri? get endpoint =>
-      _server == null ? null : Uri.parse('http://127.0.0.1:${_server!.port}/mcp');
+  Uri? get endpoint => _server == null ? null : Uri.parse('http://127.0.0.1:${_server!.port}/mcp');
 
   static String generateToken() {
     final rnd = math.Random.secure();
@@ -103,24 +102,30 @@ class LocalMcpServer {
   Future<void> _handle(HttpRequest req) async {
     final res = req.response;
     try {
-      if (req.uri.path != '/mcp') return _reply(res, 404, {'error': 'not found'});
-      if (!_originAllowed(req)) return _reply(res, 403, {'error': 'forbidden origin'});
+      if (req.uri.path != '/mcp') {
+        return await _reply(res, 404, {'error': 'not found'});
+      }
+      if (!_originAllowed(req)) {
+        return await _reply(res, 403, {'error': 'forbidden origin'});
+      }
       final auth = req.headers.value('authorization') ?? '';
       final expected = 'Bearer ${_token ?? ''}';
       if (_token == null || !_constantTimeEquals(auth, expected)) {
         res.headers.set('WWW-Authenticate', 'Bearer');
-        return _reply(res, 401, {'error': 'unauthorized'});
+        return await _reply(res, 401, {'error': 'unauthorized'});
       }
       if (req.method != 'POST') {
-        return _reply(res, 405, {'error': 'use POST'});
+        return await _reply(res, 405, {'error': 'use POST'});
       }
       final text = await utf8.decoder.bind(req).join();
-      if (text.length > 1024 * 1024) return _reply(res, 413, {'error': 'too large'});
+      if (text.length > 1024 * 1024) {
+        return await _reply(res, 413, {'error': 'too large'});
+      }
       Object? decoded;
       try {
         decoded = jsonDecode(text);
       } on FormatException {
-        return _reply(res, 400, _error(null, -32700, 'Parse error'));
+        return await _reply(res, 400, _error(null, -32700, 'Parse error'));
       }
       if (decoded is List) {
         final out = <Object?>[];
@@ -128,12 +133,12 @@ class LocalMcpServer {
           final r = await _dispatch(item);
           if (r != null) out.add(r);
         }
-        if (out.isEmpty) return _reply(res, 202, null);
-        return _reply(res, 200, out);
+        if (out.isEmpty) return await _reply(res, 202, null);
+        return await _reply(res, 200, out);
       }
       final r = await _dispatch(decoded);
-      if (r == null) return _reply(res, 202, null);
-      return _reply(res, 200, r);
+      if (r == null) return await _reply(res, 202, null);
+      return await _reply(res, 200, r);
     } catch (e) {
       try {
         await _reply(res, 500, _error(null, -32603, 'Internal error'));
@@ -142,10 +147,10 @@ class LocalMcpServer {
   }
 
   Map<String, Object?> _error(Object? id, int code, String message) => {
-    'jsonrpc': '2.0',
-    'id': id,
-    'error': {'code': code, 'message': message},
-  };
+        'jsonrpc': '2.0',
+        'id': id,
+        'error': {'code': code, 'message': message},
+      };
 
   /// Returns the JSON-RPC response, or null for notifications.
   Future<Map<String, Object?>?> _dispatch(Object? msg) async {
@@ -154,9 +159,7 @@ class LocalMcpServer {
     final method = msg['method'];
     if (method is! String) return _error(id, -32600, 'Invalid Request');
     final isNotification = !msg.containsKey('id');
-    final params = msg['params'] is Map
-        ? Map<String, Object?>.from(msg['params'] as Map)
-        : <String, Object?>{};
+    final params = msg['params'] is Map ? Map<String, Object?>.from(msg['params'] as Map) : <String, Object?>{};
 
     Map<String, Object?> ok(Object? result) => {'jsonrpc': '2.0', 'id': id, 'result': result};
 
@@ -164,10 +167,11 @@ class LocalMcpServer {
       case 'initialize':
         return ok({
           'protocolVersion': protocolVersion,
-          'capabilities': {'tools': {'listChanged': false}},
+          'capabilities': {
+            'tools': {'listChanged': false}
+          },
           'serverInfo': {'name': serverName, 'version': serverVersion},
-          'instructions':
-              'Read-only QuantumIDE tools. Paths are relative to the open workspace.',
+          'instructions': 'Read-only QuantumIDE tools. Paths are relative to the open workspace.',
         });
       case 'ping':
         return ok(<String, Object?>{});
@@ -192,9 +196,8 @@ class LocalMcpServer {
           }
         }
         if (tool == null) return _error(id, -32602, 'Unknown tool: $name');
-        final args = params['arguments'] is Map
-            ? Map<String, Object?>.from(params['arguments'] as Map)
-            : <String, Object?>{};
+        final args =
+            params['arguments'] is Map ? Map<String, Object?>.from(params['arguments'] as Map) : <String, Object?>{};
         try {
           final out = await tool.handler(args).timeout(const Duration(seconds: 60));
           return ok({
