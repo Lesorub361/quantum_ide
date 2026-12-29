@@ -318,7 +318,7 @@ class CodeSymbolIndex {
     if (target.isEmpty) return const [];
 
     if (QuantumCoreBridge.instance.isAvailable) {
-      final grepRes = await QuantumCoreBridge.instance.grep(
+      final grepRes = await QuantumCoreBridge.instance.grepPacked(
         workspace: workspace,
         query: target,
         isRegex: false,

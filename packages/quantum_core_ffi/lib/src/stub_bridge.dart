@@ -480,4 +480,49 @@ class QuantumCoreBridge {
     String prefix = '',
     int limit = 200,
   }) => null;
+
+  Future<bool> redbPut({
+    required String dbPath,
+    required String key,
+    required String value,
+  }) async => false;
+
+  Future<String?> redbGet({
+    required String dbPath,
+    required String key,
+  }) async => null;
+
+  Future<bool> redbDelete({
+    required String dbPath,
+    required String key,
+  }) async => false;
+
+  Future<List<String>?> redbList({
+    required String dbPath,
+    String prefix = '',
+    int limit = 200,
+  }) async => null;
+
+  // ── Virtual 1M+ Token Infinite Context Engine ─────────────────────────────
+
+  Future<Map<String, dynamic>?> infiniteCtxRemember({
+    required String dbPath,
+    required String workspace,
+    String kind = 'note',
+    required String text,
+  }) async => null;
+
+  Future<Map<String, dynamic>?> infiniteCtxQuery({
+    required String dbPath,
+    required String workspace,
+    required String query,
+    int maxTokens = 1400,
+    int maxMemories = 6,
+    int maxCodeHits = 12,
+  }) async => null;
+
+  Future<Map<String, dynamic>?> infiniteCtxStats({
+    required String dbPath,
+    String workspace = '',
+  }) async => null;
 }

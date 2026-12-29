@@ -1216,7 +1216,13 @@ class LocalAIProvider implements AIProvider {
             workspaceRoot = ws;
           }
         }
-        final mapIdx = m.content.indexOf('[WORKSPACE REPO MAP');
+        var mapIdx = m.content.indexOf('[PERSISTENT PROJECT MAP');
+        if (mapIdx == -1) {
+          mapIdx = m.content.indexOf('[PROJECT MAP');
+        }
+        if (mapIdx == -1) {
+          mapIdx = m.content.indexOf('[WORKSPACE REPO MAP');
+        }
         if (mapIdx != -1) {
           final afterHeader = m.content.indexOf('\n', mapIdx);
           if (afterHeader != -1) {

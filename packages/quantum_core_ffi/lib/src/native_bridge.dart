@@ -582,6 +582,48 @@ class _PersistentRustWorker {
           args[0] as String,
           (bb, p) => bb.qc_project_graph_refresh_json(p),
         );
+      case 'infiniteCtxRemember':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_infinite_ctx_remember_json(p),
+        );
+      case 'infiniteCtxQuery':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_infinite_ctx_query_json(p),
+        );
+      case 'redbPut':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_redb_put_json(p),
+        );
+      case 'redbGet':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_redb_get_json(p),
+        );
+      case 'redbDelete':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_redb_delete_json(p),
+        );
+      case 'redbList':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_redb_list_json(p),
+        );
+      case 'infiniteCtxStats':
+        return _callOneArgWith(
+          b,
+          args[0] as String,
+          (bb, p) => bb.qc_infinite_ctx_stats_json(p),
+        );
       default:
         return null;
     }
@@ -2405,6 +2447,156 @@ class QuantumCoreBridge {
       final j = jsonDecode(raw) as Map<String, dynamic>;
       if (j['ok'] != true) return null;
       return [for (final k in (j['keys'] as List? ?? const [])) k.toString()];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Off-thread ACID put into `redb` (never blocks UI thread).
+  Future<bool> redbPut({
+    required String dbPath,
+    required String key,
+    required String value,
+  }) async {
+    if (!isAvailable) return false;
+    try {
+      final payload = jsonEncode({'db_path': dbPath, 'key': key, 'value': value});
+      final raw = await _getComputeWorker().request<String>('redbPut', [payload]);
+      if (raw == null) return false;
+      return (jsonDecode(raw) as Map<String, dynamic>)['ok'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Off-thread ACID get from `redb` (never blocks UI thread).
+  Future<String?> redbGet({
+    required String dbPath,
+    required String key,
+  }) async {
+    if (!isAvailable) return null;
+    try {
+      final payload = jsonEncode({'db_path': dbPath, 'key': key});
+      final raw = await _getComputeWorker().request<String>('redbGet', [payload]);
+      if (raw == null) return null;
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      if (j['ok'] == true && j['found'] == true) {
+        return j['value']?.toString();
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Off-thread ACID delete from `redb`.
+  Future<bool> redbDelete({
+    required String dbPath,
+    required String key,
+  }) async {
+    if (!isAvailable) return false;
+    try {
+      final payload = jsonEncode({'db_path': dbPath, 'key': key});
+      final raw = await _getComputeWorker().request<String>('redbDelete', [payload]);
+      if (raw == null) return false;
+      return (jsonDecode(raw) as Map<String, dynamic>)['ok'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Off-thread prefix key listing from `redb`.
+  Future<List<String>?> redbList({
+    required String dbPath,
+    String prefix = '',
+    int limit = 200,
+  }) async {
+    if (!isAvailable) return null;
+    try {
+      final payload = jsonEncode({
+        'db_path': dbPath,
+        'prefix': prefix,
+        'limit': limit,
+      });
+      final raw = await _getComputeWorker().request<String>('redbList', [payload]);
+      if (raw == null) return null;
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      if (j['ok'] != true) return null;
+      return [for (final k in (j['keys'] as List? ?? const [])) k.toString()];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ── Virtual 1M+ Token Infinite Context Engine ─────────────────────────────
+
+  Future<Map<String, dynamic>?> infiniteCtxRemember({
+    required String dbPath,
+    required String workspace,
+    String kind = 'note',
+    required String text,
+  }) async {
+    if (!isAvailable || text.trim().isEmpty) return null;
+    final payload = jsonEncode({
+      'db_path': dbPath,
+      'workspace': workspace,
+      'kind': kind,
+      'text': text,
+    });
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'infiniteCtxRemember',
+        [payload],
+      );
+      if (raw == null) return null;
+      return jsonDecode(raw) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> infiniteCtxQuery({
+    required String dbPath,
+    required String workspace,
+    required String query,
+    int maxTokens = 1400,
+    int maxMemories = 6,
+    int maxCodeHits = 12,
+  }) async {
+    if (!isAvailable || query.trim().isEmpty) return null;
+    final payload = jsonEncode({
+      'db_path': dbPath,
+      'workspace': workspace,
+      'query': query,
+      'max_tokens': maxTokens,
+      'max_memories': maxMemories,
+      'max_code_hits': maxCodeHits,
+    });
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'infiniteCtxQuery',
+        [payload],
+      );
+      if (raw == null) return null;
+      return jsonDecode(raw) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> infiniteCtxStats({
+    required String dbPath,
+    String workspace = '',
+  }) async {
+    if (!isAvailable) return null;
+    final payload = jsonEncode({'db_path': dbPath, 'workspace': workspace});
+    try {
+      final raw = await _getComputeWorker().request<String>(
+        'infiniteCtxStats',
+        [payload],
+      );
+      if (raw == null) return null;
+      return jsonDecode(raw) as Map<String, dynamic>;
     } catch (_) {
       return null;
     }

@@ -185,10 +185,43 @@ pub fn invalidate_workspace(workspace: &str) {
     }
 }
 
+#[inline]
+fn is_word_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
+fn resolve_dir_prefix(root: &Path, canonical: &Path, raw_dir: Option<&str>) -> Option<Option<String>> {
+    let d = match raw_dir {
+        Some(s) if !s.trim().is_empty() => s.trim(),
+        _ => return Some(None),
+    };
+    let p = Path::new(d);
+    let rel = if p.is_absolute() {
+        let p_canon = fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+        if let Ok(r) = p_canon.strip_prefix(canonical) {
+            r.to_path_buf()
+        } else if let Ok(r) = p.strip_prefix(root) {
+            r.to_path_buf()
+        } else {
+            return None; // Outside indexed workspace; fall back to run_grep.
+        }
+    } else {
+        p.to_path_buf()
+    };
+    let s = rel
+        .to_string_lossy()
+        .replace('\\', "/")
+        .trim_matches('/')
+        .to_string();
+    if s.is_empty() || s == "." {
+        Some(None)
+    } else {
+        Some(Some(s))
+    }
+}
+
 pub fn can_use_trigram(req: &GrepRequest) -> bool {
     !req.is_regex
-        && !req.whole_word
-        && req.directory.as_deref().is_none_or(|d| d.trim().is_empty())
         && req.glob.as_deref().is_none_or(|g| g.trim().is_empty())
         && req.query.len() >= 3
         && req.query.is_ascii()
@@ -203,6 +236,8 @@ pub fn search_literal(req: &GrepRequest) -> Option<(usize, usize, bool, Vec<Grep
         return None;
     }
     let canonical = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let dir_prefix = resolve_dir_prefix(root, &canonical, req.directory.as_deref())?;
+    let dir_prefix_slash = dir_prefix.as_ref().map(|d| format!("{d}/"));
 
     // Build if missing or older than TTL (keeps repeated keystrokes at ~1–3 ms!).
     let needs_build = {
@@ -264,12 +299,18 @@ pub fn search_literal(req: &GrepRequest) -> Option<(usize, usize, bool, Vec<Grep
     let finder = memchr::memmem::Finder::new(&query_bytes);
     let q_len = query_bytes.len();
     let case_sensitive = req.case_sensitive;
+    let whole_word = req.whole_word;
     let max_matches = req.max_matches;
 
     let mut groups: Vec<GrepFileGroup> = candidates
         .par_iter()
         .filter_map(|&doc_id| {
             let doc = &idx.docs[doc_id as usize];
+            if let (Some(dp), Some(dps)) = (&dir_prefix, &dir_prefix_slash) {
+                if doc.rel_path != *dp && !doc.rel_path.starts_with(dps.as_str()) {
+                    return None;
+                }
+            }
             let _ = (doc.mtime_nanos, doc.size_bytes);
             let raw_str = std::str::from_utf8(&doc.content).ok()?;
             let hay_owned;
@@ -291,6 +332,15 @@ pub fn search_literal(req: &GrepRequest) -> Option<(usize, usize, bool, Vec<Grep
                     break;
                 };
                 let abs = pos + rel;
+                if whole_word {
+                    let left_ok = abs == 0 || !is_word_byte(doc.content[abs - 1]);
+                    let right_ok = abs + q_len >= doc.content.len()
+                        || !is_word_byte(doc.content[abs + q_len]);
+                    if !left_ok || !right_ok {
+                        pos = abs + 1;
+                        continue;
+                    }
+                }
                 // Advance line counter incrementally (O(1) amortized).
                 for (off, &b) in doc.content[scanned_to..abs].iter().enumerate() {
                     if b == b'\n' {
@@ -403,11 +453,41 @@ mod tests {
 
         // Case-sensitive miss
         let req_cs = GrepRequest {
+            workspace: dir.to_string_lossy().to_string(),
+            query: "quantumrocket".to_string(),
+            is_regex: false,
             case_sensitive: true,
-            ..req
+            whole_word: false,
+            directory: None,
+            glob: None,
+            max_matches: 100,
+            max_files: 100,
         };
         let (_, total_cs, _, _) = search_literal(&req_cs).unwrap();
         assert_eq!(total_cs, 0);
+
+        // Whole-word match inside subdirectory
+        let sub = dir.join("sub");
+        fs::create_dir_all(&sub).unwrap();
+        fs::write(sub.join("c.dart"), "final rocket = 1;\nfinal rocketShip = 2;\n").unwrap();
+        invalidate_workspace(&dir.to_string_lossy());
+
+        let req_ww = GrepRequest {
+            workspace: dir.to_string_lossy().to_string(),
+            query: "rocket".to_string(),
+            is_regex: false,
+            case_sensitive: false,
+            whole_word: true,
+            directory: Some(sub.to_string_lossy().to_string()),
+            glob: None,
+            max_matches: 100,
+            max_files: 100,
+        };
+        let (_, total_ww, _, groups_ww) = search_literal(&req_ww).unwrap();
+        assert_eq!(total_ww, 1);
+        assert_eq!(groups_ww.len(), 1);
+        assert_eq!(groups_ww[0].relative_path, "sub/c.dart");
+        assert_eq!(groups_ww[0].matches[0].line, 1);
 
         invalidate_workspace(&dir.to_string_lossy());
         let _ = fs::remove_dir_all(&dir);

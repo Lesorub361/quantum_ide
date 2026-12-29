@@ -11,6 +11,7 @@ pub mod git_engine;
 pub mod highlight;
 pub mod hnsw_index;
 pub mod image_ops;
+pub mod infinite_context;
 pub mod intel;
 pub mod mmap_cache;
 pub mod project_graph;
@@ -1218,6 +1219,53 @@ pub unsafe extern "C" fn qc_redb_list_json(request_json: *const c_char) -> *mut 
         match serde_json::from_str::<redb_store::RedbListRequest>(raw) {
             Ok(req) => json_ok(&redb_store::run_redb_list(req)),
             Err(e) => json_err(&format!("Invalid redb list JSON: {e}")),
+        }
+    })
+}
+
+// ── Virtual 1M+ Token Infinite Context Engine (redb + HNSW + Trigram + mmap) ─
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_infinite_ctx_remember_json(
+    request_json: *const c_char,
+) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<infinite_context::RememberRequest>(raw) {
+            Ok(req) => json_ok(&infinite_context::run_remember(req)),
+            Err(e) => json_err(&format!("Invalid infinite ctx remember JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_infinite_ctx_query_json(
+    request_json: *const c_char,
+) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<infinite_context::InfiniteQueryRequest>(raw) {
+            Ok(req) => json_ok(&infinite_context::run_infinite_query(req)),
+            Err(e) => json_err(&format!("Invalid infinite ctx query JSON: {e}")),
+        }
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn qc_infinite_ctx_stats_json(
+    request_json: *const c_char,
+) -> *mut c_char {
+    ffi_guard(|| {
+        let Some(raw) = cstr_to_str(request_json) else {
+            return json_err("request_json is null or invalid UTF-8");
+        };
+        match serde_json::from_str::<infinite_context::InfiniteStatsRequest>(raw) {
+            Ok(req) => json_ok(&infinite_context::run_infinite_stats(req)),
+            Err(e) => json_err(&format!("Invalid infinite ctx stats JSON: {e}")),
         }
     })
 }

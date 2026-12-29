@@ -37,6 +37,8 @@ import 'package:quantum_ide/core/utils/path_mapper.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/code_symbol_index.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_learned_rules.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_next_gen_tools.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/infinite_context_service.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/project_graph_index.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_pro_suite_tools.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_tool_catalog.dart';
 import 'package:quantum_ide/features/git/data/secret_scanner.dart';
@@ -1592,11 +1594,46 @@ class RoxumAgenticTools {
     }
     final res = await _executeRaw(name, args);
     var output = sanitizeToolOutput(res.output);
-    if (res.success && beforeText != null && editPath != null) {
-      try {
-        final afterText = await File(editPath).readAsString();
-        output += _removedSymbolWarning(beforeText, afterText);
-      } catch (_) {}
+    if (res.success) {
+      const mutatingTools = {
+        'writeFile',
+        'createFile',
+        'write',
+        'write_file',
+        'editFile',
+        'edit',
+        'edit_file',
+        'multiEditFile',
+        'multiEdit',
+        'multiedit',
+        'insertAtLine',
+        'replaceAllInFile',
+        'deleteFile',
+        'renameFile',
+        'replaceSymbol',
+      };
+      if (mutatingTools.contains(name) && workspacePath.trim().isNotEmpty) {
+        ProjectGraphIndex.instance.scheduleBackgroundRefresh(workspacePath);
+        final rawTarget = (args['filePath'] ?? args['path'] ?? args['symbolName'])
+                ?.toString()
+                .trim() ??
+            '';
+        if (rawTarget.isNotEmpty) {
+          unawaited(
+            InfiniteContextService.instance.remember(
+              workspace: workspacePath,
+              kind: 'edit',
+              text: 'Agent ran $name on $rawTarget',
+            ),
+          );
+        }
+      }
+      if (beforeText != null && editPath != null) {
+        try {
+          final afterText = await File(editPath).readAsString();
+          output += _removedSymbolWarning(beforeText, afterText);
+        } catch (_) {}
+      }
     }
     return RoxumToolExecutionResult(success: res.success, output: output);
   }
@@ -1739,7 +1776,7 @@ class RoxumAgenticTools {
         case 'getPendingEditsForFile':
           return _getPendingEdits(args['filePath']?.toString());
         case 'gitStatus':
-          return await _runGitCommand('git status --short');
+          return await _runFastGitStatus();
         case 'gitDiff':
           final fp = args['filePath']?.toString().trim();
           if (fp != null && fp.isNotEmpty) {
@@ -1747,7 +1784,7 @@ class RoxumAgenticTools {
             // to eliminate shell injection on a read-only tool.
             final resolved = _resolvePath(fp);
             final rel = _relativePath(resolved);
-            return await _runGitCommand('git diff -- ${_shellQuote(rel)}');
+            return await _runFastGitDiff(resolved, rel);
           }
           return await _runGitCommand('git diff');
         case 'gitLog':
@@ -2620,6 +2657,72 @@ class RoxumAgenticTools {
       );
     }
     return await _runShell(command);
+  }
+
+  Future<RoxumToolExecutionResult> _runFastGitStatus() async {
+    final ws = workspacePath.trim();
+    if (ws.isEmpty) {
+      return const RoxumToolExecutionResult(
+        success: false,
+        output: 'Not a git repository.',
+      );
+    }
+    if (QuantumCoreBridge.instance.isAvailable) {
+      final st = await QuantumCoreBridge.instance.gitStatusFull(ws);
+      if (st != null && st.ok && st.isRepo && st.indexParsed) {
+        final lines = <String>[];
+        final entries = st.fileStatusCodes.entries.toList()
+          ..sort((a, b) => a.key.compareTo(b.key));
+        for (final e in entries) {
+          final code = e.value == '?' ? '??' : ' ${e.value}';
+          lines.add('$code ${e.key}');
+        }
+        return RoxumToolExecutionResult(
+          success: true,
+          output: lines.isEmpty ? '' : lines.join('\n'),
+        );
+      }
+      if (st != null && st.ok && !st.isRepo) {
+        return const RoxumToolExecutionResult(
+          success: false,
+          output: 'Not a git repository.',
+        );
+      }
+    }
+    return _runGitCommand('git status --short');
+  }
+
+  Future<RoxumToolExecutionResult> _runFastGitDiff(
+    String hostPath,
+    String relPath,
+  ) async {
+    final ws = workspacePath.trim();
+    if (ws.isNotEmpty && QuantumCoreBridge.instance.isAvailable) {
+      try {
+        final head = await QuantumCoreBridge.instance.gitHeadBlob(
+          workspace: ws,
+          relPath: relPath,
+        );
+        if (head != null && head.ok && head.found && !head.isBinary) {
+          final file = File(hostPath);
+          final current = await file.exists() ? await file.readAsString() : '';
+          final diffRes = await QuantumCoreBridge.instance.diff(
+            original: head.content ?? '',
+            current: current,
+            includeUnified: true,
+          );
+          if (diffRes != null && diffRes.ok) {
+            return RoxumToolExecutionResult(
+              success: true,
+              output: diffRes.unified ?? '',
+            );
+          }
+        }
+      } catch (_) {
+        // Fall through cleanly to CLI git diff (e.g. packed object / binary).
+      }
+    }
+    return _runGitCommand('git diff -- ${_shellQuote(relPath)}');
   }
 
   /// Resolves a path without the workspace sandbox (for registering sibling
@@ -4635,9 +4738,9 @@ class RoxumAgenticTools {
       );
     }
 
-    // Native Rust ripgrep fast-path (10-50x faster, runs off UI thread).
+    // Native Rust zero-JSON binary grep fast-path (trigram + memchr, off UI thread).
     if (QuantumCoreBridge.instance.isAvailable) {
-      var rust = await QuantumCoreBridge.instance.grep(
+      var rust = await QuantumCoreBridge.instance.grepPacked(
         workspace: workspacePath,
         query: query,
         isRegex: isRegex,
@@ -4657,7 +4760,7 @@ class RoxumAgenticTools {
           if (!isRegex && query.contains('|')) (query, true),
         ];
         for (final cand in retryCandidates) {
-          final retry = await QuantumCoreBridge.instance.grep(
+          final retry = await QuantumCoreBridge.instance.grepPacked(
             workspace: workspacePath,
             query: cand.$1,
             isRegex: cand.$2,

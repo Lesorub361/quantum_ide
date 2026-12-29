@@ -37,6 +37,7 @@ import 'package:quantum_ide/features/ai_assistant/roxum/cli_agent_config.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/cli_mcp_importer.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/code_symbol_index.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/diff_hunk_service.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/infinite_context_service.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/mission_engine.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/project_graph_index.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/provider_circuit_breaker.dart';
@@ -602,8 +603,18 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   bool _budgetWasExhausted = false;
   int _activeRunToken = 0;
   bool _sessionsDirty = false;
+  final Set<String> _dirtySessionIds = {};
+  final Set<String> _deletedSessionIds = {};
+  bool _sessionOrderDirty = false;
   bool _agentInForeground = false;
   String _activePrefsKey = 'roxum_chat_sessions_v2_global';
+
+  void _markSessionDirty(String sessionId, {bool orderChanged = false}) {
+    _sessionsDirty = true;
+    _dirtySessionIds.add(sessionId);
+    _deletedSessionIds.remove(sessionId);
+    if (orderChanged) _sessionOrderDirty = true;
+  }
 
   /// Live wire-level message transcript per session so Turn 2+ continues
   /// seamlessly instead of resetting context to a short summary.
@@ -840,7 +851,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         )
         .toList();
     state = state.copyWith(sessions: nextSessions);
-    _sessionsDirty = true;
+    _markSessionDirty(current.id);
     unawaited(_persistSessions());
   }
 
@@ -863,7 +874,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         )
         .toList();
     state = state.copyWith(sessions: nextSessions);
-    _sessionsDirty = true;
+    _markSessionDirty(chatSessionId);
     _schedulePersistSessions();
   }
 
@@ -1425,13 +1436,138 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     return null;
   }
 
+  String? _rustRedbPath() {
+    final kvDir = _rustKvDir();
+    if (kvDir == null) return null;
+    return p.join(kvDir, 'roxum_chats.redb');
+  }
+
+  static String _redbIndexKey(String prefsKey) => 'idx:$prefsKey';
+  static String _redbSessionKey(String prefsKey, String sessionId) =>
+      'sess:$prefsKey:$sessionId';
+
+  Map<String, dynamic> _slimSingleSessionJson(
+    RoxumChatSession session, {
+    int responseLimit = 12000,
+    int reasoningLimit = 6000,
+    int timelineLimit = 60,
+    int toolOutputLimit = 4000,
+    int maxTurnsPerSession = 100,
+  }) {
+    String clipText(String value, int limit) =>
+        value.length > limit ? '${value.substring(0, limit)}…' : value;
+
+    final json = session.toJson();
+    final turns = json['turns'];
+    if (turns is List) {
+      final keptTurns = turns.length > maxTurnsPerSession
+          ? turns.sublist(turns.length - maxTurnsPerSession)
+          : turns;
+      json['turns'] = [
+        for (final raw in keptTurns)
+          if (raw is Map)
+            () {
+              final turn = Map<String, dynamic>.from(raw);
+              turn['aiResponse'] = clipText(
+                turn['aiResponse']?.toString() ?? '',
+                responseLimit,
+              );
+              turn['reasoningText'] = clipText(
+                turn['reasoningText']?.toString() ?? '',
+                reasoningLimit,
+              );
+              final timeline = turn['timeline'];
+              if (timeline is List) {
+                final keptTimeline = timeline.length > timelineLimit
+                    ? timeline.sublist(timeline.length - timelineLimit)
+                    : timeline;
+                turn['timeline'] = [
+                  for (final rawItem in keptTimeline)
+                    if (rawItem is Map)
+                      () {
+                        final item = Map<String, dynamic>.from(rawItem);
+                        if (item['text'] is String) {
+                          item['text'] = clipText(
+                            item['text'] as String,
+                            toolOutputLimit,
+                          );
+                        }
+                        final call = item['toolCall'];
+                        if (call is Map) {
+                          final callMap = Map<String, dynamic>.from(call);
+                          if (callMap['output'] is String) {
+                            callMap['output'] = clipText(
+                              callMap['output'] as String,
+                              toolOutputLimit,
+                            );
+                          }
+                          item['toolCall'] = callMap;
+                        }
+                        return item;
+                      }(),
+                ];
+              }
+              return turn;
+            }(),
+      ];
+    }
+    return json;
+  }
+
   Future<void> _restoreSessions(String prefsKey) async {
     try {
       final kvDir = _rustKvDir();
+      final redbPath = _rustRedbPath();
       String? raw;
       var loadedFromRust = false;
+      var loadedFromRedb = false;
+      List<RoxumChatSession> parsed = const [];
 
-      if (kvDir != null) {
+      // Fast path: per-session ACID `redb` store (off UI thread).
+      if (redbPath != null) {
+        final idxRaw = await QuantumCoreBridge.instance.redbGet(
+          dbPath: redbPath,
+          key: _redbIndexKey(prefsKey),
+        );
+        if (_activePrefsKey != prefsKey) return;
+        if (idxRaw != null && idxRaw.isNotEmpty) {
+          try {
+            final ids = (jsonDecode(idxRaw) as List)
+                .map((e) => e.toString())
+                .where((id) => id.isNotEmpty)
+                .toList();
+            final payloads = await Future.wait([
+              for (final id in ids)
+                QuantumCoreBridge.instance.redbGet(
+                  dbPath: redbPath,
+                  key: _redbSessionKey(prefsKey, id),
+                ),
+            ]);
+            if (_activePrefsKey != prefsKey) return;
+            final restored = <RoxumChatSession>[];
+            for (final sRaw in payloads) {
+              if (sRaw == null || sRaw.isEmpty) continue;
+              try {
+                final decoded = jsonDecode(sRaw);
+                if (decoded is Map) {
+                  restored.add(
+                    RoxumChatSession.fromJson(
+                      Map<String, dynamic>.from(decoded),
+                    ),
+                  );
+                }
+              } catch (_) {}
+            }
+            if (restored.isNotEmpty) {
+              parsed = restored;
+              loadedFromRust = true;
+              loadedFromRedb = true;
+            }
+          } catch (_) {}
+        }
+      }
+
+      if (!loadedFromRedb && kvDir != null) {
         final res = await QuantumCoreBridge.instance.kvGet(
           dir: kvDir,
           key: prefsKey,
@@ -1445,27 +1581,55 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       if (_activePrefsKey != prefsKey) return;
 
       SharedPreferences? prefs;
-      if (raw == null || raw.isEmpty) {
+      if (!loadedFromRedb && (raw == null || raw.isEmpty)) {
         prefs = await SharedPreferences.getInstance();
         if (_activePrefsKey != prefsKey) return;
         raw = prefs.getString(prefsKey);
       }
 
-      if (raw == null || raw.isEmpty) return;
-      var parsed = _parseSessions(raw);
-      if (parsed.isEmpty && !loadedFromRust) {
-        // Main copy unreadable: fall back to the pre-write backup.
-        prefs ??= await SharedPreferences.getInstance();
-        final backup = prefs.getString('${prefsKey}_bak');
-        if (backup != null && backup.isNotEmpty) {
-          parsed = _parseSessions(backup);
-          if (parsed.isNotEmpty) raw = backup;
+      if (!loadedFromRedb) {
+        if (raw == null || raw.isEmpty) return;
+        parsed = _parseSessions(raw);
+        if (parsed.isEmpty && !loadedFromRust) {
+          // Main copy unreadable: fall back to the pre-write backup.
+          prefs ??= await SharedPreferences.getInstance();
+          final backup = prefs.getString('${prefsKey}_bak');
+          if (backup != null && backup.isNotEmpty) {
+            parsed = _parseSessions(backup);
+            if (parsed.isNotEmpty) raw = backup;
+          }
         }
       }
 
-      // One-time transparent migration: move heavy XML history out of SharedPreferences
-      // into Rust compressed atomic `.qdb` storage and shrink FlutterSharedPreferences.xml.
-      if (!loadedFromRust && kvDir != null && parsed.isNotEmpty) {
+      // One-time transparent migration into per-session ACID `redb` storage.
+      if (!loadedFromRedb && redbPath != null && parsed.isNotEmpty) {
+        final kept = parsed.take(25).toList();
+        var allOk = true;
+        for (final s in kept) {
+          final ok = await QuantumCoreBridge.instance.redbPut(
+            dbPath: redbPath,
+            key: _redbSessionKey(prefsKey, s.id),
+            value: jsonEncode(_slimSingleSessionJson(s)),
+          );
+          if (!ok) allOk = false;
+        }
+        if (allOk) {
+          final idxOk = await QuantumCoreBridge.instance.redbPut(
+            dbPath: redbPath,
+            key: _redbIndexKey(prefsKey),
+            value: jsonEncode([for (final s in kept) s.id]),
+          );
+          if (idxOk) {
+            prefs ??= await SharedPreferences.getInstance();
+            await prefs.remove(prefsKey);
+            await prefs.remove('${prefsKey}_bak');
+          }
+        }
+      } else if (!loadedFromRust &&
+          kvDir != null &&
+          parsed.isNotEmpty &&
+          raw != null &&
+          raw.isNotEmpty) {
         final migrated = await QuantumCoreBridge.instance.kvPut(
           dir: kvDir,
           key: prefsKey,
@@ -1539,9 +1703,77 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     // out of order (older snapshot finishing last).
     final key = _activePrefsKey;
     final kvDir = _rustKvDir();
-    final encoded = _encodeSessionsForDisk();
+    final redbPath = _rustRedbPath();
+    final keptSessions = state.sessions.take(25).toList();
+    final orderedIds = [for (final s in keptSessions) s.id];
+    final dirtyIds = _dirtySessionIds.isEmpty
+        ? orderedIds.toSet()
+        : Set<String>.from(_dirtySessionIds);
+    final deletedIds = Set<String>.from(_deletedSessionIds);
+    final orderDirty = _sessionOrderDirty || !_backedUpKeys.contains(key);
+    final dirtyPayloads = <String, String>{};
+    for (final s in keptSessions) {
+      if (dirtyIds.contains(s.id)) {
+        dirtyPayloads[s.id] = jsonEncode(_slimSingleSessionJson(s));
+      }
+    }
     _persistChain = (_persistChain ?? Future<void>.value()).then((_) async {
       try {
+        // Fast path: write ONLY changed sessions into ACID `redb` off UI thread.
+        if (redbPath != null) {
+          var allOk = true;
+          for (final entry in dirtyPayloads.entries) {
+            final ok = await QuantumCoreBridge.instance.redbPut(
+              dbPath: redbPath,
+              key: _redbSessionKey(key, entry.key),
+              value: entry.value,
+            );
+            if (ok) {
+              _dirtySessionIds.remove(entry.key);
+            } else {
+              allOk = false;
+            }
+          }
+          for (final delId in deletedIds) {
+            final ok = await QuantumCoreBridge.instance.redbDelete(
+              dbPath: redbPath,
+              key: _redbSessionKey(key, delId),
+            );
+            if (ok) {
+              _deletedSessionIds.remove(delId);
+            } else {
+              allOk = false;
+            }
+          }
+          if (orderDirty) {
+            final idxOk = await QuantumCoreBridge.instance.redbPut(
+              dbPath: redbPath,
+              key: _redbIndexKey(key),
+              value: jsonEncode(orderedIds),
+            );
+            if (idxOk) {
+              _sessionOrderDirty = false;
+            } else {
+              allOk = false;
+            }
+          }
+          if (allOk) {
+            _sessionsDirty = _dirtySessionIds.isNotEmpty ||
+                _deletedSessionIds.isNotEmpty ||
+                _sessionOrderDirty;
+            if (_backedUpKeys.add(key)) {
+              try {
+                final prefs = await SharedPreferences.getInstance();
+                if (prefs.containsKey(key)) await prefs.remove(key);
+                if (prefs.containsKey('${key}_bak')) {
+                  await prefs.remove('${key}_bak');
+                }
+              } catch (_) {}
+            }
+            return;
+          }
+        }
+        final encoded = _encodeSessionsForDisk();
         if (kvDir != null) {
           final put = await QuantumCoreBridge.instance.kvPut(
             dir: kvDir,
@@ -1550,6 +1782,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           );
           if (put != null && put.ok) {
             _sessionsDirty = false;
+            _dirtySessionIds.clear();
+            _deletedSessionIds.clear();
+            _sessionOrderDirty = false;
             if (_backedUpKeys.add(key)) {
               // Ensure legacy SharedPreferences blob is purged so startup XML stays tiny.
               try {
@@ -1573,7 +1808,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           }
         }
         final ok = await prefs.setString(key, encoded);
-        if (ok) _sessionsDirty = false;
+        if (ok) {
+          _sessionsDirty = false;
+          _dirtySessionIds.clear();
+          _deletedSessionIds.clear();
+          _sessionOrderDirty = false;
+        }
       } catch (_) {
         // Keep dirty: next update / dispose retries the write.
       }
@@ -1746,7 +1986,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       currentSessionId: id,
       sessionUsage: const RoxumUsageStats(),
     );
-    _sessionsDirty = true;
+    _markSessionDirty(id, orderChanged: true);
     _persistSessions();
   }
 
@@ -1783,6 +2023,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       sessionUsage: _usageForSession(nextSession),
     );
     _sessionsDirty = true;
+    _dirtySessionIds.remove(id);
+    _deletedSessionIds.add(id);
+    _sessionOrderDirty = true;
     _persistSessions();
   }
 
@@ -4553,6 +4796,32 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         textBuffer.writeln(turnContextParts.join('\n\n'));
         textBuffer.writeln('</turn_context>\n');
       }
+      // Virtual 1M+ token Infinite Context RAG (redb + HNSW + Trigram + mmap .qbg)
+      // Injected on the current user turn so the system prompt prefix / KV cache stays frozen!
+      if (isToolMode && workspace.isNotEmpty && trimmed.length >= 4) {
+        try {
+          final ictxPack = await InfiniteContextService.instance
+              .buildContextPack(
+                workspace: workspace,
+                query: trimmed,
+                maxTokens: isLocalOnDevice ? 450 : 900,
+              );
+          if (ictxPack.isNotEmpty) {
+            textBuffer.write(
+              '<infinite_context_pack>\n$ictxPack\n</infinite_context_pack>\n\n',
+            );
+          }
+          if (trimmed.length >= 16) {
+            unawaited(
+              InfiniteContextService.instance.remember(
+                workspace: workspace,
+                kind: 'chat',
+                text: trimmed,
+              ),
+            );
+          }
+        } catch (_) {}
+      }
       textBuffer.write(trimmed);
       final imageDataUrls = <String>[];
       for (final att in attachments) {
@@ -5678,7 +5947,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       );
     }).toList();
     state = state.copyWith(sessions: nextSessions);
-    _sessionsDirty = true;
+    _markSessionDirty(state.currentSessionId);
     if (immediatePersist) {
       unawaited(_persistSessions());
     } else {

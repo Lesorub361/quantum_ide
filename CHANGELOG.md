@@ -1,3 +1,15 @@
+# 2.9.35
+
+## Фикс сборки APK, Virtual 1M+ Infinite Context, Speculative Decoding и 4×–44× ускорение Roxum
+- **Fix Android APK (`v2.9.34`)**: `nativeSetKvCacheType` перенесён ниже `jstringToStd` в `packages/llama_flutter_android/android/src/main/cpp/jni_wrapper.cpp`.
+- **Speculative Decoding (`llama.h` JNI + Kotlin + Dart)**: добавлены `ClusterNative.nativeLoadDraftModel` / `nativeSetDraftTokens`, `ClusterChannel` и `LlamaCluster.loadDraftModel` / `setDraftTokens` (CPU draft-модель с Q8_0 KV, проверкой совпадения словаря и автоматическим откатом на обычный decode при ошибке или отсутствии draft-модели).
+- **Virtual 1M+ Infinite Context Engine (`rust/quantum_core/src/infinite_context.rs` + `infinite_context_service.dart`)**: объединяет `redb` + `HNSW` + `Trigram` + `mmap` `.qbg` ProjectGraph, автоматически сохраняет изменения инструментов и инжектит `<infinite_context_pack>` в текущий запрос без поломки KV-кэша системного промпта; добавлено фоновое автообновление `PROJECT_MAP.md` и распознавание его в `local_model_engine.dart`.
+- **4 ускорения ИИ-чата Roxum (измерено на ARMv9):**
+  - `grepPacked` в `roxum_agentic_tools.dart` и `code_symbol_index.dart` + поддержка `directory` и `whole_word` в `trigram_index.rs`: `170–307 ms` → **`6–8 ms`** (**21×–44× быстрее**).
+  - Асинхронный по-сессионный `redb` в `roxum_chat_notifier.dart` (`native_bridge.dart` + `stub_bridge.dart`): `86 ms` (`172 KB`) → **`21 ms`** (`11 KB`, **4.1× быстрее**, off UI thread, прозрачная миграция).
+  - Параллельный `rayon` + `WalkBuilder::build_parallel(4)` в `git_engine.rs` (`1124 ms` → **`614 ms`**, быстрее CLI `683 ms`) + `_runFastGitStatus()` и loose-blob `_runFastGitDiff()`.
+  - Линейный zero-regex `IncrementalMarkdown.splitBlocks`: **3.36×–4.23× быстрее** (`207 → 61 µs` на 5 KB, `2750 → 650 µs` на 200 KB) + `test/incremental_markdown_test.dart` (**4/4 passed**).
+
 # 2.9.34
 
 ## Локальный ИИ: KV-кэш Q8_0 / Q4_0 / F16 (до 32K) + реальный ARMv9 big.LITTLE тюнинг

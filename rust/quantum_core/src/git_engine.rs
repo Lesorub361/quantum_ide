@@ -6,6 +6,7 @@ use std::time::UNIX_EPOCH;
 
 use flate2::read::ZlibDecoder;
 use ignore::WalkBuilder;
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
 
@@ -575,6 +576,7 @@ pub fn run_git_status_full(workspace_path: &str) -> GitStatusFullResponse {
         index_parsed = true;
         let mut conflicted_set = HashSet::new();
         let mut index_map: HashMap<String, [u8; 20]> = HashMap::with_capacity(entries.len());
+        let mut regular_entries = Vec::with_capacity(entries.len());
 
         for entry in &entries {
             tracked_paths.insert(entry.path.clone());
@@ -586,14 +588,20 @@ pub fn run_git_status_full(workspace_path: &str) -> GitStatusFullResponse {
                 continue;
             }
             index_map.insert(entry.path.clone(), entry.sha1);
-            let full = ws.join(&entry.path);
-            match fs::metadata(&full) {
-                Err(_) => {
-                    modified.push(entry.path.clone());
-                    file_status_codes.insert(entry.path.clone(), "D".into());
-                }
-                Ok(meta) => {
-                    if meta.is_file() {
+            regular_entries.push(entry);
+        }
+
+        // Parallel metadata/hash check across all tracked files (massive speedup on mobile flash).
+        let dirty_results: Vec<(String, &'static str)> = regular_entries
+            .par_iter()
+            .filter_map(|entry| {
+                let full = ws.join(&entry.path);
+                match fs::metadata(&full) {
+                    Err(_) => Some((entry.path.clone(), "D")),
+                    Ok(meta) => {
+                        if !meta.is_file() {
+                            return None;
+                        }
                         let cur_size = meta.len() as u32;
                         let cur_mtime = meta
                             .modified()
@@ -613,12 +621,18 @@ pub fn run_git_status_full(workspace_path: &str) -> GitStatusFullResponse {
                             false
                         };
                         if dirty {
-                            modified.push(entry.path.clone());
-                            file_status_codes.insert(entry.path.clone(), "M".into());
+                            Some((entry.path.clone(), "M"))
+                        } else {
+                            None
                         }
                     }
                 }
-            }
+            })
+            .collect();
+
+        for (path, code) in dirty_results {
+            modified.push(path.clone());
+            file_status_codes.insert(path, code.into());
         }
         tracked_count = tracked_paths.len();
 
@@ -666,32 +680,46 @@ pub fn run_git_status_full(workspace_path: &str) -> GitStatusFullResponse {
             }
         }
 
-        // Find untracked files respecting .gitignore via `ignore::WalkBuilder`
-        let walker = WalkBuilder::new(ws)
+        // Find untracked files respecting .gitignore via parallel `ignore::WalkBuilder`
+        let untracked_shared = std::sync::Mutex::new(Vec::<String>::new());
+        WalkBuilder::new(ws)
             .hidden(false)
             .git_ignore(true)
             .git_exclude(true)
             .git_global(false)
             .ignore(false)
             .parents(false)
+            .threads(4)
             .filter_entry(|e| e.file_name() != std::ffi::OsStr::new(".git"))
-            .build();
-
-        for dent in walker.flatten() {
-            if untracked.len() >= 1000 {
-                break;
-            }
-            if !dent.file_type().map(|t| t.is_file()).unwrap_or(false) {
-                continue;
-            }
-            let Ok(rel) = dent.path().strip_prefix(ws) else {
-                continue;
-            };
-            let rel_s = rel.to_string_lossy().replace('\\', "/");
-            if !tracked_paths.contains(&rel_s) {
-                untracked.push(rel_s.clone());
-                file_status_codes.insert(rel_s, "?".into());
-            }
+            .build_parallel()
+            .run(|| {
+                let ws_ref = ws;
+                let tracked_ref = &tracked_paths;
+                let out_ref = &untracked_shared;
+                Box::new(move |entry| {
+                    let Ok(dent) = entry else {
+                        return ignore::WalkState::Continue;
+                    };
+                    if !dent.file_type().map(|t| t.is_file()).unwrap_or(false) {
+                        return ignore::WalkState::Continue;
+                    }
+                    let Ok(rel) = dent.path().strip_prefix(ws_ref) else {
+                        return ignore::WalkState::Continue;
+                    };
+                    let rel_s = rel.to_string_lossy().replace('\\', "/");
+                    if !tracked_ref.contains(&rel_s) {
+                        let mut guard = out_ref.lock().unwrap();
+                        if guard.len() >= 1000 {
+                            return ignore::WalkState::Quit;
+                        }
+                        guard.push(rel_s);
+                    }
+                    ignore::WalkState::Continue
+                })
+            });
+        for rel_s in untracked_shared.into_inner().unwrap_or_default() {
+            untracked.push(rel_s.clone());
+            file_status_codes.insert(rel_s, "?".into());
         }
     }
 

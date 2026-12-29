@@ -290,6 +290,11 @@ char* qc_redb_get_json(const char* request_json);
 char* qc_redb_delete_json(const char* request_json);
 char* qc_redb_list_json(const char* request_json);
 
+/** Virtual 1M+ token Infinite Context Engine (redb + HNSW + Trigram + mmap ProjectGraph). */
+char* qc_infinite_ctx_remember_json(const char* request_json);
+char* qc_infinite_ctx_query_json(const char* request_json);
+char* qc_infinite_ctx_stats_json(const char* request_json);
+
 #ifdef __cplusplus
 }
 #endif

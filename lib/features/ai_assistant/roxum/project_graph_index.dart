@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -135,9 +136,35 @@ class ProjectGraphIndex {
   );
 
   final Map<String, Map<String, _IndexedFileRecord>> _memCache = {};
+  Timer? _bgRefreshTimer;
 
   /// Clears the in-memory cache (used when switching workspaces or benchmarking).
-  void clearCache() => _memCache.clear();
+  void clearCache() {
+    _bgRefreshTimer?.cancel();
+    _bgRefreshTimer = null;
+    _memCache.clear();
+  }
+
+  /// Debounced, non-blocking background refresh of `.quantum_ide/project_graph.qbg`
+  /// and `.quantum_ide/PROJECT_MAP.md` after agent file edits/creations.
+  void scheduleBackgroundRefresh(String workspace) {
+    final root = workspace.trim();
+    if (root.isEmpty) return;
+    _bgRefreshTimer?.cancel();
+    _bgRefreshTimer = Timer(const Duration(milliseconds: 800), () {
+      _bgRefreshTimer = null;
+      if (!Directory(root).existsSync()) return;
+      if (QuantumCoreBridge.instance.isAvailable) {
+        QuantumCoreBridge.instance.refreshProjectGraph(
+          workspace: root,
+          includeRecords: false,
+          persist: true,
+        );
+      } else {
+        refreshWorkspace(root);
+      }
+    });
+  }
 
   /// Ensures `.quantum_ide/project_graph.json` and `.quantum_ide/PROJECT_MAP.md`
   /// exist and are up to date (incremental by `mtime` + `sizeBytes`).

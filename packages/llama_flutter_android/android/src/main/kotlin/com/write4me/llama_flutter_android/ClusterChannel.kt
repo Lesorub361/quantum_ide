@@ -108,6 +108,18 @@ class ClusterChannel(
                 ClusterNative.nativeSetKvCacheType(type)
                 result.success(null)
             }
+            "loadDraftModel" -> scope.launch(Dispatchers.IO) {
+                val path = call.argument<String>("path") ?: ""
+                val threads = call.argument<Int>("threads") ?: 4
+                val nMax = call.argument<Int>("nMax") ?: 4
+                val err = ClusterNative.nativeLoadDraftModel(path, threads, nMax)
+                withContext(Dispatchers.Main) { result.success(err) }
+            }
+            "setDraftTokens" -> {
+                val nMax = call.argument<Int>("nMax") ?: 4
+                ClusterNative.nativeSetDraftTokens(nMax)
+                result.success(null)
+            }
             "setKeepScreenOn" -> {
                 // A worker is only at full speed while PrivateLM is on screen
                 // (it borrows the app's priority), so keep the screen on.

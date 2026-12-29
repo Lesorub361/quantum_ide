@@ -964,4 +964,33 @@ class QuantumCoreBindings {
   >('qc_redb_list_json');
   late final _qc_redb_list_json = _qc_redb_list_jsonPtr
       .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  // ── Virtual 1M+ Token Infinite Context Engine ─────────────────────────────
+
+  ffi.Pointer<ffi.Char> qc_infinite_ctx_remember_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_infinite_ctx_remember_json(request_json);
+  late final _qc_infinite_ctx_remember_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_infinite_ctx_remember_json');
+  late final _qc_infinite_ctx_remember_json = _qc_infinite_ctx_remember_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_infinite_ctx_query_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_infinite_ctx_query_json(request_json);
+  late final _qc_infinite_ctx_query_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_infinite_ctx_query_json');
+  late final _qc_infinite_ctx_query_json = _qc_infinite_ctx_query_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
+
+  ffi.Pointer<ffi.Char> qc_infinite_ctx_stats_json(
+    ffi.Pointer<ffi.Char> request_json,
+  ) => _qc_infinite_ctx_stats_json(request_json);
+  late final _qc_infinite_ctx_stats_jsonPtr = _lookup<
+    ffi.NativeFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>
+  >('qc_infinite_ctx_stats_json');
+  late final _qc_infinite_ctx_stats_json = _qc_infinite_ctx_stats_jsonPtr
+      .asFunction<ffi.Pointer<ffi.Char> Function(ffi.Pointer<ffi.Char>)>();
 }

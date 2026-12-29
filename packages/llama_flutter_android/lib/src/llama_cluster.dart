@@ -186,4 +186,23 @@ class LlamaCluster {
   /// Sets KV cache quantization ("q8_0" | "q4_0" | "f16") for the next model load.
   static Future<void> setKvCacheType(String type) =>
       _channel.invokeMethod('setKvCacheType', {'type': type});
+
+  /// Loads a compatible smaller draft GGUF model for speculative decoding
+  /// (pass an empty [path] to unload). Returns `null` on success, or an error
+  /// message if loading fails or the vocabulary does not match.
+  static Future<String?> loadDraftModel({
+    required String path,
+    int threads = 4,
+    int nMax = 4,
+  }) =>
+      _channel.invokeMethod<String>('loadDraftModel', {
+        'path': path,
+        'threads': threads,
+        'nMax': nMax,
+      });
+
+  /// Adjusts speculative draft lookahead tokens (`0` disables without unloading,
+  /// `1..16` enables).
+  static Future<void> setDraftTokens(int nMax) =>
+      _channel.invokeMethod('setDraftTokens', {'nMax': nMax});
 }

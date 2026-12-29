@@ -21,6 +21,15 @@ object ClusterNative {
     external fun nativeSetKvCacheType(type: String)
 
     /**
+     * Loads a smaller draft GGUF model for speculative decoding (empty path unloads).
+     * Returns null on success, or an error description on failure.
+     */
+    external fun nativeLoadDraftModel(path: String, nThreads: Int, nMax: Int): String?
+
+    /** Updates draft lookahead token count (0 disables without unloading, 1..16 enables). */
+    external fun nativeSetDraftTokens(nMax: Int)
+
+    /**
      * Serves this phone's CPU to a coordinator. Blocks for as long as the
      * server runs; returns why it stopped if it couldn't start.
      */

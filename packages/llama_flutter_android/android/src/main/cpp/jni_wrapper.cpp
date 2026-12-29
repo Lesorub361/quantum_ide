@@ -234,6 +234,42 @@ static float g_cluster_local_weight = 0.0f;
 static std::vector<std::string> g_registered_endpoints;
 static std::string g_kv_cache_type = "q8_0";  // "q8_0" | "q4_0" | "f16"
 
+// Optional draft model for Speculative Decoding (pure llama.h, zero extra deps).
+static llama_model* g_draft_model = nullptr;
+static llama_context* g_draft_ctx = nullptr;
+static const llama_vocab* g_draft_vocab = nullptr;
+static llama_sampler* g_draft_sampler = nullptr;
+static int g_draft_n_max = 4;  // 0 disables without unloading; default 4 (1..16)
+static int g_draft_n_past = 0;
+static std::vector<llama_token> g_draft_cached_tokens;
+
+static void freeDraftModel() {
+    if (g_draft_sampler) {
+        llama_sampler_free(g_draft_sampler);
+        g_draft_sampler = nullptr;
+    }
+    if (g_draft_ctx) {
+        llama_free(g_draft_ctx);
+        g_draft_ctx = nullptr;
+    }
+    if (g_draft_model) {
+        llama_model_free(g_draft_model);
+        g_draft_model = nullptr;
+    }
+    g_draft_vocab = nullptr;
+    g_draft_n_past = 0;
+    g_draft_cached_tokens.clear();
+}
+
+static std::string jstringToStd(JNIEnv* env, jstring value) {
+    if (!value) return {};
+    const char* chars = env->GetStringUTFChars(value, nullptr);
+    if (!chars) return {};
+    std::string out(chars);
+    env->ReleaseStringUTFChars(value, chars);
+    return out;
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_com_write4me_llama_1flutter_1android_ClusterNative_nativeSetKvCacheType(
     JNIEnv* env, jobject /* thiz */, jstring type) {
@@ -247,13 +283,67 @@ Java_com_write4me_llama_1flutter_1android_ClusterNative_nativeSetKvCacheType(
     LOGI("KV cache type set to: %s", g_kv_cache_type.c_str());
 }
 
-static std::string jstringToStd(JNIEnv* env, jstring value) {
-    if (!value) return {};
-    const char* chars = env->GetStringUTFChars(value, nullptr);
-    if (!chars) return {};
-    std::string out(chars);
-    env->ReleaseStringUTFChars(value, chars);
-    return out;
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_write4me_llama_1flutter_1android_ClusterNative_nativeLoadDraftModel(
+    JNIEnv* env, jobject /* thiz */, jstring path_j, jint n_threads_j, jint n_max_j) {
+    const std::string path = jstringToStd(env, path_j);
+    freeDraftModel();
+    if (path.empty()) {
+        return nullptr;
+    }
+    if (!g_model || !g_ctx || !g_vocab) {
+        return env->NewStringUTF("Load the main model before loading a draft model");
+    }
+    ensureCpuBackend();
+    llama_model_params mparams = llama_model_default_params();
+    mparams.n_gpu_layers = 0;  // Draft model runs lean & fast on CPU.
+    static ggml_backend_dev_t draft_no_gpu_devices[] = {nullptr};
+    mparams.devices = draft_no_gpu_devices;
+    mparams.use_mmap = true;
+    g_draft_model = llama_model_load_from_file(path.c_str(), mparams);
+    if (!g_draft_model) {
+        return env->NewStringUTF("Failed to load draft model GGUF");
+    }
+    g_draft_vocab = llama_model_get_vocab(g_draft_model);
+    if (!g_draft_vocab ||
+        llama_vocab_n_tokens(g_draft_vocab) != llama_vocab_n_tokens(g_vocab)) {
+        freeDraftModel();
+        return env->NewStringUTF("Draft model vocabulary size does not match main model");
+    }
+    const int n_threads = std::max(1, std::min((int)n_threads_j, 8));
+    llama_context_params cparams = llama_context_default_params();
+    cparams.n_ctx = llama_n_ctx(g_ctx);
+    cparams.n_batch = 512;
+    cparams.n_ubatch = 512;
+    cparams.n_threads = n_threads;
+    cparams.n_threads_batch = n_threads;
+    cparams.offload_kqv = false;
+    cparams.type_k = GGML_TYPE_Q8_0;
+    cparams.type_v = GGML_TYPE_Q8_0;
+    cparams.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_ENABLED;
+    g_draft_ctx = llama_init_from_model(g_draft_model, cparams);
+    if (!g_draft_ctx) {
+        cparams.type_k = GGML_TYPE_F16;
+        cparams.type_v = GGML_TYPE_F16;
+        cparams.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_AUTO;
+        g_draft_ctx = llama_init_from_model(g_draft_model, cparams);
+    }
+    if (!g_draft_ctx) {
+        freeDraftModel();
+        return env->NewStringUTF("Failed to initialize draft model context");
+    }
+    g_draft_sampler = llama_sampler_init_greedy();
+    g_draft_n_max = std::max(0, std::min((int)n_max_j, 16));
+    LOGI("Draft model loaded for speculative decoding (n_max=%d, threads=%d)",
+         g_draft_n_max, n_threads);
+    return nullptr;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_write4me_llama_1flutter_1android_ClusterNative_nativeSetDraftTokens(
+    JNIEnv* /* env */, jobject /* thiz */, jint n_max_j) {
+    g_draft_n_max = std::max(0, std::min((int)n_max_j, 16));
+    LOGI("Speculative draft lookahead set to: %d", g_draft_n_max);
 }
 
 /// The model's transformer block count from its GGUF header, or -1.
@@ -1258,52 +1348,238 @@ Java_com_write4me_llama_1flutter_1android_LlamaFlutterAndroidPlugin_nativeGenera
     jclass callbackClass = env->GetObjectClass(token_callback);
     jmethodID invokeMethod = env->GetMethodID(callbackClass, "invoke", "(Ljava/lang/Object;)Ljava/lang/Object;");
 
-    // Generation loop
-    LOGI("Starting generation loop: max_tokens=%lld", max_tokens);
-    for (int i = 0; i < max_tokens && !g_stop_flag; i++) {
-        llama_token new_token_id = llama_sampler_sample(g_sampler, g_ctx, -1);
-
-        // Check for end of generation (EOS/EOD tokens)
-        if (llama_vocab_is_eog(g_vocab, new_token_id)) {
-            LOGI("EOS token detected, ending generation.");
-            break;
-        }
-
-        // Decode token to string
+    // Generation loop (uses Speculative Decoding when a compatible draft model is loaded).
+    auto emitToken = [&](llama_token tok) {
         char buffer[256];
-        int32_t length = llama_token_to_piece(g_vocab, new_token_id, buffer, sizeof(buffer), 0, true);
-        std::string piece;
-        
-        if (length > 0) {
-            piece = sanitizeUTF8(buffer, length);
-        } else {
-            piece = "";
-        }
-        
-        // Call Kotlin callback
+        int32_t length = llama_token_to_piece(g_vocab, tok, buffer, sizeof(buffer), 0, true);
+        std::string piece = (length > 0) ? sanitizeUTF8(buffer, length) : "";
         jstring token_str = env->NewStringUTF(piece.c_str());
         env->CallObjectMethod(g_token_callback, invokeMethod, token_str);
         env->DeleteLocalRef(token_str);
+    };
 
-        // Prepare next batch
-        batch.n_tokens = 0;
-        batch.token[batch.n_tokens] = new_token_id;
-        batch.pos[batch.n_tokens] = g_n_past;  // Use the tracked position
-        batch.n_seq_id[batch.n_tokens] = 1;
-        batch.seq_id[batch.n_tokens][0] = 0;
-        batch.logits[batch.n_tokens] = true;
-        batch.n_tokens++;
+    const bool use_speculative = !with_image && g_cache_reusable &&
+        g_draft_model && g_draft_ctx && g_draft_vocab && g_draft_sampler && g_draft_n_max > 0;
 
-        if (llama_decode(g_ctx, batch) != 0) {
-            LOGE("Failed to decode after sampling token %d", i + 1);
-            break;
+    if (use_speculative && max_tokens > 0 && !g_stop_flag) {
+        const int n_ctx_spec = (int)llama_n_ctx(g_ctx);
+        int64_t generated = 0;
+        int64_t total_drafted = 0;
+        int64_t total_accepted = 0;
+        llama_batch draft_batch = llama_batch_init(512, 0, 1);
+
+        auto syncDraftPrefix = [&](const std::vector<llama_token>& desired) -> bool {
+            size_t keep = 0;
+            while (keep < g_draft_cached_tokens.size() && keep < desired.size() &&
+                   g_draft_cached_tokens[keep] == desired[keep]) {
+                keep++;
+            }
+            if (keep < g_draft_cached_tokens.size()) {
+                llama_memory_seq_rm(llama_get_memory(g_draft_ctx), 0, (llama_pos)keep, -1);
+            }
+            g_draft_cached_tokens.resize(keep);
+            g_draft_n_past = (int)keep;
+            int idx = (int)keep;
+            while (idx < (int)desired.size()) {
+                draft_batch.n_tokens = 0;
+                const int chunk = std::min((int)desired.size() - idx, 512);
+                for (int i = 0; i < chunk; i++) {
+                    draft_batch.token[i] = desired[idx + i];
+                    draft_batch.pos[i] = idx + i;
+                    draft_batch.n_seq_id[i] = 1;
+                    draft_batch.seq_id[i][0] = 0;
+                    draft_batch.logits[i] = (idx + i == (int)desired.size() - 1);
+                    draft_batch.n_tokens++;
+                }
+                if (llama_decode(g_draft_ctx, draft_batch) != 0) {
+                    return false;
+                }
+                idx += chunk;
+            }
+            g_draft_cached_tokens = desired;
+            g_draft_n_past = (int)desired.size();
+            return true;
+        };
+
+        LOGI("Starting speculative generation loop: max_tokens=%lld, n_draft=%d",
+             (long long)max_tokens, g_draft_n_max);
+
+        // First verified token from target prompt logits.
+        llama_token pending_tok = llama_sampler_sample(g_sampler, g_ctx, -1);
+        llama_sampler_accept(g_sampler, pending_tok);
+        if (!llama_vocab_is_eog(g_vocab, pending_tok)) {
+            emitToken(pending_tok);
+            generated++;
+        } else {
+            generated = max_tokens;
         }
-        
-        // Update position counter after each generated token
-        g_n_past++;
-        if (g_cache_reusable) g_cached_tokens.push_back(new_token_id);
+
+        while (generated < max_tokens && !g_stop_flag) {
+            const int L = g_n_past;
+            const int ctx_rem = n_ctx_spec - L - 2;
+            const int k_draft = std::min(
+                {g_draft_n_max, (int)(max_tokens - generated), std::max(0, ctx_rem)});
+
+            // Fallback single-token step if context is nearly full.
+            if (k_draft <= 0) {
+                batch.n_tokens = 1;
+                batch.token[0] = pending_tok;
+                batch.pos[0] = L;
+                batch.n_seq_id[0] = 1;
+                batch.seq_id[0][0] = 0;
+                batch.logits[0] = true;
+                if (llama_decode(g_ctx, batch) != 0) break;
+                g_n_past++;
+                g_cached_tokens.push_back(pending_tok);
+                pending_tok = llama_sampler_sample(g_sampler, g_ctx, -1);
+                llama_sampler_accept(g_sampler, pending_tok);
+                if (llama_vocab_is_eog(g_vocab, pending_tok)) break;
+                emitToken(pending_tok);
+                generated++;
+                continue;
+            }
+
+            // 1. Sync draft KV cache with exact target prefix and generate up to k_draft tokens.
+            std::vector<llama_token> draft_tokens;
+            draft_tokens.reserve((size_t)k_draft);
+            bool draft_ok = syncDraftPrefix(g_cached_tokens);
+            if (draft_ok) {
+                llama_token d_in = pending_tok;
+                for (int d = 0; d < k_draft && !g_stop_flag; d++) {
+                    draft_batch.n_tokens = 1;
+                    draft_batch.token[0] = d_in;
+                    draft_batch.pos[0] = g_draft_n_past;
+                    draft_batch.n_seq_id[0] = 1;
+                    draft_batch.seq_id[0][0] = 0;
+                    draft_batch.logits[0] = true;
+                    if (llama_decode(g_draft_ctx, draft_batch) != 0) {
+                        draft_ok = false;
+                        break;
+                    }
+                    g_draft_cached_tokens.push_back(d_in);
+                    g_draft_n_past++;
+                    llama_token d_out = llama_sampler_sample(g_draft_sampler, g_draft_ctx, -1);
+                    if (llama_vocab_is_eog(g_draft_vocab, d_out)) break;
+                    draft_tokens.push_back(d_out);
+                    d_in = d_out;
+                }
+            }
+
+            const int m = draft_ok ? (int)draft_tokens.size() : 0;
+            total_drafted += m;
+
+            // 2. Verify [pending_tok, d_0, ..., d_{m-1}] in ONE target forward pass!
+            batch.n_tokens = 0;
+            batch.token[0] = pending_tok;
+            batch.pos[0] = L;
+            batch.n_seq_id[0] = 1;
+            batch.seq_id[0][0] = 0;
+            batch.logits[0] = true;
+            batch.n_tokens = 1;
+            for (int j = 0; j < m; j++) {
+                batch.token[batch.n_tokens] = draft_tokens[j];
+                batch.pos[batch.n_tokens] = L + 1 + j;
+                batch.n_seq_id[batch.n_tokens] = 1;
+                batch.seq_id[batch.n_tokens][0] = 0;
+                batch.logits[batch.n_tokens] = true;
+                batch.n_tokens++;
+            }
+            if (llama_decode(g_ctx, batch) != 0) {
+                LOGE("Speculative verify decode failed at pos %d", L);
+                break;
+            }
+
+            g_cached_tokens.push_back(pending_tok);
+            int accepted = 0;
+            bool hit_eog = false;
+            llama_token next_pending = 0;
+            bool rejected = false;
+
+            for (int j = 0; j < m; j++) {
+                llama_token v = llama_sampler_sample(g_sampler, g_ctx, j);
+                llama_sampler_accept(g_sampler, v);
+                if (v == draft_tokens[j]) {
+                    if (llama_vocab_is_eog(g_vocab, v)) {
+                        hit_eog = true;
+                        break;
+                    }
+                    emitToken(v);
+                    generated++;
+                    accepted++;
+                    g_cached_tokens.push_back(v);
+                    if (generated >= max_tokens || g_stop_flag) {
+                        hit_eog = true;
+                        break;
+                    }
+                } else {
+                    next_pending = v;
+                    rejected = true;
+                    break;
+                }
+            }
+            total_accepted += accepted;
+
+            if (!rejected && !hit_eog) {
+                next_pending = llama_sampler_sample(g_sampler, g_ctx, m);
+                llama_sampler_accept(g_sampler, next_pending);
+            }
+
+            // Trim rejected speculative tails from both target and draft KV caches.
+            const int valid_end = L + 1 + accepted;
+            if (valid_end < L + 1 + m) {
+                llama_memory_seq_rm(llama_get_memory(g_ctx), 0, (llama_pos)valid_end, -1);
+            }
+            g_n_past = valid_end;
+            if (g_draft_n_past > valid_end) {
+                llama_memory_seq_rm(llama_get_memory(g_draft_ctx), 0, (llama_pos)valid_end, -1);
+                g_draft_n_past = valid_end;
+                g_draft_cached_tokens.resize((size_t)valid_end);
+            }
+
+            if (hit_eog || generated >= max_tokens || g_stop_flag) break;
+            if (llama_vocab_is_eog(g_vocab, next_pending)) {
+                LOGI("EOS token detected (speculative), ending generation.");
+                break;
+            }
+            emitToken(next_pending);
+            generated++;
+            pending_tok = next_pending;
+        }
+        llama_batch_free(draft_batch);
+        LOGI("Speculative generation finished: gen=%lld, drafted=%lld, accepted=%lld (%.1f%%)",
+             (long long)generated, (long long)total_drafted, (long long)total_accepted,
+             total_drafted > 0 ? (100.0 * total_accepted / total_drafted) : 0.0);
+    } else {
+        // Standard single-token generation loop.
+        LOGI("Starting generation loop: max_tokens=%lld", max_tokens);
+        for (int i = 0; i < max_tokens && !g_stop_flag; i++) {
+            llama_token new_token_id = llama_sampler_sample(g_sampler, g_ctx, -1);
+
+            if (llama_vocab_is_eog(g_vocab, new_token_id)) {
+                LOGI("EOS token detected, ending generation.");
+                break;
+            }
+
+            emitToken(new_token_id);
+
+            batch.n_tokens = 0;
+            batch.token[batch.n_tokens] = new_token_id;
+            batch.pos[batch.n_tokens] = g_n_past;
+            batch.n_seq_id[batch.n_tokens] = 1;
+            batch.seq_id[batch.n_tokens][0] = 0;
+            batch.logits[batch.n_tokens] = true;
+            batch.n_tokens++;
+
+            if (llama_decode(g_ctx, batch) != 0) {
+                LOGE("Failed to decode after sampling token %d", i + 1);
+                break;
+            }
+
+            g_n_past++;
+            if (g_cache_reusable) g_cached_tokens.push_back(new_token_id);
+        }
+        LOGI("Generation loop finished.");
     }
-    LOGI("Generation loop finished.");
 
     if (g_token_callback != nullptr) {
         env->DeleteGlobalRef(g_token_callback);
@@ -1333,6 +1609,7 @@ Java_com_write4me_llama_1flutter_1android_LlamaFlutterAndroidPlugin_nativeFreeMo
         llama_sampler_free(g_sampler);
         g_sampler = nullptr;
     }
+    freeDraftModel();
     freeMtmd();
     g_cache_reusable = true;
     if (g_ctx) {
