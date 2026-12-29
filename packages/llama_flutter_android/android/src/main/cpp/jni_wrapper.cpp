@@ -232,6 +232,20 @@ static std::vector<std::string> g_cluster_endpoints;
 static std::vector<float> g_cluster_weights;  // one per endpoint
 static float g_cluster_local_weight = 0.0f;
 static std::vector<std::string> g_registered_endpoints;
+static std::string g_kv_cache_type = "q8_0";  // "q8_0" | "q4_0" | "f16"
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_write4me_llama_1flutter_1android_ClusterNative_nativeSetKvCacheType(
+    JNIEnv* env, jobject /* thiz */, jstring type) {
+    std::string val = jstringToStd(env, type);
+    for (auto& ch : val) ch = (char)std::tolower((unsigned char)ch);
+    if (val == "q4_0" || val == "q8_0" || val == "f16") {
+        g_kv_cache_type = val;
+    } else {
+        g_kv_cache_type = "q8_0";
+    }
+    LOGI("KV cache type set to: %s", g_kv_cache_type.c_str());
+}
 
 static std::string jstringToStd(JNIEnv* env, jstring value) {
     if (!value) return {};
@@ -827,20 +841,44 @@ Java_com_write4me_llama_1flutter_1android_LlamaFlutterAndroidPlugin_nativeLoadMo
     }
     consumeLoadError();
 
-    // Context parameters with memory optimizations for low-end devices
+    // Context parameters optimized for mobile memory bandwidth & big.LITTLE cores
     llama_context_params ctx_params = llama_context_default_params();
     ctx_params.n_ctx = ctx_size;
     ctx_params.n_threads = n_threads;
+    // Measured on ARM64 big.LITTLE (4xA520 + 4xA720): inflating n_threads_batch
+    // above n_threads leaves spin-waiting workers on LITTLE cores and DROPS decode
+    // tok/s by ~24% (17.11 -> 13.10 tok/s). Keep them matched!
     ctx_params.n_threads_batch = n_threads;
-    
-    // Memory optimization: reduce memory usage by limiting batch processing
-    ctx_params.n_batch = 512;  // Process smaller batches to reduce memory spikes
+
+    // Match physical and logical batch size for faster prompt ingestion.
+    ctx_params.n_batch = 512;
+    ctx_params.n_ubatch = 512;
     // Don't push CPU-resident tensor ops to the GPU in CPU-only mode, nor
     // over Wi-Fi to a worker in cluster mode.
-    ctx_params.op_offload = n_gpu_layers != 0 && !has_cluster;
+    const bool use_local_gpu = (n_gpu_layers != 0 && !has_cluster);
+    ctx_params.op_offload = use_local_gpu;
+    ctx_params.offload_kqv = use_local_gpu;
 
-    // Create context (using new API)
+    // Apply selected KV cache quantization ("q8_0" = 2x less RAM/bandwidth,
+    // "q4_0" = 4x less RAM/bandwidth for 16K-32K on phones, "f16" = full precision).
+    // Quantized KV requires Flash Attention ENABLED. Fall back to F16 + AUTO FA
+    // automatically if the model architecture rejects quantized KV.
+    const bool use_f16 = (g_kv_cache_type == "f16");
+    const ggml_type kv_type = (g_kv_cache_type == "q4_0")
+        ? GGML_TYPE_Q4_0
+        : (use_f16 ? GGML_TYPE_F16 : GGML_TYPE_Q8_0);
+    ctx_params.flash_attn_type = use_f16 ? LLAMA_FLASH_ATTN_TYPE_AUTO : LLAMA_FLASH_ATTN_TYPE_ENABLED;
+    ctx_params.type_k = kv_type;
+    ctx_params.type_v = kv_type;
     g_ctx = llama_init_from_model(g_model, ctx_params);
+    if (!g_ctx && !use_f16) {
+        LOGI("KV cache %s + Flash Attention unavailable for this model; falling back to F16 + AUTO FA",
+             g_kv_cache_type.c_str());
+        ctx_params.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_AUTO;
+        ctx_params.type_k = GGML_TYPE_F16;
+        ctx_params.type_v = GGML_TYPE_F16;
+        g_ctx = llama_init_from_model(g_model, ctx_params);
+    }
     if (!g_ctx) {
         llama_model_free(g_model);
         g_model = nullptr;

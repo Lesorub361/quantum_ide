@@ -182,4 +182,8 @@ class LlamaCluster {
       });
 
   static Future<void> clear() => setCluster(const []);
+
+  /// Sets KV cache quantization ("q8_0" | "q4_0" | "f16") for the next model load.
+  static Future<void> setKvCacheType(String type) =>
+      _channel.invokeMethod('setKvCacheType', {'type': type});
 }

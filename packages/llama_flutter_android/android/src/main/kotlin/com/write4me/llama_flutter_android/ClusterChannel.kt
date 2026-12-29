@@ -103,6 +103,11 @@ class ClusterChannel(
                 ))
             }
             "localFreeRamMb" -> result.success(ClusterWorkerService.availableRamMb(context))
+            "setKvCacheType" -> {
+                val type = call.argument<String>("type") ?: "q8_0"
+                ClusterNative.nativeSetKvCacheType(type)
+                result.success(null)
+            }
             "setKeepScreenOn" -> {
                 // A worker is only at full speed while PrivateLM is on screen
                 // (it borrows the app's priority), so keep the screen on.

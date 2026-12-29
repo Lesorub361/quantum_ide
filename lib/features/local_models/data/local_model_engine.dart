@@ -495,6 +495,10 @@ class LocalLlamaNativeService {
         onProgress?.call(norm);
       });
 
+      try {
+        await llama.LlamaCluster.setKvCacheType(model.kvCacheType);
+      } catch (_) {}
+
       final visionError = await _controller!.loadModel(
         modelPath: effectivePath,
         threads: safeThreads,

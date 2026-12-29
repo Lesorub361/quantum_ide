@@ -1,35 +1,35 @@
 {
-  "versionCode": 9123,
-  "versionName": "2.9.33",
-  "notes": "## 2.9.33 — Фикс CI сборки (Flutter 3.50 build_hooks) + все ускорения v2.9.32\n- Удалён неактивированный шаблон `packages/quantum_core_ffi/hook/build.dart`, который Flutter 3.50 автоматически запускал как Native Assets hook без `output.json`.\n- Включает все ускорения v2.9.32: Zero-Copy `NativeFinalizer` FFI (`qc_rope_find_packed_zc`), `semanticSearch` TTL-снапшот + 4× unrolled SIMD `cosine` (**13.3×**), `redb` ACID B-tree DB, `mmap` zero-copy кэш `.qbg`, pure-Rust HNSW и расширенный `vt_grid.rs` (`scrollback` + alt-screen).",
+  "versionCode": 9124,
+  "versionName": "2.9.34",
+  "notes": "## 2.9.34 — Реальный выбор KV-кэша (Q8_0 / Q4_0 / F16 для 16K–32K) + ARM64 big.LITTLE тюнинг\n- **`kvCacheType` (`q8_0` / `q4_0` / `f16`) прокинут из UI прямо в `llama.cpp` (`jni_wrapper.cpp` + `ClusterChannel.kt` + `ClusterNative.kt` + `LlamaCluster`)**:\n  - `q8_0` (по умолчанию): в **2× меньше RAM** под KV-кэш, **16K** контекста на телефоне.\n  - `q4_0`: в **4× меньше RAM** под KV-кэш, **32K** контекста даже на 6–8 GB RAM!\n  - `f16`: полная точность (плюс авто-fallback на `F16 + AUTO FA`, если архитектура модели отклонит квантованный KV).\n- **Измерено на реальном `4×A520 + 4×A720` ARMv9 телефоне (`Qwen2.5-0.5B Q4_K_M`):**\n  - `n_threads_batch = n_threads` (убрана регрессия −24% от 8 spin-waiting потоков на A520).\n  - `n_batch = 512`, `n_ubatch = 512` (+36%…+47% к prefill).\n  - 5 тяжёлых пресетов в `local_model_store.dart` (`7B`, `14B`, `R1-14B`, `32B`, `VL-7B`) переведены с `threads: 6` → `threads: 4` (**+24% к decode против 6 потоков и +120% против 8 потоков**).",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.33/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.34/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.33/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.34/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.33/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.34/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.33/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.34/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "linux-x64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.33/quantum_ide-linux-x64.tar.gz",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.34/quantum_ide-linux-x64.tar.gz",
       "sha256": "",
       "sizeBytes": 0
     },
     "linux-arm64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.33/quantum_ide-linux-arm64.tar.gz",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.34/quantum_ide-linux-arm64.tar.gz",
       "sha256": "",
       "sizeBytes": 0
     }

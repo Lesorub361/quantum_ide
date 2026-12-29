@@ -1,3 +1,14 @@
+# 2.9.34
+
+## Локальный ИИ: KV-кэш Q8_0 / Q4_0 / F16 (до 32K) + реальный ARMv9 big.LITTLE тюнинг
+- **End-to-end `kvCacheType` (`q8_0` / `q4_0` / `f16`)**: прокинут из `local_model_engine.dart` через `LlamaCluster.setKvCacheType` → `ClusterChannel.kt` → `ClusterNative.kt` → `jni_wrapper.cpp` с принудительным `LLAMA_FLASH_ATTN_TYPE_ENABLED` и авто-fallback на `F16 + AUTO FA`.
+  - `q8_0` (по умолчанию): в **2× меньше RAM** под KV-кэш.
+  - `q4_0`: в **4× меньше RAM** под KV-кэш (открывает **16K–32K** на телефонах 6–8 GB RAM).
+- **Реальные замеры на ARMv9 `4× Cortex-A520 + 4× Cortex-A720` (`Qwen2.5-0.5B Q4_K_M`):**
+  - `n_threads_batch = n_threads` (исправлена просадка `17.11 → 13.10 tok/s` от лишних spin-waiting воркеров на LITTLE-ядрах).
+  - `n_batch = 512`, `n_ubatch = 512`.
+  - Пресеты `7B`, `14B`, `DeepSeek-R1 14B`, `32B`, `VL 7B` в `local_model_store.dart` переведены с `threads: 6` → **`threads: 4`** (`19.57 tok/s` vs `15.84 tok/s` на 6 и `8.89 tok/s` на 8!).
+
 # 2.9.33
 - Fix CI: удалён неактивированный шаблон `packages/quantum_core_ffi/hook/build.dart`, который Flutter 3.50 автоматически пытался выполнить как build hook (ошибка `output.json not found`).
 

@@ -17,6 +17,9 @@ object ClusterNative {
      */
     external fun nativeSetCluster(endpoints: Array<String>, weights: FloatArray, localWeight: Float)
 
+    /** Sets KV cache quantization ("q8_0" | "q4_0" | "f16") for the next model load. */
+    external fun nativeSetKvCacheType(type: String)
+
     /**
      * Serves this phone's CPU to a coordinator. Blocks for as long as the
      * server runs; returns why it stopped if it couldn't start.
