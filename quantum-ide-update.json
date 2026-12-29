@@ -1,35 +1,35 @@
 {
-  "versionCode": 9126,
-  "versionName": "2.9.36",
-  "notes": "## 2.9.36 — Выбор draft-модели (Speculative Decoding) в настройках + пресеты Hybrid / RWKV (O(1) память)\n- **UI выбора draft-модели в настройках локальных моделей (`local_models_screen.dart`)**:\n  - Для каждой GGUF-модели добавлен выбор `Draft-модель (Speculative Decoding)` из скачанных GGUF (с автовыгрузкой, если отключено) и ползунок `Черновых токенов` (`1..8`).\n  - Поля `draftModelPath` и `draftTokens` сохраняются в `LocalModelInfo` / `LocalModelStore` и автоматически передаются в `LlamaCluster.loadDraftModel` при загрузке модели в `local_model_engine.dart`.\n- **Пресеты O(1) памяти и гибридного внимания (`local_model_store.dart`, живые проверенные ссылки HuggingFace `HTTP/2 200`):**\n  - **IBM Granite 4.0 Micro** (`Q4_K_M`, ~1.96 GB) — Hybrid Mamba-2 + Transformer (16K+ контекста с минимальным KV-кэшем).\n  - **RWKV-6 World 7B** (`Q4_K_M`, ~4.45 GB) — линейное внимание с O(1) памятью без растущего KV-кэша.\n- **Включает всё из `2.9.35`**: фикс APK `jstringToStd`, Virtual 1M+ Infinite Context Engine, автообновление `PROJECT_MAP.md`, C++ JNI Speculative Decoding и 4 ускорения Roxum (**21×–44×** `grepPacked`, **4.1×** async `redb`, **1.8×** параллельный `gitStatus`, **3.36×–4.23×** `IncrementalMarkdown`).",
+  "versionCode": 9127,
+  "versionName": "2.9.37",
+  "notes": "## 2.9.37 — Фикс `use_mmap` в `jni_wrapper.cpp` (Speculative Decoding + Infinite Context + 4×–44× Roxum + Hybrid/RWKV)\n- **Fix Android APK**: удалено устаревшее поле `mparams.use_mmap = true;` из `nativeLoadDraftModel` (`llama.cpp` включает mmap автоматически по умолчанию).\n- **Включает полностью всё из `2.9.35`–`2.9.36`**: Speculative Decoding (C++ JNI + Kotlin + Dart + UI выбора draft-модели), проверенные пресеты IBM Granite 4.0 Micro (Hybrid Mamba-2) и RWKV-6 World 7B (O(1) память), Virtual 1M+ Infinite Context Engine, автообновление `PROJECT_MAP.md` и 4 ускорения Roxum (**21×–44×** `grepPacked`, **4.1×** async `redb`, **1.8×** параллельный `gitStatus`, **3.36×–4.23×** `IncrementalMarkdown`).",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.36/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.37/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.36/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.37/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.36/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.37/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.36/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.37/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "linux-x64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.36/quantum_ide-linux-x64.tar.gz",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.37/quantum_ide-linux-x64.tar.gz",
       "sha256": "",
       "sizeBytes": 0
     },
     "linux-arm64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.36/quantum_ide-linux-arm64.tar.gz",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.37/quantum_ide-linux-arm64.tar.gz",
       "sha256": "",
       "sizeBytes": 0
     }

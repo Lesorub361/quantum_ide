@@ -1,3 +1,6 @@
+# 2.9.37
+- Fix Android APK NDK build: удалено устаревшее поле `mparams.use_mmap = true;` в `nativeLoadDraftModel` (`packages/llama_flutter_android/android/src/main/cpp/jni_wrapper.cpp`).
+
 # 2.9.36
 
 ## Speculative Decoding UI + пресеты Hybrid / RWKV (O(1) память)

@@ -299,7 +299,6 @@ Java_com_write4me_llama_1flutter_1android_ClusterNative_nativeLoadDraftModel(
     mparams.n_gpu_layers = 0;  // Draft model runs lean & fast on CPU.
     static ggml_backend_dev_t draft_no_gpu_devices[] = {nullptr};
     mparams.devices = draft_no_gpu_devices;
-    mparams.use_mmap = true;
     g_draft_model = llama_model_load_from_file(path.c_str(), mparams);
     if (!g_draft_model) {
         return env->NewStringUTF("Failed to load draft model GGUF");
