@@ -658,6 +658,53 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           importedAt: DateTime.now(),
         ),
 
+        // ==================== ♾️ O(1) MEMORY HYBRID / RWKV (LONG CONTEXT) ====================
+        LocalModelInfo(
+          id: 'preset_granite4_micro_hybrid',
+          name: 'granite-4.0-micro-Q4_K_M.gguf',
+          filePath: '/storage/emulated/0/Download/granite-4.0-micro-Q4_K_M.gguf',
+          downloadUrl:
+              'https://huggingface.co/ibm-granite/granite-4.0-micro-GGUF/resolve/main/granite-4.0-micro-Q4_K_M.gguf',
+          fileSizeBytes: 2099502528, // ~1.96 GB (verified HTTP 200)
+          type: LocalModelType.chatGguf,
+          quantization: 'Q4_K_M',
+          isLoadedInRam: false,
+          ramUsageMb: 2300,
+          contextSize: 16384,
+          maxOutputTokens: 2048,
+          threads: 4,
+          gpuLayers: 0,
+          minDeviceRamGb: 6,
+          capabilities: const ['toolCalling'],
+          description:
+              'IBM Granite 4.0 Micro (Hybrid Mamba-2 + Transformer): минимальный KV-кэш на длинном контексте 16K+.',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
+        LocalModelInfo(
+          id: 'preset_rwkv6_world_7b',
+          name: 'rwkv-6-world-7b-Q4_K_M.gguf',
+          filePath: '/storage/emulated/0/Download/rwkv-6-world-7b-Q4_K_M.gguf',
+          downloadUrl:
+              'https://huggingface.co/bartowski/rwkv-6-world-7b-GGUF/resolve/main/rwkv-6-world-7b-Q4_K_M.gguf',
+          fileSizeBytes: 4776703712, // ~4.45 GB (verified HTTP 200)
+          type: LocalModelType.chatGguf,
+          quantization: 'Q4_K_M',
+          isClusterModel: true,
+          isLoadedInRam: false,
+          ramUsageMb: 5100,
+          contextSize: 32768,
+          maxOutputTokens: 2048,
+          threads: 4,
+          gpuLayers: 0,
+          minDeviceRamGb: 8,
+          description:
+              'RWKV-6 World 7B (O(1) память, линейное внимание): без растущего KV-кэша даже на сверхдлинном контексте.',
+          isDefault: false,
+          importedAt: DateTime.now(),
+        ),
+
         // ==================== 💬 STANDARD CHAT & REASONING SLMS ====================
         LocalModelInfo(
           id: 'preset_qwen25_05b',
@@ -1439,6 +1486,9 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
     double? topP,
     bool? enableThinking,
     bool? enableMtp,
+    String? draftModelPath,
+    bool clearDraftModel = false,
+    int? draftTokens,
   }) async {
     final updated = state.models.map((m) {
       if (m.id == modelId) {
@@ -1457,6 +1507,9 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           topP: topP ?? m.topP,
           enableThinking: enableThinking ?? m.enableThinking,
           enableMtp: enableMtp ?? m.enableMtp,
+          draftModelPath: draftModelPath,
+          clearDraftModel: clearDraftModel,
+          draftTokens: draftTokens ?? m.draftTokens,
         );
       }
       return m;

@@ -2170,6 +2170,123 @@ class _LocalModelsScreenState extends ConsumerState<LocalModelsScreen> {
                   onChanged: (v) =>
                       notifier.updateModelConfig(model.id, cpuMoe: v),
                 ),
+                // Speculative Decoding (draft model picker)
+                () {
+                  final draftCandidates = state.models
+                      .where(
+                        (m) =>
+                            m.id != model.id &&
+                            !m.isLiteRtLm &&
+                            m.type != LocalModelType.imageModel &&
+                            m.filePath.toLowerCase().endsWith('.gguf') &&
+                            m.isDownloaded,
+                      )
+                      .toList();
+                  final selectedDraft =
+                      (model.draftModelPath != null &&
+                              draftCandidates.any(
+                                (m) =>
+                                    m.effectiveFilePath == model.draftModelPath,
+                              ))
+                          ? model.draftModelPath!
+                          : '';
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Draft-модель (Speculative Decoding)',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Flexible(
+                            child: DropdownButton<String>(
+                              value: selectedDraft,
+                              isDense: true,
+                              isExpanded: true,
+                              underline: const SizedBox.shrink(),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: tokens.textSecondary,
+                              ),
+                              dropdownColor:
+                                  Theme.of(context).colorScheme.surface,
+                              items: [
+                                const DropdownMenuItem<String>(
+                                  value: '',
+                                  child: Text('Отключено'),
+                                ),
+                                for (final d in draftCandidates)
+                                  DropdownMenuItem<String>(
+                                    value: d.effectiveFilePath,
+                                    child: Text(
+                                      d.name,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                              ],
+                              onChanged: (val) {
+                                if (val == null || val.isEmpty) {
+                                  notifier.updateModelConfig(
+                                    model.id,
+                                    clearDraftModel: true,
+                                  );
+                                } else {
+                                  notifier.updateModelConfig(
+                                    model.id,
+                                    draftModelPath: val,
+                                  );
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (selectedDraft.isNotEmpty) ...[
+                        Row(
+                          children: [
+                            Text(
+                              'Черновых токенов: ${model.draftTokens}',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                color: tokens.textSecondary,
+                              ),
+                            ),
+                            Expanded(
+                              child: Slider(
+                                value: model.draftTokens.clamp(1, 8).toDouble(),
+                                min: 1,
+                                max: 8,
+                                divisions: 7,
+                                onChanged: (v) {
+                                  notifier.updateModelConfig(
+                                    model.id,
+                                    draftTokens: v.round(),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ] else
+                        Text(
+                          draftCandidates.isEmpty
+                              ? 'Скачайте маленькую GGUF того же семейства (напр. Qwen2.5-0.5B для 3B/7B)'
+                              : 'Ускоряет генерацию без потери качества (совпадающий словарь)',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: tokens.textSecondary,
+                          ),
+                        ),
+                    ],
+                  );
+                }(),
               ],
 
               // Image Generation Specific Settings

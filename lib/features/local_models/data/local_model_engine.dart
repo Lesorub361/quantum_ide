@@ -507,6 +507,27 @@ class LocalLlamaNativeService {
         mmprojPath: mmprojPath,
       );
 
+      // Optional Speculative Decoding draft model (runs lean on CPU, auto-unloads if empty/missing).
+      try {
+        final draftPath = model.draftModelPath?.trim() ?? '';
+        if (draftPath.isNotEmpty && File(draftPath).existsSync()) {
+          final draftErr = await llama.LlamaCluster.loadDraftModel(
+            path: draftPath,
+            threads: safeThreads,
+            nMax: model.draftTokens.clamp(0, 16),
+          );
+          if (draftErr != null && draftErr.isNotEmpty) {
+            LogService.log('[LlamaCpp] Draft model skipped: $draftErr');
+          } else {
+            LogService.log(
+              '[LlamaCpp] Speculative draft loaded: ${draftPath.split('/').last} (n_max=${model.draftTokens})',
+            );
+          }
+        } else {
+          await llama.LlamaCluster.loadDraftModel(path: '');
+        }
+      } catch (_) {}
+
       _loadedModelInfo = model;
       _loadedModelId = model.id;
       _loadedModelPath = effectivePath;

@@ -1,35 +1,35 @@
 {
-  "versionCode": 9125,
-  "versionName": "2.9.35",
-  "notes": "## 2.9.35 — Фикс APK, Virtual 1M+ Infinite Context, Speculative Decoding и 4×–44× ускорение Roxum\n- **Фикс сборки Android APK `v2.9.34`**: `nativeSetKvCacheType` перенесён ниже `jstringToStd` в `jni_wrapper.cpp`.\n- **Speculative Decoding (`llama.cpp` JNI + Kotlin + Dart)**: добавлена поддержка draft-модели (`LlamaCluster.loadDraftModel` / `setDraftTokens`) поверх чистого `llama.h` с проверкой совпадения словаря, квантованным Q8_0 KV-кэшем и безопасным откатом на обычный decode.\n- **Virtual 1M+ Infinite Context Engine (`infinite_context.rs` + `infinite_context_service.dart`)**: объединяет `redb` + `HNSW` + `Trigram` + `mmap` `.qbg` ProjectGraph + автообновление `PROJECT_MAP.md` (работает и для локальных GGUF-моделей).\n- **Ускорение ИИ-чата Roxum (измерено на ARMv9):**\n  - Grep агента (`grepPacked` + разблокированный `trigram_index.rs` для `directory` и `wholeWord`): `170–307 ms` → **`6–8 ms`** (**21×–44× быстрее**).\n  - Сохранение чатов (async `redb` по грязным сессиям в compute-изоляте): `86 ms` (`172 KB`) → **`21 ms`** (`11 KB`, **4.1× быстрее**, 0 фризов UI).\n  - `gitStatus` агента (параллельный `rayon` + `WalkBuilder::build_parallel(4)`): Rust `1124 ms` → **`614 ms`** (быстрее CLI `683 ms` даже без PRoot) + быстрый loose-blob `gitDiff`.\n  - `IncrementalMarkdown.splitBlocks` (линейный zero-regex сканер): **3.36×–4.23× быстрее** (`207 → 61 µs` на 5 KB, `2750 → 650 µs` на 200 KB).",
+  "versionCode": 9126,
+  "versionName": "2.9.36",
+  "notes": "## 2.9.36 — Выбор draft-модели (Speculative Decoding) в настройках + пресеты Hybrid / RWKV (O(1) память)\n- **UI выбора draft-модели в настройках локальных моделей (`local_models_screen.dart`)**:\n  - Для каждой GGUF-модели добавлен выбор `Draft-модель (Speculative Decoding)` из скачанных GGUF (с автовыгрузкой, если отключено) и ползунок `Черновых токенов` (`1..8`).\n  - Поля `draftModelPath` и `draftTokens` сохраняются в `LocalModelInfo` / `LocalModelStore` и автоматически передаются в `LlamaCluster.loadDraftModel` при загрузке модели в `local_model_engine.dart`.\n- **Пресеты O(1) памяти и гибридного внимания (`local_model_store.dart`, живые проверенные ссылки HuggingFace `HTTP/2 200`):**\n  - **IBM Granite 4.0 Micro** (`Q4_K_M`, ~1.96 GB) — Hybrid Mamba-2 + Transformer (16K+ контекста с минимальным KV-кэшем).\n  - **RWKV-6 World 7B** (`Q4_K_M`, ~4.45 GB) — линейное внимание с O(1) памятью без растущего KV-кэша.\n- **Включает всё из `2.9.35`**: фикс APK `jstringToStd`, Virtual 1M+ Infinite Context Engine, автообновление `PROJECT_MAP.md`, C++ JNI Speculative Decoding и 4 ускорения Roxum (**21×–44×** `grepPacked`, **4.1×** async `redb`, **1.8×** параллельный `gitStatus`, **3.36×–4.23×** `IncrementalMarkdown`).",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.35/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.36/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.35/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.36/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.35/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.36/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.35/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.36/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "linux-x64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.35/quantum_ide-linux-x64.tar.gz",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.36/quantum_ide-linux-x64.tar.gz",
       "sha256": "",
       "sizeBytes": 0
     },
     "linux-arm64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.35/quantum_ide-linux-arm64.tar.gz",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.36/quantum_ide-linux-arm64.tar.gz",
       "sha256": "",
       "sizeBytes": 0
     }

@@ -35,6 +35,8 @@ class LocalModelInfo {
     this.topP = 0.95,
     this.enableThinking = true,
     this.enableMtp = true,
+    this.draftModelPath,
+    this.draftTokens = 4,
     this.minDeviceRamGb = 0,
     this.capabilities = const [],
     this.commitHash,
@@ -90,6 +92,10 @@ class LocalModelInfo {
   final bool enableThinking;
   /// Multi-Token Prediction / speculative decoding hint for Gemma 4 MTP artifacts.
   final bool enableMtp;
+  /// Optional local `.gguf` draft model path for Speculative Decoding in `llama.cpp`.
+  final String? draftModelPath;
+  /// Speculative draft lookahead tokens (`0` disables, `1..16` enables).
+  final int draftTokens;
   /// Official minimum RAM requirement in GB (0 = unspecified).
   final int minDeviceRamGb;
   /// Capability tags (`vision`, `audio`, `thinking`, `toolCalling`, `speculativeDecoding`, `embedding`).
@@ -330,6 +336,9 @@ class LocalModelInfo {
     double? topP,
     bool? enableThinking,
     bool? enableMtp,
+    String? draftModelPath,
+    bool clearDraftModel = false,
+    int? draftTokens,
     int? minDeviceRamGb,
     List<String>? capabilities,
     String? commitHash,
@@ -375,6 +384,9 @@ class LocalModelInfo {
         topP: topP ?? this.topP,
         enableThinking: enableThinking ?? this.enableThinking,
         enableMtp: enableMtp ?? this.enableMtp,
+        draftModelPath:
+            clearDraftModel ? null : (draftModelPath ?? this.draftModelPath),
+        draftTokens: draftTokens ?? this.draftTokens,
         minDeviceRamGb: minDeviceRamGb ?? this.minDeviceRamGb,
         capabilities: capabilities ?? this.capabilities,
         commitHash: commitHash ?? this.commitHash,
@@ -421,6 +433,8 @@ class LocalModelInfo {
         'topP': topP,
         'enableThinking': enableThinking,
         'enableMtp': enableMtp,
+        'draftModelPath': draftModelPath,
+        'draftTokens': draftTokens,
         'minDeviceRamGb': minDeviceRamGb,
         'capabilities': capabilities,
         'commitHash': commitHash,
@@ -470,6 +484,8 @@ class LocalModelInfo {
         topP: (json['topP'] as num?)?.toDouble() ?? 0.95,
         enableThinking: json['enableThinking'] as bool? ?? true,
         enableMtp: json['enableMtp'] as bool? ?? true,
+        draftModelPath: json['draftModelPath'] as String?,
+        draftTokens: (json['draftTokens'] as num?)?.toInt() ?? 4,
         minDeviceRamGb: (json['minDeviceRamGb'] as num?)?.toInt() ?? 0,
         capabilities: (json['capabilities'] as List?)
                 ?.map((e) => e.toString())

@@ -1,3 +1,12 @@
+# 2.9.36
+
+## Speculative Decoding UI + пресеты Hybrid / RWKV (O(1) память)
+- **Выбор draft-модели в настройках (`local_models_screen.dart`)**: выпадающий список скачанных GGUF-моделей (`Draft-модель (Speculative Decoding)`) и ползунок `Черновых токенов` (`1..8`). Web-безопасный (`m.isDownloaded` / `m.effectiveFilePath`).
+- **Связка с движком**: добавлены `draftModelPath` и `draftTokens` в `LocalModelInfo`, `LocalModelStore.updateModelConfig` (с `clearDraftModel`) и автозагрузка/автовыгрузка в `LocalModelEngine` через `LlamaCluster.loadDraftModel`.
+- **Новые проверенные пресеты HuggingFace (`HTTP/2 200`) в `local_model_store.dart`**:
+  - `granite-4.0-micro-Q4_K_M.gguf` (`2099502528` B, Hybrid Mamba-2 + Transformer, 16K ctx).
+  - `rwkv-6-world-7b-Q4_K_M.gguf` (`4776703712` B, O(1) память / линейное внимание, 32K ctx).
+
 # 2.9.35
 
 ## Фикс сборки APK, Virtual 1M+ Infinite Context, Speculative Decoding и 4×–44× ускорение Roxum
