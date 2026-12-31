@@ -1,35 +1,35 @@
 {
-  "versionCode": 9129,
-  "versionName": "2.9.39",
-  "notes": "## 2.9.39 — Мгновенные ошибки, исправление диагностик, очистка движков и AI RAM-защита\n- **Мгновенный Rust-чек (100 мс вместо 600 мс)**: `FastSyntaxEngine` вынесен в отдельный таймер, ошибки скобок, кавычек и синтаксиса появляются сразу при наборе.\n- **Новые быстрые проверки в Rust (`ast.rs`)**: битые относительные `import`/`export`/`part` (Dart), дублирующиеся `import` (Dart/JS/TS/Python), пустые условия `if ()` / `while ()` / `switch ()`, висящая точка `foo.`, поддержка Python и YAML, JS/TS шаблонные строки и regex-литералы, Dart/Rust raw-строки и точные UTF-16 колонки для кириллицы.\n- **Прогрев и статус LSP**: `dart language-server` запускается в фоне сразу при открытии Flutter/Dart-проекта; таймаут холодного старта на Android/iOS увеличен до 120 с; в статус-баре появился живой индикатор `LSP…` / зелёная точка / предупреждение.\n- **Изоляция источников диагностик**: `fast`, `lsp` и `dart analyze` хранятся раздельно и больше не затирают друг друга; `dart analyze` очищает только `.dart` файлы.\n- **Исправления LSP и Android-путей**: безопасная обработка отсутствующего `severity` и многострочных диапазонов; единый `PathMapper.isInWorkspace` (`/data/data/` ↔ `/data/user/0/`) в панели проблем, нижней панели и статус-баре; языковые пояснения ошибок на русском.\n- **Очистка и память AI**: удалены неиспользуемые `re_editor` и `xterm` (плюс 8 legacy-файлов); при загрузке Built-in AI / LiteRT-LM теперь выгружается активная модель `llama.cpp`, чтобы два движка не занимали RAM одновременно.",
+  "versionCode": 9130,
+  "versionName": "2.9.40",
+  "notes": "## 2.9.40 — Большая очистка (-64 тыс. строк, -31 пакет), BuildDiagnostics и ускорение UI\n- **Очистка мёртвого кода и дублей**: удалены 116 недостижимых файлов (~64 150 строк) и 5 старых утилит, 12 неиспользуемых прямых зависимостей (31 пакет из `pubspec.lock`, включая `genkit*`, `flutter_litert_lm`, `image_picker`, `device_info_plus`, `flutter_markdown_plus`, `flutter_linkify`, `diff_match_patch`, `schemantic`) и неиспользуемый шрифт `FiraCode-Medium.ttf`.\n- **Ошибки сборки в Problems (`BuildDiagnosticsService`)**: подключён живой парсер вывода Gradle/Java/C++, Kotlin (`kotlinc`), Dart/Flutter и Rust (`--> file:line:col`) со снятием ANSI-кодов — ошибки сборки теперь видны прямо в списке проблем (`DiagnosticSource.build`).\n- **Меньше шума и лагов UI**: в `Problems` по умолчанию скрыты `info`-подсказки, когда есть ошибки или предупреждения (кнопка `Инфо` открывает все); `StatusBar` и `Problems` переведены на точечный `select(...)`; вкладка `deviceMirror` выгружается из памяти при переключении.\n- **Гигиена git и CI**: `local.properties` выведен из git и добавлен в `.gitignore`; в `build-apk.yml` добавлен `concurrency` с `cancel-in-progress: true`.\n- **Включает всё из `2.9.39`**: мгновенный 100 мс Rust-чек (`FastSyntaxEngine`), новые проверки в `ast.rs` (битые относительные `import`, дубликаты `import`, `if ()`, `foo.`, Python/YAML, JS/TS template/regex, raw-строки, UTF-16 колонки), прогрев и индикатор статуса LSP, изоляция источников диагностик, фикс LSP `severity` и Android-путей (`/data/data/` ↔ `/data/user/0/`), удаление `re_editor`/`xterm` и выгрузка `llama.cpp` перед `EdgeAI`.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.39/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.40/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.39/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.40/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.39/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.40/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.39/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.40/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "linux-x64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.39/quantum_ide-linux-x64.tar.gz",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.40/quantum_ide-linux-x64.tar.gz",
       "sha256": "",
       "sizeBytes": 0
     },
     "linux-arm64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.39/quantum_ide-linux-arm64.tar.gz",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.40/quantum_ide-linux-arm64.tar.gz",
       "sha256": "",
       "sizeBytes": 0
     }
