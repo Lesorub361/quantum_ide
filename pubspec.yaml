@@ -62,18 +62,6 @@ dependencies:
   flutter_edge_ai: ^2.9.6
   flutter_edge_ai_litertlm: ^1.25.2
   flutter_edge_ai_builtin_ai: ^0.6.0
-  diff_match_patch: ^0.4.1
-  genkit: ^1.0.3
-  flutter_markdown_plus: ^2.0.2
-  flutter_litert_lm: ^0.3.0
-  flutter_linkify: ^6.0.0
-  device_info_plus: ^13.3.0
-  image_picker: ^1.2.4
-  schemantic: ^1.0.0
-  genkit_google_genai: ^1.2.0
-  genkit_openai: ^1.0.3
-  genkit_anthropic: ^1.0.3
-  genkit_middleware: ^1.0.3
 
 dev_dependencies:
   flutter_test:
