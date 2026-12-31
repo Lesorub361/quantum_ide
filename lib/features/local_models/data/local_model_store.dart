@@ -1276,6 +1276,7 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           effectivePath.toLowerCase().contains('diffusion');
 
       if (targetModel.isBuiltInAi) {
+        await LocalLlamaNativeService.instance.unload();
         final success = await EdgeAiService.instance.loadBuiltInAi(targetModel);
         if (!success) {
           state = state.copyWith(
@@ -1297,6 +1298,7 @@ class LocalModelStoreNotifier extends Notifier<LocalModelState> {
           );
           return;
         }
+        await LocalLlamaNativeService.instance.unload();
         final preferGpu = targetModel.preferredAccelerator != 'cpu' &&
             (targetModel.preferredAccelerator == 'gpu' ||
                 targetModel.preferredAccelerator == 'auto' ||

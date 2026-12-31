@@ -62,9 +62,7 @@ dependencies:
   flutter_edge_ai: ^2.9.6
   flutter_edge_ai_litertlm: ^1.25.2
   flutter_edge_ai_builtin_ai: ^0.6.0
-  re_editor: ^0.10.0
   diff_match_patch: ^0.4.1
-  xterm: ^4.0.0
   genkit: ^1.0.3
   flutter_markdown_plus: ^2.0.2
   flutter_litert_lm: ^0.3.0

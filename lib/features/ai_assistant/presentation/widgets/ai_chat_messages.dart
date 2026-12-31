@@ -21,7 +21,7 @@ import 'package:quantum_ide/features/git/presentation/pages/git_diff_page.dart';
 import 'package:quantum_ide/models/chat_message.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 
-import 'package:re_editor/re_editor.dart';
+import 'package:re_highlight/re_highlight.dart';
 import 'package:re_highlight/languages/dart.dart';
 import 'package:re_highlight/languages/json.dart';
 import 'package:re_highlight/languages/xml.dart';
@@ -2230,7 +2230,6 @@ class CollapsibleCodeBlock extends StatefulWidget {
 class _CollapsibleCodeBlockState extends State<CollapsibleCodeBlock> {
   bool _isExpanded = false;
   bool _isCopied = false;
-  late final CodeLineEditingController _controller;
 
   static Color _getLanguageColor(String lang) {
     switch (lang.toLowerCase()) {
@@ -2283,45 +2282,38 @@ class _CollapsibleCodeBlockState extends State<CollapsibleCodeBlock> {
     return LucideIcons.code;
   }
 
-  static final CodeHighlightTheme _highlightTheme = CodeHighlightTheme(
-    languages: {
-      'dart': CodeHighlightThemeMode(mode: langDart),
-      'json': CodeHighlightThemeMode(mode: langJson),
-      'html': CodeHighlightThemeMode(mode: langXml),
-      'xml': CodeHighlightThemeMode(mode: langXml),
-      'js': CodeHighlightThemeMode(mode: langJavascript),
-      'javascript': CodeHighlightThemeMode(mode: langJavascript),
-      'yaml': CodeHighlightThemeMode(mode: langYaml),
-      'markdown': CodeHighlightThemeMode(mode: langMarkdown),
-      'py': CodeHighlightThemeMode(mode: langPython),
-      'python': CodeHighlightThemeMode(mode: langPython),
-      'cpp': CodeHighlightThemeMode(mode: langCpp),
-      'java': CodeHighlightThemeMode(mode: langJava),
-      'php': CodeHighlightThemeMode(mode: langPhp),
-    },
-    theme: atomOneDarkTheme,
-  );
+  static final Highlight _highlighter = Highlight()
+    ..registerLanguages({
+      'dart': langDart,
+      'json': langJson,
+      'html': langXml,
+      'xml': langXml,
+      'js': langJavascript,
+      'javascript': langJavascript,
+      'yaml': langYaml,
+      'markdown': langMarkdown,
+      'py': langPython,
+      'python': langPython,
+      'cpp': langCpp,
+      'java': langJava,
+      'php': langPhp,
+    });
 
-  @override
-  void initState() {
-    super.initState();
-    _controller = CodeLineEditingController(
-      codeLines: CodeLines.fromText(widget.code.trim()),
-    );
-  }
+  static final Map<String, TextStyle> _highlightTheme = {
+    ...atomOneDarkTheme,
+    'root': (atomOneDarkTheme['root'] ?? const TextStyle())
+        .copyWith(backgroundColor: const Color(0xFF0A0C14)),
+  };
 
-  @override
-  void didUpdateWidget(CollapsibleCodeBlock oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.code != widget.code) {
-      _controller.codeLines = CodeLines.fromText(widget.code.trim());
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+  TextSpan _buildHighlightedSpan(String code, TextStyle baseStyle) {
+    final lang = widget.language.trim().toLowerCase();
+    try {
+      final result = _highlighter.highlight(code: code, language: lang);
+      final renderer = TextSpanRenderer(baseStyle, _highlightTheme);
+      result.render(renderer);
+      if (renderer.span != null) return renderer.span!;
+    } catch (_) {}
+    return TextSpan(text: code, style: baseStyle);
   }
 
   static bool _isTerminalCommand(String language, String code) {
@@ -2685,15 +2677,21 @@ class _CollapsibleCodeBlockState extends State<CollapsibleCodeBlock> {
             child: SizedBox(
               height: (widget.code.trim().split('\n').length * 19.0 + 16.0)
                   .clamp(42.0, (_isExpanded || !isLongCode) ? 450.0 : 170.0),
-              child: CodeEditor(
-                controller: _controller,
-                readOnly: true,
-                wordWrap: true,
-                style: CodeEditorStyle(
-                  fontSize: 11.5,
-                  fontFamily: 'jetBrainsMono',
-                  backgroundColor: const Color(0xFF0A0C14),
-                  codeTheme: _highlightTheme,
+              child: Container(
+                color: const Color(0xFF0A0C14),
+                padding: const EdgeInsets.all(8.0),
+                child: SingleChildScrollView(
+                  child: SelectableText.rich(
+                    _buildHighlightedSpan(
+                      widget.code.trim(),
+                      const TextStyle(
+                        fontSize: 11.5,
+                        fontFamily: 'jetBrainsMono',
+                        color: Color(0xFFABB2BF),
+                        height: 1.5,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),

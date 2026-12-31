@@ -315,11 +315,15 @@ class LocalLlamaNativeService {
     _lastClusterWorkersCount = 0;
 
     if (model.isBuiltInAi) {
+      // Unload any native llama.cpp model so two engines never share RAM/GPU.
+      await unload();
       final ok = await EdgeAiService.instance.loadBuiltInAi(model);
       if (!ok) _lastLoadError = EdgeAiService.instance.lastLoadError;
       return ok;
     }
     if (model.isLiteRtLm) {
+      // Unload any native llama.cpp model so two engines never share RAM/GPU.
+      await unload();
       final ok = await EdgeAiService.instance.loadLiteRtModel(
         model,
         preferGpu: model.gpuLayers > 0,
