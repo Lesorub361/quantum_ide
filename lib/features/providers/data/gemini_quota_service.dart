@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/runtime/resilient_http.dart';
 import 'sse_parser.dart';
@@ -397,7 +397,8 @@ class GeminiQuotaTracker extends ChangeNotifier {
           final rawName = (entry['name'] ?? '').toString().trim();
           final id = _norm(rawName);
           if (id.isEmpty || _isNonChatModel(id)) continue;
-          final methods = (entry['supportedGenerationMethods'] as List?) ?? const [];
+          final methods =
+              (entry['supportedGenerationMethods'] as List?) ?? const [];
           if (methods.isNotEmpty && !methods.contains('generateContent')) {
             continue;
           }
@@ -406,18 +407,22 @@ class GeminiQuotaTracker extends ChangeNotifier {
               ? GeminiAvailabilityState.rateLimited
               : (snap.lastStatusCode == 200
                     ? GeminiAvailabilityState.available
-                    : (snap.lastStatusCode != null && snap.lastStatusCode! >= 400
+                    : (snap.lastStatusCode != null &&
+                              snap.lastStatusCode! >= 400
                           ? GeminiAvailabilityState.unavailable
                           : GeminiAvailabilityState.unknown));
           list.add(
             GeminiModelAvailability(
               modelId: id,
-              displayName: (entry['displayName'] as String?)?.trim().isNotEmpty == true
+              displayName:
+                  (entry['displayName'] as String?)?.trim().isNotEmpty == true
                   ? (entry['displayName'] as String).trim()
                   : id,
               inputTokenLimit: (entry['inputTokenLimit'] as num?)?.toInt() ?? 0,
-              outputTokenLimit: (entry['outputTokenLimit'] as num?)?.toInt() ?? 0,
-              supportsThinking: entry['thinking'] == true ||
+              outputTokenLimit:
+                  (entry['outputTokenLimit'] as num?)?.toInt() ?? 0,
+              supportsThinking:
+                  entry['thinking'] == true ||
                   id.toLowerCase().contains('gemini-2.5') ||
                   id.toLowerCase().contains('gemini-3'),
               tierLimit: GeminiModelTierLimit.forModel(id),
@@ -469,7 +474,10 @@ class GeminiQuotaTracker extends ChangeNotifier {
                   ),
                 );
                 sw.stop();
-                recordAvailable(model.modelId, latencyMs: sw.elapsedMilliseconds);
+                recordAvailable(
+                  model.modelId,
+                  latencyMs: sw.elapsedMilliseconds,
+                );
                 list[idx] = model.copyWith(
                   state: GeminiAvailabilityState.available,
                   latencyMs: sw.elapsedMilliseconds,

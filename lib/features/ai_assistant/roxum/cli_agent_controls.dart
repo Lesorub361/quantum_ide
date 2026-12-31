@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quantum_ide/core/models/agent_activity_item.dart';
 import 'package:quantum_ide/core/services/cli_installer_service.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
@@ -45,7 +46,8 @@ class CliAgentTopBar extends ConsumerWidget {
     final chatState = ref.watch(roxumChatProvider);
     final notifier = ref.read(roxumChatProvider.notifier);
     final config = notifier.cliConfigFor(kind);
-    final activeSessionId = chatState.currentSession.cliSessionIds[kind.stableId];
+    final activeSessionId =
+        chatState.currentSession.cliSessionIds[kind.stableId];
     final hasSession = activeSessionId != null && activeSessionId.isNotEmpty;
     final shortSession = hasSession
         ? (activeSessionId.length > 8
@@ -144,23 +146,23 @@ class CliAgentTopBar extends ConsumerWidget {
               ref: ref,
               accentColor: accentColor,
             ),
-            onRefresh: () =>
-                notifier.refreshAgyQuota(force: true),
+            onRefresh: () => notifier.refreshAgyQuota(force: true),
           )
         else
           Builder(
             builder: (_) {
               final provider = notifier.cliProviderFor(kind);
-              final orLimits = provider != null &&
+              final orLimits =
+                  provider != null &&
                       CliAgentCommandBuilder.isOpenRouterConnection(provider)
                   ? chatState.openRouterLimits
                   : null;
               final limitText = orLimits?.limitRemainingUsd != null
                   ? '\$${orLimits!.limitRemainingUsd!.toStringAsFixed(2)}'
                   : (orLimits?.freeDailyRemaining != null &&
-                          orLimits?.freeDailyLimit != null
-                      ? '${orLimits!.freeDailyRemaining}/${orLimits.freeDailyLimit} free'
-                      : '');
+                            orLimits?.freeDailyLimit != null
+                        ? '${orLimits!.freeDailyRemaining}/${orLimits.freeDailyLimit} free'
+                        : '');
               final label = provider != null
                   ? 'Провайдер: ${provider.name}${limitText.isNotEmpty ? ' · $limitText' : ''}'
                   : 'Подписка CLI · Настроить провайдер / вход';
@@ -492,7 +494,9 @@ class _AgyQuotaStrip extends StatelessWidget {
                             const SizedBox(
                               width: 11,
                               height: 11,
-                              child: CircularProgressIndicator(strokeWidth: 1.6),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 1.6,
+                              ),
                             )
                           else
                             Icon(
@@ -537,11 +541,7 @@ class _AgyQuotaStrip extends StatelessWidget {
                       height: 11,
                       child: CircularProgressIndicator(strokeWidth: 1.5),
                     )
-                  : Icon(
-                      LucideIcons.refresh_cw,
-                      size: 11.5,
-                      color: mutedColor,
-                    ),
+                  : Icon(LucideIcons.refresh_cw, size: 11.5, color: mutedColor),
             ),
           ),
         ],
@@ -549,6 +549,7 @@ class _AgyQuotaStrip extends StatelessWidget {
     );
   }
 }
+
 class _QuotaMiniChip extends StatelessWidget {
   final AgyQuotaBucket bucket;
   final Color textColor;
@@ -569,10 +570,7 @@ class _QuotaMiniChip extends StatelessWidget {
       children: [
         Text(
           bucket.shortLabel,
-          style: TextStyle(
-            fontSize: 10,
-            color: mutedColor,
-          ),
+          style: TextStyle(fontSize: 10, color: mutedColor),
         ),
         const SizedBox(width: 4),
         SizedBox(
@@ -598,13 +596,7 @@ class _QuotaMiniChip extends StatelessWidget {
         ),
         if (reset.isNotEmpty) ...[
           const SizedBox(width: 3),
-          Text(
-            '· $reset',
-            style: TextStyle(
-              fontSize: 9.6,
-              color: mutedColor,
-            ),
-          ),
+          Text('· $reset', style: TextStyle(fontSize: 9.6, color: mutedColor)),
         ],
       ],
     );
@@ -634,7 +626,9 @@ Future<void> showAgyQuotaSheet({
           final st = modalRef.watch(roxumChatProvider);
           final quota = st.agyQuota;
           final loading = st.isLoadingAgyQuota;
-          final activeModel = notifier.cliConfigFor(AgentKind.antigravity).model;
+          final activeModel = notifier
+              .cliConfigFor(AgentKind.antigravity)
+              .model;
           final activeGroup = quota?.groupForModel(activeModel);
           final height = MediaQuery.sizeOf(ctx).height;
           String two(int v) => v.toString().padLeft(2, '0');
@@ -667,8 +661,9 @@ Future<void> showAgyQuotaSheet({
                         width: 34,
                         height: 34,
                         decoration: BoxDecoration(
-                          color: AgentKind.antigravity.brandColor
-                              .withValues(alpha: 0.16),
+                          color: AgentKind.antigravity.brandColor.withValues(
+                            alpha: 0.16,
+                          ),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         alignment: Alignment.center,
@@ -692,7 +687,9 @@ Future<void> showAgyQuotaSheet({
                               ),
                             ),
                             Text(
-                              loading ? 'Обновляю через agy usage…' : updatedLabel,
+                              loading
+                                  ? 'Обновляю через agy usage…'
+                                  : updatedLabel,
                               style: TextStyle(
                                 fontSize: 11,
                                 color: scheme.onSurface.withValues(alpha: 0.6),
@@ -710,7 +707,9 @@ Future<void> showAgyQuotaSheet({
                             ? const SizedBox(
                                 width: 16,
                                 height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               )
                             : const Icon(LucideIcons.refresh_cw, size: 16),
                       ),
@@ -747,7 +746,8 @@ Future<void> showAgyQuotaSheet({
                         color: const Color(0xFFF59E0B).withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                          color: const Color(0xFFF59E0B)
+                              .withValues(alpha: 0.35),
                         ),
                       ),
                       child: Text(
@@ -794,9 +794,12 @@ Future<void> showAgyQuotaSheet({
                                           vertical: 2,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: accentColor
-                                              .withValues(alpha: 0.15),
-                                          borderRadius: BorderRadius.circular(8),
+                                          color: accentColor.withValues(
+                                            alpha: 0.15,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
                                         ),
                                         child: Text(
                                           'Активная',
@@ -815,8 +818,9 @@ Future<void> showAgyQuotaSheet({
                                     g.description,
                                     style: TextStyle(
                                       fontSize: 10.5,
-                                      color: scheme.onSurface
-                                          .withValues(alpha: 0.58),
+                                      color: scheme.onSurface.withValues(
+                                        alpha: 0.58,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -902,9 +906,7 @@ class _QuotaBucketTile extends StatelessWidget {
     final localAt = bucket.formatResetLocal();
     final resetSummary = localAt.isNotEmpty
         ? 'Сброс: $localAt · $countdown'
-        : (bucket.remainingPercent >= 100
-              ? 'Лимит полностью свободен'
-              : '');
+        : (bucket.remainingPercent >= 100 ? 'Лимит полностью свободен' : '');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -967,7 +969,10 @@ Future<void> showCliModelPickerSheet({
     text: notifier.cliConfigFor(kind).model,
   );
   if (CliAgentCommandBuilder.supportsModelDiscovery(kind) &&
-      (ref.read(roxumChatProvider).cliDiscoveredModels[kind.stableId]?.isEmpty ??
+      (ref
+              .read(roxumChatProvider)
+              .cliDiscoveredModels[kind.stableId]
+              ?.isEmpty ??
           true)) {
     unawaited(notifier.refreshCliModels(kind));
   }
@@ -1031,7 +1036,9 @@ Future<void> showCliModelPickerSheet({
                                           : 'Доступно моделей: ${models.length}'),
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: scheme.onSurface.withValues(alpha: 0.6),
+                                  color: scheme.onSurface.withValues(
+                                    alpha: 0.6,
+                                  ),
                                 ),
                               ),
                             ],
@@ -1066,7 +1073,8 @@ Future<void> showCliModelPickerSheet({
                             style: const TextStyle(fontSize: 13),
                             decoration: InputDecoration(
                               isDense: true,
-                              hintText: 'Свой ID модели (или пусто = по умолч.)',
+                              hintText:
+                                  'Свой ID модели (или пусто = по умолч.)',
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
                               ),
@@ -1137,7 +1145,9 @@ Future<void> showCliModelPickerSheet({
                               vertical: 14,
                             ),
                             child: Text(
-                              CliAgentCommandBuilder.supportsModelDiscovery(kind)
+                              CliAgentCommandBuilder.supportsModelDiscovery(
+                                    kind,
+                                  )
                                   ? (st.isLoadingCliModels
                                         ? 'Загружаю реальные модели из `${kind.command}`…'
                                         : (st.cliModelsErrors[kind.stableId] ??
@@ -1150,13 +1160,19 @@ Future<void> showCliModelPickerSheet({
                             ),
                           ),
                         for (final grp in () {
-                          final allGroups = CliAgentModelInfo.groupModels(models);
+                          final allGroups = CliAgentModelInfo.groupModels(
+                            models,
+                          );
                           return [
                             ...allGroups.where(
-                              (g) => g.variants.any((v) => v.model.id == cfg.model),
+                              (g) => g.variants.any(
+                                (v) => v.model.id == cfg.model,
+                              ),
                             ),
                             ...allGroups.where(
-                              (g) => !g.variants.any((v) => v.model.id == cfg.model),
+                              (g) => !g.variants.any(
+                                (v) => v.model.id == cfg.model,
+                              ),
                             ),
                           ];
                         }())
@@ -1164,7 +1180,9 @@ Future<void> showCliModelPickerSheet({
                             ListTile(
                               dense: true,
                               selected: cfg.model == grp.primary.id,
-                              selectedTileColor: accentColor.withValues(alpha: 0.08),
+                              selectedTileColor: accentColor.withValues(
+                                alpha: 0.08,
+                              ),
                               leading: AiBrandLogo(
                                 spec: AiBrandResolver.resolveModel(
                                   modelId: grp.primary.id,
@@ -1186,7 +1204,9 @@ Future<void> showCliModelPickerSheet({
                                 grp.primary.id,
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: scheme.onSurface.withValues(alpha: 0.55),
+                                  color: scheme.onSurface.withValues(
+                                    alpha: 0.55,
+                                  ),
                                 ),
                               ),
                               trailing: cfg.model == grp.primary.id
@@ -1216,20 +1236,30 @@ Future<void> showCliModelPickerSheet({
                                     horizontal: 12,
                                     vertical: 4,
                                   ),
-                                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
+                                  padding: const EdgeInsets.fromLTRB(
+                                    10,
+                                    8,
+                                    10,
+                                    9,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: isGroupSelected
                                         ? accentColor.withValues(alpha: 0.08)
-                                        : scheme.onSurface.withValues(alpha: 0.03),
+                                        : scheme.onSurface.withValues(
+                                            alpha: 0.03,
+                                          ),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
                                       color: isGroupSelected
                                           ? accentColor.withValues(alpha: 0.45)
-                                          : scheme.onSurface.withValues(alpha: 0.09),
+                                          : scheme.onSurface.withValues(
+                                              alpha: 0.09,
+                                            ),
                                     ),
                                   ),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       InkWell(
                                         borderRadius: BorderRadius.circular(8),
@@ -1246,15 +1276,18 @@ Future<void> showCliModelPickerSheet({
                                         child: Row(
                                           children: [
                                             AiBrandLogo(
-                                              spec: AiBrandResolver.resolveModel(
-                                                modelId: grp.primary.id,
-                                                name: grp.baseLabel,
-                                                provider:
-                                                    notifier
-                                                        .cliProviderFor(kind)
-                                                        ?.kind ??
-                                                    kind.stableId,
-                                              ),
+                                              spec:
+                                                  AiBrandResolver.resolveModel(
+                                                    modelId: grp.primary.id,
+                                                    name: grp.baseLabel,
+                                                    provider:
+                                                        notifier
+                                                            .cliProviderFor(
+                                                              kind,
+                                                            )
+                                                            ?.kind ??
+                                                        kind.stableId,
+                                                  ),
                                               size: 24,
                                             ),
                                             const SizedBox(width: 10),
@@ -1267,7 +1300,8 @@ Future<void> showCliModelPickerSheet({
                                                     grp.baseLabel,
                                                     style: const TextStyle(
                                                       fontSize: 13,
-                                                      fontWeight: FontWeight.w700,
+                                                      fontWeight:
+                                                          FontWeight.w700,
                                                     ),
                                                   ),
                                                   Text(
@@ -1315,8 +1349,7 @@ Future<void> showCliModelPickerSheet({
                                                   fontWeight: FontWeight.w600,
                                                 ),
                                               ),
-                                              selected:
-                                                  cfg.model == v.model.id,
+                                              selected: cfg.model == v.model.id,
                                               onSelected: (_) {
                                                 notifier.updateCliAgentConfig(
                                                   kind,
@@ -1394,18 +1427,13 @@ Future<void> showCliPermissionPickerSheet({
               const SizedBox(height: 4),
               Text(
                 switch (kind) {
-                  AgentKind.antigravity =>
-                    'В headless-режиме agy не может показать диалог подтверждения. Для запуска команд выберите «Bypass» или настройте allow-правила в settings.json.',
+                  AgentKind.antigravity => 'В headless-режиме agy не может показать диалог подтверждения. Для запуска команд выберите «Bypass» или настройте allow-правила в settings.json.',
                   AgentKind.claudeCode =>
                     'Передаётся как --permission-mode в Claude Code CLI.',
-                  AgentKind.deepseekHarness =>
-                    'Передаётся как --permission-mode <preset> --approval-policy never в dsh 0.3.0-rc.5 (--profile headless). Модель задаётся в ~/.dsh/settings.yaml.',
-                  AgentKind.geminiCli =>
-                    'Передаётся как --yolo / --approval-mode auto_edit / --approval-mode plan / --sandbox в Gemini CLI.',
-                  AgentKind.opencode =>
-                    'Режимы Bypass/Auto/Edits передают --auto в opencode run; режим Plan добавляет инструкцию «только чтение».',
-                  AgentKind.codex =>
-                    'Bypass передаёт --dangerously-bypass-approvals-and-sandbox; Auto/Edits используют -s workspace-write; Plan/Sandbox используют -s read-only.',
+                  AgentKind.deepseekHarness => 'Передаётся как --permission-mode <preset> --approval-policy never в dsh 0.3.0-rc.5 (--profile headless). Модель задаётся в ~/.dsh/settings.yaml.',
+                  AgentKind.geminiCli => 'Передаётся как --yolo / --approval-mode auto_edit / --approval-mode plan / --sandbox в Gemini CLI.',
+                  AgentKind.opencode => 'Режимы Bypass/Auto/Edits передают --auto в opencode run; режим Plan добавляет инструкцию «только чтение».',
+                  AgentKind.codex => 'Bypass передаёт --dangerously-bypass-approvals-and-sandbox; Auto/Edits используют -s workspace-write; Plan/Sandbox используют -s read-only.',
                   AgentKind.native => '',
                 },
                 style: TextStyle(
@@ -1514,10 +1542,8 @@ Future<void> showCliAgentSettingsSheet({
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (ctx) => _CliAgentSettingsSheetBody(
-      kind: kind,
-      accentColor: accentColor,
-    ),
+    builder: (ctx) =>
+        _CliAgentSettingsSheetBody(kind: kind, accentColor: accentColor),
   );
 }
 
@@ -1701,7 +1727,9 @@ class _CliAgentSettingsSheetBodyState
                   style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                 ),
                 subtitle: Text(
-                  cfg.model.isEmpty ? 'По умолчанию (${kind.command})' : cfg.model,
+                  cfg.model.isEmpty
+                      ? 'По умолчанию (${kind.command})'
+                      : cfg.model,
                   style: const TextStyle(fontSize: 11.5),
                 ),
                 trailing: const Icon(Icons.chevron_right_rounded, size: 18),
@@ -1752,7 +1780,8 @@ class _CliAgentSettingsSheetBodyState
                 Builder(
                   builder: (_) {
                     final bound = notifier.cliProviderFor(kind);
-                    final isOr = bound != null &&
+                    final isOr =
+                        bound != null &&
                         CliAgentCommandBuilder.isOpenRouterConnection(bound);
                     final orLimits = isOr ? chatState.openRouterLimits : null;
                     final auth = CliAgentCommandBuilder.authCommandsFor(kind);
@@ -1901,7 +1930,8 @@ class _CliAgentSettingsSheetBodyState
                     final accColor = signedIn
                         ? const Color(0xFF22C55E)
                         : const Color(0xFFF59E0B);
-                    final accSubtitle = chatState.isLoadingAgyAccount && acc == null
+                    final accSubtitle =
+                        chatState.isLoadingAgyAccount && acc == null
                         ? 'Проверяю статус входа…'
                         : signedIn
                         ? [
@@ -1913,7 +1943,9 @@ class _CliAgentSettingsSheetBodyState
                               : 'Не выполнен вход — нажмите для входа по коду');
                     return ListTile(
                       dense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                         side: BorderSide(
@@ -1942,7 +1974,10 @@ class _CliAgentSettingsSheetBodyState
                           color: signedIn ? accColor : null,
                         ),
                       ),
-                      trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+                      trailing: const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                      ),
                       onTap: () => showAgyAccountSheet(
                         context: context,
                         ref: ref,
@@ -1958,22 +1993,23 @@ class _CliAgentSettingsSheetBodyState
                     final grp = quota?.groupForModel(cfg.model);
                     final fiveH = grp?.fiveHourBucket;
                     final weekly = grp?.weeklyBucket;
-                    final summaryColor = (weekly ?? fiveH)?.statusColor ??
-                        kind.brandColor;
+                    final summaryColor =
+                        (weekly ?? fiveH)?.statusColor ?? kind.brandColor;
                     final subtitle = chatState.isLoadingAgyQuota && grp == null
                         ? 'Загружаю через agy usage…'
                         : grp != null
                         ? [
                             grp.shortName,
-                            if (fiveH != null)
-                              '5ч: ${fiveH.remainingPercent}%',
+                            if (fiveH != null) '5ч: ${fiveH.remainingPercent}%',
                             if (weekly != null)
                               'Нед: ${weekly.remainingPercent}%${weekly.formatResetCountdownShort().isNotEmpty ? ' (${weekly.formatResetCountdownShort()})' : ''}',
                           ].join(' · ')
                         : (quota?.error ?? 'Нажмите, чтобы посмотреть лимиты');
                     return ListTile(
                       dense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                         side: BorderSide(
@@ -2002,7 +2038,10 @@ class _CliAgentSettingsSheetBodyState
                           color: grp != null ? summaryColor : null,
                         ),
                       ),
-                      trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+                      trailing: const Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                      ),
                       onTap: () => showAgyQuotaSheet(
                         context: context,
                         ref: ref,
@@ -2087,7 +2126,9 @@ class _CliAgentSettingsSheetBodyState
                   onChanged: (v) async {
                     if (v) {
                       final ws = ref.read(workspaceProvider).currentPath ?? '';
-                      final filesDir = ref.read(runtimeServiceProvider).filesDir;
+                      final filesDir = ref
+                          .read(runtimeServiceProvider)
+                          .filesDir;
                       final updated = await CliBuiltinMcpBridge.instance
                           .exportToCliConfigs(
                             workspace: ws,
@@ -2161,7 +2202,10 @@ class _CliAgentSettingsSheetBodyState
                   children: [
                     for (final tool in CliAgentConfig.claudeDefaultTools)
                       FilterChip(
-                        label: Text(tool, style: const TextStyle(fontSize: 11.5)),
+                        label: Text(
+                          tool,
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
                         selected: cfg.allowedTools.contains(tool),
                         onSelected: (on) {
                           final next = List<String>.from(cfg.allowedTools);
@@ -2661,9 +2705,9 @@ Future<void> showCliProviderPickerSheet({
                               : rawFirst;
                           final nextModel =
                               currentCfg.model.trim().isEmpty &&
-                                      firstModel.isNotEmpty
-                                  ? firstModel
-                                  : currentCfg.model;
+                                  firstModel.isNotEmpty
+                              ? firstModel
+                              : currentCfg.model;
                           notifier.updateCliAgentConfig(
                             kind,
                             currentCfg.copyWith(
@@ -2894,7 +2938,9 @@ class _AgyAccountSheetBodyState extends ConsumerState<_AgyAccountSheetBody> {
     if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Не удалось открыть браузер — скопируйте ссылку вручную'),
+          content: Text(
+            'Не удалось открыть браузер — скопируйте ссылку вручную',
+          ),
         ),
       );
     }
@@ -2999,7 +3045,9 @@ class _AgyAccountSheetBodyState extends ConsumerState<_AgyAccountSheetBody> {
                 decoration: BoxDecoration(
                   color: statusColor.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: statusColor.withValues(alpha: 0.35)),
+                  border: Border.all(
+                    color: statusColor.withValues(alpha: 0.35),
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -3222,10 +3270,11 @@ class _AgyAccountSheetBodyState extends ConsumerState<_AgyAccountSheetBody> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: (_loginSuccess
-                            ? const Color(0xFF22C55E)
-                            : const Color(0xFFF59E0B))
-                        .withValues(alpha: 0.12),
+                    color:
+                        (_loginSuccess
+                                ? const Color(0xFF22C55E)
+                                : const Color(0xFFF59E0B))
+                            .withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(

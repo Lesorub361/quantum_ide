@@ -3,6 +3,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
+import 'package:quantum_ide/core/models/agent_activity_item.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:quantum_ide/core/providers/locale_provider.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
@@ -88,15 +89,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           },
         ),
         title: Text(
-            AppLocalizations.of(context)!.settings,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontWeight: FontWeight.w800,
-              fontSize: 16,
-              color: theme.colorScheme.onSurface,
-            ),
+          AppLocalizations.of(context)!.settings,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.inter(
+            fontWeight: FontWeight.w800,
+            fontSize: 16,
+            color: theme.colorScheme.onSurface,
           ),
+        ),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -114,7 +115,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       color: theme.colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.28),
+                        color: theme.colorScheme.primary.withValues(
+                          alpha: 0.28,
+                        ),
                       ),
                     ),
                     child: Row(
@@ -390,7 +393,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           _switchTile(
             context,
-            title: isRu ? 'AI-дополнение кода (Ghost Text)' : 'AI inline completions (Ghost Text)',
+            title: isRu
+                ? 'AI-дополнение кода (Ghost Text)'
+                : 'AI inline completions (Ghost Text)',
             subtitle: isRu
                 ? 'Подсказки следующей строки кода от выбранной AI-модели'
                 : 'Inline next-line suggestions powered by your active AI model',
@@ -468,7 +473,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               kTerminalFontSizeMin,
               kTerminalFontSizeMax,
               sn.setTerminalFontSize,
-              divisions: ((kTerminalFontSizeMax - kTerminalFontSizeMin) * 2).round(),
+              divisions: ((kTerminalFontSizeMax - kTerminalFontSizeMin) * 2)
+                  .round(),
             ),
           ),
           _tile(
@@ -504,7 +510,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           _tile(
             context,
             icon: LucideIcons.contrast,
-            title: isRu ? 'Плотность фона терминала' : 'Terminal background opacity',
+            title: isRu
+                ? 'Плотность фона терминала'
+                : 'Terminal background opacity',
             subtitle: '${(s.terminalBackgroundOpacity * 100).round()}%',
             onTap: () => _showSliderDialog(
               context,
@@ -519,7 +527,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           _switchTile(
             context,
-            title: isRu ? 'Режим аппаратной клавиатуры' : 'Hardware keyboard mode',
+            title: isRu
+                ? 'Режим аппаратной клавиатуры'
+                : 'Hardware keyboard mode',
             subtitle: isRu
                 ? 'Скрывать экранную клавиатуру и виртуальный ряд клавиш в терминале'
                 : 'Hide on-screen IME and virtual key bar when using Bluetooth/USB keyboard',
@@ -607,7 +617,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ref.read(settingsProvider.notifier).setAgentAllowRoot(v),
               activeThumbColor: Colors.white,
               activeTrackColor: Colors.redAccent,
-              inactiveThumbColor: theme.colorScheme.outline.withValues(alpha: 0.5),
+              inactiveThumbColor: theme.colorScheme.outline.withValues(
+                alpha: 0.5,
+              ),
               inactiveTrackColor: theme.colorScheme.surfaceContainerHighest,
             ),
             onTap: () => ref
@@ -631,9 +643,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             title: 'AI-Кластер (мульти-телефон RPC)',
             subtitle: 'Объединить CPU/GPU/RAM нескольких телефонов и ПК Linux через llama.cpp RPC',
             onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const AiClusterScreen(),
-              ),
+              MaterialPageRoute<void>(builder: (_) => const AiClusterScreen()),
             ),
           ),
         ]),
@@ -641,7 +651,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       ]);
     }
 
-    if (showAll || _selectedCategory == 'terminal' || _selectedCategory == 'dsh') {
+    if (showAll ||
+        _selectedCategory == 'terminal' ||
+        _selectedCategory == 'dsh') {
       widgets.addAll([
         _sectionHeader(context, isRu ? 'Рабочая станция' : 'Workstation'),
         _settingsGroup(context, [
@@ -653,24 +665,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ? 'Сборки, логи ошибок, перезапуск и отправка лога в ИИ'
                 : 'Workflow runs, failed logs, rerun, and AI auto-fix',
             onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const GitHubCiPanel(),
-              ),
+              MaterialPageRoute<void>(builder: (_) => const GitHubCiPanel()),
             ),
           ),
           _tile(
             context,
             icon: LucideIcons.server,
-            title: isRu
-                ? 'SSH & Удалённая сборка'
-                : 'SSH & Remote Build',
+            title: isRu ? 'SSH & Удалённая сборка' : 'SSH & Remote Build',
             subtitle: isRu
                 ? 'Хосты Linux/Mac, быстрые команды сборки и синхронизация rsync'
                 : 'Saved SSH hosts, build presets, and rsync sync',
             onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const SshRemotePanel(),
-              ),
+              MaterialPageRoute<void>(builder: (_) => const SshRemotePanel()),
             ),
           ),
           _tile(
@@ -683,9 +689,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ? 'Живой скриншот, UI-дерево, logcat и отправка в чат ИИ'
                 : 'Live screenshot, UI tree, logcat, and send to AI chat',
             onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const DeviceHubPanel(),
-              ),
+              MaterialPageRoute<void>(builder: (_) => const DeviceHubPanel()),
             ),
           ),
           _tile(
@@ -696,16 +700,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ? 'Тестирование API, заголовки, JSON-ответы и локальный сервер'
                 : 'API testing, headers, JSON responses, and local server',
             onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const RestClientPage(),
-              ),
+              MaterialPageRoute<void>(builder: (_) => const RestClientPage()),
             ),
           ),
         ]),
         const SizedBox(height: 24),
       ]);
     }
-
 
     // ─── 2. Внешний вид и Локализация ────────────────────────────────────────
     if (showAll || _selectedCategory == 'appearance') {
@@ -776,7 +777,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               width: 16,
               height: 16,
               decoration: BoxDecoration(
-                color: s.customPrimaryColor != null && !s.syncAppWithTerminalPalette
+                color:
+                    s.customPrimaryColor != null &&
+                        !s.syncAppWithTerminalPalette
                     ? Color(s.customPrimaryColor!)
                     : theme.colorScheme.primary,
                 shape: BoxShape.circle,
@@ -986,41 +989,42 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ),
       ),
       child: ListTile(
-      onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      leading: leading ??
-          Icon(
-            icon,
-            color: theme.colorScheme.primary.withValues(alpha: 0.75),
-            size: 18,
+        onTap: onTap,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        leading:
+            leading ??
+            Icon(
+              icon,
+              color: theme.colorScheme.primary.withValues(alpha: 0.75),
+              size: 18,
+            ),
+        title: Text(
+          title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.inter(
+            color: theme.colorScheme.onSurface,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
           ),
-      title: Text(
-        title,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: GoogleFonts.inter(
-          color: theme.colorScheme.onSurface,
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
         ),
-      ),
-      subtitle: Text(
-        subtitle,
-        maxLines: 3,
-        overflow: TextOverflow.ellipsis,
-        style: GoogleFonts.inter(
-          color: theme.colorScheme.onSurfaceVariant,
-          fontSize: 11,
-          height: 1.25,
-        ),
-      ),
-      trailing:
-          trailing ??
-          Icon(
-            LucideIcons.chevron_right,
-            size: 16,
-            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+        subtitle: Text(
+          subtitle,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.inter(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontSize: 11,
+            height: 1.25,
           ),
+        ),
+        trailing:
+            trailing ??
+            Icon(
+              LucideIcons.chevron_right,
+              size: 16,
+              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+            ),
       ),
     );
   }
@@ -1043,35 +1047,35 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ),
       ),
       child: ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      title: Text(
-        title,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: GoogleFonts.inter(
-          color: theme.colorScheme.onSurface,
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        title: Text(
+          title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.inter(
+            color: theme.colorScheme.onSurface,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
         ),
-      ),
-      subtitle: Text(
-        subtitle,
-        maxLines: 3,
-        overflow: TextOverflow.ellipsis,
-        style: GoogleFonts.inter(
-          color: theme.colorScheme.onSurfaceVariant,
-          fontSize: 11,
-          height: 1.25,
+        subtitle: Text(
+          subtitle,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.inter(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontSize: 11,
+            height: 1.25,
+          ),
         ),
-      ),
-      trailing: Switch(
-        value: value,
-        onChanged: onChanged,
-        activeThumbColor: Colors.white,
-        activeTrackColor: theme.colorScheme.primary,
-        inactiveThumbColor: theme.colorScheme.outline.withValues(alpha: 0.5),
-        inactiveTrackColor: theme.colorScheme.surfaceContainerHighest,
-      ),
+        trailing: Switch(
+          value: value,
+          onChanged: onChanged,
+          activeThumbColor: Colors.white,
+          activeTrackColor: theme.colorScheme.primary,
+          inactiveThumbColor: theme.colorScheme.outline.withValues(alpha: 0.5),
+          inactiveTrackColor: theme.colorScheme.surfaceContainerHighest,
+        ),
       ),
     );
   }
@@ -1092,7 +1096,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       children: [Text(AppLocalizations.of(context)!.aboutDialogContent)],
     );
   }
-
 
   void _showSliderDialog(
     BuildContext context,
@@ -1679,7 +1682,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           for (final item in const [
             ('claude-code', AgentKind.claudeCode, 'Claude Code CLI'),
             ('antigravity-cli', AgentKind.antigravity, 'Antigravity CLI (agy)'),
-            ('deepseek-harness', AgentKind.deepseekHarness, 'DeepSeek Harness (dsh)'),
+            (
+              'deepseek-harness',
+              AgentKind.deepseekHarness,
+              'DeepSeek Harness (dsh)',
+            ),
             ('gemini-cli', AgentKind.geminiCli, 'Gemini CLI (gemini)'),
             ('opencode-ai', AgentKind.opencode, 'OpenCode CLI (opencode)'),
             ('codex-cli', AgentKind.codex, 'Codex CLI (codex)'),
@@ -1691,9 +1698,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               child: Text(
                 ready(item.$1, item.$2)
                     ? (currentMode == RoxumChatMode.agent &&
-                            currentKind == item.$2
-                        ? '${item.$3} · выбран'
-                        : item.$3)
+                              currentKind == item.$2
+                          ? '${item.$3} · выбран'
+                          : item.$3)
                     : '${item.$3} · сначала установите в Пакетах',
               ),
             ),

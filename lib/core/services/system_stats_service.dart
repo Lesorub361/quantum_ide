@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/painting.dart';
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/services/build_progress_tracker.dart';
 import 'package:quantum_ide/core/services/live_telemetry_service.dart';

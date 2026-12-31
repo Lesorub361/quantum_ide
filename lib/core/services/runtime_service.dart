@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'dart:io';
 import 'package:quantum_ide/core/constants/native_channels.dart';

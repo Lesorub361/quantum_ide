@@ -3,10 +3,13 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
-  audioplayers_windows
+  connectivity_plus
   desktop_drop
+  file_selector_windows
   flutter_inappwebview_windows
+  flutter_local_ai
   flutter_secure_storage_windows
+  flutter_edge_ai
   permission_handler_windows
   url_launcher_windows
   share_plus

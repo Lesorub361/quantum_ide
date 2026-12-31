@@ -1,0 +1,167 @@
+# Project Map (auto-maintained by Quantum IDE Roxum)
+
+Generated: `unix:1798717766` · Files indexed: **685**
+> Read this file first on every new chat instead of rescanning the whole project.
+
+## Folders
+- `lib/features` (257 files)
+- `lib/core` (167 files)
+- `packages/conduit_vt` (80 files)
+- `packages/quantum_agent` (36 files)
+- `rust/quantum_core` (29 files)
+- `lib/shared` (26 files)
+- `packages/code_forge` (14 files)
+- `android/app` (10 files)
+- `packages/llama_flutter_android` (8 files)
+- `packages/quantum_core_ffi` (7 files)
+- `lib/models` (6 files)
+- `lib/app` (5 files)
+- `lib/l10n` (5 files)
+- `lib/app.dart` (1 files)
+- `lib/main.dart` (1 files)
+- `scripts/autonomous_server_daemon.py` (1 files)
+- `scripts/localization_audit.py` (1 files)
+- `test/agent_engine_test.dart` (1 files)
+- `test/agent_loop_fixes_test.dart` (1 files)
+- `test/agent_next_gen_test.dart` (1 files)
+- `test/agent_step_limit_test.dart` (1 files)
+- `test/agent_v2_upgrades_test.dart` (1 files)
+- `test/ai_connections_sync_test.dart` (1 files)
+- `test/android_project_test.dart` (1 files)
+
+## Routes
+- `/pocketstrike` → `lib/core/router/app_router.dart`
+- `/preview-file` → `lib/core/router/app_router.dart`
+- `/services-hub` → `lib/core/router/app_router.dart`
+- `/$relativeToRootfs` → `lib/features/terminal/presentation/widgets/terminal_panel_content.dart`
+- `/home` → `rust/quantum_core/src/lib.rs`
+- `/...` → `rust/quantum_core/src/project_graph.rs`
+- `/` → `test/agent_v2_upgrades_test.dart`
+
+## Screens, Windows, Tabs & Buttons
+- `lib/core/services/language_service.dart` — UI: NewWidget
+- `lib/core/services/network_inspector_service.dart` — UI: NetworkInspectorScreen | Labels: "cURL"
+- `lib/core/services/project_service.dart` — UI: MyHomePage | Labels: "Increment"
+- `lib/core/services/quantum_plugin_service.dart` — UI: CustomIdeTab
+- `lib/features/agent/ui/agent_run_screen.dart` — UI: AgentRunScreen | Labels: "Agent Run Details"
+- `lib/features/ai_assistant/presentation/pages/code_review_page.dart` — UI: CodeReviewPage | Labels: "AI Code Review", "Select File", "Select File to Review", "Summary", "Fix applied", "Apply Fix", "Review History", "Clear"
+- `lib/features/ai_assistant/presentation/widgets/agent_activity_widgets.dart` — UI: WorkBlockCard, LiveAgentProcessCard | Labels: "Было (Удалено):", "Stop"
+- `lib/features/ai_assistant/presentation/widgets/ai_chat_messages.dart` — Labels: "Console Log", "AGENCY RUN STATUS", "Скопировать текст", "Редактировать запрос", "Run", "Apply", "Diff", "• ACTIVE RUN"
+- `lib/features/ai_assistant/presentation/widgets/ai_settings_dialog.dart` — UI: AISettingsDialog | Labels: "Ввод модели вручную", "Отмена", "Применить", "Local AI Engine", "Ускорение NPU / GPU / CPU", "Потоки процессора", "Слои на GPU/NPU", "Flash Attention"
+- `lib/features/ai_assistant/presentation/widgets/cli_agent_model_picker_dialog.dart` — UI: CliAgentModelPickerDialog | Labels: "Выбрать", "Аккаунт OpenRouter:", "Обновить", "Баланс кредитов:", "FREE"
+- `lib/features/ai_assistant/presentation/widgets/cli_agent_settings_dialog.dart` — UI: CliAgentSettingsDialog | Labels: "Выбрать агента", "Google account", "Сменить аккаунт", "Выйти", "Открыть в терминале", "Отмена", "Открыть в браузере", "Скопировать ссылку"
+- `lib/features/ai_assistant/presentation/widgets/inline_diff_widget.dart` — UI: InlineDiffWidget
+- `lib/features/ai_assistant/presentation/widgets/local_models_dialog.dart` — UI: LocalModelsDialog | Labels: "Desktop — use llama-server", "Сброс", "No models in this category.", "Unload", "Download paused — tap Resume to continue", "Active", "Ready", "Cancel"
+- `lib/features/ai_assistant/presentation/widgets/mcp_servers_dialog.dart` — UI: McpServersDialog | Labels: "KEY", "Сбросить фильтры", "🔑 Нужен ключ", "⚡ Готов к запуску", "Получить ключ", "SSE URL"
+- `lib/features/ai_assistant/presentation/widgets/model_selection_sheet.dart` — UI: ModelSelectionSheet | Labels: "Quantum AI Hub", "Загрузка в RAM...", "Готова к работе", "Ошибка запуска", "Остановлена", "Облачный API", "АКТИВНАЯ", "Запустить сейчас"
+- `lib/features/ai_assistant/presentation/widgets/right_chat_panel.dart` — UI: RightChatPanel | Labels: "Quantum AI", "Выбрать AI-агента", "Настройки CLI-агентов...", "Обновление...", "Отмена", "Обновить", "Сменить AI-провайдера", "Модель:"
+- `lib/features/ai_assistant/roxum/ai_connections_sheet.dart` — UI: AiConnectionsSheet | Labels: "Модели", "AI-Кластер", "Нет подключённых API", "Добавить", "Отмена", "Быстрый шаблон", "Формат API (протокол)", "Название подключения"
+- `lib/features/ai_assistant/roxum/cli_agent_controls.dart` — Labels: "Сброс сессии", "Опции", "Квота Antigravity CLI", "Обновить (agy usage)", "Активная", "Открыть agy usage", "OK", "Не передавать флаг --model"
+- `lib/features/ai_assistant/roxum/gemini_status_sheet.dart` — UI: GeminiStatusSheet | Labels: "Список"
+- `lib/features/ai_assistant/roxum/roxum_chat_panel.dart` — UI: RoxumChatPanel | Labels: "Прикрепить файл (@file)", "Подключить скилл (@skill)", "Запомнить правило (/learn)", "Глобально", "Только проект", "Отмена", "Запомнить", "Roxum"
+- `lib/features/ai_assistant/roxum/roxum_genui_surface.dart` — Labels: "Отправлено", "Подтвердить выбор"
+- `lib/features/ai_assistant/roxum/roxum_modern_cards.dart` — UI: RoxumThinkingCard, RoxumFileDiffCard, RoxumCodeBlockCard, RoxumMcpCallCard | Labels: "Ход и результат", "Закрыть", "Задание субагента", "Открыть полностью", "Копировать всё", "NEW", "Обсудить", "Блок"
+- `lib/features/ai_assistant/roxum/skill_import_tester_sheet.dart` — UI: SkillImportTesterSheet | Labels: "ИМПОРТ SKILL.MD (URL / ФАЙЛ)", "С устройства"
+- `lib/features/chat/ui/chat_screen.dart` — UI: ChatScreen | Labels: "Streaming", "Generating Image…", "Synthesizing diffusion steps…"
+- `lib/features/chat/ui/widgets/agent_timeline.dart` — Labels: "Agent Execution"
+- `lib/features/chat/ui/widgets/app_drawer.dart` — UI: AppDrawer | Labels: "PocketStrike", "New", "Tasks & Reminders", "AI Image Gallery", "MCP SERVERS", "Manage", "Connect"
+- `lib/features/chat/ui/widgets/chat_input_bar.dart` — Labels: "Diffusion Generation Steps", "Image Aspect Ratio", "Diffusion Sampler", "Listening... Speak now"
+- `lib/features/chat/ui/widgets/conversation_list.dart` — Labels: "Rename", "Delete", "Cancel", "Save"
+- `lib/features/chat/ui/widgets/markdown_message.dart` — Labels: "Saved to Phone Gallery", "Album: Pictures / PocketStrike", "Close", "Save to Gallery", "Share", "Swipe", "Table Viewer", "CSV"
+- `lib/features/chat/ui/widgets/message_bubble.dart` — Labels: "Strike", "Copy", "Regenerate", "Cancel", "Send", "Tool Execution Details", "PARAMETERS", "OUTPUT"
+- `lib/features/collaboration/presentation/pages/collaboration_page.dart` — UI: CollaborationPage | Labels: "Live Share", "OR", "Your display name", "Enter session code", "Live Session", "COLLABORATORS", "You", "CHAT"
+- `lib/features/editor/presentation/pages/debug_page.dart` — UI: DebugPage | Labels: "Connection", "ws://127.0.0.1:xxxxx/ws", "Breakpoints", "Clear All", "No breakpoints set", "Call Stack", "No stack frames", "No variables in scope"
+- `lib/features/editor/presentation/pages/editor_page.dart` — UI: EditorPage | Labels: "Widget Preview", "QuantumIDE", "Закрыть Split"
+- `lib/features/editor/presentation/widgets/app_logs_panel.dart` — UI: AppLogsPanel | Labels: "Подробности лога", "Копировать", "Закрыть"
+- `lib/features/editor/presentation/widgets/build_target_dialog.dart` — UI: BuildTargetDialog
+- `lib/features/editor/presentation/widgets/code_find_panel.dart` — UI: CodeFindPanelView | Labels: "Поиск…", "Предыдущее совпадение", "Следующее совпадение", "Замена", "Закрыть", "Заменить на…", "Заменить", "Заменить все"
+- `lib/features/editor/presentation/widgets/code_outline_widget.dart` — UI: CodeOutlineWidget
+- `lib/features/editor/presentation/widgets/color_picker_dialog.dart` — UI: ColorPickerDialog | Labels: "Выбор цвета", "Колесо", "Блоки", "Отмена"
+- `lib/features/editor/presentation/widgets/debugger_panel.dart` — UI: DebuggerPanel
+- `lib/features/editor/presentation/widgets/device_mirror_panel.dart` — UI: DeviceMirrorPanel | Labels: "На весь экран", "Ещё действия ADB", "Видеопоток H.264 (30–60 FPS)", "Я нажал OK — подключить", "Сбросить USB", "FPS", "10 FPS (Ultra)", "4 FPS (Быстро)"
+- `lib/features/editor/presentation/widgets/editor_app_bar.dart` — Labels: "ИИ"
+- `lib/features/editor/presentation/widgets/extensions_panel.dart` — UI: ExtensionsPanel, MyWidget, MyView | Labels: "Плагины и расширения", "Обновить плагины", "Создать с Roxum", "Шаблон", "Починить ИИ", "Улучшить ИИ", "Открыть JSON в редакторе", "Удалить плагин"
+- `lib/features/editor/presentation/widgets/file_drawer.dart` — UI: FileDrawer
+- `lib/features/editor/presentation/widgets/image_viewer_panel.dart` — UI: ImageViewerPanel
+- `lib/features/editor/presentation/widgets/inline_ai_edit_sheet.dart` — UI: InlineAiEditSheet | Labels: "Inline AI Edit", "Отмена", "Применить в редактор"
+- `lib/features/editor/presentation/widgets/live_share_panel.dart` — UI: LiveSharePanel
+- `lib/features/editor/presentation/widgets/markdown_preview_widget.dart` — UI: MarkdownPreviewWidget | Labels: "Предпросмотр", "Редактировать"
+- `lib/features/editor/presentation/widgets/mobile_explorer_drawer.dart` — UI: MobileExplorerDrawer | Labels: "No project open", "Search files...", "Type to search files", "Long-press a file to bookmark", "Cancel", "Create"
+- `lib/features/editor/presentation/widgets/mobile_file_explorer.dart` — Labels: "Git", "Properties"
+- `lib/features/editor/presentation/widgets/models_panel.dart` — UI: ModelsPanel | Labels: "Local Models", "Settings", "Unload", "Stop", "Start", "No models available", "VISION", "Load"
+- `lib/features/editor/presentation/widgets/problems_panel.dart` — UI: ProblemsPanel | Labels: "Копировать", "Перейти", "flutter pub get", "Скопировано"
+- `lib/features/editor/presentation/widgets/project_sync_panel.dart` — UI: ProjectSyncOutputPanel
+- `lib/features/editor/presentation/widgets/quantum_ai_agent_panel.dart` — UI: QuantumAiAgentPanel
+- `lib/features/editor/presentation/widgets/quick_switcher_dialog.dart` — UI: QuickSwitcherDialog
+- `lib/features/editor/presentation/widgets/stable_editor_widget.dart` — UI: StableEditorWidget | Labels: "pub get", "Fix", "AI Fix", "Запустить flutter pub get"
+- `lib/features/editor/presentation/widgets/ui_customizer_modal.dart` — UI: UiCustomizerModal | Labels: "Escape", "Tab / Autocomplete", "Ctrl modifier", "Alt modifier", "Interrupt process (Ctrl+C)", "Paste from clipboard", "Enter", "Up (History)"
+- `lib/features/editor/presentation/widgets/wasm_plugins_panel.dart` — UI: WasmPluginsPanel, WasmInstallDialog
+- `lib/features/file_explorer/presentation/pages/file_explorer_page.dart` — UI: FileExplorerPage | Labels: "Select a file to inspect", "Preview images, code, and file details", "OK", "Rename", "Delete", "Create"
+- `lib/features/file_explorer/presentation/pages/file_preview_page.dart` — UI: FilePreviewPage | Labels: "Редактировать"
+- `lib/features/file_explorer/presentation/pages/find_replace_page.dart` — UI: FindReplacePage | Labels: "Search in files...", "Replace with...", "File filter (e.g. dart, ts, json)", "Case Sensitive", "Regex", "Whole Word", "No matches found", "Search across all files"
+- `lib/features/file_explorer/presentation/widgets/disk_analyzer_widget.dart` — UI: DiskAnalyzerWidget
+- `lib/features/file_explorer/presentation/widgets/global_search_panel.dart` — UI: GlobalSearchPanel
+- `lib/features/gallery/ui/gallery_screen.dart` — UI: GalleryScreen | Labels: "AI Image Gallery"
+- `lib/features/gallery/ui/image_preview_dialog.dart` — UI: ImagePreviewDialog | Labels: "Delete from App?", "Cancel", "Delete", "Image file no longer available on storage."
+- `lib/features/git/presentation/pages/diff_viewer_page.dart` — UI: DiffViewerPage | Labels: "Apply All", "Reject All"
+- `lib/features/git/presentation/pages/git_diff_page.dart` — UI: GitDiffPage
+- `lib/features/git/presentation/pages/git_graph_page.dart` — UI: GitGraphPage
+- `lib/features/git/presentation/pages/git_merge_conflict_page.dart` — UI: GitMergeConflictPage
+- `lib/features/git/presentation/widgets/git_download_dialog.dart` — UI: GitDownloadDialog | Labels: "main"
+- `lib/features/git/presentation/widgets/git_panel.dart` — UI: SidebarGitPanel, GitPanel | Labels: "AI", "Amend", "HEAD", "Fetch", "Checkout"
+- `lib/features/github/presentation/pages/github_page.dart` — UI: GitHubPage | Labels: "GitHub", "Репозитории не найдены", "Private", "Pull Requests & ИИ-ревью"
+- `lib/features/github/presentation/widgets/github_pr_sheet.dart` — Labels: "Ваш комментарий...", "Отмена", "Отправить", "Нет Pull Requests", "Нет Issues", "Комментарий", "Отдать ИИ-агенту", "ИИ-ревью PR"
+- `lib/features/home/domain/project_template.dart` — UI: MyHomePage | Labels: "Increment"
+- `lib/features/home/presentation/pages/ai_settings_page.dart` — UI: AiSettingsPage
+- `lib/features/home/presentation/pages/bootstrap_page.dart` — UI: BootstrapPage | Labels: "Checking environment…", "QuantumIDE Setup", "Guided Private Development Runtime", "Ubuntu 24.04 (PRoot)", "Select Development Stacks", "Configuring Runtime Environment"
+- `lib/features/home/presentation/pages/database_viewer_page.dart` — UI: DatabaseViewerPage | Labels: "Tables", "No tables", "Remote DB", "Run a query to see results", "SQL", "Run"
+- `lib/features/home/presentation/pages/device_preview_page.dart` — UI: DevicePreviewPage | Labels: "Device Preview", "Device", "Custom Size", "Scale", "Orientation", "Text Scale", "Locale", "Display Info"
+- `lib/features/home/presentation/pages/devtools_page.dart` — UI: DevToolsPage | Labels: "DevTools", "Prettify", "Minify", "eyJh...", "Header", "Payload"
+- `lib/features/home/presentation/pages/home_page.dart` — UI: HomePage | Labels: "Quantum IDE", "AI Workspace"
+- `lib/features/home/presentation/pages/local_models_page.dart` — UI: LocalModelsPage | Labels: "VISION"
+
+## Core Classes & Services
+- `packages/code_forge/lib/code_forge/styling.dart`: CodeForgeStyling, ScrollbarDecoration, MinimapStyle, CodeSelectionStyle, GutterStyle, OverlayStyle
+- `packages/quantum_core_ffi/lib/src/models.dart`: QcGrepMatch, QcGrepFileGroup, QcGrepResult, QcGlobResult, QcDiskFile, QcDiskUsage
+- `rust/quantum_core/src/archive_fs.rs`: ListDirRequest, DirEntryOut, ListDirResponse, ZipCreateRequest, ZipCreateResponse, ZipExtractRequest
+- `lib/core/services/agent/agent_runner.dart`: AgentRunFailure, AgentContext, AgentRunner, AgentTurnResult, AgentStepSettlement, AgentStepFinish
+- `lib/features/agent/domain/agent_event.dart`: AgentStep, AgentEvent, AgentRunStartedEvent, AgentStepStartedEvent, AgentStatusEvent, AgentTextDeltaEvent
+- `lib/core/models/chat_models.dart`: MessageRole, ToolCallInfo, AttachmentMeta, ChatMessage, UsageInfo, ChatStreamEvent
+- `lib/core/services/quantum_plugin_service.dart`: CustomIconDef, CustomTerminalCommand, CustomUiButton, CustomAiBotPersona, CustomPluginSnippet, CustomVirtualKey
+- `packages/quantum_agent/lib/src/events.dart`: FinishReason, AgentEvent, StepStarted, StatusEvent, SynthesisStarted, TextChunk
+- `rust/quantum_core/src/edit_engine.rs`: SmartEditItem, SmartEditRequest, SmartEditResponse, LineDiffRequest, LineDiffEntry, LineDiffResponse
+- `lib/features/ai_assistant/roxum/cli_agent_config.dart`: CliPermissionMode, CliAgentModelVariant, CliAgentModelGroup, CliAgentModelInfo, CliAgentConfig, CliMcpServerEntry
+- `rust/quantum_core/src/image_ops.rs`: GenerateIconsRequest, GeneratedAssetOut, GenerateIconsResponse, OptimizeDirRequest, OptimizeItemOut, OptimizeDirResponse
+- `lib/core/db/app_database.g.dart`: Conversation, ConversationsCompanion, Message, MessagesCompanion, Persona, PersonasCompanion
+- `lib/core/services/lsp_service.dart`: FileDiagnostics, LspService, Position, Range, TextEdit, Location
+- `rust/quantum_core/src/ast.rs`: SourceStamp, IndexedSource, AstSymbol, OutlineResponse, ReadSymbolResponse, SymbolBodyMatch
+- `rust/quantum_core/src/intel.rs`: SemanticWorkspaceSnapshot, CachedDoc, SemanticSearchRequest, SemanticHit, SemanticSearchResponse, RepoMapRequest
+- `packages/quantum_agent/lib/src/provider.dart`: ChatRequest, StreamEvent, TextDelta, TextReplace, ReasoningDelta, ToolCallsEvent
+- `rust/quantum_core/src/search.rs`: GrepRequest, GrepMatch, GrepFileGroup, GrepResponse, GlobRequest, GlobResponse
+- `lib/features/ai_assistant/roxum/roxum_chat_notifier.dart`: RoxumChatMode, RoxumTimelineKind, RoxumTimelineItem, RoxumPlanItem, RoxumConversationTurn, RoxumChatSession
+- `packages/code_forge/lib/LSP/lsp.dart`: LspConfig, CompletionItemType, CustomIcons, LspClientCapabilities, LspCompletion, LspErrors
+- `rust/quantum_core/src/infinite_context.rs`: MemoryRecord, MemoryIndex, RememberRequest, RememberResponse, InfiniteQueryRequest, InfiniteQueryResponse
+- `lib/core/services/ai_scenario_executor.dart`: ScenarioAction, ScenarioCondition, ScenarioRollback, ScenarioStep, ScenarioStepStatus, AiScenario
+- `lib/features/ai_assistant/roxum/roxum_ai_client.dart`: RoxumToolCallingMethod, LocalServerProbe, RoxumModelOption, RoxumToolCallRecord, RoxumAttachment, RoxumUsageStats
+- `lib/features/home/presentation/widgets/home_modern_widgets.dart`: HomeAmbientBackdrop, HomeBrandMark, HomeCreateProjectButton, HomeSidebarNavTile, HomeRailIconButton, HomeTelemetryMode
+- `packages/llama_flutter_android/lib/src/llama_api.dart`: ModelConfig, ChatMessage, GenerateRequest, ChatRequest, ContextInfo, GpuInfo
+- `rust/quantum_core/src/lib.rs`: ErrResp, HomeController, MyService, FakeInComment, FakeInString, ScaleSymbol
+- `rust/quantum_core/src/rope_doc.rs`: RopeOpenRequest, RopeDocInfoResponse, RopeEditRequest, RopeSliceLinesRequest, RopeSliceLinesResponse, RopeFindRequest
+- `rust/quantum_core/src/storage.rs`: KvPutRequest, KvPutResponse, KvGetRequest, KvGetResponse, KvDeleteRequest, KvDeleteResponse
+- `lib/core/services/model_catalog_service.dart`: ModelCategory, ModelRuntime, DownloadStatus, AiCatalogModel, ModelDownloadInfo, ModelCatalogState
+- `lib/core/services/remote_skill_registry_service.dart`: FeaturedRemoteSkill, InstalledRemoteSkillMeta, ExtractedSkillResult, RemoteSkillCheckSummary, RemoteSkillRegistryState, RemoteSkillRegistryService
+- `lib/features/local_models/data/model_backend_spec.dart`: ModelRuntimeType, ModelAccelerator, ModelCapability, DeviceRamCompatibility, ModelUpdateSpec, ModelBackendSpec
+- `packages/code_forge/lib/code_forge/undo_redo.dart`: EditOperation, InsertOperation, DeleteOperation, ReplaceOperation, UndoRedoController, CompoundOperationHandle
+- `packages/code_forge/lib/code_forge/utils.dart`: FoldRange, RTLAwareScrollPhysics, GutterBuilder, CodeForgeKeyboardShortcuts, CustomContextMenu, DiagnosticLine
+- `packages/quantum_agent/lib/src/next/agent_eval.dart`: EvalContext, EvalCheck, EvalTask, EvalResult, EvalReport, AgentEvalHarness
+- `packages/quantum_agent/lib/src/permissions.dart`: PermissionMode, Decision, PermissionCheck, PermissionAllowed, PermissionNeedsConfirmation, PermissionDenied
+- `packages/quantum_agent/lib/src/tools/file_tools.dart`: ReadFileTool, WriteFileTool, EditFileTool, ListDirTool, GlobTool, GrepTool
+- `lib/core/db/daos.dart`: ConversationsDao, MessagesDao, PersonasDao, McpServersDao, ProviderConfigsDao, AgentRunsDao
+- `lib/core/db/daos.g.dart`: ConversationsDaoManager, MessagesDaoManager, PersonasDaoManager, McpServersDaoManager, ProviderConfigsDaoManager, AgentRunsDaoManager
+- `lib/core/db/tables.dart`: Conversations, Messages, Personas, McpServers, ProviderConfigs, AgentRuns
+- `lib/core/models/dap_models.dart`: StepType, DapBreakpoint, DapStackFrame, DapVariable, DapException, DapEvent
+- `lib/core/models/git_status.dart`: GitFileDiffStats, GitCommitEntry, GitCommitFileEntry, GitStashEntry, GitTagEntry, GitStatus
+
+## Custom Notes (persisted across chats)
+<!-- CUSTOM_NOTES_START -->
+<!-- CUSTOM_NOTES_END -->

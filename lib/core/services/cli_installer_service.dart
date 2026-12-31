@@ -1,116 +1,16 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:quantum_ide/core/models/agent_activity_item.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
 import 'package:quantum_ide/core/utils/shell_utils.dart';
-
-enum AgentKind {
-  native(
-    'native',
-    'Встроенный Автопилот',
-    'Работает прямо в приложении · Не требует установки сторонних CLI',
-    '0 MB (Встроен)',
-  ),
-  antigravity(
-    'antigravity',
-    'Antigravity CLI',
-    'Google\'s official coding agent · Google account',
-    '39.9 MB',
-  ),
-  claudeCode(
-    'claude-code',
-    'Claude Code',
-    'Anthropic\'s coding agent · broad provider support',
-    '71.8 MB',
-  ),
-  deepseekHarness(
-    'deepseek-harness',
-    'DeepSeek Harness',
-    'Official DeepSeek coding agent · API-key providers',
-    '26.5 MB',
-  ),
-  geminiCli(
-    'gemini-cli',
-    'Gemini CLI',
-    'Google open-source coding agent · Gemini / Google account',
-    'npm · @google/gemini-cli',
-  ),
-  opencode(
-    'opencode',
-    'OpenCode CLI',
-    'Open-source multi-provider coding agent',
-    'npm · opencode-ai',
-  ),
-  codex(
-    'codex',
-    'Codex CLI',
-    'OpenAI coding agent · ChatGPT / API key',
-    'npm · @openai/codex',
-  );
-
-  final String stableId;
-  final String title;
-  final String subtitle;
-  final String downloadNote;
-
-  const AgentKind(this.stableId, this.title, this.subtitle, this.downloadNote);
-
-  static AgentKind fromStored(String? value) {
-    return AgentKind.values.firstWhere(
-      (e) => e.stableId == value || e.name == value,
-      orElse: () => AgentKind.native,
-    );
-  }
-}
-
-extension AgentKindUI on AgentKind {
-  IconData get icon => switch (this) {
-    AgentKind.native => LucideIcons.sparkles,
-    AgentKind.antigravity => LucideIcons.wand,
-    AgentKind.claudeCode => LucideIcons.bot,
-    AgentKind.deepseekHarness => LucideIcons.brain_circuit,
-    AgentKind.geminiCli => LucideIcons.sparkles,
-    AgentKind.opencode => LucideIcons.code,
-    AgentKind.codex => LucideIcons.terminal,
-  };
-
-  Color get brandColor => switch (this) {
-    AgentKind.native => const Color(0xFF8B5CF6),
-    AgentKind.antigravity => const Color(0xFF9C27B0),
-    AgentKind.claudeCode => const Color(0xFFD97706),
-    AgentKind.deepseekHarness => const Color(0xFF0284C7),
-    AgentKind.geminiCli => const Color(0xFF3B82F6),
-    AgentKind.opencode => const Color(0xFF14B8A6),
-    AgentKind.codex => const Color(0xFF10B981),
-  };
-
-  String get command => switch (this) {
-    AgentKind.native => 'native',
-    AgentKind.antigravity => 'agy',
-    AgentKind.claudeCode => 'claude',
-    AgentKind.deepseekHarness => 'dsh',
-    AgentKind.geminiCli => 'gemini',
-    AgentKind.opencode => 'opencode',
-    AgentKind.codex => 'codex',
-  };
-
-  String get defaultVersion => switch (this) {
-    AgentKind.native => '2.0',
-    AgentKind.antigravity => '1.1.27',
-    AgentKind.claudeCode => '2.1.296',
-    AgentKind.deepseekHarness => '0.4.0-rc.1',
-    AgentKind.geminiCli => '0.1.0',
-    AgentKind.opencode => '0.1.0',
-    AgentKind.codex => '0.1.0',
-  };
-}
 
 class CliUpdateInfo {
   final String currentVersion;
@@ -158,7 +58,9 @@ class CliInstallerState {
       installedVersions: installedVersions ?? this.installedVersions,
       availableUpdates: availableUpdates ?? this.availableUpdates,
       isCheckingUpdates: isCheckingUpdates ?? this.isCheckingUpdates,
-      installingAgent: clearInstallingAgent ? null : (installingAgent ?? this.installingAgent),
+      installingAgent: clearInstallingAgent
+          ? null
+          : (installingAgent ?? this.installingAgent),
       installProgress: installProgress ?? this.installProgress,
       statusMessage: statusMessage ?? this.statusMessage,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
@@ -167,10 +69,12 @@ class CliInstallerState {
 }
 
 class CliInstallerService extends StateNotifier<CliInstallerState> {
-  final Dio _dio = Dio(BaseOptions(
-    connectTimeout: const Duration(seconds: 15),
-    receiveTimeout: const Duration(seconds: 45),
-  ));
+  final Dio _dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 45),
+    ),
+  );
 
   final RuntimeService _runtime;
 
@@ -297,10 +201,12 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
     if (kind == AgentKind.opencode) packageId = 'opencode-ai';
     if (kind == AgentKind.codex) packageId = 'codex-cli';
 
-    final bool isPkgInstalled = packageId != null && installedPackages.contains(packageId);
+    final bool isPkgInstalled =
+        packageId != null && installedPackages.contains(packageId);
 
     // Ignore the legacy hardcoded Claude marker from older builds.
-    final usableSavedMarker = (kind == AgentKind.claudeCode && savedMarker == '0.2.32')
+    final usableSavedMarker =
+        (kind == AgentKind.claudeCode && savedMarker == '0.2.32')
         ? null
         : savedMarker;
 
@@ -321,7 +227,8 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
       }
       final filesDirs = <String>{
         if (_runtime.filesDir.isNotEmpty) _runtime.filesDir,
-        if (Platform.environment['FILES_DIR'] != null && Platform.environment['FILES_DIR']!.isNotEmpty)
+        if (Platform.environment['FILES_DIR'] != null &&
+            Platform.environment['FILES_DIR']!.isNotEmpty)
           Platform.environment['FILES_DIR']!,
         '/data/user/0/com.example.quantum_ide/files',
         '/data/data/com.example.quantum_ide/files',
@@ -345,7 +252,9 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
             for (final f in candidateFiles) {
               if (f.existsSync()) {
                 try {
-                  final versionCheck = await _runtime.runCommand('$cmd --version');
+                  final versionCheck = await _runtime.runCommand(
+                    '$cmd --version',
+                  );
                   final v = _semverRe.firstMatch(versionCheck)?.group(0);
                   if (v != null && v.isNotEmpty) {
                     await prefs.setString('cli_$markerName', v);
@@ -360,36 +269,144 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
           }
 
           if (kind == AgentKind.claudeCode) {
-            final claudeDir = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'nodejs', 'lib', 'node_modules', '@anthropic-ai', 'claude-code'));
-            final altDir = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'node_modules', '@anthropic-ai', 'claude-code'));
+            final claudeDir = Directory(
+              p.join(
+                rootfs,
+                'usr',
+                'local',
+                'lib',
+                'nodejs',
+                'lib',
+                'node_modules',
+                '@anthropic-ai',
+                'claude-code',
+              ),
+            );
+            final altDir = Directory(
+              p.join(
+                rootfs,
+                'usr',
+                'local',
+                'lib',
+                'node_modules',
+                '@anthropic-ai',
+                'claude-code',
+              ),
+            );
             if (claudeDir.existsSync() || altDir.existsSync()) {
               await prefs.setString('cli_$markerName', '2.1.296');
               return '2.1.296';
             }
           } else if (kind == AgentKind.deepseekHarness) {
-            final dshDir = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'nodejs', 'lib', 'node_modules', '@deepseek-ai', 'dsh'));
-            final altDir = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'node_modules', '@deepseek-ai', 'dsh'));
+            final dshDir = Directory(
+              p.join(
+                rootfs,
+                'usr',
+                'local',
+                'lib',
+                'nodejs',
+                'lib',
+                'node_modules',
+                '@deepseek-ai',
+                'dsh',
+              ),
+            );
+            final altDir = Directory(
+              p.join(
+                rootfs,
+                'usr',
+                'local',
+                'lib',
+                'node_modules',
+                '@deepseek-ai',
+                'dsh',
+              ),
+            );
             if (dshDir.existsSync() || altDir.existsSync()) {
               await prefs.setString('cli_$markerName', '0.4.0-rc.1');
               return '0.4.0-rc.1';
             }
           } else if (kind == AgentKind.geminiCli) {
-            final g1 = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'nodejs', 'lib', 'node_modules', '@google', 'gemini-cli'));
-            final g2 = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'node_modules', '@google', 'gemini-cli'));
+            final g1 = Directory(
+              p.join(
+                rootfs,
+                'usr',
+                'local',
+                'lib',
+                'nodejs',
+                'lib',
+                'node_modules',
+                '@google',
+                'gemini-cli',
+              ),
+            );
+            final g2 = Directory(
+              p.join(
+                rootfs,
+                'usr',
+                'local',
+                'lib',
+                'node_modules',
+                '@google',
+                'gemini-cli',
+              ),
+            );
             if (g1.existsSync() || g2.existsSync()) {
               await prefs.setString('cli_$markerName', kind.defaultVersion);
               return kind.defaultVersion;
             }
           } else if (kind == AgentKind.opencode) {
-            final o1 = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'nodejs', 'lib', 'node_modules', 'opencode-ai'));
-            final o2 = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'node_modules', 'opencode-ai'));
+            final o1 = Directory(
+              p.join(
+                rootfs,
+                'usr',
+                'local',
+                'lib',
+                'nodejs',
+                'lib',
+                'node_modules',
+                'opencode-ai',
+              ),
+            );
+            final o2 = Directory(
+              p.join(
+                rootfs,
+                'usr',
+                'local',
+                'lib',
+                'node_modules',
+                'opencode-ai',
+              ),
+            );
             if (o1.existsSync() || o2.existsSync()) {
               await prefs.setString('cli_$markerName', kind.defaultVersion);
               return kind.defaultVersion;
             }
           } else if (kind == AgentKind.codex) {
-            final c1 = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'nodejs', 'lib', 'node_modules', '@openai', 'codex'));
-            final c2 = Directory(p.join(rootfs, 'usr', 'local', 'lib', 'node_modules', '@openai', 'codex'));
+            final c1 = Directory(
+              p.join(
+                rootfs,
+                'usr',
+                'local',
+                'lib',
+                'nodejs',
+                'lib',
+                'node_modules',
+                '@openai',
+                'codex',
+              ),
+            );
+            final c2 = Directory(
+              p.join(
+                rootfs,
+                'usr',
+                'local',
+                'lib',
+                'node_modules',
+                '@openai',
+                'codex',
+              ),
+            );
             if (c1.existsSync() || c2.existsSync()) {
               await prefs.setString('cli_$markerName', kind.defaultVersion);
               return kind.defaultVersion;
@@ -400,13 +417,15 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
 
       for (final cmd in commandNames) {
         try {
-          final checkCmd = 'which $cmd || command -v $cmd || '
+          final checkCmd =
+              'which $cmd || command -v $cmd || '
               '(test -f /usr/local/bin/$cmd && echo /usr/local/bin/$cmd) || '
               '(test -f /usr/local/lib/nodejs/bin/$cmd && echo /usr/local/lib/nodejs/bin/$cmd) || '
               '(test -f /root/.local/bin/$cmd && echo /root/.local/bin/$cmd) || '
               '(test -f /usr/bin/$cmd && echo /usr/bin/$cmd)';
           final guestCheck = await _runtime.runCommand(checkCmd);
-          if (guestCheck.trim().isNotEmpty && !guestCheck.toLowerCase().contains('not found')) {
+          if (guestCheck.trim().isNotEmpty &&
+              !guestCheck.toLowerCase().contains('not found')) {
             final versionCheck = await _runtime.runCommand('$cmd --version');
             final v = _semverRe.firstMatch(versionCheck)?.group(0);
             if (v != null && v.isNotEmpty) {
@@ -457,7 +476,8 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
 
       try {
         final whichRes = await Process.run('which', [cmd]);
-        if (whichRes.exitCode == 0 && whichRes.stdout.toString().trim().isNotEmpty) {
+        if (whichRes.exitCode == 0 &&
+            whichRes.stdout.toString().trim().isNotEmpty) {
           final runRes = await Process.run(cmd, ['--version']);
           if (runRes.exitCode == 0) {
             final raw = runRes.stdout.toString().trim();
@@ -474,14 +494,20 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
       } catch (_) {}
 
       if (kind == AgentKind.claudeCode) {
-        final d1 = Directory('/usr/local/lib/nodejs/lib/node_modules/@anthropic-ai/claude-code');
-        final d2 = Directory('/usr/local/lib/node_modules/@anthropic-ai/claude-code');
+        final d1 = Directory(
+          '/usr/local/lib/nodejs/lib/node_modules/@anthropic-ai/claude-code',
+        );
+        final d2 = Directory(
+          '/usr/local/lib/node_modules/@anthropic-ai/claude-code',
+        );
         if (d1.existsSync() || d2.existsSync()) {
           await prefs.setString('cli_$markerName', '2.1.296');
           return '2.1.296';
         }
       } else if (kind == AgentKind.deepseekHarness) {
-        final d1 = Directory('/usr/local/lib/nodejs/lib/node_modules/@deepseek-ai/dsh');
+        final d1 = Directory(
+          '/usr/local/lib/nodejs/lib/node_modules/@deepseek-ai/dsh',
+        );
         final d2 = Directory('/usr/local/lib/node_modules/@deepseek-ai/dsh');
         if (d1.existsSync() || d2.existsSync()) {
           await prefs.setString('cli_$markerName', '0.4.0-rc.1');
@@ -614,8 +640,14 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
   bool _isNewer(String latest, String current) {
     if (current == 'installed' || current.isEmpty) return false;
     if (latest.trim() == current.trim()) return false;
-    final lParts = latest.split('.').map((s) => int.tryParse(s.replaceAll(_nonDigitRe, '')) ?? 0).toList();
-    final cParts = current.split('.').map((s) => int.tryParse(s.replaceAll(_nonDigitRe, '')) ?? 0).toList();
+    final lParts = latest
+        .split('.')
+        .map((s) => int.tryParse(s.replaceAll(_nonDigitRe, '')) ?? 0)
+        .toList();
+    final cParts = current
+        .split('.')
+        .map((s) => int.tryParse(s.replaceAll(_nonDigitRe, '')) ?? 0)
+        .toList();
     for (int i = 0; i < 3; i++) {
       final l = i < lParts.length ? lParts[i] : 0;
       final c = i < cParts.length ? cParts[i] : 0;
@@ -715,7 +747,8 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
           final fraction = 0.15 + (received / total * 0.65);
           state = state.copyWith(
             installProgress: fraction,
-            statusMessage: 'Загрузка Antigravity CLI: ${(received / 1024 / 1024).toStringAsFixed(1)} MB',
+            statusMessage:
+                'Загрузка Antigravity CLI: ${(received / 1024 / 1024).toStringAsFixed(1)} MB',
           );
         }
       },
@@ -784,7 +817,9 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
     // Also copy to guest PRoot on Android if available
     if (Platform.isAndroid) {
       try {
-        await _runtime.runCommand('mkdir -p /root/.local/bin && cp ${shellQuote(destBinary.path)} /root/.local/bin/agy && chmod +x /root/.local/bin/agy');
+        await _runtime.runCommand(
+          'mkdir -p /root/.local/bin && cp ${shellQuote(destBinary.path)} /root/.local/bin/agy && chmod +x /root/.local/bin/agy',
+        );
       } catch (_) {}
     }
 
@@ -800,15 +835,31 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
 
     if (Platform.isAndroid) {
       await _runtime.runCommand('npm install -g @anthropic-ai/claude-code');
-      await _runtime.runCommand('ln -sf /usr/local/lib/nodejs/bin/claude /usr/local/bin/claude 2>/dev/null || true');
+      await _runtime.runCommand(
+        'ln -sf /usr/local/lib/nodejs/bin/claude /usr/local/bin/claude 2>/dev/null || true',
+      );
     } else {
-      final res = await Process.run('npm', ['install', '-g', '@anthropic-ai/claude-code']);
+      final res = await Process.run('npm', [
+        'install',
+        '-g',
+        '@anthropic-ai/claude-code',
+      ]);
       if (res.exitCode != 0) {
         // Fallback with prefix
-        await Process.run('npm', ['install', '-g', '--prefix', p.join(_homeDir, '.local'), '@anthropic-ai/claude-code']);
+        await Process.run('npm', [
+          'install',
+          '-g',
+          '--prefix',
+          p.join(_homeDir, '.local'),
+          '@anthropic-ai/claude-code',
+        ]);
       }
       try {
-        await Process.run('ln', ['-sf', '/usr/local/lib/nodejs/bin/claude', '/usr/local/bin/claude']);
+        await Process.run('ln', [
+          '-sf',
+          '/usr/local/lib/nodejs/bin/claude',
+          '/usr/local/bin/claude',
+        ]);
       } catch (_) {}
     }
 
@@ -903,28 +954,30 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
       final res = await Process.run('bash', [
         '-lc',
         'set -e; '
-        'for nm in "\$HOME/.config/nvm/nvm.sh" "\$HOME/.nvm/nvm.sh"; do '
-        '  if [ -f "\$nm" ]; then . "\$nm" || true; nvm install 24 >/dev/null 2>&1 || true; nvm use 24 >/dev/null 2>&1 || true; break; fi; '
-        'done; '
-        'NPM_BIN="\$(command -v npm || true)"; '
-        '[ -n "\$NPM_BIN" ] || { echo "npm not found" >&2; exit 127; }; '
-        'if ! "\$NPM_BIN" install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@latest; then '
-        '  "\$NPM_BIN" install -g --prefix "\$HOME/.local" --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@latest; '
-        'fi; '
-        'PREFIX="\$("\$NPM_BIN" prefix -g 2>/dev/null || echo "\$HOME/.local")"; '
-        'DSH_JS="\$PREFIX/lib/node_modules/@deepseek-ai/dsh/lib/bin.js"; '
-        'NODE_BIN="\$(command -v node || true)"; '
-        'mkdir -p "\$HOME/.local/bin"; '
-        'if [ -f "\$DSH_JS" ] && [ -n "\$NODE_BIN" ]; then '
-        '  printf "#!/bin/sh\\nexec \\"%s\\" \\"%s\\" \\"\\\$@\\"\\n" "\$NODE_BIN" "\$DSH_JS" > "\$HOME/.local/bin/dsh"; '
-        '  chmod +x "\$HOME/.local/bin/dsh"; '
-        'elif [ -x "\$PREFIX/bin/dsh" ]; then '
-        '  ln -sfn "\$PREFIX/bin/dsh" "\$HOME/.local/bin/dsh"; '
-        'fi; '
-        '"\$HOME/.local/bin/dsh" --version 2>&1 || dsh --version 2>&1 || true',
+            'for nm in "\$HOME/.config/nvm/nvm.sh" "\$HOME/.nvm/nvm.sh"; do '
+            '  if [ -f "\$nm" ]; then . "\$nm" || true; nvm install 24 >/dev/null 2>&1 || true; nvm use 24 >/dev/null 2>&1 || true; break; fi; '
+            'done; '
+            'NPM_BIN="\$(command -v npm || true)"; '
+            '[ -n "\$NPM_BIN" ] || { echo "npm not found" >&2; exit 127; }; '
+            'if ! "\$NPM_BIN" install -g --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@latest; then '
+            '  "\$NPM_BIN" install -g --prefix "\$HOME/.local" --allow-scripts=@deepseek-ai/dsh-subprocess-local,koffi,node-pty,@google/genai,protobufjs @deepseek-ai/dsh@latest; '
+            'fi; '
+            'PREFIX="\$("\$NPM_BIN" prefix -g 2>/dev/null || echo "\$HOME/.local")"; '
+            'DSH_JS="\$PREFIX/lib/node_modules/@deepseek-ai/dsh/lib/bin.js"; '
+            'NODE_BIN="\$(command -v node || true)"; '
+            'mkdir -p "\$HOME/.local/bin"; '
+            'if [ -f "\$DSH_JS" ] && [ -n "\$NODE_BIN" ]; then '
+            '  printf "#!/bin/sh\\nexec \\"%s\\" \\"%s\\" \\"\\\$@\\"\\n" "\$NODE_BIN" "\$DSH_JS" > "\$HOME/.local/bin/dsh"; '
+            '  chmod +x "\$HOME/.local/bin/dsh"; '
+            'elif [ -x "\$PREFIX/bin/dsh" ]; then '
+            '  ln -sfn "\$PREFIX/bin/dsh" "\$HOME/.local/bin/dsh"; '
+            'fi; '
+            '"\$HOME/.local/bin/dsh" --version 2>&1 || dsh --version 2>&1 || true',
       ]);
       if (res.exitCode != 0) {
-        throw Exception('Не удалось установить @deepseek-ai/dsh@latest: ${res.stderr}');
+        throw Exception(
+          'Не удалось установить @deepseek-ai/dsh@latest: ${res.stderr}',
+        );
       }
     } else {
       final res = await Process.run('npm', [
@@ -953,11 +1006,12 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
           : (await Process.run(
               Platform.isLinux || Platform.isMacOS ? 'bash' : 'dsh',
               Platform.isLinux || Platform.isMacOS
-                  ? ['-lc', 'PATH="\$HOME/.local/bin:\$PATH" dsh --version 2>&1']
+                  ? [
+                      '-lc',
+                      'PATH="\$HOME/.local/bin:\$PATH" dsh --version 2>&1',
+                    ]
                   : ['--version'],
-            ))
-              .stdout
-              .toString();
+            )).stdout.toString();
       final v = _semverRe.firstMatch(raw)?.group(0);
       if (v != null && v.isNotEmpty) detected = v;
     } catch (_) {}
@@ -967,6 +1021,6 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
 
 final cliInstallerProvider =
     StateNotifierProvider<CliInstallerService, CliInstallerState>((ref) {
-  final runtime = ref.read(runtimeServiceProvider);
-  return CliInstallerService(runtime);
-});
+      final runtime = ref.read(runtimeServiceProvider);
+      return CliInstallerService(runtime);
+    });

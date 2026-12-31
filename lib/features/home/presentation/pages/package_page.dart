@@ -3,6 +3,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:quantum_ide/core/models/agent_activity_item.dart';
 import 'package:quantum_ide/core/services/package_service.dart';
 import 'package:quantum_ide/models/optional_package.dart';
 import 'package:quantum_ide/core/services/pub_package_service.dart';
@@ -30,11 +31,7 @@ class _PackagePageState extends ConsumerState<PackagePage> {
   String? _openSection;
   Future<Map<String, String>>? _envInfoFuture;
 
-  static const _cliIds = {
-    'antigravity-cli',
-    'claude-code',
-    'deepseek-harness',
-  };
+  static const _cliIds = {'antigravity-cli', 'claude-code', 'deepseek-harness'};
 
   @override
   void initState() {
@@ -52,23 +49,30 @@ class _PackagePageState extends ConsumerState<PackagePage> {
       all.where((p) => p.id == id).firstOrNull ??
       defaultPackages.where((p) => p.id == id).firstOrNull;
 
-  Widget _buildPackageList(BuildContext context, WidgetRef ref, String tabType) {
+  Widget _buildPackageList(
+    BuildContext context,
+    WidgetRef ref,
+    String tabType,
+  ) {
     final allPackages = ref.watch(packageServiceProvider);
     final query = _searchQuery.toLowerCase();
     final l10n = AppLocalizations.of(context)!;
 
     final filtered = allPackages.where((pkg) {
       final displayName = PackageDetailsDialog.getPackageName(pkg, l10n);
-      final matchesSearch = displayName.toLowerCase().contains(query) ||
+      final matchesSearch =
+          displayName.toLowerCase().contains(query) ||
           pkg.name.toLowerCase().contains(query) ||
           pkg.description.toLowerCase().contains(query);
       final matchesTab = switch (tabType) {
         'installed' => pkg.isInstalled,
-        'languages_ai' => pkg.category == 'Languages' || pkg.category == 'AI Tools',
-        'tools' => pkg.category == 'Tools' ||
-            pkg.category == 'Frameworks' ||
-            pkg.category == 'Web' ||
-            pkg.category == 'IDE Plugins',
+        'languages_ai' =>
+          pkg.category == 'Languages' || pkg.category == 'AI Tools',
+        'tools' =>
+          pkg.category == 'Tools' ||
+              pkg.category == 'Frameworks' ||
+              pkg.category == 'Web' ||
+              pkg.category == 'IDE Plugins',
         'build_system' =>
           pkg.category == 'System' || pkg.category == 'Build Tools',
         'sdk_platforms' => pkg.category == 'SDK Platforms',
@@ -80,19 +84,26 @@ class _PackagePageState extends ConsumerState<PackagePage> {
     }).toList();
 
     final theme = Theme.of(context);
-    
-    final showCliAgentsHero = (tabType == 'all' || tabType == 'languages_ai') && _searchQuery.isEmpty;
-    final showVulkanHero = (tabType == 'all' || tabType == 'build_system') &&
+
+    final showCliAgentsHero =
+        (tabType == 'all' || tabType == 'languages_ai') && _searchQuery.isEmpty;
+    final showVulkanHero =
+        (tabType == 'all' || tabType == 'build_system') &&
         allPackages.any((p) => p.id == 'vulkan-graphics' && !p.isInstalled) &&
         _searchQuery.isEmpty;
-    final showSdkHero = (tabType == 'all' || tabType == 'build_system') && 
+    final showSdkHero =
+        (tabType == 'all' || tabType == 'build_system') &&
         allPackages.any((p) => p.id == 'android-sdk' && !p.isInstalled) &&
         _searchQuery.isEmpty;
-    final showFixHero = (tabType == 'all' || tabType == 'build_system') &&
+    final showFixHero =
+        (tabType == 'all' || tabType == 'build_system') &&
         allPackages.any((p) => p.id == 'build-fix' && !p.isInstalled) &&
         _searchQuery.isEmpty;
-    final showReleaseEngineHero = (tabType == 'all' || tabType == 'build_system') &&
-        allPackages.any((p) => p.id == 'flutter-release-engine' && !p.isInstalled) &&
+    final showReleaseEngineHero =
+        (tabType == 'all' || tabType == 'build_system') &&
+        allPackages.any(
+          (p) => p.id == 'flutter-release-engine' && !p.isInstalled,
+        ) &&
         _searchQuery.isEmpty;
 
     final List<Widget> headers = [];
@@ -120,13 +131,19 @@ class _PackagePageState extends ConsumerState<PackagePage> {
     }
 
     final hiddenByHero = <String>{
-      if (showCliAgentsHero) ...['antigravity-cli', 'claude-code', 'deepseek-harness'],
+      if (showCliAgentsHero) ...[
+        'antigravity-cli',
+        'claude-code',
+        'deepseek-harness',
+      ],
       if (showVulkanHero) 'vulkan-graphics',
       if (showSdkHero) 'android-sdk',
       if (showFixHero) 'build-fix',
       if (showReleaseEngineHero) 'flutter-release-engine',
     };
-    final visible = filtered.where((p) => !hiddenByHero.contains(p.id)).toList();
+    final visible = filtered
+        .where((p) => !hiddenByHero.contains(p.id))
+        .toList();
 
     final slots = <Object>[];
     if (tabType == 'all') {
@@ -179,8 +196,10 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  LucideIcons.search_code, 
-                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                  LucideIcons.search_code,
+                  color: theme.colorScheme.onSurfaceVariant.withValues(
+                    alpha: 0.4,
+                  ),
                   size: 36,
                 ),
               ),
@@ -198,7 +217,9 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                 AppLocalizations.of(context)!.tryChangingSearchQuery,
                 style: GoogleFonts.inter(
                   fontSize: 13,
-                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                  color: theme.colorScheme.onSurfaceVariant.withValues(
+                    alpha: 0.6,
+                  ),
                 ),
               ),
             ],
@@ -210,12 +231,16 @@ class _PackagePageState extends ConsumerState<PackagePage> {
     final roomy = tabType != 'all';
     return RefreshIndicator(
       onRefresh: () async {
-        await ref.read(packageServiceProvider.notifier).checkActualInstallation();
+        await ref
+            .read(packageServiceProvider.notifier)
+            .checkActualInstallation();
       },
       color: theme.colorScheme.primary,
       backgroundColor: theme.colorScheme.surface,
       child: ListView.builder(
-        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
         padding: EdgeInsets.symmetric(horizontal: roomy ? 4 : 8, vertical: 4),
         itemCount: slots.length + headers.length,
         itemBuilder: (context, index) {
@@ -229,7 +254,12 @@ class _PackagePageState extends ConsumerState<PackagePage> {
           if (slot is String) {
             return _buildSectionLabel(context, slot);
           }
-          return _buildPackageCard(context, ref, slot as OptionalPackage, roomy: roomy);
+          return _buildPackageCard(
+            context,
+            ref,
+            slot as OptionalPackage,
+            roomy: roomy,
+          );
         },
       ),
     );
@@ -294,9 +324,15 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
-                          color: theme.colorScheme.onSurface.withValues(alpha: 0.03),
+                          color: theme.colorScheme.onSurface.withValues(
+                            alpha: 0.03,
+                          ),
                           child: IconButton(
-                            icon: Icon(LucideIcons.arrow_left, color: theme.colorScheme.onSurface, size: 20),
+                            icon: Icon(
+                              LucideIcons.arrow_left,
+                              color: theme.colorScheme.onSurface,
+                              size: 20,
+                            ),
                             tooltip: AppLocalizations.of(context)!.back,
                             onPressed: () {
                               if (_openSection != null) {
@@ -329,33 +365,51 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(12),
                         child: Container(
-                          color: theme.colorScheme.onSurface.withValues(alpha: 0.03),
+                          color: theme.colorScheme.onSurface.withValues(
+                            alpha: 0.03,
+                          ),
                           child: IconButton(
-                            icon: Icon(LucideIcons.refresh_cw, color: theme.colorScheme.primary, size: 18),
-                             tooltip: l10n.packageCheckUpdatesTooltip,
+                            icon: Icon(
+                              LucideIcons.refresh_cw,
+                              color: theme.colorScheme.primary,
+                              size: 18,
+                            ),
+                            tooltip: l10n.packageCheckUpdatesTooltip,
                             onPressed: () async {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  backgroundColor: theme.colorScheme.surfaceContainerHigh,
+                                  backgroundColor:
+                                      theme.colorScheme.surfaceContainerHigh,
                                   behavior: SnackBarBehavior.floating,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
                                   content: Text(
-                                     l10n.packageCheckingUpdates,
-                                    style: GoogleFonts.inter(color: theme.colorScheme.onSurface),
+                                    l10n.packageCheckingUpdates,
+                                    style: GoogleFonts.inter(
+                                      color: theme.colorScheme.onSurface,
+                                    ),
                                   ),
                                   duration: const Duration(seconds: 2),
                                 ),
                               );
-                              await ref.read(packageServiceProvider.notifier).checkActualInstallation();
+                              await ref
+                                  .read(packageServiceProvider.notifier)
+                                  .checkActualInstallation();
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    backgroundColor: theme.colorScheme.surfaceContainerHigh,
+                                    backgroundColor:
+                                        theme.colorScheme.surfaceContainerHigh,
                                     behavior: SnackBarBehavior.floating,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
                                     content: Text(
-                                       l10n.packageCheckUpdatesComplete,
-                                      style: GoogleFonts.inter(color: Colors.greenAccent),
+                                      l10n.packageCheckUpdatesComplete,
+                                      style: GoogleFonts.inter(
+                                        color: Colors.greenAccent,
+                                      ),
                                     ),
                                     duration: const Duration(seconds: 2),
                                   ),
@@ -371,18 +425,33 @@ class _PackagePageState extends ConsumerState<PackagePage> {
 
                 // Search Bar
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     height: 40,
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.02),
+                      color: theme.colorScheme.onSurface.withValues(
+                        alpha: 0.02,
+                      ),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: theme.colorScheme.onSurface.withValues(alpha: 0.06)),
+                      border: Border.all(
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.06,
+                        ),
+                      ),
                     ),
                     child: Row(
                       children: [
-                        Icon(LucideIcons.search, size: 18, color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
+                        Icon(
+                          LucideIcons.search,
+                          size: 18,
+                          color: theme.colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.5,
+                          ),
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: TextField(
@@ -390,15 +459,25 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                             onChanged: (v) => setState(() => _searchQuery = v),
                             onSubmitted: (v) {
                               if (_openSection == 'pub') {
-                                ref.read(pubPackageServiceProvider.notifier).search(v);
+                                ref
+                                    .read(pubPackageServiceProvider.notifier)
+                                    .search(v);
                               }
                             },
-                            style: GoogleFonts.inter(color: theme.colorScheme.onSurface, fontSize: 14),
+                            style: GoogleFonts.inter(
+                              color: theme.colorScheme.onSurface,
+                              fontSize: 14,
+                            ),
                             decoration: InputDecoration(
                               hintText: _openSection == 'pub'
-                                  ? AppLocalizations.of(context)!.searchPubdevHint
-                                  : AppLocalizations.of(context)!.searchExtensionsHint,
-                              hintStyle: GoogleFonts.inter(color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
+                                  ? AppLocalizations.of(context)!
+                                        .searchPubdevHint
+                                  : AppLocalizations.of(context)!
+                                        .searchExtensionsHint,
+                              hintStyle: GoogleFonts.inter(
+                                color: theme.colorScheme.onSurfaceVariant
+                                    .withValues(alpha: 0.5),
+                              ),
                               border: InputBorder.none,
                             ),
                           ),
@@ -414,12 +493,8 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                   child: _openSection == 'pub'
                       ? _buildPubMarketplaceTab(context, ref)
                       : (_openSection == null && _searchQuery.isEmpty)
-                          ? _buildCategoryHub(context, ref)
-                          : _buildPackageList(
-                              context,
-                              ref,
-                              _openSection ?? 'all',
-                            ),
+                      ? _buildCategoryHub(context, ref)
+                      : _buildPackageList(context, ref, _openSection ?? 'all'),
                 ),
               ],
             ),
@@ -462,7 +537,9 @@ class _PackagePageState extends ConsumerState<PackagePage> {
       ...grouped.keys.where((c) => !order.contains(c)),
     ];
     final cli = all.where((p) => _cliIds.contains(p.id)).toList();
-    final apkTools = all.where((p) => apkBuildPackageIds.contains(p.id)).toList();
+    final apkTools = all
+        .where((p) => apkBuildPackageIds.contains(p.id))
+        .toList();
 
     return ListView(
       physics: const BouncingScrollPhysics(),
@@ -605,7 +682,6 @@ class _PackagePageState extends ConsumerState<PackagePage> {
     );
   }
 
-
   Widget _buildApkBuildHeader(
     BuildContext context,
     WidgetRef ref,
@@ -629,7 +705,11 @@ class _PackagePageState extends ConsumerState<PackagePage> {
         children: [
           Row(
             children: [
-              const Icon(LucideIcons.hammer, color: Colors.cyanAccent, size: 19),
+              const Icon(
+                LucideIcons.hammer,
+                color: Colors.cyanAccent,
+                size: 19,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -686,7 +766,9 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                   backgroundColor: Colors.cyanAccent,
                   foregroundColor: const Color(0xFF0A0D14),
                   padding: const EdgeInsets.symmetric(vertical: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                 ),
               ),
             ),
@@ -702,7 +784,9 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                 backgroundColor: Colors.cyanAccent.withValues(alpha: 0.18),
                 foregroundColor: Colors.cyanAccent,
                 padding: const EdgeInsets.symmetric(vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
             ),
           ),
@@ -814,7 +898,8 @@ class _PackagePageState extends ConsumerState<PackagePage> {
             ),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: (needsUpgrade ? Colors.amberAccent : Colors.greenAccent).withValues(alpha: 0.35),
+              color: (needsUpgrade ? Colors.amberAccent : Colors.greenAccent)
+                  .withValues(alpha: 0.35),
             ),
           ),
           child: Column(
@@ -823,8 +908,12 @@ class _PackagePageState extends ConsumerState<PackagePage> {
               Row(
                 children: [
                   Icon(
-                    needsUpgrade ? LucideIcons.sparkles : LucideIcons.shield_check,
-                    color: needsUpgrade ? Colors.amberAccent : Colors.greenAccent,
+                    needsUpgrade
+                        ? LucideIcons.sparkles
+                        : LucideIcons.shield_check,
+                    color: needsUpgrade
+                        ? Colors.amberAccent
+                        : Colors.greenAccent,
                     size: 16,
                   ),
                   const SizedBox(width: 8),
@@ -850,7 +939,11 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                 l10n.currentEnvSummary(os, glibc, flutter),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.jetBrainsMono(fontSize: 10.5, color: Colors.white70, height: 1.25),
+                style: GoogleFonts.jetBrainsMono(
+                  fontSize: 10.5,
+                  color: Colors.white70,
+                  height: 1.25,
+                ),
               ),
               if (needsUpgrade) ...[
                 const SizedBox(height: 8),
@@ -865,7 +958,9 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                       foregroundColor: Colors.black,
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       visualDensity: VisualDensity.compact,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                   ),
                 ),
@@ -893,7 +988,10 @@ class _PackagePageState extends ConsumerState<PackagePage> {
               started
                   ? l10n.packageMigrationStartedTitle
                   : l10n.packageMigrationToUbuntuTitle,
-              style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 17),
+              style: GoogleFonts.outfit(
+                fontWeight: FontWeight.bold,
+                fontSize: 17,
+              ),
             ),
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -902,20 +1000,42 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                 if (!started) ...[
                   Text(
                     l10n.packageMigrationWhatChanges,
-                    style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+                    style: GoogleFonts.inter(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
                   ),
                   const SizedBox(height: 6),
-                  Text('• ${l10n.packageMigrationUbuntu}', style: const TextStyle(fontSize: 12.5)),
-                  Text('• ${l10n.packageMigrationGlibc}', style: const TextStyle(fontSize: 12.5)),
-                  Text('• ${l10n.packageMigrationFlutter}', style: const TextStyle(fontSize: 12.5)),
+                  Text(
+                    '• ${l10n.packageMigrationUbuntu}',
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                  Text(
+                    '• ${l10n.packageMigrationGlibc}',
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                  Text(
+                    '• ${l10n.packageMigrationFlutter}',
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
                   const SizedBox(height: 10),
                   Text(
                     l10n.packageMigrationWhatPreserved,
-                    style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13, color: Colors.greenAccent),
+                    style: GoogleFonts.inter(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: Colors.greenAccent,
+                    ),
                   ),
                   const SizedBox(height: 6),
-                  Text('• ${l10n.packageMigrationProjectFiles}', style: const TextStyle(fontSize: 12.5)),
-                  Text('• ${l10n.packageMigrationIdeSettings}', style: const TextStyle(fontSize: 12.5)),
+                  Text(
+                    '• ${l10n.packageMigrationProjectFiles}',
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                  Text(
+                    '• ${l10n.packageMigrationIdeSettings}',
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
                 ] else ...[
                   LinearProgressIndicator(
                     value: runtime.progress > 0 ? runtime.progress : null,
@@ -928,7 +1048,13 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                   ),
                   if (errorMsg != null) ...[
                     const SizedBox(height: 8),
-                    Text(errorMsg!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
+                    Text(
+                      errorMsg!,
+                      style: const TextStyle(
+                        color: Colors.redAccent,
+                        fontSize: 12,
+                      ),
+                    ),
                   ],
                 ],
               ],
@@ -937,7 +1063,7 @@ class _PackagePageState extends ConsumerState<PackagePage> {
               if (!started || errorMsg != null)
                 TextButton(
                   onPressed: () => Navigator.pop(ctx),
-                   child: Text(l10n.close),
+                  child: Text(l10n.close),
                 ),
               if (!started)
                 FilledButton(
@@ -947,11 +1073,17 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                       errorMsg = null;
                     });
                     try {
-                      await ref.read(runtimeServiceProvider).migrateToUbuntu2404();
-                      await ref.read(packageServiceProvider.notifier).checkActualInstallation();
+                      await ref
+                          .read(runtimeServiceProvider)
+                          .migrateToUbuntu2404();
+                      await ref
+                          .read(packageServiceProvider.notifier)
+                          .checkActualInstallation();
                       if (mounted) {
                         setState(() {
-                          _envInfoFuture = ref.read(runtimeServiceProvider).inspectEnvironment();
+                          _envInfoFuture = ref
+                              .read(runtimeServiceProvider)
+                              .inspectEnvironment();
                         });
                       }
                       if (ctx.mounted) Navigator.pop(ctx);
@@ -959,7 +1091,7 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                       setDialogState(() => errorMsg = '$e');
                     }
                   },
-                   child: Text(l10n.downloadAndInstallBtn),
+                  child: Text(l10n.downloadAndInstallBtn),
                 ),
             ],
           );
@@ -985,11 +1117,10 @@ class _PackagePageState extends ConsumerState<PackagePage> {
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
+        color: Theme.of(context).colorScheme.surfaceContainerHighest
+            .withValues(alpha: 0.25),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: Colors.cyanAccent.withValues(alpha: 0.25),
-        ),
+        border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.25)),
       ),
       child: Row(
         children: [
@@ -1026,11 +1157,16 @@ class _PackagePageState extends ConsumerState<PackagePage> {
               padding: const EdgeInsets.symmetric(horizontal: 10),
               minimumSize: const Size(0, 28),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             child: Text(
               l10n.systemCleanAction,
-              style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w700),
+              style: GoogleFonts.inter(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -1038,12 +1174,18 @@ class _PackagePageState extends ConsumerState<PackagePage> {
     );
   }
 
-  Future<void> _showSystemCleanerDialog(BuildContext context, WidgetRef ref) async {
+  Future<void> _showSystemCleanerDialog(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
     final runtime = ref.read(runtimeServiceProvider);
     final activeHostPath = ref.read(workspaceProvider).currentPath;
     String? activeGuestPath;
     if (activeHostPath != null && activeHostPath.isNotEmpty) {
-      activeGuestPath = PathMapper.mapToGuest(activeHostPath, runtime.appDirectory);
+      activeGuestPath = PathMapper.mapToGuest(
+        activeHostPath,
+        runtime.appDirectory,
+      );
     }
 
     List<CleanupCategory>? categories;
@@ -1060,20 +1202,23 @@ class _PackagePageState extends ConsumerState<PackagePage> {
           final l10n = AppLocalizations.of(ctx)!;
           if (!scanStarted) {
             scanStarted = true;
-            runtime.scanSystemJunk(activeProjectGuestPath: activeGuestPath).then((res) {
-              if (!ctx.mounted) return;
-              setDialogState(() {
-                categories = res;
-                for (final c in res) {
-                  if (c.defaultSelected && c.sizeKb > 0) {
-                    selectedIds.add(c.id);
-                  }
-                }
-              });
-            }).catchError((e) {
-              if (!ctx.mounted) return;
-              setDialogState(() => errorMsg = '$e');
-            });
+            runtime
+                .scanSystemJunk(activeProjectGuestPath: activeGuestPath)
+                .then((res) {
+                  if (!ctx.mounted) return;
+                  setDialogState(() {
+                    categories = res;
+                    for (final c in res) {
+                      if (c.defaultSelected && c.sizeKb > 0) {
+                        selectedIds.add(c.id);
+                      }
+                    }
+                  });
+                })
+                .catchError((e) {
+                  if (!ctx.mounted) return;
+                  setDialogState(() => errorMsg = '$e');
+                });
           }
 
           final list = categories ?? const <CleanupCategory>[];
@@ -1084,11 +1229,18 @@ class _PackagePageState extends ConsumerState<PackagePage> {
           return AlertDialog(
             title: Row(
               children: [
-                const Icon(LucideIcons.trash_2, size: 20, color: Colors.cyanAccent),
+                const Icon(
+                  LucideIcons.trash_2,
+                  size: 20,
+                  color: Colors.cyanAccent,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   l10n.systemCleanerDialogTitle,
-                  style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 17),
+                  style: GoogleFonts.outfit(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 17,
+                  ),
                 ),
               ],
             ),
@@ -1102,61 +1254,78 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                         children: [
                           CircularProgressIndicator(strokeWidth: 2.5),
                           SizedBox(height: 14),
-                          Text(l10n.systemCleanerScanProgress, style: const TextStyle(fontSize: 13)),
+                          Text(
+                            l10n.systemCleanerScanProgress,
+                            style: const TextStyle(fontSize: 13),
+                          ),
                         ],
                       ),
                     )
                   : errorMsg != null
-                      ? Text(l10n.systemCleanerScanError(errorMsg ?? ''), style: const TextStyle(color: Colors.redAccent, fontSize: 12.5))
-                      : SingleChildScrollView(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              for (final cat in list)
-                                CheckboxListTile(
-                                  dense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  value: selectedIds.contains(cat.id),
-                                  enabled: !isCleaning && cat.sizeKb > 0,
-                                  onChanged: (val) {
-                                    setDialogState(() {
-                                      if (val == true) {
-                                        selectedIds.add(cat.id);
-                                      } else {
-                                        selectedIds.remove(cat.id);
-                                      }
-                                    });
-                                  },
-                                  title: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          cat.title,
-                                          style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600),
-                                        ),
+                  ? Text(
+                      l10n.systemCleanerScanError(errorMsg ?? ''),
+                      style: const TextStyle(
+                        color: Colors.redAccent,
+                        fontSize: 12.5,
+                      ),
+                    )
+                  : SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final cat in list)
+                            CheckboxListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              value: selectedIds.contains(cat.id),
+                              enabled: !isCleaning && cat.sizeKb > 0,
+                              onChanged: (val) {
+                                setDialogState(() {
+                                  if (val == true) {
+                                    selectedIds.add(cat.id);
+                                  } else {
+                                    selectedIds.remove(cat.id);
+                                  }
+                                });
+                              },
+                              title: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      cat.title,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
                                       ),
-                                      Text(
-                                        _formatKb(cat.sizeKb),
-                                        style: GoogleFonts.jetBrainsMono(
-                                          fontSize: 11.5,
-                                          color: cat.sizeKb > 0 ? Colors.cyanAccent : Colors.white38,
-                                        ),
-                                      ),
-                                    ],
+                                    ),
                                   ),
-                                  subtitle: Text(
-                                    cat.subtitle,
-                                    style: GoogleFonts.inter(fontSize: 11, color: Colors.white54),
+                                  Text(
+                                    _formatKb(cat.sizeKb),
+                                    style: GoogleFonts.jetBrainsMono(
+                                      fontSize: 11.5,
+                                      color: cat.sizeKb > 0
+                                          ? Colors.cyanAccent
+                                          : Colors.white38,
+                                    ),
                                   ),
+                                ],
+                              ),
+                              subtitle: Text(
+                                cat.subtitle,
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  color: Colors.white54,
                                 ),
-                              if (isCleaning) ...[
-                                const SizedBox(height: 10),
-                                const LinearProgressIndicator(),
-                              ],
-                            ],
-                          ),
-                        ),
+                              ),
+                            ),
+                          if (isCleaning) ...[
+                            const SizedBox(height: 10),
+                            const LinearProgressIndicator(),
+                          ],
+                        ],
+                      ),
+                    ),
             ),
             actions: [
               if (!isCleaning)
@@ -1171,13 +1340,21 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                       : () async {
                           setDialogState(() => isCleaning = true);
                           try {
-                            final chosen = list.where((c) => selectedIds.contains(c.id)).toList();
-                            final freedKb = await runtime.cleanSystemJunk(chosen);
+                            final chosen = list
+                                .where((c) => selectedIds.contains(c.id))
+                                .toList();
+                            final freedKb = await runtime.cleanSystemJunk(
+                              chosen,
+                            );
                             if (ctx.mounted) Navigator.pop(ctx);
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                   content: Text(l10n.systemCleanerFreedSpace(_formatKb(freedKb))),
+                                  content: Text(
+                                    l10n.systemCleanerFreedSpace(
+                                      _formatKb(freedKb),
+                                    ),
+                                  ),
                                 ),
                               );
                             }
@@ -1191,7 +1368,9 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                   icon: const Icon(LucideIcons.trash_2, size: 15),
                   label: Text(
                     totalSelectedKb > 0
-                        ? l10n.systemCleanerDeleteSelected(_formatKb(totalSelectedKb))
+                        ? l10n.systemCleanerDeleteSelected(
+                            _formatKb(totalSelectedKb),
+                          )
                         : l10n.systemCleanerNothingSelected,
                   ),
                 ),
@@ -1207,17 +1386,23 @@ class _PackagePageState extends ConsumerState<PackagePage> {
     final cliInstaller = ref.watch(cliInstallerProvider);
     final l10n = AppLocalizations.of(context)!;
 
-    final agyPkg = allPackages.where((p) => p.id == 'antigravity-cli').firstOrNull ??
+    final agyPkg =
+        allPackages.where((p) => p.id == 'antigravity-cli').firstOrNull ??
         defaultPackages.firstWhere((p) => p.id == 'antigravity-cli');
-    final claudePkg = allPackages.where((p) => p.id == 'claude-code').firstOrNull ??
+    final claudePkg =
+        allPackages.where((p) => p.id == 'claude-code').firstOrNull ??
         defaultPackages.firstWhere((p) => p.id == 'claude-code');
-    final dshPkg = allPackages.where((p) => p.id == 'deepseek-harness').firstOrNull ??
+    final dshPkg =
+        allPackages.where((p) => p.id == 'deepseek-harness').firstOrNull ??
         defaultPackages.firstWhere((p) => p.id == 'deepseek-harness');
-    final geminiPkg = allPackages.where((p) => p.id == 'gemini-cli').firstOrNull ??
+    final geminiPkg =
+        allPackages.where((p) => p.id == 'gemini-cli').firstOrNull ??
         defaultPackages.firstWhere((p) => p.id == 'gemini-cli');
-    final opencodePkg = allPackages.where((p) => p.id == 'opencode-ai').firstOrNull ??
+    final opencodePkg =
+        allPackages.where((p) => p.id == 'opencode-ai').firstOrNull ??
         defaultPackages.firstWhere((p) => p.id == 'opencode-ai');
-    final codexPkg = allPackages.where((p) => p.id == 'codex-cli').firstOrNull ??
+    final codexPkg =
+        allPackages.where((p) => p.id == 'codex-cli').firstOrNull ??
         defaultPackages.firstWhere((p) => p.id == 'codex-cli');
 
     final agents = [
@@ -1262,26 +1447,42 @@ class _PackagePageState extends ConsumerState<PackagePage> {
               IconButton(
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-                tooltip: cliInstaller.isCheckingUpdates ? l10n.packageCliChecking : l10n.packageCliUpdates,
+                constraints: const BoxConstraints.tightFor(
+                  width: 28,
+                  height: 28,
+                ),
+                tooltip: cliInstaller.isCheckingUpdates
+                    ? l10n.packageCliChecking
+                    : l10n.packageCliUpdates,
                 onPressed: cliInstaller.isCheckingUpdates
                     ? null
                     : () async {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text(l10n.packageCheckingOfficialCliUpdates),
+                            content: Text(
+                              l10n.packageCheckingOfficialCliUpdates,
+                            ),
                             duration: const Duration(seconds: 2),
                           ),
                         );
-                        await ref.read(cliInstallerProvider.notifier).checkCliUpdates();
+                        await ref
+                            .read(cliInstallerProvider.notifier)
+                            .checkCliUpdates();
                       },
                 icon: cliInstaller.isCheckingUpdates
                     ? const SizedBox(
                         width: 14,
                         height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.purpleAccent),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.purpleAccent,
+                        ),
                       )
-                    : const Icon(LucideIcons.refresh_cw, size: 14, color: Colors.purpleAccent),
+                    : const Icon(
+                        LucideIcons.refresh_cw,
+                        size: 14,
+                        color: Colors.purpleAccent,
+                      ),
               ),
             ],
           ),
@@ -1296,16 +1497,20 @@ class _PackagePageState extends ConsumerState<PackagePage> {
             final agent = item.pkg;
             final kind = item.kind;
             final installedVersion = cliInstaller.installedVersions[kind];
-            final isInstalled = agent.isInstalled || (installedVersion != null && installedVersion.isNotEmpty);
+            final isInstalled =
+                agent.isInstalled ||
+                (installedVersion != null && installedVersion.isNotEmpty);
             final updateInfo = cliInstaller.availableUpdates[kind];
             final hasUpdate = updateInfo?.hasUpdate ?? false;
 
-            final versionLabel = (installedVersion != null && installedVersion.isNotEmpty)
+            final versionLabel =
+                (installedVersion != null && installedVersion.isNotEmpty)
                 ? 'v$installedVersion'
                 : null;
             final subtitle = hasUpdate
                 ? l10n.packageCliUpdateAvailable(updateInfo!.latestVersion)
-                : (versionLabel ?? PackageDetailsDialog.getPackageDescription(agent, l10n));
+                : (versionLabel ??
+                      PackageDetailsDialog.getPackageDescription(agent, l10n));
 
             return Container(
               margin: const EdgeInsets.only(bottom: 4),
@@ -1327,8 +1532,8 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                     color: agent.id == 'antigravity-cli'
                         ? Colors.purpleAccent
                         : agent.id == 'claude-code'
-                            ? Colors.amberAccent
-                            : Colors.cyanAccent,
+                        ? Colors.amberAccent
+                        : Colors.cyanAccent,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1353,7 +1558,9 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                           style: GoogleFonts.inter(
                             fontSize: 10.5,
                             height: 1.15,
-                            color: hasUpdate ? Colors.amberAccent : Colors.white60,
+                            color: hasUpdate
+                                ? Colors.amberAccent
+                                : Colors.white60,
                           ),
                         ),
                       ],
@@ -1363,36 +1570,59 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                     Icon(
                       hasUpdate ? LucideIcons.sparkles : LucideIcons.check,
                       size: 14,
-                      color: hasUpdate ? Colors.amberAccent : Colors.greenAccent,
+                      color: hasUpdate
+                          ? Colors.amberAccent
+                          : Colors.greenAccent,
                     ),
                     IconButton(
                       visualDensity: VisualDensity.compact,
                       padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+                      constraints: const BoxConstraints.tightFor(
+                        width: 28,
+                        height: 28,
+                      ),
                       icon: Icon(
-                        hasUpdate ? LucideIcons.arrow_up : LucideIcons.refresh_cw,
+                        hasUpdate
+                            ? LucideIcons.arrow_up
+                            : LucideIcons.refresh_cw,
                         size: 14,
-                        color: hasUpdate ? Colors.amberAccent : Colors.cyanAccent,
+                        color: hasUpdate
+                            ? Colors.amberAccent
+                            : Colors.cyanAccent,
                       ),
                       tooltip: hasUpdate
-                          ? l10n.packageCliUpdateToVersion(updateInfo!.latestVersion)
+                          ? l10n.packageCliUpdateToVersion(
+                              updateInfo!.latestVersion,
+                            )
                           : l10n.packageCliUpToDate,
-                      onPressed: () => PackageInstallDialog.show(context, agent, isUpdate: true),
+                      onPressed: () => PackageInstallDialog.show(
+                        context,
+                        agent,
+                        isUpdate: true,
+                      ),
                     ),
                   ] else
                     TextButton(
-                      onPressed: () => PackageInstallDialog.show(context, agent),
+                      onPressed: () =>
+                          PackageInstallDialog.show(context, agent),
                       style: TextButton.styleFrom(
-                        backgroundColor: Colors.purpleAccent.withValues(alpha: 0.22),
+                        backgroundColor: Colors.purpleAccent.withValues(
+                          alpha: 0.22,
+                        ),
                         foregroundColor: Colors.purpleAccent,
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         minimumSize: const Size(0, 28),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
                       child: Text(
                         l10n.installAction,
-                        style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w700),
+                        style: GoogleFonts.inter(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                 ],
@@ -1408,7 +1638,7 @@ class _PackagePageState extends ConsumerState<PackagePage> {
     final theme = Theme.of(context);
     final allPackages = ref.watch(packageServiceProvider);
     final sdkPkg = _findPackage(allPackages, 'android-sdk');
-    
+
     if (sdkPkg == null || sdkPkg.isInstalled) return const SizedBox.shrink();
 
     final l10n = AppLocalizations.of(context)!;
@@ -1424,7 +1654,11 @@ class _PackagePageState extends ConsumerState<PackagePage> {
       ),
       child: Row(
         children: [
-          Icon(LucideIcons.settings_2, color: theme.colorScheme.onPrimary, size: 16),
+          Icon(
+            LucideIcons.settings_2,
+            color: theme.colorScheme.onPrimary,
+            size: 16,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -1461,13 +1695,18 @@ class _PackagePageState extends ConsumerState<PackagePage> {
               padding: const EdgeInsets.symmetric(horizontal: 10),
               minimumSize: const Size(0, 28),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             child: Text(
               l10n.installAction,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 11),
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w700,
+                fontSize: 11,
+              ),
             ),
           ),
         ],
@@ -1518,10 +1757,7 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                   PackageDetailsDialog.getPackageDescription(vulkanPkg, l10n),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    color: Colors.white70,
-                  ),
+                  style: GoogleFonts.inter(fontSize: 11, color: Colors.white70),
                 ),
               ],
             ),
@@ -1535,11 +1771,16 @@ class _PackagePageState extends ConsumerState<PackagePage> {
               padding: const EdgeInsets.symmetric(horizontal: 10),
               minimumSize: const Size(0, 28),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             child: Text(
               l10n.installAction,
-              style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w700),
+              style: GoogleFonts.inter(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -1604,11 +1845,16 @@ class _PackagePageState extends ConsumerState<PackagePage> {
               padding: const EdgeInsets.symmetric(horizontal: 10),
               minimumSize: const Size(0, 28),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             child: Text(
               l10n.installAction,
-              style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 11.5),
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w700,
+                fontSize: 11.5,
+              ),
             ),
           ),
         ],
@@ -1621,7 +1867,8 @@ class _PackagePageState extends ConsumerState<PackagePage> {
     final enginePkg = _findPackage(allPackages, 'flutter-release-engine');
     final l10n = AppLocalizations.of(context)!;
 
-    if (enginePkg == null || enginePkg.isInstalled) return const SizedBox.shrink();
+    if (enginePkg == null || enginePkg.isInstalled)
+      return const SizedBox.shrink();
 
     const cardColor = Color(0xFF1E1B4B); // Deep indigo
     const accentColor = Color(0xFF818CF8); // Indigo accent
@@ -1673,11 +1920,16 @@ class _PackagePageState extends ConsumerState<PackagePage> {
               padding: const EdgeInsets.symmetric(horizontal: 10),
               minimumSize: const Size(0, 28),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
             child: Text(
               l10n.installAction,
-              style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 11.5),
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.w700,
+                fontSize: 11.5,
+              ),
             ),
           ),
         ],
@@ -1712,9 +1964,13 @@ class _PackagePageState extends ConsumerState<PackagePage> {
   }) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
-    final Color accentColor = pkg.isInstalled ? const Color(0xFF10B981) : theme.colorScheme.primary;
+    final Color accentColor = pkg.isInstalled
+        ? const Color(0xFF10B981)
+        : theme.colorScheme.primary;
     final description = PackageDetailsDialog.getPackageDescription(pkg, l10n);
-    final version = (pkg.version != null && pkg.version!.isNotEmpty) ? pkg.version! : null;
+    final version = (pkg.version != null && pkg.version!.isNotEmpty)
+        ? pkg.version!
+        : null;
     final subtitle = [
       if (version != null) version,
       if (pkg.isPreinstalledInImage) l10n.packageImageBadge,
@@ -1791,7 +2047,11 @@ class _PackagePageState extends ConsumerState<PackagePage> {
     );
   }
 
-  Widget _buildInstallButton(BuildContext context, WidgetRef ref, OptionalPackage pkg) {
+  Widget _buildInstallButton(
+    BuildContext context,
+    WidgetRef ref,
+    OptionalPackage pkg,
+  ) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
     if (pkg.isInstalled) {
@@ -1803,9 +2063,14 @@ class _PackagePageState extends ConsumerState<PackagePage> {
             visualDensity: VisualDensity.compact,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-            icon: Icon(LucideIcons.refresh_cw, color: theme.colorScheme.primary, size: 14),
+            icon: Icon(
+              LucideIcons.refresh_cw,
+              color: theme.colorScheme.primary,
+              size: 14,
+            ),
             tooltip: l10n.packageUpdateReinstallAction,
-            onPressed: () => PackageInstallDialog.show(context, pkg, isUpdate: true),
+            onPressed: () =>
+                PackageInstallDialog.show(context, pkg, isUpdate: true),
           ),
         ],
       );
@@ -1818,7 +2083,11 @@ class _PackagePageState extends ConsumerState<PackagePage> {
         constraints: const BoxConstraints.tightFor(width: 32, height: 28),
         tooltip: l10n.systemCleanAction,
         onPressed: () => PackageInstallDialog.show(context, pkg),
-        icon: Icon(LucideIcons.refresh_ccw, size: 15, color: theme.colorScheme.onSurface),
+        icon: Icon(
+          LucideIcons.refresh_ccw,
+          size: 15,
+          color: theme.colorScheme.onSurface,
+        ),
       );
     }
 
@@ -1852,7 +2121,11 @@ class _PackagePageState extends ConsumerState<PackagePage> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(LucideIcons.package_search, size: 64, color: theme.colorScheme.onSurface.withValues(alpha: 0.1)),
+                  Icon(
+                    LucideIcons.package_search,
+                    size: 64,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.1),
+                  ),
                   const SizedBox(height: 16),
                   Text(
                     AppLocalizations.of(context)!.searchPubdevTitle,
@@ -1868,7 +2141,9 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                     textAlign: TextAlign.center,
                     style: GoogleFonts.inter(
                       fontSize: 13,
-                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.6,
+                      ),
                     ),
                   ),
                 ],
@@ -1886,24 +2161,35 @@ class _PackagePageState extends ConsumerState<PackagePage> {
           },
         );
       },
-      loading: () => Center(child: CircularProgressIndicator(color: theme.colorScheme.primary)),
+      loading: () => Center(
+        child: CircularProgressIndicator(color: theme.colorScheme.primary),
+      ),
       error: (err, _) => Center(
         child: Text(
           AppLocalizations.of(context)!.loadError(err.toString()),
-          style: GoogleFonts.inter(color: theme.colorScheme.error, fontSize: 13),
+          style: GoogleFonts.inter(
+            color: theme.colorScheme.error,
+            fontSize: 13,
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildPubPackageCard(BuildContext context, WidgetRef ref, PubPackage pkg) {
+  Widget _buildPubPackageCard(
+    BuildContext context,
+    WidgetRef ref,
+    PubPackage pkg,
+  ) {
     final theme = Theme.of(context);
     return Container(
       margin: const EdgeInsets.only(bottom: 4),
       decoration: BoxDecoration(
         color: theme.colorScheme.onSurface.withValues(alpha: 0.02),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: theme.colorScheme.onSurface.withValues(alpha: 0.05)),
+        border: Border.all(
+          color: theme.colorScheme.onSurface.withValues(alpha: 0.05),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
@@ -1920,7 +2206,11 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                     color: theme.colorScheme.secondary.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(LucideIcons.package, color: theme.colorScheme.secondary, size: 15),
+                  child: Icon(
+                    LucideIcons.package,
+                    color: theme.colorScheme.secondary,
+                    size: 15,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -1951,7 +2241,10 @@ class _PackagePageState extends ConsumerState<PackagePage> {
             const SizedBox(height: 4),
             Text(
               pkg.description,
-              style: GoogleFonts.inter(color: theme.colorScheme.onSurfaceVariant, fontSize: 11),
+              style: GoogleFonts.inter(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontSize: 11,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -1962,11 +2255,17 @@ class _PackagePageState extends ConsumerState<PackagePage> {
                 const SizedBox(width: 16),
                 _buildMetric(LucideIcons.zap, pkg.pubPoints.toString()),
                 const SizedBox(width: 16),
-                _buildMetric(LucideIcons.trending_up, '${(pkg.popularity * 100).toInt()}%'),
+                _buildMetric(
+                  LucideIcons.trending_up,
+                  '${(pkg.popularity * 100).toInt()}%',
+                ),
                 const Spacer(),
                 Wrap(
                   spacing: 4,
-                  children: pkg.platforms.take(3).map((p) => _buildPlatformTag(p)).toList(),
+                  children: pkg.platforms
+                      .take(3)
+                      .map((p) => _buildPlatformTag(p))
+                      .toList(),
                 ),
               ],
             ),
@@ -1976,7 +2275,11 @@ class _PackagePageState extends ConsumerState<PackagePage> {
     );
   }
 
-  Widget _buildPubInstallButton(BuildContext context, WidgetRef ref, PubPackage pkg) {
+  Widget _buildPubInstallButton(
+    BuildContext context,
+    WidgetRef ref,
+    PubPackage pkg,
+  ) {
     final theme = Theme.of(context);
     return Container(
       decoration: BoxDecoration(
@@ -2001,7 +2304,9 @@ class _PackagePageState extends ConsumerState<PackagePage> {
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 16),
           minimumSize: const Size(80, 36),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
         child: Text(
           AppLocalizations.of(context)!.addAction,
@@ -2025,7 +2330,9 @@ class _PackagePageState extends ConsumerState<PackagePage> {
     if (hostPath == null || hostPath.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppLocalizations.of(context)!.openProjectToInstallLibraries),
+          content: Text(
+            AppLocalizations.of(context)!.openProjectToInstallLibraries,
+          ),
           backgroundColor: theme.colorScheme.error,
           behavior: SnackBarBehavior.floating,
         ),
@@ -2035,14 +2342,18 @@ class _PackagePageState extends ConsumerState<PackagePage> {
     final runtime = ref.read(runtimeServiceProvider);
     final guestPath = PathMapper.mapToGuest(hostPath, runtime.appDirectory);
 
-    ref.read(terminalTabsProvider.notifier).sendCommand(
-      'cd "$guestPath" && flutter pub add ${pkg.name}',
-      createNewTab: true,
-    );
-    
+    ref
+        .read(terminalTabsProvider.notifier)
+        .sendCommand(
+          'cd "$guestPath" && flutter pub add ${pkg.name}',
+          createNewTab: true,
+        );
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(AppLocalizations.of(context)!.installingLibrary(pkg.name)),
+        content: Text(
+          AppLocalizations.of(context)!.installingLibrary(pkg.name),
+        ),
         backgroundColor: theme.colorScheme.primary,
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
@@ -2066,9 +2377,19 @@ class _PackagePageState extends ConsumerState<PackagePage> {
     final theme = Theme.of(context);
     return Row(
       children: [
-        Icon(icon, size: 14, color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
+        Icon(
+          icon,
+          size: 14,
+          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+        ),
         const SizedBox(width: 4),
-        Text(value, style: TextStyle(color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5), fontSize: 12)),
+        Text(
+          value,
+          style: TextStyle(
+            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+            fontSize: 12,
+          ),
+        ),
       ],
     );
   }
@@ -2083,7 +2404,11 @@ class _PackagePageState extends ConsumerState<PackagePage> {
       ),
       child: Text(
         platform.toUpperCase(),
-        style: TextStyle(color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7), fontSize: 8, fontWeight: FontWeight.bold),
+        style: TextStyle(
+          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+          fontSize: 8,
+          fontWeight: FontWeight.bold,
+        ),
       ),
     );
   }

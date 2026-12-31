@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/legacy.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import 'runtime_service.dart';
@@ -131,6 +131,7 @@ class BackgroundProcessService extends ChangeNotifier {
   }
 }
 
-final backgroundProcessServiceProvider = ChangeNotifierProvider<BackgroundProcessService>(
-  (ref) => BackgroundProcessService(),
-);
+final backgroundProcessServiceProvider =
+    ChangeNotifierProvider<BackgroundProcessService>(
+      (ref) => BackgroundProcessService(),
+    );

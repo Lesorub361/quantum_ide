@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:quantum_ide/core/models/agent_activity_item.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -136,9 +137,7 @@ class RoxumTimelineItem {
         removedLines: (j['removedLines'] as num?)?.toInt() ?? 0,
         restored: true,
         savedDiffLines:
-            (j['savedDiffLines'] as List?)
-                ?.map((e) => e.toString())
-                .toList() ??
+            (j['savedDiffLines'] as List?)?.map((e) => e.toString()).toList() ??
             const [],
       );
 
@@ -587,8 +586,10 @@ final roxumChatProvider = NotifierProvider<RoxumChatNotifier, RoxumChatState>(
   RoxumChatNotifier.new,
 );
 
-typedef RoxumConfirmHandler =
-    Future<ConfirmResult> Function(ps.AgentTool tool, ToolCallInfo call);
+typedef RoxumConfirmHandler = Future<ConfirmResult> Function(
+  ps.AgentTool tool,
+  ToolCallInfo call,
+);
 
 class RoxumChatNotifier extends Notifier<RoxumChatState> {
   /// UI-installed confirmation bridge (panel shows ConfirmActionSheet).
@@ -803,10 +804,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             : m.trim();
         if (trimmed.isEmpty || !seen.add(trimmed)) continue;
         out.add(
-          CliAgentModelInfo(
-            id: trimmed,
-            label: '$trimmed (${provider.name})',
-          ),
+          CliAgentModelInfo(id: trimmed, label: '$trimmed (${provider.name})'),
         );
       }
       for (final b in discovered) {
@@ -828,13 +826,19 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     } catch (_) {}
   }
 
-  Future<void> updateCliAgentConfig(AgentKind kind, CliAgentConfig config) async {
+  Future<void> updateCliAgentConfig(
+    AgentKind kind,
+    CliAgentConfig config,
+  ) async {
     final next = Map<String, CliAgentConfig>.from(state.cliAgentConfigs)
       ..[kind.stableId] = config;
     state = state.copyWith(cliAgentConfigs: next);
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_cliConfigsPrefsKey, CliAgentConfig.encodeMap(next));
+      await prefs.setString(
+        _cliConfigsPrefsKey,
+        CliAgentConfig.encodeMap(next),
+      );
     } catch (_) {}
   }
 
@@ -1082,7 +1086,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           mcpServers: CliToolsSnapshot.parseAgyMcpList(results[0]),
           agents: CliToolsSnapshot.parseSimpleList(results[1]),
           plugins: CliToolsSnapshot.parseSimpleList(results[2]),
-          authSummary: acc.signedIn ? '${acc.email} (${acc.method})' : acc.rawStatus,
+          authSummary: acc.signedIn
+              ? '${acc.email} (${acc.method})'
+              : acc.rawStatus,
           rawSummary: [
             if (results[0].trim().isNotEmpty) 'MCP:\n${results[0].trim()}',
             if (results[1].trim().isNotEmpty) 'Agents:\n${results[1].trim()}',
@@ -1216,7 +1222,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           agents: CliToolsSnapshot.parseOpencodeAgents(results[2]),
           authSummary: CliAgentCommandBuilder.stripAnsi(results[3])
               .split('\n')
-              .where((l) => !l.trim().toLowerCase().startsWith('proot warning:'))
+              .where(
+                (l) => !l.trim().toLowerCase().startsWith('proot warning:'),
+              )
               .join('\n')
               .trim(),
           rawSummary: '',
@@ -1275,7 +1283,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       AgentKind.claudeCode => 'claude --version 2>&1',
       AgentKind.deepseekHarness => 'dsh --version 2>&1',
       AgentKind.geminiCli => 'gemini --version 2>&1',
-      AgentKind.opencode => '${CliAgentCommandBuilder.opencodeHealShell}; opencode --version 2>&1',
+      AgentKind.opencode =>
+        '${CliAgentCommandBuilder.opencodeHealShell}; opencode --version 2>&1',
       AgentKind.codex => 'codex --version 2>&1',
       AgentKind.native => '',
     };
@@ -1299,8 +1308,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   }
 
   void setActivePersona(String? personaId) {
-    final normalized =
-        (personaId == null || personaId.trim().isEmpty) ? null : personaId.trim();
+    final normalized = (personaId == null || personaId.trim().isEmpty)
+        ? null
+        : personaId.trim();
     state = state.copyWith(activePersonaId: normalized);
   }
 
@@ -1572,7 +1582,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           dir: kvDir,
           key: prefsKey,
         );
-        if (res != null && res.ok && res.found && (res.value?.isNotEmpty ?? false)) {
+        if (res != null &&
+            res.ok &&
+            res.found &&
+            (res.value?.isNotEmpty ?? false)) {
           raw = res.value;
           loadedFromRust = true;
         }
@@ -1758,7 +1771,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             }
           }
           if (allOk) {
-            _sessionsDirty = _dirtySessionIds.isNotEmpty ||
+            _sessionsDirty =
+                _dirtySessionIds.isNotEmpty ||
                 _deletedSessionIds.isNotEmpty ||
                 _sessionOrderDirty;
             if (_backedUpKeys.add(key)) {
@@ -1801,9 +1815,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         final prefs = await SharedPreferences.getInstance();
         if (_backedUpKeys.add(key)) {
           final previous = prefs.getString(key);
-          if (previous != null &&
-              previous.isNotEmpty &&
-              previous != encoded) {
+          if (previous != null && previous.isNotEmpty && previous != encoded) {
             await prefs.setString('${key}_bak', previous);
           }
         }
@@ -1857,9 +1869,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                       final timeline = turn['timeline'];
                       if (timeline is List) {
                         final keptTimeline = timeline.length > timelineLimit
-                            ? timeline.sublist(
-                                timeline.length - timelineLimit,
-                              )
+                            ? timeline.sublist(timeline.length - timelineLimit)
                             : timeline;
                         turn['timeline'] = [
                           for (final rawItem in keptTimeline)
@@ -1940,14 +1950,18 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
   void setChatMode(RoxumChatMode mode) {
     state = state.copyWith(chatMode: mode);
     try {
-      ref.read(sharedPreferencesProvider).setString(_chatModePrefsKey, mode.name);
+      ref
+          .read(sharedPreferencesProvider)
+          .setString(_chatModePrefsKey, mode.name);
     } catch (_) {}
   }
 
   void selectModel(String modelId) {
     state = state.copyWith(selectedModelId: modelId);
     try {
-      ref.read(sharedPreferencesProvider).setString(_selectedModelPrefsKey, modelId);
+      ref
+          .read(sharedPreferencesProvider)
+          .setString(_selectedModelPrefsKey, modelId);
     } catch (_) {}
   }
 
@@ -2179,9 +2193,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       String? backupName;
       if (edit.existedBefore) {
         backupName = 'file_${manifest.length}.bak';
-        File(
-          p.join(dir.path, backupName),
-        ).writeAsStringSync(edit.originalContent);
+        File(p.join(dir.path, backupName))
+            .writeAsStringSync(edit.originalContent);
       }
       manifest[edit.filePath] = {
         'existedBefore': edit.existedBefore,
@@ -2542,10 +2555,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           if (learnArg.toLowerCase().startsWith('skill ')) {
             final rest = learnArg.substring('skill '.length).trim();
             final colon = rest.indexOf(':');
-            final rawId =
-                colon > 0 ? rest.substring(0, colon).trim() : 'custom-rule';
-            final body =
-                colon > 0 ? rest.substring(colon + 1).trim() : rest;
+            final rawId = colon > 0
+                ? rest.substring(0, colon).trim()
+                : 'custom-rule';
+            final body = colon > 0 ? rest.substring(colon + 1).trim() : rest;
             if (body.isEmpty) {
               _appendInfoTurn(
                 trimmed,
@@ -2641,12 +2654,13 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           final src = s.repo != null && s.repo!.isNotEmpty
               ? 'GitHub: ${s.repo}$ver'
               : (s.scope == 'cli'
-                  ? 'CLI SKILL.md$ver'
-                  : (s.sourcePath != null
-                      ? '${s.scope == 'project' ? 'проект' : 'глобальный'} SKILL.md$ver'
-                      : 'встроенный'));
-          final files =
-              s.resources.isNotEmpty ? ', ${s.resources.length} файлов' : '';
+                    ? 'CLI SKILL.md$ver'
+                    : (s.sourcePath != null
+                          ? '${s.scope == 'project' ? 'проект' : 'глобальный'} SKILL.md$ver'
+                          : 'встроенный'));
+          final files = s.resources.isNotEmpty
+              ? ', ${s.resources.length} файлов'
+              : '';
           final desc = s.description.isEmpty ? s.name : s.description;
           b.writeln('- `${s.id}` ($src$files) — $desc');
         }
@@ -2689,7 +2703,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         if (mapArg.toLowerCase().startsWith('note ')) {
           final noteText = mapArg.substring(5).trim();
           await ProjectGraphIndex.instance.appendNote(mapWs, noteText);
-          _appendInfoTurn(trimmed, 'Записано в `.quantum_ide/PROJECT_MAP.md`:\n- $noteText');
+          _appendInfoTurn(
+            trimmed,
+            'Записано в `.quantum_ide/PROJECT_MAP.md`:\n- $noteText',
+          );
           return true;
         }
         final mapOut = await ProjectGraphIndex.instance.query(
@@ -2702,7 +2719,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       case '/router':
         if (arg.trim().toLowerCase() == 'reset') {
           ProviderCircuitBreaker.instance.resetAll();
-          _appendInfoTurn(trimmed, 'Все cooldown маршрутизатора провайдеров сброшены.');
+          _appendInfoTurn(
+            trimmed,
+            'Все cooldown маршрутизатора провайдеров сброшены.',
+          );
           return true;
         }
         final report = ProviderCircuitBreaker.instance.formatStatusReport(
@@ -2731,7 +2751,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               cur.copyWith(status: 'paused', updatedAt: DateTime.now()),
             );
           }
-          _appendInfoTurn(trimmed, cur == null ? 'Активной миссии нет.' : 'Миссия поставлена на паузу.');
+          _appendInfoTurn(
+            trimmed,
+            cur == null
+                ? 'Активной миссии нет.'
+                : 'Миссия поставлена на паузу.',
+          );
           return true;
         }
         final curMission = await MissionStore.instance.loadActive(mWs);
@@ -2811,7 +2836,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                 connectNow: true,
               );
               existingNames.add(srv.name.toLowerCase());
-              added.add('**${srv.name}** (`${srv.transport}`, из `${srv.source}`)');
+              added.add(
+                '**${srv.name}** (`${srv.transport}`, из `${srv.source}`)',
+              );
             } catch (_) {
               skipped.add('${srv.name} (ошибка сохранения)');
             }
@@ -2859,7 +2886,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             '${err != null && err.isNotEmpty ? ' · ошибка: $err' : ''}',
           );
         }
-        b.writeln('\nСовет: `/mcp serve start|stop|status` — локальный MCP-сервер IDE.');
+        b.writeln(
+          '\nСовет: `/mcp serve start|stop|status` — локальный MCP-сервер IDE.',
+        );
         _appendInfoTurn(trimmed, b.toString().trimRight());
         return true;
 
@@ -3028,7 +3057,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             b.writeln('- `${m.id}` — ${m.label}$active');
           }
           if (models.length > 60) {
-            b.writeln('…и ещё ${models.length - 60} (откройте селектор модели вверху).');
+            b.writeln(
+              '…и ещё ${models.length - 60} (откройте селектор модели вверху).',
+            );
           }
         }
         b.writeln('\nВыбрать модель: `/model <id>` или `/model default`.');
@@ -3068,7 +3099,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           return true;
         }
         final nextMode = CliPermissionMode.fromId(mArg, cfg.permissionMode);
-        await updateCliAgentConfig(kind, cfg.copyWith(permissionMode: nextMode));
+        await updateCliAgentConfig(
+          kind,
+          cfg.copyWith(permissionMode: nextMode),
+        );
         _appendInfoTurn(
           raw,
           'Режим `${kind.command}`: **${nextMode.title}** (`${nextMode.id}`).',
@@ -3078,11 +3112,16 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       case '/new':
       case '/reset':
         resetCliSession(kind);
-        _appendInfoTurn(raw, 'Сессия `${kind.command}` сброшена. Следующее сообщение начнёт новую.');
+        _appendInfoTurn(
+          raw,
+          'Сессия `${kind.command}` сброшена. Следующее сообщение начнёт новую.',
+        );
         return true;
 
       case '/providers':
-        final allConns = AiConnection.allFromSettings(ref.read(settingsProvider));
+        final allConns = AiConnection.allFromSettings(
+          ref.read(settingsProvider),
+        );
         final sub = arg.trim();
         if (sub.toLowerCase().startsWith('bind ')) {
           final target = sub.substring(5).trim();
@@ -3094,24 +3133,36 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             if (CliAgentCommandBuilder.supportsModelDiscovery(kind)) {
               unawaited(refreshCliModels(kind));
             }
-            _appendInfoTurn(raw, 'Провайдер отвязан от `${kind.command}` (используется свой вход CLI).');
+            _appendInfoTurn(
+              raw,
+              'Провайдер отвязан от `${kind.command}` (используется свой вход CLI).',
+            );
             return true;
           }
           AiConnection? matched;
           for (final c in allConns) {
-            if (c.id == target || c.name.toLowerCase() == target.toLowerCase()) {
+            if (c.id == target ||
+                c.name.toLowerCase() == target.toLowerCase()) {
               matched = c;
               break;
             }
           }
           if (matched == null) {
-            _appendInfoTurn(raw, 'Провайдер `$target` не найден. Проверьте список через `/providers`.');
+            _appendInfoTurn(
+              raw,
+              'Провайдер `$target` не найден. Проверьте список через `/providers`.',
+            );
             return true;
           }
-          final firstRaw = matched.models.isNotEmpty ? matched.models.first.trim() : '';
+          final firstRaw = matched.models.isNotEmpty
+              ? matched.models.first.trim()
+              : '';
           final nextModel = cfg.model.isEmpty && firstRaw.isNotEmpty
               ? (kind == AgentKind.opencode
-                    ? CliAgentCommandBuilder.qualifyOpencodeModel(firstRaw, matched)
+                    ? CliAgentCommandBuilder.qualifyOpencodeModel(
+                        firstRaw,
+                        matched,
+                      )
                     : firstRaw)
               : cfg.model;
           await updateCliAgentConfig(
@@ -3130,9 +3181,13 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         final bound = cliProviderFor(kind);
         final tools = await loadCliTools(kind);
         final b = StringBuffer('**Провайдеры для ${kind.title}**:\n');
-        b.writeln('- Активный: ${bound != null ? '**${bound.name}** (${bound.kindLabel})' : 'собственный вход CLI'}');
+        b.writeln(
+          '- Активный: ${bound != null ? '**${bound.name}** (${bound.kindLabel})' : 'собственный вход CLI'}',
+        );
         if (tools.authSummary.isNotEmpty) {
-          b.writeln('- Статус входа CLI: `${tools.authSummary.replaceAll('\n', ' · ')}`');
+          b.writeln(
+            '- Статус входа CLI: `${tools.authSummary.replaceAll('\n', ' · ')}`',
+          );
         }
         if (allConns.isEmpty) {
           b.writeln('\nВ QuantumIDE пока нет подключённых API-провайдеров.');
@@ -3140,9 +3195,13 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           b.writeln('\n**Подключённые в QuantumIDE (${allConns.length})**:');
           for (final c in allConns) {
             final mark = bound?.id == c.id ? ' ✓' : '';
-            b.writeln('- **${c.name}** (`${c.kindLabel}`, ${c.models.length} мод.)$mark');
+            b.writeln(
+              '- **${c.name}** (`${c.kindLabel}`, ${c.models.length} мод.)$mark',
+            );
           }
-          b.writeln('\nПривязать: `/providers bind <имя>` · отвязать: `/providers bind none`');
+          b.writeln(
+            '\nПривязать: `/providers bind <имя>` · отвязать: `/providers bind none`',
+          );
         }
         _appendInfoTurn(raw, b.toString().trimRight());
         return true;
@@ -3159,7 +3218,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                 ? '- Активный: **${acc!.email}** (${acc.method})'
                 : '- Не выполнен вход (${acc?.rawStatus ?? 'выполните agy login'})',
           );
-          b.writeln('\nОткройте «Опции → Аккаунт Antigravity» для входа по ссылке/коду, или запустите `${auth.loginCmd}` в терминале.');
+          b.writeln(
+            '\nОткройте «Опции → Аккаунт Antigravity» для входа по ссылке/коду, или запустите `${auth.loginCmd}` в терминале.',
+          );
           _appendInfoTurn(raw, b.toString().trimRight());
           return true;
         }
@@ -3169,7 +3230,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           b.writeln('- Статус: `${tools.authSummary.replaceAll('\n', ' · ')}`');
         }
         if (auth.note.isNotEmpty) b.writeln('- ${auth.note}');
-        if (auth.loginCmd != null) b.writeln('\nКоманда входа: `${auth.loginCmd}` (или кнопка «Войти» в «Опции»).');
+        if (auth.loginCmd != null)
+          b.writeln(
+            '\nКоманда входа: `${auth.loginCmd}` (или кнопка «Войти» в «Опции»).',
+          );
         _appendInfoTurn(raw, b.toString().trimRight());
         return true;
 
@@ -3178,7 +3242,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         if (kind == AgentKind.antigravity) {
           final q = await refreshAgyQuota(force: true);
           if (q == null || q.isEmpty) {
-            _appendInfoTurn(raw, q?.error ?? 'Не удалось получить квоту (`agy usage`).');
+            _appendInfoTurn(
+              raw,
+              q?.error ?? 'Не удалось получить квоту (`agy usage`).',
+            );
             return true;
           }
           final b = StringBuffer('**Квота Antigravity CLI**:\n');
@@ -3186,14 +3253,17 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             b.writeln('\n**${g.name}**:');
             for (final bk in g.buckets) {
               final cd = bk.formatResetCountdown();
-              b.writeln('- ${bk.title}: **${bk.remainingPercent}%**${cd.isNotEmpty ? ' (сброс $cd)' : ''}');
+              b.writeln(
+                '- ${bk.title}: **${bk.remainingPercent}%**${cd.isNotEmpty ? ' (сброс $cd)' : ''}',
+              );
             }
           }
           _appendInfoTurn(raw, b.toString().trimRight());
           return true;
         }
         final bound = cliProviderFor(kind);
-        if (bound != null && CliAgentCommandBuilder.isOpenRouterConnection(bound)) {
+        if (bound != null &&
+            CliAgentCommandBuilder.isOpenRouterConnection(bound)) {
           await refreshOpenRouterLimits();
           final lim = state.openRouterLimits;
           if (lim != null) {
@@ -3206,7 +3276,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             return true;
           }
         }
-        _appendInfoTurn(raw, 'Для `${kind.command}` live-квота не предоставляется CLI (работает для `agy` и подключённого OpenRouter).');
+        _appendInfoTurn(
+          raw,
+          'Для `${kind.command}` live-квота не предоставляется CLI (работает для `agy` и подключённого OpenRouter).',
+        );
         return true;
 
       case '/plugins':
@@ -3233,7 +3306,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           final isEnable = arg.toLowerCase().startsWith('enable ');
           final name = arg.substring(isEnable ? 7 : 8).trim();
           final out = await toggleAgyMcpServer(name, isEnable);
-          _appendInfoTurn(raw, out.isEmpty ? 'Готово: $name (${isEnable ? 'вкл' : 'выкл'}).' : out);
+          _appendInfoTurn(
+            raw,
+            out.isEmpty ? 'Готово: $name (${isEnable ? 'вкл' : 'выкл'}).' : out,
+          );
           return true;
         }
         final tools = await loadCliTools(kind);
@@ -3243,7 +3319,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           b.writeln('В `${kind.command}` MCP-серверы не настроены.');
         } else {
           for (final srv in tools.mcpServers) {
-            b.writeln('- **${srv.name}** (${srv.enabled ? 'вкл' : 'выкл'}) — `${srv.detail}`');
+            b.writeln(
+              '- **${srv.name}** (${srv.enabled ? 'вкл' : 'выкл'}) — `${srv.detail}`',
+            );
           }
         }
         if (ideServers.isNotEmpty) {
@@ -3283,7 +3361,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         if (ideSkills.isNotEmpty) {
           b.writeln('\n**Скиллы QuantumIDE (${ideSkills.length})**:');
           for (final s in ideSkills.take(20)) {
-            b.writeln('- `${s.id}` — ${s.description.isEmpty ? s.name : s.description}');
+            b.writeln(
+              '- `${s.id}` — ${s.description.isEmpty ? s.name : s.description}',
+            );
           }
         }
         _appendInfoTurn(raw, b.toString().trimRight());
@@ -3366,8 +3446,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             total: (v['total'] as num?)?.toInt() ?? 0,
             tokens: (v['tokens'] as num?)?.toInt() ?? 0,
           );
-        }).toList()
-          ..sort((a, b) => b.passRate.compareTo(a.passRate));
+        }).toList()..sort((a, b) => b.passRate.compareTo(a.passRate));
         final b = StringBuffer('**Рейтинг моделей (Agent Eval)**\n\n')
           ..writeln('| Модель | Pass rate | Токены |')
           ..writeln('|---|---|---|');
@@ -3378,7 +3457,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         }
         _appendInfoTurn(rawCommand, b.toString().trimRight());
       } catch (e) {
-        _appendInfoTurn(rawCommand, 'Не удалось прочитать eval_scores.json: $e');
+        _appendInfoTurn(
+          rawCommand,
+          'Не удалось прочитать eval_scores.json: $e',
+        );
       }
       return;
     }
@@ -3451,7 +3533,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               '(${item.steps} шагов, ${item.tokens} ток.)',
             );
           }
-          _updateTurn(turnId, (t) => t.copyWith(aiResponse: live.toString().trimRight()));
+          _updateTurn(
+            turnId,
+            (t) => t.copyWith(aiResponse: live.toString().trimRight()),
+          );
         },
       );
 
@@ -3478,7 +3563,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         );
       } catch (_) {}
 
-      final md = '${report.toMarkdown()}\n\nСохранено в `.quantum/eval_scores.json` · сравнить модели: `/eval scores`';
+      final md =
+          '${report.toMarkdown()}\n\nСохранено в `.quantum/eval_scores.json` · сравнить модели: `/eval scores`';
       _updateTurn(turnId, (t) => t.copyWith(aiResponse: md));
     } catch (e) {
       _updateTurn(
@@ -3558,7 +3644,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     } catch (_) {}
     try {
       final localModels = ref.read(localModelStoreProvider).models;
-      final liveLoadedId = LocalLlamaNativeService.instance.loadedModelId ??
+      final liveLoadedId =
+          LocalLlamaNativeService.instance.loadedModelId ??
           EdgeAiService.instance.loadedModelId;
       for (final lm in localModels) {
         final isActuallyLoaded =
@@ -3589,7 +3676,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               maxOutputTokens: lm.maxOutputTokens,
               supportsTools: true,
               supportsVision: lm.isVision,
-              supportsCoding: lm.name.toLowerCase().contains('coder') ||
+              supportsCoding:
+                  lm.name.toLowerCase().contains('coder') ||
                   lm.name.toLowerCase().contains('deepseek') ||
                   lm.name.toLowerCase().contains('qwen') ||
                   lm.name.toLowerCase().contains('gemma-4'),
@@ -3611,7 +3699,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final latestSettings = ref.read(settingsProvider);
       final base = RoxumModelOption.fromSettings(latestSettings);
       final currentId = state.selectedModelId;
-      final isLocalOrCluster = currentId != null &&
+      final isLocalOrCluster =
+          currentId != null &&
           (currentId.startsWith('local-gguf:') ||
               currentId.startsWith('local-cluster:'));
       final allLocal = availableModels(latestSettings);
@@ -3861,7 +3950,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
 
       final modeTag = config.permissionMode.shortLabel;
       final modelTag = config.model.isNotEmpty ? ' · ${config.model}' : '';
-      state = state.copyWith(statusLine: '${kind.command}$modelTag ($modeTag)…');
+      state = state.copyWith(
+        statusLine: '${kind.command}$modelTag ($modeTag)…',
+      );
       final handle = runtime.runCommandStream(
         command,
         workingDirectory: guest,
@@ -4024,7 +4115,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         text.contains('auto-denied')) {
       return '$text\n\n💡 Включите режим «Bypass» в настройках CLI-агента над полем ввода (авто-одобрение инструментов для headless-режима).';
     }
-    if (lower.contains('deepseek_api_key') || lower.contains('missing api key')) {
+    if (lower.contains('deepseek_api_key') ||
+        lower.contains('missing api key')) {
       return '$text\n\n💡 Для dsh укажите ключ и провайдер в `~/.dsh/settings.yaml` (кнопка «Открыть settings.yaml» в меню «Опции»).';
     }
     if (CliAgentCommandBuilder.isUnsupportedFlagOutput(text)) {
@@ -4072,13 +4164,21 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     final restored = <RoxumAttachment>[];
     for (var i = 0; i < turn.attachmentNames.length; i++) {
       final name = turn.attachmentNames[i];
-      final path = i < turn.attachmentPaths.length ? turn.attachmentPaths[i] : '';
+      final path = i < turn.attachmentPaths.length
+          ? turn.attachmentPaths[i]
+          : '';
       if (path.isEmpty) continue;
       final file = File(path);
       if (!file.existsSync()) continue;
       try {
         final ext = p.extension(name).toLowerCase();
-        final isImg = const ['.png', '.jpg', '.jpeg', '.webp', '.gif'].contains(ext);
+        final isImg = const [
+          '.png',
+          '.jpg',
+          '.jpeg',
+          '.webp',
+          '.gif',
+        ].contains(ext);
         if (isImg) {
           final bytes = await file.readAsBytes();
           final mime = switch (ext) {
@@ -4630,9 +4730,11 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       // On-device GGUF *and* local/LAN OpenAI-compatible servers (llama-server,
       // LM Studio, Ollama) are slow at prompt prefill, so they get the compact
       // prompt + core tools instead of the cloud-sized 20K-token agent prompt.
-      final isLocalOnDevice = model.method == RoxumToolCallingMethod.localGguf ||
+      final isLocalOnDevice =
+          model.method == RoxumToolCallingMethod.localGguf ||
           model.isLocalModel;
-      final isLocalServer = model.method != RoxumToolCallingMethod.localGguf &&
+      final isLocalServer =
+          model.method != RoxumToolCallingMethod.localGguf &&
           model.isLocalModel;
       final promptKind = isToolMode
           ? (isLocalOnDevice ? 'local_tool' : 'tool')
@@ -4640,7 +4742,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final activePersonaId = state.activePersonaId;
       CustomAiBotPersona? activePersona;
       if (activePersonaId != null && activePersonaId.isNotEmpty) {
-        for (final bot in ref.read(quantumPluginServiceProvider).activeCustomBots) {
+        for (final bot
+            in ref.read(quantumPluginServiceProvider).activeCustomBots) {
           if (bot.id == activePersonaId) {
             activePersona = bot;
             break;
@@ -4675,82 +4778,85 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               }
             } catch (_) {}
           }
-          systemPrompt = [
-            'You are QuantumIDE offline coding assistant.',
-            wsLine,
-            actLine,
-            isToolMode
-                ? 'Use concise tool calls (readFile, writeFile, editFile, listFiles, grepInFiles, runCommand, getProjectMap) when modifying files. Answer briefly and directly.'
-                : 'Answer concisely and directly with clean code.',
-          ].where((s) => s.isNotEmpty).join(' ') + localMapBlock;
+          systemPrompt =
+              [
+                'You are QuantumIDE offline coding assistant.',
+                wsLine,
+                actLine,
+                isToolMode
+                    ? 'Use concise tool calls (readFile, writeFile, editFile, listFiles, grepInFiles, runCommand, getProjectMap) when modifying files. Answer briefly and directly.'
+                    : 'Answer concisely and directly with clean code.',
+              ].where((s) => s.isNotEmpty).join(' ') +
+              localMapBlock;
           _sessionFrozenSystemPrompt[promptCacheKey] = systemPrompt;
         } else {
-        final staticRules = _loadStaticProjectRules(workspace);
-        final learnedRules = RoxumLearnedRules.loadGlobalRulesBlock();
-        String repoMapBlock = '';
-        String missionBlock = '';
-        if (isToolMode && workspace.isNotEmpty) {
-          try {
-            final pm = await ProjectGraphIndex.instance.buildPromptSummary(
-              workspace,
-            );
-            if (pm.trim().isNotEmpty) {
-              repoMapBlock =
-                  '[PERSISTENT PROJECT MAP (.quantum_ide/PROJECT_MAP.md — read first to avoid rescanning; update via updateProjectMapNote)]:\n$pm';
-            } else {
-              final map = await CodeSymbolIndex.instance.buildRepoMap(workspace);
-              if (map.trim().isNotEmpty) {
+          final staticRules = _loadStaticProjectRules(workspace);
+          final learnedRules = RoxumLearnedRules.loadGlobalRulesBlock();
+          String repoMapBlock = '';
+          String missionBlock = '';
+          if (isToolMode && workspace.isNotEmpty) {
+            try {
+              final pm = await ProjectGraphIndex.instance.buildPromptSummary(
+                workspace,
+              );
+              if (pm.trim().isNotEmpty) {
                 repoMapBlock =
-                    '[WORKSPACE REPO MAP (key files, symbols & architecture)]:\n$map';
+                    '[PERSISTENT PROJECT MAP (.quantum_ide/PROJECT_MAP.md — read first to avoid rescanning; update via updateProjectMapNote)]:\n$pm';
+              } else {
+                final map = await CodeSymbolIndex.instance.buildRepoMap(
+                  workspace,
+                );
+                if (map.trim().isNotEmpty) {
+                  repoMapBlock =
+                      '[WORKSPACE REPO MAP (key files, symbols & architecture)]:\n$map';
+                }
               }
-            }
-          } catch (_) {}
-          try {
-            missionBlock = await MissionStore.instance.buildResumeContextBlock(
-              workspace,
-            );
-          } catch (_) {}
-        }
-        const ponytailRule =
-            '[EFFICIENCY & MEMORY RULE (Ponytail + Persistent Map)]:\n'
-            '1) Before searching across folders, call `getProjectMap` with a button/tab/screen/symbol query or inspect the map above.\n'
-            '2) Reuse stdlib, existing helpers, and installed packages — prefer the smallest clean diff.\n'
-            '3) When you discover where a key UI element, button, window, tab, or service lives, save a one-line note via `updateProjectMapNote` so future chats jump straight there.\n'
-            '4) For large multi-step tasks, checkpoint progress with `missionControl` (planner -> coder via `delegateWorktreeAgent` -> reviewer).';
-        final combinedProjectBlocks = [
-          if (staticRules.trim().isNotEmpty) staticRules.trim(),
-          if (learnedRules.trim().isNotEmpty) learnedRules.trim(),
-          if (isToolMode) ponytailRule,
-          if (repoMapBlock.isNotEmpty) repoMapBlock,
-          if (missionBlock.isNotEmpty) missionBlock,
-        ].join('\n\n');
-        final skillsCatalogBlock = isToolMode
-            ? RoxumSkillLoader.buildSkillsCatalogBlock(workspace)
-            : '';
-        final baseSystemPrompt = await _buildSystemPrompt(
-          isAgent: isToolMode,
-          workspace: workspace,
-          guestWorkspace: guestWorkspace,
-          projectBlocks: combinedProjectBlocks,
-          skillsBlock: skillsCatalogBlock,
-        );
-        final buf = StringBuffer(baseSystemPrompt);
-        if (activePersona != null &&
-            activePersona.systemPrompt.trim().isNotEmpty) {
-          buf.writeln();
-          buf.writeln();
-          buf.writeln(
-            '# Active Custom Persona: ${activePersona.name} (${activePersona.role})',
+            } catch (_) {}
+            try {
+              missionBlock = await MissionStore.instance
+                  .buildResumeContextBlock(workspace);
+            } catch (_) {}
+          }
+          const ponytailRule =
+              '[EFFICIENCY & MEMORY RULE (Ponytail + Persistent Map)]:\n'
+              '1) Before searching across folders, call `getProjectMap` with a button/tab/screen/symbol query or inspect the map above.\n'
+              '2) Reuse stdlib, existing helpers, and installed packages — prefer the smallest clean diff.\n'
+              '3) When you discover where a key UI element, button, window, tab, or service lives, save a one-line note via `updateProjectMapNote` so future chats jump straight there.\n'
+              '4) For large multi-step tasks, checkpoint progress with `missionControl` (planner -> coder via `delegateWorktreeAgent` -> reviewer).';
+          final combinedProjectBlocks = [
+            if (staticRules.trim().isNotEmpty) staticRules.trim(),
+            if (learnedRules.trim().isNotEmpty) learnedRules.trim(),
+            if (isToolMode) ponytailRule,
+            if (repoMapBlock.isNotEmpty) repoMapBlock,
+            if (missionBlock.isNotEmpty) missionBlock,
+          ].join('\n\n');
+          final skillsCatalogBlock = isToolMode
+              ? RoxumSkillLoader.buildSkillsCatalogBlock(workspace)
+              : '';
+          final baseSystemPrompt = await _buildSystemPrompt(
+            isAgent: isToolMode,
+            workspace: workspace,
+            guestWorkspace: guestWorkspace,
+            projectBlocks: combinedProjectBlocks,
+            skillsBlock: skillsCatalogBlock,
           );
-          buf.writeln(activePersona.systemPrompt.trim());
-        }
-        if (deferredMcpCatalog.isNotEmpty) {
-          buf.writeln();
-          buf.writeln();
-          buf.write(deferredMcpCatalog);
-        }
-        systemPrompt = buf.toString();
-        _sessionFrozenSystemPrompt[promptCacheKey] = systemPrompt;
+          final buf = StringBuffer(baseSystemPrompt);
+          if (activePersona != null &&
+              activePersona.systemPrompt.trim().isNotEmpty) {
+            buf.writeln();
+            buf.writeln();
+            buf.writeln(
+              '# Active Custom Persona: ${activePersona.name} (${activePersona.role})',
+            );
+            buf.writeln(activePersona.systemPrompt.trim());
+          }
+          if (deferredMcpCatalog.isNotEmpty) {
+            buf.writeln();
+            buf.writeln();
+            buf.write(deferredMcpCatalog);
+          }
+          systemPrompt = buf.toString();
+          _sessionFrozenSystemPrompt[promptCacheKey] = systemPrompt;
         }
       }
 
@@ -4761,13 +4867,14 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         turnContextParts.add('Active editor file: $activeFilePath');
       }
       final matchedSkillsBlock =
-          (isToolMode && !(isLocalOnDevice && model.contextWindowTokens <= 4096))
-              ? RoxumSkillLoader.buildMatchedSkillsBlock(
-                  workspace: workspace,
-                  userPrompt: trimmed,
-                  activeFilePath: activeFilePath,
-                ).trim()
-              : '';
+          (isToolMode &&
+              !(isLocalOnDevice && model.contextWindowTokens <= 4096))
+          ? RoxumSkillLoader.buildMatchedSkillsBlock(
+              workspace: workspace,
+              userPrompt: trimmed,
+              activeFilePath: activeFilePath,
+            ).trim()
+          : '';
       if (matchedSkillsBlock.isNotEmpty) {
         turnContextParts.add(matchedSkillsBlock);
       }
@@ -5122,8 +5229,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       // are force-confirmed via the panel's ConfirmActionSheet instead of
       // the default autonomous allow-all. "allowAlways" approves the tool
       // for the rest of the session.
-      final confirmDestructive =
-          ref.read(settingsProvider).agentConfirmDestructive;
+      final confirmDestructive = ref
+          .read(settingsProvider)
+          .agentConfirmDestructive;
       final forceConfirmTools = confirmDestructive
           ? {
               for (final t in activeAgentTools)
@@ -5151,8 +5259,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         for (final t in extraCoreTools) {
           toolsChars +=
               (t.spec.name.length +
-                      t.spec.description.length +
-                      jsonEncode(t.spec.parameters).length);
+              t.spec.description.length +
+              jsonEncode(t.spec.parameters).length);
         }
         final sysLen = systemPrompt.length;
         final historyChars =
@@ -5161,14 +5269,13 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         _updateTurn(
           turnId,
           (turn) => turn.copyWith(
-            usage: turn.usage +
+            usage:
+                turn.usage +
                 RoxumUsageStats(
                   estimatedSystemTokens: sysLen ~/ 4,
                   estimatedToolsTokens: toolsChars ~/ 4,
-                  estimatedHistoryTokens: (historyChars < 0
-                      ? 0
-                      : historyChars) ~/
-                      4,
+                  estimatedHistoryTokens:
+                      (historyChars < 0 ? 0 : historyChars) ~/ 4,
                 ),
           ),
         );
@@ -5451,9 +5558,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           } catch (_) {}
         }
         final cleanedAnswer = _stripFakeToolMarkers(finalAnswer).trim();
-        final cleanedStepText = _stripFakeToolMarkers(
-          stepTextBuffer.toString(),
-        ).trim();
+        final cleanedStepText = _stripFakeToolMarkers(stepTextBuffer.toString())
+            .trim();
         final verifiedFooter = _buildVerifiedSummary(
           editedPaths,
           lastDiagnostics,
@@ -5695,18 +5801,14 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final rawUrl = args?['url']?.toString().trim() ?? '';
       final uri = Uri.tryParse(rawUrl);
       final host = (uri != null && uri.host.isNotEmpty) ? uri.host : rawUrl;
-      return host.isEmpty
-          ? 'Загружаю веб-страницу…'
-          : 'Читаю страницу: $host';
+      return host.isEmpty ? 'Загружаю веб-страницу…' : 'Читаю страницу: $host';
     }
     if (name == 'findSymbol') {
-      final sym =
-          (args?['query'] ?? args?['symbol'])?.toString().trim() ?? '';
+      final sym = (args?['query'] ?? args?['symbol'])?.toString().trim() ?? '';
       return sym.isEmpty ? 'Ищу символ…' : 'Ищу символ $sym';
     }
     if (name == 'findReferences') {
-      final sym =
-          (args?['symbol'] ?? args?['query'])?.toString().trim() ?? '';
+      final sym = (args?['symbol'] ?? args?['query'])?.toString().trim() ?? '';
       return sym.isEmpty ? 'Ищу ссылки…' : 'Ищу ссылки на $sym';
     }
     if (name == 'captureUiPreview') {
@@ -5733,9 +5835,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       'inspectImage' => 'Просматриваю изображение$target',
       'saveMemory' => 'Сохраняю правило в память…',
       'recallMemory' => 'Читаю память проекта…',
-      'lspCodeActions' => args?['applyIndex'] != null
-          ? 'Применяю LSP Quick Fix$target'
-          : 'Ищу LSP Quick Fix$target',
+      'lspCodeActions' =>
+        args?['applyIndex'] != null
+            ? 'Применяю LSP Quick Fix$target'
+            : 'Ищу LSP Quick Fix$target',
       'grepInFiles' || 'globSearchFiles' => 'Ищу$target',
       'listFiles' => 'Смотрю структуру$target',
       'runCommand' => 'Выполняю команду',
@@ -5762,13 +5865,13 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       'securityAudit' => 'Провожу DevSecOps-аудит…',
       'dependencyAudit' => 'Проверяю зависимости и SDK…',
       'sizeDiff' => 'Анализирую вес и ассеты…',
-      'githubCi' =>
-        'Запрашиваю GitHub CI (${args?['action'] ?? 'runs'})…',
+      'githubCi' => 'Запрашиваю GitHub CI (${args?['action'] ?? 'runs'})…',
       'backgroundProcess' =>
         'Фоновый процесс${args?['action'] != null ? ' (${args!['action']})' : ''}…',
-      'hotReloadApp' => args?['restart'] == true
-          ? 'Выполняю Hot Restart…'
-          : 'Выполняю Hot Reload…',
+      'hotReloadApp' =>
+        args?['restart'] == true
+            ? 'Выполняю Hot Restart…'
+            : 'Выполняю Hot Reload…',
       _ => 'Выполняю $name',
     };
   }
@@ -5801,8 +5904,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           multiLine: true,
         ).allMatches(diagnostics).length;
       }
-      final infoIssues =
-          totalIssues > (errors + warnings) ? totalIssues - errors - warnings : 0;
+      final infoIssues = totalIssues > (errors + warnings)
+          ? totalIssues - errors - warnings
+          : 0;
       if (infoIssues > 0) {
         b.write(
           '\n- Последняя диагностика: $errors ошибок, $warnings предупреждений, $infoIssues info/замечаний',
@@ -5927,10 +6031,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     final nextTurns = current.turns
         .map((t) => t.id == turnId ? transform(t) : t)
         .toList();
-    _updateCurrentSession(
-      turns: nextTurns,
-      immediatePersist: immediatePersist,
-    );
+    _updateCurrentSession(turns: nextTurns, immediatePersist: immediatePersist);
   }
 
   void _updateCurrentSession({
@@ -6006,8 +6107,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       'captureUiPreview',
     };
 
-    final isLocalModel = model.method == RoxumToolCallingMethod.localGguf ||
-        model.isLocalModel;
+    final isLocalModel =
+        model.method == RoxumToolCallingMethod.localGguf || model.isLocalModel;
     const localCoreTools = {
       'readFile',
       'writeFile',
@@ -6023,8 +6124,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       if (name.isEmpty) continue;
       if (isLocalModel && !localCoreTools.contains(name)) continue;
       final isDestructive = isAgenticWriteTool(name) || name == 'runCommand';
-      if (readOnlyOnly &&
-          (isDestructive || planBlockedTools.contains(name))) {
+      if (readOnlyOnly && (isDestructive || planBlockedTools.contains(name))) {
         continue;
       }
       if (!seenNames.add(name)) continue;
@@ -6096,7 +6196,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       };
       final qaAuditTools = [
         for (final t in tools)
-          if (readOnlyNames.contains(t.name) || qaAuditExtraNames.contains(t.name))
+          if (readOnlyNames.contains(t.name) ||
+              qaAuditExtraNames.contains(t.name))
             t,
       ];
       tools.add(
@@ -6114,13 +6215,11 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
               'role': {
                 'type': 'string',
                 'enum': ['research', 'reviewer', 'tester', 'qa', 'audit'],
-                'description':
-                    'Subagent role: "research" (exploration), "reviewer" (code/diff review), "tester" (analyze/tests), "qa" (webInteract/UI/APK verification), or "audit" (securityAudit/dependencyAudit/sizeDiff).',
+                'description': 'Subagent role: "research" (exploration), "reviewer" (code/diff review), "tester" (analyze/tests), "qa" (webInteract/UI/APK verification), or "audit" (securityAudit/dependencyAudit/sizeDiff).',
               },
               'task': {
                 'type': 'string',
-                'description':
-                    'Specific task and what exact findings/file paths/lines to return.',
+                'description': 'Specific task and what exact findings/file paths/lines to return.',
               },
             },
             'required': ['task'],
@@ -6183,36 +6282,38 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             }
 
             String? subError;
-            await for (final ev in AgentEngine(
-              maxSteps: 30,
-              maxContextChars: _contextBudgetChars(subModel),
-              maxToolOutputChars: _toolOutputCapChars(subModel),
-              preserveCacheUntilBudget: true,
-            ).run(
-              provider: subProvider,
-              history: [
-                ChatMessage(
-                  id: 'sub_sys',
-                  role: MessageRole.system,
-                  content: subPrompt,
-                ),
-                ChatMessage(
-                  id: 'sub_usr',
-                  role: MessageRole.user,
-                  content: task,
-                ),
-              ],
-              model: subModel.model,
-              params: GenerationParams(
-                systemPrompt: subPrompt,
-                reasoningEffort: effortForModel(subModel),
-              ),
-              tools: subTools,
-              supportsVision: subModel.supportsVision,
-              policy: ps.ConfirmationPolicy.autonomous,
-              cancelToken: _activeCancelToken,
-              requestConfirmation: (tool, call) async => ConfirmResult.allow,
-            )) {
+            await for (final ev
+                in AgentEngine(
+                  maxSteps: 30,
+                  maxContextChars: _contextBudgetChars(subModel),
+                  maxToolOutputChars: _toolOutputCapChars(subModel),
+                  preserveCacheUntilBudget: true,
+                ).run(
+                  provider: subProvider,
+                  history: [
+                    ChatMessage(
+                      id: 'sub_sys',
+                      role: MessageRole.system,
+                      content: subPrompt,
+                    ),
+                    ChatMessage(
+                      id: 'sub_usr',
+                      role: MessageRole.user,
+                      content: task,
+                    ),
+                  ],
+                  model: subModel.model,
+                  params: GenerationParams(
+                    systemPrompt: subPrompt,
+                    reasoningEffort: effortForModel(subModel),
+                  ),
+                  tools: subTools,
+                  supportsVision: subModel.supportsVision,
+                  policy: ps.ConfirmationPolicy.autonomous,
+                  cancelToken: _activeCancelToken,
+                  requestConfirmation: (tool, call) async =>
+                      ConfirmResult.allow,
+                )) {
               if (ev is AgentAssistantMessageEvent &&
                   ev.message.content.trim().isNotEmpty) {
                 subBuffer

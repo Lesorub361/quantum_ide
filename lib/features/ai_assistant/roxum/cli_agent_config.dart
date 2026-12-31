@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:path/path.dart' as p;
+import 'package:quantum_ide/core/models/agent_activity_item.dart';
 import 'package:quantum_ide/core/services/cli_installer_service.dart';
 import 'package:quantum_ide/core/utils/shell_utils.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
@@ -119,7 +120,9 @@ enum CliPermissionMode {
   };
 
   List<String> toCodexFlags() => switch (this) {
-    CliPermissionMode.bypass => const ['--dangerously-bypass-approvals-and-sandbox'],
+    CliPermissionMode.bypass => const [
+      '--dangerously-bypass-approvals-and-sandbox',
+    ],
     CliPermissionMode.auto => const ['-s workspace-write'],
     CliPermissionMode.acceptEdits => const ['-s workspace-write'],
     CliPermissionMode.plan => const ['-s read-only'],
@@ -185,15 +188,15 @@ class CliAgentModelInfo {
         final mode = match.group(2)!.trim();
         final key = base.toLowerCase();
         labels.putIfAbsent(key, () => base);
-        buckets.putIfAbsent(key, () => []).add(
-              CliAgentModelVariant(model: m, mode: mode),
-            );
+        buckets
+            .putIfAbsent(key, () => [])
+            .add(CliAgentModelVariant(model: m, mode: mode));
       } else {
         final key = m.label.trim().toLowerCase();
         labels.putIfAbsent(key, () => m.label.trim());
-        buckets.putIfAbsent(key, () => []).add(
-              CliAgentModelVariant(model: m, mode: ''),
-            );
+        buckets
+            .putIfAbsent(key, () => [])
+            .add(CliAgentModelVariant(model: m, mode: ''));
       }
     }
     final groups = <CliAgentModelGroup>[];
@@ -260,7 +263,9 @@ class CliAgentModelInfo {
         continue;
       }
       if (seen.add(id)) {
-        result.add(CliAgentModelInfo(id: id, label: label.isEmpty ? id : label));
+        result.add(
+          CliAgentModelInfo(id: id, label: label.isEmpty ? id : label),
+        );
       }
     }
     return result;
@@ -291,7 +296,9 @@ class CliAgentModelInfo {
       final freeTag = model.endsWith('-free') || model == 'big-pickle'
           ? ' · бесплатно'
           : '';
-      result.add(CliAgentModelInfo(id: line, label: '$model ($provider$freeTag)'));
+      result.add(
+        CliAgentModelInfo(id: line, label: '$model ($provider$freeTag)'),
+      );
     }
     return result;
   }
@@ -338,6 +345,7 @@ class CliAgentConfig {
   final bool useStreamJson;
   final List<String> allowedTools;
   final String extraArgs;
+
   /// Optional [AiConnection.id] from QuantumIDE's connected AI providers.
   /// When empty, the CLI uses its own OAuth/subscription login.
   final String providerConnectionId;
@@ -467,7 +475,10 @@ class CliAgentConfig {
       useStreamJson: json['useStreamJson'] is bool
           ? json['useStreamJson'] as bool
           : def.useStreamJson,
-      allowedTools: rawTools.map((e) => e.toString()).where((e) => e.isNotEmpty).toList(),
+      allowedTools: rawTools
+          .map((e) => e.toString())
+          .where((e) => e.isNotEmpty)
+          .toList(),
       extraArgs: json['extraArgs']?.toString() ?? def.extraArgs,
       providerConnectionId:
           json['providerConnectionId']?.toString() ?? def.providerConnectionId,
@@ -560,18 +571,13 @@ class CliToolsSnapshot {
           line.startsWith('---')) {
         continue;
       }
-      final disabled =
-          lower.contains('disabled') || lower.contains('отключ');
+      final disabled = lower.contains('disabled') || lower.contains('отключ');
       final parts = line.split(RegExp(r'\s+|\t+'));
       if (parts.isEmpty) continue;
       final name = parts.first.replaceAll(RegExp(r'[:;,\[\]]'), '').trim();
       if (name.isEmpty) continue;
       entries.add(
-        CliMcpServerEntry(
-          name: name,
-          detail: line,
-          enabled: !disabled,
-        ),
+        CliMcpServerEntry(name: name, detail: line, enabled: !disabled),
       );
     }
     return entries;
@@ -708,9 +714,8 @@ class AgyQuotaBucket {
       ? 'Нед'
       : (isFiveHour ? '5ч' : (window.isNotEmpty ? window : name));
 
-  String get title => isWeekly
-      ? 'Недельный лимит'
-      : (isFiveHour ? 'Лимит за 5 часов' : name);
+  String get title =>
+      isWeekly ? 'Недельный лимит' : (isFiveHour ? 'Лимит за 5 часов' : name);
 
   Color get statusColor {
     if (remainingFraction < 0.20) return const Color(0xFFEF4444);
@@ -768,14 +773,16 @@ class AgyQuotaGroup {
   String get shortName {
     final lower = name.toLowerCase();
     if (lower.contains('gemini')) return 'Gemini';
-    if (lower.contains('claude') || lower.contains('gpt')) return 'Claude / GPT';
+    if (lower.contains('claude') || lower.contains('gpt'))
+      return 'Claude / GPT';
     return name;
   }
 
   bool matchesModel(String modelId) {
     final m = modelId.trim().toLowerCase();
     final lower = name.toLowerCase();
-    final is3pModel = m.contains('claude') ||
+    final is3pModel =
+        m.contains('claude') ||
         m.contains('gpt') ||
         m.contains('opus') ||
         m.contains('sonnet') ||
@@ -855,7 +862,14 @@ class AgyQuotaSnapshot {
       final tzM = int.tryParse(m.group(8) ?? '0') ?? 0;
       final sign = tzH < 0 ? -1 : 1;
       final offset = Duration(hours: tzH.abs(), minutes: tzM) * sign;
-      return DateTime.utc(year, month, day, hour, minute, second).subtract(offset);
+      return DateTime.utc(
+        year,
+        month,
+        day,
+        hour,
+        minute,
+        second,
+      ).subtract(offset);
     }
     return DateTime(year, month, day, hour, minute, second);
   }
@@ -884,15 +898,17 @@ class AgyQuotaSnapshot {
           : (lowerBucket.contains('five hour') || lowerBucket.contains('5h')
                 ? '5h'
                 : '');
-      byGroup.putIfAbsent(groupName, () => []).add(
-        AgyQuotaBucket(
-          id: '${groupName.toLowerCase().replaceAll(' ', '_')}_${window.isEmpty ? bucketName : window}',
-          name: bucketName,
-          window: window,
-          remainingFraction: (pct / 100.0).clamp(0.0, 1.0),
-          resetTime: _parseResetTime(resetRaw),
-        ),
-      );
+      byGroup
+          .putIfAbsent(groupName, () => [])
+          .add(
+            AgyQuotaBucket(
+              id: '${groupName.toLowerCase().replaceAll(' ', '_')}_${window.isEmpty ? bucketName : window}',
+              name: bucketName,
+              window: window,
+              remainingFraction: (pct / 100.0).clamp(0.0, 1.0),
+              resetTime: _parseResetTime(resetRaw),
+            ),
+          );
     }
     return [
       for (final e in byGroup.entries)
@@ -1195,7 +1211,9 @@ class CliAgentCommandBuilder {
           final bytes = base64Decode(att.base64Data!);
           final file = File(p.join(attachDir, '${stamp}_${i}_$safeName'));
           await file.writeAsBytes(bytes);
-          buf.writeln('- ${att.name} (${att.mimeType}): ${toGuestPath(file.path)}');
+          buf.writeln(
+            '- ${att.name} (${att.mimeType}): ${toGuestPath(file.path)}',
+          );
         } catch (_) {
           buf.writeln('- ${att.name} (${att.mimeType}, не удалось сохранить)');
         }
@@ -1217,7 +1235,9 @@ class CliAgentCommandBuilder {
     required AgentKind kind,
     required AiConnection? connection,
   }) {
-    if (connection == null || kind == AgentKind.antigravity || kind == AgentKind.native) {
+    if (connection == null ||
+        kind == AgentKind.antigravity ||
+        kind == AgentKind.native) {
       return '';
     }
     final key = connection.apiKey.trim();
@@ -1588,7 +1608,8 @@ class CliAgentCommandBuilder {
     required String extra,
     required bool minimalFallback,
   }) {
-    final canResume = !minimalFallback &&
+    final canResume =
+        !minimalFallback &&
         config.continueSession &&
         sessionId != null &&
         sessionId.trim().isNotEmpty;
@@ -1691,7 +1712,11 @@ class CliStreamParser {
 
   String get rawPlainText => _plainFallback.toString();
 
-  bool ingestLine(String rawLine, {bool isError = false, bool replace = false}) {
+  bool ingestLine(
+    String rawLine, {
+    bool isError = false,
+    bool replace = false,
+  }) {
     final line = CliAgentCommandBuilder.stripAnsi(rawLine).trim();
     if (line.isEmpty) return false;
     if (line.startsWith('ERROR: logging before google.Init:')) return false;
@@ -1759,7 +1784,8 @@ class CliStreamParser {
         if (sid != null && sid.isNotEmpty) sessionId = sid;
         final model = map['model']?.toString();
         if (model != null && model.isNotEmpty) resolvedModel = model;
-        statusHint = 'gemini${resolvedModel != null ? ' · $resolvedModel' : ''}…';
+        statusHint =
+            'gemini${resolvedModel != null ? ' · $resolvedModel' : ''}…';
         return true;
 
       case 'message':
@@ -1779,12 +1805,15 @@ class CliStreamParser {
         return true;
 
       case 'tool_use':
-        final id = (map['tool_id'] ?? map['id'] ?? 'gemini_tool_${++_seq}').toString();
+        final id = (map['tool_id'] ?? map['id'] ?? 'gemini_tool_${++_seq}')
+            .toString();
         final name = (map['tool_name'] ?? map['name'] ?? 'tool').toString();
         final rawParams = map['parameters'] ?? map['args'] ?? map['input'];
         final args = rawParams is Map
             ? Map<String, dynamic>.from(rawParams)
-            : <String, dynamic>{if (rawParams != null) 'input': rawParams.toString()};
+            : <String, dynamic>{
+                if (rawParams != null) 'input': rawParams.toString(),
+              };
         _upsertToolCall(
           id: id,
           name: name,
@@ -1799,8 +1828,10 @@ class CliStreamParser {
       case 'tool_result':
         final id = (map['tool_id'] ?? map['id'] ?? '').toString();
         final st = (map['status'] ?? '').toString().toLowerCase();
-        final ok = st.isEmpty || st == 'success' || st == 'ok' || st == 'completed';
-        final out = map['output']?.toString() ?? map['result']?.toString() ?? '';
+        final ok =
+            st.isEmpty || st == 'success' || st == 'ok' || st == 'completed';
+        final out =
+            map['output']?.toString() ?? map['result']?.toString() ?? '';
         if (id.isNotEmpty && _toolIndexById.containsKey(id)) {
           final idx = _toolIndexById[id]!;
           _toolCalls[idx] = _toolCalls[idx].copyWith(
@@ -1820,7 +1851,8 @@ class CliStreamParser {
 
       case 'result':
         final st = (map['status'] ?? '').toString().toLowerCase();
-        resultIsError = st.isNotEmpty && st != 'success' && st != 'ok' && st != 'completed';
+        resultIsError =
+            st.isNotEmpty && st != 'success' && st != 'ok' && st != 'completed';
         final rawStats = map['stats'];
         if (rawStats is Map) {
           final s = Map<String, dynamic>.from(rawStats);
@@ -1882,16 +1914,23 @@ class CliStreamParser {
         final stateMap = part['state'] is Map
             ? Map<String, dynamic>.from(part['state'] as Map)
             : const <String, dynamic>{};
-        final id = (part['callID'] ?? part['id'] ?? 'opencode_tool_${++_seq}').toString();
+        final id = (part['callID'] ?? part['id'] ?? 'opencode_tool_${++_seq}')
+            .toString();
         final name = (part['tool'] ?? part['name'] ?? 'tool').toString();
         final rawInput = stateMap['input'] ?? part['input'];
         final args = rawInput is Map
             ? Map<String, dynamic>.from(rawInput)
-            : <String, dynamic>{if (rawInput != null) 'input': rawInput.toString()};
+            : <String, dynamic>{
+                if (rawInput != null) 'input': rawInput.toString(),
+              };
         final st = (stateMap['status'] ?? '').toString().toLowerCase();
-        final done = st == 'completed' || st == 'error' || st == 'failed' || st.isEmpty;
+        final done =
+            st == 'completed' || st == 'error' || st == 'failed' || st.isEmpty;
         final ok = st != 'error' && st != 'failed';
-        final out = stateMap['output']?.toString() ?? stateMap['error']?.toString() ?? '';
+        final out =
+            stateMap['output']?.toString() ??
+            stateMap['error']?.toString() ??
+            '';
         _upsertToolCall(
           id: id,
           name: name,
@@ -1932,7 +1971,8 @@ class CliStreamParser {
 
       case 'error':
         resultIsError = true;
-        final err = _extractString(map, const ['error', 'message']) ??
+        final err =
+            _extractString(map, const ['error', 'message']) ??
             _extractString(part, const ['error', 'message', 'text']);
         if (err != null && err.isNotEmpty) resultErrorText = err;
         _finishAllRunningTools(false);
@@ -2010,7 +2050,9 @@ class CliStreamParser {
             name: 'file_change',
             arguments: changes is List ? {'changes': changes} : const {},
             isRunning: !done,
-            success: (item['status']?.toString().toLowerCase() ?? 'completed') != 'failed',
+            success:
+                (item['status']?.toString().toLowerCase() ?? 'completed') !=
+                'failed',
             output: changes?.toString() ?? '',
           );
           return true;
@@ -2042,7 +2084,10 @@ class CliStreamParser {
         resultIsError = true;
         final errRaw = map['error'];
         final err = errRaw is Map
-            ? _extractString(Map<String, dynamic>.from(errRaw), const ['message', 'error'])
+            ? _extractString(Map<String, dynamic>.from(errRaw), const [
+                'message',
+                'error',
+              ])
             : _extractString(map, const ['message', 'error']);
         if (err != null && err.isNotEmpty) resultErrorText = err;
         _finishAllRunningTools(false);
@@ -2065,21 +2110,35 @@ class CliStreamParser {
         return true;
 
       case 'status':
-        final s = _extractString(map, const ['phase', 'status', 'message', 'text']);
+        final s = _extractString(map, const [
+          'phase',
+          'status',
+          'message',
+          'text',
+        ]);
         if (s != null && s.isNotEmpty) statusHint = 'dsh: $s';
         final reason = map['reason'];
         if (reason is Map) {
           final rMap = Map<String, dynamic>.from(reason);
           if (rMap['kind']?.toString().toLowerCase() == 'error') {
             resultIsError = true;
-            final err = _extractString(rMap, const ['error', 'message', 'detail']);
+            final err = _extractString(rMap, const [
+              'error',
+              'message',
+              'detail',
+            ]);
             if (err != null && err.isNotEmpty) resultErrorText = err;
           }
         }
         return true;
 
       case 'thinking':
-        final r = _extractString(map, const ['delta', 'text', 'content', 'thinking']);
+        final r = _extractString(map, const [
+          'delta',
+          'text',
+          'content',
+          'thinking',
+        ]);
         if (r != null && r.isNotEmpty) {
           _reasoning.write(r);
           statusHint = 'dsh думает…';
@@ -2092,12 +2151,15 @@ class CliStreamParser {
         return true;
 
       case 'tool_call':
-        final id = (map['id'] ?? map['call_id'] ?? 'dsh_tool_${++_seq}').toString();
+        final id = (map['id'] ?? map['call_id'] ?? 'dsh_tool_${++_seq}')
+            .toString();
         final name = (map['name'] ?? map['tool'] ?? 'tool').toString();
         final rawArgs = map['arguments'] ?? map['args'] ?? map['input'];
         final args = rawArgs is Map
             ? Map<String, dynamic>.from(rawArgs)
-            : <String, dynamic>{if (rawArgs != null) 'input': rawArgs.toString()};
+            : <String, dynamic>{
+                if (rawArgs != null) 'input': rawArgs.toString(),
+              };
         _upsertToolCall(
           id: id,
           name: name,
@@ -2112,7 +2174,8 @@ class CliStreamParser {
       case 'tool_result':
         final id = (map['id'] ?? map['call_id'] ?? '').toString();
         final ok = map['is_error'] != true && map['error'] == null;
-        final out = map['output']?.toString() ?? map['result']?.toString() ?? '';
+        final out =
+            map['output']?.toString() ?? map['result']?.toString() ?? '';
         if (id.isNotEmpty && _toolIndexById.containsKey(id)) {
           final idx = _toolIndexById[id]!;
           _toolCalls[idx] = _toolCalls[idx].copyWith(
@@ -2127,19 +2190,26 @@ class CliStreamParser {
         final sid =
             map['sessionId']?.toString() ?? map['session_id']?.toString();
         if (sid != null && sid.isNotEmpty) sessionId = sid;
-        final resp = _extractString(map, const ['text', 'response', 'result', 'output']);
+        final resp = _extractString(map, const [
+          'text',
+          'response',
+          'result',
+          'output',
+        ]);
         if (resp != null && resp.isNotEmpty) resultText = resp;
         final reason = map['reason'];
-        final reasonErr = reason is Map &&
+        final reasonErr =
+            reason is Map &&
             reason['kind']?.toString().toLowerCase() == 'error';
         if (map['ok'] == false || map['error'] != null || reasonErr) {
           resultIsError = true;
           final err =
               (reason is Map
-                  ? _extractString(
-                      Map<String, dynamic>.from(reason),
-                      const ['error', 'message', 'detail'],
-                    )
+                  ? _extractString(Map<String, dynamic>.from(reason), const [
+                      'error',
+                      'message',
+                      'detail',
+                    ])
                   : null) ??
               _extractString(map, const ['error', 'message', 'detail']);
           if (err != null && err.isNotEmpty) resultErrorText = err;
@@ -2165,7 +2235,8 @@ class CliStreamParser {
         final initMap = map['init'] is Map
             ? Map<String, dynamic>.from(map['init'] as Map)
             : map;
-        final sid = map['conversation_id']?.toString() ??
+        final sid =
+            map['conversation_id']?.toString() ??
             map['session_id']?.toString() ??
             initMap['conversation_id']?.toString() ??
             initMap['session_id']?.toString();
@@ -2180,26 +2251,29 @@ class CliStreamParser {
         final payload = map['step_update'] is Map
             ? Map<String, dynamic>.from(map['step_update'] as Map)
             : map;
-        final sid = payload['conversation_id']?.toString() ??
+        final sid =
+            payload['conversation_id']?.toString() ??
             payload['session_id']?.toString() ??
             map['conversation_id']?.toString() ??
             map['session_id']?.toString();
         if (sid != null && sid.isNotEmpty) sessionId = sid;
 
-        final stepType = (payload['step_type'] ??
-                payload['kind'] ??
-                map['step_type'] ??
-                map['kind'] ??
-                '')
-            .toString()
-            .toLowerCase();
-        final status = (payload['state'] ??
-                payload['status'] ??
-                map['state'] ??
-                map['status'] ??
-                '')
-            .toString()
-            .toLowerCase();
+        final stepType =
+            (payload['step_type'] ??
+                    payload['kind'] ??
+                    map['step_type'] ??
+                    map['kind'] ??
+                    '')
+                .toString()
+                .toLowerCase();
+        final status =
+            (payload['state'] ??
+                    payload['status'] ??
+                    map['state'] ??
+                    map['status'] ??
+                    '')
+                .toString()
+                .toLowerCase();
         final details = payload['details'] is Map
             ? Map<String, dynamic>.from(payload['details'] as Map)
             : (map['details'] is Map
@@ -2216,7 +2290,8 @@ class CliStreamParser {
         }
 
         if (stepType.contains('reason') || stepType.contains('think')) {
-          final chunk = _extractString(payload, const [
+          final chunk =
+              _extractString(payload, const [
                 'text_delta',
                 'thinking_delta',
                 'delta',
@@ -2232,7 +2307,12 @@ class CliStreamParser {
                 'content',
                 'thinking',
               ]) ??
-              _extractString(map, const ['text_delta', 'text', 'delta', 'thinking']);
+              _extractString(map, const [
+                'text_delta',
+                'text',
+                'delta',
+                'thinking',
+              ]);
           if (chunk != null && chunk.isNotEmpty) {
             if (_reasoning.isNotEmpty && !chunk.startsWith('\n')) {
               _reasoning.write('\n');
@@ -2246,21 +2326,23 @@ class CliStreamParser {
         if (stepType.contains('tool') ||
             details['tool_name'] != null ||
             details['tool'] != null) {
-          final callId = (details['call_id'] ??
-                  details['id'] ??
-                  payload['step_index'] ??
-                  payload['id'] ??
-                  map['id'] ??
-                  map['step_id'] ??
-                  'agy_tool_${++_seq}')
-              .toString();
-          final toolName = (details['tool'] ??
-                  details['tool_name'] ??
-                  details['name'] ??
-                  payload['tool'] ??
-                  map['tool'] ??
-                  'tool')
-              .toString();
+          final callId =
+              (details['call_id'] ??
+                      details['id'] ??
+                      payload['step_index'] ??
+                      payload['id'] ??
+                      map['id'] ??
+                      map['step_id'] ??
+                      'agy_tool_${++_seq}')
+                  .toString();
+          final toolName =
+              (details['tool'] ??
+                      details['tool_name'] ??
+                      details['name'] ??
+                      payload['tool'] ??
+                      map['tool'] ??
+                      'tool')
+                  .toString();
           final rawArgs =
               details['arguments'] ?? details['args'] ?? details['input'];
           final args = rawArgs is Map
@@ -2268,7 +2350,8 @@ class CliStreamParser {
               : <String, dynamic>{
                   if (rawArgs != null) 'input': rawArgs.toString(),
                 };
-          final done = status == 'completed' ||
+          final done =
+              status == 'completed' ||
               status == 'done' ||
               status == 'success' ||
               status == 'failed' ||
@@ -2276,7 +2359,8 @@ class CliStreamParser {
               status == 'denied';
           final ok =
               status != 'failed' && status != 'error' && status != 'denied';
-          final out = _extractString(details, const [
+          final out =
+              _extractString(details, const [
                 'output',
                 'result',
                 'error',
@@ -2306,7 +2390,8 @@ class CliStreamParser {
             stepType.contains('response') ||
             stepType.contains('assistant') ||
             payload['text_delta'] is String) {
-          final chunk = _extractString(payload, const [
+          final chunk =
+              _extractString(payload, const [
                 'text_delta',
                 'delta',
                 'text',
@@ -2340,7 +2425,8 @@ class CliStreamParser {
         final resMap = map['result'] is Map
             ? Map<String, dynamic>.from(map['result'] as Map)
             : map;
-        final cid = resMap['conversation_id']?.toString() ??
+        final cid =
+            resMap['conversation_id']?.toString() ??
             resMap['session_id']?.toString() ??
             map['conversation_id']?.toString() ??
             map['session_id']?.toString();
@@ -2348,11 +2434,13 @@ class CliStreamParser {
         final status = (resMap['status'] ?? map['status'] ?? '')
             .toString()
             .toUpperCase();
-        resultIsError = status.isNotEmpty &&
+        resultIsError =
+            status.isNotEmpty &&
             status != 'SUCCESS' &&
             status != 'OK' &&
             status != 'COMPLETED';
-        final resp = _extractString(resMap, const [
+        final resp =
+            _extractString(resMap, const [
               'response',
               'text',
               'output',
@@ -2432,7 +2520,8 @@ class CliStreamParser {
         if (sid != null && sid.isNotEmpty) sessionId = sid;
         final model = map['model']?.toString();
         if (model != null && model.isNotEmpty) resolvedModel = model;
-        statusHint = 'Claude${resolvedModel != null ? ' · $resolvedModel' : ''}…';
+        statusHint =
+            'Claude${resolvedModel != null ? ' · $resolvedModel' : ''}…';
         return true;
 
       case 'assistant':
@@ -2497,7 +2586,10 @@ class CliStreamParser {
                 out = rawContent;
               } else if (rawContent is List) {
                 out = rawContent
-                    .map((e) => e is Map ? (e['text'] ?? e.toString()) : e.toString())
+                    .map(
+                      (e) =>
+                          e is Map ? (e['text'] ?? e.toString()) : e.toString(),
+                    )
                     .join('\n');
               } else if (rawContent != null) {
                 out = rawContent.toString();
@@ -2635,17 +2727,26 @@ class CliStreamParser {
       if (v is String && v.trim().isNotEmpty) return v;
       if (v is Map) {
         final nested = Map<String, dynamic>.from(v);
-        final msg = _extractString(
-          nested,
-          const ['message', 'error', 'detail', 'text', 'data'],
-        );
+        final msg = _extractString(nested, const [
+          'message',
+          'error',
+          'detail',
+          'text',
+          'data',
+        ]);
         if (msg != null && msg.trim().isNotEmpty) {
           final name = nested['name']?.toString().trim();
           final code = nested['code']?.toString().trim();
-          if (k == 'error' && name != null && name.isNotEmpty && !msg.contains(name)) {
+          if (k == 'error' &&
+              name != null &&
+              name.isNotEmpty &&
+              !msg.contains(name)) {
             return '$name: $msg';
           }
-          if (k == 'error' && code != null && code.isNotEmpty && !msg.contains(code)) {
+          if (k == 'error' &&
+              code != null &&
+              code.isNotEmpty &&
+              !msg.contains(code)) {
             return '$code: $msg';
           }
           return msg;
