@@ -1492,9 +1492,158 @@ pub fn run_diagnostics(file_path: &str, content: &str) -> DiagnosticsResponse {
         });
     }
 
+    if diagnostics.len() < MAX_DIAGNOSTICS {
+        run_fast_structural_checks(file_path, &lines, lang, &mut diagnostics, MAX_DIAGNOSTICS);
+    }
+
     DiagnosticsResponse {
         ok: true,
         diagnostics,
+    }
+}
+
+/// Fast (<1 ms) extra checks that do not require spawning a full compiler/LSP:
+/// - Missing relative `import`/`export`/`part` files on disk (Dart)
+/// - Duplicate exact import lines (Dart, JS/TS, Python)
+/// - Empty control conditions `if ()`, `while ()`, `switch ()`
+/// - Dangling member access `foo.` at end of line (Dart/JS/TS/Kotlin/Java)
+fn run_fast_structural_checks(
+    file_path: &str,
+    lines: &[&str],
+    lang: Lang,
+    diagnostics: &mut Vec<NativeDiagnostic>,
+    max_diagnostics: usize,
+) {
+    let cleaned = strip_comments_and_strings(lines, lang);
+    let check_c_conds = matches!(
+        lang,
+        Lang::Dart | Lang::Kotlin | Lang::Java | Lang::TypeScript | Lang::JavaScript | Lang::Cpp | Lang::Swift
+    );
+    let check_dangling_dot = matches!(
+        lang,
+        Lang::Dart | Lang::Kotlin | Lang::Java | Lang::TypeScript | Lang::JavaScript
+    );
+    let file_parent = {
+        let p = Path::new(file_path);
+        if p.is_file() {
+            p.parent().map(|d| d.to_path_buf())
+        } else {
+            None
+        }
+    };
+    let mut seen_imports: std::collections::HashSet<String> = std::collections::HashSet::new();
+
+    for (idx, line) in lines.iter().enumerate() {
+        if diagnostics.len() >= max_diagnostics {
+            break;
+        }
+        let line_no = idx + 1;
+        let raw_trimmed = line.trim();
+        let clean_trimmed = cleaned[idx].trim();
+
+        // 1. Duplicate exact imports (Dart, TS/JS, Python)
+        if matches!(lang, Lang::Dart | Lang::TypeScript | Lang::JavaScript | Lang::Python) {
+            let is_import_line = match lang {
+                Lang::Dart => raw_trimmed.starts_with("import ") && raw_trimmed.ends_with(';'),
+                Lang::TypeScript | Lang::JavaScript => {
+                    raw_trimmed.starts_with("import ") && raw_trimmed.contains(" from ")
+                }
+                Lang::Python => {
+                    raw_trimmed.starts_with("import ") || raw_trimmed.starts_with("from ")
+                }
+                _ => false,
+            };
+            if is_import_line {
+                let normalized = raw_trimmed.split_whitespace().collect::<Vec<_>>().join(" ");
+                if !seen_imports.insert(normalized.clone()) {
+                    diagnostics.push(NativeDiagnostic {
+                        line: line_no,
+                        column: 1,
+                        severity: "warning",
+                        message: format!("Duplicate import: {normalized}"),
+                    });
+                    if diagnostics.len() >= max_diagnostics {
+                        break;
+                    }
+                }
+            }
+        }
+
+        // 2. Missing relative Dart import/export/part target on disk
+        if lang == Lang::Dart {
+            if let Some(parent) = &file_parent {
+                for kw in ["import ", "export ", "part "] {
+                    if let Some(rest) = raw_trimmed.strip_prefix(kw) {
+                        let rest = rest.trim_start();
+                        let quote = rest.as_bytes().first().copied();
+                        if matches!(quote, Some(b'\'' | b'"')) {
+                            let q = quote.unwrap() as char;
+                            if let Some(end_q) = rest[1..].find(q) {
+                                let uri = &rest[1..1 + end_q];
+                                if !uri.is_empty()
+                                    && !uri.starts_with("dart:")
+                                    && !uri.starts_with("package:")
+                                    && !uri.starts_with("http://")
+                                    && !uri.starts_with("https://")
+                                    && !uri.contains('$')
+                                {
+                                    let target = parent.join(uri);
+                                    if !target.exists() {
+                                        let col = line.find(uri).map(|b| utf16_col(line, b)).unwrap_or(1);
+                                        diagnostics.push(NativeDiagnostic {
+                                            line: line_no,
+                                            column: col,
+                                            severity: "error",
+                                            message: format!("Missing file in {kw}directive: '{uri}'"),
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+
+        // 3. Empty control conditions: if () / while () / switch ()
+        if check_c_conds && !clean_trimmed.is_empty() {
+            for kw in ["if", "while", "switch"] {
+                if let Some(after) = clean_trimmed.strip_prefix(kw) {
+                    let after_ws = after.trim_start();
+                    if let Some(inner) = after_ws.strip_prefix('(') {
+                        if inner.trim_start().starts_with(')') {
+                            let col = line.find(kw).map(|b| utf16_col(line, b)).unwrap_or(1);
+                            diagnostics.push(NativeDiagnostic {
+                                line: line_no,
+                                column: col,
+                                severity: "error",
+                                message: format!("Empty condition in '{kw} ()'"),
+                            });
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Obvious dangling member access line: `foo.` (excluding `..` cascade and `...` spread)
+        if check_dangling_dot
+            && clean_trimmed.ends_with('.')
+            && !clean_trimmed.ends_with("..")
+            && clean_trimmed.len() >= 2
+        {
+            let stem = &clean_trimmed[..clean_trimmed.len() - 1];
+            if stem.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+                let col = line.find(clean_trimmed).map(|b| utf16_col(line, b)).unwrap_or(1);
+                diagnostics.push(NativeDiagnostic {
+                    line: line_no,
+                    column: col,
+                    severity: "error",
+                    message: "Expected identifier after '.'".into(),
+                });
+            }
+        }
     }
 }
 
@@ -1556,5 +1705,29 @@ mod tests {
         let res = run_diagnostics("main.dart", cyrillic);
         assert_eq!(res.diagnostics.len(), 1);
         assert_eq!(res.diagnostics[0].column, 16);
+    }
+
+    #[test]
+    fn extra_fast_checks_catch_duplicates_empty_cond_and_dangling_dot() {
+        let code = "import 'dart:io';\nimport 'dart:io';\nvoid f() {\n  if () {}\n  foo.\n  bar..\n}\n";
+        let res = run_diagnostics("test.dart", code);
+        assert_eq!(res.diagnostics.len(), 3);
+        assert_eq!(res.diagnostics[0].severity, "warning");
+        assert!(res.diagnostics[0].message.contains("Duplicate import"));
+        assert!(res.diagnostics[1].message.contains("Empty condition"));
+        assert!(res.diagnostics[2].message.contains("Expected identifier"));
+    }
+
+    #[test]
+    fn dart_missing_relative_import_detected_on_disk() {
+        let dir = std::env::temp_dir().join("qc_diag_import_test");
+        let _ = std::fs::create_dir_all(&dir);
+        let file = dir.join("main.dart");
+        let src = "import 'does_not_exist.dart';\n";
+        std::fs::write(&file, src).unwrap();
+        let res = run_diagnostics(file.to_str().unwrap(), src);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(res.diagnostics.len(), 1);
+        assert!(res.diagnostics[0].message.contains("does_not_exist.dart"));
     }
 }

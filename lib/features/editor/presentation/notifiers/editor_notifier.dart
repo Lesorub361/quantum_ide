@@ -115,6 +115,7 @@ final editorProvider = StateNotifierProvider<EditorNotifier, EditorState>((ref) 
 class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObserver {
   final Ref ref;
   late final LspService _lspService;
+  Timer? _fastDiagTimer;
   Timer? _diffTimer;
   final Map<String, Timer> _autoSaveTimers = {};
   final Set<String> _savingPaths = {};
@@ -148,6 +149,7 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
       } else if (previous?.currentPath != next.currentPath) {
         clearWorkspace();
         loadWorkspaceFiles(next.currentPath!);
+        unawaited(_lspService.warmUpForWorkspace(next.currentPath!));
       }
     });
   }
@@ -173,6 +175,7 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
       final activeWorkspace = ref.read(workspaceProvider).currentPath;
       if (activeWorkspace != null) {
         loadWorkspaceFiles(activeWorkspace);
+        unawaited(_lspService.warmUpForWorkspace(activeWorkspace));
       }
     });
   }
@@ -419,6 +422,22 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
       state = state.copyWith(openFiles: newOpenFiles);
     }
 
+    // Instant in-process FastSyntaxEngine check (Rust, <1ms) on a tight 100ms
+    // debounce so syntax/bracket/import errors appear immediately while typing.
+    _fastDiagTimer?.cancel();
+    _fastDiagTimer = Timer(const Duration(milliseconds: 100), () {
+      if (!mounted) return;
+      final latestIdx = state.openFiles.indexWhere((f) => f.path == path);
+      if (latestIdx == -1) return;
+      final text = state.openFiles[latestIdx].controller.text;
+      final fastDiags = FastSyntaxEngine.instance.analyze(path, text);
+      final normKey = PathMapper.normalizeForComparison(path);
+      final hadFast = _diagnosticsBySource[DiagnosticSource.fast]?[normKey]?.isNotEmpty ?? false;
+      if (fastDiags.isNotEmpty || hadFast) {
+        updateDiagnostics(path, fastDiags, source: DiagnosticSource.fast);
+      }
+    });
+
     _diffTimer?.cancel();
     _diffTimer = Timer(const Duration(milliseconds: 600), () {
       _updateDiff(path);
@@ -426,13 +445,6 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
       final latestIdx = state.openFiles.indexWhere((f) => f.path == path);
       if (latestIdx != -1) {
         final text = state.openFiles[latestIdx].controller.text;
-        // Instant in-process FastSyntaxEngine (<1ms, <1MB RAM)
-        final fastDiags = FastSyntaxEngine.instance.analyze(path, text);
-        final normKey = PathMapper.normalizeForComparison(path);
-        final hadFast = _diagnosticsBySource[DiagnosticSource.fast]?[normKey]?.isNotEmpty ?? false;
-        if (fastDiags.isNotEmpty || hadFast) {
-          updateDiagnostics(path, fastDiags, source: DiagnosticSource.fast);
-        }
         _lspService.onFileChanged(path, text).catchError((e) {
           debugPrint('LSP error changing file: $e');
         });
@@ -1079,6 +1091,7 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _workspaceWatcherSubscription?.cancel();
+    _fastDiagTimer?.cancel();
     _diffTimer?.cancel();
     for (final timer in _autoSaveTimers.values) {
       timer.cancel();

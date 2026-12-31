@@ -28,6 +28,20 @@ final lspServiceProvider = Provider<LspService>((ref) {
   return lsp;
 });
 
+enum LspStatus { idle, starting, ready, error }
+
+class LspStatusSnapshot {
+  final LspStatus status;
+  final String? serverKey;
+  final String? message;
+
+  const LspStatusSnapshot({
+    required this.status,
+    this.serverKey,
+    this.message,
+  });
+}
+
 class FileDiagnostics {
   final String path;
   final List<CodeDiagnostic> diagnostics;
@@ -52,6 +66,9 @@ class LspService {
   final Map<String, Timer> _didChangeTimers = {};
   final Map<String, List<Map<String, dynamic>>> _lastRawDiagnostics = {};
   final Map<String, List<CodeDiagnostic>> _cachedDiagnostics = {};
+  final ValueNotifier<LspStatusSnapshot> statusNotifier = ValueNotifier(
+    const LspStatusSnapshot(status: LspStatus.idle),
+  );
 
   LspService(this.ref);
 
@@ -162,7 +179,19 @@ class LspService {
       _extToServer[path.split('.').last.toLowerCase()] ?? '';
 
   Future<void> start() async {
-    // Dart server is started lazily on first file open via onFileOpened
+    // Warm-up is triggered when a workspace opens via warmUpForWorkspace().
+  }
+
+  /// Lazily warms up the appropriate LSP server in the background as soon as
+  /// a project is opened, instead of waiting for the user to open the first file.
+  Future<void> warmUpForWorkspace(String workspacePath) async {
+    if (workspacePath.isEmpty || workspacePath == fallbackProjectPath) return;
+    try {
+      final pubspec = File(p.join(workspacePath, 'pubspec.yaml'));
+      if (await pubspec.exists()) {
+        unawaited(_ensureServerStarted('dart'));
+      }
+    } catch (_) {}
   }
 
   Future<void> _killServerProcess(String key, Process? proc) async {
@@ -289,6 +318,11 @@ class LspService {
 
     final completer = Completer<bool>();
     _startingServers[key] = completer.future;
+    statusNotifier.value = LspStatusSnapshot(
+      status: LspStatus.starting,
+      serverKey: key,
+      message: 'Запуск анализатора ($key)…',
+    );
 
     try {
       _runningProjectPaths[key] = currentActivePath;
@@ -322,6 +356,11 @@ class LspService {
           'LSP [$key]: Binary $availabilityCheckBinary not found. Skipping start.',
         );
         _lastStartFailure[key] = DateTime.now();
+        statusNotifier.value = LspStatusSnapshot(
+          status: LspStatus.error,
+          serverKey: key,
+          message: 'Анализатор $availabilityCheckBinary не найден',
+        );
         completer.complete(false);
         return false;
       }
@@ -370,11 +409,12 @@ class LspService {
 
       try {
         final rootUri = Uri.file(guestActivePath).toString();
-        // JVM servers (Kotlin/JDTLS) take well over 45s to index a project
-        // inside PRoot on a phone; killing them at the old timeout meant
-        // Kotlin completion never came up. Give them a realistic budget.
-        final initTimeout = (key == 'kotlin' || key == 'java')
-            ? const Duration(seconds: 150)
+        // JVM servers (Kotlin/JDTLS) and Dart on mobile PRoot take well over
+        // 45s to cold-start and index a Flutter project; give them a realistic budget.
+        final initTimeout = (key == 'kotlin' ||
+                key == 'java' ||
+                (key == 'dart' && (Platform.isAndroid || Platform.isIOS)))
+            ? const Duration(seconds: 120)
             : const Duration(seconds: 45);
         await _sendRequestForServer(key, 'initialize', {
           'processId': pid,
@@ -412,11 +452,21 @@ class LspService {
         _sendNotificationForServer(key, 'initialized', {});
         _openedDocs.removeWhere((d) => d.startsWith('$key|'));
         _lastStartFailure.remove(key);
+        statusNotifier.value = LspStatusSnapshot(
+          status: LspStatus.ready,
+          serverKey: key,
+          message: 'LSP активен ($key)',
+        );
         debugPrint('LSP [$key]: Started and initialized');
         completer.complete(true);
       } catch (initErr) {
         debugPrint('LSP [$key]: Initialization request failed: $initErr');
         _lastStartFailure[key] = DateTime.now();
+        statusNotifier.value = LspStatusSnapshot(
+          status: LspStatus.error,
+          serverKey: key,
+          message: 'Ошибка инициализации LSP ($key)',
+        );
         await _killServerProcess(key, process);
         _processes.remove(key);
         completer.complete(false);
@@ -424,6 +474,11 @@ class LspService {
     } catch (e) {
       debugPrint('LSP [$key]: Failed to start: $e');
       _lastStartFailure[key] = DateTime.now();
+      statusNotifier.value = LspStatusSnapshot(
+        status: LspStatus.error,
+        serverKey: key,
+        message: 'Не удалось запустить LSP ($key)',
+      );
       completer.complete(false);
     } finally {
       _startingServers.remove(key);
@@ -1281,11 +1336,13 @@ class LspService {
       timer.cancel();
     }
     _didChangeTimers.clear();
+    statusNotifier.value = const LspStatusSnapshot(status: LspStatus.idle);
   }
 
   /// Permanently shuts down the service and closes the diagnostic stream.
   void dispose() {
     stop();
+    statusNotifier.dispose();
     if (!_diagnosticController.isClosed) _diagnosticController.close();
   }
 }

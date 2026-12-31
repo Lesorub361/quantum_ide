@@ -16,6 +16,7 @@ import 'package:quantum_ide/core/services/system_stats_service.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:quantum_ide/core/models/code_diagnostic.dart';
 import 'package:quantum_ide/core/utils/path_mapper.dart';
+import 'package:quantum_ide/core/services/lsp_service.dart';
 import 'package:quantum_ide/core/utils/file_icon_helper.dart';
 import 'package:quantum_ide/core/services/build_progress_tracker.dart';
 import 'package:quantum_ide/features/terminal/presentation/widgets/build_completion_dialog.dart';
@@ -172,6 +173,8 @@ class StatusBar extends ConsumerWidget {
                             ),
                           ),
                         ),
+                        const SizedBox(width: 4),
+                        _LspStatusChip(isCompact: isNarrow),
                         SizedBox(width: isNarrow ? 5 : 8),
                         // CPU & RAM: adaptive (mini bars on PC, compact on phone) → tap opens system sheet
                         _SystemStatsChip(
@@ -2251,6 +2254,94 @@ class _CursorPositionPill extends StatelessWidget {
           icon: isNarrow ? null : LucideIcons.navigation,
           label: cursorLabel,
           color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+        );
+      },
+    );
+  }
+}
+
+class _LspStatusChip extends ConsumerWidget {
+  final bool isCompact;
+  const _LspStatusChip({required this.isCompact});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lsp = ref.read(lspServiceProvider);
+    return ValueListenableBuilder<LspStatusSnapshot>(
+      valueListenable: lsp.statusNotifier,
+      builder: (context, snap, _) {
+        if (snap.status == LspStatus.idle) return const SizedBox.shrink();
+
+        final (color, widget, tooltip) = switch (snap.status) {
+          LspStatus.starting => (
+            Colors.cyanAccent,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(
+                  width: 8,
+                  height: 8,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 1.4,
+                    color: Colors.cyanAccent,
+                  ),
+                ),
+                if (!isCompact) ...[
+                  const SizedBox(width: 4),
+                  Text(
+                    'LSP…',
+                    style: GoogleFonts.inter(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.cyanAccent,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            snap.message ?? 'Запуск анализатора кода…',
+          ),
+          LspStatus.ready => (
+            Colors.greenAccent,
+            Container(
+              width: 6,
+              height: 6,
+              decoration: const BoxDecoration(
+                color: Colors.greenAccent,
+                shape: BoxShape.circle,
+              ),
+            ),
+            snap.message ?? 'LSP активен',
+          ),
+          LspStatus.error => (
+            Colors.amberAccent,
+            const Icon(
+              LucideIcons.triangle_alert,
+              size: 10,
+              color: Colors.amberAccent,
+            ),
+            snap.message ?? 'Ошибка запуска LSP',
+          ),
+          LspStatus.idle => (Colors.transparent, const SizedBox.shrink(), ''),
+        };
+
+        return Tooltip(
+          message: tooltip,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(3.5),
+            onTap: () {
+              ref.read(panelProvider.notifier).openPanel();
+              ref.read(panelProvider.notifier).selectTab(PanelTab.problems);
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(3.5),
+              ),
+              child: widget,
+            ),
+          ),
         );
       },
     );
