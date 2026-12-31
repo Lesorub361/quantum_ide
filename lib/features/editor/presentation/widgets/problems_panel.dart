@@ -6,6 +6,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/models/code_diagnostic.dart';
+import 'package:quantum_ide/core/utils/path_mapper.dart';
 import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/core/services/analysis_service.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
@@ -37,7 +38,7 @@ class _ProblemsPanelState extends ConsumerState<ProblemsPanel> {
     }
   }
 
-  static String _getRussianErrorExplanation(String msg) {
+  static String _getRussianErrorExplanation(String msg, String filePath) {
     final lower = msg.toLowerCase();
     if (lower.contains('undefined name') || lower.contains("isn't defined")) {
       return 'Переменная, метод или класс не найдены. Возможно, не подключен нужный import или допущена опечатка в названии.';
@@ -66,12 +67,44 @@ class _ProblemsPanelState extends ConsumerState<ProblemsPanel> {
     if (lower.contains('too many positional arguments') || lower.contains('too few positional arguments')) {
       return 'Неверное количество позиционных аргументов: функции или конструктору передано больше или меньше параметров, чем объявлено.';
     }
-    return 'Компилятор Dart/Flutter обнаружил несоответствие в коде.';
+    if (lower.contains('invalid json') || p.extension(filePath).toLowerCase() == '.json') {
+      return 'Ошибка синтаксиса JSON: проверьте запятые, кавычки (только двойные) и парность скобок.';
+    }
+    if (lower.contains('yaml') || const {'.yaml', '.yml'}.contains(p.extension(filePath).toLowerCase())) {
+      return 'Ошибка синтаксиса YAML: проверьте отступы (используйте пробелы, не Tab) и двоеточия.';
+    }
+    if (lower.contains('unclosed') || lower.contains('mismatched closing') || lower.contains('unmatched closing')) {
+      return 'Непарные скобки: проверьте, что каждая открывающая скобка закрыта соответствующей скобкой в правильном порядке.';
+    }
+    if (lower.contains('unterminated')) {
+      return 'Незакрытая строка или многострочный комментарий: проверьте парность кавычек или закрывающий символ */.';
+    }
+    final ext = p.extension(filePath).toLowerCase();
+    final langLabel = switch (ext) {
+      '.dart' => 'Dart/Flutter',
+      '.py' || '.pyw' => 'Python',
+      '.ts' || '.tsx' || '.mts' || '.cts' => 'TypeScript',
+      '.js' || '.jsx' || '.mjs' || '.cjs' => 'JavaScript',
+      '.rs' => 'Rust',
+      '.kt' || '.kts' => 'Kotlin',
+      '.java' => 'Java',
+      '.go' => 'Go',
+      '.c' || '.cc' || '.cpp' || '.cxx' || '.h' || '.hpp' => 'C/C++',
+      '.swift' => 'Swift',
+      '.xml' => 'XML',
+      '.html' => 'HTML',
+      '.css' => 'CSS',
+      _ => null,
+    };
+    if (langLabel != null) {
+      return 'Анализатор $langLabel обнаружил несоответствие в коде.';
+    }
+    return 'Анализатор обнаружил несоответствие в файле.';
   }
 
   void _showErrorQuickFixDialog(BuildContext context, String filePath, String relPath, CodeDiagnostic d) {
     final (icon, color) = _severityStyle(d.severity);
-    final explanation = _getRussianErrorExplanation(d.message);
+    final explanation = _getRussianErrorExplanation(d.message, filePath);
     final line = d.range.index + 1;
     final col = d.range.start + 1;
 
@@ -225,7 +258,7 @@ class _ProblemsPanelState extends ConsumerState<ProblemsPanel> {
     final diagnosticsMap = <String, List<CodeDiagnostic>>{};
     int errors = 0, warnings = 0, hints = 0;
     allDiagnostics.forEach((filePath, list) {
-      if (list.isEmpty || workspaceRoot.isEmpty || !filePath.startsWith(workspaceRoot)) return;
+      if (list.isEmpty || !PathMapper.isInWorkspace(filePath, workspaceRoot)) return;
       for (final d in list) {
         switch (d.severity) {
           case CodeDiagnosticSeverity.error:

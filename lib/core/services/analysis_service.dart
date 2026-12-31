@@ -120,10 +120,14 @@ class AnalysisService {
         diagnosticsMap.putIfAbsent(e.fullPath, () => []).add(diagnostic);
       }
 
-      // Single batched state update to prevent UI jank and keyboard lag
+      // Single batched state update to prevent UI jank and keyboard lag.
+      // Scope clearing to `.dart` files inside the `analysis` bucket so
+      // diagnostics for JSON/YAML/Python/TS/Rust/etc. and LSP results stay intact.
       ref.read(editorProvider.notifier).updateDiagnosticsBatch(
         diagnosticsMap,
         clearMissing: true,
+        source: DiagnosticSource.analysis,
+        clearExtensions: const {'.dart'},
       );
 
     } catch (e) {

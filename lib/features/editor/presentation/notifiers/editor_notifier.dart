@@ -10,6 +10,7 @@ import 'package:open_filex/open_filex.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/models/code_diagnostic.dart';
+import 'package:quantum_ide/core/utils/path_mapper.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/diff_hunk_service.dart'
     as hunk_svc;
 
@@ -122,6 +123,16 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
   final DiffService _diffService = DiffService();
   static const int _maxOpenFiles = 10;
 
+  /// Separate diagnostic buckets per source so fast syntax checks, LSP,
+  /// and full `dart analyze` never silently overwrite each other.
+  final Map<DiagnosticSource, Map<String, List<CodeDiagnostic>>> _diagnosticsBySource = {
+    DiagnosticSource.fast: {},
+    DiagnosticSource.lsp: {},
+    DiagnosticSource.analysis: {},
+  };
+  /// Maps normalized comparison key -> display file path.
+  final Map<String, String> _canonicalDiagPaths = {};
+
   StreamSubscription<FileSystemEvent>? _workspaceWatcherSubscription;
   Timer? _autoHotReloadTimer;
   bool _isReloadingFromDisk = false;
@@ -147,7 +158,11 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
     
     // Listen to diagnostics
     _lspService.diagnosticsStream.listen((fileDiagnostics) {
-      updateDiagnostics(fileDiagnostics.path, fileDiagnostics.diagnostics);
+      updateDiagnostics(
+        fileDiagnostics.path,
+        fileDiagnostics.diagnostics,
+        source: DiagnosticSource.lsp,
+      );
     });
 
     // Connect LiveTelemetryService reload callback
@@ -413,8 +428,10 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
         final text = state.openFiles[latestIdx].controller.text;
         // Instant in-process FastSyntaxEngine (<1ms, <1MB RAM)
         final fastDiags = FastSyntaxEngine.instance.analyze(path, text);
-        if (fastDiags.isNotEmpty || (state.allDiagnostics[path]?.isNotEmpty ?? false)) {
-          updateDiagnostics(path, fastDiags);
+        final normKey = PathMapper.normalizeForComparison(path);
+        final hadFast = _diagnosticsBySource[DiagnosticSource.fast]?[normKey]?.isNotEmpty ?? false;
+        if (fastDiags.isNotEmpty || hadFast) {
+          updateDiagnostics(path, fastDiags, source: DiagnosticSource.fast);
         }
         _lspService.onFileChanged(path, text).catchError((e) {
           debugPrint('LSP error changing file: $e');
@@ -656,29 +673,78 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
     }
   }
 
-  void updateDiagnostics(String path, List<CodeDiagnostic> diagnostics) {
+  List<CodeDiagnostic> _mergeDiagnosticsForKey(String normKey) {
+    final seen = <String>{};
+    final merged = <CodeDiagnostic>[];
+    for (final source in const [
+      DiagnosticSource.lsp,
+      DiagnosticSource.analysis,
+      DiagnosticSource.fast,
+    ]) {
+      final list = _diagnosticsBySource[source]?[normKey];
+      if (list == null || list.isEmpty) continue;
+      for (final d in list) {
+        final sig = '${d.range.index}:${d.range.start}:${d.severity.index}:${d.message}';
+        if (seen.add(sig)) {
+          merged.add(d);
+        }
+      }
+    }
+    return merged;
+  }
+
+  Map<String, List<CodeDiagnostic>> _buildMergedDiagnosticsMap() {
+    final allKeys = <String>{};
+    for (final bucket in _diagnosticsBySource.values) {
+      allKeys.addAll(bucket.keys);
+    }
+    final result = <String, List<CodeDiagnostic>>{};
+    for (final normKey in allKeys) {
+      final merged = _mergeDiagnosticsForKey(normKey);
+      if (merged.isEmpty) continue;
+      final displayPath = _canonicalDiagPaths[normKey] ?? normKey;
+      result[displayPath] = merged;
+    }
+    return result;
+  }
+
+  void updateDiagnostics(
+    String path,
+    List<CodeDiagnostic> diagnostics, {
+    DiagnosticSource source = DiagnosticSource.lsp,
+  }) {
     // Only accept diagnostics for files that are within the current workspace path
     final workspacePath = ref.read(workspaceProvider).currentPath;
-    if (workspacePath == null) return;
-    final normPath = p.normalize(path);
-    final normWorkspace = p.normalize(workspacePath);
-    final isInWorkspace = normPath.startsWith(normWorkspace) ||
-        (Platform.isAndroid &&
-            normPath.replaceFirst('/data/data/', '/data/user/0/')
-                .startsWith(normWorkspace.replaceFirst('/data/data/', '/data/user/0/')));
-    if (!isInWorkspace) {
+    if (workspacePath == null || !PathMapper.isInWorkspace(path, workspacePath)) {
       return;
     }
 
-    // Early exit: skip rebuild if both old and new are empty
-    final existing = state.allDiagnostics[path];
-    if (existing != null && existing.isEmpty && diagnostics.isEmpty) return;
+    final normKey = PathMapper.normalizeForComparison(path);
+    final bucket = _diagnosticsBySource.putIfAbsent(source, () => {});
+    final existing = bucket[normKey];
+    // Early exit: skip rebuild if both old and new are empty for this source
+    if ((existing == null || existing.isEmpty) && diagnostics.isEmpty) return;
 
+    if (diagnostics.isEmpty) {
+      bucket.remove(normKey);
+    } else {
+      bucket[normKey] = diagnostics;
+      _canonicalDiagPaths[normKey] = path;
+    }
+
+    final merged = _mergeDiagnosticsForKey(normKey);
+    final displayPath = _canonicalDiagPaths[normKey] ?? path;
     final newAllDiagnostics = Map<String, List<CodeDiagnostic>>.from(state.allDiagnostics);
-    newAllDiagnostics[path] = diagnostics;
+    // Remove any stale alias key for the same normalized path
+    newAllDiagnostics.removeWhere((k, _) => PathMapper.normalizeForComparison(k) == normKey);
+    if (merged.isNotEmpty) {
+      newAllDiagnostics[displayPath] = merged;
+    }
 
     // Check if file is currently open before building a new openFiles list
-    final openFileIndex = state.openFiles.indexWhere((f) => f.path == path);
+    final openFileIndex = state.openFiles.indexWhere(
+      (f) => PathMapper.normalizeForComparison(f.path) == normKey,
+    );
 
     Future.microtask(() {
       if (!mounted) return;
@@ -688,12 +754,14 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
         return;
       }
       final newOpenFiles = List<EditorFile>.from(state.openFiles);
-      final latestIndex = newOpenFiles.indexWhere((f) => f.path == path);
+      final latestIndex = newOpenFiles.indexWhere(
+        (f) => PathMapper.normalizeForComparison(f.path) == normKey,
+      );
       if (latestIndex == -1) {
         state = state.copyWith(allDiagnostics: newAllDiagnostics);
         return;
       }
-      newOpenFiles[latestIndex] = newOpenFiles[latestIndex].copyWith(diagnostics: diagnostics);
+      newOpenFiles[latestIndex] = newOpenFiles[latestIndex].copyWith(diagnostics: merged);
       state = state.copyWith(
         allDiagnostics: newAllDiagnostics,
         openFiles: newOpenFiles,
@@ -706,28 +774,40 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
   void updateDiagnosticsBatch(
     Map<String, List<CodeDiagnostic>> updates, {
     bool clearMissing = false,
+    DiagnosticSource source = DiagnosticSource.analysis,
+    Set<String>? clearExtensions,
   }) {
     final workspacePath = ref.read(workspaceProvider).currentPath;
-    if (workspacePath == null) return;
-    final normWorkspace = p.normalize(workspacePath).replaceFirst('/data/data/', '/data/user/0/');
+    if (workspacePath == null || workspacePath.isEmpty) return;
 
-    bool inWorkspace(String path) {
-      final normPath = p.normalize(path).replaceFirst('/data/data/', '/data/user/0/');
-      return normPath.startsWith(normWorkspace);
-    }
-
-    final newAllDiagnostics = clearMissing
-        ? <String, List<CodeDiagnostic>>{}
-        : Map<String, List<CodeDiagnostic>>.from(state.allDiagnostics);
-
-    for (final entry in updates.entries) {
-      if (inWorkspace(entry.key)) {
-        newAllDiagnostics[entry.key] = entry.value;
+    final bucket = _diagnosticsBySource.putIfAbsent(source, () => {});
+    if (clearMissing) {
+      if (clearExtensions == null || clearExtensions.isEmpty) {
+        bucket.clear();
+      } else {
+        bucket.removeWhere((normKey, _) {
+          final ext = p.extension(normKey).toLowerCase();
+          return clearExtensions.contains(ext);
+        });
       }
     }
 
+    for (final entry in updates.entries) {
+      if (!PathMapper.isInWorkspace(entry.key, workspacePath)) continue;
+      final normKey = PathMapper.normalizeForComparison(entry.key);
+      if (entry.value.isEmpty) {
+        bucket.remove(normKey);
+      } else {
+        bucket[normKey] = entry.value;
+        _canonicalDiagPaths[normKey] = entry.key;
+      }
+    }
+
+    final newAllDiagnostics = _buildMergedDiagnosticsMap();
+
     final newOpenFiles = state.openFiles.map((file) {
-      final diags = newAllDiagnostics[file.path] ?? const <CodeDiagnostic>[];
+      final normKey = PathMapper.normalizeForComparison(file.path);
+      final diags = _mergeDiagnosticsForKey(normKey);
       return file.copyWith(diagnostics: diags);
     }).toList();
 
@@ -738,6 +818,10 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
   }
 
   void clearDiagnostics() {
+    for (final bucket in _diagnosticsBySource.values) {
+      bucket.clear();
+    }
+    _canonicalDiagPaths.clear();
     final newOpenFiles = state.openFiles
         .map((file) => file.copyWith(diagnostics: const []))
         .toList();
@@ -866,7 +950,7 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
       // Instant in-process FastSyntaxEngine analysis on file open (<1ms)
       final fastDiags = FastSyntaxEngine.instance.analyze(path, content);
       if (fastDiags.isNotEmpty) {
-        updateDiagnostics(path, fastDiags);
+        updateDiagnostics(path, fastDiags, source: DiagnosticSource.fast);
       }
 
       // Handle LSP open and diagnostics in background safely
@@ -896,6 +980,10 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
       } catch (_) {}
     }
     _lastVersions.clear();
+    for (final bucket in _diagnosticsBySource.values) {
+      bucket.clear();
+    }
+    _canonicalDiagPaths.clear();
     state = EditorState();
   }
 
@@ -955,7 +1043,7 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
 
       // Always re-run FastSyntaxEngine so stale diagnostics on fixed files disappear immediately
       final fastDiags = FastSyntaxEngine.instance.analyze(normalisedPath, content);
-      updateDiagnostics(normalisedPath, fastDiags);
+      updateDiagnostics(normalisedPath, fastDiags, source: DiagnosticSource.fast);
 
       if (index == -1) return;
 

@@ -993,9 +993,50 @@ pub fn run_index_workspace_symbols(req: WorkspaceSymbolRequest) -> WorkspaceSymb
     }
 }
 
+/// Converts a UTF-8 byte offset inside `line` into a 1-based UTF-16 code unit column
+/// (matching LSP and Flutter/Dart editor column coordinates for Cyrillic/emoji text).
+fn utf16_col(line: &str, byte_idx: usize) -> usize {
+    let mut safe = byte_idx.min(line.len());
+    while safe > 0 && !line.is_char_boundary(safe) {
+        safe -= 1;
+    }
+    line[..safe].encode_utf16().count() + 1
+}
+
+/// Returns true when a `/` at `pos` in JS/TS is likely starting a regex literal
+/// rather than a division operator.
+fn looks_like_js_regex_start(bytes: &[u8], pos: usize) -> bool {
+    if pos + 1 >= bytes.len() {
+        return false;
+    }
+    let next = bytes[pos + 1];
+    if next == b'/' || next == b'*' {
+        return false;
+    }
+    let mut j = pos;
+    while j > 0 {
+        j -= 1;
+        let ch = bytes[j];
+        if ch.is_ascii_whitespace() {
+            continue;
+        }
+        return matches!(
+            ch,
+            b'=' | b'(' | b'[' | b',' | b':' | b'!' | b'&' | b'|' | b'?' | b';' | b'{' | b'~'
+                | b'^'
+        ) || (ch == b'n' && j >= 5 && &bytes[j - 5..=j] == b"return")
+            || (ch == b'e' && j >= 3 && &bytes[j - 3..=j] == b"case");
+    }
+    true
+}
+
 /// Fast native lexical & structural diagnostics (balanced brackets, unclosed
-/// strings/block comments, JSON parse verification).
+/// strings/block comments, raw strings, JS/TS template & regex literals,
+/// Python, YAML indentation, and JSON parse verification).
 pub fn run_diagnostics(file_path: &str, content: &str) -> DiagnosticsResponse {
+    const MAX_DIAGNOSTICS: usize = 200;
+    const MAX_UNCLOSED: usize = 50;
+
     if content.is_empty() {
         return DiagnosticsResponse {
             ok: true,
@@ -1020,6 +1061,30 @@ pub fn run_diagnostics(file_path: &str, content: &str) -> DiagnosticsResponse {
         };
     }
 
+    if lang == Lang::Yaml {
+        for (line_idx, line) in content.lines().enumerate() {
+            let trimmed = line.trim_start_matches(' ');
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                continue;
+            }
+            if let Some(tab_pos) = line.bytes().take_while(|b| *b == b' ' || *b == b'\t').position(|b| b == b'\t') {
+                diagnostics.push(NativeDiagnostic {
+                    line: line_idx + 1,
+                    column: utf16_col(line, tab_pos),
+                    severity: "error",
+                    message: "YAML indentation error: tabs are forbidden, use spaces".into(),
+                });
+                if diagnostics.len() >= MAX_DIAGNOSTICS {
+                    break;
+                }
+            }
+        }
+        return DiagnosticsResponse {
+            ok: true,
+            diagnostics,
+        };
+    }
+
     if !matches!(
         lang,
         Lang::Dart
@@ -1027,6 +1092,7 @@ pub fn run_diagnostics(file_path: &str, content: &str) -> DiagnosticsResponse {
             | Lang::Java
             | Lang::TypeScript
             | Lang::JavaScript
+            | Lang::Python
             | Lang::Rust
             | Lang::Go
             | Lang::Cpp
@@ -1038,13 +1104,26 @@ pub fn run_diagnostics(file_path: &str, content: &str) -> DiagnosticsResponse {
         };
     }
 
+    let is_python = lang == Lang::Python;
+    let supports_triple_single = matches!(lang, Lang::Dart | Lang::Python);
+    let supports_triple_double = matches!(lang, Lang::Dart | Lang::Python | Lang::Kotlin | Lang::Java | Lang::Swift);
+    let supports_backtick = matches!(lang, Lang::TypeScript | Lang::JavaScript | Lang::Go);
+    let backtick_escapes = matches!(lang, Lang::TypeScript | Lang::JavaScript);
+    let supports_js_regex = matches!(lang, Lang::TypeScript | Lang::JavaScript);
+    let supports_raw_r_prefix = matches!(lang, Lang::Dart | Lang::Python);
+
     let lines: Vec<&str> = content.lines().collect();
     let mut stack: Vec<(char, usize, usize)> = Vec::new();
     let mut in_block_comment = false;
     let mut block_comment_start = (1usize, 1usize);
     let mut in_triple_single = false;
     let mut in_triple_double = false;
+    let mut triple_raw = false;
     let mut triple_start = (1usize, 1usize);
+    let mut in_backtick = false;
+    let mut backtick_start = (1usize, 1usize);
+    let mut in_rust_raw: Option<usize> = None; // Some(hash_count)
+    let mut rust_raw_start = (1usize, 1usize);
 
     for (line_idx, line) in lines.iter().enumerate() {
         let line_no = line_idx + 1;
@@ -1053,6 +1132,7 @@ pub fn run_diagnostics(file_path: &str, content: &str) -> DiagnosticsResponse {
         let mut i = 0usize;
         let mut in_single = false;
         let mut in_double = false;
+        let mut single_line_raw = false;
         let mut escaped = false;
         let mut string_start_col = 1usize;
 
@@ -1070,9 +1150,29 @@ pub fn run_diagnostics(file_path: &str, content: &str) -> DiagnosticsResponse {
                 }
                 continue;
             }
+            if let Some(hashes) = in_rust_raw {
+                if b == b'"' {
+                    let mut h = 0usize;
+                    while h < hashes && i + 1 + h < len && bytes[i + 1 + h] == b'#' {
+                        h += 1;
+                    }
+                    if h == hashes {
+                        in_rust_raw = None;
+                        i += 1 + hashes;
+                        continue;
+                    }
+                }
+                i += 1;
+                continue;
+            }
             if in_triple_single {
+                if !triple_raw && b == b'\\' {
+                    i += 2;
+                    continue;
+                }
                 if b == b'\'' && b2 == b'\'' && b3 == b'\'' {
                     in_triple_single = false;
+                    triple_raw = false;
                     i += 3;
                 } else {
                     i += 1;
@@ -1080,73 +1180,221 @@ pub fn run_diagnostics(file_path: &str, content: &str) -> DiagnosticsResponse {
                 continue;
             }
             if in_triple_double {
+                if !triple_raw && b == b'\\' {
+                    i += 2;
+                    continue;
+                }
                 if b == b'"' && b2 == b'"' && b3 == b'"' {
                     in_triple_double = false;
+                    triple_raw = false;
                     i += 3;
                 } else {
                     i += 1;
                 }
                 continue;
             }
-            if in_single {
-                if escaped {
+            if in_backtick {
+                if backtick_escapes && escaped {
                     escaped = false;
-                } else if b == b'\\' {
+                    i += 1;
+                    continue;
+                }
+                if backtick_escapes && b == b'\\' {
+                    escaped = true;
+                    i += 1;
+                    continue;
+                }
+                if b == b'`' {
+                    in_backtick = false;
+                }
+                i += 1;
+                continue;
+            }
+            if in_single {
+                if !single_line_raw && escaped {
+                    escaped = false;
+                } else if !single_line_raw && b == b'\\' {
                     escaped = true;
                 } else if b == b'\'' {
                     in_single = false;
+                    single_line_raw = false;
                 }
                 i += 1;
                 continue;
             }
             if in_double {
-                if escaped {
+                if !single_line_raw && escaped {
                     escaped = false;
-                } else if b == b'\\' {
+                } else if !single_line_raw && b == b'\\' {
                     escaped = true;
                 } else if b == b'"' {
                     in_double = false;
+                    single_line_raw = false;
                 }
                 i += 1;
                 continue;
             }
 
-            if b == b'/' && b2 == b'/' {
+            // Comments
+            if is_python && b == b'#' {
                 break;
             }
-            if b == b'/' && b2 == b'*' {
+            if !is_python && b == b'/' && b2 == b'/' {
+                break;
+            }
+            if !is_python && b == b'/' && b2 == b'*' {
                 in_block_comment = true;
-                block_comment_start = (line_no, i + 1);
+                block_comment_start = (line_no, utf16_col(line, i));
                 i += 2;
                 continue;
             }
-            if b == b'\'' && b2 == b'\'' && b3 == b'\'' {
+
+            // Rust raw strings: r"...", r#"..."#, br#"..."#
+            if lang == Lang::Rust {
+                let prev_is_ident = i > 0 && (bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+                let raw_start = if !prev_is_ident && b == b'r' {
+                    Some(i + 1)
+                } else if !prev_is_ident && b == b'b' && b2 == b'r' {
+                    Some(i + 2)
+                } else {
+                    None
+                };
+                if let Some(mut j) = raw_start {
+                    let mut hashes = 0usize;
+                    while j < len && bytes[j] == b'#' {
+                        hashes += 1;
+                        j += 1;
+                    }
+                    if j < len && bytes[j] == b'"' {
+                        in_rust_raw = Some(hashes);
+                        rust_raw_start = (line_no, utf16_col(line, i));
+                        i = j + 1;
+                        continue;
+                    }
+                }
+            }
+
+            // Dart / Python raw string prefix: r'...', r"...", r'''...''', r"""..."""
+            if supports_raw_r_prefix && (b == b'r' || b == b'R') {
+                let prev_is_ident = i > 0 && (bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+                if !prev_is_ident || (is_python && i > 0 && matches!(bytes[i - 1], b'f' | b'F' | b'b' | b'B')) {
+                    if b2 == b'\'' || b2 == b'"' {
+                        let q = b2;
+                        let is_triple = i + 3 < len && bytes[i + 2] == q && bytes[i + 3] == q;
+                        if is_triple && ((q == b'\'' && supports_triple_single) || (q == b'"' && supports_triple_double)) {
+                            if q == b'\'' {
+                                in_triple_single = true;
+                            } else {
+                                in_triple_double = true;
+                            }
+                            triple_raw = true;
+                            triple_start = (line_no, utf16_col(line, i));
+                            i += 4;
+                            continue;
+                        }
+                        if q == b'\'' {
+                            in_single = true;
+                        } else {
+                            in_double = true;
+                        }
+                        single_line_raw = true;
+                        string_start_col = utf16_col(line, i + 1);
+                        i += 2;
+                        continue;
+                    }
+                }
+            }
+
+            // JS/TS regex literal (e.g. /['"}]/g)
+            if supports_js_regex && b == b'/' && looks_like_js_regex_start(bytes, i) {
+                let mut j = i + 1;
+                let mut in_char_class = false;
+                let mut found_end = false;
+                while j < len {
+                    let rc = bytes[j];
+                    if rc == b'\\' {
+                        j += 2;
+                        continue;
+                    }
+                    if rc == b'[' {
+                        in_char_class = true;
+                    } else if rc == b']' {
+                        in_char_class = false;
+                    } else if rc == b'/' && !in_char_class {
+                        found_end = true;
+                        j += 1;
+                        while j < len && bytes[j].is_ascii_alphabetic() {
+                            j += 1;
+                        }
+                        break;
+                    }
+                    j += 1;
+                }
+                if found_end {
+                    i = j;
+                    continue;
+                }
+            }
+
+            // Triple-quoted strings
+            if supports_triple_single && b == b'\'' && b2 == b'\'' && b3 == b'\'' {
                 in_triple_single = true;
-                triple_start = (line_no, i + 1);
+                triple_raw = false;
+                triple_start = (line_no, utf16_col(line, i));
                 i += 3;
                 continue;
             }
-            if b == b'"' && b2 == b'"' && b3 == b'"' {
+            if supports_triple_double && b == b'"' && b2 == b'"' && b3 == b'"' {
                 in_triple_double = true;
-                triple_start = (line_no, i + 1);
+                triple_raw = false;
+                triple_start = (line_no, utf16_col(line, i));
                 i += 3;
                 continue;
             }
-            if b == b'\'' && lang != Lang::Rust {
-                in_single = true;
-                string_start_col = i + 1;
+
+            // JS/TS template literals & Go raw strings
+            if supports_backtick && b == b'`' {
+                in_backtick = true;
+                backtick_start = (line_no, utf16_col(line, i));
                 i += 1;
                 continue;
             }
+
+            // Single-quoted strings / char literals
+            if b == b'\'' {
+                if lang == Lang::Rust {
+                    let is_char_lit = (i + 2 < len && bytes[i + 2] == b'\'')
+                        || (i + 3 < len && bytes[i + 1] == b'\\' && bytes[i + 3] == b'\'')
+                        || (i + 5 < len && bytes[i + 1] == b'\\' && bytes[i + 2] == b'x' && bytes[i + 5] == b'\'');
+                    if !is_char_lit {
+                        // Lifetime annotation like `'a` or `'static`
+                        i += 1;
+                        continue;
+                    }
+                } else if lang == Lang::Cpp {
+                    // C++14 digit separator like `1'000'000`
+                    if i > 0 && bytes[i - 1].is_ascii_hexdigit() && b2.is_ascii_hexdigit() {
+                        i += 1;
+                        continue;
+                    }
+                }
+                in_single = true;
+                single_line_raw = false;
+                string_start_col = utf16_col(line, i);
+                i += 1;
+                continue;
+            }
+
             if b == b'"' {
                 in_double = true;
-                string_start_col = i + 1;
+                single_line_raw = false;
+                string_start_col = utf16_col(line, i);
                 i += 1;
                 continue;
             }
 
             match b as char {
-                '(' | '{' | '[' => stack.push((b as char, line_no, i + 1)),
+                '(' | '{' | '[' => stack.push((b as char, line_no, utf16_col(line, i))),
                 ')' | '}' | ']' => {
                     let expected = match b as char {
                         ')' => '(',
@@ -1161,25 +1409,25 @@ pub fn run_diagnostics(file_path: &str, content: &str) -> DiagnosticsResponse {
                         Some(&(open, open_line, _)) => {
                             diagnostics.push(NativeDiagnostic {
                                 line: line_no,
-                                column: i + 1,
+                                column: utf16_col(line, i),
                                 severity: "error",
                                 message: format!(
                                     "Mismatched closing '{}': expected match for '{}' opened at line {}",
                                     b as char, open, open_line
                                 ),
                             });
-                            if diagnostics.len() >= 50 {
+                            if diagnostics.len() >= MAX_DIAGNOSTICS {
                                 break;
                             }
                         }
                         None => {
                             diagnostics.push(NativeDiagnostic {
                                 line: line_no,
-                                column: i + 1,
+                                column: utf16_col(line, i),
                                 severity: "error",
                                 message: format!("Unmatched closing '{}'", b as char),
                             });
-                            if diagnostics.len() >= 50 {
+                            if diagnostics.len() >= MAX_DIAGNOSTICS {
                                 break;
                             }
                         }
@@ -1190,7 +1438,7 @@ pub fn run_diagnostics(file_path: &str, content: &str) -> DiagnosticsResponse {
             i += 1;
         }
 
-        if (in_single || in_double) && !matches!(lang, Lang::Rust | Lang::Go | Lang::TypeScript | Lang::JavaScript) {
+        if in_single || in_double {
             diagnostics.push(NativeDiagnostic {
                 line: line_no,
                 column: string_start_col,
@@ -1198,7 +1446,7 @@ pub fn run_diagnostics(file_path: &str, content: &str) -> DiagnosticsResponse {
                 message: "Unterminated string literal".into(),
             });
         }
-        if diagnostics.len() >= 50 {
+        if diagnostics.len() >= MAX_DIAGNOSTICS {
             break;
         }
     }
@@ -1211,6 +1459,14 @@ pub fn run_diagnostics(file_path: &str, content: &str) -> DiagnosticsResponse {
             message: "Unterminated multi-line block comment (/* ...)".into(),
         });
     }
+    if in_rust_raw.is_some() {
+        diagnostics.push(NativeDiagnostic {
+            line: rust_raw_start.0,
+            column: rust_raw_start.1,
+            severity: "error",
+            message: "Unterminated Rust raw string literal".into(),
+        });
+    }
     if in_triple_single || in_triple_double {
         diagnostics.push(NativeDiagnostic {
             line: triple_start.0,
@@ -1219,7 +1475,15 @@ pub fn run_diagnostics(file_path: &str, content: &str) -> DiagnosticsResponse {
             message: "Unterminated multi-line triple-quoted string".into(),
         });
     }
-    for (open, ln, col) in stack.into_iter().take(10) {
+    if in_backtick {
+        diagnostics.push(NativeDiagnostic {
+            line: backtick_start.0,
+            column: backtick_start.1,
+            severity: "error",
+            message: "Unterminated template/raw string literal (`...`)".into(),
+        });
+    }
+    for (open, ln, col) in stack.into_iter().take(MAX_UNCLOSED) {
         diagnostics.push(NativeDiagnostic {
             line: ln,
             column: col,
@@ -1231,5 +1495,66 @@ pub fn run_diagnostics(file_path: &str, content: &str) -> DiagnosticsResponse {
     DiagnosticsResponse {
         ok: true,
         diagnostics,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::run_diagnostics;
+
+    #[test]
+    fn python_checks_brackets_comments_and_strings() {
+        let ok_code = "# comment with ( [ {\ndef f(x):\n    s = r'path\\'\n    t = \"\"\"\n    unbalanced ( here\n    \"\"\"\n    return [x]\n";
+        assert!(run_diagnostics("app.py", ok_code).diagnostics.is_empty());
+
+        let bad_code = "def f(x):\n    return (x]\n";
+        let res = run_diagnostics("app.py", bad_code);
+        assert!(!res.diagnostics.is_empty());
+        assert_eq!(res.diagnostics[0].line, 2);
+        assert!(res.diagnostics[0].message.contains("Mismatched closing ']'"));
+    }
+
+    #[test]
+    fn yaml_flags_tab_indentation() {
+        let bad_yaml = "name: test\n\tversion: 1\n";
+        let res = run_diagnostics("pubspec.yaml", bad_yaml);
+        assert_eq!(res.diagnostics.len(), 1);
+        assert_eq!(res.diagnostics[0].line, 2);
+        assert_eq!(res.diagnostics[0].column, 1);
+
+        let good_yaml = "name: test\n  # \tcomment\n  version: 1\n";
+        assert!(run_diagnostics("pubspec.yaml", good_yaml).diagnostics.is_empty());
+    }
+
+    #[test]
+    fn js_template_and_regex_literals_do_not_false_trigger() {
+        let code = "const re = /['\"}]/g;\nconst msg = `\nhello { world\n`;\n";
+        assert!(run_diagnostics("app.ts", code).diagnostics.is_empty());
+
+        let unclosed = "const s = \"hello;\n";
+        let res = run_diagnostics("app.ts", unclosed);
+        assert_eq!(res.diagnostics.len(), 1);
+        assert_eq!(res.diagnostics[0].message, "Unterminated string literal");
+    }
+
+    #[test]
+    fn rust_raw_strings_and_lifetimes_work() {
+        let code = "fn foo<'a>(s: &'a str) -> &'a str {\n    let raw = r#\"no \"escape\" { [ here\"#;\n    let _ = raw;\n    s\n}\n";
+        assert!(run_diagnostics("lib.rs", code).diagnostics.is_empty());
+
+        let bad = "let raw = r#\"unclosed\";\n";
+        let res = run_diagnostics("lib.rs", bad);
+        assert_eq!(res.diagnostics.len(), 1);
+    }
+
+    #[test]
+    fn dart_raw_string_and_utf16_column() {
+        let ok = "final s = r'C:\\path\\to\\file';\n";
+        assert!(run_diagnostics("main.dart", ok).diagnostics.is_empty());
+
+        let cyrillic = "final привет = (\n";
+        let res = run_diagnostics("main.dart", cyrillic);
+        assert_eq!(res.diagnostics.len(), 1);
+        assert_eq!(res.diagnostics[0].column, 16);
     }
 }

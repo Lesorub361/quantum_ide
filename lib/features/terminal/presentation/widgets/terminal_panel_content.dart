@@ -2509,10 +2509,10 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
   }
 
   Widget _buildProblemsView(EditorState state) {
-    final workspacePath = ref.read(workspaceProvider).currentPath;
+    final workspacePath = ref.read(workspaceProvider).currentPath ?? '';
     final allDiagnostics = <String, List<CodeDiagnostic>>{};
     state.allDiagnostics.forEach((filePath, diags) {
-      if (workspacePath != null && filePath.startsWith(workspacePath)) {
+      if (PathMapper.isInWorkspace(filePath, workspacePath)) {
         allDiagnostics[filePath] = diags;
       }
     });

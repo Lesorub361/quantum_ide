@@ -4,6 +4,12 @@ enum CodeDiagnosticSeverity {
   hint,
 }
 
+enum DiagnosticSource {
+  fast,
+  lsp,
+  analysis,
+}
+
 /// Диапазон внутри одной строки (нумерация с нуля).
 class CodeLineRange {
   final int index;

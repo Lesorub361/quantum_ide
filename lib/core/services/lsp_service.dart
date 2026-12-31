@@ -470,7 +470,9 @@ class LspService {
   }
 
   void _handleDiagnostics(Map<String, dynamic> params) {
-    final uriStr = params['uri'] as String;
+    final uriStr = params['uri'];
+    final rawList = params['diagnostics'];
+    if (uriStr is! String || rawList is! List) return;
     final guestUri = Uri.parse(uriStr);
     final guestPath = guestUri.toFilePath();
 
@@ -481,30 +483,48 @@ class LspService {
       activeWorkspacePath: activeProjectPath,
     );
 
-    final diagnosticsJson = params['diagnostics'] as List;
-    final cappedJson =
-        diagnosticsJson.length > 100 ? diagnosticsJson.take(100) : diagnosticsJson;
+    final cappedJson = rawList.length > 200 ? rawList.take(200) : rawList;
 
     _lastRawDiagnostics[hostPath] = [
       for (final item in cappedJson)
         if (item is Map) Map<String, dynamic>.from(item),
     ];
 
-    final diagnostics = cappedJson.map((d) {
-      final start = d['range']['start'];
-      final end = d['range']['end'];
-      final severity = d['severity'] as int;
+    final diagnostics = <CodeDiagnostic>[];
+    for (final d in cappedJson) {
+      if (d is! Map) continue;
+      final range = d['range'];
+      if (range is! Map) continue;
+      final start = range['start'];
+      final end = range['end'];
+      if (start is! Map || end is! Map) continue;
 
-      return CodeDiagnostic(
+      final startLine = ((start['line'] as num?)?.toInt() ?? 0).clamp(0, 1 << 30);
+      final endLine = ((end['line'] as num?)?.toInt() ?? startLine).clamp(0, 1 << 30);
+      final startChar = ((start['character'] as num?)?.toInt() ?? 0).clamp(0, 1 << 30);
+      var endChar = ((end['character'] as num?)?.toInt() ?? startChar + 1).clamp(0, 1 << 30);
+      // CodeLineRange is single-line: when a diagnostic spans multiple lines,
+      // `end.character` belongs to `endLine` and can be smaller than `startChar`.
+      if (endLine != startLine || endChar <= startChar) {
+        endChar = startChar + 1;
+      }
+
+      // LSP `severity` is optional (1=Error, 2=Warning, 3=Info, 4=Hint).
+      final rawSeverity = d['severity'];
+      final severity = rawSeverity is num ? rawSeverity.toInt() : 3;
+      final message = d['message']?.toString() ?? '';
+      if (message.isEmpty) continue;
+
+      diagnostics.add(CodeDiagnostic(
         range: CodeLineRange(
-          index: start['line'] as int,
-          start: start['character'] as int,
-          end: end['character'] as int,
+          index: startLine,
+          start: startChar,
+          end: endChar,
         ),
-        message: d['message'] as String,
+        message: message,
         severity: _mapSeverity(severity),
-      );
-    }).toList();
+      ));
+    }
 
     final normalizedHostPath = p.normalize(hostPath);
     _cachedDiagnostics[normalizedHostPath] = diagnostics;

@@ -8,6 +8,29 @@ class PathMapper {
 
   static bool get _isMobile => Platform.isAndroid || Platform.isIOS;
 
+  /// Normalizes a path for cross-service comparisons (handling Android's
+  /// `/data/data/` vs `/data/user/0/` alias).
+  static String normalizeForComparison(String path) {
+    final norm = p.normalize(path);
+    if (Platform.isAndroid) {
+      return norm.replaceFirst('/data/data/', '/data/user/0/');
+    }
+    return norm;
+  }
+
+  /// Returns true when [path] is equal to or strictly inside [workspacePath].
+  /// Returns false if either path is empty.
+  static bool isInWorkspace(String path, String workspacePath) {
+    if (path.isEmpty || workspacePath.isEmpty) return false;
+    final normPath = normalizeForComparison(path);
+    final normWorkspace = normalizeForComparison(workspacePath);
+    if (normPath == normWorkspace) return true;
+    final prefix = normWorkspace.endsWith(p.separator)
+        ? normWorkspace
+        : '$normWorkspace${p.separator}';
+    return normPath.startsWith(prefix);
+  }
+
   static String? _rebase(String path, String from, String to) =>
       path.startsWith(from) ? p.join(to, p.relative(path, from: from)) : null;
 

@@ -15,6 +15,7 @@ import 'package:quantum_ide/core/services/workspace_service.dart';
 import 'package:quantum_ide/core/services/system_stats_service.dart';
 import 'package:quantum_ide/l10n/app_localizations.dart';
 import 'package:quantum_ide/core/models/code_diagnostic.dart';
+import 'package:quantum_ide/core/utils/path_mapper.dart';
 import 'package:quantum_ide/core/utils/file_icon_helper.dart';
 import 'package:quantum_ide/core/services/build_progress_tracker.dart';
 import 'package:quantum_ide/features/terminal/presentation/widgets/build_completion_dialog.dart';
@@ -260,7 +261,7 @@ class StatusBar extends ConsumerWidget {
     int warnings = 0;
     int hints = 0;
     allDiagnostics.forEach((filePath, list) {
-      if (workspacePath.isEmpty || filePath.startsWith(workspacePath)) {
+      if (PathMapper.isInWorkspace(filePath, workspacePath)) {
         for (final diag in list) {
           switch (diag.severity) {
             case CodeDiagnosticSeverity.error:
