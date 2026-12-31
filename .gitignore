@@ -85,3 +85,5 @@ android/build/
 rust/*/target/
 packages/*/pubspec.lock
 
+
+local.properties

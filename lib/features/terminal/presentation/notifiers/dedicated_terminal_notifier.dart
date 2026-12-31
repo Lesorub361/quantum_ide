@@ -15,6 +15,9 @@ import '../../../../core/services/live_telemetry_service.dart';
 import 'terminal_tabs_notifier.dart';
 import '../../engine/terminal_output_pipe.dart';
 import '../../../../core/services/build_progress_tracker.dart';
+import '../../../../core/services/build_diagnostics_service.dart';
+import '../../../../core/models/code_diagnostic.dart';
+import '../../../editor/presentation/notifiers/editor_notifier.dart';
 
 enum DedicatedTerminalType { run, build, appLogs }
 
@@ -32,8 +35,28 @@ class DedicatedTerminalState {
 
 class DedicatedTerminalNotifier extends StateNotifier<DedicatedTerminalState> {
   final Ref _ref;
+  final BuildDiagnosticsService _buildDiagnostics = BuildDiagnosticsService();
+  Timer? _buildDiagFlushTimer;
 
   DedicatedTerminalNotifier(this._ref) : super(DedicatedTerminalState());
+
+  void _scheduleBuildDiagnosticsFlush() {
+    _buildDiagFlushTimer?.cancel();
+    _buildDiagFlushTimer = Timer(const Duration(milliseconds: 350), () {
+      final workspacePath = _ref.read(workspaceProvider).currentPath;
+      if (workspacePath == null || workspacePath.isEmpty) return;
+      final appDir = _ref.read(runtimeServiceProvider).appDirectory;
+      final diagsMap = _buildDiagnostics.toCodeDiagnosticsMap(
+        workspacePath: workspacePath,
+        appFilesDir: appDir,
+      );
+      _ref.read(editorProvider.notifier).updateDiagnosticsBatch(
+        diagsMap,
+        clearMissing: true,
+        source: DiagnosticSource.build,
+      );
+    });
+  }
 
   void sendCommand(
     DedicatedTerminalType type,
@@ -132,6 +155,13 @@ class DedicatedTerminalNotifier extends StateNotifier<DedicatedTerminalState> {
         lowerCmd.contains('appbundle');
     if (isBuildCmd) {
       LiveTelemetryService.instance.onBuildStarted(command);
+      _buildDiagnostics.clearDiagnostics();
+      _buildDiagFlushTimer?.cancel();
+      _ref.read(editorProvider.notifier).updateDiagnosticsBatch(
+        const {},
+        clearMissing: true,
+        source: DiagnosticSource.build,
+      );
     }
 
     if (interrupt) {
@@ -258,6 +288,8 @@ class DedicatedTerminalNotifier extends StateNotifier<DedicatedTerminalState> {
           BuildProgressTracker.instance.feed(text);
           if (type == DedicatedTerminalType.build || LiveTelemetryService.instance.isBuilding) {
             LiveTelemetryService.instance.appendBuildOutput(text);
+            _buildDiagnostics.parseGradleOutput(text);
+            _scheduleBuildDiagnosticsFlush();
             if (text.contains('✓ Built build/app/outputs/') ||
                 text.contains('✓ Built build/web') ||
                 text.contains('Built build/web') ||
@@ -339,6 +371,8 @@ class DedicatedTerminalNotifier extends StateNotifier<DedicatedTerminalState> {
 
   @override
   void dispose() {
+    _buildDiagFlushTimer?.cancel();
+    _buildDiagnostics.dispose();
     for (final session in state.sessions.values) {
       session?.ptyOutSubscription?.cancel();
       try {

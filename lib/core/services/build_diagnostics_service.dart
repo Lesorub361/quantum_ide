@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:path/path.dart' as p;
+import 'package:quantum_ide/core/models/code_diagnostic.dart';
+import 'package:quantum_ide/core/utils/path_mapper.dart';
+
 enum BuildErrorSeverity { error, warning, info }
 
 class BuildDiagnostic {
@@ -23,100 +27,189 @@ class BuildDiagnostic {
 }
 
 class BuildDiagnosticsService {
-  final StreamController<BuildDiagnostic> _diagnosticsController = StreamController.broadcast();
-  final List<BuildDiagnostic> _diagnostics = [];
+  static final RegExp _ansiRe = RegExp(r'\x1B\[[0-9;]*[A-Za-z]');
+  // Gradle / Java / C++ / GCC: /path/file.java:10:5: error: message
+  static final RegExp _gradleRe = RegExp(
+    r'([^\s:]+\.[A-Za-z0-9_]+):(\d+)(?::(\d+))?:\s*(error|warning|Error|Warning):\s*(.+)',
+  );
+  // Kotlin compiler (kotlinc): e: file:///path/Main.kt:12:5 message
+  static final RegExp _kotlinRe = RegExp(
+    r'^([ew]):\s+(?:file://)?([^\s:]+\.kts?):(\d+):(\d+)\s+(.+)',
+  );
+  // Dart / Flutter compiler: lib/main.dart:12:5: Error: ...
+  static final RegExp _dartBuildRe = RegExp(
+    r'^([^\s:]+\.dart):(\d+):(\d+):\s*(Error|Warning):\s*(.+)',
+  );
+  // Rust compiler arrow location: --> src/main.rs:12:5
+  static final RegExp _rustArrowRe = RegExp(
+    r'^\s*-->\s+([^\s:]+\.rs):(\d+):(\d+)',
+  );
 
-  Stream<BuildDiagnostic> get diagnosticsStream => _diagnosticsController.stream;
+  final StreamController<BuildDiagnostic> _diagnosticsController =
+      StreamController.broadcast();
+  final List<BuildDiagnostic> _diagnostics = [];
+  String? _pendingRustMessage;
+  BuildErrorSeverity _pendingRustSeverity = BuildErrorSeverity.error;
+
+  Stream<BuildDiagnostic> get diagnosticsStream =>
+      _diagnosticsController.stream;
   List<BuildDiagnostic> get diagnostics => List.unmodifiable(_diagnostics);
 
-  /// Parse gradle/flutter build output and extract diagnostics
+  /// Parses Gradle / Flutter / Dart / Kotlin / Rust build output and extracts diagnostics.
   void parseGradleOutput(String output) {
-    final lines = output.split('\n');
-    
-    for (int i = 0; i < lines.length; i++) {
-      final line = lines[i];
-      
-      // Parse gradle error format
-      if (line.contains('error:')) {
-        final parts = _parseGradleError(line);
-        if (parts != null) {
-          final diagnostic = BuildDiagnostic(
-            file: parts['file'] as String,
-            line: parts['line'] as int?,
-            column: parts['column'] as int?,
-            message: parts['message'] as String,
-            severity: BuildErrorSeverity.error,
-            code: 'GRADLE_ERROR',
-          );
-          _addDiagnostic(diagnostic);
-        }
-      }
-      
-      // Parse gradle warning format
-      if (line.contains('warning:')) {
-        final parts = _parseGradleWarning(line);
-        if (parts != null) {
-          final diagnostic = BuildDiagnostic(
-            file: parts['file'] as String,
-            line: parts['line'] as int?,
-            column: parts['column'] as int?,
-            message: parts['message'] as String,
-            severity: BuildErrorSeverity.warning,
-            code: 'GRADLE_WARNING',
-          );
-          _addDiagnostic(diagnostic);
-        }
-      }
+    final cleaned = output.replaceAll(_ansiRe, '');
+    final lines = cleaned.split(RegExp(r'\r?\n'));
 
-      // Parse Flutter specific errors
-      if (line.contains('FAILURE')) {
-        final suggestion = _suggestFixForError(line, i, lines);
-        final diagnostic = BuildDiagnostic(
-          file: 'BUILD',
-          line: null,
-          column: null,
-          message: line,
-          severity: BuildErrorSeverity.error,
-          suggestion: suggestion,
-          code: 'FLUTTER_BUILD_FAILURE',
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i].trimRight();
+      if (line.isEmpty) continue;
+
+      final trimmed = line.trimLeft();
+
+      // Rust compiler header (paired with the next `--> file:line:col` line)
+      if (trimmed.startsWith('error[') || trimmed.startsWith('error:')) {
+        _pendingRustMessage = trimmed;
+        _pendingRustSeverity = BuildErrorSeverity.error;
+      } else if (trimmed.startsWith('warning:')) {
+        _pendingRustMessage = trimmed;
+        _pendingRustSeverity = BuildErrorSeverity.warning;
+      }
+      final rustMatch = _rustArrowRe.firstMatch(line);
+      if (rustMatch != null && _pendingRustMessage != null) {
+        _addDiagnostic(
+          BuildDiagnostic(
+            file: rustMatch.group(1)!,
+            line: int.tryParse(rustMatch.group(2) ?? '1'),
+            column: int.tryParse(rustMatch.group(3) ?? '1'),
+            message: _pendingRustMessage!,
+            severity: _pendingRustSeverity,
+            code: 'RUST_DIAG',
+          ),
         );
-        _addDiagnostic(diagnostic);
+        _pendingRustMessage = null;
+        continue;
+      }
+
+      // Kotlin compiler format
+      final ktMatch = _kotlinRe.firstMatch(trimmed);
+      if (ktMatch != null) {
+        final sev = ktMatch.group(1) == 'w'
+            ? BuildErrorSeverity.warning
+            : BuildErrorSeverity.error;
+        _addDiagnostic(
+          BuildDiagnostic(
+            file: ktMatch.group(2)!,
+            line: int.tryParse(ktMatch.group(3) ?? '1'),
+            column: int.tryParse(ktMatch.group(4) ?? '1'),
+            message: ktMatch.group(5)!,
+            severity: sev,
+            code: sev == BuildErrorSeverity.error
+                ? 'KOTLIN_ERROR'
+                : 'KOTLIN_WARNING',
+          ),
+        );
+        continue;
+      }
+
+      // Dart/Flutter build format
+      final dartMatch = _dartBuildRe.firstMatch(trimmed);
+      if (dartMatch != null) {
+        final sev = dartMatch.group(4)!.toLowerCase() == 'warning'
+            ? BuildErrorSeverity.warning
+            : BuildErrorSeverity.error;
+        _addDiagnostic(
+          BuildDiagnostic(
+            file: dartMatch.group(1)!,
+            line: int.tryParse(dartMatch.group(2) ?? '1'),
+            column: int.tryParse(dartMatch.group(3) ?? '1'),
+            message: dartMatch.group(5)!,
+            severity: sev,
+            code: 'DART_BUILD',
+          ),
+        );
+        continue;
+      }
+
+      // Gradle / Java / C++ / generic colon format
+      final gradleMatch = _gradleRe.firstMatch(line);
+      if (gradleMatch != null) {
+        final sevStr = gradleMatch.group(4)!.toLowerCase();
+        final sev = sevStr == 'warning'
+            ? BuildErrorSeverity.warning
+            : BuildErrorSeverity.error;
+        _addDiagnostic(
+          BuildDiagnostic(
+            file: gradleMatch.group(1)!,
+            line: int.tryParse(gradleMatch.group(2) ?? '1'),
+            column: int.tryParse(gradleMatch.group(3) ?? '1'),
+            message: gradleMatch.group(5)!,
+            severity: sev,
+            code: sev == BuildErrorSeverity.error
+                ? 'GRADLE_ERROR'
+                : 'GRADLE_WARNING',
+          ),
+        );
+        continue;
+      }
+
+      // General Flutter/Gradle build failure line
+      if (line.contains('FAILURE:')) {
+        _addDiagnostic(
+          BuildDiagnostic(
+            file: 'BUILD',
+            line: null,
+            column: null,
+            message: trimmed,
+            severity: BuildErrorSeverity.error,
+            suggestion: _suggestFixForError(trimmed),
+            code: 'BUILD_FAILURE',
+          ),
+        );
       }
     }
   }
 
-  Map<String, dynamic>? _parseGradleError(String line) {
-    // Example: "/path/to/file.java:10:5: error: cannot find symbol"
-    final regex = RegExp(r'(\S+):(\d+):(\d+):\s*error:\s*(.+)');
-    final match = regex.firstMatch(line);
-    
-    if (match != null) {
-      return {
-        'file': match.group(1),
-        'line': int.tryParse(match.group(2) ?? '0'),
-        'column': int.tryParse(match.group(3) ?? '0'),
-        'message': match.group(4),
+  /// Converts collected build diagnostics into a file-keyed [CodeDiagnostic] map
+  /// suitable for `EditorNotifier.updateDiagnosticsBatch(..., source: DiagnosticSource.build)`.
+  Map<String, List<CodeDiagnostic>> toCodeDiagnosticsMap({
+    required String workspacePath,
+    required String appFilesDir,
+  }) {
+    final map = <String, List<CodeDiagnostic>>{};
+    for (final d in _diagnostics) {
+      if (d.file == 'BUILD' || d.line == null) continue;
+      final resolved = p.isAbsolute(d.file)
+          ? PathMapper.mapToHost(
+              d.file,
+              appFilesDir,
+              activeWorkspacePath: workspacePath,
+            )
+          : p.normalize(p.join(workspacePath, d.file));
+      if (!PathMapper.isInWorkspace(resolved, workspacePath)) continue;
+
+      final lineIdx = ((d.line ?? 1) - 1).clamp(0, 1 << 30);
+      final colIdx = ((d.column ?? 1) - 1).clamp(0, 1 << 30);
+      final severity = switch (d.severity) {
+        BuildErrorSeverity.error => CodeDiagnosticSeverity.error,
+        BuildErrorSeverity.warning => CodeDiagnosticSeverity.warning,
+        BuildErrorSeverity.info => CodeDiagnosticSeverity.hint,
       };
+      map.putIfAbsent(resolved, () => []).add(
+        CodeDiagnostic(
+          range: CodeLineRange(
+            index: lineIdx,
+            start: colIdx,
+            end: colIdx + 1,
+          ),
+          message: d.message,
+          severity: severity,
+        ),
+      );
     }
-    return null;
+    return map;
   }
 
-  Map<String, dynamic>? _parseGradleWarning(String line) {
-    final regex = RegExp(r'(\S+):(\d+):(\d+):\s*warning:\s*(.+)');
-    final match = regex.firstMatch(line);
-    
-    if (match != null) {
-      return {
-        'file': match.group(1),
-        'line': int.tryParse(match.group(2) ?? '0'),
-        'column': int.tryParse(match.group(3) ?? '0'),
-        'message': match.group(4),
-      };
-    }
-    return null;
-  }
-
-  String? _suggestFixForError(String line, int lineIndex, List<String> allLines) {
+  String? _suggestFixForError(String line) {
     if (line.contains('AAPT2')) {
       return 'Try running: flutter clean && flutter pub get && flutter build apk';
     }
@@ -130,24 +223,29 @@ class BuildDiagnosticsService {
       return 'Verify Android SDK is properly installed and ANDROID_SDK_ROOT is set.';
     }
     if (line.contains('NDK')) {
-      return 'Verify Android NDK is installed or use --no-c-option in build command.';
+      return 'Verify Android NDK is installed or check native library configuration.';
     }
     return null;
   }
 
   void _addDiagnostic(BuildDiagnostic diagnostic) {
-    // Avoid duplicates
-    if (!_diagnostics.any((d) => 
-        d.file == diagnostic.file && 
-        d.line == diagnostic.line && 
-        d.message == diagnostic.message)) {
+    if (_diagnostics.length >= 200) return;
+    if (!_diagnostics.any(
+      (d) =>
+          d.file == diagnostic.file &&
+          d.line == diagnostic.line &&
+          d.message == diagnostic.message,
+    )) {
       _diagnostics.add(diagnostic);
-      _diagnosticsController.add(diagnostic);
+      if (!_diagnosticsController.isClosed) {
+        _diagnosticsController.add(diagnostic);
+      }
     }
   }
 
   void clearDiagnostics() {
     _diagnostics.clear();
+    _pendingRustMessage = null;
   }
 
   void dispose() {

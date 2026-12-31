@@ -28,20 +28,26 @@ class StatusBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final editorState = ref.watch(editorProvider);
+    final activeFile = ref.watch(
+      editorProvider.select(
+        (s) => s.openFiles.isNotEmpty &&
+                s.activeTabIndex >= 0 &&
+                s.activeTabIndex < s.openFiles.length
+            ? s.openFiles[s.activeTabIndex]
+            : null,
+      ),
+    );
+    final allDiagnostics = ref.watch(
+      editorProvider.select((s) => s.allDiagnostics),
+    );
     final gitState = ref.watch(gitProvider);
     final scheme = Theme.of(context).colorScheme;
 
-    final activeFile =
-        editorState.openFiles.isNotEmpty &&
-            editorState.activeTabIndex >= 0 &&
-            editorState.activeTabIndex < editorState.openFiles.length
-        ? editorState.openFiles[editorState.activeTabIndex]
-        : null;
-
-    final workspacePath = ref.watch(workspaceProvider).currentPath ?? '';
+    final workspacePath = ref.watch(
+      workspaceProvider.select((s) => s.currentPath ?? ''),
+    );
     final (errorsCount, warningsCount, hintsCount) = _getDiagnosticsCounts(
-      editorState.allDiagnostics,
+      allDiagnostics,
       workspacePath,
     );
 

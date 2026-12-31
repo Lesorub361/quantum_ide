@@ -130,6 +130,7 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
     DiagnosticSource.fast: {},
     DiagnosticSource.lsp: {},
     DiagnosticSource.analysis: {},
+    DiagnosticSource.build: {},
   };
   /// Maps normalized comparison key -> display file path.
   final Map<String, String> _canonicalDiagPaths = {};
@@ -691,6 +692,7 @@ class EditorNotifier extends StateNotifier<EditorState> with WidgetsBindingObser
     for (final source in const [
       DiagnosticSource.lsp,
       DiagnosticSource.analysis,
+      DiagnosticSource.build,
       DiagnosticSource.fast,
     ]) {
       final list = _diagnosticsBySource[source]?[normKey];

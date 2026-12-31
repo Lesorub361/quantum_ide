@@ -272,7 +272,18 @@ class _ProblemsPanelState extends ConsumerState<ProblemsPanel> {
             break;
         }
       }
-      final filtered = _filter == null ? list : list.where((d) => d.severity == _filter).toList();
+    });
+
+    // By default (when no explicit filter pill is selected), hide noisy `info`
+    // hints if errors or warnings exist so critical issues stay front and center.
+    final hideHintsByDefault = _filter == null && (errors > 0 || warnings > 0);
+    allDiagnostics.forEach((filePath, list) {
+      if (list.isEmpty || !PathMapper.isInWorkspace(filePath, workspaceRoot)) return;
+      final filtered = _filter == null
+          ? (hideHintsByDefault
+              ? list.where((d) => d.severity != CodeDiagnosticSeverity.hint).toList()
+              : list)
+          : list.where((d) => d.severity == _filter).toList();
       if (filtered.isNotEmpty) {
         diagnosticsMap[filePath] = List<CodeDiagnostic>.from(filtered)
           ..sort((a, b) {
@@ -420,7 +431,7 @@ class _ProblemsPanelState extends ConsumerState<ProblemsPanel> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
             children: [
-              _pill('Все', total, null, Colors.white70),
+              _pill(errors + warnings > 0 ? 'Важные' : 'Все', errors + warnings > 0 ? errors + warnings : total, null, Colors.white70),
               _pill('Ошибки', errors, CodeDiagnosticSeverity.error, const Color(0xFFFF6B6B)),
               _pill('Предупр.', warnings, CodeDiagnosticSeverity.warning, Colors.amberAccent),
               _pill('Инфо', hints, CodeDiagnosticSeverity.hint, Colors.cyanAccent),

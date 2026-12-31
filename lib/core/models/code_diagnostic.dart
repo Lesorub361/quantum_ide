@@ -8,6 +8,7 @@ enum DiagnosticSource {
   fast,
   lsp,
   analysis,
+  build,
 }
 
 /// Диапазон внутри одной строки (нумерация с нуля).

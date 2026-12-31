@@ -796,18 +796,22 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
       case PanelTab.problems:
         return Consumer(
           key: const ValueKey('problems'),
-          builder: (context, ref, _) =>
-              _buildProblemsView(ref.watch(editorProvider)),
+          builder: (context, ref, _) => _buildProblemsView(
+            ref.watch(editorProvider.select((s) => s.allDiagnostics)),
+          ),
         );
       case PanelTab.git:
         return _buildGitView();
       case PanelTab.debug:
         return const DebuggerPanel(key: ValueKey('debug'));
       case PanelTab.deviceMirror:
-        return DeviceMirrorPanel(
-          key: const ValueKey('deviceMirror'),
-          isActive: isCurrent,
-        );
+        // Unload heavy screen-mirror widget when another tab is active to save RAM.
+        return isCurrent
+            ? DeviceMirrorPanel(
+                key: const ValueKey('deviceMirror'),
+                isActive: true,
+              )
+            : const SizedBox.shrink();
       case PanelTab.aiAgent:
         return const QuantumAiAgentPanel(key: ValueKey('aiAgent'));
     }
@@ -2508,10 +2512,10 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
     );
   }
 
-  Widget _buildProblemsView(EditorState state) {
+  Widget _buildProblemsView(Map<String, List<CodeDiagnostic>> rawDiagnostics) {
     final workspacePath = ref.read(workspaceProvider).currentPath ?? '';
     final allDiagnostics = <String, List<CodeDiagnostic>>{};
-    state.allDiagnostics.forEach((filePath, diags) {
+    rawDiagnostics.forEach((filePath, diags) {
       if (PathMapper.isInWorkspace(filePath, workspacePath)) {
         allDiagnostics[filePath] = diags;
       }
@@ -2541,10 +2545,17 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
 
     final l10n = AppLocalizations.of(context)!;
 
-    // Flatten and filter diagnostics into a sleek compact list
+    // Flatten and filter diagnostics into a sleek compact list.
+    // By default (filter 0), hide noisy `info` hints when errors or warnings exist
+    // so urgent problems are always visible without scrolling past style hints.
+    final hideHintsByDefault =
+        _problemsSeverityFilter == 0 && (totalErrors > 0 || totalWarnings > 0);
     final flatEntries = <MapEntry<String, CodeDiagnostic>>[];
     allDiagnostics.forEach((filePath, diags) {
       for (final d in diags) {
+        if (hideHintsByDefault && d.severity == CodeDiagnosticSeverity.hint) {
+          continue;
+        }
         if (_problemsSeverityFilter == 1 &&
             d.severity != CodeDiagnosticSeverity.error)
           continue;
