@@ -1730,4 +1730,215 @@ mod tests {
         assert_eq!(res.diagnostics.len(), 1);
         assert!(res.diagnostics[0].message.contains("does_not_exist.dart"));
     }
+
+    #[test]
+    fn find_unreachable_dart_files_respects_imports_and_finds_dead() {
+        let dir = std::env::temp_dir().join("qc_reachability_test");
+        let _ = std::fs::remove_dir_all(&dir);
+        let lib = dir.join("lib");
+        std::fs::create_dir_all(&lib).unwrap();
+        std::fs::write(dir.join("pubspec.yaml"), "name: demo_pkg\n").unwrap();
+        std::fs::write(lib.join("main.dart"), "import 'package:demo_pkg/live.dart';\n").unwrap();
+        std::fs::write(lib.join("live.dart"), "void live() {}\n").unwrap();
+        std::fs::write(lib.join("dead.dart"), "void dead() {}\n").unwrap();
+        let dead = super::find_unreachable_dart_files(dir.to_str().unwrap());
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(dead, vec!["lib/dead.dart".to_string()]);
+    }
+
+    #[test]
+    fn summarize_flutter_analyze_groups_errors_and_detects_riverpod_mismatch() {
+        let raw = "\
+  error • Undefined name 'state'. • lib/a.dart:10:5 • undefined_identifier\n\
+  error • The function 'StateNotifierProvider' isn't defined. • lib/a.dart:20:5 • undefined_function\n\
+  warning • Unused import. • lib/b.dart:1:8 • unused_import\n\
+   info • Prefer const. • lib/c.dart:5:5 • prefer_const_constructors\n";
+        let summary = super::summarize_flutter_analyze(raw);
+        assert!(summary.contains("errors: 2"));
+        assert!(summary.contains("warnings: 1"));
+        assert!(summary.contains("infos: 1"));
+        assert!(summary.contains("Riverpod 2/3 mismatch"));
+        assert!(summary.contains("lib/a.dart"));
+    }
+}
+
+/// Computes Dart files under `<workspace>/lib` that are unreachable from `lib/main.dart`,
+/// following relative imports, `package:<pkg_name>/` imports, `export`, and `part` directives.
+pub fn find_unreachable_dart_files(workspace: &str) -> Vec<String> {
+    use std::collections::{HashMap, HashSet, VecDeque};
+
+    let root = Path::new(workspace);
+    let lib_dir = root.join("lib");
+    let main_file = lib_dir.join("main.dart");
+    if !lib_dir.is_dir() || !main_file.is_file() {
+        return Vec::new();
+    }
+
+    // Read package name from pubspec.yaml if present.
+    let pkg_name = fs::read_to_string(root.join("pubspec.yaml"))
+        .ok()
+        .and_then(|txt| {
+            txt.lines().find_map(|line| {
+                line.strip_prefix("name:")
+                    .map(|v| v.trim().trim_matches('"').trim_matches('\'').to_string())
+            })
+        });
+    let pkg_prefix = pkg_name.map(|n| format!("package:{n}/"));
+
+    let mut files: HashMap<String, String> = HashMap::new();
+    for entry in WalkBuilder::new(&lib_dir).hidden(false).build().flatten() {
+        let p = entry.path();
+        if p.is_file() && p.extension().and_then(|e| e.to_str()) == Some("dart") {
+            if let Ok(rel) = p.strip_prefix(root) {
+                let rel_str = rel.to_string_lossy().replace('\\', "/");
+                if let Ok(src) = fs::read_to_string(p) {
+                    files.insert(rel_str, src);
+                }
+            }
+        }
+    }
+
+    let resolve_uri = |src_rel: &str, uri: &str| -> Option<String> {
+        if let Some(prefix) = &pkg_prefix {
+            if let Some(rest) = uri.strip_prefix(prefix.as_str()) {
+                let cand = format!("lib/{rest}");
+                return files.contains_key(&cand).then_some(cand);
+            }
+        }
+        if uri.starts_with("dart:") || uri.starts_with("package:") {
+            return None;
+        }
+        let src_dir = Path::new(src_rel).parent()?;
+        let mut parts: Vec<&str> = Vec::new();
+        let joined = src_dir.join(uri);
+        for comp in joined.components() {
+            match comp {
+                std::path::Component::CurDir => {}
+                std::path::Component::ParentDir => {
+                    parts.pop();
+                }
+                std::path::Component::Normal(s) => {
+                    if let Some(st) = s.to_str() {
+                        parts.push(st);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let cand = parts.join("/");
+        files.contains_key(&cand).then_some(cand)
+    };
+
+    let mut visited: HashSet<String> = HashSet::new();
+    let mut queue: VecDeque<String> = VecDeque::new();
+    visited.insert("lib/main.dart".to_string());
+    queue.push_back("lib/main.dart".to_string());
+
+    while let Some(cur) = queue.pop_front() {
+        let Some(src) = files.get(&cur) else {
+            continue;
+        };
+        for line in src.lines() {
+            let trimmed = line.trim();
+            if !(trimmed.starts_with("import ")
+                || trimmed.starts_with("export ")
+                || trimmed.starts_with("part ")
+                || trimmed.contains("dart.library."))
+            {
+                continue;
+            }
+            let bytes = trimmed.as_bytes();
+            let mut i = 0usize;
+            while i < bytes.len() {
+                if matches!(bytes[i], b'\'' | b'"') {
+                    let q = bytes[i];
+                    if let Some(end_off) = bytes[i + 1..].iter().position(|b| *b == q) {
+                        let uri = &trimmed[i + 1..i + 1 + end_off];
+                        if uri.ends_with(".dart") {
+                            if let Some(target) = resolve_uri(&cur, uri) {
+                                if visited.insert(target.clone()) {
+                                    queue.push_back(target);
+                                }
+                            }
+                        }
+                        i += 1 + end_off + 1;
+                        continue;
+                    }
+                }
+                i += 1;
+            }
+        }
+    }
+
+    let mut dead: Vec<String> = files
+        .into_keys()
+        .filter(|k| !visited.contains(k))
+        .collect();
+    dead.sort();
+    dead
+}
+
+/// Condenses raw `flutter analyze` / `dart analyze` output into a compact,
+/// agent-friendly summary grouped by error code and file (saving context tokens).
+pub fn summarize_flutter_analyze(raw_output: &str) -> String {
+    let mut errors = 0usize;
+    let mut warnings = 0usize;
+    let mut infos = 0usize;
+    let mut by_code: HashMap<String, usize> = HashMap::new();
+    let mut by_file: HashMap<String, usize> = HashMap::new();
+    let mut riverpod_hint = false;
+
+    for line in raw_output.lines() {
+        let trimmed = line.trim_start();
+        let is_err = trimmed.starts_with("error •");
+        let is_warn = trimmed.starts_with("warning •");
+        let is_info = trimmed.starts_with("info •");
+        if !(is_err || is_warn || is_info) {
+            continue;
+        }
+        if is_err {
+            errors += 1;
+            if trimmed.contains("StateNotifierProvider")
+                || trimmed.contains("ChangeNotifierProvider")
+                || trimmed.contains("flutter_riverpod/legacy.dart")
+            {
+                riverpod_hint = true;
+            }
+        } else if is_warn {
+            warnings += 1;
+        } else {
+            infos += 1;
+        }
+        let parts: Vec<&str> = trimmed.split(" • ").collect();
+        if is_err && parts.len() >= 4 {
+            let loc = parts[2].split(':').next().unwrap_or(parts[2]).to_string();
+            let code = parts[3].trim().to_string();
+            *by_file.entry(loc).or_insert(0) += 1;
+            *by_code.entry(code).or_insert(0) += 1;
+        }
+    }
+
+    let mut out = format!("Analyze summary: errors: {errors}, warnings: {warnings}, infos: {infos}\n");
+    if riverpod_hint {
+        out.push_str(
+            "Hint: Riverpod 2/3 mismatch detected (keep flutter_riverpod: ^2.6.1 or migrate deliberately).\n",
+        );
+    }
+    if !by_code.is_empty() {
+        let mut codes: Vec<(String, usize)> = by_code.into_iter().collect();
+        codes.sort_by(|a, b| b.1.cmp(&a.1));
+        out.push_str("Top error codes:\n");
+        for (code, cnt) in codes.into_iter().take(8) {
+            out.push_str(&format!("  {cnt}x {code}\n"));
+        }
+    }
+    if !by_file.is_empty() {
+        let mut files: Vec<(String, usize)> = by_file.into_iter().collect();
+        files.sort_by(|a, b| b.1.cmp(&a.1));
+        out.push_str("Top files:\n");
+        for (f, cnt) in files.into_iter().take(8) {
+            out.push_str(&format!("  {cnt}x {f}\n"));
+        }
+    }
+    out
 }

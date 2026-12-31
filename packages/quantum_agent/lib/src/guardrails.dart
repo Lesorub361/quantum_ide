@@ -68,14 +68,24 @@ class Guardrails {
   var _blocks = 0;
   var _sinceProgress = 0;
 
-  /// Canonical signature: tool name + arguments with sorted keys and
-  /// normalised whitespace.
+  /// Canonical signature: tool name + arguments with sorted, alias-normalized
+  /// keys and normalised whitespace so `start_line` and `startLine` collide.
   static String signature(String name, Map<String, Object?> args) {
-    final keys = args.keys.toList()..sort();
-    final parts = [
-      for (final k in keys)
-        '$k=${args[k].toString().replaceAll(RegExp(r'\s+'), ' ').trim()}',
-    ];
+    String normKey(String k) => switch (k) {
+      'start_line' => 'startLine',
+      'end_line' => 'endLine',
+      'file_path' || 'path' => 'filePath',
+      _ => k,
+    };
+    final normalized = <String, String>{};
+    for (final e in args.entries) {
+      normalized[normKey(e.key)] = e.value
+          .toString()
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+    }
+    final keys = normalized.keys.toList()..sort();
+    final parts = [for (final k in keys) '$k=${normalized[k]}'];
     return '$name(${parts.join('&')})';
   }
 
@@ -216,6 +226,12 @@ class Guardrails {
         'Change strategy now: try a different tool, read the exact error with '
         'verbose output, or ask the user. Do not run more variations of the '
         'same search.',
+      );
+    }
+    if (_sinceProgress >= noProgressAt * 3) {
+      return GuardEscalate(
+        'Agent made $_sinceProgress calls without progress or a successful '
+        'change. Stopping loop so the user can review or adjust the task.',
       );
     }
     if (_sinceProgress > 0 && _sinceProgress % noProgressAt == 0) {

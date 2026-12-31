@@ -777,24 +777,8 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     });
   }
 
-  static String _redactExportSecrets(String text) {
-    if (text.isEmpty) return text;
-    return text
-        .replaceAll(
-          RegExp(r'gh[pousr]_[A-Za-z0-9_]{16,}'),
-          '[REDACTED_GITHUB_TOKEN]',
-        )
-        .replaceAll(
-          RegExp(r'github_pat_[A-Za-z0-9_]{20,}'),
-          '[REDACTED_GITHUB_TOKEN]',
-        )
-        .replaceAll(RegExp(r'sk-[A-Za-z0-9_-]{16,}'), '[REDACTED_API_KEY]')
-        .replaceAll(RegExp(r'AIza[0-9A-Za-z_-]{20,}'), '[REDACTED_API_KEY]')
-        .replaceAllMapped(
-          RegExp(r'(https?://[^/\s:@]+:)([^/\s@]+)(@)'),
-          (m) => '${m[1]}[REDACTED]${m[3]}',
-        );
-  }
+  static String _redactExportSecrets(String text) =>
+      RoxumAgenticTools.redactSecrets(text);
 
   Future<void> _copyFullChatToClipboard(
     RoxumChatSession session, {

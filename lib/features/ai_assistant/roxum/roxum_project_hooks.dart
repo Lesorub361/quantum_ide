@@ -309,13 +309,24 @@ class RoxumProjectHooks extends qa.AgentHooks {
         final res = await runShellCommand!(cmd).timeout(
           const Duration(seconds: 20),
         );
-        final trimmed = res.output.trim();
-        final shortOut = trimmed.length > 240
-            ? '${trimmed.substring(0, 240)}…'
-            : trimmed;
+        final cleaned = res.output
+            .replaceAll(
+              RegExp(
+                r'\s*Woah! You appear to be trying to run flutter as root\.[\s\S]*?(?:without superuser privileges\.|📎)\s*',
+              ),
+              ' ',
+            )
+            .trim();
+        final shortOut = cleaned.length > 240
+            ? '${cleaned.substring(0, 240)}…'
+            : cleaned;
+        final changedNote =
+            hook.id == 'auto-dart-format' && cleaned.contains('(1 changed)')
+                ? ' (line numbers may have shifted)'
+                : '';
         hookNotes.add(
           res.exitCode == 0
-              ? '[Hook:${hook.id} OK]${shortOut.isEmpty ? '' : ' $shortOut'}'
+              ? '[Hook:${hook.id} OK]$changedNote${shortOut.isEmpty ? '' : ' $shortOut'}'
               : '[Hook:${hook.id} exit=${res.exitCode}] $shortOut',
         );
       } catch (e) {

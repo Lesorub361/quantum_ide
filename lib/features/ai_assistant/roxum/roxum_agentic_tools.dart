@@ -1677,11 +1677,28 @@ class RoxumAgenticTools {
         case 'readFile':
         case 'read':
         case 'read_file':
-          return await _readFile(
-            (args['filePath'] ?? args['path'])?.toString() ?? '',
-            startLine: _parseInt(args['startLine'] ?? args['offset']),
-            endLine: _parseInt(args['endLine']),
-          );
+          {
+            final rawStart = args['startLine'] ?? args['start_line'] ?? args['offset'];
+            final rawEnd = args['endLine'] ?? args['end_line'];
+            final startLine = _parseInt(rawStart);
+            final endLine = _parseInt(rawEnd);
+            if ((rawStart != null && startLine == null) ||
+                (rawEnd != null && endLine == null)) {
+              return RoxumToolExecutionResult(
+                success: false,
+                output:
+                    'Invalid line range: startLine=$rawStart, endLine=$rawEnd. '
+                    'Pass integer values (e.g. startLine: 100, endLine: 160).',
+              );
+            }
+            return await _readFile(
+              (args['filePath'] ?? args['file_path'] ?? args['path'])
+                      ?.toString() ??
+                  '',
+              startLine: startLine,
+              endLine: endLine,
+            );
+          }
         case 'readFilesBatch':
           final list =
               (args['filePaths'] as List?)?.map((e) => e.toString()).toList() ??
@@ -1692,14 +1709,18 @@ class RoxumAgenticTools {
         case 'write':
         case 'write_file':
           return await _writeFile(
-            (args['filePath'] ?? args['path'])?.toString() ?? '',
+            (args['filePath'] ?? args['file_path'] ?? args['path'])
+                    ?.toString() ??
+                '',
             args['content']?.toString() ?? '',
           );
         case 'editFile':
         case 'edit':
         case 'edit_file':
           return await _editFile(
-            (args['filePath'] ?? args['path'])?.toString() ?? '',
+            (args['filePath'] ?? args['file_path'] ?? args['path'])
+                    ?.toString() ??
+                '',
             (args['oldText'] ?? args['oldString'] ?? args['old_string'])
                     ?.toString() ??
                 '',
@@ -5799,18 +5820,58 @@ fi
     }
     final header = exitCode == 0 ? '' : '[Exit code: $exitCode]\n';
     final failed = exitCode != 0;
+    final sanitized = sanitizeShellOutput(combined);
     return RoxumToolExecutionResult(
       // Build commands: a non-zero exit is a real failure — report it as
       // such so the agent loop/UI do not treat a broken build as success.
       // Other commands keep the lenient behaviour (grep/which/analyze exit
       // non-zero on "no matches"/lint findings without a tool crash).
       success: isBuild ? exitCode == 0 : exitCode != 124,
-      output: combined.trim().isEmpty
+      output: sanitized.trim().isEmpty
           ? '$header(command completed with exit code $exitCode and no output)'
           : (failed && isBuild
-                ? '$header[FAILURE]\n$combined'
-                : '$header$combined'),
+                ? '$header[FAILURE]\n$sanitized'
+                : '$header$sanitized'),
     );
+  }
+
+  /// Strips secrets (tokens/API keys/URL credentials) and noisy Flutter root
+  /// banners from command output before sending it back to an LLM.
+  static String sanitizeShellOutput(String text) {
+    if (text.isEmpty) return text;
+    var out = redactSecrets(text);
+    // Remove Flutter's multi-line "running as root" warning banner spam.
+    out = out.replaceAll(
+      RegExp(
+        r'\s*Woah! You appear to be trying to run flutter as root\.[\s\S]*?(?:without superuser privileges\.|📎)\s*',
+      ),
+      '\n',
+    );
+    return out.trim();
+  }
+
+  /// Redacts GitHub tokens, API keys, Bearer tokens, and embedded URL passwords.
+  static String redactSecrets(String text) {
+    if (text.isEmpty) return text;
+    return text
+        .replaceAll(
+          RegExp(r'gh[pousr]_[A-Za-z0-9_]{16,}'),
+          '[REDACTED_GITHUB_TOKEN]',
+        )
+        .replaceAll(
+          RegExp(r'github_pat_[A-Za-z0-9_]{20,}'),
+          '[REDACTED_GITHUB_TOKEN]',
+        )
+        .replaceAll(RegExp(r'sk-[A-Za-z0-9_-]{16,}'), '[REDACTED_API_KEY]')
+        .replaceAll(RegExp(r'AIza[0-9A-Za-z_-]{20,}'), '[REDACTED_API_KEY]')
+        .replaceAllMapped(
+          RegExp(r'(Bearer\s+)[A-Za-z0-9._\-]{16,}', caseSensitive: false),
+          (m) => '${m[1]}[REDACTED]',
+        )
+        .replaceAllMapped(
+          RegExp(r'(https?://[^/\s:@]+:)([^/\s@]+)(@)'),
+          (m) => '${m[1]}[REDACTED]${m[3]}',
+        );
   }
 
   Future<RoxumToolExecutionResult> _runRootShell(String command) async {
@@ -5868,10 +5929,11 @@ fi
           if (out.isNotEmpty) out,
           if (err.isNotEmpty) '[stderr]\n$err',
         ].join('\n');
+        final sanitized = sanitizeShellOutput(combined);
         return RoxumToolExecutionResult(
           success: res.exitCode == 0,
           output:
-              '[Privileged via sudo, exit=${res.exitCode}]\n${combined.isEmpty ? '(no output)' : combined}',
+              '[Privileged via sudo, exit=${res.exitCode}]\n${sanitized.isEmpty ? '(no output)' : sanitized}',
         );
       } catch (e) {
         return RoxumToolExecutionResult(
