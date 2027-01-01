@@ -37,19 +37,25 @@ class FallbackModel {
 class AgentEngine {
   AgentEngine({
     this.maxSteps = 30,
+    this.finishBudgetSteps = 0,
     this.maxContextChars = 100000,
     this.maxToolOutputChars = 8000,
     this.maxTokens,
     this.maxDuration,
     this.hooks,
     this.preserveCacheUntilBudget = false,
+    this.inactivityTimeout = const Duration(seconds: 90),
   });
 
   /// Optional safety net on model round-trips (`null` or `<= 0` = unlimited).
   /// Stagnation guardrails and user cancellation always remain active.
   final int? maxSteps;
+
+  /// Extra steps granted only when [hasPendingFixes] returns true at [maxSteps].
+  final int finishBudgetSteps;
   final int maxContextChars;
   final int maxToolOutputChars;
+  final Duration inactivityTimeout;
 
   /// Cumulative prompt+completion tokens allowed for one run (null = no cap).
   final int? maxTokens;
@@ -75,6 +81,7 @@ class AgentEngine {
     bool enableToolSearch = false,
     bool supportsVision = false,
     Future<String?> Function()? beforeFinish,
+    bool Function()? hasPendingFixes,
     required ConfirmationPolicy policy,
     required Future<ConfirmResult> Function(AgentTool tool, ToolCallInfo call)
     requestConfirmation,
@@ -146,9 +153,11 @@ class AgentEngine {
         maxSteps: maxSteps,
         maxTokens: maxTokens,
         maxDuration: maxDuration,
+        finishBudgetSteps: finishBudgetSteps,
       ),
       outputStore: qa.InMemoryOutputStore(),
       maxToolOutputChars: maxToolOutputChars,
+      inactivityTimeout: inactivityTimeout,
       hooks: hooks,
       followUpMessages: supportsVision
           ? (call, outcome) => _buildVisualFollowUps(call, outcome)
@@ -157,6 +166,7 @@ class AgentEngine {
           ? stripSyntheticVisualFollowUps
           : null,
       beforeFinish: beforeFinish,
+      hasPendingFixes: hasPendingFixes,
       reasoningEffort: params.reasoningEffort,
       confirm: (tool, call) async {
         final app = tool is AppToolAdapter
@@ -520,7 +530,8 @@ class AppToolAdapter extends qa.Tool {
   final AgentTool tool;
 
   static final _explore = RegExp(
-    r'^(read|grep|search|glob|list(?!Mcp)|find|ls|cat|tree|outline|get_?file)',
+    r'^(read|grep|search|glob|list(?!Mcp)|find|ls|cat|tree|outline|get_?file|'
+    r'web_?search|fetch_?web_?page|docs_?lookup)',
     caseSensitive: false,
   );
   static final _commandTool = RegExp(

@@ -2172,34 +2172,80 @@ class RoxumAgenticTools {
     );
   }
 
+  /// Walks upward from [targetPath] up to [workspacePath] looking for the
+  /// nearest project manifest (`pubspec.yaml`, `Cargo.toml`, or `tsconfig.json`)
+  /// so subprojects (e.g. `browser_app/lib/main.dart` inside a Rust workspace)
+  /// are analyzed with their own toolchain instead of the root project's.
+  static Future<String> resolveDiagnosticProjectRoot(
+    String? targetPath,
+    String workspacePath,
+  ) async {
+    final normRoot = p.normalize(workspacePath);
+    if (targetPath == null || targetPath.isEmpty) return normRoot;
+    var dir = p.normalize(
+      targetPath.endsWith(p.separator) ? targetPath : p.dirname(targetPath),
+    );
+    if (!p.isWithin(normRoot, dir) && dir != normRoot) return normRoot;
+    const manifests = ['pubspec.yaml', 'Cargo.toml', 'tsconfig.json'];
+    while (true) {
+      for (final m in manifests) {
+        if (await File(p.join(dir, m)).exists()) return dir;
+      }
+      if (dir == normRoot) break;
+      final parent = p.dirname(dir);
+      if (parent == dir) break;
+      dir = parent;
+    }
+    return normRoot;
+  }
+
   Future<RoxumToolExecutionResult> _getLspDiagnostics(String? filePath) async {
     final target = filePath != null && filePath.isNotEmpty
         ? _resolvePath(filePath)
         : null;
 
-    // Run real static analysis first when pubspec.yaml / tsconfig.json exists so
+    // Run real static analysis first in the nearest project root (supports
+    // nested Flutter/Rust/TS subprojects inside a polyglot workspace) so
     // unopened or freshly written files ALWAYS report accurate compiler errors.
     final runtime = _ref.read(runtimeServiceProvider);
-    final relTarget = target != null ? _relativePath(target) : '';
+    final projectRoot = await resolveDiagnosticProjectRoot(
+      target,
+      workspacePath,
+    );
+    final relTarget = target != null
+        ? p.relative(target, from: projectRoot).replaceAll('\\', '/')
+        : '';
     final safeTarget =
         relTarget.isNotEmpty &&
             relTarget != '.' &&
+            !relTarget.startsWith('..') &&
             !relTarget.contains(';') &&
             !relTarget.contains('`') &&
             !relTarget.contains(r'$')
         ? ' "$relTarget"'
         : '';
-    final pubspec = File(p.join(workspacePath, 'pubspec.yaml'));
-    final tsconfig = File(p.join(workspacePath, 'tsconfig.json'));
-    final cargoToml = File(p.join(workspacePath, 'Cargo.toml'));
+    final pubspec = File(p.join(projectRoot, 'pubspec.yaml'));
+    final tsconfig = File(p.join(projectRoot, 'tsconfig.json'));
+    final cargoToml = File(p.join(projectRoot, 'Cargo.toml'));
     final targetIsRust = target != null && target.toLowerCase().endsWith('.rs');
-    if (await cargoToml.exists() && (targetIsRust || !await pubspec.exists())) {
+    final targetIsDart = target != null && target.toLowerCase().endsWith('.dart');
+    if (await cargoToml.exists() &&
+        !targetIsDart &&
+        (targetIsRust || !await pubspec.exists())) {
       final res = await runtime.runCommandDetailed(
         'cargo check --message-format=short 2>&1',
-        workingDirectory: workspacePath,
+        workingDirectory: projectRoot,
         timeout: const Duration(seconds: 120),
       );
       final out = res.combined.trim();
+      if (out.toLowerCase().contains('command not found')) {
+        return const RoxumToolExecutionResult(
+          success: false,
+          output:
+              'cargo is not installed in this environment (cannot run cargo check). '
+              'Call checkEnvironment to inspect available toolchains or pass a Dart/TS file path.',
+        );
+      }
       final errCount = out
           .split('\n')
           .where((l) => RegExp(r'\berror(\[E\d+\])?:').hasMatch(l))
@@ -2223,7 +2269,7 @@ class RoxumAgenticTools {
         'else '
         '  flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings$safeTarget 2>&1; '
         'fi',
-        workingDirectory: workspacePath,
+        workingDirectory: projectRoot,
         timeout: const Duration(seconds: 75),
       );
       if (res.combined.trim().isNotEmpty) {
@@ -2261,7 +2307,7 @@ class RoxumAgenticTools {
     } else if (await tsconfig.exists()) {
       final res = await runtime.runCommandDetailed(
         'npx tsc --noEmit 2>&1',
-        workingDirectory: workspacePath,
+        workingDirectory: projectRoot,
         timeout: const Duration(seconds: 60),
       );
       final compact = res.combined;
@@ -5817,6 +5863,18 @@ fi
           '\n[Hint: Background processes started with "&" inside runCommand terminate as soon as runCommand exits. '
           'For static HTML screenshots call captureWebPreview(filePath: "index.html") directly (built-in server). '
           'For long-running dev servers use backgroundProcess(action: "start", command: "...").]';
+    }
+    final addedPackages =
+        exitCode == 0 &&
+        RegExp(
+          r'\b(?:flutter|dart)\s+pub\s+add\b|\bnpm\s+(?:install|i)\s+\S|\bcargo\s+add\s+\S',
+          caseSensitive: false,
+        ).hasMatch(command);
+    if (addedPackages) {
+      combined +=
+          '\n[Hint: Before writing code against newly added packages, call `docsLookup` '
+          'for the installed major version (e.g. checking breaking API changes in webview_flutter 4.x) '
+          'instead of guessing method names.]';
     }
     final header = exitCode == 0 ? '' : '[Exit code: $exitCode]\n';
     final failed = exitCode != 0;

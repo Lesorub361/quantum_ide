@@ -47,6 +47,8 @@ class Guardrails {
     this.repeatLimit = 2,
     this.stagnationNudgeAt = 4,
     this.stagnationBlockAt = 6,
+    this.searchNoNoveltyNudgeAt = 3,
+    this.searchNoNoveltyBlockAt = 5,
     this.maxConsecutiveBlocks = 3,
     this.noProgressAt = 12,
     this.repeatedErrorNudgeAt = 3,
@@ -57,16 +59,43 @@ class Guardrails {
   final int repeatLimit;
   final int stagnationNudgeAt;
   final int stagnationBlockAt;
+
+  /// Dedicated thresholds for web search loops where queries differ slightly
+  /// but keep returning the same URLs or low-relevance collision results.
+  final int searchNoNoveltyNudgeAt;
+  final int searchNoNoveltyBlockAt;
   final int maxConsecutiveBlocks;
   final int noProgressAt;
   final int repeatedErrorNudgeAt;
 
   final _history = <_Entry>[];
   final _seenResults = <int>{};
+  final _seenSearchUrls = <String>{};
   final _errorCounts = <String, int>{};
   var _stagnation = 0;
+  var _searchNoNovelty = 0;
   var _blocks = 0;
   var _sinceProgress = 0;
+
+  static final _searchToolRe = RegExp(
+    r'^(web_?search)$',
+    caseSensitive: false,
+  );
+  static final _urlRe = RegExp(r'https?://[^\s\)\]>"]+', caseSensitive: false);
+
+  /// True for web search tools tracked by URL-novelty stagnation detection.
+  static bool isSearchTool(String name) => _searchToolRe.hasMatch(name);
+
+  /// Extracts normalized URLs from a tool output (ignoring trailing punctuation).
+  static Set<String> extractUrls(String output) {
+    final urls = <String>{};
+    for (final m in _urlRe.allMatches(output)) {
+      final u = (m.group(0) ?? '').replaceAll(RegExp(r'[.,;:]+$'), '').trim();
+      if (u.isEmpty) continue;
+      urls.add(u.toLowerCase());
+    }
+    return urls;
+  }
 
   /// Canonical signature: tool name + arguments with sorted, alias-normalized
   /// keys and normalised whitespace so `start_line` and `startLine` collide.
@@ -157,6 +186,14 @@ class Guardrails {
         'approach (different tool, different arguments, read the full error).',
       );
     }
+    if (isSearchTool(name) && _searchNoNovelty >= searchNoNoveltyBlockAt) {
+      return _block(
+        'webSearch has returned no new relevant URLs for $_searchNoNovelty '
+        'calls in a row. Stop calling webSearch. Call fetchWebPage(url: "...") '
+        'on one of the URLs you already found, or summarize your findings and '
+        'explain the search limitation to the user.',
+      );
+    }
     if (exploratory && _stagnation >= stagnationBlockAt) {
       return _block(
         'Search/read calls have produced nothing new for $_stagnation steps in '
@@ -190,7 +227,33 @@ class Guardrails {
     required bool isError,
   }) {
     final hash = output.trim().hashCode;
-    final novel = _seenResults.add(hash);
+    final novelHash = _seenResults.add(hash);
+    var novel = novelHash;
+    final isWebSearch = isSearchTool(name);
+    var searchNudge = false;
+
+    if (isWebSearch) {
+      final lowRelevance = output.contains(
+        '[Warning: low-relevance search results',
+      );
+      final urls = extractUrls(output);
+      var newUrlCount = 0;
+      for (final u in urls) {
+        if (_seenSearchUrls.add(u)) newUrlCount++;
+      }
+      final usefulSearch = !isError && !isEmptyResult && !lowRelevance && newUrlCount > 0;
+      if (usefulSearch) {
+        _searchNoNovelty = 0;
+        novel = true;
+      } else {
+        _searchNoNovelty++;
+        novel = false;
+        searchNudge = _searchNoNovelty == searchNoNoveltyNudgeAt;
+      }
+    } else if (name.toLowerCase() == 'fetchwebpage' && !isError && !isEmptyResult) {
+      _searchNoNovelty = 0;
+    }
+
     _history.add(_Entry(signature(name, args), hash));
     if (_history.length > 50) _history.removeAt(0);
 
@@ -202,10 +265,20 @@ class Guardrails {
       }
     } else if (!isError) {
       _stagnation = 0;
+      _searchNoNovelty = 0;
     }
 
     final progressed = !exploratory && !isError;
     _sinceProgress = progressed ? 0 : _sinceProgress + 1;
+
+    if (searchNudge) {
+      return GuardNudge(
+        '[guard] $_searchNoNovelty consecutive webSearch calls returned no new '
+        'relevant URLs. Stop rephrasing webSearch queries: call '
+        'fetchWebPage(url: "...") on a URL you already found, or give the user '
+        'a concise summary with what you found so far.',
+      );
+    }
 
     if (isError) {
       final errSig = errorSignature(output);

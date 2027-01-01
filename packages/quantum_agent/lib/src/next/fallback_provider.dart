@@ -46,6 +46,21 @@ class FallbackLlmProvider implements LlmProvider {
 
   FallbackTarget get active => targets[_active];
 
+  /// Whether another backup target remains after [active].
+  bool get hasNextTarget => _active + 1 < targets.length;
+
+  /// Advances to the next backup target (used when an outer inactivity timeout
+  /// or reasoning-loop stall aborts the current target). Returns `false` if no
+  /// further targets remain.
+  bool advanceToNextTarget(String reason) {
+    if (!hasNextTarget) return false;
+    final from = targets[_active];
+    _active++;
+    final to = targets[_active];
+    onSwitch?.call(from, to, reason);
+    return true;
+  }
+
   @override
   Stream<StreamEvent> stream(ChatRequest request, {CancelToken? cancel}) async* {
     while (true) {

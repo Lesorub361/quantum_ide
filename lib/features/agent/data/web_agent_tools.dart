@@ -34,6 +34,252 @@ class WebAgentTools {
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
       '(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 
+  static const _cacheTtl = Duration(minutes: 5);
+  static const _maxCacheEntries = 64;
+  static const _ddgCooldown = Duration(seconds: 60);
+
+  static final Map<String, ({DateTime storedAt, String output})> _searchCache =
+      {};
+  static DateTime? _ddgCooldownUntil;
+
+  static const _blockedAdultDomains = <String>{
+    'pornhub.com',
+    'xvideos.com',
+    'xnxx.com',
+    'xhamster.com',
+    'redtube.com',
+    'youporn.com',
+    'tube8.com',
+    'spankbang.com',
+    'eporner.com',
+    'hqporner.com',
+    'chaturbate.com',
+    'stripchat.com',
+    'bongacams.com',
+    'cam4.com',
+    'onlyfans.com',
+    'brazzers.com',
+    'naughtyamerica.com',
+    'rule34.xxx',
+    'e-hentai.org',
+    'nhentai.net',
+    'beeg.com',
+    'tnaflix.com',
+    'txxx.com',
+    'drtuber.com',
+    'sunporno.com',
+    'motherless.com',
+    'xmoviesforyou.com',
+  };
+
+  static const _stopWords = <String>{
+    'the', 'and', 'for', 'with', 'that', 'this', 'from', 'what', 'how', 'can',
+    'you', 'your', 'about', 'new', 'all', 'are', 'was', 'were', 'have', 'has',
+    'will', 'not', 'but', 'into', 'our', 'more', 'some', 'site', 'com', 'org',
+    'net', 'http', 'https', 'www', 'or', 'in', 'on', 'at', 'to', 'of', 'by',
+    'is', 'it', 'as', 'an', 'be', 'do', 'что', 'как', 'для', 'или', 'это',
+    'про', 'на', 'по', 'из', 'от', 'до', 'не', 'да', 'же', 'ли', 'но', 'мы',
+  };
+
+  /// Clears cached web search responses and DuckDuckGo cooldown (for tests).
+  static void clearCache() {
+    _searchCache.clear();
+    _ddgCooldownUntil = null;
+  }
+
+  /// Parses an integer tool argument safely whether the model sends a JSON
+  /// number (`8`) or a numeric string (`"8"`).
+  static int parseIntArg(Object? value, {required int defaultValue}) {
+    if (value is num) return value.toInt();
+    if (value is String) {
+      final trimmed = value.trim();
+      final parsedInt = int.tryParse(trimmed);
+      if (parsedInt != null) return parsedInt;
+      final parsedDouble = double.tryParse(trimmed);
+      if (parsedDouble != null) return parsedDouble.toInt();
+    }
+    return defaultValue;
+  }
+
+  /// Returns true when [url] belongs to a known adult domain or subdomain.
+  static bool isBlockedHost(String url) {
+    final uri = Uri.tryParse(url);
+    final rawHost = (uri?.host ?? '').toLowerCase();
+    if (rawHost.isEmpty) return false;
+    final host = rawHost.startsWith('www.') ? rawHost.substring(4) : rawHost;
+    for (final blocked in _blockedAdultDomains) {
+      if (host == blocked || host.endsWith('.$blocked')) return true;
+    }
+    final parts = host.split('.');
+    return parts.any((p) => p == 'pornhub' || p == 'xvideos' || p == 'xnxx');
+  }
+
+  /// Filters out blocked adult hits and duplicate URLs.
+  static List<WebSearchHit> filterHits(
+    Iterable<WebSearchHit> items, {
+    int maxResults = 6,
+  }) {
+    final out = <WebSearchHit>[];
+    final seenUrls = <String>{};
+    for (final item in items) {
+      if (out.length >= maxResults) break;
+      if (item.url.isNotEmpty && isBlockedHost(item.url)) continue;
+      final key = item.url.trim().toLowerCase();
+      if (key.isNotEmpty && !seenUrls.add(key)) continue;
+      out.add(item);
+    }
+    return out;
+  }
+
+  /// Extracts a GitHub repository or org target from queries like
+  /// `site:github.com/anomalyco blood` or `github.com/anomalyco/blood`.
+  static ({String? org, String? repo, String searchTerms})? extractGitHubTarget(
+    String query,
+  ) {
+    final siteMatch = RegExp(
+      r'site:github\.com/([A-Za-z0-9_.-]+)(?:/([A-Za-z0-9_.-]+))?',
+      caseSensitive: false,
+    ).firstMatch(query);
+    if (siteMatch != null) {
+      final org = siteMatch.group(1);
+      final repo = siteMatch.group(2);
+      final rest = query.replaceFirst(siteMatch.group(0)!, '').trim();
+      return (org: org, repo: repo, searchTerms: rest);
+    }
+    final repoMatch = RegExp(
+      r'(?:https?://)?(?:www\.)?github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)',
+      caseSensitive: false,
+    ).firstMatch(query);
+    if (repoMatch != null) {
+      final org = repoMatch.group(1);
+      final repo = repoMatch.group(2)!.replaceAll(RegExp(r'\.git$'), '');
+      final rest = query.replaceFirst(repoMatch.group(0)!, '').trim();
+      return (org: org, repo: repo, searchTerms: rest);
+    }
+    return null;
+  }
+
+  /// Returns a direct URL if the entire query is basically a bare URL or domain
+  /// (e.g. `blood-lang.org` or `blood.so/examples`).
+  static String? extractDirectUrl(String query) {
+    final trimmed = query.trim();
+    if (trimmed.contains(' ')) return null;
+    if (RegExp(r'^https?://\S+$', caseSensitive: false).hasMatch(trimmed)) {
+      return trimmed;
+    }
+    if (RegExp(
+      r'^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:/\S*)?$',
+      caseSensitive: false,
+    ).hasMatch(trimmed)) {
+      return 'https://$trimmed';
+    }
+    return null;
+  }
+
+  /// Checks whether search hits actually match the technical/distinguishing
+  /// terms of [query] (catches keyword collisions like medical "blood" results
+  /// returned for `"blood programming language anomalyco"`).
+  static ({bool lowRelevance, List<String> missingTerms})
+  evaluateSearchRelevance(String query, List<WebSearchHit> hits) {
+    if (hits.isEmpty) return (lowRelevance: true, missingTerms: const []);
+    final cleaned = query
+        .toLowerCase()
+        .replaceAll(RegExp(r'site:\S+'), ' ')
+        .replaceAll(RegExp(r'https?://\S+'), ' ')
+        .replaceAll(RegExp(r'[^a-z0-9а-яё_+.-]+'), ' ');
+    final tokens = <String>[];
+    final seen = <String>{};
+    for (final raw in cleaned.split(RegExp(r'\s+'))) {
+      final tok = raw.replaceAll(RegExp(r'^[.-]+|[.-]+$'), '');
+      if (tok.length < 3 || _stopWords.contains(tok)) continue;
+      if (seen.add(tok)) tokens.add(tok);
+    }
+    if (tokens.length < 2) {
+      return (lowRelevance: false, missingTerms: const []);
+    }
+
+    final haystack = hits
+        .map((h) => '${h.title} ${h.url} ${h.snippet}'.toLowerCase())
+        .join('\n');
+    final matched = <String>[];
+    final missing = <String>[];
+    for (final tok in tokens) {
+      if (haystack.contains(tok)) {
+        matched.add(tok);
+      } else {
+        missing.add(tok);
+      }
+    }
+    // If only 0-1 tokens matched out of 3+ distinct query terms (classic single
+    // common-word collision like medical "blood"), mark low relevance.
+    final ratio = matched.length / tokens.length;
+    final lowRelevance =
+        matched.isEmpty || (tokens.length >= 3 && matched.length <= 1 && ratio < 0.4);
+    return (lowRelevance: lowRelevance, missingTerms: missing);
+  }
+
+  /// Formats search results consistently with source metadata, relevance
+  /// warning when needed, and a `fetchWebPage` tip.
+  static String formatSearchResults({
+    required String query,
+    required List<WebSearchHit> hits,
+    required String source,
+    bool cached = false,
+  }) {
+    final directUrl = extractDirectUrl(query);
+    if (hits.isEmpty) {
+      final extra = directUrl != null
+          ? ' You can read it directly via fetchWebPage(url: "$directUrl").'
+          : ' Try rephrasing the query or calling fetchWebPage with a direct documentation URL.';
+      return 'No web search results found for "$query".$extra';
+    }
+
+    final relevance = evaluateSearchRelevance(query, hits);
+    final sourceLabel = cached ? '$source, cached' : source;
+    final buf = StringBuffer(
+      'Web search results for "$query" (${hits.length} results, source: $sourceLabel):\n',
+    );
+    if (relevance.lowRelevance) {
+      final missing = relevance.missingTerms.take(5).join(', ');
+      buf.writeln(
+        '[Warning: low-relevance search results — missing query terms ($missing). '
+        'This usually indicates keyword collision or search engine fallback. '
+        'Do NOT repeat similar webSearch queries; call fetchWebPage on known URLs '
+        'or summarize what you already found.]',
+      );
+    }
+    buf.writeln();
+    for (var i = 0; i < hits.length; i++) {
+      final h = hits[i];
+      buf.writeln(
+        '${i + 1}. ${h.url.isNotEmpty ? '[${h.title}](${h.url})' : h.title}',
+      );
+      if (h.url.isNotEmpty) buf.writeln('   URL: ${h.url}');
+      if (h.snippet.isNotEmpty) buf.writeln('   ${h.snippet}');
+      buf.writeln();
+    }
+    if (directUrl != null) {
+      buf.writeln('Tip: to read the page itself, call fetchWebPage(url: "$directUrl").');
+    } else if (hits.any((h) => h.url.isNotEmpty)) {
+      buf.writeln(
+        'Tip: call fetchWebPage(url: "...") on any relevant URL above to read its full content.',
+      );
+    }
+    return buf.toString().trimRight();
+  }
+
+  static String _normalizeCacheKey(String query, int maxResults) {
+    final norm = query.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+    return '$norm::$maxResults';
+  }
+
+  static bool _looksLikeBotChallenge(String html) {
+    final low = html.toLowerCase();
+    return low.contains('anomaly-modal') ||
+        low.contains('bots use duckduckgo') ||
+        low.contains('captcha') && low.contains('duckduckgo');
+  }
+
   static Dio _createDio() => createResilientDio(
     options: BaseOptions(
       connectTimeout: const Duration(seconds: 10),
@@ -48,11 +294,12 @@ class WebAgentTools {
     ),
   );
 
-  static AgentTool webSearch({String name = 'webSearch'}) => AgentTool(
+  static AgentTool webSearch({String name = 'webSearch', Dio? dioOverride}) => AgentTool(
     name: name,
     description:
         'Searches the live internet for up-to-date documentation, package versions, '
-        'error fixes, APIs, news, and facts. Returns titles, URLs, and snippets.',
+        'error fixes, APIs, news, and facts. Returns titles, URLs, and snippets. '
+        'To read a specific URL in full, use `fetchWebPage` instead.',
     inputSchema: const {
       'type': 'object',
       'properties': {
@@ -72,49 +319,158 @@ class WebAgentTools {
     run: (args) async {
       final query = (args['query'] ?? '').toString().trim();
       if (query.isEmpty) return 'Error: webSearch requires a non-empty `query`.';
-      final rawMax = (args['maxResults'] as num?)?.toInt() ?? 6;
+      final rawMax = parseIntArg(args['maxResults'], defaultValue: 6);
       final maxResults = rawMax.clamp(1, 10);
 
-      final dio = _createDio();
+      final cacheKey = _normalizeCacheKey(query, maxResults);
+      final cachedEntry = _searchCache[cacheKey];
+      if (cachedEntry != null &&
+          DateTime.now().difference(cachedEntry.storedAt) < _cacheTtl) {
+        return cachedEntry.output.replaceFirstMapped(
+          RegExp(r'source: ([^)]+)\)'),
+          (m) => 'source: ${m.group(1)}, cached)',
+        );
+      }
+
+      final dio = dioOverride ?? _createDio();
       final hits = <WebSearchHit>[];
       final seenUrls = <String>{};
+      var source = 'none';
 
-      void addHits(Iterable<WebSearchHit> items) {
-        for (final item in items) {
+      void addHits(Iterable<WebSearchHit> items, String candidateSource) {
+        var added = 0;
+        for (final item in filterHits(items, maxResults: maxResults)) {
           if (hits.length >= maxResults) break;
           final key = item.url.trim().toLowerCase();
           if (key.isNotEmpty && !seenUrls.add(key)) continue;
           hits.add(item);
+          added++;
+        }
+        if (added > 0 && source == 'none') {
+          source = candidateSource;
         }
       }
 
-      // 1. Primary: DuckDuckGo Lite POST with Referer/Origin (prevents HTTP 202
-      // bot challenge and returns clean direct URLs, titles & snippets).
-      try {
-        final resp = await dio.post<String>(
-          'https://lite.duckduckgo.com/lite/',
-          data: {'q': query},
-          options: Options(
-            contentType: Headers.formUrlEncodedContentType,
-            responseType: ResponseType.plain,
-            headers: const {
-              'Referer': 'https://lite.duckduckgo.com/',
-              'Origin': 'https://lite.duckduckgo.com',
-              'Accept': 'text/html,application/xhtml+xml,*/*;q=0.8',
-            },
-          ),
-        );
-        if (resp.statusCode == 200 && resp.data != null) {
-          addHits(parseDuckDuckGoLite(resp.data!, maxResults: maxResults));
+      // 0. Specialized GitHub REST API lookup for `site:github.com/...` or
+      // explicit `github.com/owner/repo` queries (bypasses brittle HTML scraping).
+      final gh = extractGitHubTarget(query);
+      if (gh != null) {
+        const ghHeaders = {
+          'Accept': 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          'User-Agent':
+              'QuantumIDE/1.9 (https://github.com/Lesorub361/quantum_ide)',
+        };
+        if (gh.org != null && gh.repo != null) {
+          try {
+            final resp = await dio.get<dynamic>(
+              'https://api.github.com/repos/${gh.org}/${gh.repo}',
+              options: Options(headers: ghHeaders),
+            );
+            final data = resp.data is String
+                ? jsonDecode(resp.data as String)
+                : resp.data;
+            if (resp.statusCode == 200 && data is Map) {
+              final fullName = data['full_name']?.toString() ?? '${gh.org}/${gh.repo}';
+              final htmlUrl = data['html_url']?.toString() ??
+                  'https://github.com/${gh.org}/${gh.repo}';
+              final desc = data['description']?.toString() ?? '';
+              final stars = data['stargazers_count'] ?? 0;
+              final lang = data['language']?.toString() ?? '';
+              final updated = data['pushed_at']?.toString() ?? '';
+              final snippet = [
+                if (desc.isNotEmpty) desc,
+                'Stars: $stars',
+                if (lang.isNotEmpty) 'Language: $lang',
+                if (updated.isNotEmpty) 'Updated: $updated',
+              ].join(' · ');
+              addHits([
+                WebSearchHit(
+                  title: 'GitHub - $fullName',
+                  url: htmlUrl,
+                  snippet: snippet,
+                ),
+              ], 'github-api');
+            }
+          } catch (_) {}
+        } else if (gh.org != null) {
+          try {
+            final q = gh.searchTerms.isNotEmpty
+                ? 'org:${gh.org} ${gh.searchTerms}'
+                : 'org:${gh.org}';
+            final resp = await dio.get<dynamic>(
+              'https://api.github.com/search/repositories',
+              queryParameters: {'q': q, 'per_page': maxResults},
+              options: Options(headers: ghHeaders),
+            );
+            final data = resp.data is String
+                ? jsonDecode(resp.data as String)
+                : resp.data;
+            final items = data is Map ? data['items'] : null;
+            if (resp.statusCode == 200 && items is List) {
+              final ghHits = <WebSearchHit>[];
+              for (final raw in items) {
+                if (raw is! Map) continue;
+                final fullName = raw['full_name']?.toString() ?? '';
+                final htmlUrl = raw['html_url']?.toString() ?? '';
+                final desc = raw['description']?.toString() ?? '';
+                final stars = raw['stargazers_count'] ?? 0;
+                if (fullName.isEmpty || htmlUrl.isEmpty) continue;
+                ghHits.add(
+                  WebSearchHit(
+                    title: 'GitHub - $fullName',
+                    url: htmlUrl,
+                    snippet: desc.isNotEmpty ? '$desc (★$stars)' : '★$stars',
+                  ),
+                );
+              }
+              addHits(ghHits, 'github-api');
+            }
+          } catch (_) {}
         }
-      } catch (_) {}
+      }
 
-      // 2. Fallback: DuckDuckGo HTML POST endpoint with Referer/Origin.
-      if (hits.isEmpty) {
+      // 1. Primary: DuckDuckGo Lite POST with SafeSearch (`kp=1`) and Referer/Origin.
+      // Respect cooldown when DDG recently returned a bot challenge (HTTP 202).
+      final ddgReady =
+          _ddgCooldownUntil == null ||
+          DateTime.now().isAfter(_ddgCooldownUntil!);
+      if (hits.isEmpty && ddgReady) {
+        try {
+          final resp = await dio.post<String>(
+            'https://lite.duckduckgo.com/lite/',
+            data: {'q': query, 'kp': '1'},
+            options: Options(
+              contentType: Headers.formUrlEncodedContentType,
+              responseType: ResponseType.plain,
+              headers: const {
+                'Referer': 'https://lite.duckduckgo.com/',
+                'Origin': 'https://lite.duckduckgo.com',
+                'Accept': 'text/html,application/xhtml+xml,*/*;q=0.8',
+              },
+            ),
+          );
+          final body = resp.data ?? '';
+          if (resp.statusCode == 202 || _looksLikeBotChallenge(body)) {
+            _ddgCooldownUntil = DateTime.now().add(_ddgCooldown);
+          } else if (resp.statusCode == 200 && body.isNotEmpty) {
+            addHits(
+              parseDuckDuckGoLite(body, maxResults: maxResults),
+              'duckduckgo-lite',
+            );
+          }
+        } catch (_) {}
+      }
+
+      // 2. Fallback: DuckDuckGo HTML POST endpoint with SafeSearch (`kp=1`).
+      final ddgStillReady =
+          _ddgCooldownUntil == null ||
+          DateTime.now().isAfter(_ddgCooldownUntil!);
+      if (hits.isEmpty && ddgStillReady) {
         try {
           final resp = await dio.post<String>(
             'https://html.duckduckgo.com/html/',
-            data: {'q': query},
+            data: {'q': query, 'kp': '1'},
             options: Options(
               contentType: Headers.formUrlEncodedContentType,
               responseType: ResponseType.plain,
@@ -125,22 +481,31 @@ class WebAgentTools {
               },
             ),
           );
-          if (resp.statusCode == 200 && resp.data != null) {
-            addHits(parseDuckDuckGoHtml(resp.data!, maxResults: maxResults));
+          final body = resp.data ?? '';
+          if (resp.statusCode == 202 || _looksLikeBotChallenge(body)) {
+            _ddgCooldownUntil = DateTime.now().add(_ddgCooldown);
+          } else if (resp.statusCode == 200 && body.isNotEmpty) {
+            addHits(
+              parseDuckDuckGoHtml(body, maxResults: maxResults),
+              'duckduckgo-html',
+            );
           }
         } catch (_) {}
       }
 
-      // 3. Fallback: Bing RSS search (clean XML with real URLs & snippets).
+      // 3. Fallback: Bing RSS search with SafeSearch (`adlt=strict`).
       if (hits.isEmpty) {
         try {
           final resp = await dio.get<String>(
             'https://www.bing.com/search',
-            queryParameters: {'q': query, 'format': 'rss'},
+            queryParameters: {'q': query, 'format': 'rss', 'adlt': 'strict'},
             options: Options(responseType: ResponseType.plain),
           );
           if (resp.statusCode == 200 && resp.data != null) {
-            addHits(parseRssItems(resp.data!, maxResults: maxResults));
+            addHits(
+              parseRssItems(resp.data!, maxResults: maxResults),
+              'bing-rss-fallback',
+            );
           }
         } catch (_) {}
       }
@@ -171,7 +536,7 @@ class WebAgentTools {
                   url: absUrl,
                   snippet: abs,
                 ),
-              ]);
+              ], 'duckduckgo-instant');
             }
             final related = data['RelatedTopics'];
             if (related is List) {
@@ -189,7 +554,7 @@ class WebAgentTools {
                         url: firstUrl,
                         snippet: text,
                       ),
-                    ]);
+                    ], 'duckduckgo-instant');
                   }
                 }
               }
@@ -236,7 +601,10 @@ class WebAgentTools {
               final snippet = decodeHtmlEntities(
                 _stripTags(raw['snippet']?.toString() ?? ''),
               ).replaceAll(RegExp(r'\s+'), ' ').trim();
-              addHits([WebSearchHit(title: title, url: url, snippet: snippet)]);
+              addHits(
+                [WebSearchHit(title: title, url: url, snippet: snippet)],
+                'wikipedia-fallback',
+              );
             }
           }
         } catch (_) {}
@@ -257,29 +625,26 @@ class WebAgentTools {
             options: Options(responseType: ResponseType.plain),
           );
           if (resp.statusCode == 200 && resp.data != null) {
-            addHits(parseRssItems(resp.data!, maxResults: maxResults));
+            addHits(
+              parseRssItems(resp.data!, maxResults: maxResults),
+              'google-news-rss',
+            );
           }
         } catch (_) {}
       }
 
-      if (hits.isEmpty) {
-        return 'No web search results found for "$query". '
-            'Try rephrasing the query or calling fetchWebPage with a direct documentation URL.';
-      }
-
-      final buf = StringBuffer(
-        'Web search results for "$query" (${hits.length} results):\n\n',
+      final output = formatSearchResults(
+        query: query,
+        hits: hits,
+        source: source,
       );
-      for (var i = 0; i < hits.length; i++) {
-        final h = hits[i];
-        buf.writeln(
-          '${i + 1}. ${h.url.isNotEmpty ? '[${h.title}](${h.url})' : h.title}',
-        );
-        if (h.url.isNotEmpty) buf.writeln('   URL: ${h.url}');
-        if (h.snippet.isNotEmpty) buf.writeln('   ${h.snippet}');
-        buf.writeln();
+      if (hits.isNotEmpty) {
+        if (_searchCache.length >= _maxCacheEntries) {
+          _searchCache.remove(_searchCache.keys.first);
+        }
+        _searchCache[cacheKey] = (storedAt: DateTime.now(), output: output);
       }
-      return buf.toString().trimRight();
+      return output;
     },
   );
 
@@ -315,7 +680,7 @@ class WebAgentTools {
       if (uri.host == '169.254.169.254' || uri.host == 'metadata.google.internal') {
         return 'Error: Access to internal cloud metadata endpoints is blocked.';
       }
-      final maxChars = ((args['maxChars'] as num?)?.toInt() ?? 12000).clamp(
+      final maxChars = parseIntArg(args['maxChars'], defaultValue: 12000).clamp(
         1000,
         24000,
       );

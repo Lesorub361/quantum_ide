@@ -5297,10 +5297,12 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       }
 
       // Bounded steps (`maxSteps: 30`) prevent runaway loops on stuck turns;
-      // the agent summarizes progress if the cap is reached.
+      // up to +6 finish-budget steps are granted ONLY when edits are still
+      // unverified/dirty right at the cap so multi-file refactors can finish.
       await for (final event
           in AgentEngine(
             maxSteps: 30,
+            finishBudgetSteps: 6,
             maxContextChars: _contextBudgetChars(model),
             maxToolOutputChars: _toolOutputCapChars(model),
             hooks: projectHooks,
@@ -5324,6 +5326,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             enableToolSearch: isToolMode,
             supportsVision: model.supportsVision,
             beforeFinish: isAgentMode ? runZeroErrorGate : null,
+            hasPendingFixes: () =>
+                isAgentMode && editedPaths.isNotEmpty && dirtySinceLastDiag,
             extraCoreTools: extraCoreTools,
             extraDeferredTools: extraDeferredTools,
             fallbackModels: fallbackModels,
@@ -5574,7 +5578,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             ? cleanedAnswer
             : (editedPaths.isNotEmpty || lastDiagnostics != null
                   ? 'Готово. Ниже — проверенные изменения и диагностика.'
-                  : 'Модель вернула пустой ответ. Попробуйте повторить запрос или сменить модель.');
+                  : (executedToolCount > 0
+                        ? 'Остановлено после $executedToolCount шагов инструментов без итогового текста. '
+                            'Проверьте результаты вызовов выше или нажмите «Продолжить» / выберите более быструю модель.'
+                        : 'Модель вернула пустой ответ. Попробуйте повторить запрос или сменить модель.'));
         final effectiveAnswer = baseAnswer + verifiedFooter;
         _updateTurn(turnId, (turn) {
           var nextTimeline = turn.timeline;
@@ -5950,6 +5957,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
           'временно недоступен (503). Скриншот уже сохранён в чате; для '
           'визуального анализа попробуйте повторить чуть позже или выбрать '
           'другую модель.';
+    }
+    if (lower.contains('sent nothing for')) {
+      return '$message\n\nМодель слишком долго молчала во время генерации/размышления. '
+          'Нажмите «Повторить» или выберите более быструю модель без длинного reasoning.';
     }
     if (lower.contains('api_key_invalid') ||
         lower.contains('api key not valid')) {

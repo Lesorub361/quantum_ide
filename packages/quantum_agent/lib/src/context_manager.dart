@@ -45,14 +45,51 @@ class ContextManager {
       minFloor,
       maxChars,
     );
+    final deduped = _deduplicateRepeatedToolResults(history);
     if (preserveCacheUntilBudget &&
         level == 0 &&
-        _size(history) <= (budget * 0.65).floor()) {
-      return List<Message>.of(history);
+        _size(deduped.messages) <= (budget * 0.65).floor()) {
+      return deduped.messages;
     }
-    final shrunk = _shrinkOldToolResults(history);
+    final shrunk = _shrinkOldToolResults(deduped.messages);
     if (_size(shrunk) <= budget) return shrunk;
     return _dropMiddle(shrunk, budget);
+  }
+
+  static final _searchHeaderRe = RegExp(r'^Web search results for "[^"]*"[^\n]*\n+');
+
+  /// Replaces the 3rd+ occurrence of an identical substantial web-search output
+  /// with a compact reference so repeated search collisions stop ballooning
+  /// prompt tokens and trapping the model in a feedback loop (without mutating
+  /// ordinary tool outputs or breaking KV cache prefixes).
+  ({List<Message> messages, int replaced}) _deduplicateRepeatedToolResults(
+    List<Message> history,
+  ) {
+    final counts = <String, int>{};
+    final out = List<Message>.of(history);
+    var replaced = 0;
+    for (var i = 0; i < out.length; i++) {
+      final m = out[i];
+      if (m.role != Role.tool) continue;
+      final toolLow = (m.toolName ?? '').toLowerCase();
+      final isSearch = toolLow == 'websearch' || toolLow == 'web_search';
+      if (!isSearch) continue;
+      final trimmed = m.content.trim();
+      if (trimmed.length < 180) continue;
+      final body = trimmed.replaceFirst(_searchHeaderRe, '').trim();
+      if (body.length < 120) continue;
+      final key = '${m.toolName ?? 'webSearch'}::${body.hashCode}::${body.length}';
+      final count = counts[key] = (counts[key] ?? 0) + 1;
+      if (count >= 3) {
+        final name = m.toolName ?? 'webSearch';
+        out[i] = m.copyWith(
+          content:
+              '[Duplicate $name output (#$count) — identical to earlier results already in context; omitted to save tokens.]',
+        );
+        replaced++;
+      }
+    }
+    return (messages: out, replaced: replaced);
   }
 
   List<Message> _shrinkOldToolResults(List<Message> history) {

@@ -10,6 +10,7 @@ import 'events.dart';
 import 'guardrails.dart';
 import 'hooks.dart';
 import 'messages.dart';
+import 'next/fallback_provider.dart';
 import 'next/injection_guard.dart';
 import 'output_store.dart';
 import 'permissions.dart';
@@ -20,10 +21,19 @@ import 'tool.dart';
 /// steps (relying on stagnation guardrails and user stop). When any limit is
 /// hit the agent is asked to summarise instead of being cut off silently.
 class Budget {
-  const Budget({this.maxSteps = 40, this.maxTokens, this.maxDuration});
+  const Budget({
+    this.maxSteps = 40,
+    this.maxTokens,
+    this.maxDuration,
+    this.finishBudgetSteps = 0,
+  });
 
   /// Optional maximum model round-trips (`null` or `<= 0` = unlimited).
   final int? maxSteps;
+
+  /// Optional extra steps granted only when [AgentLoop.hasPendingFixes]
+  /// reports unfinished edits/compile errors right as [maxSteps] is reached.
+  final int finishBudgetSteps;
 
   /// Cumulative prompt+completion tokens of the run.
   final int? maxTokens;
@@ -50,6 +60,7 @@ class AgentLoop {
     this.stripVisualFollowUps,
     this.guardUntrustedContent = true,
     this.beforeFinish,
+    this.hasPendingFixes,
     this.maxZeroErrorRetries = 2,
     this.reasoningEffort = 'medium',
     this.maxToolOutputChars = 8000,
@@ -99,6 +110,11 @@ class AgentLoop {
   /// completes. Returning a non-empty issue report feeds those errors back into
   /// the loop so the agent fixes them automatically (up to [maxZeroErrorRetries]).
   final Future<String?> Function()? beforeFinish;
+
+  /// Optional predicate checked right when [Budget.maxSteps] is reached;
+  /// returning `true` allows up to [Budget.finishBudgetSteps] extra steps so
+  /// an active multi-file edit / compile fix can finish cleanly.
+  final bool Function()? hasPendingFixes;
   final int maxZeroErrorRetries;
   final String reasoningEffort;
   final int maxToolOutputChars;
@@ -160,6 +176,37 @@ class AgentLoop {
     'medium' => 'low',
     _ => 'off',
   };
+
+  static String _formatDurationHuman(Duration d) {
+    final totalSecs = d.inSeconds;
+    if (totalSecs < 60) return '$totalSecs s';
+    final mins = totalSecs ~/ 60;
+    final rem = totalSecs % 60;
+    if (rem == 0) return '$mins min';
+    return '$mins min $rem s';
+  }
+
+  /// Detects runaway repetitive thinking loops (same sentence/paragraph
+  /// repeated 4+ times inside the recent reasoning buffer).
+  static bool looksLikeReasoningLoop(String reasoning) {
+    if (reasoning.length < 900) return false;
+    final tail = reasoning.length > 4000
+        ? reasoning.substring(reasoning.length - 4000)
+        : reasoning;
+    final segments = tail
+        .split(RegExp(r'\n\s*\n+|(?<=[.!?])\s+'))
+        .map((s) => s.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim())
+        .where((s) => s.length >= 45)
+        .toList();
+    if (segments.length < 6) return false;
+    final counts = <String, int>{};
+    for (final seg in segments) {
+      final key = seg.length > 100 ? seg.substring(0, 100) : seg;
+      final c = counts[key] = (counts[key] ?? 0) + 1;
+      if (c >= 4) return true;
+    }
+    return false;
+  }
 
   static final _nonRetryableHttp = RegExp(
     r'\b(400|401|403|404|422)\b|invalid_api_key|authentication_error|permission_error|invalid_request_error',
@@ -274,10 +321,13 @@ class AgentLoop {
     var level = 0;
     var effort = reasoningEffort;
     var transportRetries = 0;
+    var timeoutRetries = 0;
+    var reasoningLoopRetries = 0;
     var lengthRetries = 0;
     var emptyRetries = 0;
     var proseNudges = 0;
     var zeroErrorAttempts = 0;
+    var finishBudgetAnnounced = false;
     var executedTools = false;
 
     while (true) {
@@ -287,8 +337,28 @@ class AgentLoop {
       }
 
       final stepCap = budget.maxSteps;
+      final hardStepCap = stepCap != null && stepCap > 0
+          ? stepCap + budget.finishBudgetSteps
+          : null;
+      var stepExhausted = false;
+      if (stepCap != null && stepCap > 0 && step >= stepCap) {
+        final canExtend =
+            budget.finishBudgetSteps > 0 &&
+            step < hardStepCap! &&
+            (hasPendingFixes?.call() ?? false);
+        if (canExtend) {
+          if (!finishBudgetAnnounced) {
+            finishBudgetAnnounced = true;
+            yield StatusEvent(
+              'Продлеваю бюджет (+${budget.finishBudgetSteps} шагов) для завершения правок и проверки…',
+            );
+          }
+        } else {
+          stepExhausted = true;
+        }
+      }
       final exhausted =
-          (stepCap != null && stepCap > 0 && step >= stepCap) ||
+          stepExhausted ||
           (budget.maxTokens != null && totalTokens >= budget.maxTokens!) ||
           (budget.maxDuration != null && watch.elapsed >= budget.maxDuration!);
       if (exhausted) {
@@ -331,6 +401,55 @@ class AgentLoop {
 
       final error = out.error;
       if (error != null) {
+        if (out.reasoningLoop) {
+          if (reasoningLoopRetries < 1) {
+            reasoningLoopRetries++;
+            effort = _lowerEffort(effort);
+            const nudge = Message.user(
+              '[Agent loop notice] Your reasoning repeated itself multiple times. '
+              'Stop re-analyzing the same point. Immediately call a different tool '
+              'or give the user a concise answer based on what you already have.',
+            );
+            messages.add(nudge);
+            yield const StatusEvent(
+              'Обнаружено зацикливание в размышлениях — понижаю reasoning и продолжаю…',
+            );
+            continue;
+          }
+          yield* _synthesize(
+            FinishReason.stalled,
+            messages,
+            'Your reasoning got stuck in a loop. Do not call tools. Briefly '
+            'summarize what you found so far and the best next step.',
+            cancel,
+            level,
+            _lowerEffort(effort),
+            totalTokensSoFar: totalTokens,
+          );
+          yield* _finish(FinishReason.stalled, messages);
+          return;
+        }
+        if (out.timedOut) {
+          if (timeoutRetries < 1) {
+            timeoutRetries++;
+            effort = _lowerEffort(effort);
+            yield StatusEvent(
+              'Модель не отвечала ${_formatDurationHuman(inactivityTimeout)} — повторяю с пониженным reasoning…',
+            );
+            continue;
+          }
+          final p = provider;
+          if (p is FallbackLlmProvider && p.advanceToNextTarget(error)) {
+            timeoutRetries = 0;
+            effort = reasoningEffort;
+            yield StatusEvent(
+              '↪ Предыдущая модель зависла — переключаюсь на ${p.active.displayName}…',
+            );
+            continue;
+          }
+          yield* _finish(FinishReason.error, messages, error: error);
+          return;
+        }
         if (!out.timedOut) {
           if (_overflow.hasMatch(error) && level < 3) {
             level++;
@@ -363,6 +482,7 @@ class AgentLoop {
         return;
       }
       transportRetries = 0;
+      timeoutRetries = 0;
 
       final finish = out.finishReason;
       if ((finish == 'length' || finish == 'max_tokens') &&
@@ -623,6 +743,7 @@ class AgentLoop {
     CancelToken? cancel,
     _StepResult out,
   ) async* {
+    var abortStream = false;
     try {
       await for (final ev in provider
           .stream(request, cancel: cancel)
@@ -638,6 +759,15 @@ class AgentLoop {
           case ReasoningDelta(:final text):
             out.reasoning.write(text);
             yield ReasoningChunk(text);
+            if (out.text.isEmpty &&
+                out.calls.isEmpty &&
+                out.reasoning.length >= 900 &&
+                out.reasoning.length % 400 < text.length &&
+                looksLikeReasoningLoop(out.reasoning.toString())) {
+              out.reasoningLoop = true;
+              out.error = 'Reasoning loop detected.';
+              abortStream = true;
+            }
           case ToolCallsEvent(:final calls):
             final seenIds = {
               for (final existing in out.calls)
@@ -663,6 +793,7 @@ class AgentLoop {
           case StreamError(:final message):
             out.error = message;
         }
+        if (abortStream) break;
         if (cancel?.isCancelled ?? false) {
           out.cancelled = true;
           break;
@@ -671,7 +802,7 @@ class AgentLoop {
     } on TimeoutException {
       out.timedOut = true;
       out.error =
-          'The model sent nothing for ${inactivityTimeout.inMinutes} minutes. '
+          'The model sent nothing for ${_formatDurationHuman(inactivityTimeout)}. '
           'Try a faster model or a local server.';
     } catch (e) {
       out.error = 'Connection interrupted: $e';
@@ -896,6 +1027,7 @@ class _StepResult {
   String? finishReason;
   String? error;
   var timedOut = false;
+  var reasoningLoop = false;
   var cancelled = false;
   var promptTokens = 0;
   var completionTokens = 0;

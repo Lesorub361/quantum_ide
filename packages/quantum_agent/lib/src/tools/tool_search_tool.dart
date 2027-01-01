@@ -51,6 +51,18 @@ class ToolSearchTool extends Tool {
   @override
   bool isExploratory(Map<String, Object?> args) => false;
 
+  static const _companionGroups = <List<String>>[
+    ['web', 'search', 'internet', 'url', 'http', 'browse', 'fetch', 'page', 'site', 'google'],
+    ['docs', 'doc', 'package', 'api', 'library', 'pub', 'npm', 'cargo', 'pypi'],
+    ['diag', 'diagnostics', 'lsp', 'error', 'analyze', 'lint', 'verify'],
+  ];
+
+  static const _companionTools = <int, Set<String>>{
+    0: {'webSearch', 'web_search', 'fetchWebPage', 'fetch_web_page'},
+    1: {'docsLookup', 'fetchWebPage', 'webSearch'},
+    2: {'getLspDiagnostics', 'verifyProject', 'diagnostics'},
+  };
+
   @override
   Future<ToolOutcome> run(Map<String, Object?> args, ToolContext ctx) async {
     final query = args['query']?.toString().trim().toLowerCase() ?? '';
@@ -61,14 +73,49 @@ class ToolSearchTool extends Tool {
       return const ToolOutcome.ok('No tools available.');
     }
 
-    final matches = query.isEmpty
-        ? catalog
-        : catalog.where((t) {
-            final hay = '${t.name} ${t.description}'.toLowerCase();
-            return query
-                .split(RegExp(r'\s+'))
-                .every((tok) => tok.isEmpty || hay.contains(tok));
-          }).toList();
+    final List<ToolSpec> matches;
+    if (query.isEmpty) {
+      matches = catalog;
+    } else {
+      final tokens = query
+          .split(RegExp(r'\s+'))
+          .where((t) => t.isNotEmpty)
+          .toList();
+      final boostedNames = <String>{};
+      for (var i = 0; i < _companionGroups.length; i++) {
+        if (tokens.any((tok) => _companionGroups[i].contains(tok))) {
+          boostedNames.addAll(_companionTools[i] ?? const {});
+        }
+      }
+
+      final scored = <({ToolSpec spec, int score})>[];
+      for (final t in catalog) {
+        final nameLow = t.name.toLowerCase();
+        final hay = '$nameLow ${t.description.toLowerCase()}';
+        var matchedCount = 0;
+        var score = 0;
+        for (final tok in tokens) {
+          if (nameLow.contains(tok)) {
+            matchedCount++;
+            score += 4;
+          } else if (hay.contains(tok)) {
+            matchedCount++;
+            score += 2;
+          }
+        }
+        if (matchedCount == tokens.length && tokens.isNotEmpty) {
+          score += 5;
+        }
+        if (boostedNames.contains(t.name)) {
+          score += 3;
+        }
+        if (score > 0) {
+          scored.add((spec: t, score: score));
+        }
+      }
+      scored.sort((a, b) => b.score.compareTo(a.score));
+      matches = [for (final s in scored) s.spec];
+    }
 
     if (matches.isEmpty) {
       return ToolOutcome.ok(
