@@ -13,7 +13,7 @@ void main() {
     'FindController disposes its FocusNodes and TextEditingControllers cleanly',
     experimentalLeakTesting: LeakTesting.settings.withTrackedAll(),
     (tester) async {
-      final codeCtrl = CodeForgeController(text: 'void main() {}\n');
+      final codeCtrl = CodeForgeController()..text = 'void main() {}\n';
       final findCtrl = FindController(codeCtrl);
 
       await tester.pumpWidget(
@@ -62,7 +62,7 @@ void main() {
     await mux.dispose();
 
     expect(cancelled, isTrue);
-    await stdinCtrl.close();
+    unawaited(stdinCtrl.close());
     await stdoutCtrl.close();
   });
 

@@ -249,14 +249,28 @@ class OpenAiCompatibleProvider implements AIProvider {
             (lower.contains('param') || lower.contains('parameter'));
         if (paramIncorrect && !strippedThinking) {
           strippedThinking = true;
-          body.remove('reasoning_effort');
-          body.remove('chat_template_kwargs');
-          body.remove('temperature');
-          body.remove('top_p');
-          body.remove('frequency_penalty');
-          body.remove('presence_penalty');
-          body.remove('stream_options');
-          body.remove('usage');
+          const optionalParams = [
+            'reasoning_effort',
+            'chat_template_kwargs',
+            'temperature',
+            'top_p',
+            'frequency_penalty',
+            'presence_penalty',
+            'stream_options',
+            'usage',
+          ];
+          var removedAny = false;
+          for (final param in optionalParams) {
+            if (lower.contains(param) && body.containsKey(param)) {
+              body.remove(param);
+              removedAny = true;
+            }
+          }
+          if (!removedAny) {
+            for (final param in optionalParams) {
+              body.remove(param);
+            }
+          }
           final messages = body['messages'];
           if (messages is List) {
             for (final raw in messages) {

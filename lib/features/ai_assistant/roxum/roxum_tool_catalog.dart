@@ -49,6 +49,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description:
         'Применяет сразу несколько правок к одному файлу за 1 шаг (как multiedit в OpenCode).',
     requiresWriteAccess: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'applyPatch',
@@ -56,6 +57,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description:
         'Атомарно применяет патч (unified diff или список правок) сразу к нескольким файлам за 1 шаг.',
     requiresWriteAccess: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'projectOverview',
@@ -63,6 +65,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description:
         'За 1 вызов собирает структуру проекта, стек/SDK, крупные файлы, TODO и git-статус.',
     requiresWriteAccess: false,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'importGraph',
@@ -70,6 +73,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description:
         'Показывает исходящие импорты файла, кто импортирует его (обратные ссылки), циклы и связанные тесты.',
     requiresWriteAccess: false,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'listFiles',
@@ -95,6 +99,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description:
         'Возвращает список классов, функций и строк (#L) без чтения всего файла.',
     requiresWriteAccess: false,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'getLspDiagnostics',
@@ -115,6 +120,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description:
         'Выполняет привилегированную команду с правами Root/Shizuku (требует включения в настройках AI).',
     requiresWriteAccess: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'deleteFile',
@@ -135,6 +141,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     label: 'Git status',
     description: 'Возвращает статус git-репозитория.',
     requiresWriteAccess: false,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'gitDiff',
@@ -264,6 +271,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     description:
         'Автоматически определяет стек (Flutter/Dart, Rust, Node/TS, Kotlin/Gradle, Python, Go, статический HTML/CSS/JS и вложенные Android-проекты) и запускает анализ/тесты.',
     requiresWriteAccess: false,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'checkEnvironment',
@@ -329,6 +337,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Ищет актуальную документацию, версии пакетов, ошибки и информацию в интернете.',
     requiresWriteAccess: false,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'fetchWebPage',
@@ -337,6 +346,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Загружает веб-страницу, документацию или URL по HTTP/HTTPS и извлекает читаемый текст.',
     requiresWriteAccess: false,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'findSymbol',
@@ -345,6 +355,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Мгновенно находит классы, функции, провайдеры и методы по всему проекту с file:line.',
     requiresWriteAccess: false,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'findReferences',
@@ -353,6 +364,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Находит все объявления и вызовы символа в проекте перед правкой или рефакторингом.',
     requiresWriteAccess: false,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'captureUiPreview',
@@ -441,6 +453,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Читает точное тело класса, метода или функции (#Lstart-Lend) без загрузки всего файла.',
     requiresWriteAccess: false,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'lspGoToDefinition',
@@ -449,6 +462,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Точный семантический переход к определению символа через активный LSP-сервер.',
     requiresWriteAccess: false,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'lspHover',
@@ -457,6 +471,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Возвращает точный тип, сигнатуру и документацию символа в позиции (line, column).',
     requiresWriteAccess: false,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'lspReferences',
@@ -465,6 +480,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Находит все точные ссылки на символ через LSP (с fallback на Rust ripgrep).',
     requiresWriteAccess: false,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'lspRenameSymbol',
@@ -491,6 +507,7 @@ const List<AgenticToolSpec> agenticToolSpecs = [
         'Запускает тесты проекта (Flutter/Dart, Rust cargo test, Node/TS, Python pytest, Go) с компактной сводкой.',
     requiresWriteAccess: false,
     defaultEnabled: true,
+    deferredByDefault: true,
   ),
   AgenticToolSpec(
     name: 'gitRestoreCheckpoint',

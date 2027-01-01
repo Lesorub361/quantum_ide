@@ -16,7 +16,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 import 'package:quantum_ide/core/db/app_database.dart';
 import 'package:quantum_ide/core/models/chat_models.dart';
-import 'package:quantum_ide/core/services/cli_installer_service.dart';
 import 'package:quantum_ide/core/services/quantum_plugin_service.dart';
 import 'package:quantum_ide/core/services/remote_skill_registry_service.dart';
 import 'package:quantum_ide/core/services/runtime_service.dart';
@@ -4512,7 +4511,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final now = DateTime.now();
       final stepElapsed = stepReasoningStartedAt == null
           ? 0
-          : now.difference(stepReasoningStartedAt!).inMilliseconds;
+          : now.difference(stepReasoningStartedAt).inMilliseconds;
       if (reasoning.trim().isNotEmpty) {
         stepReasonings[currentStep] = reasoning.trim();
         stepReasoningDurations[currentStep] = stepElapsed;
@@ -4662,9 +4661,9 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         'crashAnalyze',
       };
       final wantsQaTools = RegExp(
-        r'скрин|screenshot|screen\b|экран|тест|test\b|провер|qa\b|apk|установ|install|'
-        r'запуст|launch|тап|tap\b|клик|click|свайп|swipe|верстк|вёртск|layout|'
-        r'logcat|краш|crash|flow|сайт|веб|web\b|html|ui\b|device|телефон|редми',
+        r'\b(adb|logcat|apk|ui\s*tree|uiautomator|screencap|pixeldiff|'
+        r'screenshotdiff|tap\s*element|device\s*run\s*flow|maestro)\b|'
+        r'скриншот|тапн|свайп|маэстро|редми|redmi',
         caseSensitive: false,
       ).hasMatch(effectiveDisplay);
       final deferredBuiltInTools = [
@@ -4690,13 +4689,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       final catalogBuf = StringBuffer();
       if (deferredBuiltInTools.isNotEmpty) {
         catalogBuf.writeln(
-          '[DEFERRED BUILT-IN IDE TOOLS (${deferredBuiltInTools.length} tools loaded on demand — '
-          'call `searchTools` with a keyword or invoke directly by exact name)]:\n'
-          '- Visual previews, Web QA & Android device: captureWebPreview (local HTML `filePath`!), webInteract (click/type/scroll/evalJs/console+404 check), webAuditAllScreens (multi-page × 4 viewport matrix audit), captureUiPreview, installAndLaunchApk (auto-find latest APK + install ADB/Shizuku/Root + launch + logcat + screenshot), deviceAppControl (launch/stop/clearData/grantPermission/currentFocus/listPackages), androidUiTree (UIAutomator tree via ADB/Shizuku/Root), tapElement (tap by text/contentDesc/resourceId), deviceRunFlow (Maestro-style multi-step flow + saveAs/flowName replay), captureDeviceScreen, apkInspect, syncWebToAndroid, inspectImage, screenshotDiff, inspectAppLogs, hotReloadApp, deviceTap, deviceSwipe, deviceText, deviceKeyEvent\n'
-          '- Semantic Search, Call Hierarchy & GitHub CI: semanticSearch (offline hybrid BM25 + embeddings, RU/EN), lspCallHierarchy (incoming/outgoing), githubCi (runs, failedLogs, releases, issues, prs), backgroundProcess, httpRequest, inspectSqlite, inspectPackage, installPackages, checkEnvironment, registerProject\n'
-          '- Repo intelligence, docs, QA & crash triage: repoMap (ranked architecture map, pass `focus`), docsLookup (REAL versions/docs: pub, npm, maven, gmaven, crates, pypi, url — use before adding or bumping any dependency), pixelDiff (before/after screenshot diff), crashAnalyze (logcat/ANR/native/Flutter/WebView root cause), mcpServe (local read-only MCP server), stepCheckpoints (list/diff/rollback to step N), debugInspect (DAP debugger: breakpoints, step, stackTrace, variables), replaceSymbol (Rust AST structural replacement by symbol name), generateAppIcons (offline Android mipmap + Web favicon/OG generator), backupWorkspace (clean ZIP workspace backup)\n'
-          '- DevSecOps, Refactoring, Git & Memory: readFilesBatch, replaceAllInFile, insertAtLine, securityAudit, dependencyAudit, sizeDiff, formatCode, lspCodeActions, lspRenameSymbol, createCheckpoint, gitRestoreCheckpoint, gitCommit, gitBranch, gitLog, gitBlame, deleteFile, renamePath, saveMemory, recallMemory\n'
-          '- IDE plugins & GenUI: listPlugins, getPluginSchema, upsertPlugin, togglePlugin, deletePlugin, renderInteractiveUi',
+          '[DEFERRED BUILT-IN TOOLS (${deferredBuiltInTools.length} tools — call `searchTools(query)` or invoke by exact name): '
+          'AST/LSP, multiEdit/applyPatch, git history/branch/commit, tests/verifyProject, '
+          'webSearch/fetchWebPage/docsLookup, SQLite/HTTP/packages, Android/ADB/APK/WebView QA, '
+          'DevSecOps/CI, plugins, GenUI, formatting, memory]',
         );
       }
       if (deferredMcpTools.isNotEmpty) {
@@ -5089,6 +5085,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       List<ChatMessage> finishedWireMessages = const [];
 
       final extraCoreTools = <qa.Tool>[];
+      final extraDeferredTools = <qa.Tool>[];
       if (isToolMode) {
         final skillRegistry = qa.SkillRegistry(
           builtins: [
@@ -5136,12 +5133,14 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             resolveShellPath: (hostPath) => runtime.toProotPath(hostPath),
           ),
           qa.UpdatePlanTool(planStore),
-          if (workspace.isNotEmpty) ...[
+        ]);
+        if (workspace.isNotEmpty) {
+          extraDeferredTools.addAll([
             GetProjectMapTool(workspaceHostPath: workspace),
             UpdateProjectMapNoteTool(workspaceHostPath: workspace),
             MissionControlTool(workspaceHostPath: workspace),
-          ],
-        ]);
+          ]);
+        }
         if (isAgentMode && workspace.isNotEmpty) {
           final wtParams = GenerationParams(
             systemPrompt: '',
@@ -5153,7 +5152,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             }(),
             reasoningEffort: effortForModel(model),
           );
-          extraCoreTools.add(
+          extraDeferredTools.add(
             WorktreeSubagentTool(
               onProgress: (line) =>
                   appendSubagentProgress('delegateWorktreeAgent', line),
@@ -5192,21 +5191,37 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             )
           : null;
 
+      // Runs diagnostics scoped to the files edited in this turn (capped to 5)
+      // instead of scanning the entire workspace and tripping over unrelated
+      // pre-existing errors.
+      Future<String?> runEditedFilesDiagnostics() async {
+        final diagTool = agentTools
+            .where(
+              (t) => t.name == 'getLspDiagnostics' || t.name == 'diagnostics',
+            )
+            .firstOrNull;
+        if (diagTool == null) return null;
+        if (editedPaths.isEmpty) return await diagTool.run(const {});
+        final targets = editedPaths.take(5).toList();
+        final chunks = <String>[];
+        for (final path in targets) {
+          final out = await diagTool.run({'filePath': path});
+          if (out.trim().isNotEmpty) chunks.add(out.trim());
+        }
+        return chunks.join('\n\n');
+      }
+
       // Programmatic Zero-Error Loop: before accepting a final answer after
-      // code edits, verify analyzer diagnostics and feed any errors back into
-      // the loop so the agent fixes them automatically.
+      // code edits, verify diagnostics for edited files and feed any errors
+      // back into the loop so the agent fixes them automatically.
       Future<String?> runZeroErrorGate() async {
         if (!isAgentMode || editedPaths.isEmpty) return null;
         if (dirtySinceLastDiag || lastDiagnostics == null) {
-          final diagTool = agentTools
-              .where(
-                (t) => t.name == 'getLspDiagnostics' || t.name == 'diagnostics',
-              )
-              .firstOrNull;
-          if (diagTool == null) return null;
-          setStatus('Zero-Error Loop: проверяю диагностику…');
+          setStatus('Zero-Error Loop: проверяю изменённые файлы…');
           try {
-            lastDiagnostics = await diagTool.run(const {});
+            final res = await runEditedFilesDiagnostics();
+            if (res == null) return null;
+            lastDiagnostics = res;
             dirtySinceLastDiag = false;
           } catch (_) {
             return null;
@@ -5218,8 +5233,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         final excerpt = diag.length > 2200
             ? '${diag.substring(0, 2200)}\n…'
             : diag;
-        return '[Zero-Error Loop — automatic IDE diagnostics]\n'
-            'Static analysis found $errCount error(s) after your edits:\n'
+        return '[Zero-Error Loop — automatic IDE diagnostics for edited files]\n'
+            'Static analysis found $errCount error(s) in your edited file(s):\n'
             '$excerpt\n\n'
             'Fix every error now and re-verify before giving your final answer.';
       }
@@ -5281,12 +5296,11 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         );
       }
 
-      // Unlimited steps (`maxSteps: null`): complex multi-file tasks run to
-      // completion without arbitrary cutoffs; stagnation guardrails and user
-      // stop remain active at all times.
+      // Bounded steps (`maxSteps: 30`) prevent runaway loops on stuck turns;
+      // the agent summarizes progress if the cap is reached.
       await for (final event
           in AgentEngine(
-            maxSteps: null,
+            maxSteps: 30,
             maxContextChars: _contextBudgetChars(model),
             maxToolOutputChars: _toolOutputCapChars(model),
             hooks: projectHooks,
@@ -5298,7 +5312,6 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             params: GenerationParams(
               systemPrompt: systemPrompt,
               temperature: isToolMode ? 0.2 : 0.5,
-              topK: isToolMode ? 1 : null,
               maxTokens: () {
                 final desired = isToolMode ? 16384 : 8192;
                 final cap = model.maxOutputTokens;
@@ -5312,6 +5325,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             supportsVision: model.supportsVision,
             beforeFinish: isAgentMode ? runZeroErrorGate : null,
             extraCoreTools: extraCoreTools,
+            extraDeferredTools: extraDeferredTools,
             fallbackModels: fallbackModels,
             onModelSwitch: (from, to, reason) {
               ProviderCircuitBreaker.instance.recordFailure(
@@ -5546,15 +5560,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         // run them programmatically now instead of trusting its claim.
         if (editedPaths.isNotEmpty && lastDiagnostics == null) {
           try {
-            final diagTool = agentTools
-                .where(
-                  (t) =>
-                      t.name == 'getLspDiagnostics' || t.name == 'diagnostics',
-                )
-                .firstOrNull;
-            if (diagTool != null) {
-              lastDiagnostics = await diagTool.run(const {});
-            }
+            lastDiagnostics = await runEditedFilesDiagnostics();
           } catch (_) {}
         }
         final cleanedAnswer = _stripFakeToolMarkers(finalAnswer).trim();
@@ -5702,30 +5708,11 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     );
     final envLines = <String>[
       '- Host runtime: ${env.os} (${env.arch}), date: ${env.date ?? ''}',
-      if (env.isArm64 || env.os == 'android')
-        '- ARM64 runtime note: Flutter SDK on Android/linux-arm64 uses '
-            'custom/wrapped engine binaries (`gen_snapshot`). Never grep '
-            'recursively across `/root/flutter`; inspect toolchains with '
-            '`checkEnvironment` and use `--target-platform android-arm64` if '
-            '32-bit `android-arm` AOT fails.',
       if (env.os == 'android')
-        '- Android sandbox & root note: `runCommand` runs inside a PRoot Linux '
-            'sandbox where `whoami`/`id` shows fake `uid=0` (NOT real Android '
-            'system root). NEVER run PRoot `adb` or raw `/system/bin/logcat` '
-            'via `runCommand` to inspect logs or screenshots — ALWAYS call '
-            '`inspectAppLogs` (auto-uses ADB, Shizuku, Magisk Root su, '
-            'self-PID logcat, and LogService), `captureDeviceScreen` '
-            '(auto-uses ADB, Shizuku, or Root su), or `runRootCommand` for '
-            'real Android root tasks (when enabled in settings).',
-      '- Diagnostics discipline: fix real `error` and `warning` issues first; '
-          'do NOT burn tool calls chasing cosmetic `info` style lints '
-          '(such as `dangling_library_doc_comments`) unless explicitly asked.\n'
-          '- APK install troubleshooting: if the user reports an APK fails to '
-          'install or asks to inspect an APK, ALWAYS call `apkInspect` FIRST '
-          '(verifies signature, ABI, minSdk, and icons) before rebuilding; '
-          'never blindly run `flutter build apk` without inspecting why '
-          'installation failed (unsigned release APKs require debug or release '
-          'signingConfig).',
+        '- Android note: `runCommand` runs in PRoot (not real root); for real '
+            'device logs/screenshots/root use `inspectAppLogs`, '
+            '`captureDeviceScreen`, or `runRootCommand` via `searchTools`.',
+      '- Focus on real `error`/`warning` diagnostics; ignore cosmetic `info` lints.',
     ].join('\n');
     String block(String text) =>
         text.trim().isEmpty ? '' : '\n${text.trim()}\n';
@@ -5753,7 +5740,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       // tools replace raw history.
       return (window * 1.9).round().clamp(3000, 32000);
     }
-    return (window * 2.4).round().clamp(16000, 600000);
+    return (window * 2.4).round().clamp(16000, 160000);
   }
 
   /// Max tool output characters passed to the model and matched by `_readFile`
@@ -5762,7 +5749,7 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     if (model.isLocalModel) {
       return (model.contextWindowTokens * 0.5).round().clamp(4000, 12000);
     }
-    return model.contextWindowTokens >= 64000 ? 18000 : 10000;
+    return model.contextWindowTokens >= 64000 ? 10000 : 8000;
   }
 
   static Map<String, dynamic>? _tryDecodeArgs(String json) {

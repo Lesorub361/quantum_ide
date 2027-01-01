@@ -22,24 +22,80 @@ class RoxumGenUiPayload {
   final String? surfaceId;
   final Map<String, dynamic> data;
 
-  static final RegExp _markerRe = RegExp(
-    r'\[(GENUI_SURFACE|ASK_USER_CARD):(\{.*?\})\]',
-    dotAll: true,
+  static final RegExp _markerStartRe = RegExp(
+    r'\[(GENUI_SURFACE|ASK_USER_CARD):',
   );
+
+  /// Finds balanced `[GENUI_SURFACE:{...}]` / `[ASK_USER_CARD:{...}]` markers,
+  /// safely handling nested JSON objects, arrays (like `[{"a":1}]`), and
+  /// quoted braces/brackets inside string literals.
+  static Iterable<({int start, int end, String tag, String json})> _findMarkers(
+    String raw,
+  ) sync* {
+    var searchFrom = 0;
+    while (searchFrom < raw.length) {
+      final match = _markerStartRe.firstMatch(raw.substring(searchFrom));
+      if (match == null) break;
+      final absStart = searchFrom + match.start;
+      final jsonStart = searchFrom + match.end;
+      if (jsonStart >= raw.length || raw[jsonStart] != '{') {
+        searchFrom = jsonStart;
+        continue;
+      }
+      var depth = 0;
+      var inString = false;
+      var escaped = false;
+      var endBrace = -1;
+      for (var i = jsonStart; i < raw.length; i++) {
+        final ch = raw[i];
+        if (inString) {
+          if (escaped) {
+            escaped = false;
+          } else if (ch == r'\') {
+            escaped = true;
+          } else if (ch == '"') {
+            inString = false;
+          }
+          continue;
+        }
+        if (ch == '"') {
+          inString = true;
+        } else if (ch == '{') {
+          depth++;
+        } else if (ch == '}') {
+          depth--;
+          if (depth == 0) {
+            endBrace = i;
+            break;
+          }
+        }
+      }
+      if (endBrace == -1 ||
+          endBrace + 1 >= raw.length ||
+          raw[endBrace + 1] != ']') {
+        searchFrom = jsonStart + 1;
+        continue;
+      }
+      yield (
+        start: absStart,
+        end: endBrace + 2,
+        tag: match.group(1)!,
+        json: raw.substring(jsonStart, endBrace + 1),
+      );
+      searchFrom = endBrace + 2;
+    }
+  }
 
   static List<RoxumGenUiPayload> extractFromText(String raw) {
     final out = <RoxumGenUiPayload>[];
-    for (final m in _markerRe.allMatches(raw)) {
-      final tag = m.group(1);
-      final jsonStr = m.group(2);
-      if (jsonStr == null) continue;
+    for (final m in _findMarkers(raw)) {
       try {
-        final decoded = jsonDecode(jsonStr);
+        final decoded = jsonDecode(m.json);
         if (decoded is! Map) continue;
         final map = Map<String, dynamic>.from(decoded);
         out.add(
           RoxumGenUiPayload(
-            kind: tag == 'ASK_USER_CARD'
+            kind: m.tag == 'ASK_USER_CARD'
                 ? 'choice'
                 : (map['kind']?.toString() ?? 'actions'),
             title: map['title']?.toString() ??
@@ -55,8 +111,18 @@ class RoxumGenUiPayload {
     return out;
   }
 
-  static String stripMarkers(String raw) =>
-      raw.replaceAll(_markerRe, '').trim();
+  static String stripMarkers(String raw) {
+    final markers = _findMarkers(raw).toList();
+    if (markers.isEmpty) return raw.trim();
+    final buf = StringBuffer();
+    var cursor = 0;
+    for (final m in markers) {
+      buf.write(raw.substring(cursor, m.start));
+      cursor = m.end;
+    }
+    buf.write(raw.substring(cursor));
+    return buf.toString().trim();
+  }
 }
 
 /// Interactive Material 3 / Glass GenUI widget catalog renderer for Roxum chat.

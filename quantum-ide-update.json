@@ -1,35 +1,35 @@
 {
-  "versionCode": 9130,
-  "versionName": "2.9.40",
-  "notes": "## 2.9.40 — Большая очистка (-64 тыс. строк, -31 пакет), BuildDiagnostics и ускорение UI\n- **Очистка мёртвого кода и дублей**: удалены 116 недостижимых файлов (~64 150 строк) и 5 старых утилит, 12 неиспользуемых прямых зависимостей (31 пакет из `pubspec.lock`, включая `genkit*`, `flutter_litert_lm`, `image_picker`, `device_info_plus`, `flutter_markdown_plus`, `flutter_linkify`, `diff_match_patch`, `schemantic`) и неиспользуемый шрифт `FiraCode-Medium.ttf`.\n- **Ошибки сборки в Problems (`BuildDiagnosticsService`)**: подключён живой парсер вывода Gradle/Java/C++, Kotlin (`kotlinc`), Dart/Flutter и Rust (`--> file:line:col`) со снятием ANSI-кодов — ошибки сборки теперь видны прямо в списке проблем (`DiagnosticSource.build`).\n- **Меньше шума и лагов UI**: в `Problems` по умолчанию скрыты `info`-подсказки, когда есть ошибки или предупреждения (кнопка `Инфо` открывает все); `StatusBar` и `Problems` переведены на точечный `select(...)`; вкладка `deviceMirror` выгружается из памяти при переключении.\n- **Гигиена git и CI**: `local.properties` выведен из git и добавлен в `.gitignore`; в `build-apk.yml` добавлен `concurrency` с `cancel-in-progress: true`.\n- **Включает всё из `2.9.39`**: мгновенный 100 мс Rust-чек (`FastSyntaxEngine`), новые проверки в `ast.rs` (битые относительные `import`, дубликаты `import`, `if ()`, `foo.`, Python/YAML, JS/TS template/regex, raw-строки, UTF-16 колонки), прогрев и индикатор статуса LSP, изоляция источников диагностик, фикс LSP `severity` и Android-путей (`/data/data/` ↔ `/data/user/0/`), удаление `re_editor`/`xterm` и выгрузка `llama.cpp` перед `EdgeAI`.",
+  "versionCode": 9131,
+  "versionName": "2.9.41",
+  "notes": "## 2.9.41 — Быстрый CLI-профиль агента Roxum, новый живой UI команд и 0 ошибок/предупреждений\n- **Агент Roxum по стандарту быстрых CLI (OpenCode / Codex)**:\n  - системный промпт `agent_system.md` сжат с **15.2 КБ до 3.2 КБ (-79%)**;\n  - активные встроенные инструменты сокращены с **27 до 10** (остальные 85 — по требованию через `searchTools` или точное имя), ещё 4 тяжёлых инструмента (`getProjectMap`, `updateProjectMapNote`, `missionControl`, `delegateWorktreeAgent`) вынесены в `extraDeferredTools`;\n  - сужена регулярка `wantsQaTools` (обычные слова вроде «проверь», «тест», «экран», «ui» больше не подгружают +17 QA/ADB-схем), а текстовый каталог deferred сжат с 2.4 КБ до короткого списка категорий;\n  - `Zero-Error Loop` и пост-проверка теперь проверяют **только изменённые файлы** (`editedPaths`, до 5 шт.), а не весь репозиторий;\n  - ограничены `maxSteps: 30`, бюджет контекста (до 160K симв. для облака) и вывод инструментов (10K/8K симв.); в `OpenAiCompatibleProvider` при `400 param` удаляется только конкретный отвергнутый параметр.\n- **Обновлённый живой UI работы агента и команд**:\n  - карточка `runCommand` оформлена как мини-терминал с цветной полосой статуса (`RUN` / `OK` / `ERR`), шапкой с командой, временем выполнения, кнопкой копирования и **авто-раскрытием во время выполнения**;\n  - добавлен живой индикатор `_LiveAgentStatusPill` с пульсирующей точкой/спиннером, цветом и иконкой категории шага, секундомером и счётчиком токенов.\n- **0 ошибок и 0 предупреждений анализатора**: исправлены все 7 `error` и 17 `warning` по проекту (`flutter analyze`: 0 errors, 0 warnings; `packages/quantum_agent`: 0 issues, 90/90 tests passed).\n- **Исправления багов**:\n  - `LocalOpenAiServer.ensureApiKey()` теперь сохраняет сгенерированный API-ключ;\n  - `RoxumGenUiPayload` переведён на сбалансированный парсер JSON-маркеров (фикс вложенных массивов/объектов);\n  - `resolveProjectRootForApk` корректно определяет корень Flutter-проекта (`/build/app/outputs/` перед `/app/build/`);\n  - `ZModemMux.dispose()` закрывает `_terminalSink` до отмены подписки; убран deadlock в `memory_leak_regression_test.dart`;\n  - включает `fc54c12`: поддержка `snake_case` аргументов `readFile`, редакция секретов в shell-логах, усиление `guardrails`, новые хелперы анализа в `rust/quantum_core/src/ast.rs`.",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.40/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.41/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.40/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.41/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.40/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.41/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.40/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.41/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "linux-x64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.40/quantum_ide-linux-x64.tar.gz",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.41/quantum_ide-linux-x64.tar.gz",
       "sha256": "",
       "sizeBytes": 0
     },
     "linux-arm64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.40/quantum_ide-linux-arm64.tar.gz",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.41/quantum_ide-linux-arm64.tar.gz",
       "sha256": "",
       "sizeBytes": 0
     }

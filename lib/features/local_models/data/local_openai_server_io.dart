@@ -83,7 +83,9 @@ class LocalOpenAiServer {
     if (existing.isNotEmpty) return existing;
     final rng = Random.secure();
     final bytes = List<int>.generate(24, (_) => rng.nextInt(256));
-    return 'qide-${base64UrlEncode(bytes).replaceAll('=', '')}';
+    final generated = 'qide-${base64UrlEncode(bytes).replaceAll('=', '')}';
+    _apiKey = generated;
+    return generated;
   }
 
   void updateApiKey(String? apiKey) {

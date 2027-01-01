@@ -678,7 +678,7 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
                           raw,
                           label: _peerLabelCtrl.text.trim(),
                         );
-                        if (!mounted) return;
+                        if (!context.mounted) return;
                         if (err != null) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
@@ -769,7 +769,7 @@ class _AiClusterScreenState extends ConsumerState<AiClusterScreen> {
                                 await ref
                                     .read(localModelStoreProvider.notifier)
                                     .loadModelIntoRam(selectedModel.id);
-                                if (!mounted) return;
+                                if (!context.mounted) return;
                                 final err =
                                     ref.read(localModelStoreProvider).errorMessage;
                                 ScaffoldMessenger.of(context).showSnackBar(

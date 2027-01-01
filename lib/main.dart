@@ -37,6 +37,7 @@ void main() {
         prefs = await SharedPreferences.getInstance();
       } catch (error, stack) {
         _recordError(error, stack, 'SharedPreferences init');
+        // ignore: invalid_use_of_visible_for_testing_member
         SharedPreferences.setMockInitialValues(const {});
         prefs = await SharedPreferences.getInstance();
       }

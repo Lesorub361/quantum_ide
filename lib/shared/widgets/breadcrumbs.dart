@@ -28,7 +28,6 @@ class Breadcrumbs extends StatelessWidget {
     final effectiveBg = backgroundColor ?? theme.colorScheme.surface;
     final effectiveBorder =
         borderColor ?? theme.colorScheme.onSurface.withValues(alpha: 0.06);
-    final effectiveAccent = accentColor ?? Colors.cyanAccent;
     final effectiveFg = textColor ?? theme.colorScheme.onSurface;
 
     String relativePath = path;

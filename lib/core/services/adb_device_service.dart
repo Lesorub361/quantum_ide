@@ -1005,6 +1005,7 @@ class AdbDeviceService extends StateNotifier<AdbDeviceState> {
     for (final marker in const [
       '/.quantum_android_apk/',
       '/android/app/build/',
+      '/build/app/outputs/',
       '/app/build/',
       '/build/',
     ]) {

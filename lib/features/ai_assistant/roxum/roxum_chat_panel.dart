@@ -28,7 +28,6 @@ import 'package:quantum_ide/features/ai_assistant/roxum/ai_connections_sheet.dar
 import 'package:quantum_ide/features/ai_assistant/roxum/cli_agent_controls.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/gemini_status_sheet.dart';
 import 'package:quantum_ide/features/providers/data/gemini_quota_service.dart';
-import 'package:quantum_ide/features/ai_assistant/roxum/diff_hunk_service.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_agentic_tools.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_skill_loader.dart';
@@ -3292,7 +3291,7 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     );
     if (choice == null) return;
     if (choice == '__subagent_router__') {
-      if (context.mounted) await _openSubagentModelPicker(context, accent);
+      if (mounted) await _openSubagentModelPicker(this.context, accent);
       return;
     }
     final notifier = ref.read(roxumChatProvider.notifier);
@@ -5402,17 +5401,17 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
     final status = ref.read(roxumChatProvider).statusLine;
     final baseLabel =
         (status == null || status.isEmpty || status.startsWith('Thinking'))
-        ? 'Working'
+        ? (isToolRunning ? 'Выполняю…' : 'Думаю…')
         : status;
     final usage = ref.read(roxumChatProvider).sessionUsage;
     final ctxTokens = usage.lastContextTokens > 0
         ? usage.lastContextTokens
         : usage.totalTokens;
-    final budgetLabel = ctxTokens > 0
-        ? ' · ${RoxumModelOption.formatTokenCount(ctxTokens)} ток.'
-        : '';
-    final label = '$baseLabel$budgetLabel';
+    final tokenLabel = ctxTokens > 0
+        ? RoxumModelOption.formatTokenCount(ctxTokens)
+        : null;
 
+    final lower = baseLabel.toLowerCase();
     final isMcp = baseLabel.startsWith('MCP');
     final isWeb =
         baseLabel.startsWith('Ищу в интернете') ||
@@ -5424,8 +5423,14 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
         baseLabel.startsWith('Ищу ссылки');
     final isSubagent = baseLabel.startsWith('Подагент');
     final isPlan = baseLabel.startsWith('План:');
+    final isDiag =
+        lower.contains('диагностик') || lower.contains('zero-error');
+    final isCmd =
+        lower.contains('команд') ||
+        lower.contains('терминал') ||
+        lower.contains('выполн');
 
-    final IconData? statusIcon = isMcp
+    final IconData statusIcon = isMcp
         ? LucideIcons.plug
         : (isWeb
               ? LucideIcons.globe
@@ -5435,7 +5440,13 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                           ? LucideIcons.compass
                           : (isSubagent
                                 ? LucideIcons.bot
-                                : (isPlan ? LucideIcons.compass : null)))));
+                                : (isPlan
+                                      ? LucideIcons.list_checks
+                                      : (isDiag
+                                            ? LucideIcons.activity
+                                            : (isCmd
+                                                  ? LucideIcons.terminal
+                                                  : LucideIcons.sparkles)))))));
 
     final Color statusColor = isMcp || isSubagent
         ? const Color(0xFF8B5CF6)
@@ -5445,34 +5456,20 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                     ? const Color(0xFFEC4899)
                     : (isPlan
                           ? const Color(0xFFF59E0B)
-                          : textColor.withValues(alpha: 0.72))));
+                          : (isDiag
+                                ? const Color(0xFF22C55E)
+                                : (isCmd
+                                      ? const Color(0xFF38BDF8)
+                                      : const Color(0xFF60A5FA))))));
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (statusIcon != null) ...[
-            Icon(statusIcon, size: 13.5, color: statusColor),
-            const SizedBox(width: 6),
-          ],
-          Flexible(
-            child: QuantumShimmer(
-              highlightColor: statusIcon != null ? statusColor : textColor,
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: statusColor,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return _LiveAgentStatusPill(
+      label: baseLabel,
+      tokenLabel: tokenLabel,
+      icon: statusIcon,
+      accentColor: statusColor,
+      surfaceColor: surfaceColor,
+      textColor: textColor,
+      isToolRunning: isToolRunning,
     );
   }
 
@@ -6848,6 +6845,161 @@ class _ComposerMenuCardState extends ConsumerState<_ComposerMenuCard> {
           ),
         const SizedBox(height: 4),
       ],
+    );
+  }
+}
+
+class _LiveAgentStatusPill extends StatefulWidget {
+  final String label;
+  final String? tokenLabel;
+  final IconData icon;
+  final Color accentColor;
+  final Color surfaceColor;
+  final Color textColor;
+  final bool isToolRunning;
+
+  const _LiveAgentStatusPill({
+    required this.label,
+    this.tokenLabel,
+    required this.icon,
+    required this.accentColor,
+    required this.surfaceColor,
+    required this.textColor,
+    required this.isToolRunning,
+  });
+
+  @override
+  State<_LiveAgentStatusPill> createState() => _LiveAgentStatusPillState();
+}
+
+class _LiveAgentStatusPillState extends State<_LiveAgentStatusPill>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse;
+  late final Stopwatch _watch;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulse = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    )..repeat(reverse: true);
+    _watch = Stopwatch()..start();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  String _elapsedText() {
+    final secs = _watch.elapsed.inSeconds;
+    if (secs < 60) return '${secs}s';
+    final mins = secs ~/ 60;
+    final rem = (secs % 60).toString().padLeft(2, '0');
+    return '$mins:$rem';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = widget.accentColor;
+    return RepaintBoundary(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: accent.withValues(alpha: 0.28),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 7,
+            children: [
+              if (widget.isToolRunning)
+                SizedBox(
+                  width: 11,
+                  height: 11,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 1.7,
+                    color: accent,
+                  ),
+                )
+              else
+                FadeTransition(
+                  opacity: Tween<double>(begin: 0.35, end: 1).animate(
+                    CurvedAnimation(parent: _pulse, curve: Curves.easeInOut),
+                  ),
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: accent,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: accent.withValues(alpha: 0.6),
+                          blurRadius: 6,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              Icon(widget.icon, size: 13.5, color: accent),
+              Flexible(
+                child: QuantumShimmer(
+                  highlightColor: accent,
+                  child: Text(
+                    widget.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: widget.textColor.withValues(alpha: 0.9),
+                    ),
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: widget.textColor.withValues(alpha: 0.07),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  _elapsedText(),
+                  style: TextStyle(
+                    fontFamily: 'JetBrains Mono',
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: widget.textColor.withValues(alpha: 0.62),
+                  ),
+                ),
+              ),
+              if (widget.tokenLabel != null)
+                Text(
+                  '${widget.tokenLabel} ток.',
+                  style: TextStyle(
+                    fontFamily: 'JetBrains Mono',
+                    fontSize: 10,
+                    color: widget.textColor.withValues(alpha: 0.5),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

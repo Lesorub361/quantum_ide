@@ -220,6 +220,7 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
   };
 
   final Set<String> _expandedIds = {};
+  final Set<String> _collapsedIds = {};
   final Set<String> _expandedGroups = {};
   final Map<String, DateTime> _startedAt = {};
   final Map<String, Duration> _durations = {};
@@ -684,12 +685,14 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
   }
 
   Widget _buildStepRow(RoxumToolCallRecord tc, AppLocalizations l10n) {
-    final isExpanded = _expandedIds.contains(tc.id);
+    final isCmd = tc.name == 'runCommand';
+    final isExpanded =
+        _expandedIds.contains(tc.id) ||
+        (isCmd && tc.isRunning && !_collapsedIds.contains(tc.id));
     final info = _desc(tc);
     final text = widget.textColor;
     final muted = text.withValues(alpha: 0.72);
     final failed = !tc.isRunning && !tc.success;
-    final isCmd = tc.name == 'runCommand';
     final isSubagent =
         tc.name == 'delegateSubagent' || tc.name == 'delegateWorktreeAgent';
     final hasOutput = tc.output.isNotEmpty;
@@ -740,35 +743,148 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
       final subagentTask = isSubagent
           ? (tc.arguments['task']?.toString().trim() ?? '')
           : '';
+      const okColor = Color(0xFF22C55E);
+      const runColor = Color(0xFF38BDF8);
+      final accent = failed
+          ? Colors.redAccent
+          : (tc.isRunning ? runColor : okColor);
+      final statusChip = tc.isRunning ? 'RUN' : (failed ? 'ERR' : 'OK');
       return Container(
-        margin: const EdgeInsets.only(top: 4, bottom: 4, left: 6),
-        padding: const EdgeInsets.all(9),
+        margin: const EdgeInsets.only(top: 5, bottom: 5, left: 6),
         decoration: BoxDecoration(
           color: failed
               ? Colors.redAccent.withValues(alpha: 0.08)
               : (isCmd
-                    ? Colors.black.withValues(alpha: 0.35)
+                    ? const Color(0xFF0B1017).withValues(alpha: 0.88)
                     : widget.surfaceColor.withValues(alpha: 0.8)),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: failed
-                ? Colors.redAccent.withValues(alpha: 0.35)
-                : text.withValues(alpha: 0.09),
+                ? Colors.redAccent.withValues(alpha: 0.4)
+                : (isCmd
+                      ? accent.withValues(alpha: tc.isRunning ? 0.45 : 0.22)
+                      : text.withValues(alpha: 0.09)),
           ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (isCmd)
-              SelectableText(
-                '\$ ${info.primaryTarget}',
-                style: GoogleFonts.jetBrainsMono(
-                  fontSize: 10.5,
-                  height: 1.38,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF22C55E),
+        clipBehavior: Clip.antiAlias,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (isCmd)
+                Container(
+                  width: 3,
+                  color: accent.withValues(alpha: 0.9),
                 ),
-              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (isCmd)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.035),
+                          border: Border(
+                            bottom: BorderSide(
+                              color: Colors.white.withValues(alpha: 0.07),
+                            ),
+                          ),
+                        ),
+                        child: Row(
+                          spacing: 6,
+                          children: [
+                            if (tc.isRunning)
+                              const SizedBox(
+                                width: 10,
+                                height: 10,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 1.6,
+                                  color: runColor,
+                                ),
+                              )
+                            else
+                              Container(
+                                width: 7,
+                                height: 7,
+                                decoration: BoxDecoration(
+                                  color: accent,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: accent.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                statusChip,
+                                style: GoogleFonts.jetBrainsMono(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: accent,
+                                  letterSpacing: 0.4,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: SelectableText(
+                                '\$ ${info.primaryTarget}',
+                                maxLines: 1,
+                                style: GoogleFonts.jetBrainsMono(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.white.withValues(alpha: 0.88),
+                                ),
+                              ),
+                            ),
+                            if (dur != null && dur.inMilliseconds >= 100)
+                              Text(
+                                _fmt(dur),
+                                style: GoogleFonts.jetBrainsMono(
+                                  fontSize: 9.5,
+                                  color: Colors.white.withValues(alpha: 0.48),
+                                ),
+                              ),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(4),
+                              onTap: () {
+                                final payload = hasOutput
+                                    ? '\$ ${info.primaryTarget}\n$out'
+                                    : info.primaryTarget;
+                                Clipboard.setData(ClipboardData(text: payload));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Команда и вывод скопированы'),
+                                    duration: Duration(seconds: 2),
+                                  ),
+                                );
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.all(2),
+                                child: Icon(
+                                  LucideIcons.copy,
+                                  size: 12,
+                                  color: Colors.white.withValues(alpha: 0.55),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.all(9),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
             if (isSubagent && subagentTask.isNotEmpty) ...[
               Text(
                 'Задание субагента',
@@ -874,14 +990,26 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
                 ),
               ],
             ] else if (tc.isRunning)
-              Text(
-                l10n.roxumRunningEllipsis,
-                style: GoogleFonts.jetBrainsMono(
-                  fontSize: 10.5,
-                  color: text.withValues(alpha: 0.5),
+              QuantumShimmer(
+                highlightColor: isCmd ? runColor : text,
+                child: Text(
+                  isCmd ? 'Выполняется команда…' : l10n.roxumRunningEllipsis,
+                  style: GoogleFonts.jetBrainsMono(
+                    fontSize: 10.5,
+                    color: isCmd
+                        ? Colors.white.withValues(alpha: 0.6)
+                        : text.withValues(alpha: 0.5),
+                  ),
                 ),
               ),
-          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -897,7 +1025,9 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
                 ? () => setState(() {
                     if (isExpanded) {
                       _expandedIds.remove(tc.id);
+                      if (isCmd && tc.isRunning) _collapsedIds.add(tc.id);
                     } else {
+                      _collapsedIds.remove(tc.id);
                       _expandedIds.add(tc.id);
                     }
                   })

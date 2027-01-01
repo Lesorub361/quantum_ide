@@ -87,8 +87,8 @@ class ZModemMux {
     if (_disposed) return;
     _disposed = true;
     await _stdoutSubscription.cancel();
-    await _terminalSinkSubscription.cancel();
     await _terminalSink.close();
+    await _terminalSinkSubscription.cancel();
     await _receiveSink?.close();
     _receiveSink = null;
     _session = null;

@@ -81,6 +81,7 @@ class AgentEngine {
     Set<String> sessionApproved = const {},
     Set<String> forceConfirm = const {},
     List<qa.Tool> extraCoreTools = const [],
+    List<qa.Tool> extraDeferredTools = const [],
     List<FallbackModel> fallbackModels = const [],
     void Function(String from, String to, String reason)? onModelSwitch,
     CancelToken? cancelToken,
@@ -100,7 +101,10 @@ class AgentEngine {
     }
 
     final hasAnyTools =
-        tools.isNotEmpty || deferredTools.isNotEmpty || extraCoreTools.isNotEmpty;
+        tools.isNotEmpty ||
+        deferredTools.isNotEmpty ||
+        extraCoreTools.isNotEmpty ||
+        extraDeferredTools.isNotEmpty;
     final qa.LlmProvider coreProvider = fallbackModels.isEmpty
         ? AppProviderAdapter(provider, params, cancelToken)
         : qa.FallbackLlmProvider(
@@ -131,6 +135,7 @@ class AgentEngine {
       ],
       deferredTools: [
         for (final t in deferredTools) AppToolAdapter(t),
+        ...extraDeferredTools,
       ],
       permissions: permissions,
       context: qa.ContextManager(
@@ -175,7 +180,9 @@ class AgentEngine {
         };
       },
     );
-    if (enableToolSearch || deferredTools.isNotEmpty) {
+    if (enableToolSearch ||
+        deferredTools.isNotEmpty ||
+        extraDeferredTools.isNotEmpty) {
       loop.registerTool(
         qa.ToolSearchTool(
           () => loop.allToolSpecs,

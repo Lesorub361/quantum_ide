@@ -30,8 +30,6 @@ import 'package:quantum_ide/features/editor/presentation/widgets/live_share_pane
 import 'package:quantum_ide/features/editor/presentation/widgets/extensions_panel.dart';
 import 'package:quantum_ide/features/editor/presentation/widgets/app_logs_panel.dart';
 import 'package:quantum_ide/core/services/settings_service.dart';
-import 'package:quantum_ide/core/theme/conduit_palette.dart';
-import 'package:quantum_ide/features/terminal/conduit/conduit_appearance_sheet.dart';
 
 
 class FileDrawer extends ConsumerStatefulWidget {

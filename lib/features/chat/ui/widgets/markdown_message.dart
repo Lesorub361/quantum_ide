@@ -198,20 +198,9 @@ List<_MarkdownPart> _parseMarkdownParts(String text) {
 
 /// Interactive Glass Image Card for local and remote generated artwork.
 class _InteractiveImageCard extends StatelessWidget {
-  const _InteractiveImageCard({required this.uri, this.alt});
+  const _InteractiveImageCard({required this.uri});
 
   final Uri uri;
-  final String? alt;
-
-  double _getAspectRatio(String? caption) {
-    if (caption != null) {
-      if (caption.contains('16:9')) return 16 / 9;
-      if (caption.contains('9:16')) return 9 / 16;
-      if (caption.contains('4:3')) return 4 / 3;
-      if (caption.contains('3:4')) return 3 / 4;
-    }
-    return 1.0; // Default 1:1 square
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -236,7 +225,7 @@ class _InteractiveImageCard extends StatelessWidget {
     }
 
     final isRemote = uri.scheme == 'http' || uri.scheme == 'https';
-    final ratio = _getAspectRatio(alt);
+    const ratio = 1.0;
 
     Widget imageWidget;
     if (localFile != null && localFile.existsSync()) {

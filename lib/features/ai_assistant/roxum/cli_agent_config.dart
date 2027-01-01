@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_ide/core/models/agent_activity_item.dart';
-import 'package:quantum_ide/core/services/cli_installer_service.dart';
 import 'package:quantum_ide/core/utils/shell_utils.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/ai_connection.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';

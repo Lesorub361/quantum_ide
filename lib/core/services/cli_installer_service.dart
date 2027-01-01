@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:quantum_core_ffi/quantum_core_ffi.dart';
@@ -182,7 +181,6 @@ class CliInstallerService extends StateNotifier<CliInstallerState> {
 
   static final _semverRe = RegExp(r'\d+\.\d+\.\d+');
   static final _nonDigitRe = RegExp(r'[^0-9]');
-  static final _dotSlashPrefixRe = RegExp(r'^\./');
 
   Future<String?> _detectAgentVersion(
     AgentKind kind, {
