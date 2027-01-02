@@ -83,14 +83,14 @@ class Message {
   /// attached images). The core never inspects it.
   final Object? meta;
 
-  Message copyWith({String? content}) => Message(
+  Message copyWith({String? content, String? reasoning}) => Message(
     role: role,
     content: content ?? this.content,
     toolCalls: toolCalls,
     toolCallId: toolCallId,
     toolName: toolName,
     isError: isError,
-    reasoning: reasoning,
+    reasoning: reasoning ?? this.reasoning,
     meta: meta,
   );
 }

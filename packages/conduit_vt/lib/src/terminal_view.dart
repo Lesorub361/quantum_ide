@@ -757,13 +757,30 @@ class TerminalViewState extends State<TerminalView> {
   }
 
   void _onInsert(String text) {
-    final key = charToTerminalKey(text.trim());
+    if (text.isEmpty) return;
 
-    // On mobile platforms there is no guarantee that virtual keyboard will
-    // generate hardware key events. So we need first try to send the key
-    // as a hardware key event. If it fails, then we send it as a text input.
+    // Single newline/return from virtual keyboard -> Enter key.
+    if (text == '\n' || text == '\r') {
+      widget.terminal.keyInput(TerminalKey.enter);
+      _scrollToBottom();
+      return;
+    }
+
+    // Multi-line text or pasted chunks from voice/clipboard IME: wrap with
+    // bracketed paste so embedded newlines do not execute prematurely.
+    if (text.length > 1 && (text.contains('\n') || text.contains('\r'))) {
+      widget.terminal.paste(text);
+      _scrollToBottom();
+      return;
+    }
+
+    // Only map single non-whitespace characters via charToTerminalKey so
+    // literal spaces (`' '`) are never accidentally trimmed away.
+    final key = text.length == 1 && text != ' '
+        ? charToTerminalKey(text)
+        : null;
+
     final consumed = key == null ? false : widget.terminal.keyInput(key);
-
     if (!consumed) {
       widget.terminal.textInput(text);
     }

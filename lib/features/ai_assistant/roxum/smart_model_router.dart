@@ -7,6 +7,9 @@ import 'package:quantum_ide/features/ai_assistant/roxum/roxum_ai_client.dart';
 /// selected flagship model; read-only subagents can automatically route to a
 /// fast/economical tool-capable model from the user's configured providers to
 /// cut latency and cost.
+/// Rough task complexity tier used by [SmartModelRouter.pickForPrimaryTurn].
+enum TaskComplexity { light, heavy }
+
 class SmartModelRouter {
   const SmartModelRouter._();
 
@@ -93,6 +96,78 @@ class SmartModelRouter {
       }
     }
     return best ?? primary;
+  }
+
+  /// Classifies a user turn as [TaskComplexity.light] (short Q&A, lookup,
+  /// explanation, translation) vs [TaskComplexity.heavy] (coding, refactoring,
+  /// architecture, bugfixing, multi-file changes, builds).
+  static TaskComplexity classifyTaskComplexity(
+    String prompt, {
+    required bool isAskMode,
+    int attachmentsCount = 0,
+  }) {
+    final clean = prompt.trim();
+    if (attachmentsCount > 0 || clean.length > 260) {
+      return TaskComplexity.heavy;
+    }
+    final heavyRe = RegExp(
+      r'\b(refactor|architect|implement|build|create|fix|bug|crash|debug|migrate|'
+      r'optimize|redesign|browser|apk|gradle|rust|flutter|test|deploy|security|audit)\b|'
+      r'(напиши|создай|сделай|исправ|почин|рефактор|архитектур|собери|приложен|'
+      r'браузер|добавь\s+все|ошибк|краш|тест|оптимиз|перепиши)',
+      caseSensitive: false,
+    );
+    if (heavyRe.hasMatch(clean)) return TaskComplexity.heavy;
+    if (isAskMode) return TaskComplexity.light;
+
+    final lightRe = RegExp(
+      r'^(что\s+такое|как\s+работает|объясни|переведи|найди\s+в\s+интернете|'
+      r'поищи|покажи|какая\s+версия|what\s+is|explain|translate|search\s+for|'
+      r'how\s+does|summarize|list\s+files)\b',
+      caseSensitive: false,
+    );
+    if (lightRe.hasMatch(clean) || (clean.endsWith('?') && clean.length < 140)) {
+      return TaskComplexity.light;
+    }
+    return TaskComplexity.heavy;
+  }
+
+  /// Picks the best primary model for a user turn when Auto Model Routing is
+  /// enabled: routes [TaskComplexity.light] turns to a fast/economical model
+  /// while keeping [TaskComplexity.heavy] tasks on the user's flagship model.
+  /// Always stays cost-safe (never routes a free primary to a paid model).
+  static ({RoxumModelOption model, bool switched, TaskComplexity complexity})
+  pickForPrimaryTurn({
+    required RoxumModelOption primary,
+    required List<RoxumModelOption> available,
+    required String prompt,
+    required bool isAskMode,
+    int attachmentsCount = 0,
+    bool enabled = false,
+  }) {
+    final complexity = classifyTaskComplexity(
+      prompt,
+      isAskMode: isAskMode,
+      attachmentsCount: attachmentsCount,
+    );
+    if (!enabled || complexity == TaskComplexity.heavy) {
+      return (model: primary, switched: false, complexity: complexity);
+    }
+    final picked = pickForSubagent(
+      primary: primary,
+      available: available,
+      role: 'research',
+      enabled: true,
+    );
+    // Cost safety: never route a free primary to a paid model.
+    if (primary.effectiveIsFree && !picked.effectiveIsFree && !picked.isLocalModel) {
+      return (model: primary, switched: false, complexity: complexity);
+    }
+    return (
+      model: picked,
+      switched: picked.id != primary.id,
+      complexity: complexity,
+    );
   }
 }
 

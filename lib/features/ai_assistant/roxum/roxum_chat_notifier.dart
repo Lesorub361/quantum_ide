@@ -480,6 +480,10 @@ class RoxumChatState {
   /// Active plugin AI persona id (`CustomAiBotPersona.id`) or null for default Roxum.
   final String? activePersonaId;
 
+  /// Optional auto-`/learn` rule suggestion surfaced when the user corrects the
+  /// agent or reverts a turn's edits.
+  final String? pendingLearnSuggestion;
+
   const RoxumChatState({
     required this.sessions,
     required this.currentSessionId,
@@ -507,6 +511,7 @@ class RoxumChatState {
     this.metadataRevision = 0,
     this.statusLine,
     this.activePersonaId,
+    this.pendingLearnSuggestion,
   });
 
   RoxumChatSession get currentSession {
@@ -544,6 +549,7 @@ class RoxumChatState {
     int? metadataRevision,
     Object? statusLine = _keep,
     Object? activePersonaId = _keep,
+    Object? pendingLearnSuggestion = _keep,
   }) {
     return RoxumChatState(
       sessions: sessions ?? this.sessions,
@@ -577,6 +583,9 @@ class RoxumChatState {
       activePersonaId: identical(activePersonaId, _keep)
           ? this.activePersonaId
           : activePersonaId as String?,
+      pendingLearnSuggestion: identical(pendingLearnSuggestion, _keep)
+          ? this.pendingLearnSuggestion
+          : pendingLearnSuggestion as String?,
     );
   }
 }
@@ -1975,8 +1984,66 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
     final next = Map<String, bool>.from(state.toolSelections);
     next['webSearch'] = enabled;
     next['fetchWebPage'] = enabled;
+    next['fetchLlmsDocs'] = enabled;
     state = state.copyWith(toolSelections: next);
     _persistToolSelections(next);
+  }
+
+  /// Detects when a follow-up user message looks like a reusable correction
+  /// ("нет, используй...", "не надо...", "don't use...", "always use...") so
+  /// the UI can offer a 1-tap auto-`/learn` suggestion chip.
+  static String? detectCorrectionSuggestion(String prompt) {
+    final clean = prompt.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (clean.length < 14 || clean.length > 180) return null;
+    if (clean.startsWith('/')) return null;
+    final isCorrection = RegExp(
+      r'^(нет[,\s]|не\s+так|не\s+надо|никогда\s+не|всегда\s+используй|'
+      r'используй\s+всегда|не\s+используй|запомни[,\s:]|'
+      r"don'?t\s+use|never\s+use|always\s+use|no,\s+use|stop\s+using)",
+      caseSensitive: false,
+    ).hasMatch(clean);
+    return isCorrection ? clean : null;
+  }
+
+  /// Decides whether an automatic adversarial code review pass should run
+  /// before finishing (substantial edits: >= 3 files or >= 80 changed lines).
+  static bool shouldTriggerAdversarialReview({
+    required bool enabled,
+    required bool isAgentMode,
+    required bool alreadyReviewed,
+    required int editedFileCount,
+    required int totalChangedLines,
+  }) =>
+      enabled &&
+      isAgentMode &&
+      !alreadyReviewed &&
+      (editedFileCount >= 3 || totalChangedLines >= 80);
+
+  /// Extracts lines marked `CRITICAL:` from an adversarial reviewer report.
+  static String? extractCriticalReviewFindings(String report) {
+    final critical = report
+        .split('\n')
+        .map((l) => l.trim())
+        .where(
+          (l) => RegExp(r'^(?:[-*]\s*)?CRITICAL\b', caseSensitive: false)
+              .hasMatch(l),
+        )
+        .toList();
+    if (critical.isEmpty) return null;
+    return critical.take(8).join('\n');
+  }
+
+  void dismissLearnSuggestion() {
+    if (state.pendingLearnSuggestion != null) {
+      state = state.copyWith(pendingLearnSuggestion: null);
+    }
+  }
+
+  Future<String?> acceptLearnSuggestion({required bool global}) async {
+    final rule = state.pendingLearnSuggestion?.trim() ?? '';
+    state = state.copyWith(pendingLearnSuggestion: null);
+    if (rule.isEmpty) return null;
+    return await teachRule(rule, global: global);
   }
 
   void resetToolSelections() {
@@ -4281,12 +4348,33 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
       return;
     }
 
-    final model = models.isEmpty
+    final selectedModel = models.isEmpty
         ? null
         : models.firstWhere(
             (m) => m.id == state.selectedModelId,
             orElse: () => models.first,
           );
+    final currentSettings = ref.read(settingsProvider);
+    final routeDecision = selectedModel == null
+        ? null
+        : SmartModelRouter.pickForPrimaryTurn(
+            primary: selectedModel,
+            available: models,
+            prompt: trimmed,
+            isAskMode: state.chatMode == RoxumChatMode.ask,
+            attachmentsCount: attachments.length,
+            enabled: currentSettings.agentAutoModelRouting,
+          );
+    final model = routeDecision?.model ?? selectedModel;
+
+    // Auto-/learn detector: if this follow-up looks like a reusable user
+    // correction, surface a 1-tap "Запомнить правило?" chip above the composer.
+    if (state.currentSession.turns.isNotEmpty) {
+      final suggestion = detectCorrectionSuggestion(trimmed);
+      if (suggestion != null) {
+        state = state.copyWith(pendingLearnSuggestion: suggestion);
+      }
+    }
 
     final workspaceNow = ref.read(workspaceProvider).currentPath ?? '';
     if (state.chatMode == RoxumChatMode.agent && workspaceNow.isEmpty) {
@@ -4882,6 +4970,28 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         _sessionLastMemoryBlock[sessionId] = dynamicMemoryBlock;
         turnContextParts.add(dynamicMemoryBlock);
       }
+      // Episodic Memory 2.0 (Hindsight lessons with decay & file-hash freshness).
+      if (isToolMode && workspace.isNotEmpty && trimmed.length >= 4) {
+        try {
+          final epStore = qa.EpisodicMemoryStore(workspace);
+          final recalled = epStore.retrieve(
+            trimmed,
+            activeFiles: [?activeFilePath],
+            limit: 4,
+          );
+          final epBlock = qa.EpisodicMemoryStore.formatForPrompt(recalled);
+          if (epBlock.isNotEmpty) {
+            turnContextParts.add(epBlock);
+          }
+        } catch (_) {}
+      }
+      final isBugfixTurn =
+          isAgentMode &&
+          currentSettings.agentRedGreenBugfix &&
+          qa.AgentPhaseMachine.looksLikeBugfixPrompt(trimmed);
+      if (isBugfixTurn) {
+        turnContextParts.add(qa.AgentPhaseMachine.redGreenPromptDirective);
+      }
       if (isPlanMode) {
         turnContextParts.add(
           '[ARCHITECT / PLAN MODE — READ-ONLY]\n'
@@ -5019,10 +5129,13 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
 
       // Verified facts for the programmatic final summary.
       final editedPaths = <String>{};
+      final failedToolNotes = <String>[];
       final callArgs = <String, Map<String, dynamic>>{};
       String? lastDiagnostics;
       var dirtySinceLastDiag = false;
+      var adversarialReviewed = false;
       var executedToolCount = 0;
+      var estimatedChangedLines = 0;
       const editToolNames = {
         'writeFile',
         'createFile',
@@ -5229,14 +5342,92 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         }
         final diag = lastDiagnostics ?? '';
         final errCount = countDiagErrors(diag);
-        if (errCount <= 0) return null;
-        final excerpt = diag.length > 2200
-            ? '${diag.substring(0, 2200)}\n…'
-            : diag;
-        return '[Zero-Error Loop — automatic IDE diagnostics for edited files]\n'
-            'Static analysis found $errCount error(s) in your edited file(s):\n'
-            '$excerpt\n\n'
-            'Fix every error now and re-verify before giving your final answer.';
+        if (errCount > 0) {
+          final excerpt = diag.length > 2200
+              ? '${diag.substring(0, 2200)}\n…'
+              : diag;
+          return '[Zero-Error Loop — automatic IDE diagnostics for edited files]\n'
+              'Static analysis found $errCount error(s) in your edited file(s):\n'
+              '$excerpt\n\n'
+              'Fix every error now and re-verify before giving your final answer.';
+        }
+
+        // Automatic Adversarial Reviewer pass on substantial edits once
+        // diagnostics are clean: catches dispose leaks, wrong APIs, races,
+        // or security bugs before showing the final answer to the user.
+        if (shouldTriggerAdversarialReview(
+          enabled: currentSettings.agentAdversarialReview,
+          isAgentMode: isAgentMode,
+          alreadyReviewed: adversarialReviewed,
+          editedFileCount: editedPaths.length,
+          totalChangedLines: estimatedChangedLines,
+        )) {
+          adversarialReviewed = true;
+          setStatus('Адверсариал-ревью изменений…');
+          try {
+            final snippets = <String>[];
+            for (final rel in editedPaths.take(4)) {
+              final abs = p.isAbsolute(rel) ? rel : p.join(workspace, rel);
+              final f = File(abs);
+              if (!f.existsSync()) continue;
+              final raw = await f.readAsString();
+              final clipped = raw.length > 3500
+                  ? '${raw.substring(0, 3500)}\n… [truncated]'
+                  : raw;
+              snippets.add('--- $rel ---\n$clipped');
+            }
+            if (snippets.isNotEmpty) {
+              final reviewModel = SmartModelRouter.pickForSubagent(
+                primary: model,
+                available: models,
+                role: 'audit',
+                enabled: true,
+                preferredModelId: state.subagentModelId,
+              );
+              final reviewProvider = buildProviderForModel(reviewModel);
+              final reviewBuf = StringBuffer();
+              await for (final ev in reviewProvider.streamMessage(
+                ChatRequest(
+                  messages: [
+                    const ChatMessage(
+                      id: 'rev_sys',
+                      role: MessageRole.system,
+                      content:
+                          'You are a strict adversarial code reviewer. Inspect the edited files '
+                          'ONLY for genuine bugs: missing dispose()/cancel() leaks, nonexistent SDK APIs, '
+                          'null/bounds crashes, race conditions, or hardcoded secrets. '
+                          'If everything looks safe, reply exactly "LGTM". '
+                          'Otherwise list ONLY real bugs, one per line starting with "CRITICAL: ".',
+                    ),
+                    ChatMessage(
+                      id: 'rev_u',
+                      role: MessageRole.user,
+                      content: snippets.join('\n\n'),
+                    ),
+                  ],
+                  model: reviewModel.model,
+                  params: const GenerationParams(
+                    temperature: 0.1,
+                    maxTokens: 700,
+                    reasoningEffort: 'low',
+                  ),
+                  cancelToken: cancelToken,
+                ),
+              )) {
+                if (ev is TextDeltaEvent) reviewBuf.write(ev.text);
+              }
+              final critical = extractCriticalReviewFindings(
+                reviewBuf.toString(),
+              );
+              if (critical != null) {
+                return '[Adversarial Review — critical issues detected before finishing]\n'
+                    '$critical\n\n'
+                    'Inspect and fix these critical issues now, then re-verify.';
+              }
+            }
+          } catch (_) {}
+        }
+        return null;
       }
 
       // Optional per-tool confirmation gate: when the user enabled it in
@@ -5296,6 +5487,10 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
         );
       }
 
+      if (routeDecision != null && routeDecision.switched) {
+        setStatus('⚡ Auto-роутер: быстрая модель ${model.name}');
+      }
+
       // Bounded steps (`maxSteps: 30`) prevent runaway loops on stuck turns;
       // up to +6 finish-budget steps are granted ONLY when edits are still
       // unverified/dirty right at the cap so multi-file refactors can finish.
@@ -5328,6 +5523,8 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             beforeFinish: isAgentMode ? runZeroErrorGate : null,
             hasPendingFixes: () =>
                 isAgentMode && editedPaths.isNotEmpty && dirtySinceLastDiag,
+            enablePhaseFsm: isToolMode,
+            bugfixMode: isBugfixTurn,
             extraCoreTools: extraCoreTools,
             extraDeferredTools: extraDeferredTools,
             fallbackModels: fallbackModels,
@@ -5410,10 +5607,23 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             :final isError,
           ):
             executedToolCount++;
+            if (isError && failedToolNotes.length < 6) {
+              final firstErr = result
+                  .split('\n')
+                  .map((l) => l.trim())
+                  .firstWhere((l) => l.isNotEmpty, orElse: () => 'failed');
+              failedToolNotes.add('${call.name}: $firstErr');
+            }
             if (!isError && editToolNames.contains(call.name)) {
               final a = callArgs[call.id];
               final p = (a?['filePath'] ?? a?['path'])?.toString();
               if (p != null && p.isNotEmpty) editedPaths.add(p);
+              final contentArg =
+                  (a?['content'] ?? a?['newText'] ?? a?['replacement'] ?? '')
+                      .toString();
+              if (contentArg.isNotEmpty) {
+                estimatedChangedLines += '\n'.allMatches(contentArg).length + 1;
+              }
               dirtySinceLastDiag = true;
             }
             if (call.name == 'getLspDiagnostics' ||
@@ -5555,6 +5765,18 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
                   content: '[Visual self-check UI preview inspected earlier.]',
                   createdAt: m.createdAt,
                 )
+              else if (m.role == MessageRole.assistant &&
+                  m.reasoningContent.length > 260)
+                // Strip bulky past reasoning blobs so future turns stay compact.
+                ChatMessage(
+                  id: m.id,
+                  role: m.role,
+                  content: m.content,
+                  toolCalls: m.toolCalls,
+                  toolCallId: m.toolCallId,
+                  toolName: m.toolName,
+                  createdAt: m.createdAt,
+                )
               else
                 m,
           ];
@@ -5621,6 +5843,30 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
             budgetExhausted: _budgetWasExhausted,
           );
         });
+
+        // Episodic Memory 2.0: distill structured lesson (Goal -> Tried ->
+        // Cause -> Fix) with file-hash snapshot and OWASP ASI06 poisoning gate.
+        if (isToolMode &&
+            workspace.isNotEmpty &&
+            !turnHadError &&
+            (editedPaths.isNotEmpty || failedToolNotes.isNotEmpty)) {
+          try {
+            final epStore = qa.EpisodicMemoryStore(workspace);
+            final diagClean =
+                lastDiagnostics != null && countDiagErrors(lastDiagnostics!) == 0;
+            final episode = epStore.distillFromTurn(
+              goal: trimmed,
+              failedSteps: failedToolNotes,
+              finalSummary: cleanedAnswer,
+              editedFiles: editedPaths.toList(),
+              diagnosticsClean: diagClean,
+            );
+            if (episode != null) {
+              epStore.saveEpisode(episode);
+              epStore.pruneStale();
+            }
+          } catch (_) {}
+        }
 
         // Notify user via Android status bar when a long or background run finishes.
         bool isAppBackgrounded = false;
@@ -6348,13 +6594,22 @@ class RoxumChatNotifier extends Notifier<RoxumChatState> {
 
     // Live internet access tools (enabled by default; toggleable via the
     // composer globe button or the tools sheet).
+    final appSettings = ref.read(settingsProvider);
+    final searchApiCfg = SearchApiConfig(
+      provider: appSettings.webSearchProvider,
+      apiKey: appSettings.webSearchApiKey,
+    );
     if ((state.toolSelections['webSearch'] ?? true) &&
         seenNames.add('webSearch')) {
-      tools.add(WebAgentTools.webSearch());
+      tools.add(WebAgentTools.webSearch(searchApi: searchApiCfg));
     }
     if ((state.toolSelections['fetchWebPage'] ?? true) &&
         seenNames.add('fetchWebPage')) {
       tools.add(WebAgentTools.fetchWebPage());
+    }
+    if ((state.toolSelections['fetchLlmsDocs'] ?? true) &&
+        seenNames.add('fetchLlmsDocs')) {
+      tools.add(WebAgentTools.fetchLlmsDocs());
     }
 
     // Keep only non-overlapping safe utilities; file/search/terminal tools

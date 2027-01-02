@@ -44,6 +44,23 @@ class SettingsState {
   /// When true, Roxum AI Agent may run privileged root/Shizuku shell commands
   /// (`runRootCommand` or `runCommand(asRoot: true)`) on rooted devices.
   final bool agentAllowRoot;
+
+  /// Optional dedicated web search API provider: `'auto'`, `'tavily'`, `'brave'`, or `'free'`.
+  final String webSearchProvider;
+
+  /// Securely stored Tavily / Brave Search API key (empty = free fallback scrapers).
+  final String webSearchApiKey;
+
+  /// When true, automatically routes light queries (Q&A / lookups) to a fast
+  /// economical model while keeping heavy coding/debugging on the primary model.
+  final bool agentAutoModelRouting;
+
+  /// When true, runs an automatic read-only adversarial reviewer pass on large
+  /// multi-file edits before presenting the final answer.
+  final bool agentAdversarialReview;
+
+  /// When true, injects the Red -> Green bugfix protocol for bug/crash prompts.
+  final bool agentRedGreenBugfix;
   final String deepseekApiKey;
   final String openrouterApiKey;
   final String openaiApiKey;
@@ -86,6 +103,11 @@ class SettingsState {
     this.syncAppWithTerminalPalette = true,
     this.agentConfirmDestructive = false,
     this.agentAllowRoot = false,
+    this.webSearchProvider = 'auto',
+    this.webSearchApiKey = '',
+    this.agentAutoModelRouting = false,
+    this.agentAdversarialReview = true,
+    this.agentRedGreenBugfix = true,
     this.deepseekApiKey = '',
     this.openrouterApiKey = '',
     this.openaiApiKey = '',
@@ -130,6 +152,11 @@ class SettingsState {
     bool? syncAppWithTerminalPalette,
     bool? agentConfirmDestructive,
     bool? agentAllowRoot,
+    String? webSearchProvider,
+    String? webSearchApiKey,
+    bool? agentAutoModelRouting,
+    bool? agentAdversarialReview,
+    bool? agentRedGreenBugfix,
     String? deepseekApiKey,
     String? openrouterApiKey,
     String? openaiApiKey,
@@ -177,6 +204,13 @@ class SettingsState {
       agentConfirmDestructive:
           agentConfirmDestructive ?? this.agentConfirmDestructive,
       agentAllowRoot: agentAllowRoot ?? this.agentAllowRoot,
+      webSearchProvider: webSearchProvider ?? this.webSearchProvider,
+      webSearchApiKey: webSearchApiKey ?? this.webSearchApiKey,
+      agentAutoModelRouting:
+          agentAutoModelRouting ?? this.agentAutoModelRouting,
+      agentAdversarialReview:
+          agentAdversarialReview ?? this.agentAdversarialReview,
+      agentRedGreenBugfix: agentRedGreenBugfix ?? this.agentRedGreenBugfix,
       deepseekApiKey: deepseekApiKey ?? this.deepseekApiKey,
       openrouterApiKey: openrouterApiKey ?? this.openrouterApiKey,
       openaiApiKey: openaiApiKey ?? this.openaiApiKey,
@@ -233,6 +267,11 @@ class SettingsService extends StateNotifier<SettingsState> {
   static const _keyAgentConfirmDestructive =
       'settings_agent_confirm_destructive';
   static const _keyAgentAllowRoot = 'settings_agent_allow_root';
+  static const _keyWebSearchProvider = 'settings_web_search_provider';
+  static const _keyWebSearchApiKey = 'settings_web_search_api_key';
+  static const _keyAgentAutoModelRouting = 'settings_agent_auto_model_routing';
+  static const _keyAgentAdversarialReview = 'settings_agent_adversarial_review';
+  static const _keyAgentRedGreenBugfix = 'settings_agent_red_green_bugfix';
   static const _keyDeepseekApiKey = 'settings_deepseek_api_key';
   static const _keyOpenrouterApiKey = 'settings_openrouter_api_key';
   static const _keyOpenaiApiKey = 'settings_openai_api_key';
@@ -257,6 +296,7 @@ class SettingsService extends StateNotifier<SettingsState> {
     _keyXaiApiKey: 'settings-xai',
     _keyMistralApiKey: 'settings-mistral',
     _keyCustomApiKey: 'settings-custom',
+    _keyWebSearchApiKey: 'settings-web-search',
   };
 
   static SettingsState _loadFromPrefs(SharedPreferences prefs) {
@@ -305,6 +345,12 @@ class SettingsService extends StateNotifier<SettingsState> {
       agentConfirmDestructive:
           prefs.getBool(_keyAgentConfirmDestructive) ?? false,
       agentAllowRoot: prefs.getBool(_keyAgentAllowRoot) ?? false,
+      webSearchProvider: prefs.getString(_keyWebSearchProvider) ?? 'auto',
+      agentAutoModelRouting:
+          prefs.getBool(_keyAgentAutoModelRouting) ?? false,
+      agentAdversarialReview:
+          prefs.getBool(_keyAgentAdversarialReview) ?? true,
+      agentRedGreenBugfix: prefs.getBool(_keyAgentRedGreenBugfix) ?? true,
       customApiBaseUrl:
           prefs.getString(_keyCustomApiBaseUrl) ?? 'http://127.0.0.1:11434/v1',
       customApiModel: prefs.getString(_keyCustomApiModel) ?? 'qwen2.5-coder:7b',
@@ -361,6 +407,7 @@ class SettingsService extends StateNotifier<SettingsState> {
       xaiApiKey: values[_keyXaiApiKey]!,
       mistralApiKey: values[_keyMistralApiKey]!,
       customApiKey: values[_keyCustomApiKey]!,
+      webSearchApiKey: values[_keyWebSearchApiKey]!,
     );
   }
 
@@ -439,6 +486,31 @@ class SettingsService extends StateNotifier<SettingsState> {
   Future<void> setAgentAllowRoot(bool v) => _update(
     state.copyWith(agentAllowRoot: v),
     () => _prefs.setBool(_keyAgentAllowRoot, v),
+  );
+
+  Future<void> setWebSearchProvider(String provider) => _update(
+    state.copyWith(webSearchProvider: provider),
+    () => _prefs.setString(_keyWebSearchProvider, provider),
+  );
+
+  Future<void> setWebSearchApiKey(String key) => _update(
+    state.copyWith(webSearchApiKey: key.trim()),
+    () => _writeApiKey(_keyWebSearchApiKey, key.trim()),
+  );
+
+  Future<void> setAgentAutoModelRouting(bool v) => _update(
+    state.copyWith(agentAutoModelRouting: v),
+    () => _prefs.setBool(_keyAgentAutoModelRouting, v),
+  );
+
+  Future<void> setAgentAdversarialReview(bool v) => _update(
+    state.copyWith(agentAdversarialReview: v),
+    () => _prefs.setBool(_keyAgentAdversarialReview, v),
+  );
+
+  Future<void> setAgentRedGreenBugfix(bool v) => _update(
+    state.copyWith(agentRedGreenBugfix: v),
+    () => _prefs.setBool(_keyAgentRedGreenBugfix, v),
   );
 
   Future<void> setWordWrap(bool v) =>

@@ -185,7 +185,7 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
   int _lastCursorY = -1;
   bool _hasPerformedInitialResize = false;
   Timer? _resizeDebounceTimer;
-  static const Duration _resizeDebounceDuration = Duration(milliseconds: 150);
+  static const Duration _resizeDebounceDuration = Duration(milliseconds: 60);
 
   void _onScroll() {
     if (_isUpdatingLayout) return;
@@ -510,8 +510,10 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
 
   /// The offset of the cursor from the top left corner of this render object.
   Offset get cursorOffset {
+    final maxCol = _terminal.viewWidth > 0 ? _terminal.viewWidth - 1 : 0;
+    final safeCol = _terminal.buffer.cursorX.clamp(0, maxCol);
     return getOffset(
-      CellOffset(_terminal.buffer.cursorX, _terminal.buffer.absoluteCursorY),
+      CellOffset(safeCol, _terminal.buffer.absoluteCursorY),
     );
   }
 
@@ -736,32 +738,40 @@ class RenderTerminal extends RenderBox with RelayoutWhenSystemFontsChangeMixin {
   }
 
   /// Paints the text that is currently being composed in IME to [canvas] at
-  /// [offset]. [offset] is usually the cursor position.
+  /// [offset]. Kept strictly on a single line clipped to the viewport width so
+  /// IME composition never wraps down over unrelated terminal output lines.
   void _paintComposingText(Canvas canvas, Offset offset) {
     final composingText = _composingText;
-    if (composingText == null) {
+    if (composingText == null || composingText.isEmpty) {
       return;
     }
 
+    final availWidth = max(_painter.cellSize.width, size.width - offset.dx);
     final style = _painter.textStyle.toTextStyle(
       color: _painter.resolveForegroundColor(_terminal.cursor.foreground),
       backgroundColor: _painter.theme.background,
       underline: true,
     );
 
-    final builder = ParagraphBuilder(style.getParagraphStyle());
-    builder.addPlaceholder(
-      offset.dx,
-      _painter.cellSize.height,
-      PlaceholderAlignment.middle,
+    final builder = ParagraphBuilder(
+      style.getParagraphStyle(maxLines: 1, ellipsis: '…'),
     );
     builder.pushStyle(style.getTextStyle(textScaler: _painter.textScaler));
     builder.addText(composingText);
 
     final paragraph = builder.build();
-    paragraph.layout(ParagraphConstraints(width: size.width));
+    paragraph.layout(ParagraphConstraints(width: availWidth));
 
-    canvas.drawParagraph(paragraph, Offset(0, offset.dy));
+    // Paint clean opaque backdrop under the single-line composing pill so
+    // underlying glyphs do not bleed through.
+    final bgRect = Rect.fromLTWH(
+      offset.dx,
+      offset.dy,
+      min(paragraph.maxIntrinsicWidth + 2, availWidth),
+      _painter.cellSize.height,
+    );
+    canvas.drawRect(bgRect, Paint()..color = _painter.theme.background);
+    canvas.drawParagraph(paragraph, offset);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         try {

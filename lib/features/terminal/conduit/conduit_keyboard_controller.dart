@@ -36,8 +36,26 @@ class ConduitKeyboardController extends TerminalInputHandler
   @override
   String? call(TerminalKeyboardEvent event) {
     final usesToggledModifier = _ctrl || _alt;
+    final effectiveCtrl = event.ctrl || _ctrl;
+    final effectiveAlt = event.alt || _alt;
+
+    // Kitty / CSI-u Shift+Enter (`\x1b[13;2u`) lets modern AI CLIs (Antigravity,
+    // Claude Code, Codex, OpenCode, Neovim) insert a newline without submitting.
+    if (event.key == TerminalKey.enter &&
+        event.shift &&
+        !effectiveCtrl &&
+        !effectiveAlt) {
+      return '\x1b[13;2u';
+    }
+    if (event.key == TerminalKey.tab &&
+        event.shift &&
+        !effectiveCtrl &&
+        !effectiveAlt) {
+      return '\x1b[Z';
+    }
+
     final result = _delegate.call(
-      event.copyWith(ctrl: event.ctrl || _ctrl, alt: event.alt || _alt),
+      event.copyWith(ctrl: effectiveCtrl, alt: effectiveAlt),
     );
     if (usesToggledModifier) {
       clearModifiers();

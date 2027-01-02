@@ -36,6 +36,7 @@ import 'package:quantum_ide/features/mcp/presentation/mcp_center_screen.dart';
 import 'package:quantum_ide/features/agent/data/inline_tool_calls.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_chat_notifier.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_genui_surface.dart';
+import 'package:quantum_ide/features/ai_assistant/roxum/roxum_memory_sheet.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_modern_cards.dart';
 import 'package:quantum_ide/features/editor/presentation/notifiers/editor_notifier.dart';
 import 'package:quantum_ide/features/terminal/conduit/conduit_appearance_sheet.dart';
@@ -1687,6 +1688,9 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                   case 'mcp':
                     _showMcpServersDialog(context, accentColor);
                     break;
+                  case 'memory':
+                    showRoxumMemoryAndIntelligenceSheet(context, ref);
+                    break;
                   case 'providers':
                     showAiConnectionsSheet(context, ref);
                     break;
@@ -1707,6 +1711,16 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                       ],
                     ),
                   ),
+                PopupMenuItem(
+                  value: 'memory',
+                  child: Row(
+                    children: [
+                      Icon(LucideIcons.brain, size: 16, color: accentColor),
+                      const SizedBox(width: 10),
+                      const Text('Память 2.0 и Агент'),
+                    ],
+                  ),
+                ),
                 PopupMenuItem(
                   value: 'mcp',
                   child: Row(
@@ -1818,6 +1832,14 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                 ],
               ),
               tooltip: l10n.mcpServersLabel,
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              padding: EdgeInsets.zero,
+            ),
+            IconButton(
+              onPressed: () => showRoxumMemoryAndIntelligenceSheet(context, ref),
+              icon: Icon(LucideIcons.brain, size: 17, color: accentColor),
+              tooltip: 'Память 2.0 и Агент',
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
               padding: EdgeInsets.zero,
@@ -2214,6 +2236,89 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                           }),
                         ],
                       ),
+                    ),
+                  ),
+
+                if (chatState.pendingLearnSuggestion != null &&
+                    chatState.pendingLearnSuggestion!.isNotEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(alpha: 0.08),
+                      border: Border(
+                        bottom: BorderSide(
+                          color: accentColor.withValues(alpha: 0.22),
+                        ),
+                      ),
+                    ),
+                    child: Row(
+                      spacing: 6,
+                      children: [
+                        Icon(LucideIcons.brain, size: 14, color: accentColor),
+                        Expanded(
+                          child: Text(
+                            'Запомнить правило: «${chatState.pendingLearnSuggestion}»',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11.5, color: textColor),
+                          ),
+                        ),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            minimumSize: const Size(0, 26),
+                          ),
+                          onPressed: () async {
+                            await ref
+                                .read(roxumChatProvider.notifier)
+                                .acceptLearnSuggestion(global: false);
+                            if (mounted) {
+                              _showCompactToast(
+                                'Правило сохранено в память проекта',
+                              );
+                            }
+                          },
+                          child: const Text(
+                            'Проект',
+                            style: TextStyle(fontSize: 11),
+                          ),
+                        ),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            minimumSize: const Size(0, 26),
+                          ),
+                          onPressed: () async {
+                            await ref
+                                .read(roxumChatProvider.notifier)
+                                .acceptLearnSuggestion(global: true);
+                            if (mounted) {
+                              _showCompactToast('Правило сохранено глобально');
+                            }
+                          },
+                          child: const Text(
+                            'Глобально',
+                            style: TextStyle(fontSize: 11),
+                          ),
+                        ),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () => ref
+                              .read(roxumChatProvider.notifier)
+                              .dismissLearnSuggestion(),
+                          child: Padding(
+                            padding: const EdgeInsets.all(2),
+                            child: Icon(
+                              LucideIcons.x,
+                              size: 13,
+                              color: mutedColor,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
 
@@ -5897,7 +6002,17 @@ class _RoxumChatPanelState extends ConsumerState<RoxumChatPanel> {
                               ? 'Откачены правки хода (файлов: $count)'
                               : 'Нет правок для отката',
                         ),
-                        duration: const Duration(seconds: 2),
+                        action: count > 0
+                            ? SnackBarAction(
+                                label: 'Запомнить правило',
+                                onPressed: () => _showLearnRuleDialog(
+                                  prefill: turn.userRequest.length <= 160
+                                      ? 'Не делай так при задаче: ${turn.userRequest}'
+                                      : null,
+                                ),
+                              )
+                            : null,
+                        duration: const Duration(seconds: 4),
                       ),
                     );
                   },

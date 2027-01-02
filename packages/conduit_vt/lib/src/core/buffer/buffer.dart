@@ -4,6 +4,7 @@ import 'package:conduit_vt/src/core/buffer/cell_offset.dart';
 import 'package:conduit_vt/src/core/buffer/line.dart';
 import 'package:conduit_vt/src/core/buffer/range_line.dart';
 import 'package:conduit_vt/src/core/buffer/range.dart';
+import 'package:conduit_vt/src/core/cell.dart';
 import 'package:conduit_vt/src/core/charset.dart';
 import 'package:conduit_vt/src/core/cursor.dart';
 import 'package:conduit_vt/src/core/reflow.dart';
@@ -114,8 +115,23 @@ class Buffer {
 
     final cellWidth = unicodeV11.wcwidth(codePoint);
 
-    // Zero-width characters (combining marks, variation selectors like U+FE0F,
-    // ZWJ/ZWSP) must not advance the cursor or consume a cell.
+    // Emoji Variation Selector-16 (U+FE0F): promotes a preceding 1-column
+    // emoji-capable symbol (e.g. ⚠️ U+26A0, ⚙️ U+2699, ✏️ U+270F) to 2 cells
+    // so terminal cursor math matches modern CLI libraries (Ink/unicode-width).
+    if (codePoint == 0xFE0F && _cursorX > 0 && _cursorX < terminal.viewWidth) {
+      final prevIdx = _cursorX - 1;
+      final prevWidth = currentLine.getWidth(prevIdx);
+      final prevCp = currentLine.getCodePoint(prevIdx);
+      if (prevWidth == 1 && prevCp >= 0x2300 && prevCp <= 0x3299) {
+        currentLine.setContent(prevIdx, prevCp | (2 << CellContent.widthShift));
+        currentLine.setCell(_cursorX, 0, 0, terminal.cursor);
+        _cursorX++;
+      }
+      return;
+    }
+
+    // Zero-width characters (combining marks, variation selectors, ZWJ/ZWSP)
+    // must not advance the cursor or consume a cell.
     if (codePoint != 0 && cellWidth == 0) {
       return;
     }
@@ -167,8 +183,13 @@ class Buffer {
     if (_cursorX == 0 && currentLine.isWrapped) {
       currentLine.isWrapped = false;
       moveCursor(viewWidth - 1, -1);
-    } else if (_cursorX == viewWidth) {
-      moveCursor(-2, 0);
+    } else if (_cursorX >= viewWidth) {
+      // Pending-wrap state: stepping back lands on the last column (or the
+      // leading cell of a 2-column wide character at the right margin).
+      final lastIdx = (viewWidth - 1).clamp(0, viewWidth - 1);
+      final isWideTrail =
+          lastIdx > 0 && currentLine.getWidth(lastIdx - 1) == 2;
+      _cursorX = isWideTrail ? lastIdx - 1 : lastIdx;
     } else {
       moveCursor(-1, 0);
     }

@@ -52,14 +52,14 @@ class ToolSearchTool extends Tool {
   bool isExploratory(Map<String, Object?> args) => false;
 
   static const _companionGroups = <List<String>>[
-    ['web', 'search', 'internet', 'url', 'http', 'browse', 'fetch', 'page', 'site', 'google'],
-    ['docs', 'doc', 'package', 'api', 'library', 'pub', 'npm', 'cargo', 'pypi'],
+    ['web', 'search', 'internet', 'url', 'http', 'browse', 'fetch', 'page', 'site', 'google', 'llms', 'readme'],
+    ['docs', 'doc', 'package', 'api', 'library', 'pub', 'npm', 'cargo', 'pypi', 'llms'],
     ['diag', 'diagnostics', 'lsp', 'error', 'analyze', 'lint', 'verify'],
   ];
 
   static const _companionTools = <int, Set<String>>{
-    0: {'webSearch', 'web_search', 'fetchWebPage', 'fetch_web_page'},
-    1: {'docsLookup', 'fetchWebPage', 'webSearch'},
+    0: {'webSearch', 'web_search', 'fetchWebPage', 'fetch_web_page', 'fetchLlmsDocs'},
+    1: {'docsLookup', 'fetchLlmsDocs', 'fetchWebPage', 'webSearch'},
     2: {'getLspDiagnostics', 'verifyProject', 'diagnostics'},
   };
 

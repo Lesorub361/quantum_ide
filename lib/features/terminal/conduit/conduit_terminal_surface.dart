@@ -165,7 +165,7 @@ class _ConduitTerminalSurfaceState extends State<ConduitTerminalSurface> {
               hardwareKeyboardOnly: widget.hardwareKeyboardOnly,
               keyboardType: widget.hardwareKeyboardOnly
                   ? TextInputType.none
-                  : TextInputType.visiblePassword,
+                  : TextInputType.text,
               theme: effectiveTheme,
               backgroundOpacity: opacity,
               textStyle: TerminalStyle(

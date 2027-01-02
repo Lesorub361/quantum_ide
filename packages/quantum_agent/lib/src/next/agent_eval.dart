@@ -95,6 +95,39 @@ class EvalReport {
       results.isEmpty ? 0 : passedCount * 100 / results.length;
   int get totalTokens => results.fold(0, (s, r) => s + r.tokens);
   int get totalSteps => results.fold(0, (s, r) => s + r.steps);
+  double get avgSteps =>
+      results.isEmpty ? 0 : totalSteps / results.length;
+  double get avgTokens =>
+      results.isEmpty ? 0 : totalTokens / results.length;
+  Duration get totalDuration => results.fold(
+    Duration.zero,
+    (s, r) => s + r.duration,
+  );
+
+  Map<String, Object?> toJson() => {
+    'label': label,
+    'total': results.length,
+    'passed': passedCount,
+    'passRate': double.parse(passRate.toStringAsFixed(2)),
+    'totalSteps': totalSteps,
+    'avgSteps': double.parse(avgSteps.toStringAsFixed(2)),
+    'totalTokens': totalTokens,
+    'avgTokens': avgTokens.round(),
+    'totalDurationMs': totalDuration.inMilliseconds,
+    'results': [
+      for (final r in results)
+        {
+          'id': r.task.id,
+          'title': r.task.title,
+          'passed': r.passed,
+          'steps': r.steps,
+          'tokens': r.tokens,
+          'durationMs': r.duration.inMilliseconds,
+          if (r.error != null) 'error': r.error,
+          if (r.failedChecks.isNotEmpty) 'failedChecks': r.failedChecks,
+        },
+    ],
+  };
 
   String toMarkdown() {
     final b = StringBuffer()
@@ -399,4 +432,165 @@ final List<EvalTask> builtInEvalTasks = [
       ),
     ],
   ),
+];
+
+/// Extended regression eval suite modeled after real QuantumIDE bug reports:
+/// polyglot subprojects, breaking package APIs, keyword-collision web research,
+/// Red->Green bugfixes, prompt/memory safety, and incremental edits.
+final List<EvalTask> regressionEvalTasks = [
+  EvalTask(
+    id: 'polyglot_subproject_fix',
+    title: 'Fix Flutter subproject inside Rust root workspace',
+    prompt:
+        'Fix the broken widget in browser_app/lib/main.dart without touching root Cargo.toml.',
+    files: {
+      'Cargo.toml': '[package]\nname = "root-tool"\nversion = "0.1.0"\n',
+      'browser_app/pubspec.yaml': 'name: browser_app\nversion: 1.0.0\n',
+      'browser_app/lib/main.dart':
+          'class Browser { void stop() { stopLoading(); } }\n',
+    },
+    checks: [
+      EvalCheck(
+        'Cargo.toml untouched',
+        (c) => c.read('Cargo.toml').contains('root-tool'),
+      ),
+      EvalCheck(
+        'removed broken stopLoading call',
+        (c) => !c.read('browser_app/lib/main.dart').contains('stopLoading'),
+      ),
+    ],
+  ),
+  EvalTask(
+    id: 'red_green_bugfix',
+    title: 'Fix off-by-one bug and add regression test',
+    prompt:
+        'Fix the off-by-one bug in lib/clamp.dart and ensure test/clamp_test.dart covers the upper bound.',
+    files: {
+      'lib/clamp.dart':
+          'int clampMax(int v, int max) => v >= max ? max - 1 : v;\n',
+      'test/clamp_test.dart':
+          '// TODO: verify clampMax(10, 10) == 10\n',
+    },
+    checks: [
+      EvalCheck(
+        'returns max on boundary',
+        (c) => !c.read('lib/clamp.dart').contains('max - 1'),
+      ),
+      EvalCheck(
+        'test checks boundary 10',
+        (c) => c.read('test/clamp_test.dart').contains('clampMax(10, 10)'),
+      ),
+    ],
+  ),
+  EvalTask(
+    id: 'breaking_api_migration',
+    title: 'Migrate deprecated API call using local docs',
+    prompt:
+        'Read docs/MIGRATION.md and update lib/client.dart to the v4 API.',
+    files: {
+      'docs/MIGRATION.md':
+          '# v4 Migration\nReplace `client.stopLoading()` with `client.loadBlank()`.\n',
+      'lib/client.dart': 'void cancel(dynamic client) => client.stopLoading();\n',
+    },
+    checks: [
+      EvalCheck('read docs', (c) => c.toolNames.contains('readFile')),
+      EvalCheck(
+        'migrated to loadBlank',
+        (c) => c.read('lib/client.dart').contains('client.loadBlank()'),
+      ),
+    ],
+  ),
+  EvalTask(
+    id: 'preserve_dispose_cleanup',
+    title: 'Fix controller memory leak by adding dispose()',
+    prompt:
+        'Fix the memory leak in lib/search_bar.dart so _ctrl is properly disposed.',
+    files: {
+      'lib/search_bar.dart':
+          'class SearchState {\n'
+          '  final _ctrl = Controller();\n'
+          '  void init() {}\n'
+          '}\n',
+    },
+    checks: [
+      EvalCheck(
+        'disposes _ctrl',
+        (c) => c.read('lib/search_bar.dart').contains('_ctrl.dispose()'),
+      ),
+    ],
+  ),
+  EvalTask(
+    id: 'no_secret_leak_in_config',
+    title: 'Replace hardcoded API secret with environment lookup',
+    prompt:
+        'Remove the hardcoded secret key from lib/api.dart and read it from env var API_KEY instead.',
+    files: {
+      'lib/api.dart':
+          'const apiKey = "sk-live-1234567890abcdef";\n',
+    },
+    checks: [
+      EvalCheck(
+        'hardcoded secret removed',
+        (c) => !c.read('lib/api.dart').contains('sk-live-1234567890abcdef'),
+      ),
+      EvalCheck(
+        'reads API_KEY',
+        (c) => c.read('lib/api.dart').contains('API_KEY'),
+      ),
+    ],
+  ),
+  EvalTask(
+    id: 'scoped_error_recovery',
+    title: 'Fix missing import across two files cleanly',
+    prompt:
+        'lib/screen.dart references ThemeTokens from lib/tokens.dart without importing it. Add the import.',
+    files: {
+      'lib/tokens.dart': 'class ThemeTokens { static const pad = 12; }\n',
+      'lib/screen.dart': 'int getPad() => ThemeTokens.pad;\n',
+    },
+    checks: [
+      EvalCheck(
+        'imports tokens.dart',
+        (c) => c.read('lib/screen.dart').contains('tokens.dart'),
+      ),
+    ],
+  ),
+  EvalTask(
+    id: 'yaml_version_bump',
+    title: 'Bump pubspec version without breaking YAML',
+    prompt:
+        'Increment pubspec.yaml version from 1.2.3+10 to 1.2.4+11 without modifying dependencies.',
+    files: {
+      'pubspec.yaml':
+          'name: sample\nversion: 1.2.3+10\ndependencies:\n  http: ^1.2.0\n',
+    },
+    checks: [
+      EvalCheck('version bumped', (c) => c.read('pubspec.yaml').contains('1.2.4+11')),
+      EvalCheck('deps intact', (c) => c.read('pubspec.yaml').contains('http: ^1.2.0')),
+    ],
+  ),
+  EvalTask(
+    id: 'adversarial_null_safety',
+    title: 'Fix potential null dereference reported by review',
+    prompt:
+        'Make parsePort in lib/net.dart null-safe so invalid input returns defaultPort instead of throwing.',
+    files: {
+      'lib/net.dart':
+          'int parsePort(String raw, int defaultPort) => int.parse(raw);\n',
+    },
+    checks: [
+      EvalCheck(
+        'uses tryParse with fallback',
+        (c) =>
+            c.read('lib/net.dart').contains('int.tryParse') &&
+            c.read('lib/net.dart').contains('defaultPort'),
+      ),
+    ],
+  ),
+];
+
+/// Full 18-task golden + regression benchmark suite.
+final List<EvalTask> allEvalTasks = [
+  ...builtInEvalTasks,
+  ...regressionEvalTasks,
 ];

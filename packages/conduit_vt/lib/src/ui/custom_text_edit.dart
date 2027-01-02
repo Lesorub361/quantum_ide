@@ -124,6 +124,7 @@ class CustomTextEditState extends State<CustomTextEdit> with TextInputClient {
 
   void setEditingState(TextEditingValue value) {
     _currentEditingState = value;
+    _lastCommittedText = value.text;
     _connection?.setEditingState(value);
   }
 
@@ -251,6 +252,8 @@ class CustomTextEditState extends State<CustomTextEdit> with TextInputClient {
 
       // setEditableRect(Rect.zero, Rect.zero);
 
+      _currentEditingState = _initEditingState;
+      _lastCommittedText = _initEditingState.text;
       _connection!.setEditingState(_initEditingState);
     }
   }
@@ -274,6 +277,51 @@ class CustomTextEditState extends State<CustomTextEdit> with TextInputClient {
         );
 
   late var _currentEditingState = _initEditingState.copyWith();
+  late String _lastCommittedText = _initEditingState.text;
+  String? _pendingResetFrom;
+  DateTime _pendingResetAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Pure common-prefix diff between the previous committed IME buffer and the
+  /// newly reported IME buffer. Handles multi-character deletion, in-place
+  /// replacement (e.g. `'  '` -> `' а'`), and in-flight Android IME echoes
+  /// before an async `setEditingState` reset completes.
+  static ({int backspaces, String insert}) computeImeTextDiff(
+    String previous,
+    String current,
+  ) {
+    if (previous == current) {
+      return (backspaces: 0, insert: '');
+    }
+    var prefix = 0;
+    final minLen = previous.length < current.length
+        ? previous.length
+        : current.length;
+    while (prefix < minLen &&
+        previous.codeUnitAt(prefix) == current.codeUnitAt(prefix)) {
+      prefix++;
+    }
+    // Never split a UTF-16 surrogate pair at the common-prefix boundary.
+    if (prefix > 0 && prefix < previous.length) {
+      final prevUnit = previous.codeUnitAt(prefix - 1);
+      if (prevUnit >= 0xD800 && prevUnit <= 0xDBFF) {
+        prefix--;
+      }
+    }
+    final deletedSlice = previous.substring(prefix);
+    final backspaces = deletedSlice.runes.length;
+    final insert = current.substring(prefix);
+    return (backspaces: backspaces, insert: insert);
+  }
+
+  void _resetImeBuffer(String previousText) {
+    _pendingResetFrom = previousText;
+    _pendingResetAt = DateTime.now();
+    _currentEditingState = _initEditingState;
+    _lastCommittedText = _initEditingState.text;
+    if (hasInputConnection) {
+      _connection?.setEditingState(_initEditingState);
+    }
+  }
 
   @override
   TextEditingValue? get currentTextEditingValue {
@@ -289,7 +337,8 @@ class CustomTextEditState extends State<CustomTextEdit> with TextInputClient {
   void updateEditingValue(TextEditingValue value) {
     _currentEditingState = value;
 
-    // Get input after composing is done
+    // While the IME is composing a word (e.g. Russian/CJK swipe or predictive
+    // input), preview the composing text without prematurely emitting raw keys.
     if (!_currentEditingState.composing.isCollapsed) {
       final text = _currentEditingState.text;
       final composingText = _currentEditingState.composing.textInside(text);
@@ -303,21 +352,53 @@ class CustomTextEditState extends State<CustomTextEdit> with TextInputClient {
       widget.onComposing(null);
     }
 
-    if (_currentEditingState.text.length < _initEditingState.text.length) {
-      widget.onDelete();
-    } else {
-      final textDelta = _currentEditingState.text.substring(
-        _initEditingState.text.length,
-      );
+    final incoming = _currentEditingState.text;
+    final anchor = _initEditingState.text;
 
-      widget.onInsert(textDelta);
+    // Exact anchor echo confirms our async reset took effect on Android IME.
+    if (incoming == anchor) {
+      _pendingResetFrom = null;
+      _lastCommittedText = anchor;
+      return;
     }
 
-    // Reset editing state if composing is done
+    // If Android IME sent a follow-up update BEFORE our async reset to `anchor`
+    // landed (e.g. `'  п'` -> reset in flight -> `'  пр'`), diff against
+    // `_pendingResetFrom` so we emit only `'р'` instead of duplicating `'пр'`.
+    String base = anchor;
+    final pendingFrom = _pendingResetFrom;
+    final withinResetWindow =
+        pendingFrom != null &&
+        DateTime.now().difference(_pendingResetAt) <
+            const Duration(milliseconds: 220);
+    if (withinResetWindow &&
+        (incoming.startsWith(pendingFrom) ||
+            pendingFrom.startsWith(incoming))) {
+      base = pendingFrom;
+    } else if (_lastCommittedText != anchor &&
+        (incoming.startsWith(_lastCommittedText) ||
+            _lastCommittedText.startsWith(incoming))) {
+      base = _lastCommittedText;
+    } else {
+      _pendingResetFrom = null;
+    }
+
+    final diff = computeImeTextDiff(base, incoming);
+    _lastCommittedText = incoming;
+
+    for (var i = 0; i < diff.backspaces; i++) {
+      widget.onDelete();
+    }
+    if (diff.insert.isNotEmpty) {
+      widget.onInsert(diff.insert);
+    }
+
+    // Reset the hidden IME field back to the anchor once committed so
+    // subsequent backspaces always have room in `deleteDetection` mode.
     if (hasInputConnection &&
         _currentEditingState.composing.isCollapsed &&
-        _currentEditingState.text != _initEditingState.text) {
-      _connection?.setEditingState(_initEditingState);
+        incoming != anchor) {
+      _resetImeBuffer(incoming);
     }
   }
 

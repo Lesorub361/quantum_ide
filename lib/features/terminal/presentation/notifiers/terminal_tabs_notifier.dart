@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantum_ide/core/services/pty/pty_facade.dart';
 import 'package:uuid/uuid.dart';
@@ -49,6 +50,8 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
   final Ref _ref;
   int _currentIndex = 0;
   final Set<String> _pendingSessionDirs = {};
+  int _lastKnownCols = 80;
+  int _lastKnownRows = 24;
 
   TerminalTabsNotifier(this._ref) : super([]) {
     // Fully lazy: do NOT spawn libproot.so + bash until the user opens the
@@ -208,6 +211,8 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
         arguments: args,
         environment: env,
         workingDirectory: Platform.isAndroid ? runtime.appDirectory : dir,
+        columns: _lastKnownCols.clamp(20, 400),
+        rows: _lastKnownRows.clamp(6, 250),
       );
 
       final xtermVc = xt.TerminalController();
@@ -216,6 +221,7 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
       Timer? ptyResizeTimer;
       bool ptyClosed = false;
       bool hadUserCommandRecently = false;
+      final inputGuard = TerminalInputGuard();
 
       final keyboardCtrl = ConduitKeyboardController(xt.defaultInputHandler);
       final xtermTerm = xt.Terminal(
@@ -230,7 +236,11 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
                     : (Platform.isWindows
                         ? xt.TerminalTargetPlatform.windows
                         : xt.TerminalTargetPlatform.linux))),
+        onClipboardWrite: (text) {
+          Clipboard.setData(ClipboardData(text: text));
+        },
         onOutput: (data) {
+          if (!inputGuard.accept(data)) return;
           final transformed = _applyStickyModifiers(data, keyboardCtrl);
           if (transformed.contains('\r') || transformed.contains('\n')) {
             hadUserCommandRecently = true;
@@ -240,6 +250,8 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
         onResize: (cols, rows, int pixelWidth, int pixelHeight) {
           final safeRows = rows.clamp(6, 250);
           final safeCols = cols.clamp(20, 400);
+          _lastKnownRows = safeRows;
+          _lastKnownCols = safeCols;
           if (safeRows == lastRows && safeCols == lastCols) return;
           final isFirst = lastRows == -1 || lastCols == -1;
           lastRows = safeRows;
@@ -250,10 +262,10 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
             } catch (_) {}
             return;
           }
-          // Debounce SIGWINCH while dragging the chat/panel splitter so bash/zsh
-          // does not spam duplicate prompt redraws on every intermediate column.
+          // RenderTerminal already debounces at 60 ms; keep a tight 40 ms
+          // coalesce so SIGWINCH arrives cleanly without 370 ms layout lag.
           ptyResizeTimer?.cancel();
-          ptyResizeTimer = Timer(const Duration(milliseconds: 220), () {
+          ptyResizeTimer = Timer(const Duration(milliseconds: 40), () {
             if (ptyClosed) return;
             try {
               pty.resize(lastRows, lastCols);
@@ -401,6 +413,8 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
         arguments: args,
         environment: env,
         workingDirectory: Platform.isAndroid ? runtime.appDirectory : dir,
+        columns: _lastKnownCols.clamp(20, 400),
+        rows: _lastKnownRows.clamp(6, 250),
       );
 
       final term = oldSession.xtermTerminal;
@@ -411,8 +425,10 @@ class TerminalTabsNotifier extends StateNotifier<List<TerminalSession>> {
       int lastRestartCols = -1;
       int lastRestartRows = -1;
       Timer? restartResizeDebounce;
+      final restartInputGuard = TerminalInputGuard();
 
       term.onOutput = (data) {
+        if (!restartInputGuard.accept(data)) return;
         final transformed = _applyStickyModifiers(
           data,
           oldSession.keyboardController,

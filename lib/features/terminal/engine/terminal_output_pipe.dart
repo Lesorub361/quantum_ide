@@ -60,7 +60,7 @@ class TerminalOutputPipe {
         _inSyncUpdate = true;
         _timer?.cancel();
         _timer = null;
-        _syncFallbackTimer ??= Timer(const Duration(milliseconds: 120), flush);
+        _syncFallbackTimer ??= Timer(const Duration(milliseconds: 350), flush);
       } else {
         _inSyncUpdate = false;
         _syncFallbackTimer?.cancel();
@@ -106,7 +106,6 @@ class TerminalOutputPipe {
     r'^\x1b(\[[0-9;?<=>!]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)|[P^_][^\x07\x1b]*(\x07|\x1b\\)|[^\[\]P^_])',
   );
   static final RegExp _osc8Regex = RegExp(r'\x1b\]8;[^\x07\x1b]*(?:\x07|\x1b\\)');
-  static final RegExp _decSyncRegex = RegExp(r'\x1b\[\?2026[hl]');
 
   String _safeBoundary(String text) {
     var full = _pending + text;
@@ -128,8 +127,10 @@ class TerminalOutputPipe {
         full = full.substring(0, full.length - 1);
       }
     }
+    // Keep DEC 2026 synchronized output markers intact so `Terminal` freezes
+    // repaints atomically until `\x1b[?2026l` arrives.
     if (full.contains('\x1b')) {
-      full = full.replaceAll(_osc8Regex, '').replaceAll(_decSyncRegex, '');
+      full = full.replaceAll(_osc8Regex, '');
     }
     return full;
   }

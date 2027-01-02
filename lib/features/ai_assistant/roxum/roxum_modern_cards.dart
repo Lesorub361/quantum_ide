@@ -749,6 +749,9 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
           ? Colors.redAccent
           : (tc.isRunning ? runColor : okColor);
       final statusChip = tc.isRunning ? 'RUN' : (failed ? 'ERR' : 'OK');
+      final buildPhase = isCmd && tc.isRunning
+          ? detectBuildPhase(info.primaryTarget, out)
+          : null;
       return Container(
         margin: const EdgeInsets.only(top: 5, bottom: 5, left: 6),
         decoration: BoxDecoration(
@@ -846,6 +849,28 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
                                 ),
                               ),
                             ),
+                            if (buildPhase != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 1.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: runColor.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(5),
+                                  border: Border.all(
+                                    color: runColor.withValues(alpha: 0.3),
+                                  ),
+                                ),
+                                child: Text(
+                                  '${buildPhase.step}/${buildPhase.total} · ${buildPhase.label}',
+                                  style: GoogleFonts.jetBrainsMono(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: runColor,
+                                  ),
+                                ),
+                              ),
                             if (dur != null && dur.inMilliseconds >= 100)
                               Text(
                                 _fmt(dur),
@@ -1322,6 +1347,16 @@ class _RoxumAgentTimelineState extends State<RoxumAgentTimeline> {
           primaryTarget: host.isNotEmpty ? host : 'URL',
           icon: LucideIcons.globe,
           iconColor: const Color(0xFF06B6D4),
+        );
+      case 'fetchLlmsDocs':
+        final target =
+            (tc.arguments['target'] ?? tc.arguments['url'])?.toString().trim() ??
+            '';
+        return _StepDescriptor(
+          verb: 'llms.txt / Docs',
+          primaryTarget: target.isNotEmpty ? target : 'docs',
+          icon: LucideIcons.book_open,
+          iconColor: const Color(0xFF0EA5E9),
         );
       case 'applyPatch':
         final patches = tc.arguments['patches'];
@@ -2499,11 +2534,90 @@ class _RoxumCodeBlockCardState extends State<RoxumCodeBlockCard> {
 /// True when [toolName] is a real MCP server tool invocation (`mcp__<srv>__<fn>`).
 bool isMcpServerCall(String toolName) => toolName.startsWith('mcp__');
 
-/// True when [toolName] accesses the live internet (`webSearch` / `fetchWebPage`).
+/// Live phase progress extracted from long-running build / test commands.
+class BuildPhaseProgress {
+  const BuildPhaseProgress({
+    required this.step,
+    required this.total,
+    required this.label,
+  });
+
+  final int step;
+  final int total;
+  final String label;
+}
+
+/// Detects the current phase of long-running Flutter/Gradle, Rust Cargo,
+/// Node/Vite, or test commands from the command string and live stdout/stderr.
+BuildPhaseProgress? detectBuildPhase(String command, String output) {
+  final cmd = command.toLowerCase();
+  final out = output.toLowerCase();
+
+  final isFlutterBuild =
+      cmd.contains('flutter build') ||
+      cmd.contains('gradlew') ||
+      cmd.contains('adb install');
+  if (isFlutterBuild) {
+    if (out.contains('adb install') ||
+        out.contains('performing streamed install') ||
+        out.contains('success')) {
+      return const BuildPhaseProgress(step: 4, total: 4, label: 'Install APK');
+    }
+    if (out.contains('running gradle') ||
+        out.contains('assembledebug') ||
+        out.contains('assemblerelease') ||
+        out.contains('built build/app/outputs')) {
+      return const BuildPhaseProgress(step: 3, total: 4, label: 'Gradle');
+    }
+    if (out.contains('compile') ||
+        out.contains('kernel') ||
+        out.contains('checking sdk') ||
+        out.contains('проверка sdk')) {
+      return const BuildPhaseProgress(step: 2, total: 4, label: 'Compile');
+    }
+    return const BuildPhaseProgress(step: 1, total: 4, label: 'pub get / SDK');
+  }
+
+  if (cmd.contains('cargo build') ||
+      cmd.contains('cargo test') ||
+      cmd.contains('cargo ndk')) {
+    if (out.contains('running unittests') || out.contains('test result:')) {
+      return const BuildPhaseProgress(step: 3, total: 3, label: 'Tests');
+    }
+    if (out.contains('compiling ')) {
+      return const BuildPhaseProgress(step: 2, total: 3, label: 'Compiling');
+    }
+    return const BuildPhaseProgress(step: 1, total: 3, label: 'Resolving');
+  }
+
+  if (cmd.contains('npm run build') ||
+      cmd.contains('vite build') ||
+      cmd.contains('npm install')) {
+    if (out.contains('built in') || out.contains('dist/')) {
+      return const BuildPhaseProgress(step: 3, total: 3, label: 'Bundle');
+    }
+    if (out.contains('transforming') || out.contains('building')) {
+      return const BuildPhaseProgress(step: 2, total: 3, label: 'Build');
+    }
+    return const BuildPhaseProgress(step: 1, total: 3, label: 'Deps');
+  }
+
+  if (cmd.contains('flutter test') || cmd.contains('dart test') || cmd.contains('pytest')) {
+    if (out.contains('all tests passed') || out.contains('passed')) {
+      return const BuildPhaseProgress(step: 2, total: 2, label: 'Running tests');
+    }
+    return const BuildPhaseProgress(step: 1, total: 2, label: 'Loading tests');
+  }
+
+  return null;
+}
+
+/// True when [toolName] accesses the live internet (`webSearch` / `fetchWebPage` / `fetchLlmsDocs`).
 bool isWebToolName(String toolName) =>
     toolName == 'webSearch' ||
     toolName == 'web_search' ||
-    toolName == 'fetchWebPage';
+    toolName == 'fetchWebPage' ||
+    toolName == 'fetchLlmsDocs';
 
 /// Splits an MCP tool name (`mcp__<server>__<tool>`) into human-readable parts.
 ({String serverRaw, String serverLabel, String toolName}) parseMcpToolCall(

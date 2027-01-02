@@ -57,6 +57,10 @@ class SelectAllTextIntent extends Intent {
   const SelectAllTextIntent();
 }
 
+class FindInTerminalIntent extends Intent {
+  const FindInTerminalIntent();
+}
+
 class TerminalFocusNode extends FocusNode {
   bool allowAutoKeyboard;
 
@@ -102,6 +106,11 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
   bool _isSearchOpen = false;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  int _activeSearchMatchIdx = 0;
+  final List<xt.TerminalHighlight> _searchHighlights = [];
+  bool _isComposeBarOpen = false;
+  final TextEditingController _composeController = TextEditingController();
+  final FocusNode _composeFocusNode = FocusNode();
   final Map<String, GlobalKey> _terminalKeys = {};
   final Map<String, TerminalFocusNode> _terminalFocusNodes = {};
 
@@ -268,10 +277,56 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
     }
     _terminalFocusNodes.clear();
     _terminalKeys.clear();
+    _clearSearchHighlights();
     _suggestionsDebounceTimer?.cancel();
     _suggestionsNotifier.dispose();
     _searchController.dispose();
+    _composeController.dispose();
+    _composeFocusNode.dispose();
     super.dispose();
+  }
+
+  void _clearSearchHighlights() {
+    for (final h in _searchHighlights) {
+      h.dispose();
+    }
+    _searchHighlights.clear();
+  }
+
+  void _syncSearchHighlights(
+    TerminalSession session,
+    String query,
+    AppPalette palette,
+    int activeIdx,
+  ) {
+    _clearSearchHighlights();
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return;
+    final term = session.xtermTerminal;
+    final buf = term.buffer;
+    final vc = session.xtermViewController;
+    var matchIdx = 0;
+    for (var y = 0; y < buf.lines.length && matchIdx < 80; y++) {
+      final lineText = buf.lines[y].getText(0, term.viewWidth);
+      final low = lineText.toLowerCase();
+      var start = 0;
+      while (matchIdx < 80) {
+        final col = low.indexOf(q, start);
+        if (col < 0) break;
+        final endCol = (col + q.length).clamp(col + 1, term.viewWidth);
+        final isActive = matchIdx == activeIdx;
+        final h = vc.highlight(
+          p1: buf.createAnchor(col, y),
+          p2: buf.createAnchor(endCol, y),
+          color: (isActive ? palette.warning : palette.accent).withValues(
+            alpha: isActive ? 0.48 : 0.24,
+          ),
+        );
+        _searchHighlights.add(h);
+        matchIdx++;
+        start = col + q.length;
+      }
+    }
   }
 
   Future<void> _loadPathBinaries() async {
@@ -1315,6 +1370,136 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
     );
   }
 
+  void _sendComposeBarText(TerminalSession session, {bool submit = true}) {
+    final text = _composeController.text;
+    if (text.isEmpty) {
+      if (submit) {
+        session.xtermTerminal.keyInput(xt.TerminalKey.enter);
+      }
+      return;
+    }
+    session.xtermTerminal.paste(text);
+    if (submit) {
+      // Short micro-delay lets TUI bracketed-paste handler absorb the payload
+      // before Enter submits the prompt.
+      Future<void>.delayed(const Duration(milliseconds: 30), () {
+        if (!session.isExited) {
+          session.xtermTerminal.keyInput(xt.TerminalKey.enter);
+        }
+      });
+    }
+    _composeController.clear();
+  }
+
+  Future<void> _copyLastCommandOutput(TerminalSession session) async {
+    final term = session.xtermTerminal;
+    final lines = term.buffer.lines;
+    if (lines.length == 0) return;
+    final markers = term.commandMarkerLines;
+    final startLine = markers.length >= 2
+        ? markers[markers.length - 2].clamp(0, lines.length - 1)
+        : (lines.length - 40).clamp(0, lines.length - 1);
+    final endLine = markers.isNotEmpty
+        ? markers.last.clamp(startLine, lines.length - 1)
+        : lines.length - 1;
+    final buf = StringBuffer();
+    for (var i = startLine; i <= endLine; i++) {
+      buf.writeln(lines[i].getText(0, term.viewWidth).trimRight());
+    }
+    final out = buf.toString().trim();
+    if (out.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: out));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          markers.length >= 2
+              ? 'Скопирован вывод последней команды (OSC 133)'
+              : 'Скопированы последние строки терминала',
+        ),
+        duration: const Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Widget _buildCliComposeBar(
+    TerminalSession session,
+    AppPalette palette,
+    Brightness brightness,
+  ) {
+    final fg = palette.foregroundFor(brightness);
+    final muted = palette.mutedForegroundFor(brightness);
+    final hairline = palette.hairlineFor(brightness);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
+      decoration: BoxDecoration(
+        color: palette.panelFor(brightness),
+        border: Border(top: BorderSide(color: hairline)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        spacing: 6,
+        children: [
+          Expanded(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 110),
+              child: TextField(
+                controller: _composeController,
+                focusNode: _composeFocusNode,
+                minLines: 1,
+                maxLines: 4,
+                keyboardType: TextInputType.multiline,
+                textInputAction: TextInputAction.newline,
+                style: GoogleFonts.jetBrainsMono(fontSize: 12.5, color: fg),
+                decoration: InputDecoration(
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  hintText: 'Напишите текст / команду для CLI (без сбоев IME)…',
+                  hintStyle: TextStyle(fontSize: 11.5, color: muted),
+                  filled: true,
+                  fillColor: palette.canvasFor(brightness),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: hairline),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: hairline),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: palette.accent),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Вставить без Enter',
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            padding: EdgeInsets.zero,
+            onPressed: () => _sendComposeBarText(session, submit: false),
+            icon: Icon(LucideIcons.corner_down_left, size: 15, color: muted),
+          ),
+          FilledButton.tonal(
+            style: FilledButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              minimumSize: const Size(0, 34),
+            ),
+            onPressed: () => _sendComposeBarText(session, submit: true),
+            child: const Icon(LucideIcons.send_horizontal, size: 15),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTerminalSearchBar(
     TerminalSession session,
     AppPalette palette,
@@ -1361,14 +1546,22 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                       hintText: 'Поиск по выводу терминала…',
                       hintStyle: TextStyle(fontSize: 11.5, color: muted),
                     ),
-                    onChanged: (v) => setState(() => _searchQuery = v),
+                    onChanged: (v) {
+                      setState(() {
+                        _searchQuery = v;
+                        _activeSearchMatchIdx = 0;
+                      });
+                      _syncSearchHighlights(session, v, palette, 0);
+                    },
                   ),
                 ),
-                if (query.isNotEmpty)
+                if (query.isNotEmpty) ...[
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     child: Text(
-                      '${matches.length}${matches.length >= 60 ? '+' : ''}',
+                      matches.isEmpty
+                          ? '0'
+                          : '${(_activeSearchMatchIdx % matches.length) + 1}/${matches.length}${matches.length >= 60 ? '+' : ''}',
                       style: GoogleFonts.jetBrainsMono(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
@@ -1376,14 +1569,51 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                       ),
                     ),
                   ),
+                  if (matches.isNotEmpty) ...[
+                    IconButton(
+                      tooltip: 'Предыдущее совпадение',
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 24,
+                        minHeight: 24,
+                      ),
+                      onPressed: () {
+                        final next =
+                            (_activeSearchMatchIdx - 1 + matches.length) %
+                            matches.length;
+                        setState(() => _activeSearchMatchIdx = next);
+                        _syncSearchHighlights(session, _searchQuery, palette, next);
+                      },
+                      icon: Icon(LucideIcons.chevron_up, size: 14, color: muted),
+                    ),
+                    IconButton(
+                      tooltip: 'Следующее совпадение',
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 24,
+                        minHeight: 24,
+                      ),
+                      onPressed: () {
+                        final next = (_activeSearchMatchIdx + 1) % matches.length;
+                        setState(() => _activeSearchMatchIdx = next);
+                        _syncSearchHighlights(session, _searchQuery, palette, next);
+                      },
+                      icon: Icon(LucideIcons.chevron_down, size: 14, color: muted),
+                    ),
+                  ],
+                ],
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                   onPressed: () {
                     _searchController.clear();
+                    _clearSearchHighlights();
                     setState(() {
                       _searchQuery = '';
+                      _activeSearchMatchIdx = 0;
                       _isSearchOpen = false;
                     });
                   },
@@ -1917,8 +2147,28 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                     ),
                   ],
                   _buildTerminalActionButton(
+                    LucideIcons.message_square_text,
+                    'Поле ввода CLI (русский текст / длинные промпты)',
+                    () {
+                      setState(() => _isComposeBarOpen = !_isComposeBarOpen);
+                      if (_isComposeBarOpen) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted) _composeFocusNode.requestFocus();
+                        });
+                      }
+                    },
+                    color: _isComposeBarOpen ? termPalette.accent : hdrMuted,
+                    active: _isComposeBarOpen,
+                  ),
+                  _buildTerminalActionButton(
+                    LucideIcons.history,
+                    'Копировать вывод последней команды',
+                    () => _copyLastCommandOutput(currentSession),
+                    color: hdrMuted,
+                  ),
+                  _buildTerminalActionButton(
                     LucideIcons.search,
-                    'Поиск по выводу',
+                    'Поиск по выводу (Ctrl+F)',
                     () => setState(() => _isSearchOpen = !_isSearchOpen),
                     color: _isSearchOpen ? termPalette.accent : hdrMuted,
                     active: _isSearchOpen,
@@ -2071,6 +2321,12 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                     )
                   : _buildTerminalWidget(currentSession, autoResize: isActive),
             ),
+            if (_isComposeBarOpen)
+              _buildCliComposeBar(
+                currentSession,
+                termPalette,
+                termBrightness,
+              ),
           ],
         );
 
@@ -2358,9 +2614,23 @@ class _TerminalPanelContentState extends ConsumerState<TerminalPanelContent>
                     SelectAllTextIntent: CallbackAction<SelectAllTextIntent>(
                       onInvoke: (intent) => _selectAllInTerminal(session),
                     ),
+                    FindInTerminalIntent: CallbackAction<FindInTerminalIntent>(
+                      onInvoke: (intent) {
+                        setState(() => _isSearchOpen = !_isSearchOpen);
+                        return null;
+                      },
+                    ),
                   },
                   child: Shortcuts(
                     shortcuts: <LogicalKeySet, Intent>{
+                      LogicalKeySet(
+                        LogicalKeyboardKey.control,
+                        LogicalKeyboardKey.keyF,
+                      ): const FindInTerminalIntent(),
+                      LogicalKeySet(
+                        LogicalKeyboardKey.meta,
+                        LogicalKeyboardKey.keyF,
+                      ): const FindInTerminalIntent(),
                       LogicalKeySet(
                         LogicalKeyboardKey.control,
                         LogicalKeyboardKey.keyC,

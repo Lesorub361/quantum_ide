@@ -24,6 +24,7 @@ class RuntimeService extends ChangeNotifier {
 
   bool _isInitialized = false;
   bool get isInitialized => _isInitialized;
+  bool _scriptsUpdatedThisSession = false;
 
   String _status = 'Idle';
   String get status => _status;
@@ -2511,12 +2512,18 @@ EOF
 
 if [ -z "$VTE_VERSION" ] && [ -z "$_QUANTUM_GREETING_SHOWN" ]; then
     export _QUANTUM_GREETING_SHOWN=1
-    clear
-    [ -x /usr/local/bin/term-fetch ] && /usr/local/bin/term-fetch
     if [ -f /tmp/setup_daemon.lock ]; then
-        echo -e '  \e[1;33m⏳ Фоновая установка пакетов... (cat /tmp/setup_arm64.log)\e[0m\n'
+        printf '  \033[1;33m⏳ Фоновая установка пакетов... (cat /tmp/setup_arm64.log)\033[0m\n'
     fi
 fi
+# OSC 133 Shell Integration (zero-fork prompt start marker for Jump-to-Command).
+case "$PROMPT_COMMAND" in
+  *__quantum_osc133*) ;;
+  *)
+    __quantum_osc133() { printf '\033]133;A\007'; }
+    PROMPT_COMMAND="__quantum_osc133${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+    ;;
+esac
 ''';
         for (final target in zshrcTargets) {
           try {
@@ -2535,7 +2542,7 @@ fi
         for (final inputrc in inputrcTargets) {
           try {
             if (await inputrc.parent.exists()) {
-              await inputrc.writeAsString('set input-meta on\nset output-meta on\nset convert-meta off\nset enable-bracketed-paste off\n"\\C-?": backward-delete-char\n"\\C-h": backward-delete-char\n"\\e[3~": delete-char\n');
+              await inputrc.writeAsString('set input-meta on\nset output-meta on\nset convert-meta off\nset enable-bracketed-paste on\n"\\C-?": backward-delete-char\n"\\C-h": backward-delete-char\n"\\e[3~": delete-char\n');
             }
           } catch (_) {}
         }
@@ -2545,7 +2552,9 @@ fi
     }
   }
 
-  Future<void> updateScripts() async {
+  Future<void> updateScripts({bool force = false}) async {
+    if (_scriptsUpdatedThisSession && !force) return;
+    _scriptsUpdatedThisSession = true;
     await _ensureBinaries();
     await _repairTerminfoIfNeeded();
     await _ensureProotAptGuards();

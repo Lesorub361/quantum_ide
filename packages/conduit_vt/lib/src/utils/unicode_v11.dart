@@ -497,13 +497,33 @@ bool bisearch(int ucs, List<List<int>> data) {
 }
 
 class UnicodeV11 {
-  final version = '11';
+  final version = '16';
 
   int wcwidth(int codePoint) {
     if (codePoint < 32) return 0;
     if (codePoint < 127) return 1;
+    // Zero-width formatters, joiners, variation selectors & emoji skin tones.
+    if (codePoint == 0x00AD ||
+        (codePoint >= 0x200B && codePoint <= 0x200F) ||
+        (codePoint >= 0x202A && codePoint <= 0x202E) ||
+        (codePoint >= 0x2060 && codePoint <= 0x206F) ||
+        (codePoint >= 0xFE00 && codePoint <= 0xFE0F) ||
+        codePoint == 0xFEFF ||
+        (codePoint >= 0x1F3FB && codePoint <= 0x1F3FF)) {
+      return 0;
+    }
     if (codePoint < 65536) return table[codePoint];
     if (bisearch(codePoint, HIGH_COMBINING)) return 0;
+    // Modern Unicode 12-16 emoji & pictograph blocks (aligns with Node/Ink/Rust
+    // unicode-width so CLI status badges & icons never shift row columns).
+    if ((codePoint >= 0x1F1E6 && codePoint <= 0x1F1FF) ||
+        (codePoint >= 0x1F6D0 && codePoint <= 0x1F6DF) ||
+        (codePoint >= 0x1F6F4 && codePoint <= 0x1F6FC) ||
+        (codePoint >= 0x1F7E0 && codePoint <= 0x1F7F0) ||
+        (codePoint >= 0x1F90C && codePoint <= 0x1F9FF) ||
+        (codePoint >= 0x1FA70 && codePoint <= 0x1FAFF)) {
+      return 2;
+    }
     if (bisearch(codePoint, HIGH_WIDE)) return 2;
     return 1;
   }

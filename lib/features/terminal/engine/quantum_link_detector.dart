@@ -80,7 +80,12 @@ class QuantumLinkDetector {
   );
 
   static final RegExp _filePathRegExp = RegExp(
-    r'(?:^|[\s\("])((?:[a-zA-Z]:[\\/]|[\/~]|\.\/)?(?:[\w\-]+[\/\\])+[\w\-]+\.[a-zA-Z0-9]{1,8})(?::(\d+))?(?::(\d+))?',
+    r'(?:^|[\s\("])((?:[a-zA-Z]:[\\/]|[\/~]|\.\/)?(?:[\w.\-]+[\/\\])+[\w.\-]+\.[a-zA-Z0-9]{1,8}|(?:[\w\-]+\.(?:dart|rs|py|js|ts|tsx|jsx|kt|java|c|cpp|h|go|yaml|yml|json|toml|md|sh))):(\d+)(?::(\d+))?|(?:^|[\s\("])((?:[a-zA-Z]:[\\/]|[\/~]|\.\/)?(?:[\w.\-]+[\/\\])+[\w.\-]+\.[a-zA-Z0-9]{1,8})(?=$|[\s\)"\,\;])',
+    caseSensitive: false,
+  );
+
+  static final RegExp _pythonTraceRegExp = RegExp(
+    r'File "([^"]+)", line (\d+)',
     caseSensitive: false,
   );
 
@@ -152,18 +157,34 @@ class QuantumLinkDetector {
       }
     }
 
-    // 4. File paths with optional line:col (e.g. lib/main.dart:42:15)
-    for (final m in _filePathRegExp.allMatches(text)) {
+    // 4. Python traceback paths: File "path/to/app.py", line 42
+    for (final m in _pythonTraceRegExp.allMatches(text)) {
       final filePath = m.group(1);
-      if (filePath != null && !filePath.startsWith('http://') && !filePath.startsWith('https://')) {
-        int? line;
-        int? col;
-        if (m.group(2) != null) {
-          line = int.tryParse(m.group(2)!);
-        }
-        if (m.group(3) != null) {
-          col = int.tryParse(m.group(3)!);
-        }
+      final line = int.tryParse(m.group(2) ?? '');
+      if (filePath != null && filePath.isNotEmpty) {
+        results.add(QuantumTerminalLink(
+          type: QuantumLinkType.filePath,
+          rawText: m.group(0)!,
+          target: filePath,
+          line: line,
+          startOffset: m.start,
+          endOffset: m.end,
+        ));
+      }
+    }
+
+    // 5. File paths with optional line:col (e.g. lib/main.dart:42:15, main.dart:10, .github/workflows/ci.yml:8)
+    for (final m in _filePathRegExp.allMatches(text)) {
+      final filePath = m.group(1) ?? m.group(4);
+      if (filePath != null &&
+          !filePath.startsWith('http://') &&
+          !filePath.startsWith('https://')) {
+        final alreadyCovered = results.any(
+          (r) => m.start >= r.startOffset && m.end <= r.endOffset,
+        );
+        if (alreadyCovered) continue;
+        final line = m.group(2) != null ? int.tryParse(m.group(2)!) : null;
+        final col = m.group(3) != null ? int.tryParse(m.group(3)!) : null;
 
         results.add(QuantumTerminalLink(
           type: QuantumLinkType.filePath,

@@ -33,6 +33,7 @@ class ContextManager {
     List<Message> history, {
     int level = 0,
     int reservedSystemChars = 0,
+    String? scratchpadSnapshot,
   }) {
     final minFloor = maxChars < 4000
         ? (maxChars ~/ 4).clamp(1, maxChars)
@@ -45,7 +46,8 @@ class ContextManager {
       minFloor,
       maxChars,
     );
-    final deduped = _deduplicateRepeatedToolResults(history);
+    final compactReasoning = _compressOldReasoning(history);
+    final deduped = _deduplicateRepeatedToolResults(compactReasoning);
     if (preserveCacheUntilBudget &&
         level == 0 &&
         _size(deduped.messages) <= (budget * 0.65).floor()) {
@@ -53,7 +55,27 @@ class ContextManager {
     }
     final shrunk = _shrinkOldToolResults(deduped.messages);
     if (_size(shrunk) <= budget) return shrunk;
-    return _dropMiddle(shrunk, budget);
+    return _dropMiddle(shrunk, budget, scratchpadSnapshot: scratchpadSnapshot);
+  }
+
+  /// Drops bulky chain-of-thought reasoning payloads from older assistant turns
+  /// (keeping only the latest 2 assistant messages' reasoning intact) so huge
+  /// past thinking traces never bloat prompt context or waste tokens.
+  List<Message> _compressOldReasoning(List<Message> history) {
+    var assistantSeen = 0;
+    List<Message>? out;
+    for (var i = history.length - 1; i >= 0; i--) {
+      final m = history[i];
+      if (m.role != Role.assistant) continue;
+      assistantSeen++;
+      if (assistantSeen <= 2) continue;
+      final r = m.reasoning;
+      if (r.length > 260) {
+        out ??= List<Message>.of(history);
+        out[i] = m.copyWith(reasoning: '');
+      }
+    }
+    return out ?? history;
   }
 
   static final _searchHeaderRe = RegExp(r'^Web search results for "[^"]*"[^\n]*\n+');
@@ -121,7 +143,11 @@ class ContextManager {
   /// user message (the goal) and the most recent messages. Assistant
   /// tool-call messages are never separated from their tool results, and
   /// dropped tool calls are retained as a compact factual log.
-  List<Message> _dropMiddle(List<Message> messages, int budget) {
+  List<Message> _dropMiddle(
+    List<Message> messages,
+    int budget, {
+    String? scratchpadSnapshot,
+  }) {
     final groups = <List<Message>>[];
     for (var i = 0; i < messages.length; i++) {
       final m = messages[i];
@@ -161,9 +187,11 @@ class ContextManager {
       if (dropped.contains(i)) {
         if (!noted) {
           final count = dropped.fold<int>(0, (s, d) => s + groups[d].length);
+          final pad = (scratchpadSnapshot ?? '').trim();
+          final padSuffix = pad.isEmpty ? '' : '\n\n$pad';
           final body = facts.isEmpty
-              ? '[Context note: $count earlier messages were omitted to fit the context window.]'
-              : '[Context summary of $count earlier omitted messages:\n$facts]';
+              ? '[Context note: $count earlier messages were omitted to fit the context window.]$padSuffix'
+              : '[Context summary of $count earlier omitted messages:\n$facts]$padSuffix';
           // Use a user note (never a mid-conversation system role) so strict
           // providers like Anthropic/Gemini do not hoist it into system prompt
           // and invalidate KV prompt caching.

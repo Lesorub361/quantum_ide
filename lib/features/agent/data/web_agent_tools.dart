@@ -24,9 +24,34 @@ class WebSearchHit {
   }
 }
 
+/// Optional commercial Search API configuration (Tavily or Brave Search)
+/// giving clean, reliable documentation results without anti-bot challenges.
+class SearchApiConfig {
+  const SearchApiConfig({
+    this.provider = 'auto',
+    this.apiKey = '',
+  });
+
+  /// `'auto'`, `'tavily'`, `'brave'`, or `'free'`.
+  final String provider;
+  final String apiKey;
+
+  bool get isConfigured =>
+      provider != 'free' && apiKey.trim().isNotEmpty;
+
+  /// Resolves `'auto'` by key prefix (`tvly-` -> `'tavily'`, else `'brave'`).
+  String get resolvedProvider {
+    final p = provider.trim().toLowerCase();
+    if (p == 'tavily' || p == 'brave') return p;
+    if (p == 'free' || apiKey.trim().isEmpty) return 'free';
+    return apiKey.trim().startsWith('tvly-') ? 'tavily' : 'brave';
+  }
+}
+
 /// Real internet access tools for QuantumIDE's AI agent:
-/// - `webSearch`: live multi-fallback web search returning titles, URLs and snippets
+/// - `webSearch`: live multi-fallback web search (Tavily/Brave API + DDG/Bing)
 /// - `fetchWebPage`: fetches and extracts readable text/markdown from a public URL
+/// - `fetchLlmsDocs`: fetches `/llms-full.txt`, `/llms.txt`, or GitHub README
 class WebAgentTools {
   const WebAgentTools._();
 
@@ -294,12 +319,16 @@ class WebAgentTools {
     ),
   );
 
-  static AgentTool webSearch({String name = 'webSearch', Dio? dioOverride}) => AgentTool(
+  static AgentTool webSearch({
+    String name = 'webSearch',
+    Dio? dioOverride,
+    SearchApiConfig? searchApi,
+  }) => AgentTool(
     name: name,
     description:
         'Searches the live internet for up-to-date documentation, package versions, '
         'error fixes, APIs, news, and facts. Returns titles, URLs, and snippets. '
-        'To read a specific URL in full, use `fetchWebPage` instead.',
+        'To read a specific URL in full, use `fetchWebPage` or `fetchLlmsDocs` instead.',
     inputSchema: const {
       'type': 'object',
       'properties': {
@@ -322,7 +351,8 @@ class WebAgentTools {
       final rawMax = parseIntArg(args['maxResults'], defaultValue: 6);
       final maxResults = rawMax.clamp(1, 10);
 
-      final cacheKey = _normalizeCacheKey(query, maxResults);
+      final apiProv = searchApi?.resolvedProvider ?? 'free';
+      final cacheKey = '${_normalizeCacheKey(query, maxResults)}::$apiProv';
       final cachedEntry = _searchCache[cacheKey];
       if (cachedEntry != null &&
           DateTime.now().difference(cachedEntry.storedAt) < _cacheTtl) {
@@ -351,9 +381,78 @@ class WebAgentTools {
         }
       }
 
+      // -1. Optional Search API (Tavily or Brave Search) — clean structured
+      // documentation search with zero anti-bot rate limits or keyword spam.
+      if (searchApi != null && searchApi.isConfigured) {
+        final key = searchApi.apiKey.trim();
+        if (apiProv == 'tavily') {
+          try {
+            final resp = await dio.post<dynamic>(
+              'https://api.tavily.com/search',
+              data: {
+                'api_key': key,
+                'query': query,
+                'search_depth': 'basic',
+                'max_results': maxResults,
+                'include_answer': false,
+              },
+              options: Options(contentType: Headers.jsonContentType),
+            );
+            final data = resp.data is String
+                ? jsonDecode(resp.data as String)
+                : resp.data;
+            final results = data is Map ? data['results'] : null;
+            if (resp.statusCode == 200 && results is List) {
+              addHits([
+                for (final raw in results)
+                  if (raw is Map)
+                    WebSearchHit(
+                      title: raw['title']?.toString().trim() ?? '',
+                      url: raw['url']?.toString().trim() ?? '',
+                      snippet: raw['content']?.toString().trim() ?? '',
+                    ),
+              ], 'tavily-api');
+            }
+          } catch (_) {}
+        } else if (apiProv == 'brave') {
+          try {
+            final resp = await dio.get<dynamic>(
+              'https://api.search.brave.com/res/v1/web/search',
+              queryParameters: {
+                'q': query,
+                'count': maxResults,
+                'safesearch': 'strict',
+              },
+              options: Options(
+                headers: {
+                  'X-Subscription-Token': key,
+                  'Accept': 'application/json',
+                },
+              ),
+            );
+            final data = resp.data is String
+                ? jsonDecode(resp.data as String)
+                : resp.data;
+            final web = data is Map ? data['web'] : null;
+            final results = web is Map ? web['results'] : null;
+            if (resp.statusCode == 200 && results is List) {
+              addHits([
+                for (final raw in results)
+                  if (raw is Map)
+                    WebSearchHit(
+                      title: raw['title']?.toString().trim() ?? '',
+                      url: raw['url']?.toString().trim() ?? '',
+                      snippet: raw['description']?.toString().trim() ?? '',
+                    ),
+              ], 'brave-api');
+            }
+          } catch (_) {}
+        }
+      }
+
       // 0. Specialized GitHub REST API lookup for `site:github.com/...` or
       // explicit `github.com/owner/repo` queries (bypasses brittle HTML scraping).
-      final gh = extractGitHubTarget(query);
+      final gh = hits.isEmpty ? extractGitHubTarget(query) : null;
       if (gh != null) {
         const ghHeaders = {
           'Accept': 'application/vnd.github+json',
@@ -648,7 +747,164 @@ class WebAgentTools {
     },
   );
 
-  static AgentTool fetchWebPage({String name = 'fetchWebPage'}) => AgentTool(
+  /// Fetches `/llms-full.txt`, `/llms.txt`, or a GitHub repository's raw
+  /// `README.md` via the GitHub API for clean, LLM-ready documentation of new
+  /// frameworks, SDKs, or languages.
+  static AgentTool fetchLlmsDocs({
+    String name = 'fetchLlmsDocs',
+    Dio? dioOverride,
+  }) => AgentTool(
+    name: name,
+    description:
+        'Fetches AI-friendly documentation (`llms-full.txt`, `llms.txt`) from a '
+        'docs domain OR the raw `README.md` of a GitHub repository (`owner/repo` '
+        'or `https://github.com/owner/repo`). Ideal for new languages & SDKs.',
+    inputSchema: const {
+      'type': 'object',
+      'properties': {
+        'target': {
+          'type': 'string',
+          'description':
+              'Docs domain/URL (e.g. "blood-lang.org", "https://docs.flutter.dev") '
+              'or GitHub repo ("anomalyco/blood" or "https://github.com/anomalyco/blood").',
+        },
+        'maxChars': {
+          'type': 'integer',
+          'description':
+              'Optional max characters to return (default 14000, max 24000).',
+        },
+      },
+      'required': ['target'],
+    },
+    risk: ToolRisk.safe,
+    run: (args) async {
+      final raw = (args['target'] ?? args['url'] ?? '').toString().trim();
+      if (raw.isEmpty) {
+        return 'Error: fetchLlmsDocs requires `target` (domain, URL, or owner/repo).';
+      }
+      final maxChars = parseIntArg(args['maxChars'], defaultValue: 14000).clamp(
+        1000,
+        24000,
+      );
+      final dio = dioOverride ?? _createDio();
+
+      // Case 1: GitHub repository (`owner/repo` or `https://github.com/owner/repo`)
+      final ghRepo = _parseGitHubRepoShorthand(raw);
+      if (ghRepo != null) {
+        final readme = await _fetchGitHubReadme(
+          dio,
+          ghRepo.owner,
+          ghRepo.repo,
+          maxChars: maxChars,
+        );
+        if (readme != null) return readme;
+      }
+
+      // Case 2: Documentation site -> try /llms-full.txt then /llms.txt
+      final normalizedUrl = raw.startsWith('http://') || raw.startsWith('https://')
+          ? raw
+          : 'https://$raw';
+      final uri = Uri.tryParse(normalizedUrl);
+      if (uri == null || uri.host.isEmpty) {
+        return 'Error: invalid target "$raw" for fetchLlmsDocs.';
+      }
+      if (uri.host == '169.254.169.254' ||
+          uri.host == 'metadata.google.internal') {
+        return 'Error: Access to internal cloud metadata endpoints is blocked.';
+      }
+
+      final origin = '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
+      for (final candidate in ['$origin/llms-full.txt', '$origin/llms.txt']) {
+        try {
+          final resp = await dio.get<String>(
+            candidate,
+            options: Options(
+              responseType: ResponseType.plain,
+              headers: const {'Accept': 'text/plain,text/markdown,*/*;q=0.8'},
+            ),
+          );
+          final body = (resp.data ?? '').trim();
+          final looksHtml = body.toLowerCase().startsWith('<!doctype html') ||
+              body.toLowerCase().startsWith('<html');
+          if (resp.statusCode == 200 && body.length >= 60 && !looksHtml) {
+            final clipped = body.length > maxChars
+                ? '${body.substring(0, maxChars)}\n\n… [truncated ${body.length - maxChars} chars]'
+                : body;
+            return '[LLMs Docs]\nURL: $candidate\n\n$clipped';
+          }
+        } catch (_) {}
+      }
+
+      // Fallback: fetch the page itself as readable text.
+      return await fetchWebPage(dioOverride: dio).run({
+        'url': normalizedUrl,
+        'maxChars': maxChars,
+      });
+    },
+  );
+
+  static ({String owner, String repo})? _parseGitHubRepoShorthand(String raw) {
+    final trimmed = raw.trim();
+    final urlMatch = RegExp(
+      r'^(?:https?://)?(?:www\.)?github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/?$',
+      caseSensitive: false,
+    ).firstMatch(trimmed);
+    if (urlMatch != null) {
+      return (
+        owner: urlMatch.group(1)!,
+        repo: urlMatch.group(2)!.replaceAll(RegExp(r'\.git$'), ''),
+      );
+    }
+    final shortMatch = RegExp(
+      r'^([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$',
+    ).firstMatch(trimmed);
+    if (shortMatch != null && !shortMatch.group(1)!.contains('.')) {
+      return (owner: shortMatch.group(1)!, repo: shortMatch.group(2)!);
+    }
+    return null;
+  }
+
+  static Future<String?> _fetchGitHubReadme(
+    Dio dio,
+    String owner,
+    String repo, {
+    required int maxChars,
+  }) async {
+    try {
+      final resp = await dio.get<dynamic>(
+        'https://api.github.com/repos/$owner/$repo/readme',
+        options: Options(
+          headers: const {
+            'Accept': 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2022-11-28',
+            'User-Agent':
+                'QuantumIDE/2.9 (https://github.com/Lesorub361/quantum_ide)',
+          },
+        ),
+      );
+      final data = resp.data is String
+          ? jsonDecode(resp.data as String)
+          : resp.data;
+      if (resp.statusCode == 200 && data is Map) {
+        final rawB64 = (data['content']?.toString() ?? '').replaceAll('\n', '');
+        if (rawB64.isNotEmpty) {
+          final decoded = utf8.decode(base64Decode(rawB64), allowMalformed: true).trim();
+          final htmlUrl = data['html_url']?.toString() ??
+              'https://github.com/$owner/$repo';
+          final clipped = decoded.length > maxChars
+              ? '${decoded.substring(0, maxChars)}\n\n… [truncated ${decoded.length - maxChars} chars]'
+              : decoded;
+          return '[GitHub README: $owner/$repo]\nURL: $htmlUrl\n\n$clipped';
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  static AgentTool fetchWebPage({
+    String name = 'fetchWebPage',
+    Dio? dioOverride,
+  }) => AgentTool(
     name: name,
     description:
         'Fetches a public web page, documentation URL, GitHub raw file, or JSON API '
@@ -685,7 +941,19 @@ class WebAgentTools {
         24000,
       );
 
-      final dio = _createDio();
+      final dio = dioOverride ?? _createDio();
+      // Auto-resolve GitHub repository root URLs via the clean README API so
+      // models get crisp markdown docs instead of GitHub HTML chrome.
+      final ghRepo = _parseGitHubRepoShorthand(rawUrl);
+      if (ghRepo != null) {
+        final readme = await _fetchGitHubReadme(
+          dio,
+          ghRepo.owner,
+          ghRepo.repo,
+          maxChars: maxChars,
+        );
+        if (readme != null) return readme;
+      }
       final isGitHubApi = uri.host.toLowerCase() == 'api.github.com';
       try {
         final resp = await dio.get<String>(

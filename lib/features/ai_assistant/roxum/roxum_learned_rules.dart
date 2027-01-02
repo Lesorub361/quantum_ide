@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:quantum_agent/quantum_agent.dart' show UntrustedContentGuard;
 import 'package:quantum_ide/core/utils/platform_utils.dart';
 import 'package:quantum_ide/features/ai_assistant/roxum/roxum_skill_loader.dart';
 
@@ -38,14 +39,23 @@ class RoxumLearnedRules {
 
   /// Appends a single learned rule globally (`global: true`) or to the current
   /// project's `.quantum/agent_memory.md` (`global: false`).
+  ///
+  /// Enforces OWASP ASI06 memory-poisoning protection: rejects suspicious
+  /// prompt-injection payloads unless [userApproved] is `true`.
   static Future<String> addRule(
     String rawRule, {
     required bool global,
     String workspace = '',
+    bool userApproved = true,
   }) async {
     final rule = rawRule.trim();
     if (rule.isEmpty) {
       throw const FormatException('Правило не может быть пустым.');
+    }
+    if (!userApproved && UntrustedContentGuard.scan(rule).suspicious) {
+      throw const FormatException(
+        'Blocked potential memory-poisoning payload (requires explicit user approval).',
+      );
     }
 
     final File target;
@@ -74,6 +84,61 @@ class RoxumLearnedRules {
       flush: true,
     );
     return target.path;
+  }
+
+  /// Lists bullet-point rules from global (`global: true`) or project memory.
+  static List<String> listRules({
+    required bool global,
+    String workspace = '',
+  }) {
+    try {
+      final File? file = global
+          ? globalRulesFile()
+          : (workspace.trim().isEmpty
+                ? null
+                : File(p.join(workspace, '.quantum', 'agent_memory.md')));
+      if (file == null || !file.existsSync()) return const [];
+      return file
+          .readAsLinesSync()
+          .map((l) => l.trim())
+          .where((l) => l.startsWith('- '))
+          .map((l) => l.substring(2).trim())
+          .where((l) => l.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Deletes the rule at [index] (matching [listRules] order) from global or
+  /// project memory markdown file.
+  static Future<bool> deleteRuleAt(
+    int index, {
+    required bool global,
+    String workspace = '',
+  }) async {
+    final File? file = global
+        ? globalRulesFile()
+        : (workspace.trim().isEmpty
+              ? null
+              : File(p.join(workspace, '.quantum', 'agent_memory.md')));
+    if (file == null || !file.existsSync()) return false;
+    final lines = await file.readAsLines();
+    var ruleIdx = -1;
+    var removeLine = -1;
+    for (var i = 0; i < lines.length; i++) {
+      if (lines[i].trim().startsWith('- ')) {
+        ruleIdx++;
+        if (ruleIdx == index) {
+          removeLine = i;
+          break;
+        }
+      }
+    }
+    if (removeLine < 0) return false;
+    lines.removeAt(removeLine);
+    await file.writeAsString('${lines.join('\n').trimRight()}\n', flush: true);
+    return true;
   }
 
   /// Generates a reusable `SKILL.md` in the global managed skills directory (or

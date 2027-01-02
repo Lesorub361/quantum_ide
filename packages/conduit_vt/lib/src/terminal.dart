@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:math' show max;
 
 import 'package:conduit_vt/src/base/observable.dart';
@@ -59,6 +61,14 @@ class Terminal with Observable implements TerminalState, EscapeHandler {
 
   TerminalMouseHandler? mouseHandler;
 
+  /// The callback that is called when the terminal receives an OSC 52
+  /// clipboard write request (`\x1b]52;c;<base64>\x07`).
+  void Function(String text)? onClipboardWrite;
+
+  /// Absolute buffer line numbers where shell prompts started via OSC 133;A
+  /// (Shell Integration), used for jump-to-previous-command navigation.
+  final List<int> commandMarkerLines = <int>[];
+
   /// The callback that is called when the terminal receives a unrecognized
   /// escape sequence.
   void Function(String code, List<String> args)? onPrivateOSC;
@@ -81,9 +91,18 @@ class Terminal with Observable implements TerminalState, EscapeHandler {
     this.inputHandler = defaultInputHandler,
     this.mouseHandler = defaultMouseHandler,
     this.onPrivateOSC,
+    this.onClipboardWrite,
     this.reflowEnabled = true,
     this.wordSeparators,
   });
+
+  bool _synchronizedOutputMode = false;
+  bool _pendingSyncNotify = false;
+  Timer? _syncSafetyTimer;
+
+  /// True while the application holds DEC private mode 2026 (`CSI ?2026h`)
+  /// to batch a full TUI frame atomically without tearing.
+  bool get synchronizedOutputMode => _synchronizedOutputMode;
 
   late final _parser = EscapeParser(this);
 
@@ -235,7 +254,11 @@ class Terminal with Observable implements TerminalState, EscapeHandler {
   /// [onTitleChange] when the escape sequences in [data] request it.
   void write(String data) {
     _parser.write(data);
-    notifyListeners();
+    if (_synchronizedOutputMode) {
+      _pendingSyncNotify = true;
+    } else {
+      notifyListeners();
+    }
   }
 
   /// Sends a key event to the underlying program.
@@ -373,9 +396,10 @@ class Terminal with Observable implements TerminalState, EscapeHandler {
     }
     _hasNotifiedResize = true;
 
-    onResize?.call(newWidth, newHeight, pixelWidth ?? 0, pixelHeight ?? 0);
-
-    //we need to resize both buffers so that they are ready when we switch between them
+    // Resize both buffers using the old dimensions BEFORE updating
+    // `_viewWidth`/`_viewHeight` (Buffer.resize reads `terminal.viewHeight` to
+    // compute `scrollBack`), and ONLY AFTER buffers & dimensions match do we
+    // emit `onResize` (`SIGWINCH`) so PTY redraws never race against old size.
     _altBuffer.resize(_viewWidth, _viewHeight, newWidth, newHeight);
     _mainBuffer.resize(_viewWidth, _viewHeight, newWidth, newHeight);
 
@@ -389,6 +413,7 @@ class Terminal with Observable implements TerminalState, EscapeHandler {
     _altBuffer.resetVerticalMargins();
     _mainBuffer.resetVerticalMargins();
     notifyListeners();
+    onResize?.call(newWidth, newHeight, pixelWidth ?? 0, pixelHeight ?? 0);
   }
 
   @override
@@ -767,7 +792,29 @@ class Terminal with Observable implements TerminalState, EscapeHandler {
 
   @override
   void setUnknownDecMode(int mode, bool enabled) {
-    // no-op
+    // DEC Private Mode 2026 — Synchronized Output (used by Claude Code,
+    // Antigravity CLI, Ghostty, Ink, Bubble Tea, vim/neovim for tear-free TUI).
+    if (mode == 2026) {
+      if (enabled) {
+        _synchronizedOutputMode = true;
+        _syncSafetyTimer?.cancel();
+        _syncSafetyTimer = Timer(const Duration(milliseconds: 400), () {
+          _synchronizedOutputMode = false;
+          _syncSafetyTimer = null;
+          if (_pendingSyncNotify) {
+            _pendingSyncNotify = false;
+            notifyListeners();
+          }
+        });
+      } else {
+        _synchronizedOutputMode = false;
+        _syncSafetyTimer?.cancel();
+        _syncSafetyTimer = null;
+        _pendingSyncNotify = false;
+        // `write()` fires the single atomic `notifyListeners()` right after
+        // `_parser.write(data)` returns — no duplicate repaint.
+      }
+    }
   }
 
   /* Select Graphic Rendition (SGR) */
@@ -925,6 +972,28 @@ class Terminal with Observable implements TerminalState, EscapeHandler {
         _buffer.currentLine.osc8Url = url;
       } else {
         _buffer.activeOsc8Url = null;
+      }
+    } else if (ps == '52' && pt.length >= 2) {
+      // OSC 52 clipboard write (`\x1b]52;c;<base64>\x07`).
+      final payload = pt.sublist(1).join(';').trim();
+      if (payload.isNotEmpty && payload != '?' && payload.length <= 350000) {
+        try {
+          final normalized = base64.normalize(payload);
+          final decoded = utf8.decode(base64Decode(normalized), allowMalformed: true);
+          onClipboardWrite?.call(decoded);
+        } catch (_) {}
+      }
+    } else if (ps == '133' && pt.isNotEmpty) {
+      // OSC 133 Shell Integration (`A` = prompt start).
+      final marker = pt.first.trim();
+      if (marker == 'A' || marker.startsWith('A;')) {
+        final lineIdx = _buffer.absoluteCursorY;
+        if (commandMarkerLines.isEmpty || commandMarkerLines.last != lineIdx) {
+          commandMarkerLines.add(lineIdx);
+          if (commandMarkerLines.length > 200) {
+            commandMarkerLines.removeAt(0);
+          }
+        }
       }
     }
     onPrivateOSC?.call(ps, pt);

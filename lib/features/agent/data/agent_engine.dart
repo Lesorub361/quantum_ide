@@ -82,6 +82,8 @@ class AgentEngine {
     bool supportsVision = false,
     Future<String?> Function()? beforeFinish,
     bool Function()? hasPendingFixes,
+    bool enablePhaseFsm = true,
+    bool bugfixMode = false,
     required ConfirmationPolicy policy,
     required Future<ConfirmResult> Function(AgentTool tool, ToolCallInfo call)
     requestConfirmation,
@@ -167,6 +169,8 @@ class AgentEngine {
           : null,
       beforeFinish: beforeFinish,
       hasPendingFixes: hasPendingFixes,
+      enablePhaseFsm: enablePhaseFsm,
+      bugfixMode: bugfixMode,
       reasoningEffort: params.reasoningEffort,
       confirm: (tool, call) async {
         final app = tool is AppToolAdapter
@@ -531,7 +535,7 @@ class AppToolAdapter extends qa.Tool {
 
   static final _explore = RegExp(
     r'^(read|grep|search|glob|list(?!Mcp)|find|ls|cat|tree|outline|get_?file|'
-    r'web_?search|fetch_?web_?page|docs_?lookup)',
+    r'web_?search|fetch_?web_?page|fetch_?llms_?docs|docs_?lookup)',
     caseSensitive: false,
   );
   static final _commandTool = RegExp(

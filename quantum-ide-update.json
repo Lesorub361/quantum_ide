@@ -1,35 +1,35 @@
 {
-  "versionCode": 9132,
-  "versionName": "2.9.42",
-  "notes": "## 2.9.42 — Стабильность агента Roxum: надёжный веб-поиск, анти-луп, авто-повтор при таймаутах и точная диагностика\n- **Надёжный `webSearch` / `fetchWebPage` (`lib/features/agent/data/web_agent_tools.dart`)**:\n  - безопасная коэрция числовых аргументов (`parseIntArg`) — строковые значения вроде `\"maxResults\": \"8\"` больше не вызывают ошибку приведения типов;\n  - включён **SafeSearch** (`kp=1` для DuckDuckGo Lite/HTML, `adlt=strict` для Bing RSS) и клиентский фильтр adult-доменов (`isBlockedHost` / `filterHits`) для всех поисковых бэкендов;\n  - добавлены нормализованный кеш запросов (TTL 5 мин, до 64 записей) и cooldown на 60 с при HTTP 202 / bot-challenge от DuckDuckGo;\n  - прямой роутинг запросов `site:github.com/...` и `github.com/owner/repo` в **GitHub REST API**;\n  - проверка релевантности (`evaluateSearchRelevance`) с явным предупреждением при коллизии ключевых слов, отображением источника выдачи (`source: ...`) и подсказкой использовать `fetchWebPage`.\n- **Остановка зацикливания поиска и обнаружение инструментов (`packages/quantum_agent`, `agent_engine.dart`)**:\n  - `webSearch`, `web_search`, `fetchWebPage` и `docsLookup` добавлены в `AppToolAdapter._explore` — они больше не сбрасывают счётчик стагнации;\n  - `Guardrails` теперь отслеживает новизну `webSearch` по множеству URL (`extractUrls`) и учитывает предупреждения о низкой релевантности (nudge на 3-м подряд без новых URL, block на 5-м);\n  - `ToolSearchTool` переведён с жёсткого `AND` на ранжирование по токенам и группы связанных инструментов (`\"web search\"` сразу находит и активирует и `webSearch`, и `fetchWebPage`).\n- **Устойчивость к таймаутам и reasoning-петлям (`agent_loop.dart`, `fallback_provider.dart`, `roxum_chat_notifier.dart`)**:\n  - исправлено форматирование таймаута (`90s` → `1 min 30 s` вместо `1 minutes`);\n  - добавлен автоматический retry при `inactivityTimeout` с понижением `reasoningEffort` и переключение на резервную модель через `FallbackLlmProvider.advanceToNextTarget(...)`;\n  - добавлен детектор повторяющихся размышлений `looksLikeReasoningLoop(...)` с ранним прерыванием и мягким перезапросом;\n  - гарантированный итоговый ответ, если шаги инструментов завершились без текста, и русская подсказка для ошибок `sent nothing for`.\n- **Диагностика подпроектов, экономия контекста и finish-бюджет**:\n  - `RoxumAgenticTools.resolveDiagnosticProjectRoot` ищет ближайший `pubspec.yaml` / `Cargo.toml` / `tsconfig.json` вверх от проверяемого файла (например, `browser_app/lib/main.dart` внутри Rust-репозитория больше не запускает `cargo check` в корне), плюс явное сообщение при отсутствии `cargo`;\n  - `ContextManager` дедуплицирует 3-ю и последующие одинаковые выдачи `webSearch`, не раздувая контекст и не ломая KV-кеш;\n  - после `flutter pub add` / `dart pub add` / `npm install` / `cargo add` добавляется подсказка проверять API через `docsLookup`;\n  - добавлен `finishBudgetSteps` (`+6` шагов только при `hasPendingFixes() == true`) для чистого завершения активных правок.\n- **Тесты**: добавлены `packages/quantum_agent/test/roxum_stability_fixes_test.dart` и `test/roxum_chat_stability_test.dart`; `packages/quantum_agent` — **0 issues, 98/98 passed**; профильные Flutter-тесты — **20/20** и **51/51 passed**.",
+  "versionCode": 9133,
+  "versionName": "2.9.43",
+  "notes": "## 2.9.43 — Новый движок терминала (P0+P1+P2) и Агент Roxum 2.0 (Память 2.0, Search API, FSM, Ревьюер)\n### Терминал (`conduit_vt` + PTY + UI)\n- **Исправлен ввод текста на Android (IME / кириллица)**:\n  - `CustomTextEdit` переведён на общий префиксный diff (`computeImeTextDiff`) с защитой от гонки асинхронного сброса Android IME (`_pendingResetFrom`) — убраны дубли букв (`ппрпри`), пропадающие символы на границе и потеря двойного Backspace;\n  - `TextInputType.visiblePassword` заменён на `TextInputType.text`, подключён `TerminalInputGuard`, в `.inputrc` включён `bracketed-paste`, многострочный ввод/диктовка автоматически идут через `paste()`;\n  - `_paintComposingText` рисуется строго в одну строку с непрозрачной подложкой и больше не роняет текст вниз.\n- **Ровный вывод TUI без «разнобоя»**:\n  - `Terminal.resize` сначала обновляет буферы и `viewWidth/viewHeight`, и только затем шлёт `SIGWINCH` в PTY; `Pty.start` сразу получает актуальные `columns × rows`, а двойная задержка 150+220 мс сжата до 60+40 мс;\n  - обновлён `wcwidth` под Unicode 16 + поддержка `U+FE0F` (VS16 расширяет `⚠️`/`⚙️` до 2 ячеек) и фикс `backspace()` на правой границе;\n  - нативный **DEC 2026 Synchronized Output** (`CSI ?2026h/l`) — TUI-кадры CLI рисуются атомарно без разрывов.\n- **Быстрый старт и быстрый рендер**:\n  - `RuntimeService.updateScripts()` кэшируется на сессию, из `.bashrc` убраны лишние `fork+exec` (`clear`/`term-fetch`);\n  - в `TerminalPainter`: коалесцирование фонов, **векторная псевдографика и рамки** на `Canvas`, батчинг ASCII/кириллических серий и горизонтальное поджатие вылезающих fallback-глифов.\n- **Новые фичи (P2)**:\n  - **Поле ввода CLI** (Compose Bar) в тулбаре терминала для комфортного набора длинных русских промптов и команд без багов IME;\n  - **OSC 52** (копирование в системный буфер из CLI/`vim`), **OSC 133** (копирование вывода последней команды в 1 тап), **`Shift+Enter`** (`\\x1b[13;2u` для переноса строки в AI CLI), **`Ctrl+F`** поиск с подсветкой совпадений на холсте и навигацией `↑`/`↓`, расширенный детектор кликабельных путей (`main.dart:42:10`, `.github/...`, Python tracebacks).\n\n### ИИ-агент Roxum 2.0 (все 13 улучшений)\n- **Память 2.0**: эпизодическая память граблей и решений (`EpisodicMemoryStore` с Hindsight-дистилляцией), затухание и инвалидация по хэшу файлов, защита от отравления памяти (OWASP ASI06, `MemoryProvenance`), прозрачный UI **«Память 2.0 и Агент»** с закреплением/удалением записей, авто-`/learn` плашка при правках/откате и `TaskScratchpad`, переживающий сжатие контекста.\n- **Надёжность и качество**: фазовый FSM (`AgentPhaseMachine`), автоматический **адверсариал-ревьюер** для крупных правок (≥3 файлов / ≥80 строк) и протокол **Red → Green** для багфиксов.\n- **Поиск, `llms.txt` и скорость**: опциональный **Tavily / Brave Search API** (ключ в `SecureKeyStore`), инструмент `fetchLlmsDocs` (`/llms-full.txt`, `/llms.txt`, GitHub README API), **Auto-роутинг** основной модели по сложности задачи, сжатие старых reasoning-блоков, живые фазы сборок в карточке `runCommand` и **18-задачный регрессионный eval-набор** (`allEvalTasks`).",
   "artifacts": {
     "arm64-v8a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.42/app-arm64-v8a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.43/app-arm64-v8a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "armeabi-v7a": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.42/app-armeabi-v7a-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.43/app-armeabi-v7a-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "x86_64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.42/app-x86_64-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.43/app-x86_64-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "online": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.42/app-release.apk",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.43/app-release.apk",
       "sha256": "",
       "sizeBytes": 0
     },
     "linux-x64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.42/quantum_ide-linux-x64.tar.gz",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.43/quantum_ide-linux-x64.tar.gz",
       "sha256": "",
       "sizeBytes": 0
     },
     "linux-arm64": {
-      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.42/quantum_ide-linux-arm64.tar.gz",
+      "url": "https://github.com/Lesorub361/quantum_ide/releases/download/v2.9.43/quantum_ide-linux-arm64.tar.gz",
       "sha256": "",
       "sizeBytes": 0
     }

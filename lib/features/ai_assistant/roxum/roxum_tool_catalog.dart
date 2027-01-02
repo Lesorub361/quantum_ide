@@ -349,6 +349,15 @@ const List<AgenticToolSpec> agenticToolSpecs = [
     deferredByDefault: true,
   ),
   AgenticToolSpec(
+    name: 'fetchLlmsDocs',
+    label: 'Документация llms.txt / README',
+    description:
+        'Загружает /llms-full.txt, /llms.txt с сайта документации или raw README.md из GitHub API.',
+    requiresWriteAccess: false,
+    defaultEnabled: true,
+    deferredByDefault: true,
+  ),
+  AgenticToolSpec(
     name: 'findSymbol',
     label: 'Поиск символа (LSP-индекс)',
     description:

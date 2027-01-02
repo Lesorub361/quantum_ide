@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:quantum_agent/quantum_agent.dart' show EpisodicMemoryStore;
 import 'package:quantum_core_ffi/quantum_core_ffi.dart';
 import 'package:quantum_ide/core/models/code_diagnostic.dart';
 import 'package:quantum_ide/core/services/adb_device_service.dart';
@@ -8628,6 +8629,7 @@ void main() {
         clean,
         global: global,
         workspace: workspacePath,
+        userApproved: false,
       );
       return RoxumToolExecutionResult(
         success: true,
@@ -8668,6 +8670,17 @@ void main() {
         'Project Memory (.quantum/agent_memory.md)',
         File(p.join(workspacePath, '.quantum', 'agent_memory.md')),
       );
+      final epStore = EpisodicMemoryStore(workspacePath);
+      final episodes = q.isEmpty
+          ? epStore.loadAll().reversed.take(6).toList()
+          : epStore.retrieve(q, limit: 5).map((s) => s.entry).toList();
+      if (episodes.isNotEmpty) {
+        final epBuf = StringBuffer('## Episodic Recipes (past errors & fixes)\n');
+        for (final ep in episodes) {
+          epBuf.writeln('- [${ep.provenance.name}] ${ep.goal} -> ${ep.resolution}');
+        }
+        sections.add(epBuf.toString().trimRight());
+      }
     }
     await addFile('Global Learned Rules', RoxumLearnedRules.globalRulesFile());
 

@@ -12,6 +12,8 @@ import 'hooks.dart';
 import 'messages.dart';
 import 'next/fallback_provider.dart';
 import 'next/injection_guard.dart';
+import 'next/phase_fsm.dart';
+import 'next/task_scratchpad.dart';
 import 'output_store.dart';
 import 'permissions.dart';
 import 'provider.dart';
@@ -61,6 +63,8 @@ class AgentLoop {
     this.guardUntrustedContent = true,
     this.beforeFinish,
     this.hasPendingFixes,
+    this.enablePhaseFsm = true,
+    this.bugfixMode = false,
     this.maxZeroErrorRetries = 2,
     this.reasoningEffort = 'medium',
     this.maxToolOutputChars = 8000,
@@ -115,6 +119,14 @@ class AgentLoop {
   /// returning `true` allows up to [Budget.finishBudgetSteps] extra steps so
   /// an active multi-file edit / compile fix can finish cleanly.
   final bool Function()? hasPendingFixes;
+
+  /// Enables lightweight deterministic phase tracking (`explore -> plan ->
+  /// edit -> verify -> review -> done`) and structured task scratchpad capture.
+  final bool enablePhaseFsm;
+
+  /// Enables Red -> Green bugfix gate (nudges when code was edited for a bugfix
+  /// without running a check after the edit).
+  final bool bugfixMode;
   final int maxZeroErrorRetries;
   final String reasoningEffort;
   final int maxToolOutputChars;
@@ -294,6 +306,7 @@ class AgentLoop {
     int level,
     String effort, {
     bool withTools = true,
+    String? scratchpadSnapshot,
   }) => ChatRequest(
     model: model,
     messages: [
@@ -302,6 +315,7 @@ class AgentLoop {
         messages,
         level: level,
         reservedSystemChars: systemPrompt?.length ?? 0,
+        scratchpadSnapshot: scratchpadSnapshot,
       ),
     ],
     tools: withTools ? [for (final t in _tools.values) t.spec] : const [],
@@ -315,6 +329,14 @@ class AgentLoop {
     _tainted = false;
     final messages = List<Message>.of(history);
     final guard = _guardrailsFactory();
+    final scratchpad = TaskScratchpad();
+    for (final m in messages.reversed) {
+      if (m.role == Role.user && m.content.trim().isNotEmpty) {
+        scratchpad.setGoal(m.content);
+        break;
+      }
+    }
+    final phaseFsm = AgentPhaseMachine(bugfixMode: bugfixMode);
     final watch = Stopwatch()..start();
     var totalTokens = 0;
     var step = 0;
@@ -379,7 +401,18 @@ class AgentLoop {
 
       yield StepStarted(step);
       final out = _StepResult();
-      yield* _streamModel(_request(messages, level, effort), cancel, out);
+      yield* _streamModel(
+        _request(
+          messages,
+          level,
+          effort,
+          scratchpadSnapshot: enablePhaseFsm
+              ? scratchpad.renderSnapshot()
+              : null,
+        ),
+        cancel,
+        out,
+      );
 
       if (out.tokens > 0) {
         totalTokens += out.tokens;
@@ -525,13 +558,20 @@ class AgentLoop {
           yield const StatusEvent('Waiting for tool execution…');
           continue;
         }
-        if (beforeFinish != null &&
+        if ((beforeFinish != null || (enablePhaseFsm && bugfixMode)) &&
             zeroErrorAttempts < maxZeroErrorRetries &&
             !(cancel?.isCancelled ?? false)) {
           String? issueReport;
-          try {
-            issueReport = await beforeFinish!();
-          } catch (_) {}
+          if (beforeFinish != null) {
+            try {
+              issueReport = await beforeFinish!();
+            } catch (_) {}
+          }
+          if ((issueReport == null || issueReport.trim().isEmpty) &&
+              enablePhaseFsm &&
+              bugfixMode) {
+            issueReport = phaseFsm.checkBeforeFinish();
+          }
           if (issueReport != null && issueReport.trim().isNotEmpty) {
             zeroErrorAttempts++;
             if (text.trim().isNotEmpty) {
@@ -665,6 +705,23 @@ class AgentLoop {
         var reported = raw;
 
         if (p.immediate == null) {
+          if (enablePhaseFsm) {
+            scratchpad.recordToolCall(
+              toolName: p.tool!.spec.name,
+              args: p.effectiveCall.arguments,
+              output: raw.output,
+              isError: raw.isError,
+            );
+            final phaseNote = phaseFsm.onToolCompleted(
+              toolName: p.tool!.spec.name,
+              args: p.effectiveCall.arguments,
+              output: raw.output,
+              isError: raw.isError,
+            );
+            if (phaseNote != null) {
+              content += '\n$phaseNote';
+            }
+          }
           final verdict = guard.afterCall(
             p.tool!.spec.name,
             p.effectiveCall.arguments,
